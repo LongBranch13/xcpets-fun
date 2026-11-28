@@ -54,4 +54,4 @@ Options: `--as <player | address>`, `--sizes`, `--pages`, `--shard k/n`, `--max-
 the new files, `wait-live.js`), every 6 hours, and by hand (Actions > sitetour > Run workflow, optional players / pages). Problems open
 one GitHub issue labelled `site-alert` (a comment when they change, at most every 6 hours otherwise) and a Telegram message to the
 `TELEGRAM_ALERT_CHAT_ID` chat; a clean tour closes the issue with an all clear (`alert.js`). Known, accepted findings go in `allow.txt`.
-A push to a branch that changes the robot runs a short tour (keen player, a few pages, no alerts) to test the robot itself.
+A push to a branch that changes the robot runs a short tour (6 kinds of player, 7 pages, no alerts) to test the robot itself.

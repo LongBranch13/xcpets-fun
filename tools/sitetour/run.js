@@ -130,29 +130,31 @@ const LOOK = () => {
   document.querySelectorAll('body *').forEach(e => { if (e.children.length > 2 || !vis(e)) return; const t = (e.innerText || '').trim();
     if (t.length < 90 && /^(loading|reading (xcpets|the chain|burns)|loading the latest|fetching|please wait|one moment)\b/i.test(t) && !/\b(failed|error)\b/i.test(t)) loading.push(t.slice(0, 60)); });
   let blank = 0, cv = 0;
-  document.querySelectorAll('canvas').forEach(c => { if (!vis(c) || c.width < 24 || c.height < 24) return; const r = c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return; cv++;
+  document.querySelectorAll('canvas').forEach(c => { if (!vis(c) || c.width < 24 || c.height < 24) return; const r = c.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
+    /* an overlay layer over another picture (speech bubbles, effects: V2Sharp.top) is empty most of the time */
+    if (/absolute|fixed/.test(getComputedStyle(c).position) && c.parentElement && c.parentElement.querySelectorAll('canvas').length > 1) return; cv++;
     try { const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return; const d = g.getImageData(0, 0, c.width, c.height).data; let any = false; for (let i = 3; i < d.length; i += 4 * 7) if (d[i]) { any = true; break; } if (!any) blank++; } catch (e) {} });
   const imgs = [...document.images].filter(i => vis(i) && i.complete && !i.naturalWidth && i.src && !/^data:/.test(i.src)).map(i => i.src.replace(location.origin + '/', '').slice(0, 80));
   return { chars: text.length, head: text.slice(0, 200), loading: [...new Set(loading)].slice(0, 4), canvases: cv, blank, imgs: imgs.slice(0, 4), title: document.title };
 };
 const MODAL = '.reveal.on, [role=dialog], [aria-modal=true], dialog[open], #confirmBox.on, .sheet.on, .modal.on, .ov.on';
-const MODALS = (sel) => [...document.querySelectorAll(sel)].filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; }).map(e => e.id || String(e.className).split(' ')[0] || e.tagName);
+const MODALS = (sel) => [...document.querySelectorAll(sel)].filter(e => !e.hasAttribute('data-tour-base')).filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; }).map(e => e.id || String(e.className).split(' ')[0] || e.tagName);
 /* pop-ups open right now, minus what the page shows by itself (petdex.html's whole page is a dialog) */
-async function modals(pg) { const l = await pg.evaluate(MODALS, MODAL).catch(() => []); return l.filter(x => !(pg.__base || []).includes(x)); }
+async function modals(pg) { return pg.evaluate(MODALS, MODAL).catch(() => []); }
 /* close what is open, like a player: Cancel on a burn sheet, then Escape, then the box's own close words. Never Sign & burn. */
 async function closeAll(pg) {
   for (let i = 0; i < 6; i++) {
     const open = await modals(pg); if (!open.length) return true;
-    const hit = await pg.evaluate(([sel, base]) => {
+    const hit = await pg.evaluate(([sel]) => {
       const vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; };
       const no = document.getElementById('cfNo'); const cb = document.getElementById('confirmBox');
       if (cb && cb.classList.contains('on') && no && vis(no)) { no.click(); return 'cancel'; }
       const la = document.querySelector('.la-ov'); if (la) { la.click(); return 'scene'; }
       const W = /^\s*(✕|×|x|close|cancel|skip|got it|ok|later|not now|done|back|no thanks|maybe later|continue)\s*$/i;
-      const boxes = [...document.querySelectorAll(sel)].filter(e => vis(e) && !base.includes(e.id || String(e.className).split(' ')[0] || e.tagName)).reverse();
+      const boxes = [...document.querySelectorAll(sel)].filter(e => vis(e) && !e.hasAttribute('data-tour-base')).reverse();
       for (const b of boxes) { const btn = [...b.querySelectorAll('button, [role=button], a')].find(x => vis(x) && !x.disabled && x.id !== 'cfYes' && (W.test(x.textContent || '') || /close/i.test(x.getAttribute('aria-label') || ''))); if (btn) { btn.click(); return 'closed ' + (b.id || b.className); } }
       return '';
-    }, [MODAL, pg.__base || []]).catch(() => '');
+    }, [MODAL]).catch(() => '');
     if (!hit) { await pg.keyboard.press('Escape').catch(() => {}); await sleep(400); const still = await modals(pg); if (still.length && i >= 2) return false; }
     await sleep(500);
   }
@@ -190,6 +192,7 @@ async function press(pg, log, b, what, sel) {
   await sleep(600); /* the page's own ticking (timers, animations) in this stretch is not the press's doing */
   const tClick = await L.now(pg);
   const url0 = pg.url(), t = await L.now(pg), mod0 = await modals(pg); pg.__dialog = '';
+  await pg.evaluate(() => { window.__tourMark = 1; }).catch(() => {});
   if (process.env.TOUR_DEBUG) console.log('     at: ' + await loc.evaluate(n => { const r = n.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify([Math.round(r.top), Math.round(r.height), scrollY]) + ' top=' + (t ? t.outerHTML.slice(0, 80) : '-'); }).catch(e => e.message));
   let e0 = null;
   try { await loc.click({ timeout: 3000 }); } catch (e) { e0 = e; if (process.env.TOUR_DEBUG) console.log('     click: ' + e.message.split('\n').slice(0, 12).join(' / ').slice(0, 600)); }
@@ -199,6 +202,9 @@ async function press(pg, log, b, what, sel) {
       for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.2, 0.75], [0.8, 0.75]]) { const t = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
         if (t && (t === n || n.contains(t) || (w && (t.innerText || '').trim() === w))) return { x: r.width * fx, y: r.height * fy }; } return null; }).catch(() => null);
     if (spot) { try { await loc.click({ timeout: 3000, position: spot, force: true }); e0 = null; } catch (e3) {} }
+    /* a scene or pop-up came up on its own meanwhile (an arrival, the hatch reveal): a player closes it and taps again */
+    if (e0 && (await modals(pg)).some(x => !mod0.includes(x))) { await closeAll(pg); await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {});
+      try { await loc.click({ timeout: 3000 }); e0 = null; } catch (e4) { e0 = e4; } }
   }
   if (e0) {
     const e = e0;
@@ -212,6 +218,8 @@ async function press(pg, log, b, what, sel) {
   }
   await sleep(1300);
   if (pg.url().split('#')[0] !== url0.split('#')[0]) { await pg.waitForLoadState('domcontentloaded', { timeout: 30000 }).catch(() => {}); return 'left'; }
+  /* the press reloaded the page (Refresh, Reload chain): its buttons are new, tag them again */
+  if (!(await pg.evaluate(() => window.__tourMark === 1).catch(() => false))) { await pg.waitForLoadState('domcontentloaded', { timeout: 30000 }).catch(() => {}); return 'reloaded'; }
   const froze = await freezes(pg, t, what + ': "' + b.words + '"');
   drain(log, what + ': after "' + b.words + '"');
   const after = await pg.evaluate(([t0, t1]) => { const R = window.__tour.recs, noisy = new Set(); R.forEach(([t, n]) => { if (t >= t0 && t < t1) noisy.add(n); });
@@ -247,6 +255,7 @@ async function sweep(pg, log, what, depth, inside) {
     const r = await press(pg, log, b, what, inside);
     if (typeof r === 'string') {
       if (r === 'left') { res.pressed++; drain(log, what + ': "' + b.words + '" (opened ' + pg.url().replace(BASE + '/', '') + ')'); if (!inside) { await pg.goto(page0, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {}); await settle(pg, what); await retag(); } else return res; }
+      if (r === 'reloaded') { res.pressed++; await settle(pg, what); await retag(); if (inside) return res; continue; }
       if (r === 'frozen') { await pg.goto(page0, { waitUntil: 'domcontentloaded', timeout: 90000 }).catch(() => {}); await settle(pg, what); await retag(); }
       continue;
     }
@@ -273,22 +282,27 @@ async function sweep(pg, log, what, depth, inside) {
 
 async function shot(pg, name) { if (!SHOTS && name !== 'stuck' && name !== 'covered') return; try { await pg.screenshot({ path: path.join(OUT, (WHERE + '-' + name).replace(/[^a-z0-9.-]+/gi, '_') + '.png') }); } catch (e) {} }
 
+/* the game is in: a world with pets, or (a small or empty wallet's world can hold under 20 pets) the page has finished its check */
+async function ready(pg, ms) {
+  try { await pg.waitForFunction(() => { try { const w = V2Mock.world(), S = V2Mock.state ? V2Mock.state() : {}; return !!(w && w.pets && (w.pets.length > 20 || S.verified || S.viewChecked || (S.view && w.pets.length))); } catch (e) { return false; } }, null, { timeout: ms, polling: 1000 }); return true; } catch (e) { return false; }
+}
 /* wait like a player: pets in (game pages), "Loading…" gone, welcome scenes closed */
 async function settle(pg, what) {
   const t0 = Date.now();
   await sleep(1500);
   if (GAME.test(what) && await pg.evaluate(() => !!(window.V2Mock && V2Mock.world)).catch(() => false)) {
-    const okW = await L.worldReady(pg, 180000);
+    const okW = await ready(pg, 180000);
     if (!okW && /^(play|fight|breed|rare-room|raid|cemetery|shop|pet|petdex)\.html/.test(what)) { problem('no-world', what + ': the pets never loaded (3 min)'); return false; }
   }
   let look = null;
-  if (!pg.__base) { await closeAll(pg); }
-  for (let i = 0; i < 30; i++) { await sleep(2000); look = await pg.evaluate(LOOK).catch(() => null); if (look && !look.loading.length && look.chars > 200) break; }
+  for (let i = 0; i < 30; i++) { await sleep(2000); look = await pg.evaluate(LOOK).catch(() => null); if (look && !look.loading.length && (look.chars > 200 || i >= 2)) break; }
   await closeAll(pg);
   /* a player has touched the page by now: the page stops undoing scrolls it did not make (js/v2-intuitive.js pins a deep link for
    * 20 s until the first touch), so the robot's own scrolling to a button is not undone */
   await pg.mouse.wheel(0, 40).catch(() => {}); await pg.evaluate(() => { try { document.dispatchEvent(new WheelEvent('wheel', { bubbles: true })); } catch (e) {} }).catch(() => {}); await sleep(300);
-  pg.__base = await pg.evaluate(MODALS, MODAL).catch(() => []); /* whatever stays up after closing is part of the page */
+  /* whatever stays up after closing is part of the page (petdex.html's whole page is a dialog): those exact elements, not their class */
+  pg.__base = await pg.evaluate((sel) => { const vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; };
+    return [...document.querySelectorAll(sel)].filter(vis).map(e => { e.setAttribute('data-tour-base', '1'); return e.id || e.className; }); }, MODAL).catch(() => []);
   return { secs: (Date.now() - t0) / 1000, look };
 }
 
@@ -305,7 +319,7 @@ async function tourPage(browser, size, page) {
     if (rec.secs > 60) problem('slow-load', page + ' took ' + rec.secs.toFixed(0) + ' s to be ready'); else ok('ready in ' + rec.secs + ' s');
     if (look) {
       if (look.loading.length) problem('stuck-loading', 'still says "' + look.loading.join('", "') + '" after a minute');
-      if (look.chars < 250) problem('empty-page', 'shows almost nothing (' + look.chars + ' characters: "' + look.head + '")');
+      if (look.chars < 250 && page !== '404.html') problem('empty-page', 'shows almost nothing (' + look.chars + ' characters: "' + look.head + '")');
       if (look.blank) problem('blank-picture', look.blank + ' of ' + look.canvases + ' pictures on screen are blank');
       if (look.imgs.length) problem('broken-image', look.imgs.join(', '));
       rec.canvases = look.canvases;
@@ -374,7 +388,7 @@ async function tourPets(browser, size) {
     const t = await L.now(pg);
     try {
       await pg.goto(BASE + '/pet.html?id=' + id, { waitUntil: 'domcontentloaded', timeout: 90000 });
-      await L.worldReady(pg, 120000); await sleep(2500); await closeAll(pg);
+      await ready(pg, 120000); await sleep(2500); await closeAll(pg);
       const look = await pg.evaluate(LOOK).catch(() => null);
       if (look && look.chars < 250) problem('empty-page', 'the pet page shows almost nothing');
       if (look && !look.canvases) problem('blank-picture', 'the pet page draws no picture of the pet');
