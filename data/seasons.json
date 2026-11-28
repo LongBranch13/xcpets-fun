@@ -1,6 +1,6 @@
 {
   "_note": "Display-only season schedule (bar on the site + HatchBot /season). Changing this file changes no game rules. 'announce' false = nothing is shown publicly (preview with ?season=1). Blocks: a season is 4032 blocks and starts on a raid opening (973010 + k*1008). The teaser shows 1008 blocks before the start.",
-  "announce": false,
+  "announce": true,
   "length": 4032,
   "tease": 1008,
   "seasons": [
