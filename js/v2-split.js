@@ -1012,12 +1012,76 @@
    * One follow at a time; display only, nothing is signed. */
   var checkedTip = 0, followAt = 0;
   function follow() {
+    liveFollow();
+    return followWorker();
+  }
+  function followWorker() {
     if (!worker || !ready || off()) return false;
     var S = window.V2Mock && V2Mock.state && V2Mock.state(), tip = Math.max(healthTipN || 0, (S && S.chainTip) || 0);
     if (!(tip > checkedTip) || (followAt && Date.now() - followAt < 120000)) return false;
     followAt = Date.now();
     try { worker.postMessage({ cmd: 'follow' }); } catch (e) { followAt = 0; return false; }
     return true;
+  }
+  /* Live pets (Nov 28 2026, Jake: "why can't the game always be on the latest block?"). The published world is rebuilt every 6 blocks, so
+   * an open page sat up to 5 blocks behind ("5 newer blocks in the next update") and its own new hatches, feeds and gear showed only
+   * after the next build, or after this device downloaded the whole world and replayed the newest burns itself ("Getting burns ready…").
+   * The game server's check world is at the newest block all the time, so a new block now arrives on the live stream (/xp/v1/live, an
+   * EventSource; the 60 s poll stays as the fallback) and the page asks the server for this wallet's pets that changed after its published
+   * world (/xp/v1/mine), the same pets in the same shape the device's check worker sends, merged the same way (takeMine 'diff').
+   * Used only when the answer is for this page's rules, this page's published block and this wallet. Display only: burns keep their own
+   * check before signing (checkPlans). ?live=0 turns it off. */
+  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0;
+  function liveOff() { return off() || q('live') === '0' || !base() || typeof fetch !== 'function'; }
+  function liveFull() { var w = window.V2Mock && V2Mock.world && V2Mock.world(); return !!(w && (w._full || !w._pages || (w._pages.got || 1) >= (w._pages.pages || 1))); }
+  function liveFollow() {
+    if (liveOff() || liveBusy || !last || !last.man || !(last.man.tip > 0) || !viewHold) return Promise.resolve(false);
+    var me = pageWallet(), since = last.man.tip | 0;
+    if (!me) return Promise.resolve(false);
+    var S = window.V2Mock && V2Mock.state && V2Mock.state(), need = Math.max(healthTipN || 0, (S && S.chainTip) || 0);
+    if (need && need <= Math.max(liveTip, since)) return Promise.resolve(false);
+    liveBusy = true; liveStat.asked++;
+    var done = function (v) { liveBusy = false; return v; };
+    return myRsig().then(function (rsig) {
+      if (!rsig) { liveStat.last = 'no rules'; return false; }
+      return getJson(base() + '/xp/v1/mine?me=' + encodeURIComponent(me) + '&since=' + since + '&t=' + (need || 0), 10000, true).then(function (j) {
+        if (!j || j.ok !== true || j.rsig !== rsig || j.since !== since || !Array.isArray(j.pets) || !(j.tip > liveTip) || !(j.tip >= since)) { liveStat.last = (j && j.error) || 'not used'; return false; }
+        if (pageWallet() !== me || !last || !last.man || (last.man.tip | 0) !== since) { liveStat.last = 'moved'; return false; }
+        var pets = j.pets;
+        /* owner pages still loading (a big wallet): only pets already on the page, or new to this wallet (they carry their look), like the
+         * worker's onlyChanged sync. A later owner page brings the rest. */
+        if (!liveFull()) {
+          var w = window.V2Mock && V2Mock.world && V2Mock.world(), have = {}, i;
+          ((w && w.pets) || []).forEach(function (p) { if (p) have[p.id] = 1; });
+          pets = pets.filter(function (p) { return p && (have[p.id] || p.art); });
+          for (i = 0; i < pets.length; i++) if (!pets[i]) pets.splice(i--, 1);
+        }
+        takeMine({ mode: 'diff', pets: pets, total: pets.length || 1, last: true, fights: j.fights || [], deeds: j.deeds || {}, mythicOwners: j.mythicOwners || {}, breedReqs: j.breedReqs || null });
+        liveTip = j.tip; liveStat.used++; liveStat.last = 'ok';
+        noteHealth(j.tip);
+        if (S) S.liveTip = j.tip;
+        try { window.dispatchEvent(new CustomEvent('xcpets-live', { detail: { tip: j.tip, n: pets.length } })); } catch (e) {}
+        try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) {}
+        return true;
+      }, function () { liveStat.last = 'failed'; return false; });
+    }).then(done, function () { return done(false); });
+  }
+  function liveStream() {
+    if (liveSrc || liveOff() || typeof EventSource === 'undefined') return;
+    try { liveSrc = new EventSource(base() + '/xp/v1/live'); } catch (e) { liveSrc = null; return; }
+    liveSrc.onmessage = function (ev) {
+      var j = null; try { j = JSON.parse(ev.data); } catch (e) { return; }
+      if (!j || !(j.tip > 0)) return;
+      liveStat.pushes++; liveRetry = 0;
+      noteHealth(j.tip);
+      if (j.ck >= j.tip) serverReady = true;
+      if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
+        liveFollow().then(function (ok) { if (!ok) followWorker(); });
+      }
+      try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) {}
+    };
+    /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
+    liveSrc.onerror = function () { if (++liveRetry >= 6 && liveSrc) { try { liveSrc.close(); } catch (e) {} liveSrc = null; } };
   }
   function startVerify(quiet) {
     if (window.XCPETS_MAINTENANCE) return Promise.resolve(null);
@@ -1170,6 +1234,7 @@
     document.getElementById('splitVerify').onclick = function () { var b = document.getElementById('splitVerify'); if (b) b.disabled = true; startVerify(); };
     trimStore();
     warm();
+    liveStream();
   }
   function trimStore() {
     var i, k, v;
@@ -1546,5 +1611,5 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();
