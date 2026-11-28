@@ -522,6 +522,66 @@
       floor: !claimed && nx >= LOOT_FLOOR_DAY, toGold: LOOT_GOLD_EVERY - (claimed ? live : nx) % LOOT_GOLD_EVERY, toLucky: LOOT_LUCKY_EVERY - (claimed ? live : nx) % LOOT_LUCKY_EVERY,
       meal: costAt(w, COSTS.feedMin, nb), n: R ? R.n : 0, meals: R ? R.meals : 0, eggs: R ? R.eggs.slice() : [], gold: R ? R.gold : 0, lucky: R ? R.lucky : 0, goblin: R ? R.goblin : null, last: R ? R.last : null }; }
   function lootPlan() { return { tag: 'pet:loot', amount: LOOT_COST, label: 'Open today’s Daily Loot chest' }; }
+  /* ===== HOLDER WELCOME GIFT (Jake Nov 28 2026: "a plan to get XCPETS holders that have not played ... to start playing", he picked the one-time free
+   *  starter pack). 97 wallets held 1+ XCPETS at block 977,947 and had never burned for the game (Counterparty balances vs every game burn; the fixed
+   *  list below, so new wallets can't farm it; wallets left with under 1 XCPETS from DEX trades are not on it).
+   *  - pet:welcome   CLAIM THE STARTER PACK: 1 dander, once per listed wallet, within WELCOME_DAYS game days of the gate. The pack, rolled from the block
+   *                  hash and the burn (never gear): WELCOME_EGGS free Eggs (born like a bought egg, the last one a Golden Egg = best rarity of 3 rolls)
+   *                  + WELCOME_MEALS meals into the Pantry (today's minimum feed price each), enough to hatch every egg.
+   *  Records: w.welcome[addr] = { block, tx, eggs: [ids], meals, credit }. A wallet not on the list, a second claim or a late claim is rejected (the
+   *  1 dander is community food) and refused before signing by sendBlock. Before the gate pet:welcome is an unknown tag (community food), replay unchanged. */
+  var ACTIVATE_WELCOME_BLOCK = 977990; /* <<< WELCOME GIFT GATE: feed tip 977,950 (Nov 28 2026 ~15:00 UTC) + 40, about 7 hours */
+  var WELCOME_SNAPSHOT_BLOCK = 977947, WELCOME_DAYS = 60, WELCOME_EGGS = 3, WELCOME_MEALS = 3, WELCOME_COST = HD_COST;
+  var WELCOME_LIST = [
+    '12JSmc5R82YVdRQYRJXUfBT4XQLn4fG23g', '12iZJaUrQ6ZDLKWFoJGfjyaCGAwjiHqRJb', '138kNmWCdJxGUGUxMzgcjMpHVhqGaDrh1k', '144HfypzfqgAwf1KRJxBXDXQ9FyLPRY1XE',
+    '146BaqumvC9p7W23YLEdFx7NknjpBr3cpr', '14vF8zQkwmmg6jutpJ1vajAfetVHDgtekJ', '153TR9ywmuT4ADS6hzBUrxQGTQcPt9BNTw', '15CQHVZvS4HmbFergawJmA1wZsUvpuVFrj',
+    '15nuwGKJ5G5ctvkrLanjToJXStasJmFAVe', '16MZKswS4Qgan77WPvEuUd1a21nbP3idRG', '16xuY57bL7pqBzbFXZopFyeWkKMjmZyJkD', '173cE6ScUFCmBLCqZeG18ij6r9KHRPbAjC',
+    '176rtYu9LZMFky3PZQYJ5AeJ7x3SSBcjZz', '178x9M5jhjyiU4ZaiUQyHH8qae8DJovHL3', '17JqqKacU6ibZheUyDQaW6K49otYx7Aysq', '17LV3y5KhExPdVcqS81zXuVUfNV9pmaGA',
+    '17Xw41Zg2zxNV5DcCPQ28TdSVaAwk1SpdA', '18PHGKzAcMDNVNie6kwDp2s6rkKM8RBcg2', '18rQPd8jtavSossgLz6HgU3jUatFd1BAJw', '19KpBbTZHPuDxsGj18MoKpwPBD4NA5ZoCX',
+    '19QWXpMXeLkoEKEJv2xo9rn8wkPCyxACSX', '19RfaWiQnoqkmbUSDosKymg4mALrNbN13p', '19tP9vZBWeJN2Mhu1rUSSFQdE1ee7yeQ1N', '1A8tcSvXnEJ5TatU3Phb6Dtdphe3biPnMb',
+    '1ACU8wkEnC7HaKyEVCfUS3SnSPW7iGe6tm', '1ALXrsNxpo3uJsjNWSjGiKGWsqMtWtZsr5', '1AYqYuycfWV8jkiHY1xXqAzVafo5NjBqjh', '1B5aqPE26ZaA7bPzwJbowbjLtQB6zkBS9z',
+    '1BAAXMdcT3Jt9hjSoquWqAVdAy4vNsyvdk', '1BAPET8BkHsnv565KYDUKqwPeaYcxXStPS', '1BCM4srBHq2kN3j3DAzXF6Nd22nPhYwFBa', '1BLfyx2HZTUjnST1HYgRSBb33WzCX62Hcf',
+    '1BfbEGGtu5hvFBdTuYPtgVMvHboZHtdJ7Y', '1CR9NYcwDhMgebeMtBpoGWLF7JeCZdKK3w', '1DAHj9kSbrmphc61hRomoGiVhJLYpkXibs', '1DDhrwpaNN7q9shfE8c1XbrvkAhEhz39wn',
+    '1DZJoJZH1UyG6HzRcrwnH1Kouk2fKtFxPM', '1DupWFQJrPeqDnw8cVPgo6TeZ4HwN96d73', '1Dw5WtDY3LRptQuRK1WHw3mjk5F9w2ieny', '1EoVkFwG6JQvXyFaekSM4Lqz61nMR3SVPN',
+    '1FVMD5roExZhetmgFWuds8nMiMe4txg3Ze', '1FgGQDxe25NV9VpLwVvGTUJWKKjssiTJFV', '1GgSFid3YwWjUPSJfq32JDeWkASL2Ahjmg', '1GoCcYoAaAb6WGqXciYkLHs5gB8vZqo5n7',
+    '1HZuqhEHj8qisADqwGKZJj5jd4qJuFQRuX', '1Hnej9fu2mAaM6EPVewLgsJKs9c6JYSFfP', '1J2eYA8JUqAi5MqXsGjegdXu8Sr2Gmj2Mx', '1J88x7AdjpGSRtaZuKpQPmZ3gAEku4hycA',
+    '1JDogZS6tQcSxwfxhv6XKKjcyicYA4Feev', '1KZHG6aUQEHkGn3ArXSf5RTp56SsjfL6Wy', '1KacrYMuQW5eqLbrYUotQ1mdsVpxin6hC9', '1Keaoo5SePGka5Qv5UMTzqjuEmWbfHCmCr',
+    '1LAQY9ukTCsUFYBYVooZwhtUpJ8NCnQwyC', '1Ma25Zk25MM1ig2VVrH8XWKT8GSVDsRPLz', '1MdhaFee5U4xKsVHBn8HJWQCdovbEykkHM', '1PD2dPwrS2dyp7ApidGANSpNaWKhAiAxxR',
+    '1Pf15R1DzCGmsDvbVdKsuA4j7b7fvo9LzR', 'bc1p40f5g8g8t5h2utmnhzlmr3gqrxxmlrkgv4d26zzynawr7wfemhhsvw2q89',
+    'bc1p8ek8ugz8jdqdejwgpacjfau7z7sltkxf3nkpazd6wg4x5e76hgmsq9c9tf', 'bc1pd7c4w2kwwgn6e89988c627ytt0aqu0nh846v4wtz9s6vdp27l0ps3upnn8',
+    'bc1pgdszkv6xvz89s73s6jsh8pwv9nte3js2jzk74p57ws524hrk9rmstcrye5', 'bc1phpav5y3ed2wusvgfpq72yze4uu5fccyhl6th3lwz4yxsfch6mxcqm72q9x',
+    'bc1q0t59fuv5e98s570fpldg04863058tuksuq3jxg', 'bc1q2gtw42yt9fqzzr0d4mrgzs53sd9qkmca384nst', 'bc1q2lrgsnqh60gn5dph4x50l25004kcxhmj5spwcx',
+    'bc1q2zh6394sefpk7u3kvjvfayp0t59a7eg8kvzasz', 'bc1q5m49d6y9yetcn3gqyzy0tw7kqj385jwtlsjjmn', 'bc1q6jw4s8zyqssf5x2xxhaegtefvrmw63rhaqcurj',
+    'bc1q6yk75w0dcjtpe268ulk7udmdmgp0k39kenepth', 'bc1q9v8n9nmcfuxjqdswv065xena2vf7384vr9rlc0', 'bc1qavq0ju7s7mryatr6g85hcnn4n6p3u6geh28577',
+    'bc1qc9sgy2llcvlclwg2dtqqrhhrcq023qkt45h8y2', 'bc1qe80902fvyz9r624ef5gqpkkvljta2de4mzexw5', 'bc1qgdxt2kez6pwapqmgerekehmpjw78y8z5vtjjj8',
+    'bc1qhq9qqay8jffmkgzlef7h342qc9l89gw4crg8s2', 'bc1qhx06tknt7y6xajy4g6r3r2j2jxhf6yzz9jrlxj', 'bc1qj3ys8mnqackqgynev5ftnscn9zqq280ys3aasv',
+    'bc1qj9ty7lvs6fk6cudf29aad2akd88an62zjnevzh', 'bc1qnuyhzpk0tau68ulsymf8x4leuxtyjc7z3cuu0k', 'bc1qnvk5apv3yuql3a8q3rhwwukpktd0lxh5p5l5tr',
+    'bc1qp0ys5k7uuzhnekcuyymg76ujpgf9ut9j5vf7sd', 'bc1qpsh6h93nj06hrafuk3m8fnhrp9fk8phyfhnsgf', 'bc1qqmdcs2ceq8ynxyue68pt2utq883yywccmt32n0',
+    'bc1qsgktuz669fc2aw34ksq3fjuu7z3ywew0crvu45', 'bc1qszzxmjr5f4j737qtugeysjpr8xf0yeverc957r', 'bc1qtn3w5puxu7mq4jnf9drqhkmcy9h6mekg3e2vgn',
+    'bc1qujj5tuh5pdx6ezhauw0daxvhhmnqnhaxvsayf9', 'bc1quzmw3r6v7csqsw8rf4n8e6r2wl487v4d4ys04s', 'bc1qvqkplhyuc7ex7e02szud9g44n8ajwd9m8g6fmr',
+    'bc1qw282q85khygftf42ey067st0lfknwf8t07jv00', 'bc1qx7d0ys0gxc38r0wlrudl0n38m5z0xyg8mammtk', 'bc1qxfezfffzzsje55pwv6t8wzzvxdnmu4jytxv7yd',
+    'bc1qxp87f78kqs855zyu5dtawemuxkq9c5s0380smt', 'bc1qy6zq3n3nhhrx96ur5yv393mwt7tzt0d8vh9awe', 'bc1qymjnalje4yvnua4xn5jt8zwu2nml8jp9a6g2mv',
+    'bc1qyna6w8hwqg60tvdyg4hcjczfzus6r89xws0cq3', 'bc1qz8y760738dcuv6g3jf6sa5tdcmzddneh2u220w'
+  ];
+  var WELCOME_SET = WELCOME_LIST.reduce(function (m, a) { m[a] = 1; return m; }, {});
+  function welcomeOn(b) { return ACTIVATE_WELCOME_BLOCK != null && b != null && Number(b) >= ACTIVATE_WELCOME_BLOCK && pantryOn(b); }
+  /** welcomeOpen(b): the claim window is on (gate reached, fewer than WELCOME_DAYS game days since it). */
+  function welcomeOpen(b) { return welcomeOn(b) && day(b) - day(ACTIVATE_WELCOME_BLOCK) < WELCOME_DAYS; }
+  function welcomeListed(a) { return !!a && WELCOME_SET.hasOwnProperty(a); }
+  /** welcomeEggArt(bh, tx, b, k): the art of starter egg k (0-based). The last egg is Golden (best rarity of 3 rolls); own sub-ids 89000+ (loot is 88000+). */
+  function welcomeEggArt(bh, tx, b, k) { var n = k === WELCOME_EGGS - 1 ? 3 : 1, best = null, bid = null;
+    for (var i = 0; i < n; i++) { var id = tx + ':' + (89000 + k * 10 + i), a = hatchArt(bh, id, b); if (!best || a.tierIndex > best.tierIndex) { best = a; bid = id; } }
+    return { art: noBornShades(best), id: bid }; }
+  /** welcomeWhy(w, a, b): why wallet a can't claim at block b, or null. */
+  function welcomeWhy(w, a, b) { if (!welcomeOn(b)) return 'The holder welcome gift opens at block ' + (ACTIVATE_WELCOME_BLOCK == null ? '(not set yet)' : ACTIVATE_WELCOME_BLOCK);
+    if (!welcomeOpen(b)) return 'The holder welcome gift has ended (it was open for ' + WELCOME_DAYS + ' game days)';
+    if (!welcomeListed(a)) return 'This wallet is not on the holder welcome list (wallets that held XCPETS at block ' + WELCOME_SNAPSHOT_BLOCK + ' and had never played)';
+    if (w && w.welcome && w.welcome[a]) return 'This wallet already claimed its welcome gift'; return null; }
+  /** welcomeInfo(w, a, nb): the gift as the page shows it: { on, open, listed, claimed, rec, eggs, meals, meal (price of 1 meal now), endsDay, daysLeft, gate }. */
+  function welcomeInfo(w, a, nb) { if (!w || !a) return null; nb = nb != null ? nb : (w.tip || 0) + 1; var R = (w.welcome && w.welcome[a]) || null, on = welcomeOn(nb);
+    return { on: on, open: welcomeOpen(nb), listed: welcomeListed(a), claimed: !!R, rec: R, eggs: WELCOME_EGGS, meals: WELCOME_MEALS, meal: costAt(w, COSTS.feedMin, nb), gate: ACTIVATE_WELCOME_BLOCK,
+      daysLeft: on ? Math.max(0, WELCOME_DAYS - (day(nb) - day(ACTIVATE_WELCOME_BLOCK))) : WELCOME_DAYS }; }
+  function welcomePlan() { return { tag: 'pet:welcome', amount: WELCOME_COST, label: 'Claim your holder welcome gift' }; }
   /* a piece still on a dead pet (not a zombie, not grave-locked) is spare too: the end-of-block sweep takes it off anyway, and the page's finished world
    * already shows it in the stash, so the preview and the replay agree (found by tools/gear-forge-test.js: 138 such pieces in one wallet) */
   function onDead(w, g, b) { if (g.on == null) return true; var q = w.byId[g.on]; if (!q) return false; liveAt(w, q, b); return !!q.dead && !isZ(q) && !q.community; }
@@ -572,12 +632,12 @@
       return { ok: sm.list.length > 0, why: sm.list.length ? null : 'No spare copies at that rarity (one copy of every piece is always kept).', n: sm.list.length, dust: sm.dust, byTier: byT, before: dustOf(w, a), after: dustOf(w, a) + sm.dust }; }
     if (kind === 'fuse') { var fg = fuseGroups(w, a, b), up = [0, 0, 0, 0]; fg.forEach(function (f) { up[f.tier + 1]++; });
       return { ok: fg.length > 0, why: fg.length ? null : 'Fuse needs 3 spare copies of the same piece (after keeping one).', n: fg.length, used: fg.length * FUSE_N, upTo: up, groups: fg }; }
-    if (kind === 'dustroll') { var p = w.byId[arg], d = dustOf(w, a), why = !p ? 'no such pet' : p.owner !== a ? 'not your pet' : p.released ? 'released' : (liveAt(w, p, b), p.dead) ? 'dead' : d < DUST_ROLL ? 'needs ' + DUST_ROLL + ' Gear Dust (you have ' + d + ')' : null;
+    if (kind === 'dustroll') { if (arg && typeof arg === 'object') { if (arg.slot && !dropsOn(b)) return { ok: false, why: 'picking the roll slot opens at a later block' }; arg = arg.petId; } var p = w.byId[arg], d = dustOf(w, a), why = !p ? 'no such pet' : p.owner !== a ? 'not your pet' : p.released ? 'released' : (liveAt(w, p, b), p.dead) ? 'dead' : d < DUST_ROLL ? 'needs ' + DUST_ROLL + ' Gear Dust (you have ' + d + ')' : null;
       return { ok: !why, why: why, n: why ? 0 : 1, before: d, after: why ? d : d - DUST_ROLL }; }
     return { ok: false, why: 'unknown forge action' }; }
   /** forgePlan(w, a, kind, arg, b) -> the burn plan for one forge action (tag + amount) or { ok:false, why }. */
   function forgePlan(w, a, kind, arg, b) { var v = forgePreview(w, a, kind, arg, b); if (!v.ok) return v;
-    v.tag = kind === 'gearup' ? 'pet:gearup' + (arg && arg.length ? ':' + arg.slice(0, GEARUP_MAX_IDS).join(':') : '') : kind === 'smash' ? 'pet:smash:' + 'CURL'[arg | 0] : kind === 'fuse' ? 'pet:fuse' : 'pet:dustroll:' + arg;
+    v.tag = kind === 'gearup' ? 'pet:gearup' + (arg && arg.length ? ':' + arg.slice(0, GEARUP_MAX_IDS).join(':') : '') : kind === 'smash' ? 'pet:smash:' + 'CURL'[arg | 0] : kind === 'fuse' ? 'pet:fuse' : 'pet:dustroll:' + (arg && typeof arg === 'object' ? arg.petId + (arg.slot && PICK_SLOT_OUT[arg.slot] && dropsOn(b) ? ':' + PICK_SLOT_OUT[arg.slot] : '') : arg);
     v.amount = FORGE_COST; v.label = kind === 'gearup' ? 'Gear up: ' + v.n + ' piece' + (v.n === 1 ? '' : 's') + ' on ' + v.pets + ' pet' + (v.pets === 1 ? '' : 's') : kind === 'smash' ? 'Smash ' + v.n + ' spare piece' + (v.n === 1 ? '' : 's') + ' into ' + v.dust + ' Gear Dust' : kind === 'fuse' ? 'Fuse ' + v.used + ' pieces into ' + v.n : 'Dust roll for #' + arg + ' (' + DUST_ROLL + ' Gear Dust)';
     return v; }
   /* ===== GEAR STASH (Jake Nov 28 2026: "gear is not fun", pets covered in gear he never chose; he loved all the suggestions on the gear plan page).
@@ -657,6 +717,40 @@
     return GEAR_SETS.filter(function (S) { return S.items.every(function (id) { return have[id]; }); }).map(function (S) { return S.key; }); }
   /** setsOf(w, petId, b) -> keys of the sets the pet wears complete on chain (b defaults to the next block; none before the gate). */
   function setsOf(w, petId, b) { b = b != null ? b : ((w && w.tip) || 0) + 1; if (!w || !stashOn(b)) return []; return setsIn(wornOf(w, petId)); }
+  /* GEAR DROPS (Jake Nov 28 2026, "everyone is overloaded in gear": options 1 + 2 + 3 of the Better Gear Drops page). From ACTIVATE_GEAR_DROPS_BLOCK:
+   *  1. LUCKY DUST: a lucky drop (stage-up 25%, meal 2%; same odds and seed) gives LUCKY_DUST Gear Dust instead of a saved Pepe Wheel spin. Spins already
+   *     saved still work. 100 Dust (DUST_ROLL) buys a roll, so 10 drops make 1 piece instead of 10 pieces.
+   *  2. PICK THE SLOT: pet:spin:SLOT (paid wheel spin) and pet:dustroll:ID:SLOT roll in that slot (SLOT = HEADWEAR GRIP ARMOR DRIP GUISE RIDE, or the
+   *     old OUTFITS / FOOTWEAR codes). A pet with no piece for that slot gets the usual random slot.
+   *  3. LUCKY METERS (per wallet, w.luck[a] = { r, l }): every paid roll (pet:spin, pet:roll, pet:dustroll) that is not Rare or better adds 1 to r, and
+   *     every one that is not Legendary adds 1 to l. When r reaches LUCKY_RARE_AT (10) the next paid roll is Rare or better; when l reaches LUCKY_LEG_AT
+   *     (40) it is Legendary (the pet's tier cap is lifted for that piece). A Rare+ piece empties r, a Legendary empties both. A guaranteed roll whose
+   *     pet and slot have no such piece rolls as usual and the meter stays full. Saved spins and free rolls never touch the meters.
+   * Before the gate pet:spin:SLOT and pet:dustroll:ID:SLOT are unknown tags (as before) and nothing else changes (replay SAME). */
+  var ACTIVATE_GEAR_DROPS_BLOCK = 978000; /* <<< GEAR DROPS GATE: feed tip 977,956 (Nov 28 2026 ~17:20 UTC), after the welcome gift gate 977,990 */
+  var LUCKY_DUST = 10, LUCKY_RARE_AT = 10, LUCKY_LEG_AT = 40, PICK_SLOT_CODES = { HEADWEAR: 'head', GRIP: 'hand', ARMOR: 'body', OUTFITS: 'body', DRIP: 'back', GUISE: 'face', RIDE: 'feet', FOOTWEAR: 'feet' };
+  function dropsOn(b) { return ACTIVATE_GEAR_DROPS_BLOCK != null && b != null && Number(b) >= ACTIVATE_GEAR_DROPS_BLOCK; }
+  function luckRec(w, a) { if (!w.luck) w.luck = {}; return w.luck[a] || (w.luck[a] = { r: 0, l: 0, rare: 0, leg: 0 }); }
+  /** luckInfo(w, a) -> { r, l, rareAt, legAt, nextRare, nextLeg }: the wallet's lucky meters (page + pre-sign; zeros before any paid roll). */
+  function luckInfo(w, a) { var R = (w && w.luck && w.luck[a]) || { r: 0, l: 0 }; return { r: R.r, l: R.l, rareAt: LUCKY_RARE_AT, legAt: LUCKY_LEG_AT, nextRare: R.r >= LUCKY_RARE_AT, nextLeg: R.l >= LUCKY_LEG_AT }; }
+  /** luckFloor(w, a, b) -> the lowest gear tier the wallet's next paid roll is promised (0 none, 2 Rare+, 3 Legendary). */
+  function luckFloor(w, a, b) { if (!dropsOn(b)) return 0; var R = (w.luck && w.luck[a]) || { r: 0, l: 0 }; return R.l >= LUCKY_LEG_AT ? 3 : R.r >= LUCKY_RARE_AT ? 2 : 0; }
+  /** luckPick(hex, slot, p, floor) -> a piece of tier >= floor (Legendary only for floor 3) the pet can wear in that slot, any pet tier, or null. */
+  function luckPick(hex, slot, p, floor) { var P = RAW.map(view).filter(function (x) { return x && !x.noRoll && (x.rollSlot || x.slot) === slot && (floor >= 3 ? x.tier === 3 : x.tier >= floor) && eligible(x.alias ? BY_ID[x.alias] : x, p.species, bodyOf(p), p.tier); });
+    if (!P.length) return null; var tot = P.reduce(function (s2, x) { return s2 + (x.w || 1); }, 0), r = parseInt(hex.slice(0, 12), 16) % tot;
+    for (var i = 0; i < P.length; i++) { if (r < (P[i].w || 1)) return P[i].alias ? BY_ID[P[i].alias] : P[i]; r -= (P[i].w || 1); } var z = P[P.length - 1]; return z.alias ? BY_ID[z.alias] : z; }
+  /** paidRoll(w, a, p, hex, b, slot) -> { it, slot, lucky }: one paid roll for pet p. Before the gate it is the old roll (rollSlotOf + pickItem). */
+  function paidRoll(w, a, p, hex, b, slot, oldSlot) { var sl = oldSlot, it, lucky = 0;
+    if (dropsOn(b) && slot) { var tryIt = pickItem(hex, slot, p.species, p.tier, dedupFor(w, b, p.owner), bodyOf(p)); if (tryIt) sl = slot; }
+    var fl = luckFloor(w, a, b); if (fl) { var li = luckPick(sha(hex + 'XCPETS:v2:lucky-meter'), sl, p, fl); if (li) { it = li; lucky = fl; } }
+    if (!it) it = pickItem(hex, sl, p.species, p.tier, dedupFor(w, b, p.owner), bodyOf(p));
+    return { it: it, slot: sl, lucky: lucky }; }
+  /** luckAfter(w, a, it, b): move the wallet's meters after a paid roll gave piece it (nothing before the gate). */
+  var PICK_SLOT_OUT = { head: 'HEADWEAR', hand: 'GRIP', body: 'ARMOR', back: 'DRIP', face: 'GUISE', feet: 'RIDE' };
+  /** spinTag(slot, b) -> the paid wheel spin tag: 'pet:spin', or 'pet:spin:RIDE' etc. from the gate when a slot is picked. */
+  function spinTag(slot, b) { return dropsOn(b) && PICK_SLOT_OUT[slot] ? 'pet:spin:' + PICK_SLOT_OUT[slot] : 'pet:spin'; }
+  function luckAfter(w, a, it, b) { if (!dropsOn(b) || !it) return; var R = luckRec(w, a), t = it.tier | 0;
+    if (t >= 3) { R.r = 0; R.l = 0; R.leg++; R.rare++; } else if (t >= 2) { R.r = 0; R.l++; R.rare++; } else { R.r++; R.l++; } }
   var FEED_LIST_BLOCK = 972132;    // set at deploy 2026-10-19: chain tip 972126 + 6 (Counterparty API 972126, Bitcoin 972126)
   var THRESHOLDS = [0, 69, 8349, 22149, 41469, 69069];             // normal pets (unchanged; Mythic day 9 at 1 meal/day)
   var MEAL_SIZES = [0, 4140, 6900, 9660, 9200];
@@ -2567,6 +2661,7 @@
       var rwr = frDecode(p[3]), rwa = parseInt(p[2], 32); if (rwr && rwr.length >= 2 && rwr.length % 2 === 0 && rwa < FR_ANCHOR_MOD && rwr.every(function (v, k) { return k === 0 || v > 0; })) return { action: 'rewear', a: rwa, runs: rwr }; }
     if (a === 'USESPIN' && p.length === 3 && p[2] === 'ALL') return { action: 'usespin', n: 0, all: true }; /* use ALL saved spins; unknown tag (community food) below ACTIVATE_USE_ALL_SPINS_BLOCK */
     if (a === 'USESPIN' && (p.length === 2 || (p.length === 3 && /^(10|[1-9])$/.test(p[2])))) return { action: 'usespin', n: p.length === 3 ? n(2) : 1 }; /* saved spins; inert before ACTIVATE_SPINS_BLOCK; N > 10 is invalid */
+    if (a === 'SPIN' && p.length === 3 && PICK_SLOT_CODES[p[2]]) return { action: 'spin', slot: PICK_SLOT_CODES[p[2]] }; /* GEAR DROPS: pick the slot (unknown tag before ACTIVATE_GEAR_DROPS_BLOCK) */
     if (a === 'SPIN' && p.length === 2) return { action: 'spin' }; /* Pepe Wheel spin (random pet); inert before ACTIVATE_WHEEL_RANDOM_BLOCK */
     if (a === 'GIVE' && p.length === 4 && idOk(p[2]) && /^[1-9A-V][0-9A-V]{0,6}$/.test(p[3])) return { action: 'give', petId: n(2), to: parseInt(p[3], 32) }; /* gifting; inert before ACTIVATE_GIVE_BLOCK */
     if (a === 'GIVES' && (p.length === 4 || p.length === 5) && /^[1-9A-V][0-9A-V]{0,6}$/.test(p[2])) { /* batch gift; inert before ACTIVATE_GIVE_BLOCK */
@@ -2658,7 +2753,9 @@
     if (a === 'GEAROFF' && p.length >= 2 && p.length <= 2 + GEAROFF_MAX_IDS) { for (var goi = 2; goi < p.length; goi++) if (!idOk(p[goi])) return { action: 'invalid' }; return { action: 'gearoff', ids: p.slice(2).map(Number) }; } /* GEAR STASH (unknown tags before ACTIVATE_GEAR_STASH_BLOCK) */
     if (a === 'WEAR' && p.length >= 4 && p.length <= 3 + WEAR_MAX && idOk(p[2]) && t.length <= MAX_TAG_BYTES) { var wgs = []; for (var wgi = 3; wgi < p.length; wgi++) { if (!/^(0|[1-9A-V][0-9A-V]{0,6})$/.test(p[wgi])) return { action: 'invalid' }; var wgid = 'g' + parseInt(p[wgi], 32); if (wgs.indexOf(wgid) >= 0) return { action: 'invalid' }; wgs.push(wgid); } return { action: 'wear', petId: n(2), gids: wgs }; }
     if (a === 'DUSTROLL' && p.length === 3 && idOk(p[2])) return { action: 'dustroll', petId: n(2) };
+    if (a === 'DUSTROLL' && p.length === 4 && idOk(p[2]) && PICK_SLOT_CODES[p[3]]) return { action: 'dustroll', petId: n(2), slot: PICK_SLOT_CODES[p[3]] }; /* GEAR DROPS: pick the slot */
     if (a === 'LOOT' && p.length === 2) return { action: 'loot' }; /* DAILY LOOT (unknown tag = community food before ACTIVATE_LOOT_BLOCK) */
+    if (a === 'WELCOME' && p.length === 2) return { action: 'welcome' }; /* HOLDER WELCOME GIFT (unknown tag = community food before ACTIVATE_WELCOME_BLOCK) */
     if ((a === 'HD' || a === 'HU') && t.length <= MAX_TAG_BYTES) { /* on-chain discard / add back (community food before ACTIVATE_ONCHAIN_DISCARD_BLOCK) */
       var hide = a === 'HD';
       if (p.length === 3 && /^(ALL|C|U|R|L|NF|S[0-5])$/.test(p[2])) return { action: hide ? 'hd' : 'hu', filter: p[2].toLowerCase() };
@@ -3219,6 +3316,7 @@
     var b = (tip || w.tip || 0) + 1, me = o.me, P = function (id) { return w.byId[id]; }, pend = (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean), amt = plan && plan.amount;
     var rdWhy = retireDeadSendWhy(w, t, b); if (rdWhy) return rdWhy; /* UI only: block a burn at a pet that has left, before anything is signed */
     if (retiredAt(t, b)) return RETIRED_ACTIONS[t.action] + ' was retired at block ' + ACTIVATE_RETIRE_TAGS_BLOCK + ': this burn would only be community food';
+    if (t.slot && (t.action === 'spin' || t.action === 'dustroll') && !dropsOn(b)) return 'picking the roll slot opens at a later block'; /* GEAR DROPS gate */
     if (t.action === 'invalid') return 'this tag is not a game action, so the burn would only be community food (' + String(tag).slice(0, 40) + ')'; /* GEAR STASH audit: a malformed pet: tag (e.g. a wear with no gear numbers) used to pass this check */
     if (t.runs && (t.action === 'feedr' || t.action === 'chores' || t.action === 'pantry' || t.action === 'cemr')) { var rpw = pickSendWhy(w, t, plan, me, b, pend); if (rpw) return rpw; } /* first: a shifted list is the real reason, whatever else it breaks. Every runs burn: picked pets = named pets (hd/hu, ut/rw below) */
     if (t.action === 'feed' || t.action === 'feedm' || t.action === 'feedr' || (t.action === 'chores' && t.runs)) { var fsw = feedSendWhy(w, t, me, b, amt, pend); if (fsw) return fsw; } /* wasted-burns audit: every feed, pet by pet */
@@ -3233,6 +3331,8 @@
     if (t.action === 'loot') { if (!lootOn(b)) return 'Daily Loot prizes open at block ' + (ACTIVATE_LOOT_BLOCK == null ? '(not set yet)' : ACTIVATE_LOOT_BLOCK); if (amt != null && !(Number(amt) >= LOOT_COST)) return 'below Daily Loot cost 1 dander';
       if (pend.some(function (q) { return q.action === 'loot'; })) return 'your chest claim is already waiting to confirm';
       if (me && w.loot && w.loot[me] && w.loot[me].day === day(b)) return 'You already opened today’s chest. A new one unlocks next game day.'; return null; } /* DAILY LOOT: never sign a second claim the same game day */
+    if (t.action === 'welcome') { if (amt != null && !(Number(amt) >= WELCOME_COST)) return 'below the welcome gift cost 1 dander'; if (pend.some(function (q) { return q.action === 'welcome'; })) return 'your welcome gift claim is already waiting to confirm';
+      var wwy = welcomeWhy(w, me, b); if (wwy && (me || !welcomeOpen(b))) return wwy; return null; } /* HOLDER WELCOME GIFT: never sign a claim the rules would reject */
     if (t.action === 'hd' || t.action === 'hu') { if (!hdOn(b)) return 'on-chain discard opens at block ' + ACTIVATE_ONCHAIN_DISCARD_BLOCK; if (amt != null && !(Number(amt) >= HD_COST)) return 'below discard cost 1 dander'; return pickSendWhy(w, t, plan, me, b); }
     if (t.action === 'feedr') { if (!feedRunsOn(b)) return 'one-burn feeding opens at block ' + ACTIVATE_FEED_RUNS_BLOCK; if (plan && plan.anchor != null && b - plan.anchor > 900) return 'this feed plan is too old, press Feed again'; }
     if (t.action === 'swap' || t.action === 'swapok' || t.action === 'swapno') { if (!giveOn(b)) return 'swaps open at a later block';
@@ -4591,6 +4691,7 @@
     function token(p, kind) { if (b < ACTIVATE_TOKENS_BLOCK || !bh || !p) return;
       var d = sha(bh + r.tx_hash + ':' + p.id + 'XCPETS:v2:token-drop'); if (parseInt(d.slice(0, 8), 16) % 10000 >= TOKEN_DROP_10K[kind]) return;
       liveAt(w, p, b); p.tokens = (p.tokens || 0) + 1; w.tokens[p.owner] = (w.tokens[p.owner] || 0) + 1;
+      if (dropsOn(b)) { w.dust = w.dust || {}; w.dust[p.owner] = dustOf(w, p.owner) + LUCKY_DUST; return L(r, 'token', '#' + p.id + ' found a lucky drop (' + (kind === 'meal' ? 'meal' : 'stage-up') + '): +' + LUCKY_DUST + ' Gear Dust (' + w.dust[p.owner] + ')', { petId: p.id, token: true, dust: LUCKY_DUST, wk: 'tok' + p.id }); } /* GEAR DROPS: Dust, not a spin */
       if (spinsOn(b)) { earnSpin(w, p.owner, b, r.tx_hash, kind === 'meal' ? 'lucky-meal' : 'lucky-stage'); return L(r, 'token', '#' + p.id + ' found a lucky drop (' + (kind === 'meal' ? 'meal' : 'stage-up') + '): +1 saved Pepe Wheel spin', { petId: p.id, token: true, spin: true, wk: 'tok' + p.id }); } /* saved spins */
       var h = sha(bh + r.tx_hash + ':' + p.id + 'XCPETS:v2:token-roll'), sl = rollSlotOf(p, h, b), it = pickItem(h, sl, p.species, p.tier, dedupFor(w, b, p.owner), bodyOf(p));
       if (!it) return L(r, 'token', '#' + p.id + ' found a roll token (' + (kind === 'meal' ? 'meal' : 'stage-up') + '), no gear for ' + slotLabel(sl), { petId: p.id, token: true });
@@ -4604,9 +4705,11 @@
     if (t.action === 'chores' && !choresOn(b)) t = { action: 'invalid' }; /* daily chores OFF: same as before (unknown tag) */
     if (t.action === 'grind' && !grindOn(b)) t = { action: 'invalid' }; /* MEAT GRINDER OFF: same as before (unknown tag, community food) */
     if (t.action === 'grind' && t.maxT != null && !grind2On(b)) t = { action: 'invalid' }; /* pet:grind:N:T before MEAT GRINDER 2: unknown tag, as before */
+    if (t.slot && (t.action === 'spin' || t.action === 'dustroll') && !dropsOn(b)) t = { action: 'invalid' }; /* GEAR DROPS OFF: pick-the-slot tags stay unknown */
     if (STASH_ACTIONS[t.action] && !stashOn(b)) t = { action: 'invalid' }; /* GEAR STASH OFF: same as before (unknown tag, community food) */
     if (FORGE_ACTIONS[t.action] && !forgeOn(b)) t = { action: 'invalid' }; /* GEAR FORGE OFF: same as before (unknown tag, community food) */
     if (t.action === 'loot' && !lootOn(b)) t = { action: 'invalid' }; /* DAILY LOOT OFF: same as before (unknown tag, community food) */
+    if (t.action === 'welcome' && !welcomeOn(b)) t = { action: 'invalid' }; /* WELCOME GIFT OFF: same as before (unknown tag, community food) */
     if (t.action === 'pantry' && !pantryOn(b)) t = { action: 'invalid' }; /* pantry OFF: same as before (unknown tag) */
     if (t.action === 'dip' && !dipOn(b)) t = { action: 'invalid' }; /* POOL DIP OFF: same as before (unknown tag) */
     if (t.action === 'raid' && !raidOn(b)) t = { action: 'invalid' }; /* raids OFF: same as before (unknown tag) */
@@ -4751,10 +4854,10 @@
       case 'dustroll': { /* GEAR FORGE: 100 Gear Dust = one gear roll for the pet, same as pet:roll:ID */
         var dg = pet(t.petId), dwy = !(amt >= FORGE_COST) ? 'below dust roll cost 1 dander' : !dg ? 'no such pet' : dg.released ? 'released' : dg.owner !== src ? 'owner only' : dg.dead ? 'dead' : dustOf(w, src) < DUST_ROLL ? 'not enough Gear Dust (' + dustOf(w, src) + ' of ' + DUST_ROLL + ')' : !bh ? 'block hash pending' : null;
         if (dwy) return L(r, 'rejected', dwy);
-        var dh = sha(bh + r.tx_hash + 'XCPETS:v2:gear-roll'), dsl = rollSlotOf(dg, dh, b), dit = pickItem(dh, dsl, dg.species, dg.tier, dedupFor(w, b, dg.owner), bodyOf(dg));
+        var dh = sha(bh + r.tx_hash + 'XCPETS:v2:gear-roll'), dpr = paidRoll(w, src, dg, dh, b, t.slot, rollSlotOf(dg, dh, b)), dsl = dpr.slot, dit = dpr.it;
         if (!dit) return L(r, 'rejected', 'dust roll: no piece fits #' + dg.id);
-        w.dust[src] = dustOf(w, src) - DUST_ROLL; var dni = newItem(w, dit, dg.owner, 'dustroll'); dni.rolledOn = dg.id; placeRolled(w, dg, dni, b);
-        return L(r, 'roll', '#' + dg.id + ' dust roll: ' + dit.label + ' (' + slotLabel(dsl) + ') · ' + w.dust[src] + ' Gear Dust left', { petId: dg.id, gid: dni.gid, dust: true }); }
+        w.dust[src] = dustOf(w, src) - DUST_ROLL; var dni = newItem(w, dit, dg.owner, 'dustroll'); dni.rolledOn = dg.id; placeRolled(w, dg, dni, b); luckAfter(w, src, dit, b); if (dpr.lucky) dni.lucky = dpr.lucky;
+        return L(r, 'roll', '#' + dg.id + ' dust roll: ' + dit.label + ' (' + slotLabel(dsl) + ')' + (dpr.lucky ? ' · lucky meter ' + (dpr.lucky >= 3 ? 'Legendary' : 'Rare+') : '') + ' · ' + w.dust[src] + ' Gear Dust left', dpr.lucky ? { petId: dg.id, gid: dni.gid, dust: true, lucky: dpr.lucky } : { petId: dg.id, gid: dni.gid, dust: true }); }
       case 'loot': { /* DAILY LOOT: once per game day, prize from the block hash (see ACTIVATE_LOOT_BLOCK) */
         if (!(amt >= LOOT_COST)) return L(r, 'rejected', 'below Daily Loot cost 1 dander');
         if (!bh) return L(r, 'rejected', 'block hash pending');
@@ -4767,6 +4870,15 @@
         LR.last = { day: LD, block: b, tx: r.tx_hash, prize: lpz, chest: lch, meals: lml, credit: lcr, petId: lpet ? lpet.id : null, tier: lpet ? lpet.tier : null, streak: lst };
         return L(r, 'loot', 'Daily Loot day ' + lst + (lch ? ' (' + (lch === 'gold' ? 'Gold' : 'Lucky') + ' Chest)' : '') + ': ' + LOOT_LABEL[lpz] + (lpet ? ' #' + lpet.id + ' (' + TIER_LABELS[lpet.tier] + ' ' + speciesLabel(lpet.species) + ')' : '') + (lml ? (lpet ? ' + ' : ' = ') + lml + ' meal' + (lml === 1 ? '' : 's') + ' (' + lcr + ' XCPETS) into the Pantry' : ''),
           { prize: lpz, chest: lch, streak: lst, meals: lml, credit: lcr, petId: lpet ? lpet.id : null }); }
+      case 'welcome': { /* HOLDER WELCOME GIFT: once per listed wallet (see ACTIVATE_WELCOME_BLOCK) */
+        if (!(amt >= WELCOME_COST)) return L(r, 'rejected', 'below the welcome gift cost 1 dander');
+        var wwhy = welcomeWhy(w, src, b); if (wwhy) return L(r, 'rejected', 'welcome gift: ' + wwhy);
+        if (!bh) return L(r, 'rejected', 'block hash pending');
+        var WE = [], wmc = costAt(w, COSTS.feedMin, b), wcr = r8(wmc * WELCOME_MEALS), WP = pantryRec(w, src); WP.bal = r8(WP.bal + wcr); WP.won = r8((WP.won || 0) + wcr);
+        for (var wk = 0; wk < WELCOME_EGGS; wk++) { var wea = welcomeEggArt(bh, r.tx_hash, b, wk), wpet = mk(w, src, wea.art, b, bornCare(b), wea.id); wpet.welcome = wk === WELCOME_EGGS - 1 ? 'golden' : 'egg'; WE.push(wpet); token(wpet, 'stageUp'); }
+        w.welcome = w.welcome || {}; w.welcome[src] = { block: b, tx: r.tx_hash, eggs: WE.map(function (q) { return q.id; }), meals: WELCOME_MEALS, credit: wcr };
+        return L(r, 'welcome', 'Holder welcome gift: ' + WE.map(function (q) { return '#' + q.id + ' (' + TIER_LABELS[q.tier] + ' ' + speciesLabel(q.species) + ')'; }).join(', ') + ' + ' + WELCOME_MEALS + ' meals (' + wcr + ' XCPETS) into the Pantry',
+          { eggs: WE.map(function (q) { return q.id; }), meals: WELCOME_MEALS, credit: wcr }); }
       case 'hd': case 'hu': { /* ON-CHAIN DISCARD / ADD BACK. 1 dander for the burn. Ineligible pets are skipped, not used to reject the rest. */
         if (!hdOn(b)) return L(r, 'plain', 'plain burn (community food)');
         if (!(amt >= HD_COST)) return L(r, 'rejected', 'below discard cost 1 dander');
@@ -4853,11 +4965,12 @@
       case 'roll': {
         if (wheelOn(b)) { if (below(w, amt, COSTS.roll, b)) return L(r, 'rejected', 'below roll cost ' + costAt(w, COSTS.roll, b)); if (!bh) return L(r, 'rejected', 'block hash pending');
           var wpool = wheelPool(w, src, b, true), wg = wheelPick(wpool, sha(bh + r.tx_hash + 'XCPETS:v2:wheel-pet')); if (!wg) return L(r, 'rejected', 'Pepe Wheel: no living pet');
-          var wopen = (wg.openSlots || []).length > 0, wh = sha(bh + r.tx_hash + 'XCPETS:v2:gear-roll'), wsl = anySlotOn(b) ? rollSlotOf(wg, wh, b) : wopen ? wg.openSlots[parseInt(wh.slice(16, 24), 16) % wg.openSlots.length] : V2_SLOTS[parseInt(wh.slice(16, 24), 16) % V2_SLOTS.length], wit = pickItem(wh, wsl, wg.species, wg.tier, dedupFor(w, b, wg.owner));
-          if (wsl === 'hand' && kekCardOn(w, b) && eligible(KEK_CARD_ITEM, wg.species) && parseInt(sha(bh + r.tx_hash + 'XCPETS:v2:kekcard').slice(0, 12), 16) % KEK_CARD_DROP_N === 0) wit = BY_ID[KEK_CARD_ITEM];
-          var wni = newItem(w, wit, wg.owner, 'roll'); wni.rolledOn = wg.id; wni.wheel = 1; if (anySlotOn(b) || stashOn(b)) placeRolled(w, wg, wni, b); else if (wopen) wear(w, wg, wni);
+          var wopen = (wg.openSlots || []).length > 0, wh = sha(bh + r.tx_hash + 'XCPETS:v2:gear-roll'), wsl = anySlotOn(b) ? rollSlotOf(wg, wh, b) : wopen ? wg.openSlots[parseInt(wh.slice(16, 24), 16) % wg.openSlots.length] : V2_SLOTS[parseInt(wh.slice(16, 24), 16) % V2_SLOTS.length], wit, wlk = 0;
+          if (dropsOn(b)) { var wpr = paidRoll(w, src, wg, wh, b, t.slot, wsl); wsl = wpr.slot; wit = wpr.it; wlk = wpr.lucky; } else wit = pickItem(wh, wsl, wg.species, wg.tier, dedupFor(w, b, wg.owner)); /* GEAR DROPS: picked slot + lucky meters (before: the old roll, unchanged) */
+          if (!wlk && wsl === 'hand' && kekCardOn(w, b) && eligible(KEK_CARD_ITEM, wg.species) && parseInt(sha(bh + r.tx_hash + 'XCPETS:v2:kekcard').slice(0, 12), 16) % KEK_CARD_DROP_N === 0) wit = BY_ID[KEK_CARD_ITEM];
+          var wni = newItem(w, wit, wg.owner, 'roll'); wni.rolledOn = wg.id; wni.wheel = 1; if (anySlotOn(b) || stashOn(b)) placeRolled(w, wg, wni, b); else if (wopen) wear(w, wg, wni); luckAfter(w, src, wit, b); if (wlk) wni.lucky = wlk;
           var wT = wpool.reduce(function (s2, p2) { return s2 + wheelWt(p2); }, 0);
-          return L(r, 'roll', 'Pepe Wheel picked #' + wg.id + ' (weight ' + wheelWt(wg) + ' of ' + wT + '): ' + wit.label + ' (' + slotLabel(wsl) + ')' + (wni.on === wg.id ? ' worn' : wni.bag != null ? ' -> #' + wg.id + "'s bag (slot locked)" : wni.stashed ? ' -> stash' : ' -> gear bag'), { petId: wg.id, gid: wni.gid, wheel: wpool.length, wheelW: wheelWt(wg), wheelT: wT }); }
+          return L(r, 'roll', 'Pepe Wheel picked #' + wg.id + ' (weight ' + wheelWt(wg) + ' of ' + wT + '): ' + wit.label + ' (' + slotLabel(wsl) + ')' + (wni.on === wg.id ? ' worn' : wni.bag != null ? ' -> #' + wg.id + "'s bag (slot locked)" : wni.stashed ? ' -> stash' : ' -> gear bag') + (wlk ? ' · lucky meter ' + (wlk >= 3 ? 'Legendary' : 'Rare+') : ''), wlk ? { petId: wg.id, gid: wni.gid, wheel: wpool.length, wheelW: wheelWt(wg), wheelT: wT, lucky: wlk } : { petId: wg.id, gid: wni.gid, wheel: wpool.length, wheelW: wheelWt(wg), wheelT: wT }); }
         var g = pet(t.petId), wy = !g ? 'no such pet' : g.released ? 'released' : g.owner !== src ? 'owner only' : g.dead ? 'dead' : below(w, amt, COSTS.roll, b) ? 'below roll cost ' + costAt(w, COSTS.roll, b) : !bh ? 'block hash pending' : null;
         if (wy) return L(r, 'rejected', wy);
         var h = sha(bh + r.tx_hash + 'XCPETS:v2:gear-roll'), slot = rollSlotOf(g, h, b), it = pickItem(h, slot, g.species, g.tier, dedupFor(w, b, g.owner), bodyOf(g));
@@ -6461,7 +6574,7 @@
     return ranked.filter(function (r) { return r.p.owner === owner; }).map(function (r) {
       var top = r.rank <= n - r.rank + 1, pct = Math.max(1, Math.ceil((top ? r.rank : n - r.rank + 1) / n * 100));
       return { rank: r.rank, total: n, id: r.p.id, name: r.p.name, half: top ? 'top' : 'bottom', pct: pct, label: '#' + r.rank + ' of ' + n, note: (top ? 'top ' : 'bottom ') + pct + '%' }; }); }
-  return { ACTIVATE_EGG_HATCH_BLOCK: ACTIVATE_EGG_HATCH_BLOCK, eggHatchOn: eggHatchOn, bornCare: bornCare, hatchMealFree: hatchMealFree, eggHatchGate: function () { return ACTIVATE_EGG_HATCH_BLOCK; }, _setEggHatch: function (b) { ACTIVATE_EGG_HATCH_BLOCK = b == null ? null : Number(b); }, ACTIVATE_GEAR_STASH_BLOCK: ACTIVATE_GEAR_STASH_BLOCK, GEAR_SETS: GEAR_SETS, SET_BONUS: SET_BONUS, setOfItem: setOfItem, setsIn: setsIn, setsOf: setsOf, stashGate: function () { return ACTIVATE_GEAR_STASH_BLOCK; }, _setGearStash: function (b) { ACTIVATE_GEAR_STASH_BLOCK = b == null ? null : Number(b); }, stashOn: stashOn, stashPreview: stashPreview, stashPlan: stashPlan, gearOffList: gearOffList, wearCheck: wearCheck, gidCode: gidCode, GEAROFF_MAX_IDS: GEAROFF_MAX_IDS, WEAR_MAX: WEAR_MAX, ACTIVATE_GEAR_FORGE_BLOCK: ACTIVATE_GEAR_FORGE_BLOCK, forgeGate: function () { return ACTIVATE_GEAR_FORGE_BLOCK; }, _setGearForge: function (b) { ACTIVATE_GEAR_FORGE_BLOCK = b; }, forgeOn: forgeOn, forgePreview: forgePreview, forgePlan: forgePlan, gearUpMoves: gearUpMoves, dustOf: dustOf, FORGE_COST: FORGE_COST, DUST_ROLL: DUST_ROLL, DUST_OF: DUST_OF, FUSE_N: FUSE_N, ACTIVATE_TRANSFER_GAPS_BLOCK: ACTIVATE_TRANSFER_GAPS_BLOCK, transferGapsGate: function () { return ACTIVATE_TRANSFER_GAPS_BLOCK; }, xferOn: xferOn, _setTransferGaps: function (b) { ACTIVATE_TRANSFER_GAPS_BLOCK = b == null ? null : Number(b); }, ACTIVATE_CARRYPICK_BLOCK: ACTIVATE_CARRYPICK_BLOCK, carryPickGate: function () { return ACTIVATE_CARRYPICK_BLOCK; }, carryPickOn: carryPickOn, _setCarryPick: function (b) { ACTIVATE_CARRYPICK_BLOCK = b == null ? null : Number(b); }, ACTIVATE_SPIN_TARGET_BLOCK: ACTIVATE_SPIN_TARGET_BLOCK, spinTargetGate: function () { return ACTIVATE_SPIN_TARGET_BLOCK; }, spinTargetOn: spinTargetOn, _setSpinTargetActivation: function (b) { ACTIVATE_SPIN_TARGET_BLOCK = b; }, spinList: spinList, spinTargetPlans: spinTargetPlans, REWEAR_GRANTS: REWEAR_GRANTS, rewearGrant: rewearGrant, rewearPlan: rewearPlan, rewearPlans: rewearPlans,
+  return { ACTIVATE_EGG_HATCH_BLOCK: ACTIVATE_EGG_HATCH_BLOCK, eggHatchOn: eggHatchOn, bornCare: bornCare, hatchMealFree: hatchMealFree, eggHatchGate: function () { return ACTIVATE_EGG_HATCH_BLOCK; }, _setEggHatch: function (b) { ACTIVATE_EGG_HATCH_BLOCK = b == null ? null : Number(b); }, ACTIVATE_GEAR_DROPS_BLOCK: ACTIVATE_GEAR_DROPS_BLOCK, dropsOn: dropsOn, dropsGate: function () { return ACTIVATE_GEAR_DROPS_BLOCK; }, _setGearDrops: function (b) { ACTIVATE_GEAR_DROPS_BLOCK = b == null ? null : Number(b); }, LUCKY_DUST: LUCKY_DUST, LUCKY_RARE_AT: LUCKY_RARE_AT, LUCKY_LEG_AT: LUCKY_LEG_AT, PICK_SLOT_CODES: PICK_SLOT_CODES, luckInfo: luckInfo, luckFloor: luckFloor, spinTag: spinTag, PICK_SLOT_OUT: PICK_SLOT_OUT, ACTIVATE_GEAR_STASH_BLOCK: ACTIVATE_GEAR_STASH_BLOCK, GEAR_SETS: GEAR_SETS, SET_BONUS: SET_BONUS, setOfItem: setOfItem, setsIn: setsIn, setsOf: setsOf, stashGate: function () { return ACTIVATE_GEAR_STASH_BLOCK; }, _setGearStash: function (b) { ACTIVATE_GEAR_STASH_BLOCK = b == null ? null : Number(b); }, stashOn: stashOn, stashPreview: stashPreview, stashPlan: stashPlan, gearOffList: gearOffList, wearCheck: wearCheck, gidCode: gidCode, GEAROFF_MAX_IDS: GEAROFF_MAX_IDS, WEAR_MAX: WEAR_MAX, ACTIVATE_GEAR_FORGE_BLOCK: ACTIVATE_GEAR_FORGE_BLOCK, forgeGate: function () { return ACTIVATE_GEAR_FORGE_BLOCK; }, _setGearForge: function (b) { ACTIVATE_GEAR_FORGE_BLOCK = b; }, forgeOn: forgeOn, forgePreview: forgePreview, forgePlan: forgePlan, gearUpMoves: gearUpMoves, dustOf: dustOf, FORGE_COST: FORGE_COST, DUST_ROLL: DUST_ROLL, DUST_OF: DUST_OF, FUSE_N: FUSE_N, ACTIVATE_TRANSFER_GAPS_BLOCK: ACTIVATE_TRANSFER_GAPS_BLOCK, transferGapsGate: function () { return ACTIVATE_TRANSFER_GAPS_BLOCK; }, xferOn: xferOn, _setTransferGaps: function (b) { ACTIVATE_TRANSFER_GAPS_BLOCK = b == null ? null : Number(b); }, ACTIVATE_CARRYPICK_BLOCK: ACTIVATE_CARRYPICK_BLOCK, carryPickGate: function () { return ACTIVATE_CARRYPICK_BLOCK; }, carryPickOn: carryPickOn, _setCarryPick: function (b) { ACTIVATE_CARRYPICK_BLOCK = b == null ? null : Number(b); }, ACTIVATE_SPIN_TARGET_BLOCK: ACTIVATE_SPIN_TARGET_BLOCK, spinTargetGate: function () { return ACTIVATE_SPIN_TARGET_BLOCK; }, spinTargetOn: spinTargetOn, _setSpinTargetActivation: function (b) { ACTIVATE_SPIN_TARGET_BLOCK = b; }, spinList: spinList, spinTargetPlans: spinTargetPlans, REWEAR_GRANTS: REWEAR_GRANTS, rewearGrant: rewearGrant, rewearPlan: rewearPlan, rewearPlans: rewearPlans,
     ACTIVATE_BORP_BLOCK: ACTIVATE_BORP_BLOCK, borpGate: function () { return ACTIVATE_BORP_BLOCK; }, borpOn: borpOn, isBorpPair: isBorpPair, _setBorp: function (b) { ACTIVATE_BORP_BLOCK = b == null ? null : Number(b); },
     ACTIVATE_TWIN_ALIKE_BLOCK: ACTIVATE_TWIN_ALIKE_BLOCK, twinAlikeGate: function () { return ACTIVATE_TWIN_ALIKE_BLOCK; }, twinAlikeOn: twinAlikeOn, twinAlike: twinAlike, _setTwinAlike: function (b) { ACTIVATE_TWIN_ALIKE_BLOCK = b == null ? null : Number(b); },
     ACTIVATE_ONEOFONE_CROSS_BLOCK: ACTIVATE_ONEOFONE_CROSS_BLOCK, crossGate: function () { return ACTIVATE_ONEOFONE_CROSS_BLOCK; }, crossOn: crossOn, crossOf: crossOf, crossLabel: crossLabel, petSpeciesLabel: petSpeciesLabel, ACTIVATE_SPECIAL_PAIR_BLOCK: ACTIVATE_SPECIAL_PAIR_BLOCK, specialPairOn: specialPairOn, specialPairOf: specialPairOf, _setSpecialPair: function (b) { ACTIVATE_SPECIAL_PAIR_BLOCK = b; }, ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK: ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK, ACTIVATE_WAGMI_DAYS_FIX_BLOCK: ACTIVATE_WAGMI_DAYS_FIX_BLOCK, wagmiFixOn: wagmiFixOn, SP_PAIR_RETRO: SP_PAIR_RETRO, spPairRetro: spPairRetro, ACTIVATE_RAGNAR_GIFT_BLOCK: ACTIVATE_RAGNAR_GIFT_BLOCK, RAGNAR_GIFT: RAGNAR_GIFT, ragnarGift: ragnarGift, _setRagnarGift: function (b) { ACTIVATE_RAGNAR_GIFT_BLOCK = b; }, _setSpecialPairRetro: function (b) { ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK = b; }, CROSS_PLANS: CROSS_PLANS, _jackpotEgg: jackpotEgg, _setOneOfOneCross: function (b) { ACTIVATE_ONEOFONE_CROSS_BLOCK = b == null ? null : Number(b); },
@@ -6470,6 +6583,7 @@
     grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
+    ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
     dailyChoresGate: function () { return ACTIVATE_DAILY_CHORES_BLOCK; }, choresOn: choresOn, dailyChoresPlan: dailyChoresPlan, DC_PREFIX: DC_PREFIX, DC_BODY: DC_BODY, _setDailyChoresActivation: function (b) { ACTIVATE_DAILY_CHORES_BLOCK = b == null ? null : Number(b); },

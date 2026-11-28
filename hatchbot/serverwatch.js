@@ -42,6 +42,8 @@ export function judge(h, real, feedTip) {
 }
 function mins(ms) { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : (Math.round(m / 6) / 10) + " h"; }
 
+const LAST = { at: 0 }; /* last check time in this isolate (not stored: see serverWatch) */
+export function _resetMemory() { LAST.at = 0; }
 /* store: { get(k) -> string|null, put(k, v) } */
 export function storeOf(env) {
   if (env.DB) return {
@@ -77,14 +79,19 @@ export async function statusText(get) {
 export async function serverWatch(env, tg, now, opts) {
   now = now || Date.now(); opts = opts || {};
   const store = opts.store || storeOf(env); if (!store) return { off: "no storage" };
-  const st = await getJ(store, "sw:state", { at: 0, bad: null, seen: 0, since: 0, alertedAt: 0, alerted: false });
-  if (!opts.force && now - (st.at || 0) < EVERY_MS - 20000) return { skip: true };
+  const st = await getJ(store, "sw:state", null) || { at: 0, bad: null, seen: 0, since: 0, alertedAt: 0, alerted: false };
+  /* Nov 28 2026 (Cloudflare: KV at 50% of the free plan's 1,000 writes a day): the 4-minute pace is kept in this isolate's memory, and
+   * the state is written only when something real changes (a problem starts, is confirmed, alerted, reminded or clears). It used to be
+   * written on every check just to store the time: 360 KV writes a day while all was fine. */
+  const lastAt = Math.max(st.at || 0, LAST.at);
+  if (!opts.force && now - lastAt < EVERY_MS - 20000) return { skip: true };
+  const before = JSON.stringify(Object.assign({}, st, { at: 0 }));
   const [h, real, feed] = await Promise.all([readHealth(opts.get), realHeight(opts.get), readFeedTip(opts.get)]);
   const bad = judge(h, real, feed), out = { bad: bad && bad.code, sent: 0 };
-  st.at = now;
+  st.at = now; LAST.at = now;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
   if (bad) {
-    if (st.bad) st.seen = (st.seen || 0) + 1; else { st.seen = 1; st.since = now; }
+    if (st.bad) st.seen = Math.min(CONFIRM, (st.seen || 0) + 1); else { st.seen = 1; st.since = now; } /* capped: only "confirmed or not" matters */
     st.bad = bad.code;
     if (st.seen >= CONFIRM && !st.alerted) {
       await send("🚨 XCPETS: " + bad.text + "\nIt has lasted about " + mins(now - st.since + EVERY_MS) + (bad.code === "feed" ? ". World watch starts the backup feed on GitHub by itself within about 15 minutes." : ". The server restarts a stuck follower by itself within about 10 minutes; if it's still bad after 25 minutes, it gets rebooted automatically."));
@@ -96,6 +103,6 @@ export async function serverWatch(env, tg, now, opts) {
     if (st.alerted) { await send("✅ XCPETS: the game server is fine again (block " + ((h && h.tip) || "?") + "). The problem lasted about " + mins(now - st.since) + "."); out.clear = true; }
     st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0;
   }
-  await store.put("sw:state", JSON.stringify(st));
+  if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("sw:state", JSON.stringify(st)); out.saved = true; } catch (e) { out.saveError = String(e && e.message || e); } }
   return out;
 }

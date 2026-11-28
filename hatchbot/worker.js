@@ -231,28 +231,37 @@ async function silhouettePng(bytes) {
 }
 
 // ---------- state (D1) ----------
-/* /whosthat rounds: in D1 when the deploy could create it, otherwise in the BUGS KV namespace ('round:<chat>', expires by itself). */
+/* /whosthat rounds: in D1 when the deploy could create it, otherwise in ONE KV key 'rounds' ({chat: round}), so the 2-minute cron reads
+ * one key instead of LISTING the namespace (Nov 28 2026: that list ran 720 times a day and a KV list counts against the free plan's
+ * 1,000 writes/deletes/lists a day; reads have a 100,000 budget). Writes happen only when a round starts or ends. */
+const RKEY = "rounds";
+async function kvRounds(env) { try { return JSON.parse(await env.BUGS.get(RKEY) || "null") || {}; } catch (e) { return {}; } }
 async function roundGet(env, chat) {
   if (env.DB) return (await dbq(env, "SELECT * FROM rounds WHERE chat_id = ?", String(chat))).first();
   if (!env.BUGS) return null;
-  try { return JSON.parse(await env.BUGS.get("round:" + chat) || "null"); } catch (e) { return null; }
+  return (await kvRounds(env))[String(chat)] || null;
 }
 async function roundPut(env, g) {
   if (env.DB) return (await dbq(env, "INSERT OR REPLACE INTO rounds(chat_id, pet_id, species, name, ends, started) VALUES (?, ?, ?, ?, ?, ?)", g.chat_id, g.pet_id, g.species, g.name, g.ends, g.started)).run();
-  if (env.BUGS) return env.BUGS.put("round:" + g.chat_id, JSON.stringify(g), { expirationTtl: 3600 });
+  if (!env.BUGS) return;
+  const all = await kvRounds(env), now = Date.now();
+  for (const c of Object.keys(all)) if (!(all[c] && all[c].ends > now - 3600e3)) delete all[c]; /* forget rounds over an hour old */
+  all[String(g.chat_id)] = g;
+  return env.BUGS.put(RKEY, JSON.stringify(all));
 }
 async function roundDel(env, chat) {
   if (env.DB) { const r = await (await dbq(env, "DELETE FROM rounds WHERE chat_id = ?", String(chat))).run(); return !(r && r.meta && r.meta.changes === 0); }
   if (!env.BUGS) return false;
-  const had = await env.BUGS.get("round:" + chat); if (!had) return false;
-  await env.BUGS.delete("round:" + chat); return true;
+  const all = await kvRounds(env); if (!all[String(chat)]) return false;
+  delete all[String(chat)];
+  if (Object.keys(all).length) await env.BUGS.put(RKEY, JSON.stringify(all)); else await env.BUGS.delete(RKEY);
+  return true;
 }
 async function roundsDue(env) {
   if (env.DB) return ((await env.DB.prepare("SELECT * FROM rounds WHERE ends <= ? LIMIT 20").bind(Date.now()).all()).results) || [];
   if (!env.BUGS) return [];
-  const keys = ((await env.BUGS.list({ prefix: "round:", limit: 20 })).keys) || [], due = [];
-  for (const k of keys) { try { const g = JSON.parse(await env.BUGS.get(k.name) || "null"); if (g && g.ends <= Date.now()) due.push(g); } catch (e) { } }
-  return due;
+  const now = Date.now();
+  return Object.values(await kvRounds(env)).filter((g) => g && g.ends <= now).slice(0, 20);
 }
 async function dbq(env, sql, ...args) { if (!env.DB) return null; return env.DB.prepare(sql).bind(...args); }
 var COOL = new Map(); /* without D1: a 5 s per-person cooldown kept in this worker's memory */
@@ -588,12 +597,20 @@ async function command(env, msg) {
     const body = text.replace(/^\/bug(@\S+)?\s*/i, "").trim(), quoted = msg.reply_to_message && (msg.reply_to_message.text || msg.reply_to_message.caption) || "";
     if (body.length < 5 && !quoted)
       return reply("Tell me what went wrong after /bug, for example:\n/bug the seance button stays grey on grave #100790");
-    const who = msg.from && msg.from.id || 0, rk = "rate:" + who, n = +(await env.BUGS.get(rk) || 0);
-    if (n >= 5)
-      return reply("Thanks! You have sent 5 reports this hour. Please wait a little before sending more.");
-    await env.BUGS.put(rk, String(n + 1), { expirationTtl: 3600 });
-    const key = "bug:" + Date.now() + ":" + msg.message_id;
-    await env.BUGS.put(key, JSON.stringify({ text: body.slice(0, 3e3), quoted: String(quoted).slice(0, 1500), name: (msg.from && msg.from.first_name || "A player").slice(0, 40), at: new Date((msg.date || Date.now() / 1e3) * 1e3).toISOString(), photo: !!(msg.reply_to_message && msg.reply_to_message.photo) }), { expirationTtl: 14 * 86400 });
+    const who = msg.from && msg.from.id || 0, rk = "rate:" + who;
+    try {
+      const n = +(await env.BUGS.get(rk) || 0);
+      if (n >= 5)
+        return reply("Thanks! You have sent 5 reports this hour. Please wait a little before sending more.");
+      const key = "bug:" + Date.now() + ":" + msg.message_id;
+      await env.BUGS.put(key, JSON.stringify({ text: body.slice(0, 3e3), quoted: String(quoted).slice(0, 1500), name: (msg.from && msg.from.first_name || "A player").slice(0, 40), at: new Date((msg.date || Date.now() / 1e3) * 1e3).toISOString(), photo: !!(msg.reply_to_message && msg.reply_to_message.photo) }), { expirationTtl: 14 * 86400 });
+      /* 'inbox' tells hatchbot/bugs-to-issues.js there is something to collect, so it reads one key instead of listing the namespace */
+      await env.BUGS.put("inbox", String(Date.now()));
+      await env.BUGS.put(rk, String(n + 1), { expirationTtl: 3600 }).catch(() => {});
+    } catch (e) {
+      console.log("bug save failed", e && e.message);
+      return reply("Sorry, I couldn't save that report right now (the bot's storage is busy). Please post it in the chat so the team sees it, or try /bug again later.");
+    }
     return reply("\u{1F41E} Thanks, got it! Your report is logged for the XCPETS team (it shows on GitHub with your first name only).");
   }
   if (cmd === "/meme") {
@@ -645,7 +662,7 @@ async function autoPets() { const S = await loadPets(); return { tip: S.tip, d: 
  * build id, page path. No wallet, no query string, no IP is stored. Same error = one KV key per UTC day with a count, so the free
  * plan's daily write budget is not burned by one loud bug (each isolate writes a signature at most once per 10 minutes).
  * hatchbot/bugs-to-issues.js turns each finished day into one GitHub issue labelled 'page-errors' and deletes the keys. */
-const ERR_SEEN = new Map();
+const ERR_SEEN = new Map(), ERR_BUDGET = { h: 0, n: 0 };
 function clip(v, n) { return String(v == null ? '' : v).replace(/\b(bc1|tb1)[a-z0-9]{20,90}\b/gi, '<addr>').replace(/\b[13mn2][a-km-zA-HJ-NP-Z1-9]{25,34}\b/g, '<addr>').replace(/\b[0-9a-f]{40,}\b/gi, '<hex>').replace(/[^\s@]+@[^\s@]+\.[a-z]{2,}/gi, '<email>').slice(0, n); }
 async function pageError(raw, env) {
   if (!env.BUGS) return;
@@ -659,6 +676,10 @@ async function pageError(raw, env) {
   const now = Date.now(), last = ERR_SEEN.get(sig) || 0, held = (ERR_SEEN.get(sig + ':n') || 0) + 1;
   if (now - last < 10 * 60 * 1000) { ERR_SEEN.set(sig + ':n', held); return; }
   ERR_SEEN.set(sig, now); ERR_SEEN.set(sig + ':n', 0); if (ERR_SEEN.size > 2000) ERR_SEEN.clear();
+  /* Nov 28 2026: /e is open to anyone, and every KV write counts against the free plan's 1,000 a day for the whole account.
+   * At most 20 report writes an hour per isolate; anything over that is dropped (it's monitoring only). */
+  const hr = Math.floor(now / 3600e3); if (ERR_BUDGET.h !== hr) { ERR_BUDGET.h = hr; ERR_BUDGET.n = 0; }
+  if (++ERR_BUDGET.n > 20) return;
   const key = 'err:' + new Date(now).toISOString().slice(0, 10) + ':' + sig;
   let cur = null; try { cur = JSON.parse(await env.BUGS.get(key) || 'null'); } catch (e) { cur = null; }
   const pages = (cur && cur.pages) || []; if (pages.indexOf(r.p) < 0 && pages.length < 8) pages.push(r.p);

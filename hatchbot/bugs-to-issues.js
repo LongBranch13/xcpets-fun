@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* HatchBot /bug reports -> GitHub issues (Nov 22 2026). Run by .github/workflows/hatchbot.yml every 10 minutes.
+/* HatchBot /bug reports -> GitHub issues (Nov 22 2026). Run by .github/workflows/hatchbot.yml (feed pushes + a 10-minute timer).
  * Reads reports the worker saved in the Cloudflare KV namespace 'hatchbot-bugs' (keys 'bug:<time>:<msg>'), opens one GitHub
  * issue per report (label 'player-bug', first name only, no Telegram ids), then deletes the key. Quiet when secrets are missing.
  * Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GITHUB_TOKEN, GITHUB_REPOSITORY. */
@@ -11,7 +11,18 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
   if (!CF || !ACC || !GH || !REPO) { console.log('bug inbox: not set up, skipping'); return; }
   const ns = ((await (await cf('?per_page=100')).json()).result || []).find(n => n.title === 'hatchbot-bugs');
   if (!ns) { console.log('bug inbox: no KV namespace yet (deploy hatchbot-worker first)'); return; }
-  const keys = ((await (await cf('/' + ns.id + '/keys?prefix=bug:&limit=100')).json()).result || []).map(k => k.name).sort();
+  /* Nov 28 2026 (Cloudflare: KV at 50% of the free plan's 1,000 writes/deletes/LISTS a day): a key list counts like a write, reading
+   * one key does not. The worker sets 'inbox' when it saves a /bug report, so the bug keys are listed only then (the marker is
+   * cleared first, so a report that lands while this runs sets it again for the next run). Once a day (UTC) it lists anyway, to catch
+   * anything a lost marker left behind; that run is the same one that writes the page-error digest. */
+  const getKey = async k => { const r = await cf('/' + ns.id + '/values/' + encodeURIComponent(k)); return r.ok ? r.text() : null; };
+  const today = new Date().toISOString().slice(0, 10), lastDaily = await getKey('daily:last'), daily = !lastDaily || lastDaily < today;
+  const inbox = await getKey('inbox');
+  let keys = [];
+  if (inbox || daily) {
+    if (inbox) await cf('/' + ns.id + '/values/inbox', { method: 'DELETE' });
+    keys = ((await (await cf('/' + ns.id + '/keys?prefix=bug:&limit=100')).json()).result || []).map(k => k.name).sort();
+  }
   await gh('/labels', { name: 'player-bug', color: 'd73a4a', description: 'Reported by a player with /bug in Telegram' }).catch(() => {});
   let made = 0;
   for (const k of keys) {
@@ -30,7 +41,8 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
   console.log('bug inbox: ' + made + ' new issue(s)');
   /* Page error digest (owner Nov 22 2026): the worker keeps one key per error per UTC day ('err:<day>:<sig>'). Each finished day becomes
    * ONE issue labelled 'page-errors' (most frequent first), then its keys are deleted. No wallets, query strings or IPs are ever stored. */
-  const today = new Date().toISOString().slice(0, 10), ek = [];
+  if (!daily) return;
+  const ek = [];
   for (let cur = ''; ;) { const j = await (await cf('/' + ns.id + '/keys?prefix=err:&limit=1000' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''))).json();
     (j.result || []).forEach(k => ek.push(k.name)); cur = j.result_info && j.result_info.cursor; if (!cur) break; }
   const days = {}; ek.forEach(k => { const d = k.split(':')[1]; if (d && d < today) (days[d] = days[d] || []).push(k); });
@@ -49,4 +61,5 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
     for (const k of days[d]) await cf('/' + ns.id + '/values/' + encodeURIComponent(k), { method: 'DELETE' });
     console.log('error digest: ' + d + ', ' + rows.length + ' kind(s)');
   }
+  await cf('/' + ns.id + '/values/daily:last', { method: 'PUT', body: today });
 })().catch(e => { console.log('bug inbox failed: ' + (e && e.message)); });
