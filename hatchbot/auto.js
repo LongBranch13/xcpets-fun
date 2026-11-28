@@ -482,7 +482,12 @@ const fomoState = (W, P, st) => ({ tip: Math.max(W ? W.tip : 0, P ? P.tip : 0, s
 
 /* ---------------------------------------------------------------- state + sending */
 const kv = (env) => env.HB_STATE || env.BUGS || null;
-async function loadState(env) { const K = kv(env); if (!K) return null; try { return JSON.parse(await K.get(KEY) || "null") || {}; } catch (e) { return {}; } }
+const MEM = { lastWatch: 0 }; /* last look in this isolate (see autoTick) */
+export function _resetMemory() { MEM.lastWatch = 0; }
+const stateSig = (st) => JSON.stringify(Object.assign({}, st, { lastWatch: 0 }));
+/* undefined = the store could not be read (KV over its daily limit, outage): skip this run rather than start over from an empty state,
+ * which would forget today's post count and the queue. A missing or broken value is a fresh {} as before. */
+async function loadState(env) { const K = kv(env); if (!K) return null; let raw; try { raw = await K.get(KEY); } catch (e) { console.log("auto state read failed", e && e.message); return undefined; } try { return JSON.parse(raw || "null") || {}; } catch (e) { return {}; } }
 async function saveState(env, st) { const K = kv(env); if (!K || env.__dry) return; await K.put(KEY, JSON.stringify(st)); }
 function enqueue(st, posts, nowMs) {
   st.q = st.q || [];
@@ -539,11 +544,16 @@ export async function autoTick(env, C, tg, nowMs, opt) {
   if (C.announce !== true || !anyOn(C)) return { off: true };
   if (!kv(env)) return { off: "no KV binding" };
   const st = await loadState(env), res = {};
-  if (!st.lastWatch || nowMs - st.lastWatch >= (C.limits.watch_every_min || 10) * 60e3 - 5e3) {
-    st.lastWatch = nowMs;
+  if (!st) return { off: "state unreadable" };
+  const lastWatch = Math.max(st.lastWatch || 0, MEM.lastWatch || 0);
+  if (!lastWatch || nowMs - lastWatch >= (C.limits.watch_every_min || 10) * 60e3 - 5e3) {
+    /* Nov 28 2026 (Cloudflare: KV at 50% of the free plan's 1,000 writes a day): the state is saved only when the look changed
+     * something (new blocks, a queued post, a routine sent), not on every 10-minute look just to store its time. */
+    const before = stateSig(st);
+    st.lastWatch = nowMs; MEM.lastWatch = nowMs;
     try { Object.assign(res, await watch(st, C, nowMs, opt)); } catch (e) { res.error = String(e && e.message || e); console.log("auto watch failed", res.error); }
     enqueue(st, res.posts || [], nowMs); res.queued = (res.posts || []).length; delete res.posts;
-    await saveState(env, st);
+    if (stateSig(st) !== before) { await saveState(env, st); res.saved = true; }
   }
   res.sent = await drain(env, st, C, nowMs, tg);
   return res;
