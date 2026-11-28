@@ -1093,5 +1093,620 @@
     "id": "sw1025-wolf-snarl",
     "file": "sw1025-wolf-snarl.png",
     "caption": "Proof-of-Power® is proof of ownership. Ask the Doge."
+  },
+  {
+    "id": "m1128-sabo-1765-rises",
+    "file": "m1128-sabo-1765-rises.png",
+    "caption": "Sabo #1765 Rises®. Mythic zombie, full power grant: 253 to 393."
+  },
+  {
+    "id": "m1128-do-your-own-research",
+    "file": "m1128-do-your-own-research.png",
+    "caption": "Do Your Own Research®. Dodo read the block explorer upside down."
+  },
+  {
+    "id": "m1128-drop-4021",
+    "file": "m1128-drop-4021.png",
+    "caption": "Drop 4,021®. The egg hatches when it hatches. Deep."
+  },
+  {
+    "id": "m1128-store-of-value",
+    "file": "m1128-store-of-value.png",
+    "caption": "Store of Value®. Every year, one more layer of blocks."
+  },
+  {
+    "id": "m1128-the-eggs-are-connected",
+    "file": "m1128-the-eggs-are-connected.png",
+    "caption": "The Eggs Are Connected®. See? SEE??"
+  },
+  {
+    "id": "m1128-the-storm-is-coming",
+    "file": "m1128-the-storm-is-coming.png",
+    "caption": "The Storm Is Coming®. Follow the White Rabbit. Any block now."
+  },
+  {
+    "id": "m1128-trust-the-plan",
+    "file": "m1128-trust-the-plan.png",
+    "caption": "Trust the Plan®. Burn. Hatch. ???. Mythic."
+  },
+  {
+    "id": "m1128-hybrid-odds-pepodo",
+    "file": "m1128-hybrid-odds-pepodo.png",
+    "caption": "Breeding Odds®: Pepe + Dodo = Pepodo. Science."
+  },
+  {
+    "id": "m1128-doom-week",
+    "file": "m1128-doom-week.png",
+    "caption": "Doom Week®. The chart is falling. The pets are not."
+  },
+  {
+    "id": "m1128-satellite-uplink",
+    "file": "m1128-satellite-uplink.png",
+    "caption": "Satellite Uplink®. Twelve dishes. One ledger."
+  },
+  {
+    "id": "m1128-spam-city-games",
+    "file": "m1128-spam-city-games.png",
+    "caption": "Spam City Games®. The cat runs this shop. He just wears the hat."
+  },
+  {
+    "id": "m1128-same-digits",
+    "file": "m1128-same-digits.png",
+    "caption": "Same Digits®. The chart is coming for the pets."
+  },
+  {
+    "id": "m1128-no-vacancy",
+    "file": "m1128-no-vacancy.png",
+    "caption": "No Vacancy®. Every block is full. The pet still has a room on-chain."
+  },
+  {
+    "id": "m1128-in-the-binder",
+    "file": "m1128-in-the-binder.png",
+    "caption": "In The Binder®. The token is the pet."
+  },
+  {
+    "id": "m1128-missing-package",
+    "file": "m1128-missing-package.png",
+    "caption": "Missing Package®. The thief went as a zombie pet. The real one rose on-chain."
+  },
+  {
+    "id": "m1128-rail-settlement",
+    "file": "m1128-rail-settlement.png",
+    "caption": "Rail Settlement®. Boxcars come and go. The chain stays put."
+  },
+  {
+    "id": "m1128-off-the-menu",
+    "file": "m1128-off-the-menu.png",
+    "caption": "Off The Menu®. Pixel pets, not lunch. The cages are still full."
+  },
+  {
+    "id": "m1128-duet-mode",
+    "file": "m1128-duet-mode.png",
+    "caption": "Duet Mode®. The doge sings, the block confirms. Every note on-chain."
+  },
+  {
+    "id": "m1128-listed-girilu-1705",
+    "file": "m1128-listed-girilu-1705.png",
+    "caption": "Listed at Spam City Games®. Girilu #1705, Legendary Mythic Chud. 1 of 1."
+  },
+  {
+    "id": "m1128-page-9",
+    "file": "m1128-page-9.png",
+    "caption": "Page 9®. Peer reviewed by a zombie."
+  },
+  {
+    "id": "m1128-remember-november",
+    "file": "m1128-remember-november.png",
+    "caption": "Remember November 2026®. The bear warned us. The pet was ready."
+  },
+  {
+    "id": "m1128-bell-curve-certified",
+    "file": "m1128-bell-curve-certified.png",
+    "caption": "Bell Curve Certified®. Pet on-chain. Pet on-chain."
+  },
+  {
+    "id": "m1128-fresh-off-the-token-press",
+    "file": "m1128-fresh-off-the-token-press.png",
+    "caption": "Fresh Off The Token Press®. 66 pets pressed into 1-of-1 tokens in one chain day."
+  },
+  {
+    "id": "m1128-graveyard-shift",
+    "file": "m1128-graveyard-shift.png",
+    "caption": "Graveyard Shift®. They don't know I was raised at the altar."
+  },
+  {
+    "id": "m1128-grus-plan",
+    "file": "m1128-grus-plan.png",
+    "caption": "Gru's Plan®. Burn, hatch, feed on Bitcoin, pet on-chain forever... wait."
+  },
+  {
+    "id": "m1128-spam-city-how-it-works",
+    "file": "m1128-spam-city-how-it-works.png",
+    "caption": "Spam City Games®: raise a pet, token press it, list, gift or trade it."
+  },
+  {
+    "id": "m1128-raised-not-refunded",
+    "file": "m1128-raised-not-refunded.png",
+    "caption": "Raised, Not Refunded®. The blood is 8-bit. The zombie is yours."
+  },
+  {
+    "id": "m1128-galaxy-brain-undeath",
+    "file": "m1128-galaxy-brain-undeath.png",
+    "caption": "Galaxy Brain Undeath®. Shambler, Ghoul, Revenant, Dread."
+  },
+  {
+    "id": "m1128-dressed-for-the-bear",
+    "file": "m1128-dressed-for-the-bear.png",
+    "caption": "Dressed For The Bear®. Midnight cape. Bear claw. Still standing."
+  },
+  {
+    "id": "m1128-spam-city-how-it-works-2",
+    "file": "m1128-spam-city-how-it-works-2.png",
+    "caption": "The token is the pet®. Luke Spam Jr. is behind the counter."
+  },
+  {
+    "id": "m1128-not-on-the-menu",
+    "file": "m1128-not-on-the-menu.png",
+    "caption": "Not On The Menu®. Only one Fizusipo exists. Luke keeps asking."
+  },
+  {
+    "id": "m1128-night-watch",
+    "file": "m1128-night-watch.png",
+    "caption": "Night Watch®. Chart bleeds red. The shop cat guards the binder anyway."
+  },
+  {
+    "id": "m1128-31-percent-burned",
+    "file": "m1128-31-percent-burned.png",
+    "caption": "31% Burned®. Every pet meal burns supply for good."
+  },
+  {
+    "id": "m1128-big-bitcoin",
+    "file": "m1128-big-bitcoin.png",
+    "caption": "Big Bitcoin®. I asked for a big one, not a landlord. Pets control the narrative."
+  },
+  {
+    "id": "m1128-block-time",
+    "file": "m1128-block-time.png",
+    "caption": "Block Time®. Pets measure time in blocks. Hungry blocks last longest."
+  },
+  {
+    "id": "m1128-burn-board",
+    "file": "m1128-burn-board.png",
+    "caption": "Burn Board®. 199 burns. 11 wallets. 429,998 XCPETS."
+  },
+  {
+    "id": "m1128-last-chain-day",
+    "file": "m1128-last-chain-day.png",
+    "caption": "Last Chain Day®. 202 burns, 486,630 XCPETS, 11 Electric Shock Box zaps."
+  },
+  {
+    "id": "m1128-code-red",
+    "file": "m1128-code-red.png",
+    "caption": "Code Red®. Pets in control. Billions must hatch."
+  },
+  {
+    "id": "m1128-cold-storage",
+    "file": "m1128-cold-storage.png",
+    "caption": "Cold Storage®. He took cold storage very seriously."
+  },
+  {
+    "id": "m1128-cron-job",
+    "file": "m1128-cron-job.png",
+    "caption": "Cron Job®. One meal per 144 blocks. Kevin keeps the schedule."
+  },
+  {
+    "id": "m1128-dj-pepe-breeds",
+    "file": "m1128-dj-pepe-breeds.png",
+    "caption": "DJ Pepe Breeds®. DJ Pepe now breeds like any other pet."
+  },
+  {
+    "id": "m1128-just-early",
+    "file": "m1128-just-early.png",
+    "caption": "Just Early®. Hatched before it was cool. Still here."
+  },
+  {
+    "id": "m1128-me-at-459",
+    "file": "m1128-me-at-459.png",
+    "caption": "Me At 4:59 PM®. Dinner bell at 5, pets sprint at 4:59."
+  },
+  {
+    "id": "m1128-monday-mood",
+    "file": "m1128-monday-mood.png",
+    "caption": "Monday Mood®. Monday hits pets hard too."
+  },
+  {
+    "id": "m1128-96-new-mythics",
+    "file": "m1128-96-new-mythics.png",
+    "caption": "96 New Mythics®. 7,007 pets born in one day."
+  },
+  {
+    "id": "m1128-the-pantheon",
+    "file": "m1128-the-pantheon.png",
+    "caption": "The Pantheon®. 21 seats for the Mythic gods. Find it in Places."
+  },
+  {
+    "id": "m1128-pillage",
+    "file": "m1128-pillage.png",
+    "caption": "Pillage®. Raid won. Loot ignored. Snacks eaten."
+  },
+  {
+    "id": "m1128-rabbit-hole",
+    "file": "m1128-rabbit-hole.png",
+    "caption": "Rabbit Hole®. I'll just be a minute. Nobody comes out the same."
+  },
+  {
+    "id": "m1128-snooze-button",
+    "file": "m1128-snooze-button.png",
+    "caption": "Snooze Button®. Hungry pets do not hit snooze. Feed on time."
+  },
+  {
+    "id": "m1128-212-burns",
+    "file": "m1128-212-burns.png",
+    "caption": "212 Burns®. The dinner bell has been ringing all day."
+  },
+  {
+    "id": "m1128-touch-grass",
+    "file": "m1128-touch-grass.png",
+    "caption": "Touch Grass®. Everyone said touch grass. Nobody said feed the pet."
+  },
+  {
+    "id": "m1128-tuesday-prep",
+    "file": "m1128-tuesday-prep.png",
+    "caption": "Tuesday Prep®. Feed on time, sleep a little easier."
+  },
+  {
+    "id": "m1128-burn-to-play",
+    "file": "m1128-burn-to-play.png",
+    "caption": "Burn To Play®. Burn to play, snack to win."
+  },
+  {
+    "id": "m1128-182-burns",
+    "file": "m1128-182-burns.png",
+    "caption": "182 Burns®. Yesterday's pet meals, one block at a time."
+  },
+  {
+    "id": "m1128-in-control-hard-hat",
+    "file": "m1128-in-control-hard-hat.png",
+    "caption": "In Control®. Red hard hat on. Chad supervises exactly one egg."
+  },
+  {
+    "id": "m1128-pets-in-control-remote",
+    "file": "m1128-pets-in-control-remote.png",
+    "caption": "Pets In Control®. Sarutobi found the remote. Nobody argues."
+  },
+  {
+    "id": "m1128-real-plebs",
+    "file": "m1128-real-plebs.png",
+    "caption": "Real Plebs®. Fed once a day. No drama."
+  },
+  {
+    "id": "m1128-code-red-santa",
+    "file": "m1128-code-red-santa.png",
+    "caption": "Code Red®. Santa: Code Red since day 1."
+  },
+  {
+    "id": "m1128-code-red-santa-list",
+    "file": "m1128-code-red-santa-list.png",
+    "caption": "Code Red®. Dear Santa: eggs. That is the list."
+  },
+  {
+    "id": "m1128-in-control-hot-tub",
+    "file": "m1128-in-control-hot-tub.png",
+    "caption": "In Control®. Bobo in his lane: hot tub, one meal a day, unbothered."
+  },
+  {
+    "id": "m1128-do-not-press",
+    "file": "m1128-do-not-press.png",
+    "caption": "Pets In Control®. Snibby read the sign backwards."
+  },
+  {
+    "id": "m1128-matching-caps",
+    "file": "m1128-matching-caps.png",
+    "caption": "Matching Caps®. Bobo rolled the hat slot. Twinning."
+  },
+  {
+    "id": "m1128-expect-us-rabbit",
+    "file": "m1128-expect-us-rabbit.png",
+    "caption": "Expect Us®. The White Rabbit is already early."
+  },
+  {
+    "id": "m1128-expect-us-kek",
+    "file": "m1128-expect-us-kek.png",
+    "caption": "Expect Us®. Kek has no mask. Kek just has a plan."
+  },
+  {
+    "id": "m1128-pets-control-the-narrative",
+    "file": "m1128-pets-control-the-narrative.png",
+    "caption": "Pets Control The Narrative®. Pepe took the headline."
+  },
+  {
+    "id": "m1128-slightly-higher",
+    "file": "m1128-slightly-higher.png",
+    "caption": "Slightly Higher®. Every burn lifts the egg."
+  },
+  {
+    "id": "m1128-stealth-mode",
+    "file": "m1128-stealth-mode.png",
+    "caption": "Stealth Mode®. The horns gave him away."
+  },
+  {
+    "id": "m1128-mark-the-date",
+    "file": "m1128-mark-the-date.png",
+    "caption": "Mark The Date®. Kevin circled the date. Twice. In red."
+  },
+  {
+    "id": "m1128-genie-mode",
+    "file": "m1128-genie-mode.png",
+    "caption": "Genie Mode®. Lord Kek refuses to go back in the bottle."
+  },
+  {
+    "id": "m1128-reading-is-hard",
+    "file": "m1128-reading-is-hard.png",
+    "caption": "Reading Is Hard®. Buy, hold and sell. Nakamoto only read the middle one."
+  },
+  {
+    "id": "m1128-fear-index",
+    "file": "m1128-fear-index.png",
+    "caption": "Fear Index®. Fear 29. Monsters 0. Just eggs."
+  },
+  {
+    "id": "m1128-collector-mode",
+    "file": "m1128-collector-mode.png",
+    "caption": "Collector Mode®. Copy #1. Mine."
+  },
+  {
+    "id": "m1128-members-only",
+    "file": "m1128-members-only.png",
+    "caption": "Members Only®. Pepe never wanted a tie anyway."
+  },
+  {
+    "id": "m1128-crystal-ball",
+    "file": "m1128-crystal-ball.png",
+    "caption": "Crystal Ball®. Everything gets tokenized by 2040. Even the eggs."
+  },
+  {
+    "id": "m1128-one-more-daily",
+    "file": "m1128-one-more-daily.png",
+    "caption": "One More Daily®. El Salvador adds one. Lenny adds one egg."
+  },
+  {
+    "id": "m1128-swamp-explorer",
+    "file": "m1128-swamp-explorer.png",
+    "caption": "Swamp Explorer®. Peepo checked every card. The rarest one is here."
+  },
+  {
+    "id": "m1128-law-of-hatching",
+    "file": "m1128-law-of-hatching.png",
+    "caption": "Law Of Hatching®. What falls must hatch."
+  },
+  {
+    "id": "m1128-short-history",
+    "file": "m1128-short-history.png",
+    "caption": "Short History®. Shells, gold, Bitcoin... eggs."
+  },
+  {
+    "id": "m1128-waiting-room",
+    "file": "m1128-waiting-room.png",
+    "caption": "Waiting Room®. The mempool is a waiting room. Lenny took a number."
+  },
+  {
+    "id": "m1128-missing-piece",
+    "file": "m1128-missing-piece.png",
+    "caption": "Missing Piece®. The internet was missing one piece. It is an egg."
+  },
+  {
+    "id": "m1128-as-seen-on-tv",
+    "file": "m1128-as-seen-on-tv.png",
+    "caption": "As Seen On TV®. Only 21 million, and nobody can make more."
+  },
+  {
+    "id": "m1128-as-seen-on-tv-2",
+    "file": "m1128-as-seen-on-tv-2.png",
+    "caption": "As Seen On TV®. But wait, there's no more."
+  },
+  {
+    "id": "m1128-bitchat",
+    "file": "m1128-bitchat.png",
+    "caption": "Bitchat®. No internet, no problem."
+  },
+  {
+    "id": "m1128-replacement-tryouts",
+    "file": "m1128-replacement-tryouts.png",
+    "caption": "Replacement Tryouts®. Next Bitcoin tryouts: nobody showed."
+  },
+  {
+    "id": "m1128-speed-of-light",
+    "file": "m1128-speed-of-light.png",
+    "caption": "Speed Of Light®. Bitcoin at light speed. Doge blinked and missed it."
+  },
+  {
+    "id": "m1128-intrinsic-value",
+    "file": "m1128-intrinsic-value.png",
+    "caption": "Intrinsic Value®. One fresh hatch."
+  },
+  {
+    "id": "m1128-bitcoin-chess",
+    "file": "m1128-bitcoin-chess.png",
+    "caption": "Bitcoin Chess®. Kevin plays chess. Every pawn is a pet."
+  },
+  {
+    "id": "m1128-keep-cracking",
+    "file": "m1128-keep-cracking.png",
+    "caption": "Keep Cracking®. Every box is another shot."
+  },
+  {
+    "id": "m1128-origin-story",
+    "file": "m1128-origin-story.png",
+    "caption": "Origin Story®. What brought Don Kekamoto in? Number go up."
+  },
+  {
+    "id": "m1128-living-the-dream",
+    "file": "m1128-living-the-dream.png",
+    "caption": "Living The Dream®. Don Kekamoto got the yacht."
+  },
+  {
+    "id": "m1128-mission-control",
+    "file": "m1128-mission-control.png",
+    "caption": "Mission Control®. Houston, too many eggs aboard."
+  },
+  {
+    "id": "m1128-not-rekt",
+    "file": "m1128-not-rekt.png",
+    "caption": "Not Rekt®. Portfolio: eggs + Bitcoin."
+  },
+  {
+    "id": "m1128-pulse-check",
+    "file": "m1128-pulse-check.png",
+    "caption": "Pulse Check®. Bitcoin's pulse: still beating."
+  },
+  {
+    "id": "m1128-flag-check",
+    "file": "m1128-flag-check.png",
+    "caption": "Flag Check®. Don Kekamoto raised the flag. It says bull."
+  },
+  {
+    "id": "m1128-five-more-years",
+    "file": "m1128-five-more-years.png",
+    "caption": "Five More Years®. Don Kekamoto brought a lunch."
+  },
+  {
+    "id": "m1128-rebuilt-from-scratch",
+    "file": "m1128-rebuilt-from-scratch.png",
+    "caption": "Rebuilt From Scratch®. Rare Pepe rebuilt from the ground up."
+  },
+  {
+    "id": "m1128-statoshi",
+    "file": "m1128-statoshi.png",
+    "caption": "Statoshi®. Dozens of new charts. Chud will read every one."
+  },
+  {
+    "id": "m1128-new-teller",
+    "file": "m1128-new-teller.png",
+    "caption": "New Teller®. The bank opened a Bitcoin window. Rabbit is in control."
+  },
+  {
+    "id": "m1128-red-christmas",
+    "file": "m1128-red-christmas.png",
+    "caption": "Red Christmas®. Dear Santa: all red, please."
+  },
+  {
+    "id": "m1128-big-christmas",
+    "file": "m1128-big-christmas.png",
+    "caption": "Big Christmas®. Santa checked twice. All the pets were good."
+  },
+  {
+    "id": "m1128-billions-must-hatch",
+    "file": "m1128-billions-must-hatch.png",
+    "caption": "Billions Must Hatch®. No block yet. The eggs stay toasty."
+  },
+  {
+    "id": "m1128-clean-house",
+    "file": "m1128-clean-house.png",
+    "caption": "Clean House®. Swept the opportunists. Kept the trash."
+  },
+  {
+    "id": "m1128-burner-starter-pack",
+    "file": "m1128-burner-starter-pack.png",
+    "caption": "XCPETS Burner Starter Pack®."
+  },
+  {
+    "id": "m1128-every-single-day",
+    "file": "m1128-every-single-day.png",
+    "caption": "XCPETS holders every single day®: \"my Pepe looks hungry.\""
+  },
+  {
+    "id": "m1128-am-i-the-only-one",
+    "file": "m1128-am-i-the-only-one.png",
+    "caption": "Am I the only one who started burning on day 1 but still hasn't hatched a Mythic®?"
+  },
+  {
+    "id": "m1128-the-hierarchy",
+    "file": "m1128-the-hierarchy.png",
+    "caption": "The Hierarchy on XCPETS®. Egg to Mythic. \"Feed it tmrw.\""
+  },
+  {
+    "id": "m1128-tell-me-you-play",
+    "file": "m1128-tell-me-you-play.png",
+    "caption": "Tell me you play XCPETS without telling me you play XCPETS®."
+  },
+  {
+    "id": "m1128-we-are-not-the-same",
+    "file": "m1128-we-are-not-the-same.png",
+    "caption": "We Are Not The Same®. Both of us are burning tokens."
+  },
+  {
+    "id": "m1128-they-dont-know",
+    "file": "m1128-they-dont-know.png",
+    "caption": "They don't know my Hatchling is 3 feeds away from Juvenile®."
+  },
+  {
+    "id": "m1128-also-xcpets-players",
+    "file": "m1128-also-xcpets-players.png",
+    "caption": "XCPETS players®: long-term holder. Also XCPETS players: checks pet hunger 47 times before breakfast."
+  },
+  {
+    "id": "m1128-burn-to-hatch",
+    "file": "m1128-burn-to-hatch.png",
+    "caption": "Burn To Hatch®. Meme pets rolled from Bitcoin blocks."
+  },
+  {
+    "id": "m1128-feed-it-or-forget-it",
+    "file": "m1128-feed-it-or-forget-it.png",
+    "caption": "Feed It Or Forget It®. Fed daily: Mythic. 7 days unfed: cemetery."
+  },
+  {
+    "id": "m1128-blatantly-not-legendary",
+    "file": "m1128-blatantly-not-legendary.png",
+    "caption": "\"I'm basically Legendary.\" You're blatantly not Legendary®."
+  },
+  {
+    "id": "m1128-hatched-from-a-block-hash",
+    "file": "m1128-hatched-from-a-block-hash.png",
+    "caption": "\"It hatched from a block hash?!\" Yes. That's the point®."
+  },
+  {
+    "id": "m1128-traditional-xcpets-home",
+    "file": "m1128-traditional-xcpets-home.png",
+    "caption": "The Traditional XCPETS Home®. Feed the pets once a day, like our forefathers."
+  },
+  {
+    "id": "m1128-doomer-4am",
+    "file": "m1128-doomer-4am.png",
+    "caption": "4:00 AM®. Lenny hasn't eaten in 6 days."
+  },
+  {
+    "id": "m1128-council-of-elders",
+    "file": "m1128-council-of-elders.png",
+    "caption": "The Council of Elders® is accepting applications."
+  },
+  {
+    "id": "m1128-pumpkin-bobo",
+    "file": "m1128-pumpkin-bobo.png",
+    "caption": "Bobo's Halloween Costume®. Spooky season reminder: 7 days unfed = Pet Cemetery."
+  },
+  {
+    "id": "m1128-xcpets-diner",
+    "file": "m1128-xcpets-diner.png",
+    "caption": "XCPETS Diner®. One meal per 144-block chain day."
+  },
+  {
+    "id": "m1128-midwit-burn-coin",
+    "file": "m1128-midwit-burn-coin.png",
+    "caption": "Burn coin, get frog®."
+  },
+  {
+    "id": "m1128-thats-my-baby",
+    "file": "m1128-thats-my-baby.png",
+    "caption": "That's My Baby®. \"Let's just say your pet goes 7 days unfed...\""
+  },
+  {
+    "id": "m1128-they-dont-know-mythic",
+    "file": "m1128-they-dont-know-mythic.png",
+    "caption": "They don't know my pet goes Mythic on Bitcoin in 9 days®."
+  },
+  {
+    "id": "m1128-virgin-vs-chad",
+    "file": "m1128-virgin-vs-chad.png",
+    "caption": "The Virgin Server Game vs The Chad Burn-To-Play®."
   }
 ]

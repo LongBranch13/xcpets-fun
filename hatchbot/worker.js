@@ -614,8 +614,10 @@ async function command(env, msg) {
     return reply("\u{1F41E} Thanks, got it! Your report is logged for the XCPETS team (it shows on GitHub with your first name only).");
   }
   if (cmd === "/meme") {
-    const p = pick(MEMES);
-    return tg(env, "sendPhoto", { chat_id: chat, photo: p.url, caption: p.caption, reply_to_message_id: msg.message_id });
+    /* if Telegram can't fetch a picture (a site hiccup), try one other meme instead of failing silently */
+    let p = pick(MEMES), r = await tg(env, "sendPhoto", { chat_id: chat, photo: p.url, caption: p.caption, reply_to_message_id: msg.message_id });
+    if (r && r.status === 400 && MEMES.length > 1) { let q = pick(MEMES); while (q === p) q = pick(MEMES); r = await tg(env, "sendPhoto", { chat_id: chat, photo: q.url, caption: q.caption, reply_to_message_id: msg.message_id }); }
+    return r;
   }
   if (cmd === "/stickers" || cmd === "/emoji") return cmdStickers(env, chat, msg.message_id, pre);
   if (cmd === "/burns") { const r = await cmdBurns(env); /* pet emoji: XCPETS custom emoji where the chat allows them (petEmojiText) */
