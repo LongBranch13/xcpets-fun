@@ -4,6 +4,7 @@
  * Live list (js/v2-live.js events) reads the replay log, every pet and the full feed history. The world builder now works the list out
  * on the full world (tools/sync-server/split.js liveOf -> view/p/99902.json, summary.live) with the pets it names, and the page shows
  * that list plus whatever it read after that world (V2Live.list). The 📺 Big screen (js/v2-watch.js) uses the same list.
+ * Same cause on My Pets: the replay log of the last 432 blocks is published too (view/p/99903.json, js/v2-view-log.js).
  *   node tools/live-feed-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
@@ -75,8 +76,24 @@ ok(/liveFeed: liveFeed/.test(sp) && /lastSummary\.live/.test(sp), 'v2-split.js r
 ok(/\\\/view\\\/p\\\/\\d\{5\}\\\.json\$/.test(rd('sw.js')), 'sw.js treats view/p/NNNNN.json as a world file (the Live list is one)');
 ok(/parts\[3\] === 'p' && \/\^\\d\{5\}\\\.json\$\//.test(rd('tools/sync-server/server.js')), 'the running server already serves view/p/NNNNN.json (no service update needed)');
 
+/* 4b. js/v2-view-log.js puts the published lines on a fast world, plus raw lines only for blocks after it */
+const wLog432 = w.log.filter(l => l.block > s.tip - 432).length;
+function viewLogRun(pack, rows) {
+  const fw = { _view: 1, tip: s.tip, log: [] }, x = { console, setTimeout: (f) => f(), clearTimeout() {}, document: { readyState: 'complete' }, addEventListener() {} };
+  x.window = x; x.V2BootSync = { base: () => 'http://srv' }; x.V2Mock = { world: () => fx.w }; const fx = { w: fw };
+  x.V2Split = { rowsToLog: (list) => list.map(r => ({ block: r.block_index, kind: 'raw' })), recentLog: () => Promise.resolve(pack) };
+  x.fetch = (u) => { x.asked = u; return Promise.resolve({ ok: true, json: () => Promise.resolve({ rows: { list: rows } }) }); };
+  vm.createContext(x); vm.runInContext(rd('js/v2-view-log.js'), x);
+  return new Promise(r => setTimeout(r, 30)).then(() => ({ w: fw, asked: x.asked, again: (nw) => { fx.w = nw; vm.runInContext('void 0', x); } }));
+}
+const vlP = viewLogRun({ v: 1, tip: s.tip, log: [{ block: s.tip - 3, kind: 'feed', petIds: [1] }] }, [{ block_index: s.tip - 1 }, { block_index: s.tip + 1 }]).then(r => {
+  ok(r.w.log.length === 2 && r.w.log[0].kind === 'feed' && r.w.log[1].kind === 'raw' && r.w.log[1].block === s.tip + 1, 'view-log: published lines first, then raw lines only after that world (' + r.w.log.map(l => l.kind + '@' + l.block).join(', ') + ')');
+  ok(/since=/.test(r.asked) && r.asked.endsWith('since=' + s.tip), 'view-log asks the server only for blocks after the published lines (' + r.asked + ')');
+});
+
 /* 5. the real writer, end to end */
 (async () => {
+  await vlP;
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'livefeed-'));
   try {
     await S.write(out, w, { tip: w.tip, rsig: 'rtest', ctx: c });
@@ -87,6 +104,11 @@ ok(/parts\[3\] === 'p' && \/\^\\d\{5\}\\\.json\$\//.test(rd('tools/sync-server/s
     ok(pk.pets.length === pub.ids.length && pk.pets.every(p => typeof p.owner === 'string' && p.id != null), 'and every pet they name, with its owner (' + pk.pets.length + ')');
     ok(pk.pets.every(p => p._h == null || (pk.hashes && pk.hashes[p._h])), 'pet art hashes point into the file\'s own hash list');
     ok(!sm.shardSig || !sm.shardSig['99902'], 'the Live file is not counted as a pet shard');
+    /* same cause on My Pets: the replay's own burn lines of the last 432 blocks */
+    ok(sm.recentLog === 'view/p/99903.json', 'summary.recentLog names the recent burn lines (' + sm.recentLog + ')');
+    const rl = JSON.parse(fs.readFileSync(path.join(out, 'p', '99903.json'), 'utf8'));
+    ok(rl.v === 1 && rl.tip === s.tip && rl.log.length > 0 && rl.log.every(l => l.block > s.tip - 432 && l.block <= s.tip), 'view/p/99903.json: ' + rl.log.length + ' lines, all inside the last 432 blocks');
+    ok(rl.log.some(l => l.kind === 'feed' && Array.isArray(l.petIds) && l.petIds.length) && rl.log.length === wLog432, 'they are the replay\'s own lines (feeds name their pets), every one of them');
   } catch (e) { ok(false, 'split.write ran: ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); }
   w = null;
   try { fs.rmSync(out, { recursive: true, force: true }); } catch (e) {}
