@@ -60,7 +60,8 @@ function makeCards(opts) {
     if (busy.size >= 2) return Promise.resolve(null); /* never queue up work behind the burn checks */
     const job = Promise.resolve().then(() => ask(id)).then(a => {
       if (!a || !a.ok) return null;
-      if (a.none) { none.set(id, now()); return { none: true }; }
+      /* a remembered "no such pet" per asked id: bounded, since anyone can ask for any number (Nov 28 2026 memory pass) */
+      if (a.none) { none.set(id, now()); if (none.size > 5000) none.delete(none.keys().next().value); return { none: true }; }
       if (!a.png || !a.meta) return null;
       const f = files(id), meta = Object.assign({}, a.meta, { at: now(), tip: a.tip || 0 });
       fs.mkdirSync(dir, { recursive: true });
