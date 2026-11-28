@@ -44,7 +44,7 @@
   /* ---- build the world view ---- */
   function build() { var w = M.world(); if (!w || !w.pets) return false; if (W && w === W && EV.length) return false; W = w;
     MINE = null; if (ADDR) { MINE = {}; var A = ADDR.toLowerCase(); w.pets.forEach(function (p) { if (p && !p.released && String(p.owner || '').toLowerCase() === A) MINE[p.id] = 1; }); }
-    var all = L.events(w, V).filter(mineEv), fresh = [];
+    var all = (L.list || L.events)(w, V).filter(mineEv), fresh = [];
     if (!firstBuild) all.forEach(function (e) { if (!seen[key(e)]) fresh.push(e); }); all.forEach(function (e) { seen[key(e)] = 1; });
     EV = all; stageQueue(fresh); firstBuild = false; return true; }
   /* ---- the stage ---- */
@@ -93,9 +93,9 @@
       return '<a class="wt-pet' + (dead ? ' wt-dead' : '') + '" href="pet.html?id=' + p.id + '"><canvas width="32" height="32" data-id="' + p.id + '" aria-hidden="true"></canvas><span class="wt-pn">#' + p.id + (p.name ? ' ' + esc(p.name) : '') + '</span><span class="wt-ps">' + esc((p.zombie ? 'Zombie' : dead ? 'Dead' : SN[p.stage] || '') + ' · ' + (V.petSpeciesLabel ? V.petSpeciesLabel(p) : p.species)) + '</span></a>'; }).join('') + (L2.length > SHOW ? '<p class="small muted">and ' + fmt(L2.length - SHOW) + ' more on <a href="play.html?addr=' + encodeURIComponent(ADDR) + '">the full list</a>.</p>' : '')
       : '<p class="muted">No pets for this address yet. Check the address, or this player has not hatched one.</p>';
     thumbs($('wtGrid'), false); }
-  function status() { var el = $('wtStatus'); if (!el || !W) return; var beh = M.behind ? M.behind() : 0, live = W.pets.filter(function (p) { return p && !p.dead && !p.released && !p.community; }).length;
-    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Block <b>' + fmt(W.tip) + '</b>' + (timeTxt(W.tip) ? ' (<span class="wt-time" data-b="' + W.tip + '">' + esc(timeTxt(W.tip)) + '</span>)' : '') + ' · <b>' + fmt(live) + '</b> pets alive' + (beh ? ' · catching up ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') : '') + ' · new blocks checked every minute'; needTime(W.tip); }
-  function refresh() { try { var ch = build(); if (ch) { ticker(); petsPanel(); if (!cur || (Q.length && Q[0].wtNew && cur !== Q[0])) loadAnims().then(function () { if (Q.length) show(Q[0]); else idle(); kick(); }); } status(); } catch (e) { if (root.console) console.warn('[watch] refresh', e); } }
+  function status() { var el = $('wtStatus'); if (!el || !W) return; var pt = (L.pub && L.pub() && L.pub().tip) || 0, beh = Math.max(0, (M.behind ? M.behind() : 0) - Math.max(0, pt - (W.tip || 0))), live = W.pets.filter(function (p) { return p && !p.dead && !p.released && !p.community; }).length;
+    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Block <b>' + fmt(Math.max(W.tip, pt)) + '</b>' + (timeTxt(Math.max(W.tip, pt)) ? ' (<span class="wt-time" data-b="' + Math.max(W.tip, pt) + '">' + esc(timeTxt(Math.max(W.tip, pt))) + '</span>)' : '') + ' · <b>' + fmt(live) + '</b> pets alive' + (beh ? ' · catching up ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') : '') + ' · new blocks checked every minute'; needTime(W.tip); }
+  function refresh(force) { if (force === true) W = null; try { var ch = build(); if (ch) { ticker(); petsPanel(); if (!cur || (Q.length && Q[0].wtNew && cur !== Q[0])) loadAnims().then(function () { if (Q.length) show(Q[0]); else idle(); kick(); }); } status(); } catch (e) { if (root.console) console.warn('[watch] refresh', e); } }
   /* ---- the share bar ---- */
   function shareUrl() { return 'https://xcpets.fun/live.html?view=big' + (ADDR ? '&addr=' + encodeURIComponent(ADDR) : ''); } /* live-merge-1123: Watch is now Live's 📺 Big screen */
   function setAddr(a) { ADDR = a; try { history.replaceState(null, '', location.pathname + '?view=big' + (a ? '&addr=' + encodeURIComponent(a) : '')); } catch (e) {}

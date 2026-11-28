@@ -19,8 +19,18 @@
   function best(w, ids) { var by = w.byId || {}, L = ids.map(function (i) { return by[i]; }).filter(Boolean); L.sort(function (a, b) { return tierOf(b) - tierOf(a) || a.id - b.id; }); return L; }
   function tierCounts(V, L) { var c = {}; L.forEach(function (p) { var t = tierOf(p); if (t >= 2) c[t] = (c[t] || 0) + 1; }); var lab = (V && V.TIER_LABELS) || ['Common', 'Uncommon', 'Rare', 'Legendary'];
     return [3, 2].filter(function (t) { return c[t]; }).map(function (t) { return c[t] + ' ' + lab[t]; }).join(', '); }
+  function fmtN(n) { return Number(n || 0).toLocaleString('en-US'); }
   function itemOf(msg) { var m = /: ([^:·]+?\([A-Za-z ]+\))/.exec(msg || ''); return m ? m[1].trim().replace(/^free roll /, '') : ''; }
 
+  /* a rare hatch as the server sees it (no renderer there): hydrate() swaps in V2Render.rareInfo on the page */
+  function rareMark(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); return r && r.version === 1 && r.kind ? { kind: String(r.kind), mark: 1 } : null; }
+  function rareWords(i) { return !i || !i.name ? ' hatched from a rare egg!' : ' hatched from ' + (i.legend ? 'a Legend egg: ' + i.name + '!' : 'a weird egg: ' + String(i.label || i.name).replace(/^Weird · /, '').toLowerCase() + '!'); }
+  /* page side: word {rare} pieces and refresh e.rare / e.icon from the pet the page holds (published lists carry only the kind) */
+  function hydrate(e, w) { if (!e || e._h) return e; e._h = 1; var RI = root.V2Render && root.V2Render.rareInfo, by = (w && w.byId) || {};
+    if (e.rare && RI && e.pet != null && by[e.pet]) { var i = RI(by[e.pet]); if (i) { e.rare = i; if (i.icon) e.icon = i.icon; } }
+    e.t = e.t.map(function (x) { if (!x || x.rare == null) return x; var p = by[x.rare], i = RI && p ? RI(p) : null; return rareWords(i || (e.pet === x.rare && e.rare && e.rare.name ? e.rare : null)); });
+    if (root.XcpSlots && e._srv) e.t = e.t.map(function (s) { return typeof s === 'string' ? root.XcpSlots.text(s) : s; });
+    return e; }
   /* stage-ups: a pet's care replayed meal by meal from its hatch (V2Rules.mealFor / petThresholds, the replay's own numbers). A pet whose
    * replayed care does not land exactly on its care now (a zombie, a God, anything else that moved its care) gets no stage-up rows. */
   function stageUps(V, w, feeds, from) { var out = {}, by = w.byId || {};
@@ -36,7 +46,7 @@
     return out; }
   function events(w, V, opt) { opt = opt || {}; var tip = w.tip || 0, from = tip - (opt.window || WINDOW), by = w.byId || {}, out = [], log = w.log || [];
     function P(id) { return by[id]; }
-    function add(e) { if (e.block == null || e.block < from || e.block > tip) return; if (window.XcpSlots && e.t) e.t = e.t.map(function (s) { return typeof s === 'string' ? XcpSlots.text(s) : s; }); out.push(e); } /* slot-names: Drip shows as Cape */
+    function add(e) { if (e.block == null || e.block < from || e.block > tip) return; if (root.XcpSlots && e.t) e.t = e.t.map(function (s) { return typeof s === 'string' ? root.XcpSlots.text(s) : s; }); out.push(e); } /* slot-names: Drip shows as Cape */
     var feeds = {}, fedIn = {};
     log.forEach(function (l) { if (l.kind !== 'feed' || l.block == null) return; var ids = l.petIds || (l.petId != null ? [l.petId] : []); ids.forEach(function (id) { (feeds[id] = feeds[id] || []).push(l); if (l.block >= from) fedIn[id] = 1; }); });
     Object.keys(feeds).forEach(function (id) { if (!fedIn[id]) delete feeds[id]; });
@@ -51,10 +61,12 @@
           ids = /#\d+-#\d+/.test(l.msg || '') ? range(l.msg) : [l.petId || nums(l.msg)[0]]; var L = best(w, ids); if (!L.length) continue; var top = L[0], tc = tierCounts(V, L), elec = /Electric/.test(l.msg || '');
           var tl = ((V && V.TIER_LABELS) || [])[tierOf(top)] || '', spl = V && V.petSpeciesLabel ? V.petSpeciesLabel(top) : top.species;
           /* rare-discover-1107: Legend / weird hatches (art.rareHatch, via V2Render.rareInfo) get a highlighted row and their own reveal; same share key as before */
-          var RI = root.V2Render && root.V2Render.rareInfo, rares = RI ? L.filter(function (q) { return RI(q); }).slice(0, 12) : [], ti = RI && RI(top);
-          if (ti && L.length === 1) { add({ block: b, tx: l.tx, cat: 'birth', icon: ti.icon, pet: top.id, hot: true, rare: ti, ids: ids, t: [{ pet: top.id }, ' hatched from ' + (ti.legend ? 'a Legend egg: ' + ti.name + '!' : 'a weird egg: ' + ti.label.replace(/^Weird · /, '').toLowerCase() + '!')],
+          /* live-feed-1128: the rare line is a {rare} piece that hydrate() words from the pet (V2Render.rareInfo), so the server can
+           * work out the list without the renderer and a page words it the same way */
+          var RI = opt.rareInfo || (root.V2Render && root.V2Render.rareInfo) || rareMark, rares = L.filter(function (q) { return RI(q); }).slice(0, 12), ti = RI(top);
+          if (ti && L.length === 1) { add({ block: b, tx: l.tx, cat: 'birth', icon: ti.icon || '🌀', pet: top.id, hot: true, rare: ti, ids: ids, t: [{ pet: top.id }, { rare: top.id }],
             anim: { lib: 'life', ev: { kind: 'rare', ids: [top.id], n: 1 } } }); continue; }
-          rares.forEach(function (q) { if (q === top) return; var qi = RI(q); add({ block: b, tx: l.tx, cat: 'birth', icon: qi.icon, pet: q.id, hot: true, rare: qi, ids: [q.id], t: [{ pet: q.id }, ' hatched from ' + (qi.legend ? 'a Legend egg: ' + qi.name + '!' : 'a weird egg: ' + qi.label.replace(/^Weird · /, '').toLowerCase() + '!'), (elec ? ' (in an Electric Egg case)' : ' (in a pack of ' + L.length + ')')],
+          rares.forEach(function (q) { if (q === top) return; var qi = RI(q); add({ block: b, tx: l.tx, cat: 'birth', icon: qi.icon || '🌀', pet: q.id, hot: true, rare: qi, ids: [q.id], t: [{ pet: q.id }, { rare: q.id }, (elec ? ' (in an Electric Egg case)' : ' (in a pack of ' + L.length + ')')],
             anim: { lib: 'life', ev: { kind: 'rare', ids: [q.id], n: 1 } } }); });
           add({ block: b, tx: l.tx, cat: 'birth', icon: tierOf(top) >= 3 ? '🌟' : tierOf(top) >= 2 ? '✨' : '🐣', pet: top.id, hot: tierOf(top) >= 2, ids: ids, rare: ti || null,
             t: L.length === 1 ? [{ pet: top.id }, ' hatched: a ' + tl + ' ' + spl] : [(elec ? 'An Electric Egg case' : 'A pack of ' + L.length + ' eggs') + ' hatched' + (tc ? ' (' + tc + ')' : '') + '. Best: ', { pet: top.id }, ', ' + tl + ' ' + spl],
@@ -105,6 +117,24 @@
           add({ block: b, tx: l.tx, cat: m ? 'gear' : 'other', icon: '⚔️', pet: ids[0], t: [{ pet: ids[0] }, ' beat ', { pet: ids[1] }, ' in a fight' + (m ? ' and took ' + m[1] : '')] }); continue; }
         if (k === 'gift') { ids = l.petIds || [l.petId]; add({ block: b, tx: l.tx, cat: 'other', icon: '🎁', pet: ids[0], t: ids.length === 1 ? [{ pet: ids[0] }, ' was gifted to a new owner'] : [ids.length + ' pets were gifted, from ', { pet: ids[0] }], anim: { lib: 'life', ev: { kind: 'gift-out', ids: ids.slice(0, 1), n: 1, amt: '', who: '' } } }); continue; }
         if (k === 'swap') { ids = l.petIds || []; if (ids.length < 2) continue; add({ block: b, tx: l.tx, cat: 'other', icon: '🔁', pet: ids[0], t: [{ pet: ids[0] }, ' and ', { pet: ids[1] }, ' swapped owners'], anim: { lib: 'life', ev: { kind: 'swap', ids: ids.slice(0, 2), n: 1, swap: 1 } } }); continue; }
+        /* live-feed-1128: the newer places (Daily Loot, welcome gift, Meat Grinder, Pool Dip, Pantheon seat battles, Gear Forge) */
+        if (k === 'loot') { var lw = /: (.+?)(?: #\d+| = | \+ |$)/.exec(l.msg || ''), ch = l.chest ? (l.chest === 'gold' ? ' Gold Chest' : ' Lucky Chest') : ' chest', big = l.prize === 'golden' || l.prize === 'lucky' || !!l.chest;
+          add({ block: b, tx: l.tx, cat: p ? 'birth' : 'other', icon: big ? '🧰' : '🎁', pet: p ? p.id : undefined, hot: big, t: p ? ['A Daily Loot' + ch + ' gave ', { pet: p.id }, ' (' + (lw ? lw[1] : 'an egg') + (l.streak > 1 ? ', day ' + l.streak + ' of a streak' : '') + ')'] : ['A Daily Loot' + ch + ' gave ' + (lw ? lw[1] : 'a prize') + (l.streak > 1 ? ' (day ' + l.streak + ' of a streak)' : '')],
+            anim: p ? { lib: 'life', ev: { kind: 'hatch', ids: [p.id], n: 1 } } : null }); continue; }
+        if (k === 'welcome') { ids = (l.eggs || []).filter(function (x) { return by[x]; }); var wb = best(w, ids)[0];
+          add({ block: b, tx: l.tx, cat: 'birth', icon: '🎁', pet: wb ? wb.id : undefined, hot: true, ids: ids, t: wb ? ['A new keeper opened their welcome gift: ' + ids.length + ' eggs and ' + (l.meals || 3) + ' meals. Best egg: ', { pet: wb.id }] : ['A new keeper opened their welcome gift'],
+            anim: ids.length ? { lib: 'life', ev: { kind: 'hatch', ids: ids.slice(0, 5), n: ids.length } } : null }); continue; }
+        if (k === 'grind') { ids = l.petIds || []; var gn = (l.newPets || []).filter(function (x) { return by[x]; });
+          add({ block: b, tx: l.tx, cat: gn.length ? 'birth' : 'other', icon: l.golden ? '🌭' : '🥩', pet: gn[0], hot: !!l.golden, ids: ids,
+            t: ['The Meat Grinder ground ' + fmtN(ids.length) + ' pet' + (ids.length === 1 ? '' : 's') + ' into ' + fmtN(l.meat || 0) + ' meat' + (l.spins ? ', +' + l.spins + ' spin' + (l.spins === 1 ? '' : 's') : '')].concat(gn.length ? [l.golden ? ' and out popped a GOLDEN SAUSAGE: ' : ' and out popped ', { pet: gn[0] }].concat(gn.length > 1 ? [' and ' + (gn.length - 1) + ' more'] : []) : []) }); continue; }
+        if (k === 'dip') { if (!p) continue; add({ block: b, tx: l.tx, cat: 'other', icon: '🏊', pet: p.id, t: [{ pet: p.id }, ' cannonballed into Gooby\u2019s pool (breed cooldown cut' + (l.dip && l.dip.cut ? ' by ' + fmtN(l.dip.cut) + ' blocks' : '') + ')'] }); continue; }
+        if (k === 'throne') { ids = nums(l.msg).filter(function (x) { return by[x]; }); var held = /held its throne/.test(l.msg || ''), seat = l.seat || '?';
+          if (!ids.length) continue;
+          add({ block: b, tx: l.tx, cat: 'god', icon: held ? '🛡️' : '👑', pet: ids[0], hot: true, t: held ? [{ pet: ids[0] }, ' held Seat ' + seat + ' of the Pantheon against '].concat(ids[1] ? [{ pet: ids[1] }] : ['a challenger']) : [{ pet: ids[0] }, ' won a seat battle and took Seat ' + seat + ' of the Pantheon'].concat(ids[1] ? [' from ', { pet: ids[1] }, ', now a Fallen God'] : []) }); continue; }
+        if (k === 'gearup') { ids = l.petIds || []; if (!ids.length || !by[ids[0]]) continue; add({ block: b, tx: l.tx, cat: 'gear', icon: '🛠️', pet: ids[0], ids: ids, t: ids.length === 1 ? [{ pet: ids[0] }, ' geared up: ' + (l.n || 0) + ' piece' + (l.n === 1 ? '' : 's') + (l.gain ? ' (+' + l.gain + ' per hit)' : '')] : [fmtN(ids.length) + ' pets geared up at the Gear Forge (' + (l.n || 0) + ' pieces), starting with ', { pet: ids[0] }] }); continue; }
+        if (k === 'wear') { if (!p) continue; m = /put on (.+)$/.exec(l.msg || ''); add({ block: b, tx: l.tx, cat: 'gear', icon: '👗', pet: p.id, t: [{ pet: p.id }, ' put on ' + (m ? m[1] : 'new gear')] }); continue; }
+        if (k === 'smash') { add({ block: b, tx: l.tx, cat: 'gear', icon: '🔨', t: ['A keeper smashed ' + fmtN(l.n || 0) + ' spare piece' + (l.n === 1 ? '' : 's') + ' into ' + fmtN(l.dust || 0) + ' Gear Dust'] }); continue; }
+        if (k === 'fuse') { var FG = l.gid && w.items && w.items[l.gid]; add({ block: b, tx: l.tx, cat: 'gear', icon: '⚗️', pet: FG && FG.on != null && by[FG.on] ? FG.on : undefined, hot: !!(FG && (FG.legendary || FG.tier >= 3)), t: ['A keeper fused spare gear into ' + (l.n || 1) + ' better piece' + (l.n > 1 ? 's' : '') + (FG && FG.label ? ': ' + FG.label : '')] }); continue; }
         if (k === 'quest') { if (!p) continue; var qa = /set off on (.+?)(?: \(|:)/.exec(l.msg || ''), qb = /came home from (.+?): (.+)$/.exec(l.msg || '');
           add({ block: b, tx: l.tx, cat: 'other', icon: '🧭', pet: p.id, t: qb ? [{ pet: p.id }, ' came home from ' + qb[1] + ': ' + qb[2]] : [{ pet: p.id }, ' set off on ' + (qa ? qa[1] : 'a quest')] }); continue; }
       } catch (e) { if (root.console) console.warn('[live] event', k, e); }
@@ -125,7 +155,25 @@
     res.forEach(function (e) { if (e.n > 1) e.t = e.t.concat([' (' + e.n + ' times in this block)']); });
     return res; }
   var FILTERS = { all: null, rare: { _rare: 1 }, births: { birth: 1 }, deaths: { death: 1 }, gods: { god: 1 }, gear: { gear: 1 } };
-  var API = { events: events, FILTERS: FILTERS, WINDOW: WINDOW };
+  /* live-feed-1128 (Jake: "it supposed to show whats happening"; Live showed "0 events"): pages paint from the published fast world,
+   * whose log is empty and which holds only some pets, so events() found nothing. The world builder now runs events() on the full world
+   * (tools/sync-server/split.js liveOf, view/p/99902.json) and publishes the list with the pets it names. forServer() is that step. */
+  function petsNamed(e) { var o = []; function one(i) { if (i != null && o.indexOf(+i) < 0) o.push(+i); }
+    one(e.pet); (e.t || []).forEach(function (x) { if (x && x.pet != null) one(x.pet); if (x && x.rare != null) one(x.rare); });
+    var a = e.anim && e.anim.ev; if (a) { (a.ids || []).slice(0, 5).forEach(one); one(a.id); (a.victims || []).slice(0, 5).forEach(one); }
+    return o; }
+  function forServer(w, V) { var ev = events(w, V, { rareInfo: rareMark }), ids = {};
+    ev.forEach(function (e) { delete e.j; e._srv = 1; if (e.ids && e.ids.length > 300) e.ids = e.ids.slice(0, 300); petsNamed(e).forEach(function (i) { ids[i] = 1; }); });
+    return { tip: w.tip || 0, window: WINDOW, ev: ev, ids: Object.keys(ids).map(Number) }; }
+  /* the page's list: the published events, plus the ones from blocks this page read after that world (its own log), each worded */
+  var PUB = null;
+  function feedList(w, V, opt) { var pub = (opt && opt.pub) || PUB, local;
+    if (!pub || !w || !w._view) return events(w, V, opt).map(function (e) { return hydrate(e, w); });
+    var top = Math.max(w.tip || 0, pub.tip || 0), lo = top - WINDOW;
+    local = (w.log && w.log.length) ? events(w, V, opt).filter(function (e) { return e.block > pub.tip; }) : [];
+    return local.concat(pub.ev.filter(function (e) { return e.block >= lo && e.block <= top; })).map(function (e) { return hydrate(e, w); }); }
+  var API = { events: events, list: feedList, forServer: forServer, hydrate: hydrate, petsNamed: petsNamed, rareMark: rareMark, FILTERS: FILTERS, WINDOW: WINDOW,
+    setPub: function (p) { PUB = p || null; }, pub: function () { return PUB; } };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
   root.V2Live = API;
   if (typeof document === 'undefined') return;
@@ -143,7 +191,7 @@
   function getJson(path) { var i = 0; return new Promise(function (res, rej) { (function next() { if (i >= CORE.length) return rej(new Error('core')); var u = CORE[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
       fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(res, function () { clearTimeout(t); next(); }); })(); }); }
   function btPump() { while (btRun < 4 && btQ.length) { var b = btQ.shift(); btRun++; getJson('/blocks/' + b).then(function (b) { return function (j) { var t = j && j.result && j.result.block_time; if (t) { BT[b] = t; btDirty = true; } }; }(b), function () {}).then(function (b) { return function () { btRun--; delete btBusy[b]; if (!btQ.length && !btRun) { btSave(); paintTimes(); } btPump(); }; }(b)); } }
-  function needTime(b) { if (BT[b] || btBusy[b] || b > (W && W.tip || 0)) return; btBusy[b] = 1; btQ.push(b); }
+  function needTime(b) { if (BT[b] || btBusy[b] || b > Math.max(W && W.tip || 0, PUB && PUB.tip || 0)) return; btBusy[b] = 1; btQ.push(b); }
   function nearest(b) { var best = null, bd = 1e9; for (var k in BT) { var d = Math.abs(k - b); if (d < bd) { bd = d; best = +k; } } return best; }
   function timeOf(b) { if (BT[b]) return { t: BT[b], est: false }; var n = nearest(b); if (n == null) return null; return { t: BT[n] + (b - n) * 600, est: true }; }
   var CT = (function () { try { return new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch (e) { return null; } })();
@@ -250,16 +298,26 @@
   function fmatch(F, e) { return F._rare ? !!e.rare : !!F[e.cat]; }
   function list() { var F = FILTERS[filt]; return F ? EV.filter(function (e) { return fmatch(F, e); }) : EV; }
   function draw() { var box = $('lvList'); if (!box || !W) return; var L = list(), vis = L.slice(0, shown);
-    box.innerHTML = vis.length ? vis.map(function (e) { return rowHtml(e, EV.indexOf(e)); }).join('') : '<li class="lv-empty muted">Nothing in the last ' + Math.round(WINDOW / 144) + ' days for this filter.</li>';
+    box.innerHTML = vis.length ? vis.map(function (e) { return rowHtml(e, EV.indexOf(e)); }).join('') : '<li class="lv-empty muted">' + (waitPub() ? 'Loading the latest events…' : 'Nothing in the last ' + Math.round(WINDOW / 144) + ' days for this filter.') + '</li>';
     $('lvMore').hidden = L.length <= shown; $('lvMore').textContent = 'Show more (' + fmt(L.length - shown) + ' older)';
     Array.prototype.forEach.call(document.querySelectorAll('.lv-f'), function (b) { var on = b.getAttribute('data-f') === filt; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); });
     var bs = {}; vis.forEach(function (e) { bs[e.block] = 1; }); Object.keys(bs).slice(0, 80).forEach(function (b) { needTime(+b); }); btPump();
     thumbs(box); }
   function status() { var s = M.state ? M.state() : {}, el = $('lvStatus'); if (!el) return; var beh = M.behind ? M.behind() : 0;
-    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Live at block <b>' + fmt(W.tip) + '</b>' + (timeTxt(W.tip) ? ' (' + esc(timeTxt(W.tip)) + ')' : '') + (beh ? ' · ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') + ' behind the chain, catching up' : '') + (s.provisional ? ' · updating to the latest block…' : '') + ' · checks for new blocks every minute · ' + fmt(EV.length) + ' events in the last ' + Math.round(WINDOW / 144) + ' days'; }
+    var tip = Math.max(W.tip || 0, (PUB && PUB.tip) || 0); beh = Math.max(0, beh - (tip - (W.tip || 0)));
+    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Live at block <b>' + fmt(tip) + '</b>' + (timeTxt(tip) ? ' (' + esc(timeTxt(tip)) + ')' : '') + (beh ? ' · ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') + ' behind the chain, catching up' : '') + (s.provisional ? ' · updating to the latest block…' : '') + ' · checks for new blocks every minute · ' + (waitPub() ? 'reading the last ' + Math.round(WINDOW / 144) + ' days…' : fmt(EV.length) + ' events in the last ' + Math.round(WINDOW / 144) + ' days'); }
+  /* a fast world whose published list has not arrived yet (or has none: an older server) */
+  function waitPub() { var S = root.V2Split; return !!(W && W._view && !PUB && S && S.liveKey && S.liveKey()); }
   function build() { var w = M.world(); if (!w || !w.pets) return false; if (W && w === W && EV.length) return false; var old = EV; W = w;
-    EV = events(w, V); if (!firstDraw) { seenTx = {}; old.forEach(function (e) { seenTx[e.tx + ':' + e.cat + ':' + e.pet] = 1; }); } else seenTx = null; firstDraw = false; return true; }
-  function refresh() { try { if (build()) { needTime(W.tip); draw(); } status(); openWanted(); } catch (e) { if (root.console) console.warn('[live] refresh', e); } try { drawPending(); } catch (e) { if (root.console) console.warn('[live] refresh', e); } }
+    EV = feedList(w, V); if (!firstDraw) { seenTx = {}; old.forEach(function (e) { seenTx[e.tx + ':' + e.cat + ':' + e.pet] = 1; }); } else seenTx = null; firstDraw = false; return true; }
+  /* live-feed-1128: the published list (view/p/99902.json) for a fast world; asked again when a newer world is published */
+  var pubAsk = '', pubNewAt = 0;
+  function takePub(p) { if (!p || !p.ev || (PUB && p.tip <= PUB.tip)) return; PUB = p; W = null; refresh(); try { if (root.V2Watch) root.V2Watch.refresh(true); } catch (e) {} }
+  function loadPub() { var S = root.V2Split, w = M.world(); if (!S || !S.liveFeed || !w || !w._view) return; var k = S.liveKey ? S.liveKey() : '';
+    if (k && k !== pubAsk) { pubAsk = k; S.liveFeed().then(function (p) { if (!p) pubAsk = ''; takePub(p); }, function () { pubAsk = ''; }); return; }
+    /* a newer published world (every 6 blocks): its list, while this page keeps the world it opened with */
+    if (PUB && Date.now() - pubNewAt > 55e3) { pubNewAt = Date.now(); S.liveFeed(true).then(takePub, function () {}); } }
+  function refresh() { try { loadPub(); } catch (e) {} try { if (build()) { needTime(Math.max(W.tip || 0, (PUB && PUB.tip) || 0)); draw(); } status(); openWanted(); } catch (e) { if (root.console) console.warn('[live] refresh', e); } try { drawPending(); } catch (e) { if (root.console) console.warn('[live] refresh', e); } }
   /* ---- animations: loaded on the first tap ---- */
   var animP = null;
   function loadAnims() { if (animP) return animP; var L = ['js/v2-clip.js', 'js/v2-life-anim.js', 'js/v2-cem-anim.js', 'js/v2-mg-anim.js']; /* download-clips-1107: + the ⬇️ Download recorder */
