@@ -36,42 +36,48 @@ ok(V.parseTag('pet:smash:R').top === 2 && V.parseTag('pet:smash:X').action === '
 /* the forge went live at its gate (977,675, Nov 26 2026): the gate in the code is a block number or still off; the gate-off check below sets it off itself */
 const gate0 = V.forgeGate(); ok(gate0 === null || Number.isInteger(gate0), 'gate in the code: ' + (gate0 === null ? 'off' : gate0 + (gate0 <= tip ? ' (live, feed tip ' + tip + ')' : ' (ahead of the feed tip ' + tip + ')')));
 V._setGearForge(null);
-const wOff = run([row(me, 'pet:smash:L', nb)], nb);
+let wOff = run([row(me, 'pet:smash:L', nb)], nb);
 ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && mine(wOff, me).length === mine(w0, me).length, 'gate off: pet:smash is an unknown tag, nothing melts');
+wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its checks are done, or the heap fills and every later replay slows down */
 
 /* 2 */
 V._setGearForge(nb);
 const k0 = kinds(w0, me), worn0 = mine(w0, me).filter(g => g.on != null).map(g => g.gid).sort().join();
 const pv = V.forgePreview(w0, me, 'smash', 0, nb);
-const wS = run([row(me, 'pet:smash:C', nb)], nb), k1 = kinds(wS, me);
+let wS = run([row(me, 'pet:smash:C', nb)], nb), k1 = kinds(wS, me);
 ok(last(wS).kind === 'smash' && wS.dust[me] === pv.dust && pv.dust > 0, 'smash Commons: ' + last(wS).msg + ' (preview said ' + pv.n + ' pieces, ' + pv.dust + ' dust)');
 ok(Object.keys(k0).every(id => k1[id] >= 1), 'every piece the wallet owned still has at least one copy (' + Object.keys(k0).length + ' kinds)');
 ok(mine(wS, me).filter(g => g.on != null).map(g => g.gid).sort().join() === worn0, 'no worn piece was smashed');
 ok(Object.keys(wS.items).map(k => wS.items[k]).filter(g => g.spent && g.spent.why === 'smash').every(g => (g.tier | 0) === 0 && g.owner == null), 'only Commons melted, and they belong to nobody now');
+wS = null;
 
 /* 3 */
 const fp = V.forgePreview(w0, me, 'fuse', null, nb);
-const wF = run([row(me, 'pet:fuse', nb)], nb), fused = Object.keys(wF.items).map(k => wF.items[k]).filter(g => g.src === 'fuse');
+let wF = run([row(me, 'pet:fuse', nb)], nb), fused = Object.keys(wF.items).map(k => wF.items[k]).filter(g => g.src === 'fuse');
 if (fp.ok) { ok(last(wF).kind === 'fuse' && fused.length === fp.n, 'fuse: ' + last(wF).msg);
   ok(fused.every(g => { const from = ctx.V2Gear && null; const src = Object.keys(wF.items).map(k => wF.items[k]).filter(x => x.spent && x.spent.why === 'fuse' && x.item === g.fusedFrom)[0]; return src && src.slot === g.slot && (g.tier | 0) === (src.tier | 0) + 1; }), 'each fused piece is the same slot, one rarity higher');
   ok(Object.keys(k0).every(id => kinds(wF, me)[id] >= 1), 'fuse also keeps one copy of every piece'); }
 else ok(last(wF).kind === 'rejected', 'fuse with nothing to fuse is rejected (' + fp.why + ')');
+wF = null;
 
 /* 4 */
 const gp = V.forgePreview(w0, me, 'gearup', [], nb), pets = Array.from(new Set(gp.moves.map(m => m.petId)));
 const wG = run([row(me, 'pet:gearup', nb)], nb);
 ok(gp.ok && last(wG).kind === 'gearup' && last(wG).n === gp.n, 'gear up: ' + last(wG).msg + ' (preview ' + gp.n + ')');
 ok(pets.every(id => dmgOf(wG, id) >= dmgOf(w0, id)) && pets.some(id => dmgOf(wG, id) > dmgOf(w0, id)), 'no pet lost damage per hit, ' + pets.length + ' gained (no local op involved: this is chain gear, the gear battles read)');
-const wG2 = run([row(me, 'pet:gearup', nb), row(me, 'pet:gearup', nb + 1)], nb + 1);
+let wG2 = run([row(me, 'pet:gearup', nb), row(me, 'pet:gearup', nb + 1)], nb + 1);
 ok(last(wG2).kind === 'rejected', 'a second gear up right after has nothing left to do: ' + last(wG2).msg);
-const one = pets[0], w1 = run([row(me, 'pet:gearup:' + one, nb)], nb);
+wG2 = null;
+const one = pets[0]; let w1 = run([row(me, 'pet:gearup:' + one, nb)], nb);
 ok(last(w1).kind === 'gearup' && last(w1).petIds.join() === String(one), 'pet:gearup:' + one + ' dresses only that pet');
+w1 = null;
 
 /* 5 */
-const wD0 = run([row(me, 'pet:smash:L', nb), row(me, 'pet:dustroll:' + one, nb + 1)], nb + 1), d0 = wD0.dust[me];
+let wD0 = run([row(me, 'pet:smash:L', nb), row(me, 'pet:dustroll:' + one, nb + 1)], nb + 1), d0 = wD0.dust[me];
 const smL = wD0.log.filter(l => l.kind === 'smash').pop();
 if (smL && (smL.dust || 0) >= 100) ok(last(wD0).kind === 'roll' && last(wD0).dust && d0 === smL.dust - 100, 'dust roll: ' + last(wD0).msg);
 else ok(last(wD0).kind === 'rejected' && /Gear Dust/.test(last(wD0).msg), 'dust roll without 100 dust is rejected: ' + last(wD0).msg);
+wD0 = null;
 ok(/nothing|already/.test(V.sendBlock(wG, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a gear up that would do nothing is blocked');
 ok(/Gear Dust/.test(V.sendBlock(w0, { tag: 'pet:dustroll:' + one, amount: 0.00000001 }, nb, { me: me }) || '') || (w0.dust || {})[me] >= 100, 'pre-sign: a dust roll without the dust is blocked');
 ok(!V.sendBlock(w0, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }), 'pre-sign: a useful gear up goes through');
