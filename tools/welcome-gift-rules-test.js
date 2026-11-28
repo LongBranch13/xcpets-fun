@@ -42,12 +42,14 @@ const I0 = V.welcomeInfo(w0, me, nb); ok(I0.on && I0.open && I0.listed && !I0.cl
 ok(V.sendBlock(w0, V.welcomePlan(), tip, { me }) === null, 'pre-sign: a listed wallet may claim');
 ok(/already waiting/.test(V.sendBlock(w0, V.welcomePlan(), tip, { me, pending: ['pet:welcome'] }) || ''), 'pre-sign: a second claim while one is pending is refused');
 ok(/below/.test(V.sendBlock(w0, { tag: 'pet:welcome', amount: 0 }, tip, { me }) || ''), 'pre-sign: an amount below 1 dander is refused');
-const n0 = w0.nextPet, bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0;
+/* count welcome pets, never the next pet id: sweeps at the block can make other pets too (a quest's Jackpot Egg took the next id at 977,992) */
+const welcomePets = w => w.pets.filter(p => p.owner === me && p.welcome).length;
+const n0 = welcomePets(w0), bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0;
 const w1 = run([row(me, 'pet:welcome', nb), row(me, 'pet:welcome', nb)], nb), [l1, l2] = logs(w1, 2), R1 = w1.welcome[me];
 ok(l1.kind === 'welcome' && R1 && R1.eggs.length === 3, 'claim lands: ' + l1.msg);
 ok(l2.kind === 'rejected' && /already claimed/.test(l2.msg), 'a second claim is rejected: ' + l2.msg);
 const eggs = R1.eggs.map(id => w1.byId[id]);
-ok(w1.nextPet === n0 + 3 && eggs.every(p => p && p.owner === me && !p.dead), '3 new pets belong to the claimer: #' + R1.eggs.join(', #'));
+ok(welcomePets(w1) === n0 + 3 && eggs.every(p => p && p.owner === me && !p.dead), '3 new pets belong to the claimer: #' + R1.eggs.join(', #'));
 ok(eggs[2].welcome === 'golden' && eggs[0].welcome === 'egg' && eggs[1].welcome === 'egg', 'the last egg is the Golden Egg');
 const meal = V.welcomeInfo(w0, me, nb).meal;
 ok(Math.abs(w1.pantry[me].bal - bal0 - meal * 3) < 1e-8 && Math.abs(R1.credit - meal * 3) < 1e-8, '3 meals = ' + R1.credit + ' XCPETS into the Pantry');

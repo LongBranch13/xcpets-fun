@@ -47,13 +47,15 @@ const D = V.lootInfo(w0, me, nb); ok(D.on && !D.claimed && D.next === 1 && D.str
 ok(V.sendBlock(w0, V.lootPlan(), tip, { me }) === null, 'pre-sign: the first claim of the day is allowed');
 ok(/already waiting/.test(V.sendBlock(w0, V.lootPlan(), tip, { me, pending: ['pet:loot'] }) || ''), 'pre-sign: a second claim while one is pending is refused');
 ok(/below/.test(V.sendBlock(w0, { tag: 'pet:loot', amount: 0 }, tip, { me }) || ''), 'pre-sign: an amount below 1 dander is refused');
-const bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0, n0 = w0.nextPet;
+/* count loot pets, never the next pet id: sweeps at the block can make other pets too (a quest's Jackpot Egg took the next id at 977,992) */
+const lootPets = w => w.pets.filter(p => p.owner === me && p.loot).length;
+const bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0, n0 = lootPets(w0);
 let w1 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', nb)], nb), [l1, l2] = logs(w1, 2), R1 = w1.loot[me];
 ok(l1.kind === 'loot' && R1.n === 1 && R1.streak === 1 && R1.day === V.lootInfo(w1, me, nb).day, 'claim lands: ' + l1.msg);
 ok(l2.kind === 'rejected' && /already open/.test(l2.msg), 'a second claim the same game day is rejected: ' + l2.msg);
 const P1 = (w1.pantry || {})[me], /* an egg prize makes no Pantry: the prize comes from the block hash, so it changes as the feed tip moves */  meal = V.lootInfo(w0, me, nb).meal;
-if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && w1.nextPet === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
-else ok(w1.nextPet === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
+if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && lootPets(w1) === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
+else ok(lootPets(w1) === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
 ok(!Object.keys(w1.items).some(k => w1.items[k].src === 'loot'), 'no gear is ever a prize');
 ok(/already opened/.test(V.sendBlock(w1, V.lootPlan(), nb, { me }) || ''), 'pre-sign: after a claim the same game day, a new claim is refused');
 const I1 = V.lootInfo(w1, me, nb + 1); ok(I1.claimed && I1.streak === 1, 'lootInfo after a claim: claimed today, streak 1');
