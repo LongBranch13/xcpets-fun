@@ -207,10 +207,9 @@
   /* playfreeze-1113: tick() runs every 1.2 s and badge/nba/urgent each filtered every pet in the world. Same world object + same wallet = same list. */
   var liveMemo = { w: null, m: null, tip: null, n: -1, list: [] };
   function myLive(w) { var m = me(); if (!w || !m) return []; if (liveMemo.w === w && liveMemo.m === m && liveMemo.tip === w.tip && liveMemo.n === w.pets.length) return liveMemo.list;
-    var list = w.pets.filter(function (p) { return V2Own.isLiving(p, m); }); liveMemo = { w: w, m: m, tip: w.tip, n: w.pets.length, list: list }; return list; }
+    var list = V2Own.living(w, m); liveMemo = { w: w, m: m, tip: w.tip, n: w.pets.length, list: list }; return list; }
   /* Nov 28 2026: one answer, V2Own.atRisk: discarded pets (chain, waiting, this browser) are never "in danger". The pile is read once per call. */
-  function urgent(w) { var m = me(), L = myLive(w); if (!m || !L.length) return []; var o = { set: V2Own.pileIds(m), pend: V2Own.pendingHd() };
-    return L.filter(function (p) { return V2Own.atRisk(p, m, w.tip, o); }); }
+  function urgent(w) { var m = me(); if (!m || !w) return []; return V2Own.riskList(w, m); } /* the one kept answer (js/v2-own.js riskList) */
   function left(blocks) { var m = blocks * 10, dd = Math.floor(m / 1440), h = Math.round((m % 1440) / 60); return dd ? dd + 'd ' + h + 'h' : h + 'h'; }
   function badge(w) { var tab = $('tabAlive'); if (!tab) return; var n = urgent(w).length;
     var b = $('ipUrg'); if (!n) { if (b) b.remove(); return; }

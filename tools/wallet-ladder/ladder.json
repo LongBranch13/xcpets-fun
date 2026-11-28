@@ -1,0 +1,61 @@
+{
+ "block": 977987,
+ "picked": "2026-11-28",
+ "rungs": {
+  "new": {
+   "addr": "12JSmc5R82YVdRQYRJXUfBT4XQLn4fG23g",
+   "alive": 0,
+   "gone": 0,
+   "why": "brand-new player: holds XCPETS, never burned, no pets"
+  },
+  "gone": {
+   "addr": "bc1p5gksv8dtsqydu548z2qmyyuv5gll3sufkzl0gsf3e0mhczs9y7sq0k98rn",
+   "alive": 0,
+   "gone": 8,
+   "first": 0,
+   "why": "came back: every pet died while away"
+  },
+  "one": {
+   "addr": "1KacrYMuQW5eqLbrYUotQ1mdsVpxin6hC9",
+   "alive": 1,
+   "gone": 0,
+   "first": 10631,
+   "why": "one living pet"
+  },
+  "small": {
+   "addr": "15e15ua6A3FJqjMevtrWcFSzKn9k6bMQeA",
+   "alive": 10,
+   "gone": 0,
+   "first": 492,
+   "why": "about 10 pets"
+  },
+  "hundred": {
+   "addr": "bc1q3uk2gfxyyhxnkmvjs7nwqadknkvvqejgrk8nww",
+   "alive": 108,
+   "gone": 2408,
+   "first": 8434,
+   "why": "about 100 living pets, thousands of graves"
+  },
+  "keen": {
+   "addr": "bc1pd8pantl2vmvdf5uvtvvn0r3xnnuxvp0wln8xmlxqmykxfnte3mwqmes2ut",
+   "alive": 2066,
+   "gone": 12006,
+   "first": 63120,
+   "why": "keen player, about 2,000 pets"
+  },
+  "huge": {
+   "addr": "bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd",
+   "alive": 40222,
+   "gone": 8808,
+   "first": 1955,
+   "why": "tens of thousands of living pets"
+  },
+  "biggest": {
+   "addr": "bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q",
+   "alive": 18285,
+   "gone": 51628,
+   "first": 1111,
+   "why": "the most pets ever (living + graves + discards)"
+  }
+ }
+}
