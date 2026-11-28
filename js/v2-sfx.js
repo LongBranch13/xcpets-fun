@@ -22,6 +22,7 @@
     bell: function () { if (!on()) return; tone('triangle', 1568, 0, 0.5, 0.1); tone('triangle', 2093, 0, 0.6, 0.07, 0.12); },
     meow: function () { if (!on()) return; tone('square', 700, 1100, 0.12, 0.05); tone('square', 1100, 520, 0.22, 0.05, 0.12); },
     flip: function () { if (!on()) return; noise(0.12, 0.12, 3000); },
+    splash: function (big) { if (!on()) return; noise(big ? 0.7 : 0.3, big ? 0.3 : 0.14, big ? 1600 : 2400, big ? 0.05 : 0, true); tone('sine', big ? 520 : 760, big ? 140 : 300, big ? 0.25 : 0.12, 0.08); if (big) { tone('sine', 900, 1400, 0.06, 0.05, 0.45); tone('sine', 1100, 1700, 0.06, 0.05, 0.6); } }, /* POOL DIP: plop / cannonball + bubbles */
     wrap: function () { if (!on()) return; noise(0.35, 0.1, 2400, 0, true); tone('square', 784, 0, 0.08, 0.06, 0.32); tone('square', 1046, 0, 0.14, 0.06, 0.4); },
     blip: function () { if (!on()) return; tone('square', 660, 0, 0.05, 0.06); },
     /* reveal sounds (Nov 23 2026, "who does it best" #2: every hatch, spin and breed gets a rarity sound). Played by js/v2-life-anim.js on its frames. */
