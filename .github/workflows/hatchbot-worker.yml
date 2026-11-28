@@ -7,7 +7,7 @@ name: hatchbot-worker
 on:
   push:
     branches: [main]
-    paths: ['hatchbot/worker.js', 'hatchbot/auto.js', 'hatchbot/serverwatch.js', 'hatchbot/auto-config.json', 'hatchbot/bugs-to-issues.js', 'hatchbot/captions.json', 'hatchbot/wrangler.toml', 'hatchbot/build-memes.js', 'hatchbot/stickers/pets.json', '.github/workflows/hatchbot-worker.yml']
+    paths: ['hatchbot/worker.js', 'hatchbot/auto.js', 'hatchbot/serverwatch.js', 'hatchbot/auto-config.json', 'hatchbot/bugs-to-issues.js', 'hatchbot/captions.json', 'hatchbot/wrangler.toml', 'hatchbot/build-memes.js', 'hb-memes/manifest.json', 'hatchbot/stickers/pets.json', '.github/workflows/hatchbot-worker.yml']
   workflow_dispatch:
     inputs:
       subdomain: { description: 'Optional: give the account a neutral workers.dev subdomain (only when hatchbot is the only worker)', required: false, default: '' }
@@ -35,7 +35,9 @@ jobs:
         with: { node-version: '20' }
       - name: Build meme list
         if: steps.ready.outputs.go
-        run: node hatchbot/build-memes.js
+        # --live waits (up to 6 min) until every meme picture is on xcpets.fun (GitHub Pages publishes new ones a few
+        # minutes after a merge) and leaves out any that never show up, so /meme never sends a broken link.
+        run: node hatchbot/build-memes.js --live
       - name: Bug report storage (Cloudflare KV)
         if: steps.ready.outputs.go
         working-directory: hatchbot
