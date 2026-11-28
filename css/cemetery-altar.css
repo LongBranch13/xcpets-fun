@@ -199,8 +199,8 @@
 .alt-bar{height:24px;margin:20px 0 6px;background:#14060a;overflow:visible}
 .alt-bar .alt-b0{background:repeating-linear-gradient(90deg,#3a1a20 0 6px,#311519 6px 12px)}
 .alt-bar .alt-b1{background:linear-gradient(180deg,#ff4a5a 0 3px,#d8283a 3px 60%,#8a0f1c);box-shadow:0 0 12px rgba(216,40,58,.8)}
-.alt-bar .alt-b1::after{content:'';position:absolute;right:-2px;bottom:-11px;width:4px;height:11px;background:#d8283a;border-radius:0 0 3px 3px;animation:altDrip 1.4s infinite}
-@keyframes altDrip{0%{height:2px;opacity:1}80%{height:12px;opacity:1}100%{height:14px;opacity:0}}
+.alt-bar .alt-b1::after{content:'';position:absolute;right:-2px;bottom:-12px;width:4px;height:12px;background:#d8283a;border-radius:0 0 3px 3px;transform-origin:top;animation:altDrip 1.4s infinite}
+@keyframes altDrip{0%{transform:scaleY(.15);opacity:1}80%{transform:scaleY(1);opacity:1}100%{transform:scaleY(1.15);opacity:0}} /* transform only: a height animation re-laid-out the page every frame */
 .alt-blab{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:8px/1 var(--pixel);color:#fff;text-decoration:none;text-shadow:1px 1px 0 #000;letter-spacing:1px;pointer-events:none;z-index:1}
 .alt-bar.near{box-shadow:2px 2px 0 #000,0 0 14px #d8283a}
 .alt-mk.hit{background:#ff4a5a}.alt-mk.hit em{color:#ff8a8a}
@@ -247,3 +247,7 @@
 }
 @media (prefers-reduced-motion:reduce){.alt-flash.go,.alt-bar .alt-b1::after{animation:none}.alt-tile,.alt-tile:hover,.alt-tile:active{transition:none;transform:none}.alt-combo{display:none}}
 @media (max-width:760px){.alt-head{align-items:flex-start}.alt-title{font-size:20px}.alt-tools .q{white-space:nowrap;padding:4px 7px;font-size:12px}}
+/* raise-freeze (Nov 28 2026): while the altar is open the cemetery behind it keeps dozens of looping animations running (every tombstone's
+ * ready shake, Doom Week fog, neon and the crawling sign). Paused while you sacrifice so each frame and each tap only redraws the altar. */
+.alt-open .gs-wrap,.alt-open [class^="dw-"],.alt-open [class*=" dw-"],.alt-open .dw-stext b{animation-play-state:paused!important}
+.alt-tiles{contain:layout paint}
