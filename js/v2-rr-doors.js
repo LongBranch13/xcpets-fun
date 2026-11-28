@@ -37,7 +37,7 @@
     sc.parentNode.insertBefore(nav, sc.nextSibling);
     var cl = d.createElement('div'); cl.id = 'rrCloset'; cl.className = 'rrc'; cl.setAttribute('role', 'tabpanel'); cl.setAttribute('aria-label', 'Closet'); nav.parentNode.insertBefore(cl, $('shopCounter') || nav.nextSibling);
     nav.addEventListener('click', function (e) { var a = e.target.closest('[data-door]'); if (!a) return; e.preventDefault(); setDoor(a.getAttribute('data-door'), true); var p = $('rrDoors'); if (p && p.getBoundingClientRect().top < 0) p.scrollIntoView({ block: 'start' }); });
-    cl.addEventListener('click', act); cl.addEventListener('input', function (e) { if (e.target.id === 'rrcFind') { ST.find = e.target.value; drawFind(); } });
+    cl.addEventListener('click', act); cl.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.fg === 'slot') { try { localStorage.setItem('xcpets-roll-slot', e.target.value); } catch (er) { } } }); cl.addEventListener('input', function (e) { if (e.target.id === 'rrcFind') { ST.find = e.target.value; drawFind(); } });
     d.body.classList.add('rrd-on'); return true; }
 
   /* ---- closet */
@@ -84,7 +84,15 @@
       '<div class="rrc-fg-row"><b>Fuse</b> <span class="small">3 spare copies → 1 piece one rarity higher</span> <button type="button" class="q" data-fg="fu"' + (f.fu.ok ? '' : ' disabled') + '>' + (f.fu.ok ? '✨ Fuse ' + fmt(f.fu.used) + ' into ' + fmt(f.fu.n) : 'Nothing to fuse yet') + '</button></div>' +
       (f.off ? '<div class="rrc-fg-row"><b>Take gear off</b> <span class="small">pieces go back to your stash, nothing is lost</span> <button type="button" class="q" data-fg="off"' + (f.off.ok ? '' : ' disabled') + '>' + (f.off.ok ? '🧺 All pets: ' + fmt(f.off.n) + ' piece' + (f.off.n === 1 ? '' : 's') : 'Nothing worn') + '</button>' +
         (P && f.offP ? ' <button type="button" class="q" data-fg="offp" data-pid="' + P.id + '"' + (f.offP.ok ? '' : ' disabled') + '>' + (f.offP.ok ? '🧺 Only #' + P.id + ': ' + fmt(f.offP.n) : '#' + P.id + ' wears nothing') + '</button>' : '') + '</div>' : '') +
-      (P ? '<div class="rrc-fg-row"><b>Dust roll</b> <span class="small">' + V.DUST_ROLL + ' Gear Dust = one gear roll for #' + P.id + '</span> <button type="button" class="q" data-fg="dr" data-pid="' + P.id + '"' + (f.dust >= V.DUST_ROLL ? '' : ' disabled') + '>🎲 Roll for #' + P.id + '</button></div>' : '') + '</section>'; }
+      (P ? '<div class="rrc-fg-row"><b>Dust roll</b> <span class="small">' + V.DUST_ROLL + ' Gear Dust = one gear roll for #' + P.id + '</span> <button type="button" class="q" data-fg="dr" data-pid="' + P.id + '"' + (f.dust >= V.DUST_ROLL ? '' : ' disabled') + '>🎲 Roll for #' + P.id + '</button>' + dropPick(w) + '</div>' : '') + '</section>'; }
+  /* GEAR DROPS (from V2Rules.ACTIVATE_GEAR_DROPS_BLOCK): the dust roll can pick its slot (same choice as the Pepe Wheel, kept in xcpets-roll-slot),
+   * and the lucky meters show here too. Lucky drops from meals and stage-ups now land as Gear Dust. */
+  var DSLOT = [['', 'Any slot'], ['head', 'Headwear'], ['hand', 'Grip'], ['body', 'Armor'], ['back', 'Drip'], ['face', 'Guise'], ['feet', 'Ride']];
+  function dropsLive(w) { var V = window.V2Rules; return !!(V && V.dropsOn && V.dropsOn(((w && w.tip) || 0) + 1)); }
+  function rollSlot() { try { var v = localStorage.getItem('xcpets-roll-slot') || ''; return DSLOT.some(function (x) { return x[0] === v; }) ? v : ''; } catch (e) { return ''; } }
+  function dropPick(w) { var V = window.V2Rules; if (!dropsLive(w)) return ''; var cur = rollSlot(), L = V.luckInfo(w, U().ME);
+    return ' <label class="small">in <select data-fg="slot">' + DSLOT.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
+      '<div class="small">🍀 Lucky meter: ' + (L.nextLeg ? '<b>next roll is Legendary!</b>' : L.nextRare ? '<b>next roll is Rare or better!</b>' : 'Rare+ in ' + (L.rareAt - L.r) + ' · Legendary in ' + (L.legAt - L.l)) + ' · lucky drops from meals now give ' + V.LUCKY_DUST + ' Gear Dust</div>'; }
   function forgeGo(kind, arg) { var V = window.V2Rules, u = U(), w = u.world(), pl = kind === 'gearoff' ? V.stashPlan(w, u.ME, kind, arg, (w.tip || 0) + 1) : V.forgePlan(w, u.ME, kind, arg, (w.tip || 0) + 1);
     if (!pl.ok) return u.toast ? u.toast(pl.why) : null; FG.key = null;
     u.confirmPlans(pl.label, [{ tag: pl.tag, amount: pl.amount, label: pl.label }], function () { FG.key = null; ST.ups = null; setTimeout(closet, 800); }); }
@@ -118,7 +126,7 @@
     if (ds.rc === 'more') { ST.more = !ST.more; return draw(w); }
     if (ds.rc === 'allgear') { ST.allGear = true; return draw(w); }
     if (ds.rc === 'all') { X.dressAll(); ST.ups = null; setTimeout(closet, 600); }
-    if (ds.fg === 'up') return forgeGo('gearup', []); if (ds.fg === 'sm') return forgeGo('smash', +ds.t); if (ds.fg === 'fu') return forgeGo('fuse', null); if (ds.fg === 'dr') return forgeGo('dustroll', +ds.pid); if (ds.fg === 'off') return forgeGo('gearoff', null); if (ds.fg === 'offp') return forgeGo('gearoff', [+ds.pid]); }
+    if (ds.fg === 'up') return forgeGo('gearup', []); if (ds.fg === 'sm') return forgeGo('smash', +ds.t); if (ds.fg === 'fu') return forgeGo('fuse', null); if (ds.fg === 'dr') { var dsl = dropsLive(U().world()) ? rollSlot() : ''; return forgeGo('dustroll', dsl ? { petId: +ds.pid, slot: dsl } : +ds.pid); } if (ds.fg === 'off') return forgeGo('gearoff', null); if (ds.fg === 'offp') return forgeGo('gearoff', [+ds.pid]); }
 
   /* ---- the room's mirror and door open the drawer here (they used to switch the page into #dressing-room) */
   function onHash() { var h = location.hash; if (h === '#dressing-room') { var pid = null; try { var s = V2Shop._state(); pid = s.pet != null ? s.pet : s.mpId; } catch (e) { }
