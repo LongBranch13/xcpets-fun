@@ -1,6 +1,6 @@
 {
- "lastBlock": 977975,
- "count": 567,
+ "lastBlock": 977980,
+ "count": 570,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6806,6 +6806,42 @@
    "speciesLabel": "FUNTRUMP",
    "rarity": "Legendary",
    "stage": "Hatchling"
+  },
+  {
+   "id": 163167,
+   "asset": "A14859032733314507455",
+   "tiedBlock": 977979,
+   "tiedTx": "f58322becc2f73bb2e58908745c62463023d00645cd7bda067a847f97bc06253",
+   "kind": "deed",
+   "name": "Jurip",
+   "species": "chad",
+   "speciesLabel": "Chad",
+   "rarity": "Rare",
+   "stage": "Mythic"
+  },
+  {
+   "id": 163194,
+   "asset": "A15454928350302948389",
+   "tiedBlock": 977979,
+   "tiedTx": "49ba552da668581ce35530084f61e1b80c17b6c231749f91f8e7075b5743f9bb",
+   "kind": "deed",
+   "name": "Bozooki",
+   "species": "snibby",
+   "speciesLabel": "Snibby",
+   "rarity": "Legendary",
+   "stage": "Mythic"
+  },
+  {
+   "id": 216450,
+   "asset": "A14055126650456845499",
+   "tiedBlock": 977979,
+   "tiedTx": "86212301caf195ba39830fe6ff2dc4f085ec1c09def1e2d1c692ba60ac541a01",
+   "kind": "deed",
+   "name": "Disatetot",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Elder"
   }
  ]
 }
