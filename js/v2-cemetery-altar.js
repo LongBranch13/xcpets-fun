@@ -364,7 +364,7 @@
     /* same tiles as last time (a tap): patch them in place instead of rebuilding up to 48+ tiles and redrawing every pet picture */
     var tk = bk() + '|' + A.mineV + '|' + A.filt + '|' + L.slice(0, A.shown).map(function (p) { return p.id + (p.why ? 'x' : ''); }).join(',');
     if (tk === el._tk && L.length && patchTiles(el, L.slice(0, A.shown))) { tilesTail(el, L); return; } el._tk = tk;
-    el.innerHTML = L.slice(0, A.shown).map(tile).join('') || '<p class="small muted" role="status">' + (A.loading ? 'Loading your pets…' : ((A.ctx.V.cemTokenOfferOn && A.ctx.V.cemTokenOfferOn(bk()) && !(A.mine && A.mine.length)) ? 'No Discarded pets to offer. Discard pets in My Pets (🗑️) first. Tokenized pets can\'t be offered.' : 'No pets in this filter.')) + '</p>';
+    el.innerHTML = L.slice(0, A.shown).map(tile).join('') || '<p class="small muted" role="status">' + (A.loading ? 'Loading your pets…' : ((A.ctx.V.cemTokenOfferOn && A.ctx.V.cemTokenOfferOn(bk()) && !(A.mine && A.mine.length)) ? emptyMsg() : lockedMsg())) + '</p>';
     L.slice(0, A.shown).forEach(function (p) { var c = el.querySelector('canvas[data-sp="' + p.id + '"]'), wp = w.byId ? w.byId[p.id] : null; if (c && wp && wp.art && R.lazy) R.lazy(c, function () { return R.framesWith(wp.art, wp.stage, []); }, true); });
     tilesTail(el, L); }
   function tilesTail(el, L) {
@@ -661,22 +661,33 @@
       nd.hidden = false; nd.className = 'small alt-need ' + (ok ? 'ok' : 'no'); nd.textContent = (ok ? '✓ ' : '✗ ') + 'A ' + TL[A.grave.tier] + ' grave needs at least 1 ' + needTxt(need) + ' pet or gear'; } } }
   function needMet(need) { var H = heldParts(); return A.offered.some(function (o) { return o.tier >= need; }) || selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
   /* Fill to next level: ripe pets first, then the lowest tier, until the next level; adds the 1 pet the grave needs (lowest tier that counts) if none is on yet */
-  function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? TL[+f] + 's' : ''; return n ? 'uses your ' + n + ' shown below' : 'sacrifices the cheapest pets that get there'; }
+  /* every wallet size (Jake Nov 28 2026): a wallet with no pets yet gets a way to start, not 'discard first' */
+  function emptyMsg() { var n = 0; try { n = A.ctx.ME ? living(A.ctx.w, A.ctx.ME).length : 0; } catch (e) { n = 1; }
+    return !A.ctx.ME ? 'Connect your wallet to offer your pets.' : !n ? 'You have no pets to offer yet. <a href="play.html">Get eggs in Play</a>, then discard (🗑️) the ones you want to sacrifice.' : 'No Discarded pets to offer. Discard pets in <a href="play.html#petsPanel">My Pets</a> (🗑️) first. Tokenized pets can\'t be offered.'; }
+  function lockedMsg() { var M = A.mine || [], ok = M.filter(function (p) { return !p.why; }).length; if (!M.length || ok) return 'No pets in this filter.'; var why = {}; M.forEach(function (p) { why[p.why] = (why[p.why] || 0) + 1; });
+    return 'None of your ' + M.length + ' discarded pet' + (M.length === 1 ? '' : 's') + ' can be offered: ' + esc(Object.keys(why).sort(function (a, b) { return why[b] - why[a]; })[0]) + '. Discard other pets in <a href="play.html#petsPanel">My Pets</a> (🗑️).'; }
+  /* under 1 power left to the ceiling: more pets only add fractions, so Fill / Offer all stop there (no pets burned for nothing) */
+  function nearCap(P) { return !!(P && P.base && P.base * CAP - P.exact < 1); }
+  function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? ['Commons', 'Uncommons', 'Rares', 'Legendaries'][+f] : ''; return n ? 'uses your ' + n + ' shown below' : 'sacrifices the cheapest pets that get there'; }
   function fill() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var P = project(), mi = mile(P.times), nx = MILES[Math.min(mi + 1, MILES.length - 1)], target = nx[0];
     if (P.times + 1e-9 >= CAP) { toast('Already maxed'); return; } /* Jake Nov 28 2026: "we want to use these legendaries up here to power up the zombie": Fill takes the pets the filter shows (Legendary filter = Legendaries), cheapest first only on All */
     var pool = visible().filter(function (p) { return !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), added = [];
     var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } var need = v ? v.need | 0 : 0;
     if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
     function push(p) { var before = project().exact, o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; A.offered.push(o); o.add = dec(project().exact - before); added.push(o); }
-    for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target; i++) push(pool[i]);
+    for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target && !nearCap(project()); i++) push(pool[i]);
     if (!added.length) { toast('No more pets to offer'); return; }
     added.slice(0, 10).forEach(function (o, k) { setTimeout(function () { if (A.grave) { SFX.offer(o.tier); fly(o); } }, reduced() ? 0 : k * 140); }); if (added.length > 10) A.tally += added.length - 10;
     renderAll(); toast('+' + added.length + ' pet' + (added.length === 1 ? '' : 's')); }
   /* Offer all (owner Nov 22 2026: clear out unwanted pets in one go): every pet in the current filter goes on the altar at once; the review step shows the burns and cost before anything is signed */
   function offerAll() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var L = visible().filter(function (p) { return !isOn(p.id); }); if (!L.length) { toast('Nothing left to offer here'); return; }
-    L.forEach(function (p) { A.offered.push({ kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq, add: '' }); });
+    /* Jake Nov 28 2026 ("use these legendaries to power up the zombie, we have a lot of them"): Offer all stops when the zombie is maxed, so pets past the ceiling stay
+     * for the next grave instead of being burned for nothing (267 ripe Legendaries on one grave used to throw ~250 away). */
+    var last = MILES.length - 1, took = [], n0 = L.length; for (var i = 0; i < L.length; i++) { var P0 = project(); if (P0.base && (mile(P0.times) >= last || P0.times + 1e-9 >= CAP || nearCap(P0))) break; var p = L[i], b0 = P0.exact;
+      var o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq, add: '' }; A.offered.push(o); took.push(p); var g = project().exact - b0; o.add = dec(g); if (P0.base && g < 1 && took.length > 1) { A.offered.pop(); took.pop(); break; } }
+    var kept = n0 - took.length; L = took; if (!L.length) { toast('Already maxed: more pets add nothing'); return; }
     L.slice(0, 10).forEach(function (p, k) { setTimeout(function () { if (A.grave) { var o = A.offered.filter(function (q) { return q.id === p.id; })[0]; if (o) { SFX.offer(o.tier); fly(o); } } }, reduced() ? 0 : k * 120); }); if (L.length > 10) A.tally += L.length - 10;
-    renderAll(); toast('+' + L.length + ' pet' + (L.length === 1 ? '' : 's')); }
+    renderAll(); toast('+' + L.length + ' pet' + (L.length === 1 ? '' : 's') + (kept > 0 ? '. Stopped there: more would add under 1 power each. ' + kept + ' kept for your next zombie' : '')); }
   /* step 3: tap the grave three times, then the claw rise and the meme card */
   function digTap() { A.dig = (A.dig || 0) + 1; shake(); SFX.back(); var g = GRV; for (var i = 0; i < 10; i++) A.fx.push({ k: 'chip', x: g.x - 8 + Math.random() * 16, y: g.y - 1, vx: Math.random() * 2 - 1, vy: -(0.6 + Math.random() * 1.6), t: 0, d: 500 }); if (A.dig < 3) splat();
     var dn = document.getElementById('altDigN'); if (dn) dn.textContent = '×' + Math.max(0, 3 - A.dig); kick();
