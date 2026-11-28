@@ -284,7 +284,8 @@ async function shot(pg, name) { if (!SHOTS && name !== 'stuck' && name !== 'cove
 
 /* the game is in: a world with pets, or (a small or empty wallet's world can hold under 20 pets) the page has finished its check */
 async function ready(pg, ms) {
-  try { await pg.waitForFunction(() => { try { const w = V2Mock.world(), S = V2Mock.state ? V2Mock.state() : {}; return !!(w && w.pets && (w.pets.length > 20 || S.verified || S.viewChecked || (S.view && w.pets.length))); } catch (e) { return false; } }, null, { timeout: ms, polling: 1000 }); return true; } catch (e) { return false; }
+  /* a brand-new visitor (no wallet) gets a world with the chain tip and no pets of its own: that is ready too */
+  try { await pg.waitForFunction((me) => { try { const w = V2Mock.world(), S = V2Mock.state ? V2Mock.state() : {}; return !!(w && w.pets && (w.pets.length > 20 || S.verified || S.viewChecked || (S.view && w.pets.length) || (!me && w.tip > 0))); } catch (e) { return false; } }, ME, { timeout: ms, polling: 1000 }); return true; } catch (e) { return false; }
 }
 /* wait like a player: pets in (game pages), "Loading…" gone, welcome scenes closed */
 async function settle(pg, what) {
