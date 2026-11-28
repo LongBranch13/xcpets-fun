@@ -117,7 +117,7 @@
       if (h === 'book') { G.tap = n; G.wake('The guest book. Every stay is on Bitcoin.'); openBook(true); }
       else if (h === 'gooby') { openBook(true); var wasAsleep = G.mode(n).sleep; G.tap = n; G.wake(wasAsleep ? 'Huh? Gooby\u2019s up. Gooby\u2019s up.' : (G.taps = (G.taps || 0) + 1) % 2 ? TAPL[(G.taps >> 1) % TAPL.length] : (G.facts()[(G.taps >> 1) % Math.max(1, G.facts().length)] || TAPL[0])); }
       else if (h === 'can') { var cn = CANS[G.cans++ % CANS.length]; G.can = n; G.canCol = cn[1]; G.wake(cn[0]); }
-      else if (h === 'pool') { var mm = !(S.A && S.B) && window.V2Matchmaker && S.w ? V2Matchmaker.open(S.w) : null; if (mm) { G.wake(mm); return; } G.wake(poolLine()); var qc = !(S.A && S.B) && (S.lounge || []).length && document.querySelector('.qc-h'); if (qc && qc.scrollIntoView) qc.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); }
+      else if (h === 'pool') { splash(null); var pd = !(S.A && S.B) && window.V2Matchmaker && V2Matchmaker.dip && S.w ? V2Matchmaker.dip(S.w) : null; if (pd) { G.wake(pd); return; } /* POOL DIP: pets resting after a breed can take a dip */ var mm = !(S.A && S.B) && window.V2Matchmaker && S.w ? V2Matchmaker.open(S.w) : null; if (mm) { G.wake(mm); return; } G.wake(poolLine()); var qc = !(S.A && S.B) && (S.lounge || []).length && document.querySelector('.qc-h'); if (qc && qc.scrollIntoView) qc.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); }
       else if (h === 'door') G.wake(S.A && S.B ? 'Room #' + S.A.id + ' + #' + S.B.id + '. Ring the bell below.' : 'Pick two guests below. Gooby has keys.');
       else { var rm0 = S.rooms[+h.slice(4)]; G.wake(!rm0 ? 'Empty room. Clean sheets. Probably.' : 'Room ' + rm0.room + ': #' + rm0.a + ' + #' + rm0.b + (rm0.mode === 'sil' ? '. DND sign up.' : '. Real guests, real burns.')); } },
     move: function (e) { var c = S.c; if (!c) return; var r = c.getBoundingClientRect(); var hh = G.hit((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H); c.style.cursor = hh ? 'pointer' : ''; c.title = hh === 'book' || hh === 'gooby' ? 'Guest book' : ''; } };
@@ -154,8 +154,25 @@
     if (!S.lounge || !S.lounge.length) { var w = S.w || (window.V2UI && V2UI.world && V2UI.world()); if (w && w.pets) S.lounge = w.pets.filter(function (p) { return p.stage >= 2 && !p.dead; }).slice(0, 2).map(function (p, i) { return { p: p, left: 37 + i * 52 }; }); } }
   function poolLine() { var D = S.A && S.B && S.od, L = S.lounge || [];
     if (D) return 'Gene pool: ' + S.od.sp.map(function (q) { return q[0] + ' ' + (q[1] === 100 ? '100' : q[1].toFixed(1)) + '%'; }).join(', ') + '. Golden duck = hybrid.';
-    if (L.length) return L.length + (L.length === 1 ? ' guest is' : ' guests are') + ' resting. Next back: #' + L[0].p.id + ' in ' + L[0].left + ' blocks.' + (window.V2Rules && V2Rules.dipOn && V2Rules.dipOn(((S.w && S.w.tip) || 0) + 1) ? ' A dip halves the wait (DIP in My cooldowns).' : '');
+    if (L.length) return L.length + (L.length === 1 ? ' guest is' : ' guests are') + ' resting. Next back: #' + L[0].p.id + ' in ' + L[0].left + ' blocks.' + (window.V2Rules && V2Rules.dipOn && V2Rules.dipOn(((S.w && S.w.tip) || 0) + 1) ? ' A dip halves the wait (tap the pool).' : '');
     return 'The pool. Pick two guests and the gene pool fills up.'; }
+  /* POOL DIP SPLASH (Nov 28 2026, display only): tapping the pool makes a ripple; a signed dip (V2QuestClarity.dipGo) sends the pet off the ladder
+   * in a cannonball arc, a water column, droplets and rings, then the pet bobs up. Reduced motion: one still splash frame for 1.6 s. */
+  var SPL_X = 268, SPL_Y = 171;
+  function splash(p) { var s = S.spl = { t0: performance.now(), p: p || null }; if (window.V2Sfx && V2Sfx.splash) try { V2Sfx.splash(!!p); } catch (e) { }
+    if (p && S.c && S.c.scrollIntoView) { var r = S.c.getBoundingClientRect(); if (r.bottom < 0 || r.top > (window.innerHeight || 0)) S.c.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); }
+    if (!S.x) return; if (reduced()) { draw(performance.now()); setTimeout(function () { if (S.spl === s) { S.spl = null; if (S.x) draw(performance.now()); } }, 1600); } else kick(); }
+  function drawSplash(x, t, rm) { var s = S.spl; if (!s) return; var big = !!s.p, land = big ? 520 : 0, dur = big ? 1800 : 900, e = rm ? (big ? 860 : 300) : t - s.t0, cx = SPL_X, cy = SPL_Y, P = POOL;
+    if (e > dur) { S.spl = null; return; }
+    if (big && e < land) { var f = e / land; try { putPet(x, s.p, Math.round(lerp(294, cx, f)), Math.round(lerp(152, cy, f) - Math.sin(f * Math.PI) * 28), 16, t); } catch (er) { } return; }
+    var g = (e - land) / (dur - land), T = (e - land) / 1000, i;
+    for (var r = 0; r < (big ? 3 : 2); r++) { var rg = g * 1.3 - r * 0.22; if (rg <= 0 || rg >= 1) continue; var rx = 3 + rg * (big ? 26 : 15), ry = Math.max(1, rx * 0.36), col = rg < 0.55 ? '#e8fbff' : '#7fd4ff';
+      for (i = 0; i < 24; i++) { var an = i / 24 * Math.PI * 2, xx = Math.round(cx + Math.cos(an) * rx), yy = Math.round(cy + Math.sin(an) * ry); if (xx > P.x && xx < P.x + P.w - 1 && yy > P.y && yy < P.y + P.h - 1) px(x, col, xx, yy, 1, 1); } }
+    if (big && g < 0.42) { var hg = Math.round(Math.sin(g / 0.42 * Math.PI) * 20); px(x, '#bff4ff', cx - 4, cy - hg, 8, hg); px(x, '#ffffff', cx - 1, cy - hg, 2, hg); px(x, '#ffffff', cx - 5, cy - hg - 1, 3, 2); px(x, '#ffffff', cx + 2, cy - hg - 2, 3, 2); }
+    var n = big ? 18 : 8; for (i = 0; i < n; i++) { var ang = -Math.PI / 2 + (i / (n - 1) - 0.5) * 2.4, v = (big ? 72 : 40) * (0.55 + ((i * 37) % 10) / 22), dx = cx + Math.cos(ang) * v * T, dy = cy + Math.sin(ang) * v * T + 80 * T * T;
+      if (dy > cy + 1 || T <= 0) continue; px(x, i % 3 ? '#bff4ff' : '#ffffff', Math.round(dx), Math.round(dy), big && i % 2 ? 2 : 1, 2); }
+    if (big && g > 0.42) { var by = cy + 4 + (rm ? 0 : Math.round(Math.sin(t / 180))); try { putPet(x, s.p, cx, by, 14, t); } catch (er) { } px(x, '#1e90c8', cx - 8, cy + 2, 16, 3); px(x, '#7fd4ff', cx - 7, cy + 2, 14, 1);
+      var dd = rm ? 0 : Math.floor(t / 200) % 4; px(x, '#4fe0ff', cx - 6, by - 12 + dd, 1, 2); px(x, '#4fe0ff', cx + 5, by - 10 + ((dd + 2) % 4), 1, 2); } }
   function draw(t) { var x = S.x; if (!x) return; SPRN = 0; if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; /* scene-sharp: logical units at k x */ var rm = reduced();
     px(x, '#0b0a1f', 0, 0, W, H); for (var i = 0; i < 40; i++) px(x, (i * 7 + Math.floor(t / 600)) % 11 ? '#c9c9ff' : '#555', (i * 53) % W, (i * 29) % 60, 1, 1); px(x, '#f5efc0', 286, 10, 10, 10); px(x, '#0b0a1f', 290, 9, 8, 9); /* stars + moon */
     /* ground: grass, sidewalk path to the office, walkway */ px(x, '#14301f', 0, 140, W, H - 140); for (var g = 0; g < 60; g++) px(x, '#1f4a2c', (g * 37) % W, 146 + (g * 13) % (H - 148), 1, 2);
@@ -198,7 +215,7 @@
     /* front: bushes, flower beds, pool, palm */ bush(x, 104, 146, 14); flowers(x, 120, 146, 18); flowers(x, 162, 146, 40); bush(x, 204, 146, 12); flowers(x, 218, 146, 30); bush(x, 300, 146, 16); bush(x, 2, 150, 18); flowers(x, 40, 150, 22);
     px(x, '#d8d4c8', 236, 156, 64, 30); px(x, '#1e90c8', 239, 159, 58, 24); for (var wv = 0; wv < 5; wv++) px(x, '#7fd4ff', 243 + ((wv * 13 + (rm ? 0 : Math.floor(t / 200))) % 50), 163 + (wv * 5) % 18, 4, 1);
     pool(x, t, rm); /* gene-pool (Nov 22 2026): odds ducks + the cooldown lounge, or the lone floatie */
-    px(x, '#c0c0c0', 292, 152, 1, 6); px(x, '#c0c0c0', 296, 152, 1, 6); px(x, '#c0c0c0', 292, 152, 5, 1); /* pool ladder */ palm(x, 306, 160, t); palm(x, 12, 168, t + 900); bush(x, 170, 168, 14); flowers(x, 180, 186, 26); flowers(x, 100, 186, 30);
+    px(x, '#c0c0c0', 292, 152, 1, 6); px(x, '#c0c0c0', 296, 152, 1, 6); px(x, '#c0c0c0', 292, 152, 5, 1); /* pool ladder */ drawSplash(x, t, rm); palm(x, 306, 160, t); palm(x, 12, 168, t + 900); bush(x, 170, 168, 14); flowers(x, 180, 186, 26); flowers(x, 100, 186, 30);
     /* guests: A then B (the date) walk in */ var talk = null, gline = null;
     ['A', 'B'].forEach(function (who) { var p = S[who]; if (!p || !S.walk[who] || S.walk[who].id !== p.id) return; var q = pose(who, t); if (!q || q.hide) return;
       if (q.a !== 0) putPet(x, p, q.x, q.y - (q.bob ? 1 : 0), 18, t, null, q.a == null ? null : Math.max(0, q.a));
@@ -518,5 +535,5 @@
     S.c = c; S.x = c.getContext('2d'); c.dataset.gb = '1'; c.addEventListener('click', G.click); c.addEventListener('mousemove', G.move);
     if (window.V2Sharp) S.k = V2Sharp.fit(c, W, H); draw(performance.now()); kick(); }
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', early); else setTimeout(early, 0); }
-  window.V2Motel = { drawGooby: dog, neon: neon, render: render, book: book, NOTES: NOTES, odds: odds, checkedIn: checkedIn, celebrate: celebrate, eggPop: eggPop, LINES: LINES, picker: picker, placeOn: placeOn, bredKids: bredKids, _state: function () { return S; } };
+  window.V2Motel = { drawGooby: dog, neon: neon, render: render, book: book, NOTES: NOTES, odds: odds, checkedIn: checkedIn, celebrate: celebrate, eggPop: eggPop, LINES: LINES, picker: picker, placeOn: placeOn, bredKids: bredKids, _state: function () { return S; }, splash: splash };
 })();

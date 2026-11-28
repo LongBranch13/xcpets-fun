@@ -52,8 +52,7 @@ ok(gl.length === 1 && gl[0].petIds.length === 12 && gl[0].meat === wantMeat, 'on
 ok(mine(w).filter(p => p.ground === G + 1).every(p => p.released === G + 1 && p.usedUp === 'grind') && mine(w).filter(p => p.ground).length === 12, 'ground pets are used up at the grind block');
 ok(keepIds.every(id => !w.byId[id].released && !w.byId[id].ground), 'pets that were not discarded on chain are untouched');
 ok(w.grind[ME].meat === wantMeat && w.grind[ME].ground === 12 && w.grind[ME].grinds === 1, 'the meter keeps the meat');
-const sp = Math.floor(wantMeat / 250);
-/* w.spins may not exist at all: these blocks are past the Gear Drops gate (978,000), where lucky drops give Gear Dust, not saved spins, and a grind under 250 meat earns none */
+const sp = Math.floor(wantMeat / 250); /* w.spins exists only once a wallet earned a spin: since Gear Drops (978,000) lucky drops give Dust, so a small grind may leave it unset */
 ok(w.grind[ME].spins === sp && ((w.spins || {})[ME] || { log: [] }).log.filter(x => x.src === 'grind').reduce((a, x) => a + x.n, 0) === sp, sp + ' spin(s) for passing ' + sp + ' x 250 meat');
 rows.push(row(G + 2, ME, 69, 'pet:grind'));
 w = play(rows, G + 2);
