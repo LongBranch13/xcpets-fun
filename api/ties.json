@@ -1,6 +1,6 @@
 {
- "lastBlock": 977989,
- "count": 570,
+ "lastBlock": 977992,
+ "count": 571,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6842,6 +6842,18 @@
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
    "stage": "Elder"
+  },
+  {
+   "id": 282668,
+   "asset": "A12846735105735374534",
+   "tiedBlock": 977992,
+   "tiedTx": "b432426cef03af3c55a91a69045305ccdfb227f7b64553b645774f796b5b4328",
+   "kind": "deed",
+   "name": "Toshujoni",
+   "species": "doge",
+   "speciesLabel": "Doge",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
   }
  ]
 }

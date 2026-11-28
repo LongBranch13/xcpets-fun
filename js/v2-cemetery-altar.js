@@ -23,6 +23,13 @@
 
   try { A.sound = localStorage.getItem('xcpets-cem-sfx') === 'on'; } catch (e) {}
 
+  /* raise-freeze (Nov 28 2026, Jake: "it was slow then froze" tapping ripe Legendaries): restarting a CSS animation with
+   * el.classList.remove(c); void el.offsetWidth; el.classList.add(c) forces the browser to lay out the WHOLE page right there, and the
+   * cemetery page is big (about 2,200 elements, dozens of running animations): about 70 ms each on a phone CPU, 5 or 6 times per tap.
+   * replay() restarts it on the next frame instead, when the browser lays the page out anyway. Never read layout (offsetWidth,
+   * getBoundingClientRect) right after changing the page in a tap handler. */
+  function htmlCls(m) { var d = document.documentElement; if (d && d.classList) d.classList[m]('alt-open'); }
+  function replay(el, cls) { if (!el) return; el.classList.remove(cls); (window.requestAnimationFrame || setTimeout)(function () { el.classList.add(cls); }); }
   /* ---------------------------------------------------------------- the math (engine) ---------------------------------------------------------------- */
   function eng() { var c = A.ctx, w = c.w; return { w: w, V: c.V, b: bk(), G: w.byId[A.grave.id] }; }
   /* cemetery-handoff: the pieces you already gave (held on this grave, seance-always-raise) count in the power shown, as they will at the raise */
@@ -156,7 +163,7 @@
     for (k = 0; k < n; k++) A.fx.push({ k: 'gib', w: 110, x: SPOT.x + (Math.random() * 6 - 3), y: SPOT.y - 3, vx: (Math.random() - 0.5) * 3.4, vy: -1 - Math.random() * 2.2, t: 0, d: 900 + Math.random() * 300, c: BL[k % 4], z: 1 + (Math.random() * 2 | 0), fl: 92 + Math.round(Math.random() * 4), blood: true });
     for (k = 0; k < (big >= 2 ? 2 : Math.random() < 0.6 ? 1 : 0); k++) A.fx.push({ k: 'gib', w: 110, type: k % 2 ? 'eye' : 'bone', x: SPOT.x, y: SPOT.y - 4, vx: (Math.random() - 0.5) * 2.6, vy: -1.6 - Math.random() * 1.2, t: 0, d: 1400, fl: 93 + (k * 2), blood: false });
     stamp(SPOT.x, SPOT.y + 1, 8 + big * 3, 6 + big * 2); A.drips = A.drips || []; for (k = 0; k < 1 + Math.min(2, big); k++) A.drips.push({ x: 57 + Math.round(Math.random() * 44), y: 61, len: 0, max: 4 + Math.random() * 14, v: 0.012 + Math.random() * 0.02, w: 1 }); if (A.drips.length > 24) A.drips.splice(0, A.drips.length - 24);
-    var fl = document.getElementById('altFlash'); if (fl && ((A.combo || 0) >= 2 || (o.tier | 0) >= 2)) { fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); } if ((A.combo || 0) >= 3) shake(); }
+    var fl = document.getElementById('altFlash'); if (fl && ((A.combo || 0) >= 2 || (o.tier | 0) >= 2)) { replay(fl, 'go'); } if ((A.combo || 0) >= 3) shake(); }
   /* the level in blood: the sky over the altar turns red and blood runs down from the top edge as the power climbs */
   var TOPD = []; (function () { for (var i = 0; i < 14; i++) TOPD.push({ x: 3 + i * 11 + (i * 7) % 4, max: 3 + ((i * 37) % 13), w: 1 + (i % 2) }); })();
   function bloodSky(x) { var lv = A.lvT || 0; if (lv <= 0) return; x.save(); x.globalAlpha = Math.min(0.5, lv * 0.6); px(x, '#78000f', 0, 0, AW, 58); x.restore(); }
@@ -259,7 +266,7 @@
     STATS.forEach(function (k) { base[k] = s ? (s[k] || 0) : 0; });
     A.grave = grave; A.base = base; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.fire = 0; A.fx = []; A.rise = null; A.dc = null; A.drips = []; A.topL = []; A.glow = 0; A.lvT = 0; A.combo = 0; A.shown = PAGE; A.lastMile = -1; A.seq = 0; buildMine(); primeOffers(); A.ctxW = w; var CE = A.ctx.V.CEM; if (CE) { CAP = CE.CAP; MILES = CE.MILESTONES.map(function (m) { return [m.at, m.name]; }).concat([[CAP, 'Ceiling']]); }
     A.run = null; A.sentLog = []; A.step = 1; A.dig = 0; var rs = A.ctx.ME ? restore() : 0;
-    var el = host(); el.hidden = false; el.innerHTML = shell(); A.cv = el.querySelector('#altCv'); A.zc = el.querySelector('#altZc'); bind(el); [0, 1, 2, 3].forEach(function (i) { var e = document.getElementById('altG' + i); if (e) e.textContent = A.gear[i]; }); renderAll(true);
+    var el = host(); el.hidden = false; el.innerHTML = shell(); htmlCls('add'); A.cv = el.querySelector('#altCv'); A.zc = el.querySelector('#altZc'); bind(el); [0, 1, 2, 3].forEach(function (i) { var e = document.getElementById('altG' + i); if (e) e.textContent = A.gear[i]; }); renderAll(true);
     if (A.restored) toast(rs ? '↩ Restored your unsent offering: ' + rs + ' pet' + (rs === 1 ? '' : 's') : '↩ Restored your unfinished seance');
     if (!A.hooked && A.ctx.M && A.ctx.M.onFresh) { A.hooked = true; A.ctx.M.onFresh(function () { if (A.grave || (A.run && A.run.zombie)) refreshWorld(false); else saveBuild(); /* the cemetery list repaints itself (v2-cemetery-scene.js); no page reload */ }); } poll();
     topGap(); if (!A.rz) { A.rz = true; window.addEventListener('resize', function () { topGap(); dockCheck(); }); window.addEventListener('scroll', function () { if (A.dq) return; A.dq = requestAnimationFrame(function () { A.dq = 0; dockCheck(); }); }, { passive: true }); } A.dockOn = false; if (window.IntersectionObserver && !A.io) { A.io = new IntersectionObserver(function (es) { A.off = !es[0].isIntersecting; dockCheck(); if (!A.off) kick(); }); } if (A.io) { A.io.disconnect(); A.io.observe(A.cv); }
@@ -275,14 +282,14 @@
   function dockDraw() { if (!A.dockOn || !A.cv) return; var c = document.getElementById('altDockCv'); if (!c) return; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(A.cv, 0, 0); if (A.zc) x.drawImage(A.zc, 0, 0, AW, AH); }
   function dockPower(P, mi, rank, bump) { var r = document.getElementById('altDockR'); if (!r) return; var ceil = Math.max(1, P.ceil), base = P.base, sh = base ? Math.min(P.total, ceil) : 0, nx = MILES[mi + 1], gap = nx && base ? Math.max(0, base * nx[0] - P.exact) : 0;
     r.textContent = rank; document.getElementById('altDockN').innerHTML = base + ' → <b>' + P.total + '</b> power'; document.getElementById('altDockB0').style.width = (base / ceil * 100) + '%'; var b1 = document.getElementById('altDockB1'); b1.style.left = (base / ceil * 100) + '%'; b1.style.width = (Math.max(0, sh - base) / ceil * 100) + '%';
-    document.getElementById('altDockX').textContent = !base ? '' : nx ? '+' + Math.max(1, Math.ceil(gap)) + ' to ' + nx[1] : 'Maxed'; var d = document.getElementById('altDock'); if (d && bump && !reduced()) { d.classList.remove('bump'); void d.offsetWidth; d.classList.add('bump'); } }
+    document.getElementById('altDockX').textContent = !base ? '' : nx ? '+' + Math.max(1, Math.ceil(gap)) + ' to ' + nx[1] : 'Maxed'; var d = document.getElementById('altDock'); if (d && bump && !reduced()) { replay(d, 'bump'); } }
   /* the tapped pet's picture flies from its tile into the dock (the altar copy then shows it landing) */
   function dockFly(id) { if (!A.dockOn || reduced()) return; var src = document.querySelector('#altTiles .alt-tile[data-id="' + id + '"] canvas.alt-sp'), dst = document.getElementById('altDockCv'); if (!src || !dst || !src.animate) return;
     var a = src.getBoundingClientRect(), b = dst.getBoundingClientRect(); if (!a.width || !b.width) return; var g = document.createElement('canvas'); g.width = g.height = 32; g.className = 'alt-flyer'; try { g.getContext('2d').drawImage(src, 0, 0, 32, 32); } catch (e) { return; }
-    var sz = Math.min(56, a.width), x0 = a.left + a.width / 2 - sz / 2, y0 = a.top + a.height / 2 - sz / 2, x1 = b.left + b.width * 0.5 - sz / 2, y1 = b.top + b.height * 0.45 - sz / 2; g.style.width = g.style.height = sz + 'px'; g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; document.body.appendChild(g);
+    var sz = Math.min(56, a.width), x0 = a.left + a.width / 2 - sz / 2, y0 = a.top + a.height / 2 - sz / 2, x1 = b.left + b.width * 0.5 - sz / 2, y1 = b.top + b.height * 0.45 - sz / 2; g.style.width = g.style.height = sz + 'px'; g.style.left = x0 + 'px'; g.style.top = y0 + 'px'; (document.getElementById('cemAltar') || document.body).appendChild(g);
     var dx = x1 - x0, dy = y1 - y0, lift = Math.min(120, Math.abs(dy) * 0.25 + 40), an = g.animate([{ transform: 'translate(0,0) rotate(0) scale(1)' }, { transform: 'translate(' + dx * 0.5 + 'px,' + (dy * 0.5 - lift) + 'px) rotate(' + (dx > 0 ? 180 : -180) + 'deg) scale(.9)', offset: 0.5 }, { transform: 'translate(' + dx + 'px,' + dy + 'px) rotate(' + (dx > 0 ? 360 : -360) + 'deg) scale(.35)', opacity: 0.9 }], { duration: 420, easing: 'cubic-bezier(.3,.1,.6,1)' });
     an.onfinish = an.oncancel = function () { g.remove(); }; }
-  function close() { if (A.run && A.run.busy) { toast('A burn is being signed. Finish or cancel it in ' + WL() + ' first.'); return; } clearTimeout(A.holdT); A.holdT = 0; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } if (A.grave) saveBuild(); var el = document.getElementById('cemAltar'); if (el) { el.hidden = true; el.innerHTML = ''; } A.cv = null; A.zc = null; A.grave = null; if (window.V2CemeteryScene && V2CemeteryScene.hooks) V2CemeteryScene.hooks('off'); }
+  function close() { if (A.run && A.run.busy) { toast('A burn is being signed. Finish or cancel it in ' + WL() + ' first.'); return; } clearTimeout(A.holdT); A.holdT = 0; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } if (A.grave) saveBuild(); var el = document.getElementById('cemAltar'); if (el) { el.hidden = true; el.innerHTML = ''; } htmlCls('remove'); A.cv = null; A.zc = null; A.grave = null; if (window.V2CemeteryScene && V2CemeteryScene.hooks) V2CemeteryScene.hooks('off'); }
   function headStartNow() { var c = A.ctx, V = c && c.V, w = c && c.w, G = w && A.grave && w.byId ? w.byId[A.grave.id] : null; if (!V || !V.mythicHeadStart || !G) return null; try { return V.mythicHeadStart(w, G, bk()); } catch (e) { return null; } }
   /* the 14-game-day retire rule (v2-rules.js ACTIVATE_RETIRE_DEAD_BLOCK): how long until this grave leaves the cemetery. Display only. */
   function fadeLine() { var c = A.ctx, V = c.V, w = c.w, G = w && A.grave && w.byId ? w.byId[A.grave.id] : null, b = bk(); if (!G || !V.retireDeadOn || !V.retireDeadOn(b) || !V.retireDeathClock || !V.clock || (V.retireSpareWhy && V.retireSpareWhy(G))) return '';
@@ -357,7 +364,7 @@
     /* same tiles as last time (a tap): patch them in place instead of rebuilding up to 48+ tiles and redrawing every pet picture */
     var tk = bk() + '|' + A.mineV + '|' + A.filt + '|' + L.slice(0, A.shown).map(function (p) { return p.id + (p.why ? 'x' : ''); }).join(',');
     if (tk === el._tk && L.length && patchTiles(el, L.slice(0, A.shown))) { tilesTail(el, L); return; } el._tk = tk;
-    el.innerHTML = L.slice(0, A.shown).map(tile).join('') || '<p class="small muted" role="status">' + (A.loading ? 'Loading your pets…' : ((A.ctx.V.cemTokenOfferOn && A.ctx.V.cemTokenOfferOn(bk()) && !(A.mine && A.mine.length)) ? 'No Discarded pets to offer. Discard pets in My Pets (🗑️) first. Tokenized pets can\'t be offered.' : 'No pets in this filter.')) + '</p>';
+    el.innerHTML = L.slice(0, A.shown).map(tile).join('') || '<p class="small muted" role="status">' + (A.loading ? 'Loading your pets…' : ((A.ctx.V.cemTokenOfferOn && A.ctx.V.cemTokenOfferOn(bk()) && !(A.mine && A.mine.length)) ? emptyMsg() : lockedMsg())) + '</p>';
     L.slice(0, A.shown).forEach(function (p) { var c = el.querySelector('canvas[data-sp="' + p.id + '"]'), wp = w.byId ? w.byId[p.id] : null; if (c && wp && wp.art && R.lazy) R.lazy(c, function () { return R.framesWith(wp.art, wp.stage, []); }, true); });
     tilesTail(el, L); }
   function tilesTail(el, L) {
@@ -378,7 +385,7 @@
     bar.querySelector('.alt-b0').style.width = (base / ceil * 100) + '%'; bar.querySelector('.alt-b1').style.width = (Math.max(0, sh - base) / ceil * 100) + '%'; bar.querySelector('.alt-b1').style.left = (base / ceil * 100) + '%';
     bar.querySelectorAll('.alt-mk').forEach(function (m) { var i = +m.getAttribute('data-i'); m.classList.toggle('hit', i <= mi); m.classList.toggle('next', i === mi + 1); });
     bar.classList.toggle('near', P.times >= 2.5);
-    if (bump && !reduced()) { bar.classList.remove('bump'); void bar.offsetWidth; bar.classList.add('bump'); var b = document.getElementById('altBig'); if (b) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } }
+    if (bump && !reduced()) { replay(bar, 'bump'); var b = document.getElementById('altBig'); if (b) { replay(b, 'bump'); } }
     if (mi > A.lastMile && A.lastMile >= -1 && bump) { banner(mi); SFX.mile(); } A.lastMile = mi;
     document.getElementById('altStats').innerHTML = STATS.map(function (k) { return '<span><b>' + k.charAt(0).toUpperCase() + k.slice(1) + '</b> ' + (A.base[k] || 0) + ' → <i>' + P.stats[k] + '</i></span>'; }).join('');
     var st = steps(); document.getElementById('altList').innerHTML = st.length ? '<b class="small">Offerings, strongest first</b> <span class="small muted">(each adds less; power before rounding)</span><ol>' + st.slice(0, 30).map(function (s) { var o = s.o;
@@ -565,11 +572,11 @@
   function holdSoon() { clearTimeout(A.holdT); A.holdT = setTimeout(function () { A.holdT = 0; if (A.grave && document.getElementById('altTiles')) renderHold(); }, 300); }
   function holdFlush() { if (!A.holdT) return; clearTimeout(A.holdT); A.holdT = 0; if (A.grave) renderHold(); }
   function renderAll(first, soft) { renderTiles(); renderPower(!first, soft); if (!first) saveBuild(); renderBtns(); renderStep(); if (A.step === 2) renderReview(); }
-  function toast(s) { var t = document.getElementById('altToast'); if (!t) return; t.textContent = s; t.classList.remove('go'); void t.offsetWidth; t.classList.add('go'); }
+  function toast(s) { var t = document.getElementById('altToast'); if (!t) return; t.textContent = s; replay(t, 'go'); }
 
   /* ---------------------------------------------------------------- actions ---------------------------------------------------------------- */
   function offer(id, from) { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's')); return false; }
-    if (A.rise) A.rise = null; var p = A.mine.filter(function (q) { return q.id === id; })[0]; if (!p || p.why || isOn(id)) return false; if (!from) dockFly(id);
+    if (A.rise) A.rise = null; var p = A.mine.filter(function (q) { return q.id === id; })[0]; if (!p || p.why || isOn(id)) return false; if (!from) (window.requestAnimationFrame || setTimeout)(function () { dockFly(id); });
     var before = project().exact, o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; A.offered.push(o); o.add = dec(project().exact - before);
     var now = Date.now(); A.combo = now - (A.lastTap || 0) < 650 ? (A.combo || 0) + 1 : 0; A.lastTap = now; combo(); SFX.offer(p.tier); fly(o, from); renderAll(false, true); if (p.dies > bk() && soon(p, limit())) toast('⚠ dies in ' + Math.max(0, p.dies - bk()) + (p.dies - bk() === 1 ? ' block' : ' blocks')); return true; }
   function combo() { var c = document.getElementById('altCombo'); if (!c || reduced()) return; if ((A.combo || 0) < 1) return; c.querySelector('b').textContent = 'x' + (A.combo + 1); c.classList.add('on'); clearTimeout(A.comboT); A.comboT = setTimeout(function () { c.classList.remove('on'); A.combo = 0; }, 900); }
@@ -593,7 +600,7 @@
     el.querySelector('#altDig').onclick = digTap;
     el.querySelector('#altDockGo').onclick = function () { var st = el.querySelector('.alt-stage'); if (st) st.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); };
     el.querySelector('#altNext').onclick = function (e) { var b = e.target.closest('[data-nudge]'); if (b) offer(+b.getAttribute('data-nudge')); };
-    el.querySelector('.alt-filt').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; A.filt = b.getAttribute('data-f'); A.shown = PAGE; this.querySelectorAll('[data-f]').forEach(function (q) { q.setAttribute('aria-pressed', q === b); }); renderTiles(); };
+    el.querySelector('.alt-filt').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; A.filt = b.getAttribute('data-f'); A.shown = PAGE; this.querySelectorAll('[data-f]').forEach(function (q) { q.setAttribute('aria-pressed', q === b); }); renderTiles(); var fs = document.getElementById('altFillSub'), fb = document.getElementById('altFill'); if (fs && fb && fb.firstChild && !/Maxed/.test(fb.firstChild.textContent)) fs.textContent = fillSub(); };
     el.querySelector('.alt-gr').onclick = function (e) { var b = e.target.closest('[data-g]'); if (!b) return; var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's')); return; } var t = +b.getAttribute('data-g'), d = +b.getAttribute('data-d'), n = Math.max(0, Math.min(A.stash[t], A.gear[t] + d)); if (n === A.gear[t]) return;
       A.gear[t] = n; document.getElementById('altG' + t).textContent = n; if (d > 0) { if (reduced()) burnt({ tier: t }); else toss(t); } else { A.tally = Math.max(0, A.tally - 1); SFX.back(); }
       renderPower(true, true); kick(); };
@@ -643,31 +650,44 @@
   function domPop(add, tier) { dockPop('+' + esc(add), 'alt-dpop t' + (tier | 0), 1100); var L = document.getElementById('altFxl'); if (!L || reduced()) return; var e = document.createElement('div'); e.className = 'alt-fl t' + (tier | 0); e.style.left = (36 + Math.random() * 26) + '%'; e.innerHTML = '+' + esc(add) + '<small>' + MEME[Math.floor(Math.random() * MEME.length)] + '</small>'; L.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 1200); }
   function banner(mi) { var L = document.getElementById('altFxl'), B = BAN[Math.min(mi, BAN.length - 1)] || BAN[0]; if (mi >= 0 && mi < MILES.length - 1) B = [MILES[mi][1].toUpperCase() + '!', BAN[Math.min(mi, BAN.length - 2)][1]]; toast(B[0]); dockPop(esc(B[0]), 'alt-dban', 1900); if (!L || reduced()) return; var t = document.getElementById('altToast'); if (t) t.classList.remove('go');
     var e = document.createElement('div'); e.className = 'alt-meme'; e.innerHTML = '<b>' + esc(B[0]) + '</b><span>' + esc(B[1]) + '</span>'; L.appendChild(e); setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 2000); shake(); }
-  function shake() { var w = A.cv && A.cv.parentNode; if (!w || reduced()) return; w.classList.remove('alt-shake'); void w.offsetWidth; w.classList.add('alt-shake'); }
+  function shake() { var w = A.cv && A.cv.parentNode; if (!w || reduced()) return; replay(w, 'alt-shake'); }
   /* next level line: how much is left, and the cheapest single pet (lowest tier first; the list holds only Discarded pets, owner Nov 22 2026) that gets there; one tap offers it */
   function renderNext(P, mi) { var ne = document.getElementById('altNext'), nd = document.getElementById('altNeed'); if (!ne) return; var nx = MILES[mi + 1], gap = nx ? Math.max(0, P.base * nx[0] - P.exact) : 0, one = null;
     if (nx && P.base) { var b0 = P.exact; A.mine.filter(function (p) { return !p.why && !isOn(p.id); }).slice(0, 300).forEach(function (p) { var g = gainOf(p.id, b0); if (g + 1e-9 >= gap && (!one || p.tier < one.tier || (p.tier === one.tier && g < one.g))) one = { id: p.id, name: p.name, tier: p.tier, g: g }; }); }
-    var fb = document.getElementById('altFill'), fs = document.getElementById('altFillSub'); if (fb && fb.firstChild) { fb.firstChild.textContent = nx ? '🔪 Fill to ' + nx[1] : '🔪 Maxed out'; if (fs) fs.textContent = nx ? 'sacrifices the cheapest pets that get there' : 'more blood adds nothing now'; }
+    var fb = document.getElementById('altFill'), fs = document.getElementById('altFillSub'); if (fb && fb.firstChild) { fb.firstChild.textContent = nx ? '🔪 Fill to ' + nx[1] : '🔪 Maxed out'; if (fs) fs.textContent = nx ? fillSub() : 'more blood adds nothing now'; }
     ne.innerHTML = !P.base ? '' : nx ? '<b>+' + Math.max(1, Math.ceil(gap)) + ' power</b> to reach ' + nx[1] + '.' + (one ? ' <button type="button" class="linkish alt-nudge" data-nudge="' + one.id + '">' + esc(one.name) + ' (' + TL[one.tier] + ', +' + gainTxt(one.g) + ') gets you there</button>' : '') : '<b>Maxed.</b> More offerings add nothing now.';
     var c = A.ctx, V = c.V, G = c.w.byId[A.grave.id], v = null; try { v = V.cemView(c.w, G, bk()); } catch (e) { v = null; } var need = v ? v.need | 0 : 0;
     if (nd) { if (need <= 0) { nd.hidden = true; } else { var ok = needMet(need);
       nd.hidden = false; nd.className = 'small alt-need ' + (ok ? 'ok' : 'no'); nd.textContent = (ok ? '✓ ' : '✗ ') + 'A ' + TL[A.grave.tier] + ' grave needs at least 1 ' + needTxt(need) + ' pet or gear'; } } }
   function needMet(need) { var H = heldParts(); return A.offered.some(function (o) { return o.tier >= need; }) || selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
   /* Fill to next level: ripe pets first, then the lowest tier, until the next level; adds the 1 pet the grave needs (lowest tier that counts) if none is on yet */
+  /* every wallet size (Jake Nov 28 2026): a wallet with no pets yet gets a way to start, not 'discard first' */
+  function emptyMsg() { var n = 0; try { n = A.ctx.ME ? living(A.ctx.w, A.ctx.ME).length : 0; } catch (e) { n = 1; }
+    return !A.ctx.ME ? 'Connect your wallet to offer your pets.' : !n ? 'You have no pets to offer yet. <a href="play.html">Get eggs in Play</a>, then discard (🗑️) the ones you want to sacrifice.' : 'No Discarded pets to offer. Discard pets in <a href="play.html#petsPanel">My Pets</a> (🗑️) first. Tokenized pets can\'t be offered.'; }
+  function lockedMsg() { var M = A.mine || [], ok = M.filter(function (p) { return !p.why; }).length; if (!M.length || ok) return 'No pets in this filter.'; var why = {}; M.forEach(function (p) { why[p.why] = (why[p.why] || 0) + 1; });
+    return 'None of your ' + M.length + ' discarded pet' + (M.length === 1 ? '' : 's') + ' can be offered: ' + esc(Object.keys(why).sort(function (a, b) { return why[b] - why[a]; })[0]) + '. Discard other pets in <a href="play.html#petsPanel">My Pets</a> (🗑️).'; }
+  /* under 1 power left to the ceiling: more pets only add fractions, so Fill / Offer all stop there (no pets burned for nothing) */
+  function nearCap(P) { return !!(P && P.base && P.base * CAP - P.exact < 1); }
+  function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? ['Commons', 'Uncommons', 'Rares', 'Legendaries'][+f] : ''; return n ? 'uses your ' + n + ' shown below' : 'sacrifices the cheapest pets that get there'; }
   function fill() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var P = project(), mi = mile(P.times), nx = MILES[Math.min(mi + 1, MILES.length - 1)], target = nx[0];
-    if (P.times + 1e-9 >= CAP) { toast('Already maxed'); return; } var pool = A.mine.filter(function (p) { return !p.why && !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), added = [];
+    if (P.times + 1e-9 >= CAP) { toast('Already maxed'); return; } /* Jake Nov 28 2026: "we want to use these legendaries up here to power up the zombie": Fill takes the pets the filter shows (Legendary filter = Legendaries), cheapest first only on All */
+    var pool = visible().filter(function (p) { return !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), added = [];
     var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } var need = v ? v.need | 0 : 0;
-    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
+    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
     function push(p) { var before = project().exact, o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; A.offered.push(o); o.add = dec(project().exact - before); added.push(o); }
-    for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target; i++) push(pool[i]);
+    for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target && !nearCap(project()); i++) push(pool[i]);
     if (!added.length) { toast('No more pets to offer'); return; }
     added.slice(0, 10).forEach(function (o, k) { setTimeout(function () { if (A.grave) { SFX.offer(o.tier); fly(o); } }, reduced() ? 0 : k * 140); }); if (added.length > 10) A.tally += added.length - 10;
     renderAll(); toast('+' + added.length + ' pet' + (added.length === 1 ? '' : 's')); }
   /* Offer all (owner Nov 22 2026: clear out unwanted pets in one go): every pet in the current filter goes on the altar at once; the review step shows the burns and cost before anything is signed */
   function offerAll() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var L = visible().filter(function (p) { return !isOn(p.id); }); if (!L.length) { toast('Nothing left to offer here'); return; }
-    L.forEach(function (p) { A.offered.push({ kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq, add: '' }); });
+    /* Jake Nov 28 2026 ("use these legendaries to power up the zombie, we have a lot of them"): Offer all stops when the zombie is maxed, so pets past the ceiling stay
+     * for the next grave instead of being burned for nothing (267 ripe Legendaries on one grave used to throw ~250 away). */
+    var last = MILES.length - 1, took = [], n0 = L.length; for (var i = 0; i < L.length; i++) { var P0 = project(); if (P0.base && (mile(P0.times) >= last || P0.times + 1e-9 >= CAP || nearCap(P0))) break; var p = L[i], b0 = P0.exact;
+      var o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq, add: '' }; A.offered.push(o); took.push(p); var g = project().exact - b0; o.add = dec(g); if (P0.base && g < 1 && took.length > 1) { A.offered.pop(); took.pop(); break; } }
+    var kept = n0 - took.length; L = took; if (!L.length) { toast('Already maxed: more pets add nothing'); return; }
     L.slice(0, 10).forEach(function (p, k) { setTimeout(function () { if (A.grave) { var o = A.offered.filter(function (q) { return q.id === p.id; })[0]; if (o) { SFX.offer(o.tier); fly(o); } } }, reduced() ? 0 : k * 120); }); if (L.length > 10) A.tally += L.length - 10;
-    renderAll(); toast('+' + L.length + ' pet' + (L.length === 1 ? '' : 's')); }
+    renderAll(); toast('+' + L.length + ' pet' + (L.length === 1 ? '' : 's') + (kept > 0 ? '. Stopped there: more would add under 1 power each. ' + kept + ' kept for your next zombie' : '')); }
   /* step 3: tap the grave three times, then the claw rise and the meme card */
   function digTap() { A.dig = (A.dig || 0) + 1; shake(); SFX.back(); var g = GRV; for (var i = 0; i < 10; i++) A.fx.push({ k: 'chip', x: g.x - 8 + Math.random() * 16, y: g.y - 1, vx: Math.random() * 2 - 1, vy: -(0.6 + Math.random() * 1.6), t: 0, d: 500 }); if (A.dig < 3) splat();
     var dn = document.getElementById('altDigN'); if (dn) dn.textContent = '×' + Math.max(0, 3 - A.dig); kick();
