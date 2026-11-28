@@ -9,7 +9,9 @@
  *   XP_BOOT_CACHE  optional boot.json used as the hash and sale base, the same way the feed does
  *   XP_SNAPSHOT=0  do not build a pet-world snapshot
  *   XP_SNAPSHOT_EVERY  build when the published snapshot is at least this many blocks behind (default 6)
- *   XP_SNAPSHOT_HEAP   Node heap cap in MB for the builder (default 2560; Nov 28 2026 a build at 215k pets peaked at 1,307 MB, 85% of the old 1536)
+ *   XP_SNAPSHOT_HEAP   Node heap cap in MB for the builder (default 2560; Nov 28 2026 a build at 215k pets peaked at 1,307 MB, 85% of the old 1536).
+ *                  A smaller value is raised to the default: the server's own settings still said 1536 from the 4 GB days, so the new
+ *                  default never reached the builder (server-repair log, Nov 28 2026). XP_SNAPSHOT_HEAP_EXACT=1 uses the value as given.
  *   XP_SNAPSHOT_MAX_MIN  stop a build that runs longer than this many minutes (default 30) so one hung build can't stop every later one
  *   XP_FETCH_MS    per-request upstream timeout in ms, body included (default 15000)
  *   XP_TICK_MAX_MIN  a follow step (one tick) that runs longer than this many minutes is stuck: the service writes stall.json and
@@ -20,8 +22,9 @@
  *   XP_RULES_EVERY_S   how often to ask GitHub whether main moved (default 180)
  *   XP_CHECK_ADVANCE=0  reload the check service's world for every new block instead of applying only the new burns (Nov 25 2026);
  *                  XP_CHECK_ADVANCE_MAX (default 12) is the most blocks one advance may apply.
- *   XP_CHECK=0     do not run the burn check service (checker.js). XP_CHECK_HEAP (MB, default 1400) caps its heap;
- *                  XP_CHECK_NEED (MB, default 1200) is the free memory it needs before it starts. */
+ *   XP_CHECK=0     do not run the burn check service (checker.js). XP_CHECK_HEAP (MB, default 2048; a smaller value is raised to it)
+ *                  caps its heap; XP_CHECK_NEED (MB, default 1500) is the free memory it needs before it starts. Nov 28 2026 at 215k pets
+ *                  the checker's world used up to 1,089 MB of heap after a few new blocks (78% of the old 1400 cap) and 1.27 GB in all. */
 const fs = require('fs'), path = require('path'), http = require('http'), { spawn, fork } = require('child_process'), os = require('os');
 const { upstreams, hostKind, scrub, bootSync, PUBLIC, ROOT } = require('./client');
 const { blank, tick, singleFlight } = require('./follow');
@@ -107,6 +110,10 @@ function salesIo(bases, boot, root) {
       return d; },
     dexAssets: () => salesIo.assets || [], upstreamOf };
 }
+/* Heap caps grow with the game (every pet is in every world), so a cap set by hand once must not hold a builder or checker below
+ * what today's world needs. A smaller setting is raised to the floor unless <NAME>_EXACT=1. */
+const SNAP_HEAP_MIN = 2560, CHECK_HEAP_MIN = 2048;
+function heapMB(name, floor) { const v = +(process.env[name] || 0); if (process.env[name + '_EXACT'] === '1' && v > 0) return v; return Math.max(floor, v || 0); }
 function readBoot(file) { try { const j = JSON.parse(fs.readFileSync(file, 'utf8')); return j && j.tip ? j : null; } catch (e) { return null; } }
 function readLatest(dataDir) { try { return JSON.parse(fs.readFileSync(path.join(dataDir, 'world', 'latest.json'), 'utf8')); } catch (e) { return null; } }
 /* Nov 22 2026 (never go dark): besides world/latest.json (the newest world), each rules signature keeps its own pointer at
@@ -128,7 +135,8 @@ function backfillRsigLatest(dataDir) {
  * folders are removed before each build and after a failed one, the exit handler can't throw, and /xp/v1/health shows the
  * builder's state (numbers only). */
 function snapState() { const S = startSnapshot; return { running: !!S.running, runningSec: S.running && S.startedAt ? Math.round((Date.now() - S.startedAt) / 1000) : 0,
-  code: S.code || null, fails: S.fails || 0, lastExit: S.lastExit || null, lastOkAt: S.okAt || null, lastFailAt: S.failAt ? new Date(S.failAt).toISOString() : null, killed: S.killed || 0, freeMB: freeMB(S.dir) }; }
+  code: S.code || null, fails: S.fails || 0, lastExit: S.lastExit || null, lastOkAt: S.okAt || null, lastFailAt: S.failAt ? new Date(S.failAt).toISOString() : null, killed: S.killed || 0, freeMB: freeMB(S.dir),
+  heapCapMB: S.heapCap || null, lastPeakMB: S.peakMB || null, lastHeapPeakMB: S.heapPeakMB || null }; }
 function freeMB(dir) { try { const st = fs.statfsSync(dir || os.tmpdir()); return Math.floor(st.bavail * st.bsize / 1048576); } catch (e) { return null; } }
 function clearPending(dataDir) { const root = path.join(dataDir, 'world'); try { fs.readdirSync(root).filter(n => /^pending-\d+$/.test(n)).forEach(n => fs.rmSync(path.join(root, n), { recursive: true, force: true })); } catch (e) { } }
 function snapDone(code, out, why) { const S = startSnapshot; S.running = false; clearTimeout(S.timer); S.timer = null;
@@ -146,7 +154,7 @@ function startSnapshot(state, dataDir, codeDir) {
   startSnapshot.code = snapJs === path.join(__dirname, 'snapshot.js') ? 'installed' : 'main';
   const args = [snapJs, '--state', st, '--out', out];
   if (process.env.XP_SNAPSHOT_COMPRESS === '0') args.push('--no-compress');
-  const heap = String(+(process.env.XP_SNAPSHOT_HEAP || 2560));
+  const heap = String(heapMB('XP_SNAPSHOT_HEAP', SNAP_HEAP_MIN)); startSnapshot.heapCap = +heap;
   const nodeArgs = ['--max-old-space-size=' + heap, ...args];
   const cmd = process.platform === 'win32' ? null : 'nice';
   const child = cmd ? spawn(cmd, ['-n', '10', process.execPath, ...nodeArgs], { stdio: ['ignore', 'pipe', 'pipe'] }) : spawn(process.execPath, nodeArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -163,6 +171,7 @@ function startSnapshot(state, dataDir, codeDir) {
       const latest = { v: 1, rsig: info.rsig, tip: info.tip, manifest: '/xp/v1/world/' + info.rsig + '/' + info.tip + '/manifest.json', builtAt: new Date().toISOString() };
       writeLatest(dataDir, latest);
       state.world = { ready: true, rsig: info.rsig, tip: info.tip, manifest: latest.manifest };
+      if (info.peakMB) startSnapshot.peakMB = info.peakMB; if (info.heapPeakMB) startSnapshot.heapPeakMB = info.heapPeakMB;
       snapDone(0, out); startSnapshot.failAt = 0; startSnapshot.fails = 0; startSnapshot.lastExit = null; startSnapshot.okAt = latest.builtAt;
     } catch (e) { snapDone(1, out, 'publish failed: ' + String(e && e.code || 'error')); console.error('snapshot publish failed: ' + String(e && e.message || e).slice(0, 160)); } });
   child.on('error', () => { snapDone(1, out, 'spawn failed'); if (!cmd) return;
@@ -176,7 +185,9 @@ function startSnapshot(state, dataDir, codeDir) {
  * Memory: a loaded world is about 0.9 GB (1.1 GB while loading), so it never runs during a world build (stopped first, started
  * again after) and only starts when the machine and this service's memory limit both have XP_CHECK_NEED MB to spare. */
 function memInfo() {
-  const out = { availMB: null, svcMB: null, anonMB: null, limitMB: null };
+  /* mainMB: this process alone (the follower and the web answers); swapMB: the service's memory in swap; zip: packed answers kept (server.js) */
+  const out = { availMB: null, svcMB: null, anonMB: null, limitMB: null, mainMB: Math.round(process.memoryUsage().rss / 1048576), swapMB: null, zip: null };
+  try { const z = require('./server').zipStats; out.zip = { hits: z.hits, packs: z.packs, MB: Math.round(z.bytes / 1048576) }; } catch (e) { }
   try { const m = /MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8')); if (m) out.availMB = Math.floor(+m[1] / 1024); } catch (e) { out.availMB = Math.floor(os.freemem() / 1048576); }
   try {
     const cg = (/^0::(.*)$/m.exec(fs.readFileSync('/proc/self/cgroup', 'utf8')) || [])[1];
@@ -186,6 +197,7 @@ function memInfo() {
       /* memory.current also counts the file cache (world files just written or served), which the kernel drops first when the service
        * nears its limit. The room the check service needs is measured against the memory the processes really hold (anon). */
       try { const a = /^anon (\d+)$/m.exec(fs.readFileSync(path.join(dir, 'memory.stat'), 'utf8')); if (a) out.anonMB = Math.floor(+a[1] / 1048576); } catch (e) { }
+      try { const sw = +fs.readFileSync(path.join(dir, 'memory.swap.current'), 'utf8'); if (sw >= 0) out.swapMB = Math.floor(sw / 1048576); } catch (e) { }
       for (const f of ['memory.max', 'memory.high']) { const v = fs.readFileSync(path.join(dir, f), 'utf8').trim(); if (/^\d+$/.test(v)) { const mb = Math.floor(+v / 1048576); out.limitMB = out.limitMB == null ? mb : Math.min(out.limitMB, mb); } }
     }
   } catch (e) { }
@@ -201,7 +213,7 @@ function ckStop(why) {
   CK.pend.forEach(fn => fn({ ok: false, error: 'stopped' })); CK.pend.clear();
 }
 function ckStart() {
-  const heap = String(+(process.env.XP_CHECK_HEAP || 1400));
+  const heap = String(heapMB('XP_CHECK_HEAP', CHECK_HEAP_MIN));
   const child = fork(path.join(__dirname, 'checker.js'), [], { execArgv: ['--expose-gc', '--max-old-space-size=' + heap], stdio: ['ignore', 'ignore', 'pipe', 'ipc'] });
   CK.proc = child; CK.state = 'starting';
   child.stderr.on('data', d => { const s = String(d).trim(); if (s) console.error('check: ' + s.split('\n')[0].slice(0, 160)); });
@@ -212,6 +224,7 @@ function ckStart() {
       if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.advances++; CK.advMs = m.ms || 0; CK.state = 'ready'; } else { CK.advFails++; CK.tip = 0; CK.manifest = ''; CK.hashAt = ''; CK.state = 'loading'; CK.why = 'advance: ' + String(m.error || '').slice(0, 50); } return; }
     if (m.cmd === 'loaded') { CK.busy = false; CK.rssMB = m.rssMB || 0;
       if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.loads++; CK.crashes = 0; CK.lastMs = m.ms || 0; CK.state = 'ready'; CK.why = ''; } else { CK.fails++; CK.tip = 0; CK.manifest = ''; CK.state = 'failed'; CK.why = String(m.error || '').slice(0, 60); CK.restAt = Date.now(); } return; }
+    if (m.cmd === 'mem') { if (m.rssMB) CK.rssMB = m.rssMB; return; }
     if (m.cmd === 'checked' || m.cmd === 'shopped' || m.cmd === 'carded') { const fn = CK.pend.get(m.id); if (fn) { CK.pend.delete(m.id); fn(m); } }
   });
   child.on('exit', (code, sig) => { if (child !== CK.proc) return; CK.crashes++; CK.why = sig ? 'signal ' + sig : 'exit ' + code; CK.restAt = Date.now(); ckStop('crashed'); });
@@ -235,12 +248,15 @@ function ckTick(state, dataDir, codeDir) {
   const rest = CK.crashes >= 3 ? 3600e3 : 600e3;
   if ((CK.state === 'failed' || CK.state === 'crashed') && Date.now() - CK.restAt < rest) return;
   if (!CK.proc) {
-    const need = +(process.env.XP_CHECK_NEED || 1200), m = memInfo();
+    const need = +(process.env.XP_CHECK_NEED || 1500), m = memInfo();
     const held = m.anonMB != null ? m.anonMB : m.svcMB, roomSvc = m.limitMB != null && held != null ? m.limitMB - held : Infinity;
     if ((m.availMB != null && m.availMB < need) || roomSvc < need) { CK.state = 'low-memory'; CK.why = 'free ' + m.availMB + ' MB, held ' + held + ' MB, service room ' + (roomSvc === Infinity ? '-' : roomSvc) + ' MB'; return; }
     ckStart();
   }
   if (CK.busy) return;
+  /* the checker's own memory, read again once a minute (its load and advance answers were the only reading, so health could show an
+   * hour-old number) */
+  if (CK.state === 'ready' && Date.now() - (CK.memAt || 0) > 60000) { CK.memAt = Date.now(); try { CK.proc.send({ cmd: 'mem' }); } catch (e) { } }
   if (CK.manifest === latest.manifest && CK.tip === state.tip) return;
   const view = pageInputs(state);
   /* Nov 25 2026: same published world, chain moved on by a few blocks, and the block the checker's world ends on is still on the chain
@@ -427,4 +443,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop };
+module.exports = { main, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop };

@@ -181,9 +181,12 @@ function prune(worldRoot, rsig) {
   sigs.sort((a, b) => fs.statSync(path.join(worldRoot, b)).mtimeMs - fs.statSync(path.join(worldRoot, a)).mtimeMs);
   const keep = new Set(sigs.slice(0, 2)); keep.add(rsig);
   sigs.forEach(s => { if (!keep.has(s)) fs.rmSync(path.join(worldRoot, s), { recursive: true, force: true }); });
+  /* Nov 28 2026: one world is ~770 MB on disk at 215k pets (raw + .gz + .br), and the server's disk had 8.4 GB free while it kept 6
+   * worlds for each of 2 rules signatures (~9 GB). The previous rules' pages only need that rules' newest world (its per-rsig
+   * latest.json names it), so it keeps 2; the current rules keep 6 for pages still reading the last few builds. */
   for (const s of keep) { const dir = path.join(worldRoot, s); if (!fs.existsSync(dir)) continue;
     const tips = fs.readdirSync(dir).filter(n => /^\d+$/.test(n)).sort((a, b) => +b - +a);
-    tips.slice(6).forEach(t => fs.rmSync(path.join(dir, t), { recursive: true, force: true })); }
+    tips.slice(s === rsig ? 6 : 2).forEach(t => fs.rmSync(path.join(dir, t), { recursive: true, force: true })); }
 }
 function chainInSig(rows, hashes, tip, dex) {
   const src = fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8');
@@ -194,13 +197,17 @@ function chainInSig(rows, hashes, tip, dex) {
   ctx.window.window = ctx.window; vm.createContext(ctx); vm.runInContext(src, ctx, { filename: 'js/v2-chain.js' });
   return ctx.window.V2Mock.inSigOf({ tip: tip, rows: rows, hashes: hashes, dex: dex || undefined });
 }
+/* the builder's largest JavaScript heap so far (health shows it next to its cap, so a world outgrowing the cap is seen before a build fails) */
+const HEAP = { peak: 0 };
+function heapPeak() { return HEAP.peak; }
 if (require.main === module) {
+  const hp = setInterval(() => { const u = process.memoryUsage().heapUsed; if (u > HEAP.peak) HEAP.peak = u; }, 250); if (hp.unref) hp.unref();
   const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
   const raw = JSON.parse(fs.readFileSync(opt('--state'), 'utf8'));
   const view = require('./answer').pageInputs(raw);
   const out = opt('--out');
   buildSnapshot({ rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex, outDir: out, compress: !A.includes('--no-compress'), inSigOf: o => chainInSig(o.rows, o.hashes, o.tip, o.dex) }).then(r => {
-    process.stdout.write(JSON.stringify({ rsig: r.rsig, tip: r.manifest.tip, inSig: r.manifest.inSig, digest: r.manifest.digest, parts: r.manifest.parts, replayMs: r.manifest.replayMs }) + '\n');
+    process.stdout.write(JSON.stringify({ rsig: r.rsig, tip: r.manifest.tip, inSig: r.manifest.inSig, digest: r.manifest.digest, parts: r.manifest.parts, replayMs: r.manifest.replayMs, peakMB: Math.round((r.maxRss || 0) / 1048576), heapPeakMB: Math.round(heapPeak() / 1048576) }) + '\n');
   }).catch(e => { console.error(String(e && e.stack || e).split('\n')[0]); process.exit(1); });
 }
 module.exports = { buildSnapshot, rulesSig, loadBytes, workerFns, replayWorld, encodeWorld, jsonPart, chainInSig, RULES, prune };

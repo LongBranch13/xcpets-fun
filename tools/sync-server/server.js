@@ -10,16 +10,40 @@ const share = require('./share');
 function rateLimit(max) { const hits = new Map(); return function (ip) { const now = Date.now(), slot = hits.get(ip) || { t: now, n: 0 };
   if (now - slot.t > 10000) { slot.t = now; slot.n = 0; } slot.n++; hits.set(ip, slot); return slot.n <= max; }; }
 function cors(res) { res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS'); res.setHeader('Access-Control-Expose-Headers', 'ETag'); res.setHeader('Vary', 'Accept-Encoding'); }
+/* Nov 28 2026 (sync service memory): every page's /xp/v1/sync poll used to compress its answer again (a full answer is ~3 MB, the same
+ * bytes for every page at the same block) with zlib's async brotli/gzip. Each async job runs on a libuv pool thread, glibc gives those
+ * threads their own memory arenas, and the freed encoder memory stays with the process: under page traffic the service's own memory
+ * climbed past 1.3 GB while its JavaScript heap held ~60 MB, and it never came back (measured with a fake chain, 6,000 requests in 3.5
+ * minutes; with no compression the same load stayed at ~140 MB). On the 8 GB server that pushed the burn checker and the world builder
+ * into swap. Now a body is compressed once, on the main thread (one arena, reused), and the packed bytes are kept in a small cache keyed
+ * by the body's hash, so the next page asking for the same answer gets them without any work. Bodies under 1 KB go out as they are. */
+const ZIP_MIN = 1024, ZIP_MAX_ENTRIES = 24, ZIP_MAX_BYTES = 48 * 1048576;
+const zipCache = new Map(); let zipBytes = 0;
+const zipStats = { hits: 0, packs: 0, bytes: 0 };
+function packed(raw, name) {
+  const key = name + ':' + raw.length + ':' + require('crypto').createHash('sha1').update(raw).digest('base64');
+  const hit = zipCache.get(key);
+  if (hit) { zipCache.delete(key); zipCache.set(key, hit); zipStats.hits++; return hit; }
+  const out = name === 'br' ? zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }) : zlib.gzipSync(raw);
+  zipStats.packs++;
+  if (out.length <= ZIP_MAX_BYTES / 4) {
+    zipCache.set(key, out); zipBytes += out.length;
+    while (zipCache.size > ZIP_MAX_ENTRIES || zipBytes > ZIP_MAX_BYTES) { const k = zipCache.keys().next().value; zipBytes -= zipCache.get(k).length; zipCache.delete(k); }
+  }
+  zipStats.bytes = zipBytes;
+  return out;
+}
 function send(req, res, status, body, headers) {
   cors(res); Object.keys(headers || {}).forEach(k => res.setHeader(k, headers[k]));
   if (req.method === 'HEAD') { res.writeHead(status); res.end(); return; }
   const raw = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
   const enc = String(req.headers['accept-encoding'] || '');
-  const zip = (buf, name, fn) => { fn(buf, (err, out) => { if (err || !out) { res.setHeader('Content-Type', headers && headers['Content-Type'] || 'application/json; charset=utf-8'); res.writeHead(status); res.end(raw); return; }
-    res.setHeader('Content-Encoding', name); res.writeHead(status); res.end(out); }); };
-  if (/\bbr\b/.test(enc)) return zip(raw, 'br', (b, cb) => zlib.brotliCompress(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } }, cb));
-  if (/\bgzip\b/.test(enc)) return zip(raw, 'gzip', (b, cb) => zlib.gzip(b, cb));
-  res.writeHead(status); res.end(raw);
+  const name = raw.length < ZIP_MIN ? '' : /\bbr\b/.test(enc) ? 'br' : /\bgzip\b/.test(enc) ? 'gzip' : '';
+  let out = null;
+  if (name) { try { out = packed(raw, name); } catch (e) { out = null; } }
+  if (!res.getHeader('Content-Type')) res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (out) res.setHeader('Content-Encoding', name);
+  res.writeHead(status); res.end(out || raw);
 }
 function viewRel(parts) {
   if (parts[2] !== 'view') return null;
@@ -164,4 +188,4 @@ function createServer(opts) {
   });
   return { server: server, dataDir: dataDir, hostKind: hostKind };
 }
-module.exports = { createServer, worldFile };
+module.exports = { createServer, worldFile, send, zipStats };
