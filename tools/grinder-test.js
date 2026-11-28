@@ -53,7 +53,8 @@ ok(mine(w).filter(p => p.ground === G + 1).every(p => p.released === G + 1 && p.
 ok(keepIds.every(id => !w.byId[id].released && !w.byId[id].ground), 'pets that were not discarded on chain are untouched');
 ok(w.grind[ME].meat === wantMeat && w.grind[ME].ground === 12 && w.grind[ME].grinds === 1, 'the meter keeps the meat');
 const sp = Math.floor(wantMeat / 250);
-ok(w.grind[ME].spins === sp && (w.spins[ME] || { earned: 0 }).log.filter(x => x.src === 'grind').reduce((a, x) => a + x.n, 0) === sp, sp + ' spin(s) for passing ' + sp + ' x 250 meat');
+/* w.spins may not exist at all: these blocks are past the Gear Drops gate (978,000), where lucky drops give Gear Dust, not saved spins, and a grind under 250 meat earns none */
+ok(w.grind[ME].spins === sp && ((w.spins || {})[ME] || { log: [] }).log.filter(x => x.src === 'grind').reduce((a, x) => a + x.n, 0) === sp, sp + ' spin(s) for passing ' + sp + ' x 250 meat');
 rows.push(row(G + 2, ME, 69, 'pet:grind'));
 w = play(rows, G + 2);
 ok(w.log.some(e => e.block === G + 2 && e.kind === 'rejected' && /nothing in your discard pile/.test(e.msg)), 'a second grind with an empty pile is rejected (nothing ground)');
