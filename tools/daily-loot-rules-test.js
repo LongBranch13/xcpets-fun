@@ -50,7 +50,7 @@ const bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0, n0 = w0.nex
 const w1 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', nb)], nb), [l1, l2] = logs(w1, 2), R1 = w1.loot[me];
 ok(l1.kind === 'loot' && R1.n === 1 && R1.streak === 1 && R1.day === V.lootInfo(w1, me, nb).day, 'claim lands: ' + l1.msg);
 ok(l2.kind === 'rejected' && /already open/.test(l2.msg), 'a second claim the same game day is rejected: ' + l2.msg);
-const P1 = w1.pantry[me], meal = V.lootInfo(w0, me, nb).meal;
+const P1 = (w1.pantry || {})[me], /* an egg prize makes no Pantry: the prize comes from the block hash, so it changes as the feed tip moves */  meal = V.lootInfo(w0, me, nb).meal;
 if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && w1.nextPet === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
 else ok(w1.nextPet === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
 ok(!Object.keys(w1.items).some(k => w1.items[k].src === 'loot'), 'no gear is ever a prize');

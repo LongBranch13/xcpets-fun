@@ -80,15 +80,25 @@
   /* POOL DIP (Nov 23 2026): pet:dip:ID halves the breed cooldown left, once per cooldown, from ACTIVATE_POOL_DIP_BLOCK. The wallet signs as usual. */
   function dipBtn(w, p, b, t) { var R = V(); if (!R.dipInfo || !(t.breed > 0)) return ''; var I = R.dipInfo(w, p, b); if (!I || !I.on) return '';
     if (I.dipped) return '<small class="qc-dipped">💦 dipped (−' + fmt(p.dipCut || 0) + ' blocks)</small>';
+    if (dipPending()[p.id]) return '<small class="qc-dipped">💦 dip waiting to confirm</small>';
     if (I.why) return ''; return '<button type="button" class="qc-dip" data-dip="' + p.id + '" title="Burn ' + I.cost + ' XCPETS: cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks">🛁 DIP ' + I.cost + '</button>'; }
-  function dipGo(id) { var R = V(), U = window.V2UI, w = world(), p = w && w.byId && w.byId[id]; if (!R.dipInfo || !U || !U.confirmPlans || !p) return; var I = R.dipInfo(w, p, tip() + 1); if (!I || I.why) { if (U.toast) U.toast('🛁 ' + ((I && I.why) || 'no dip for #' + id)); return; }
-    U.confirmPlans('🛁 Pool Dip #' + id, [{ tag: I.tag, amount: R.DIP_COST, petIds: [id], label: 'Dip #' + id + ': cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks' }], function () { if (U.toast) U.toast('🛁 Splash! #' + id + ' dips when the burn confirms.'); }); }
+  /* pets with a pet:dip burn sent but not confirmed yet (sendBlock refuses a second one; the buttons say so before anyone presses) */
+  function dipPending() { var o = {}, U = window.V2UI; try { (U && U.myPendingTags ? U.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
+  /* dipGo(ids, done): the one Pool Dip path (My cooldowns DIP, the pool sheet in js/v2-motel-match.js, Dip all). Every pet is judged again with
+   * dipInfo at the next block; the burns go through V2UI.confirmPlans (sendBlock pre-sign checks, price at the next block). After signing, the pet
+   * cannonballs into Gooby's pool (V2Motel.splash). */
+  function dipGo(ids, done) { ids = [].concat(ids).map(Number); var R = V(), U = window.V2UI, w = world(); if (!R || !R.dipInfo || !U || !U.confirmPlans || !w || !w.byId) return; var b = tip() + 1, pd = dipPending(), plans = [], bad = [];
+    ids.forEach(function (id) { var p = w.byId[id], I = p ? R.dipInfo(w, p, b) : null; if (p && p.owner !== (U.ME || me())) { bad.push('#' + id + ' is not your pet'); return; } if (pd[id]) { bad.push('#' + id + ' already has a dip waiting to confirm'); return; } if (!I || I.why) { bad.push('#' + id + ': ' + ((I && I.why) || 'not found')); return; }
+      plans.push({ tag: I.tag, amount: R.DIP_COST, petIds: [id], label: 'Dip #' + id + ': cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks' }); });
+    if (!plans.length) { if (U.toast) U.toast('🛁 ' + (bad[0] || 'no pet to dip')); return; }
+    var first = w.byId[plans[0].petIds[0]], n = plans.length;
+    U.confirmPlans(n === 1 ? '🛁 Pool Dip #' + plans[0].petIds[0] : '🛁 Pool Dip × ' + n + ' pets', plans, function () { if (U.toast) U.toast('🛁 Splash! ' + (n === 1 ? '#' + first.id + ' dips' : n + ' pets dip') + ' when the burn confirms.'); if (window.V2Motel && V2Motel.splash) try { V2Motel.splash(first); } catch (e) { } if (done) done(); }); }
   var SORTS = { either: 'Soonest ready (breed or quest)', breed: 'Soonest breed-ready', quest: 'Soonest quest-ready', id: 'Pet number' };
   var st = { sort: 'either', all: false }, lastKey = '', jumped = false;
   try { var sv = localStorage.getItem('xcpets-cooldowns-sort'); if (SORTS[sv]) st.sort = sv; } catch (e) {}
   function key(t, k) { var x = k === 'either' ? [t.breed, t.quest].filter(function (v) { return v != null; }) : [t[k]]; x = x.filter(function (v) { return v != null; }); return x.length ? Math.min.apply(null, x) : Infinity; }
   function paint(force) { var R = V(), w = world(), host = $('breedPanel'); if (!R || !w || !w.pets || !host) return; var b = tip() + 1, a = me();
-    var k = [w.tip, b, a, st.sort, st.all].join('|'); if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
+    var k = [w.tip, b, a, st.sort, st.all, Object.keys(dipPending()).join(',')].join('|'); if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
     var el = $('myCooldowns'); if (!el) { el = document.createElement('div'); el.id = 'myCooldowns'; el.className = 'qc-cool'; var at = $('motelBook') || $('motelDesk'); if (at && at.parentNode) at.parentNode.insertBefore(el, at.nextSibling); else host.appendChild(el); }
     var h = '<h3 class="qc-h">⏱️ My cooldowns</h3>';
     if (!a) { el.innerHTML = h + '<p class="small muted">Connect a wallet to see when each of your pets can breed or quest again.</p>'; return; }
@@ -117,6 +127,6 @@
     '@media (max-width:480px){.qc-tab th:nth-child(3),.qc-tab td:nth-child(3){display:none}.qc-tab{font-size:11px}}';
     document.head.appendChild(s); }
   css();
-  window.V2QuestClarity = { outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, MIRROR: MIRROR };
+  window.V2QuestClarity = { outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
   if (document.body && $('breedPanel')) { setTimeout(paint, 600); setInterval(paint, 3000); }
 })();

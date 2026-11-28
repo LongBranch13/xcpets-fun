@@ -49,7 +49,18 @@
     '.mm-pair{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}.mm-pair canvas{width:40px;height:40px;image-rendering:pixelated;background:#3a2b66;border:2px solid #000;border-radius:6px}' +
     '.mm-pair a{color:#fff}.mm-bar{display:flex;height:10px;border:2px solid #000;border-radius:4px;overflow:hidden;background:#120c24}.mm-bar i{display:block}' +
     '.mm-odds,.mm-sp{font-size:14px;color:#cfc6e8}.mm-go{font-family:"Press Start 2P",monospace;font-size:9px;background:#3ddc84;color:#06210f;border:3px solid #000;border-radius:8px;box-shadow:3px 3px 0 #000;padding:9px 10px;cursor:pointer;justify-self:start;min-height:40px}' +
-    '.mm-go:focus-visible,.mm-x:focus-visible{outline:3px solid #fff;outline-offset:2px}';
+    '.mm-go:focus-visible,.mm-x:focus-visible{outline:3px solid #fff;outline-offset:2px}' +
+    '#pdSheet{background:#102238;border:3px solid #000;border-radius:12px;box-shadow:4px 4px 0 #000,0 0 0 2px #4fe0ff inset;padding:12px;margin:10px 0;color:#fff;display:grid;gap:8px}' +
+    '#pdSheet h3{font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.6;color:#4fe0ff;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:center}' +
+    '#pdSheet .mm-x{background:none;border:0;color:#cfe8f5;font-size:18px;cursor:pointer;min-width:32px;min-height:32px}#pdSheet .mm-say{font-family:"Comic Neue",cursive;font-size:15px;color:#cfe8f5}' +
+    '.pd-row{display:flex;align-items:center;gap:10px;background:#16304d;border:2px solid #000;border-radius:10px;padding:8px}' +
+    '.pd-row canvas{width:40px;height:40px;flex:0 0 40px;image-rendering:pixelated;background:#1e90c8;border:2px solid #000;border-radius:6px}' +
+    '.pd-txt{flex:1 1 auto;min-width:0;display:grid;gap:2px}.pd-txt a{color:#fff;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pd-cd{font-size:13px;color:#cfe8f5}.pd-cd b{color:#7dff6a}.pd-cd small{opacity:.75}' +
+    '.pd-go{flex:0 0 auto;font-family:"Press Start 2P",monospace;font-size:9px;background:#4fe0ff;color:#06202a;border:3px solid #000;border-radius:8px;box-shadow:3px 3px 0 #000;padding:8px;cursor:pointer;min-height:44px}' +
+    '.pd-go:active{transform:translate(1px,1px);box-shadow:2px 2px 0 #000}.pd-st{flex:0 0 auto;max-width:40%;font-size:12px;color:#9fd8f0;text-align:right}' +
+    '.pd-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#pdSheet .mm-go{background:#4fe0ff;color:#06202a}' +
+    '.mm-more{background:#251a42;color:#fff;border:2px solid #000;border-radius:8px;padding:8px 10px;cursor:pointer;min-height:40px;font-weight:700}' +
+    '.pd-go:focus-visible,.mm-more:focus-visible{outline:3px solid #fff;outline-offset:2px}';
     document.head.appendChild(s); }
   function close() { var e = document.getElementById('mmSheet'); if (e) e.remove(); }
   function use(x) { var a = document.getElementById('bA'), b = document.getElementById('bB'); if (!a || !b) return; a.value = String(x.A.id); b.value = String(x.B.id);
@@ -57,7 +68,7 @@
     try { a.dispatchEvent(new Event('change', { bubbles: true })); b.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) { }
     close(); if (window.V2UI && V2UI.render) V2UI.render(); var bell = document.getElementById('bGo') || document.getElementById('motelDesk'); if (bell && bell.scrollIntoView) bell.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   /* open the sheet under the motel scene. Returns Gooby's line for the speech bubble. */
-  function open(w) { var U = window.V2UI, ME = U && U.ME, box = document.getElementById('motelScene'); if (!box) return null; css(); close();
+  function open(w) { var U = window.V2UI, ME = U && U.ME, box = document.getElementById('motelScene'); if (!box) return null; css(); close(); dipClose();
     if (!ME) return 'Connect a wallet and Gooby finds your best pairs.';
     var tip = (U.S && U.S().tip) || w.tip, r = suggest(w, ME, tip), el = document.createElement('section'); el.id = 'mmSheet'; el.setAttribute('aria-label', 'Gene Pool Matchmaker');
     var h = '<h3><span>GENE POOL MATCHMAKER</span><button type="button" class="mm-x" aria-label="Close">✕</button></h3>';
@@ -72,5 +83,44 @@
     el.querySelectorAll('canvas[data-mm]').forEach(function (c) { var k = c.getAttribute('data-mm'), x = r.picks[+k.slice(0, -1)]; if (x) sprite(c, k.slice(-1) === 'a' ? x.A : x.B, w); });
     if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return r.picks.length ? 'Gooby found ' + r.picks.length + ' good pair' + (r.picks.length === 1 ? '' : 's') + '. Look below.' : 'No pair ready tonight. Gooby checked.'; }
-  window.V2Matchmaker = { open: open, close: close, suggest: suggest };
+  /* POOL DIP SHEET (Nov 28 2026, Jake: "Can you click the swimming pool"). Tap Gooby's pool while some of MY pets rest after a breed: a sheet of
+   * those pets, each with its cooldown now → after a dip (V2Rules.dipInfo at the next block, the same numbers as "My cooldowns"). DIP / Dip all go
+   * through V2QuestClarity.dipGo → V2UI.confirmPlans, so sendBlock checks every burn before the wallet opens. Returns Gooby's line, or null when no
+   * pet of mine is on a breed cooldown (the pool then opens the Matchmaker as before). Display only: no rule changes. */
+  var DIP = { all: false };
+  function hrs(n) { var h = n / 6; return h < 1 ? 'under an hour' : h < 48 ? '~' + Math.round(h) + 'h' : '~' + (h < 240 ? (h / 24).toFixed(1) : Math.round(h / 24)) + ' days'; }
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+  function dipRows(w) { var U = window.V2UI, V = window.V2Rules, ME = U && U.ME; if (!V || !V.dipInfo || !V.dipOn || !w || !w.pets || !ME) return null;
+    var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
+    var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
+    (U.mine ? U.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
+      var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return;
+      rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
+    var O = { go: 0, wait: 1, dipped: 2, no: 3 }; rows.sort(function (x, y) { return O[x.st] - O[y.st] || y.I.cut - x.I.cut || x.p.id - y.p.id; });
+    return rows; }
+  function dipClose() { var e = document.getElementById('pdSheet'); if (e) e.remove(); }
+  function dip(w) { var box = document.getElementById('motelScene'), rows = box && dipRows(w); if (!rows || !rows.length) return null; css(); close(); dipClose();
+    var go = rows.filter(function (r) { return r.st === 'go'; }), cost = go.length ? go[0].I.cost : 0, show = DIP.all ? rows : rows.slice(0, 8), el = document.createElement('section');
+    el.id = 'pdSheet'; el.setAttribute('aria-label', 'Pool Dip');
+    var h = '<h3><span>🛁 POOL DIP</span><button type="button" class="mm-x" aria-label="Close">✕</button></h3>' +
+      '<div class="mm-say">Gooby: “' + (go.length ? 'Cannonball! A dip cuts the cooldown left in half. One dip per cooldown, ' + cost + ' XCPETS each.' : 'Everyone already had their dip. The water remembers.') + '”</div>';
+    show.forEach(function (r, i) { var p = r.p, I = r.I;
+      h += '<div class="pd-row"><canvas width="32" height="32" data-pd="' + i + '"></canvas><div class="pd-txt"><a href="pet.html?id=' + p.id + '">' + esc(name(p)) + '</a>' +
+        '<span class="pd-cd">' + (r.st === 'go' ? '⏱️ ' + fmt(I.left) + ' → <b>' + fmt(I.after) + '</b> blocks <small>(' + hrs(I.left) + ' → ' + hrs(I.after) + ')</small>' : '⏱️ ' + fmt(I.left) + ' blocks left <small>(' + hrs(I.left) + ')</small>') + '</span></div>' +
+        (r.st === 'go' ? '<button type="button" class="pd-go" data-pd-go="' + p.id + '" title="Burn ' + I.cost + ' XCPETS">🛁 DIP ' + I.cost + '</button>' :
+          '<span class="pd-st">' + (r.st === 'wait' ? '💦 waiting to confirm' : r.st === 'dipped' ? '💦 dipped (−' + fmt(p.dipCut || 0) + ')' : esc(I.why)) + '</span>') + '</div>'; });
+    if (rows.length > 8) h += '<button type="button" class="mm-more" data-pd-all="1">' + (DIP.all ? 'Show fewer' : 'Show all ' + rows.length + ' resting pets') + '</button>';
+    h += '<div class="pd-foot">' + (go.length > 1 ? '<button type="button" class="mm-go" data-pd-every="1">🛁 DIP ALL ' + go.length + ' · ' + fmt(Math.round(cost * go.length * 1000) / 1000) + ' XCPETS</button>' : '') +
+      (window.V2Matchmaker ? '<button type="button" class="mm-more" data-pd-mm="1">💞 Find breeding pairs instead</button>' : '') + '</div>';
+    el.innerHTML = h; box.parentNode.insertBefore(el, box.nextSibling);
+    el.querySelector('.mm-x').onclick = dipClose;
+    var Q = window.V2QuestClarity, back = function () { dipClose(); var sc = document.getElementById('motelScene'); if (sc && sc.scrollIntoView) sc.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    el.querySelectorAll('[data-pd-go]').forEach(function (bt) { bt.onclick = function () { if (Q && Q.dipGo) Q.dipGo([+bt.getAttribute('data-pd-go')], back); }; });
+    var ev = el.querySelector('[data-pd-every]'); if (ev) ev.onclick = function () { if (Q && Q.dipGo) Q.dipGo(go.map(function (r) { return r.p.id; }), back); };
+    var al = el.querySelector('[data-pd-all]'); if (al) al.onclick = function () { DIP.all = !DIP.all; dip(w); };
+    var mm = el.querySelector('[data-pd-mm]'); if (mm) mm.onclick = function () { dipClose(); var l = open(w); try { var st = window.V2Motel && V2Motel._state && V2Motel._state(); if (st && l) { st.bubble = l; st.lt = performance.now(); } } catch (e) { } };
+    el.querySelectorAll('canvas[data-pd]').forEach(function (c) { var r = show[+c.getAttribute('data-pd')]; if (r) sprite(c, r.p, w); });
+    if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    return go.length ? go.length + (go.length === 1 ? ' guest' : ' guests') + ' can dip. Look below.' : 'No dips left this cooldown. Gooby checked.'; }
+  window.V2Matchmaker = { open: open, close: close, suggest: suggest, dip: dip, dipRows: dipRows, dipClose: dipClose };
 })();
