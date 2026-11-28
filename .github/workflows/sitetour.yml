@@ -85,7 +85,10 @@ jobs:
           [ "$EV" = "push" ] && PAGES="${PAGES:-index.html,play.html,live.html,cemetery.html,breed.html,fight.html,rare-room.html}"
           set +e
           CHROME=$(which google-chrome || which chromium) node tools/sitetour/run.js --sizes ${{ matrix.size }} --as ${{ matrix.player }} --out out $EXTRA ${PAGES:+--pages "$PAGES"}
-          code=$?; cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || true; exit $code
+          code=$?; cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || true
+          # a branch test of the robot reports what the live site has but does not fail the branch's checks for it (a robot crash, exit 2, still does)
+          if [ "$EV" = "push" ] && [ "$code" = "1" ]; then echo "::notice::the live site has problems (see the summary); not this branch's fault"; exit 0; fi
+          exit $code
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: 'sitetour-${{ matrix.size }}-${{ matrix.player }}', path: out, retention-days: 14, if-no-files-found: ignore }
