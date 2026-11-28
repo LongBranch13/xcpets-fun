@@ -1,6 +1,6 @@
 {
  "lastBlock": 977975,
- "count": 566,
+ "count": 567,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6794,6 +6794,18 @@
    "speciesLabel": "Chadoby (hybrid)",
    "rarity": "Legendary",
    "stage": "Juvenile"
+  },
+  {
+   "id": 282667,
+   "asset": "A15828224504942718528",
+   "tiedBlock": 977978,
+   "tiedTx": "d8ca5375260b58113d9873844ea89be3481123db590243eabe3b1ef3ad2e827b",
+   "kind": "deed",
+   "name": "Vijipip",
+   "species": "funtrump",
+   "speciesLabel": "FUNTRUMP",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
   }
  ]
 }
