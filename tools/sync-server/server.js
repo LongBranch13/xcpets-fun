@@ -1,5 +1,5 @@
 'use strict';
-/* HTTP surface for xcpets-sync. GET (incl. /xp/v1/shop, Spam City's order book, /xp/v1/pet/<id> share links and cards), HEAD and OPTIONS, plus POST for /xp/v1/check only (the burn check, Nov 23 2026). Other POSTs, PUT
+/* HTTP surface for xcpets-sync. GET (incl. /xp/v1/mine, a wallet's pets changed since a block, /xp/v1/live, the new-block stream, /xp/v1/shop, Spam City's order book, /xp/v1/pet/<id> share links and cards), HEAD and OPTIONS, plus POST for /xp/v1/check only (the burn check, Nov 23 2026). Other POSTs, PUT
  * and DELETE are 405. */
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), { URL } = require('url');
 const { buildAnswer } = require('./answer');
@@ -90,6 +90,21 @@ function createServer(opts) {
   const allow = rateLimit(opts.ratePer10s || +(process.env.XP_RATE_PER_10S || 60));
   /* pet share links and cards (share.js): GET /xp/v1/pet/<id> and /xp/v1/pet/<id>.png; cards come from the check service (opts.card) */
   const cards = share.makeCards({ dataDir: dataDir, card: opts.card });
+  const LIVE_MAX = Math.max(1, +(process.env.XP_LIVE_MAX || 1000));
+  const live = { clients: new Set(), byIp: new Map(), last: '', served: 0, pushes: 0, timer: null, beat: 0 };
+  /* one timer for every stream: a new block (or a check world that caught up) goes out to all of them; a comment every 25 s keeps
+   * proxies from closing a quiet stream */
+  function liveStart() {
+    if (live.timer || typeof opts.live !== 'function') return;
+    live.timer = setInterval(() => {
+      if (!live.clients.size) { clearInterval(live.timer); live.timer = null; return; }
+      let s = ''; try { s = JSON.stringify(opts.live()); } catch (e) { return; }
+      let msg = '';
+      if (s !== live.last) { live.last = s; live.pushes++; msg = 'data: ' + s + '\n\n'; } else if (++live.beat % 12 === 0) msg = ': beat\n\n';
+      if (msg) for (const c of live.clients) { try { c.res.write(msg); } catch (e) { } }
+    }, 2000);
+    if (live.timer.unref) live.timer.unref();
+  }
   const server = http.createServer((req, res) => {
     const ip = clientIp(req);
     let pathOnly = '/'; try { pathOnly = new URL(req.url, 'http://127.0.0.1').pathname; } catch (e) {}
@@ -128,6 +143,38 @@ function createServer(opts) {
       }, () => send(req, res, 200, { v: 1, ok: false, error: 'failed' }, Object.assign({}, H, { 'Cache-Control': 'no-store' })));
       return;
     }
+    /* A wallet's pets that changed after block `since` (Nov 28 2026, live pets: checker.js mine). The page merges them like the device check
+     * worker's answer, so an open page shows its own hatches, feeds and gear at the newest block without replaying anything itself. */
+    if (p === '/xp/v1/mine') {
+      const H = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+      const me = u.searchParams.get('me') || '', since = u.searchParams.get('since') || '';
+      if (!/^[13bm][1-9A-HJ-NP-Za-km-z]{20,62}$|^bc1[02-9ac-hj-np-z]{8,87}$/.test(me) || !/^\d{6,7}$/.test(since)) { send(req, res, 400, { v: 1, ok: false, error: 'bad request' }, H); return; }
+      if (typeof opts.mine !== 'function') { send(req, res, 200, { v: 1, ok: false, error: 'off' }, H); return; }
+      Promise.resolve(opts.mine(me, +since)).then(a => {
+        if (!a || !a.ok) { send(req, res, 200, { v: 1, ok: false, error: (a && a.error) || 'not ready', floor: (a && a.floor) || 0 }, H); return; }
+        send(req, res, 200, Object.assign({ v: 1 }, a), H);
+      }, () => send(req, res, 200, { v: 1, ok: false, error: 'failed' }, H));
+      return;
+    }
+    /* Live push (Nov 28 2026): an open page keeps one Server-Sent Events stream and hears about a new block within seconds, instead of
+     * waiting for its 60 s poll. Each message is { tip, ck, world, rsig } (numbers and the public rules signature). Bounded: XP_LIVE_MAX
+     * streams in all, 8 per address, each closed after 30 minutes (the browser opens it again by itself). Pages keep polling as before. */
+    if (p === '/xp/v1/live') {
+      if (typeof opts.live !== 'function') { send(req, res, 404, { v: 1, error: 'off' }); return; }
+      const per = live.byIp.get(ip) || 0;
+      if (live.clients.size >= LIVE_MAX || per >= 8) { send(req, res, 503, { v: 1, error: 'busy' }, { 'Retry-After': '60', 'Cache-Control': 'no-store' }); return; }
+      cors(res);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+      if (req.method === 'HEAD') { res.end(); return; }
+      let info = null; try { info = opts.live(); } catch (e) { info = null; }
+      res.write('retry: 15000\n' + (info ? 'data: ' + JSON.stringify(info) + '\n' : '') + '\n');
+      const c = { res: res, ip: ip }; live.clients.add(c); live.byIp.set(ip, per + 1); live.served++;
+      const bye = setTimeout(() => { try { res.end(); } catch (e) { } }, 30 * 60000); if (bye.unref) bye.unref();
+      const gone = () => { if (!live.clients.delete(c)) return; clearTimeout(bye); const n = (live.byIp.get(ip) || 1) - 1; if (n > 0) live.byIp.set(ip, n); else live.byIp.delete(ip); };
+      req.on('close', gone); res.on('close', gone); res.on('error', gone);
+      liveStart();
+      return;
+    }
     if (p === '/xp/v1/health') {
       const s = getState() || {};
       const body = { tip: s.tip || 0, coreHeight: s.coreHeight || 0, lag: s.lag || 0, lastBlockAt: s.lastBlockAt || null, lastSnapshotTip: s.world && s.world.tip || 0, snapshotLag: s.ready ? Math.max(0, (s.tip || 0) - ((s.world && s.world.tip) || 0)) : null, upstream: s.upstream === 'private' ? 'private' : 'public' };
@@ -137,6 +184,7 @@ function createServer(opts) {
       try { if (typeof s.check === 'function') body.check = s.check(); } catch (e) { } /* burn check service: state, tip, load time, memory (numbers only) */
       try { if (typeof s.mem === 'function') body.mem = s.mem(); } catch (e) { }
       try { if (typeof s.loop === 'function') body.loop = s.loop(); } catch (e) { } /* follow-loop heartbeat (seconds and short codes only): a frozen follower shows here */
+      body.live = { streams: live.clients.size, served: live.served, pushes: live.pushes };
       send(req, res, 200, body, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=5' }); return;
     }
     if (p === '/xp/v1/sync') {
@@ -186,6 +234,7 @@ function createServer(opts) {
     }
     send(req, res, 404, { v: 1, error: 'not found' }, { 'Content-Type': 'application/json; charset=utf-8' });
   });
-  return { server: server, dataDir: dataDir, hostKind: hostKind };
+  server.on('close', () => { if (live.timer) clearInterval(live.timer); live.timer = null; for (const c of live.clients) { try { c.res.end(); } catch (e) { } } live.clients.clear(); });
+  return { server: server, dataDir: dataDir, hostKind: hostKind, live: live };
 }
 module.exports = { createServer, worldFile, send, zipStats };

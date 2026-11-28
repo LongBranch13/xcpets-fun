@@ -206,10 +206,10 @@ function memInfo() {
 const CK = { proc: null, state: process.env.XP_CHECK === '0' ? 'off' : 'idle', tip: 0, manifest: '', busy: false, loads: 0, fails: 0, crashes: 0, lastMs: 0, rssMB: 0, why: '', seq: 0, pend: new Map(), restAt: 0,
   hashAt: '', advances: 0, advFails: 0, advMs: 0 };
 function ckInfo() { return { state: CK.state, tip: CK.tip, loads: CK.loads, fails: CK.fails, crashes: CK.crashes, loadSec: Math.round(CK.lastMs / 100) / 10, rssMB: CK.rssMB, why: CK.why || null,
-  advances: CK.advances, advFails: CK.advFails, advanceSec: Math.round(CK.advMs / 100) / 10 }; }
+  advances: CK.advances, advFails: CK.advFails, advanceSec: Math.round(CK.advMs / 100) / 10, adopts: CK.adopts || 0, duringBuild: !!(CK.duringBuild && startSnapshot.running), mine: MINE.stat }; }
 function ckStop(why) {
   if (CK.proc) { try { CK.proc.kill('SIGKILL'); } catch (e) { } }
-  CK.proc = null; CK.busy = false; CK.tip = 0; CK.manifest = ''; CK.rssMB = 0; if (CK.state !== 'off') { CK.state = why || 'idle'; }
+  CK.proc = null; CK.busy = false; CK.tip = 0; CK.manifest = ''; CK.rssMB = 0; CK.rsig = ''; CK.duringBuild = false; MINE.clear(); if (CK.state !== 'off') { CK.state = why || 'idle'; }
   CK.pend.forEach(fn => fn({ ok: false, error: 'stopped' })); CK.pend.clear();
 }
 function ckStart() {
@@ -223,9 +223,9 @@ function ckStart() {
     if (m.cmd === 'advanced') { CK.busy = false; CK.rssMB = m.rssMB || CK.rssMB;
       if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.advances++; CK.advMs = m.ms || 0; CK.state = 'ready'; } else { CK.advFails++; CK.tip = 0; CK.manifest = ''; CK.hashAt = ''; CK.state = 'loading'; CK.why = 'advance: ' + String(m.error || '').slice(0, 50); } return; }
     if (m.cmd === 'loaded') { CK.busy = false; CK.rssMB = m.rssMB || 0;
-      if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.loads++; CK.crashes = 0; CK.lastMs = m.ms || 0; CK.state = 'ready'; CK.why = ''; } else { CK.fails++; CK.tip = 0; CK.manifest = ''; CK.state = 'failed'; CK.why = String(m.error || '').slice(0, 60); CK.restAt = Date.now(); } return; }
+      if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.loads++; CK.crashes = 0; CK.lastMs = m.ms || 0; CK.state = 'ready'; CK.why = ''; CK.rsig = CK.pendRsig || ''; CK.loadedAt = Date.now(); } else { CK.fails++; CK.tip = 0; CK.manifest = ''; CK.state = 'failed'; CK.why = String(m.error || '').slice(0, 60); CK.restAt = Date.now(); } return; }
     if (m.cmd === 'mem') { if (m.rssMB) CK.rssMB = m.rssMB; return; }
-    if (m.cmd === 'checked' || m.cmd === 'shopped' || m.cmd === 'carded') { const fn = CK.pend.get(m.id); if (fn) { CK.pend.delete(m.id); fn(m); } }
+    if (m.cmd === 'checked' || m.cmd === 'shopped' || m.cmd === 'carded' || m.cmd === 'mined') { const fn = CK.pend.get(m.id); if (fn) { CK.pend.delete(m.id); fn(m); } }
   });
   child.on('exit', (code, sig) => { if (child !== CK.proc) return; CK.crashes++; CK.why = sig ? 'signal ' + sig : 'exit ' + code; CK.restAt = Date.now(); ckStop('crashed'); });
   child.on('error', () => { if (child !== CK.proc) return; CK.crashes++; CK.restAt = Date.now(); ckStop('crashed'); });
@@ -239,9 +239,34 @@ function ckFp(state, tip) {
   return n + ':' + h.digest('hex');
 }
 /* every sync tick: keep the check service's world at the follower's tip, or keep it stopped */
+/* Nov 28 2026 (Jake: "why can't the game always be on the latest block?"): the check service used to stop for every world build (every 6
+ * blocks, several minutes) and load the new world from disk after it (tens of seconds). In those gaps every burn fell back to the slow
+ * check on the player's own device ("Getting burns ready… 75%") and open pages got no new blocks. That stop dates from the 4 GB server.
+ * On the 8 GB server a build (~1.3 GB at its peak) and the check service (~1.3 GB) fit together under the service's limit, so the check
+ * service now keeps running through a build when there is room for the builder's last peak plus a margin, and is stopped only when memory
+ * gets tight while the build runs. XP_CHECK_DURING_BUILD=0 restores the old stop. */
+function ckBuildRoom() {
+  if (process.env.XP_CHECK_DURING_BUILD === '0' || !CK.proc || CK.state !== 'ready') return false;
+  const m = memInfo(), need = Math.max(1600, startSnapshot.peakMB || 0) + (+(process.env.XP_BUILD_MARGIN || 600));
+  const held = m.anonMB != null ? m.anonMB : m.svcMB, roomSvc = m.limitMB != null && held != null ? m.limitMB - held : Infinity;
+  return (m.availMB == null || m.availMB >= need) && roomSvc >= need;
+}
+/* while a build runs: the memory left for both. Under XP_BUILD_FLOOR MB (default 400) the check service makes room for the build. */
+function ckBuildTight() {
+  const m = memInfo(), floor = +(process.env.XP_BUILD_FLOOR || 400);
+  const held = m.anonMB != null ? m.anonMB : m.svcMB, roomSvc = m.limitMB != null && held != null ? m.limitMB - held : Infinity;
+  return (m.availMB != null && m.availMB < floor) || roomSvc < floor;
+}
+/* how often the check service drops its advanced world and loads the newest published world again anyway (hours), so a world that has
+ * only ever been advanced is checked against a fresh replay now and then */
+function ckReloadMs() { return Math.max(1, +(process.env.XP_CHECK_RELOAD_H || 6)) * 3600e3; }
 function ckTick(state, dataDir, codeDir) {
   if (CK.state === 'off') return;
-  if (startSnapshot.running) { if (CK.proc) ckStop('paused'); else CK.state = 'paused'; return; }
+  if (startSnapshot.running) {
+    if (!CK.proc) { CK.state = 'paused'; return; }
+    if (CK.state !== 'ready' || ckBuildTight() || process.env.XP_CHECK_DURING_BUILD === '0') { ckStop('paused'); return; }
+    CK.duringBuild = true;
+  }
   const latest = readLatest(dataDir);
   if (!latest || !latest.rsig || !latest.tip || !state.ready || state.lag >= 2) return;
   /* after a failure or a crash, wait 10 minutes (and after 3 crashes in a row, an hour) before trying again */
@@ -257,19 +282,25 @@ function ckTick(state, dataDir, codeDir) {
   /* the checker's own memory, read again once a minute (its load and advance answers were the only reading, so health could show an
    * hour-old number) */
   if (CK.state === 'ready' && Date.now() - (CK.memAt || 0) > 60000) { CK.memAt = Date.now(); try { CK.proc.send({ cmd: 'mem' }); } catch (e) { } }
+  /* a new world was published with the same rules while this world kept up block by block (same burns and block hashes under its tip):
+   * it is the same world (advance = full replay, tools/server-check-test.js), so it is taken over without loading it from disk. A full
+   * load still happens for new rules, a reorg or re-read under the tip, an advance that failed, and every XP_CHECK_RELOAD_H hours. */
+  if (CK.state === 'ready' && CK.manifest !== latest.manifest && CK.rsig && CK.rsig === latest.rsig && CK.tip >= latest.tip && CK.hashAt && ckFp(state, CK.tip) === CK.hashAt &&
+    !startSnapshot.running && Date.now() - (CK.loadedAt || 0) < ckReloadMs() && process.env.XP_CHECK_ADOPT !== '0') { CK.manifest = latest.manifest; CK.adopts = (CK.adopts || 0) + 1; }
   if (CK.manifest === latest.manifest && CK.tip === state.tip) return;
   const view = pageInputs(state);
   /* Nov 25 2026: same published world, chain moved on by a few blocks, and the block the checker's world ends on is still on the chain
    * (no reorg): apply only the new burns (about 1.5 s) instead of a full load (tens of seconds without answers). */
   const ADV_MAX = +(process.env.XP_CHECK_ADVANCE_MAX || 12);
-  if (CK.state === 'ready' && CK.manifest === latest.manifest && CK.tip && state.tip > CK.tip && state.tip - CK.tip <= ADV_MAX && CK.hashAt && ckFp(state, CK.tip) === CK.hashAt && process.env.XP_CHECK_ADVANCE !== '0') {
+  if (CK.state === 'ready' && (CK.manifest === latest.manifest || startSnapshot.running) && CK.tip && state.tip > CK.tip && state.tip - CK.tip <= ADV_MAX && CK.hashAt && ckFp(state, CK.tip) === CK.hashAt && process.env.XP_CHECK_ADVANCE !== '0') {
     CK.busy = true; CK.pendFp = ckFp(state, state.tip);
     try { CK.proc.send({ cmd: 'advance', rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex }); } catch (e) { CK.busy = false; ckStop('crashed'); }
     return;
   }
+  if (startSnapshot.running) return; /* never a full load while a build holds memory */
   CK.pendFp = ckFp(state, state.tip);
   const worldDir = path.join(dataDir, 'world', latest.rsig, String(latest.tip));
-  CK.busy = true; CK.manifest = latest.manifest; if (CK.state !== 'ready') CK.state = 'loading';
+  CK.busy = true; CK.manifest = latest.manifest; CK.pendRsig = latest.rsig; if (CK.state !== 'ready') CK.state = 'loading';
   try { CK.proc.send({ cmd: 'load', codeDir: codeDir || '', worldDir: worldDir, rsig: latest.rsig, rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex }); }
   catch (e) { CK.busy = false; ckStop('crashed'); }
 }
@@ -304,6 +335,24 @@ function ckCard(id) {
     try { CK.proc.send({ cmd: 'card', id: rid, pet: id }); } catch (e) { clearTimeout(t); CK.pend.delete(rid); res({ ok: false, error: 'not ready' }); }
   });
 }
+/* A wallet's pets changed after block `since` (GET /xp/v1/mine, checker.js mine), from the check service's world at the follower's tip.
+ * Answers are kept per wallet, block and world (a page asks once per block; HatchBot-sized bursts get the same bytes). */
+const MINE = new Map(); MINE.stat = { asked: 0, hits: 0, ok: 0 };
+function ckMine(state, me, since) {
+  return new Promise(res => {
+    MINE.stat.asked++;
+    if (CK.state !== 'ready' || !CK.proc || CK.busy || CK.tip < (state.tip || 0)) { res({ ok: false, error: 'not ready', state: CK.state }); return; }
+    const key = me + '|' + since + '|' + CK.tip + '|' + CK.loads + '|' + CK.advances, hit = MINE.get(key);
+    if (hit) { MINE.stat.hits++; res(hit); return; }
+    const id = ++CK.seq, t = setTimeout(() => { CK.pend.delete(id); res({ ok: false, error: 'slow' }); }, 5000);
+    CK.pend.set(id, m => { clearTimeout(t); const out = Object.assign({}, m); delete out.cmd; delete out.id;
+      /* kept: small answers only (64 of up to 500 pets, a few MB at most) */
+      if (out.ok) { MINE.stat.ok++; if ((out.pets || []).length <= 500) { MINE.set(key, out); while (MINE.size > 64) MINE.delete(MINE.keys().next().value); } } res(out); });
+    try { CK.proc.send({ cmd: 'mine', id: id, me: me, since: since }); } catch (e) { clearTimeout(t); CK.pend.delete(id); res({ ok: false, error: 'not ready' }); }
+  });
+}
+/* what open pages are told when a block lands (GET /xp/v1/live, server.js): the newest block, and the block the check service's world is at */
+function liveInfo(state) { return { tip: state.tip || 0, ck: CK.state === 'ready' ? CK.tip : 0, world: (state.world && state.world.tip) || 0, rsig: (state.world && state.world.rsig) || '' }; }
 /* Nov 24 2026 (never freeze): the follow loop's heartbeat. Nov 23 2026 the first follow step after a restart never finished (an
  * upstream answer that stalled mid-body), so the service kept answering health with the boot file's tip, built nothing and logged
  * nothing for hours. Now every step is timed: one that runs past XP_TICK_MAX_MIN writes stall.json and exits, and systemd starts the
@@ -392,7 +441,8 @@ function main() {
   { const l0 = readLatest(dataDir); if (l0 && l0.tip) state.world = { ready: true, rsig: l0.rsig, tip: l0.tip, manifest: l0.manifest }; }
   state.loop = loopInfo; state.check = ckInfo; state.mem = memInfo; state.snap = snapState;
   /* listen first: the published world on disk is served again within a second of a restart, before the rules (a few seconds) load */
-  const httpd = createServer({ getState: () => state, dataDir: dataDir, check: body => ckAsk(state, body), shop: () => ckShop(state), card: id => ckCard(id) });
+  const httpd = createServer({ getState: () => state, dataDir: dataDir, check: body => ckAsk(state, body), shop: () => ckShop(state), card: id => ckCard(id),
+    mine: (me, since) => ckMine(state, me, since), live: () => liveInfo(state) });
   const port = +(process.env.XP_PORT || 8787);
   httpd.server.listen(port, '127.0.0.1');
   const rules = follower(dataDir);
@@ -427,7 +477,7 @@ function main() {
     const cooled = !startSnapshot.failAt || Date.now() - startSnapshot.failAt > 10 * 60 * 1000;
     /* main's rules changed: build now with them instead of waiting for the next 6 blocks */
     const newRules = !!(rules.state.rsig && state.world && state.world.rsig && state.world.rsig !== rules.state.rsig && rules.dir());
-    if (process.env.XP_SNAPSHOT !== '0' && state.ready && state.lag < 2 && cooled && (!state.world || !state.world.tip || behindSnap >= every || newRules)) { ckStop('paused'); startSnapshot(state, dataDir, rules.dir()); }
+    if (process.env.XP_SNAPSHOT !== '0' && state.ready && state.lag < 2 && cooled && (!state.world || !state.world.tip || behindSnap >= every || newRules)) { if (!ckBuildRoom()) ckStop('paused'); startSnapshot(state, dataDir, rules.dir()); }
     ckTick(state, dataDir, rules.dir());
     rules.poll().then(adopt, () => {});
     if (ok || held) { LOOP.lastOkAt = Date.now(); LOOP.errorRun = 0; }
@@ -443,4 +493,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop };
+module.exports = { main, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
