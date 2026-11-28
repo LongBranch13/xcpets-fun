@@ -1,0 +1,110 @@
+# Site tour robot (Nov 28 2026, Jake: "check everything in the whole site, every page, move, popup, screen, pet, all of it", for
+# "new players and old, rich in xcpets and poor", small and very, very large wallets). After every site deploy that changed pages,
+# scripts or styles, every 6 hours, and by hand: opens EVERY page of the live site on a phone and a desktop screen as 7 kinds of
+# player (brand-new visitor, new holder, small, ~100 pets, keen, huge, biggest), presses every button and every button in the pop-ups
+# they open, opens a pet page for every kind of pet, checks every link. READ-ONLY: view-only wallets, signing refused, every request
+# that is not a plain read blocked, Sign & burn never pressed (see tools/sitetour/run.js). On problems it opens one GitHub issue labelled
+# site-alert (comments when they change) and tells the TELEGRAM_ALERT_CHAT_ID chat; an all clear closes it. Report + screenshots:
+# the run's artifacts. Known, accepted findings: tools/sitetour/allow.txt. A push to a branch that changes the robot runs a short tour
+# (keen player, no alerts) to test the robot itself.
+name: sitetour
+on:
+  workflow_run:
+    workflows: [pages]
+    types: [completed]
+  schedule:
+    - cron: '41 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      players:
+        description: 'Comma-separated kinds of player (empty = all: visitor,new,small,hundred,keen,huge,biggest)'
+        required: false
+        default: ''
+      pages:
+        description: 'Comma-separated pages (empty = every page)'
+        required: false
+        default: ''
+  push:
+    branches-ignore: [main]
+    paths: ['tools/sitetour/**', '.github/workflows/sitetour.yml']
+permissions: { contents: read, issues: write }
+# a newer deploy replaces a tour of the older one
+concurrency: { group: 'sitetour-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      go: ${{ steps.gate.outputs.go }}
+      players: ${{ steps.gate.outputs.players }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2, ref: "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Tour or not, and wait for the deploy
+        id: gate
+        env: { EV: '${{ github.event_name }}', OK: '${{ github.event.workflow_run.conclusion }}', PL: '${{ github.event.inputs.players }}' }
+        run: |
+          ALL='["visitor","new","small","hundred","keen","huge","biggest"]'
+          if [ "$EV" = "push" ]; then echo 'players=["keen"]' >> "$GITHUB_OUTPUT"; echo go=1 >> "$GITHUB_OUTPUT"; exit 0; fi
+          if [ -n "$PL" ]; then echo "players=$(node -e "console.log(JSON.stringify(process.argv[1].split(',').map(s=>s.trim()).filter(Boolean)))" "$PL")" >> "$GITHUB_OUTPUT"; else echo "players=$ALL" >> "$GITHUB_OUTPUT"; fi
+          if [ "$EV" = "workflow_run" ]; then
+            [ "$OK" = "success" ] || { echo "The deploy did not succeed: no tour."; exit 0; }
+            # feed commits (api/ only, every ~20 minutes) change no page: the 6-hourly tour covers them
+            CODE=$(git diff --name-only HEAD^1 HEAD | grep -vE '^(api/|previews/|tools/|hatchbot/|\.github/|cloud/)' | grep -E '\.(html|js|css|json|png|gif|webp|svg)$' | head -1 || true)
+            [ -n "$CODE" ] || { echo "Only the feed or tools changed: no tour."; exit 0; }
+            node tools/sitetour/wait-live.js --wait 15 || echo "::warning::the live site did not show this commit within 15 minutes; touring what is live"
+          fi
+          echo go=1 >> "$GITHUB_OUTPUT"
+  tour:
+    needs: gate
+    if: needs.gate.outputs.go == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        size: [phone, desktop]
+        player: ${{ fromJSON(needs.gate.outputs.players) }}
+    name: 'tour (${{ matrix.size }}, ${{ matrix.player }})'
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save --no-package-lock playwright-core@1
+      - name: Tour the live site
+        env: { PAGES: '${{ github.event.inputs.pages }}', EV: '${{ github.event_name }}' }
+        run: |
+          EXTRA=""
+          # every kind of pet and every link: once per screen size (the keen player); the robot's own test run: a few pages
+          [ "${{ matrix.player }}" = "keen" ] || EXTRA="--no-pets --no-links"
+          [ "${{ matrix.size }}" = "desktop" ] || EXTRA="$EXTRA --no-links"
+          [ "$EV" = "push" ] && PAGES="${PAGES:-index.html,play.html,live.html,cemetery.html,breed.html,fight.html,rare-room.html}"
+          set +e
+          CHROME=$(which google-chrome || which chromium) node tools/sitetour/run.js --sizes ${{ matrix.size }} --as ${{ matrix.player }} --out out $EXTRA ${PAGES:+--pages "$PAGES"}
+          code=$?; cat out/summary.md >> "$GITHUB_STEP_SUMMARY" || true; exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'sitetour-${{ matrix.size }}-${{ matrix.player }}', path: out, retention-days: 14, if-no-files-found: ignore }
+  alert:
+    needs: [gate, tour]
+    if: always() && needs.gate.outputs.go == '1' && github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'sitetour-*', path: reports }
+      - name: Alert or all clear
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/sitetour/alert.js reports
