@@ -36,7 +36,8 @@
   function breed(w, ME, b) { var el = mount('#motelScene', 'pbBreed'); if (!el) return;
     if (!ME) return paint(el, { what: 'Two adult pets check in, one egg checks out. <b>Connect a wallet</b> and Gooby finds your best pairs.', chips: [] });
     var st = window.V2Motel && V2Motel._state ? V2Motel._state() : {}, lounge = (st.lounge || []).length, r = window.V2Matchmaker ? V2Matchmaker.suggest(w, ME, b - 1) : { n: 0, picks: [] };
-    paint(el, { what: 'Two adult pets check in, one egg checks out. Tap the pool for Gooby’s best pairs.', chips: ['<b>' + fmt(r.n) + '</b> ready to breed', '<b>' + fmt(lounge) + '</b> on cooldown'],
+    var dipOk = lounge && window.V2Rules && V2Rules.dipOn && V2Rules.dipOn(b); /* POOL DIP (Nov 28 2026): the pool opens the dip sheet while pets rest */
+    paint(el, { what: 'Two adult pets check in, one egg checks out. ' + (dipOk ? 'Tap the pool to give a resting pet a 🛁 dip (half the cooldown left).' : 'Tap the pool for Gooby’s best pairs.'), chips: ['<b>' + fmt(r.n) + '</b> ready to breed', '<b>' + fmt(lounge) + '</b> on cooldown'],
       btn: r.picks.length ? 'MATCHMAKER' : null, on: function () { if (window.V2Matchmaker) V2Matchmaker.open(w); } }); }
   function raid(w, ME, b) { var V = window.V2Rules, el = mount('#raidScene', 'pbRaid'); if (!el || !V.raidInfo) return; var I = V.raidInfo(w, b), R = I.raid;
     var what = 'Everyone hits the same boss. If it falls in time, every attacker gets loot.';
