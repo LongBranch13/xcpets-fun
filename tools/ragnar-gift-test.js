@@ -32,6 +32,10 @@ ok(w.log.length === logN, 'adds no log entries');
 if (mined) {
   const live = S.replayWorld(S.workerFns(), boot.rows, H, boot.tip, boot.dex || null), LR = live.byId[73324], LN = live.byId[205411];
   ok(live.ragnarGift === G0, 'boot tip ' + boot.tip + ' is past the gate: the live replay fired the gift');
-  ok(LR && (LR.carried || []).some(c => c.stat === 'vigor' && c.value === 33 && c.gift) && LN && LN.stats.vigor - ((LN.shards && LN.shards.vigor) || 0) === 33, 'live world: Ragnar carries Vigor 33 and Naking has Vigor 33 before later play (now ' + (LN && LN.stats.vigor) + ', quest shards +' + ((LN && LN.shards && LN.shards.vigor) || 0) + ')'); /* Nov 28 2026: Naking earned +1 Vigor from a Cold Storage quest shard at 977,920, which is normal play, not the gift */
+  /* Only what the gift itself writes is checked on the live world. Naking's own stats keep moving with normal play after the gate (a Cold Storage
+   * quest shard gave +1 Vigor at 977,920; quest boosts, power grants or a zombie turn can follow), so an exact live Vigor goes red as the chain
+   * moves. The gift's exact effect (Vigor 25 -> 33, nothing else) is checked above on the world at the gate. */
+  if (!LR) console.log('     Ragnar #73324 is no longer in the live world (retired dead pet): carry check skipped');
+  else ok((LR.carried || []).some(c => c.stat === 'vigor' && c.value === 33 && c.from === 93702 && c.gift), 'live world: Ragnar carries the gifted Vigor 33 (Naking now Vigor ' + (LN && LN.stats.vigor) + ', after later play)');
 } else console.log('     boot tip ' + boot.tip + ' is before the gate: live check skipped');
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
