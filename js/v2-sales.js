@@ -164,9 +164,15 @@
     var nodes = readBases(); nodes = nodes.filter(function (u) { return !netDead(u); }).concat(nodes.filter(function (u) { return netDead(u); }));
     function on(i) { if (i >= nodes.length) { var OG = V.oneTieGate ? V.oneTieGate() : null; if (OG != null && G < OG && !window.XCPETS_MINT_SCAN) return Promise.resolve(MINT_WINDOW.slice()); return Promise.reject(new Error('new pet tokens could not be read (every Counterparty node failed)')); }
       var base = nodes[i], out = {}, k = 0, seen = {}; if (DEAD[base]) return on(i + 1);
-      function go(cur) { return getJ(base + '/issuances?verbose=true&limit=' + MINT_PAGE + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('bad issuances reply');
+      /* Nov 29 2026 (outage at 978,106): someone issued tokens with ~380 KB descriptions; one 100-row page became 38 MB, the game's
+       * node cache answered 502 and the public nodes dropped the socket, so the follower stopped and no burn could be checked. A page
+       * that fails is asked again for the same cursor at a tenth of the size (100, 10, 1 rows). Same rows in the same order, so the
+       * token list is the same; the depth cap counts rows (k in units of MINT_PAGE rows). */
+      var lim = MINT_PAGE, small = 0; /* after a shrink, 20 more pages at the small size, then full pages again */
+      function go(cur) { var L = lim; return getJ(base + '/issuances?verbose=true&limit=' + L + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('bad issuances reply');
         var lo = Infinity; j.result.forEach(function (x) { var b = Number(x.block_index); lo = Math.min(lo, b); if (b >= G && V.deedOk(x.asset) && V.mintId(x.description) != null) out[x.asset] = 1; });
-        if (!j.result.length || lo < G || !j.next_cursor) return Object.keys(out); return go(nextCur(j, seen, ++k, MINT_PAGES, 'issuances to scan')); }); }
+        k += L / MINT_PAGE; if (L < MINT_PAGE && --small <= 0) lim = MINT_PAGE;
+        if (!j.result.length || lo < G || !j.next_cursor) return Object.keys(out); return go(nextCur(j, seen, k, MINT_PAGES, 'issuances to scan')); }, function (e) { if (L > 1 && !(e && e.status === 404)) { lim = Math.max(1, Math.floor(L / 10)); small = 20; return go(cur); } throw e; }); }
       return go(null).catch(function (e) { noteNet(base, e); noteDead(base, e); return on(i + 1); }); }
     return on(0); }
   /* sale-cache: a verified BASE copy of the sale data (CI's api/boot.json, or this browser's last verified read) is stamped {tip, hash, assets}.
@@ -188,8 +194,10 @@
   blockEvents.src = {};
   function blockEvents0(n) { var nodes = readBases();
     function on(i) { if (i >= nodes.length) return Promise.reject(new Error('no node gave block ' + n + ' events')); var base = nodes[i], out = [], k = 0, seen = {};
-      function go(cur) { return getJ0(base + '/blocks/' + n + '/events?limit=1000' + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('bad events');
-        out = out.concat(j.result); var nc = j.result.length ? nextCur(j, seen, ++k, 50, 'block ' + n + ' events') : null; if (nc) return go(nc); return out; }); }
+      /* Nov 29 2026: a block full of huge token descriptions made the 1,000-row page too big to read; a failed page is asked again
+       * for the same cursor at a tenth of the size (1,000, 100, 10, 1). The cap counts rows (k in units of 1,000 rows). */
+      function go(cur, lim) { lim = lim || 1000; return getJ0(base + '/blocks/' + n + '/events?limit=' + lim + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('bad events');
+        out = out.concat(j.result); k += lim / 1000; var nc = j.result.length ? nextCur(j, seen, k, 50, 'block ' + n + ' events') : null; if (nc) return go(nc, lim); return out; }, function (e) { if (lim > 1 && !(e && e.status === 404)) return go(cur, Math.max(1, Math.floor(lim / 10))); throw e; }); }
       if (DEAD[base]) return on(i + 1); return go(null).catch(function (e) { if (e && e.status != null && !softFail(e) && !cacheHost(base)) DEAD[base] = 1; /* a 429 is backed off, and the read cache is not written into xcpets-dead-nodes */ return on(i + 1); }); }
     return on(0); }
   function touched(base, tip, as, hs) { var need = {}, n = [], b; for (b = base.tip + 1; b <= tip; b++) n.push(b); if (n.length > (window.XCPETS_TOUCH_MAX || 60)) return Promise.reject(new Error('base too old'));
@@ -320,7 +328,7 @@
     if (PREVIEW) return Promise.resolve(plan);
     return fetch('api/token-meta-state.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
       .then(function (st) { var w = TP.serviceWhy(st, tip); if (w) throw new Error(w); return plan; }); }
-  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
+  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _mintScan: nodeMintAssets, _blockEvents0: blockEvents0, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
   if (!$('shop')) return;
   /* Spam City is one package: Buy / Sell (pet tokens) / Trade (swaps) / Gift (one or many), one launch gate (V.spamCityGate).
    * Trade + Gift reuse js/v2-gift.js flows; they confirm on play.html exactly like the pet.html / play.html entry points. */
