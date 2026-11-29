@@ -26,7 +26,9 @@ ok(L.length === 1 && /phone \+ desktop; keen, huge player/.test(L[0]), 'one line
 (async () => {
   let chromium; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require('playwright-core').chromium; } catch (e2) {} }
   if (!chromium) { console.log('sitetour: playwright not installed, browser checks skipped'); return; }
-  const b = await chromium.launch(Object.assign({ args: ['--no-sandbox'] }, process.env.CHROME ? { executablePath: process.env.CHROME } : {}));
+  /* CI has playwright-core and the runner's Google Chrome, not Playwright's own browser download: use a Chrome that is really there */
+  const fs = require('fs'), exe = [process.env.CHROME, '/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
+  const b = await chromium.launch(Object.assign({ args: ['--no-sandbox'] }, exe ? { executablePath: exe } : {}));
   const pg = await b.newPage();
   await pg.addInitScript(() => { window.__pt = { burns: [] }; });
   await pg.addInitScript(T.NOSIGN);
