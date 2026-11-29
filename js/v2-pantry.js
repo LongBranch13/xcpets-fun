@@ -27,7 +27,7 @@
   function ctx() { var u = U(), v = V(); if (!u || !v || !v.pantryGate || !u.world) return null; var w = u.world(); if (!w || !u.ME) return null;
     var tip = (u.S && u.S().tip) || w.tip || 0, nb = tip + 1, gate = v.pantryGate(); return { u: u, v: v, w: w, me: u.ME, nb: nb, gate: gate, live: gate != null && nb >= gate }; }
   function blocksTo(b, nb) { var n = Math.max(0, b - nb + 1), h = Math.round(n * 10 / 60); return n + ' block' + (n === 1 ? '' : 's') + (h >= 1 ? ' (~' + h + 'h)' : ''); }
-  function info(c) { var I = c.v.pantryInfo(c.w, c.me, c.nb); return I || { on: false, bal: 0, ids: [], eat: [], daily: 0, days: null, nextFeed: c.v.dayStart ? c.v.dayStart(Math.floor(c.nb / 144) + 1) : null, meals: 0, spent: 0, last: null }; }
+  function info(c) { var I = c.v.pantryInfo(c.w, c.me, c.nb); return I || { on: false, bal: 0, ids: [], eat: [], daily: 0, days: null, nextFeed: c.v.dayStart ? c.v.dayStart((c.v.day ? c.v.day(c.nb) : Math.floor(c.nb / 144)) + 1) : null, meals: 0, spent: 0, last: null }; }
   function line(c, I) { var n = I.ids.length;
     if (!c.live) return c.gate == null ? 'Preview: the Pantry opens when the rule goes live.' : 'The Pantry opens at block ' + fmt(c.gate) + ' (' + blocksTo(c.gate, c.nb) + ').';
     if (!n && !(I.bal > 0)) return 'Prepay meals and the pantry feeds the pets you pick at the start of every game day. No more daily feeding burns.';

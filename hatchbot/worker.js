@@ -8,6 +8,7 @@ import MEMES from './memes.json';
 import TOKENS from './tokens.json';
 import AUTO from './auto-config.json'; /* automatic posts: every switch defaults to off */
 import { autoTick, preview as autoPreview } from './auto.js';
+import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
 import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
@@ -460,7 +461,8 @@ async function cmdBattle(env, S, W, args) {
 // /burns: plain burn totals only (Jake, Nov 24 2026: no community pet info here, and say "burners", not "wallets").
 // A burner = one address that ever destroyed XCPETS (every game action is a burn, so this is every address that ever played).
 // Source: the public burn feed api/boot.json (every valid XCPETS burn, ~20-25 min fresh).
-// "Today" = the current chain day (144-block day, the same day /chainday shows).
+// "Today" = the current game day, as the rules count it (hatchbot/game-day.js: 144 clock blocks, the Nov 14-19 pause skipped),
+// the same day WAGMI, meals, Daily Loot and /chainday use.
 async function cmdBurns(env) {
   let boot = null;
   try { const r = await fetch(SITE + "/api/boot.json", { cf: { cacheTtl: 120 } }); if (r.ok) boot = await r.json(); } catch (e) { console.log("boot load failed", e && e.message); }
@@ -483,7 +485,7 @@ async function cmdBurns(env) {
   return { text: L.join("\n") };
 }
 function burnStats(rows, tip) {
-  const day = Math.floor(tip / 144), dayStart = day * 144;
+  const day = GameDay.day(tip), dayStart = GameDay.dayStart(day);
   let allSats = 0n, daySats = 0n; const all = new Set(), today = new Set();
   for (const r of rows) {
     if (!r || r.status !== "valid" || (r.asset && r.asset !== "XCPETS")) continue;
@@ -587,7 +589,7 @@ async function command(env, msg) {
     const b = await tipNow();
     if (!b)
       return reply("The chain is not answering right now. Try again in a minute.");
-    const day = Math.floor(b / 144), left = 144 - b % 144;
+    const day = GameDay.day(b), left = GameDay.dayStart(day + 1) - b;
     return reply("\u{1F4C5} Chain day " + fmt(day) + " \xB7 block " + fmt(b) + "\n" + left + " block" + (left === 1 ? "" : "s") + " left today (about " + (left * 10 >= 90 ? Math.round(left * 10 / 60) + " h" : left * 10 + " min") + ")");
   }
   if (cmd === "/season") return reply(await cmdSeason());
