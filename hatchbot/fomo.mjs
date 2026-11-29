@@ -34,7 +34,9 @@ export function lines(s) {
     if (pct >= 80) out.push("\u{1F6A8} " + C.name + " is " + pct + "% to Mythic. Last chance to get on the raiser list!");
   }
   if (tip) for (const g of SOON) { const n = g.block - tip; if (n > 0 && n <= g.within) out.push(g.text.replace("{n}", fmt(n)).replace("{t}", eta(n))); }
-  if (s.hatched > 0) out.push("\u{1F95A} " + fmt(s.hatched) + " pets hatched so far. Every block, someone else cracks an egg. The next Legendary could be yours.");
+  /* hatched = the newest pet number = every pet ever born (bought, bred, gifted; eggs not fed yet too), so "born", not "hatched".
+     No "every block someone cracks an egg": on Nov 29 2026 only 85 of the last 1,008 blocks had a new pet. */
+  if (s.hatched > 0) out.push("\u{1F95A} " + fmt(s.hatched) + " pets born so far. The next Legendary could be yours.");
   return out;
 }
 /** line(s, seed): one line, picked by the post's key so lines rotate between posts (and a post always gets the same line). */
