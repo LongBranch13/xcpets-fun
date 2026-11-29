@@ -23,9 +23,10 @@ const gate0 = V.dropsGate();
 V._setGearDrops(null);
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 /* the wallet with the most living pets */
-const cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
+/* counted on pets it can really feed (not discarded on chain, not full grown): fixtures age, and the biggest wallet may have discarded most of its pets */
+const dNb = V.day(nb), cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community && !p.hd && p.stage < 5 && !p.feedDays[dNb]) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb), dust0 = (w0.dust && w0.dust[me]) || 0;
-const spins0 = V.spinsLeft(w0, me, nb), pet0 = w0.pets.find(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5);
+const spins0 = V.spinsLeft(w0, me, nb), pet0 = w0.pets.find(p => p.owner === me && !p.dead && !p.released && !p.community && !p.hd && p.stage < 5);
 ok(!!me && cnt[me] > 50 && !!pet0, 'test wallet ' + me.slice(0, 10) + '… has ' + cnt[me] + ' living pets');
 
 /* 1 + 2: parse and the gate */
@@ -37,7 +38,7 @@ ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:spin:RIDE', amount: rollAmt },
 ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:dustroll:' + pet0.id + ':GRIP', amount: 0.00000001 }, tip, { me: me }) || ''), 'gate off: the page refuses to sign pet:dustroll:ID:SLOT');
 
 /* gate off: a lucky drop still gives a saved spin (replay SAME); gate on: Dust instead */
-const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5 && !p.feedDays[dayNb] && !V.isZombie?.(p)).slice(0, 400).map(p => p.id);
+const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5 && !p.feedDays[dayNb] && !V.isZombie?.(p) && !p.hd) /* not discarded on chain: a discarded pet's feed is refused (the wallet with the most pets discarded 399 of the first 400) */.slice(0, 400).map(p => p.id);
 const FEEDS = hungry.map(id => row(me, 'pet:feed:' + id, nb, 100000)), feedRows = () => FEEDS; /* same rows (same tx hashes = same drops) either side of the gate */
 ok(hungry.length >= 100, hungry.length + ' hungry pets to feed one by one');
 let wf0 = run(feedRows(nb), nb);
