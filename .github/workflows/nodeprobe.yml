@@ -22,6 +22,8 @@ jobs:
               }).catch(e => console.log('probe failed:', e.message));"
             sleep 20
           done
+      - name: Full health answer
+        run: node -e "fetch('https://node.xcpets.fun/xp/v1/health?cb=' + Date.now()).then(r => r.text()).then(t => console.log(t.slice(0, 6000)))"
       - name: Burn check and Spam City answers
         run: |
           node -e "
