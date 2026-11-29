@@ -18,7 +18,7 @@ jobs:
               const get = u => fetch(u + '?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
               Promise.all([get('https://node.xcpets.fun/xp/v1/health'), get('https://node.xcpets.fun/xp/v1/world/latest.json'), get('https://xcpets.fun/api/meta.json').catch(() => ({}))]).then(([h, l, m]) => {
                 const pick = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof v === 'number' || typeof v === 'boolean' || v === null || /At$|^rsig$|^v$/.test(k)));
-                console.log(new Date().toISOString(), JSON.stringify({ health: pick(h), check: h.check || null, mem: h.mem || null, latest: pick(l), feedTip: m.blockHeight || m.tip || null }));
+                console.log(new Date().toISOString(), JSON.stringify({ health: pick(h), check: h.check || null, mem: h.mem || null, builder: h.builder || null, latest: pick(l), feedTip: m.blockHeight || m.tip || null }));
               }).catch(e => console.log('probe failed:', e.message));"
             sleep 20
           done
