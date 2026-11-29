@@ -2191,6 +2191,7 @@
     var TN = ['Common', 'Uncommon', 'Rare', 'Legendary'], ch = [];
     [p.wizTier, p.wizTier2].forEach(function (t) { if (t) ch.push('Bitcoin Wizard tier rule at block ' + nfmt(t.block) + ': ' + (TN[t.from] || t.from) + ' to ' + (TN[t.to] || t.to) + ' (each stat ' + (t.bonus >= 0 ? '+' : '') + t.bonus + ', looks kept)'); });
     if (p.grantPower) ch.push('grant power boost at block ' + nfmt(p.grantPower.block) + ': total power ' + p.grantPower.from + ' to ' + p.grantPower.to + ' (rule for 1 of 1 and Burn Lord eggs)');
+    if (p.findPower) ch.push('rare find power at block ' + nfmt(p.findPower.block) + ': total power ' + p.findPower.from + ' to ' + p.findPower.to + ' (' + ({ star: 'Star-Lord Kek, about 1 in 78,000 eggs', top: 'Wizard, Lord Kek or DJ Pepe egg', slot: '1 in 777 slot pet or weird hatch' }[p.findPower.band] || 'rare find') + ')');
     var shN = p.shards ? Object.keys(p.shards).reduce(function (a, k) { return a + (p.shards[k] || 0); }, 0) : 0; /* POWER SHARDS (quest-shards-1103), display only */
     if (shN) ch.push('+' + shN + ' shard point' + (shN === 1 ? '' : 's') + ' (' + Object.keys(p.shards).filter(function (k) { return p.shards[k]; }).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1) + ' +' + p.shards[k]; }).join(', ') + ')' + (p.shardsIn ? ', ' + p.shardsIn + ' passed down from its parents at half strength' : '') + ' (15 at most, 8 in one stat)');
     if (p.questBoost) ch.push('+' + p.questBoost + ' stat point' + (p.questBoost === 1 ? '' : 's') + ' from Legendary Haul quests (3 at most)');
