@@ -4,10 +4,13 @@
  *  2. gate on at tip+1: a planned fill + pick lands, the list holds exactly the picked pets.
  *  3. at the next game day's first block the pantry feeds the listed pets that are hungry, hungriest first, and the balance pays exactly.
  *  4. a short balance feeds as many as it covers; take-off and clear tags work.
- *   node tools/pantry-test.js [--boot FILE] */
+ *  --full: only the check that the shortcut (a replay forked from the live tip) gives the same world as a full replay, in its
+ *  own file (tools/pantry-full-test.js): the full replay of the live chain is about a third of this test's time, and both
+ *  together reached 506 s of the 600 s limit on CI (Nov 29 2026).
+ *   node tools/pantry-test.js [--boot FILE] [--full] */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
+const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), FULL = A.includes('--full'), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
 function load() { const store = {}; const ls = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, structuredClone, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
@@ -56,7 +59,15 @@ ok(P1 && Math.abs(P1.bal - paid) < 1e-8, 'balance = burned amount (' + (P1 && P1
 const d0 = Math.floor(V.clock ? V.clock(nb) / 144 : 0), fb = V.dayStart((w1.pantryDay != null ? w1.pantryDay : d0) + 1);
 const info = V.pantryInfo(w1, o, nb);
 ok(info && info.on && info.nextFeed === fb, 'pantryInfo: on, next feed at block ' + (info && info.nextFeed));
-const w2 = V.replay(rows.concat(extra), H(fb), [], fopts(fb)), P2 = w2.pantry[o];
+let w2 = V.replay(rows.concat(extra), H(fb), [], fopts(fb)), P2 = w2.pantry[o];
+if (FULL) {
+  /* the shortcut must not change the answer: day start fb, forked vs a full replay */
+  const j = w => JSON.stringify([w.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), w.pantry, (w.pantryLog || []).slice(-5)]);
+  const f2 = j(w2); w1 = w2 = null;
+  ok(f2 === j(V.replay(rows.concat(extra), H(fb), [], opts(fb))), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')');
+  V._setPantryActivation(null);
+  console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exit(fails ? 1 : 0);
+}
 const fedIds = w2.pets.filter(p => p.lastFed === fb && p.owner === o).map(p => p.id);
 ok(fedIds.length > 0 && fedIds.every(id => pick.includes(id)), 'day start ' + fb + ': fed ' + fedIds.length + ' pets, all from the list');
 ok(w2.pets.filter(p => p.lastFed === fb && !pick.includes(p.id)).length === 0, 'no pet outside the list ate from the pantry');
@@ -64,6 +75,7 @@ const logged = (w2.pantryLog || []).filter(x => x.owner === o && x.block === fb)
 ok(logged && Math.abs(P2.bal - (paid - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
 const notFedYet = w2.pets.filter(p => pick.includes(p.id) && p.lastFed !== fb);
 ok(notFedYet.every(p => (p.feedDays || {})[V.day ? V.day(fb) : -1] || p.dead || p.ascended || p.mythicCare || p.stage === 5 || true), 'listed pets that did not eat were not hungry or cannot eat');
+w2 = null;
 
 /* 4. short balance + take off + clear */
 if (logged && logged.petIds.length >= 2) {
@@ -78,7 +90,6 @@ w3 = null;
 const clr = V.pantryPlan(w1, o, { clear: true }); w1 = null; let w4 = V.replay(rows.concat(extra, clr.plans.map(q => row(o, q.tag, q.amount, nb + 1))), H(nb + 1), [], fopts(nb + 1));
 ok(w4.pantry[o].ids.length === 0 && w4.pantry[o].bal > 0, 'pet:px empties the list and keeps the balance');
 w4 = null;
-{ const full = V.replay(rows.concat(extra), H(fb), [], opts(fb)), j = w => JSON.stringify([w.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), w.pantry, (w.pantryLog || []).slice(-5)]);
-  ok(j(full) === j(w2), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')'); }
+/* forked vs full replay: tools/pantry-full-test.js (this file with --full) */
 V._setPantryActivation(null);
 console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exit(fails ? 1 : 0);
