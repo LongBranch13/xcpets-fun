@@ -362,7 +362,7 @@
   function gbMarkSeen(top) { if (!top) return; try { if ((+localStorage.getItem('xcpets-gb-seen') || 0) < top) localStorage.setItem('xcpets-gb-seen', String(top)); } catch (e) { } }
   function gbDoodle(cv, t) { try { var x = cv.getContext('2d'); x.clearRect(0, 0, cv.width, cv.height); dog(x, 2, 1, t || 0, { talk: false }); } catch (e) { } }
   function regulars(w, all, ME) { var byPet = {}, byOwn = {}, byDay = {};
-    all.forEach(function (c) { c.parents.forEach(function (id) { byPet[id] = (byPet[id] || 0) + 1; }); if (c.owner) byOwn[c.owner] = (byOwn[c.owner] || 0) + 1; var d = Math.floor((c.hatchBlock || 0) / 144); byDay[d] = (byDay[d] || 0) + 1; });
+    all.forEach(function (c) { c.parents.forEach(function (id) { byPet[id] = (byPet[id] || 0) + 1; }); if (c.owner) byOwn[c.owner] = (byOwn[c.owner] || 0) + 1; var d = window.V2Rules && V2Rules.day ? V2Rules.day(c.hatchBlock || 0) : Math.floor((c.hatchBlock || 0) / 144); byDay[d] = (byDay[d] || 0) + 1; });
     var top = function (o, n) { return Object.keys(o).map(function (k) { return [k, o[k]]; }).sort(function (a, b) { return b[1] - a[1] || (a[0] < b[0] ? -1 : 1); }).slice(0, n); };
     var pets = top(byPet, 5), owns = top(byOwn, 5), day = top(byDay, 1)[0], medal = ['🥇', '🥈', '🥉', '4.', '5.'];
     var h = '<div class="gb-page"><div class="gb-sec">🏆 Gooby’s regulars <small>(most eggs as a parent)</small></div>' + (pets.length ? pets.map(function (r, i) { var p = w.byId[r[0]];

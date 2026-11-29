@@ -35,9 +35,10 @@
     if (urg.length) h += ' · <span class="warn">🪦 ' + fmt(urg.length) + ' neglected, first dies in ~' + left(Math.min.apply(null, urg.map(function (p) { return p.deathBlock - w.tip; }))) + '</span>';
     var nc = nextCycle(w.tip); if (nc) h += '<br><span class="mpt-next" title="Every pet can eat one meal per chain day (144 blocks). A new day starts at this block. About 10 minutes per block.">⏳ Next feed cycle: block <b>' + fmt(nc.block) + '</b> (about ' + nc.about + ')</span>';
     if (el.innerHTML !== h) el.innerHTML = h; }
-  /* feed-countdown-1103 (player ask, display only): the next chain day (floor(block/144), the same day V2Rules uses for one meal per pet) starts at
-   * the first block N > tip with N % 144 === 0; time is an estimate at about 10 minutes per block. */
-  function nextCycle(tip) { tip = +tip || 0; if (!tip) return null; var n = Math.ceil((tip + 1) / 144) * 144, hr = (n - tip) * 10 / 60, x = hr < 10 ? Math.round(hr * 10) / 10 : Math.round(hr);
+  /* feed-countdown-1103 (player ask, display only): the next game day (V2Rules.day / dayStart, the day the rules use for one meal per pet) starts at
+   * block N; time is an estimate at about 10 minutes per block. Nov 29 2026: this was ceil(block / 144) * 144, which ignores the Nov 14-19 pause
+   * the rules skip, so it named a block 19 blocks (~3 h) after the real new day. */
+  function nextCycle(tip) { tip = +tip || 0; if (!tip) return null; var V = window.V2Rules, n = V && V.day && V.dayStart ? V.dayStart(V.day(tip) + 1) : Math.ceil((tip + 1) / 144) * 144, hr = (n - tip) * 10 / 60, x = hr < 10 ? Math.round(hr * 10) / 10 : Math.round(hr);
     return { block: n, blocks: n - tip, about: x + (x === 1 ? ' hour' : ' hours') }; }
   function view() { var b = $('mptView'); if (!b) return; var one = d.body.classList.contains('mps-one'); b.textContent = one ? '▦ Grid' : '🃏 One at a time'; b.setAttribute('aria-pressed', String(one)); b.title = one ? 'Show all your pets as a grid' : 'Show one big pet at a time (swipe)'; }
   /* one time per page load: an older build's hidden filters become search words, then the hidden controls go back to "all" */

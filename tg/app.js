@@ -158,15 +158,18 @@
     if (v === 'breed' && a && b) return ['💞', 'sent ' + pid(a) + ' × ' + pid(b) + ' to the Motel'];
     if (v === 'accept') return ['💞', 'said yes to a breed'];
     if (v === 'ad') return ['💌', 'posted ' + pid(a) + ' for breeding'];
-    if (v === 'fight' && a && b) return ['⚔️', pid(a) + ' fought ' + pid(b)];
+    if (v === 'fight' && a && b) return ['⚔️', pid(a) + ' challenged ' + pid(b)]; /* a challenge, not a fight yet: the other side still has to accept */
     if (v === 'rumble') return ['🤼', pid(a) + ' jumped into a rumble'];
     if (v === 'raid') return ['🐉', pid(a) + ' hit the raid boss'];
     if (v === 'wagmi') return ['🫡', 'said <b>WAGMI</b>'];
     if (v === 'spin' || v === 'usespin') return ['🎰', 'spun the wheel'];
+    if (v === 'ut') return ['🎰', 'used saved spins']; /* one pet:ut burn can spend thousands of saved spins */
     if (v === 'roll' || v === 'froll' || v === 'oroll' || (v === 'c' && a === 'roll')) return ['🎲', 'rolled for gear' + (v === 'roll' && a ? ' on ' + pid(a) : '')];
     if (v === 'quest') return ['🗺️', 'sent ' + pid(a) + ' on a quest'];
     if (v === 'resurrect' || v === 'raise' || v === 'rpl' || v === 'rplg') return ['✨', 'brought ' + pid(a) + ' back from the grave'];
-    if (v === 'seance' || v === 'alt' || v === 'altg') return ['🕯️', 'held a seance'];
+    if (v === 'seance') return ['🕯️', 'held a seance'];
+    if (v === 'alt' || v === 'altg') return ['🕯️', 'laid offerings on an altar'];
+    if (v === 'grind') { var gn = /^\d+$/.test(a || '') ? +a : 0; return ['🥩', 'fed the <b>Meat Grinder</b>' + (gn > 1 ? ' (up to <b>' + fmt(gn) + ' pets</b>)' : '')]; } /* one burn grinds up to N discarded pets (Nov 29 2026: the daily recap called a 2,000-pet grind "1 pet") */
     if (v === 'unleash') return ['🧟', 'unleashed zombie ' + pid(a)];
     if (v === 'dip') return ['🏊', pid(a) + ' took a Pool Dip'];
     if (v === 'pantry') return ['🥫', 'stocked the Pantry'];
@@ -174,7 +177,7 @@
     if (v === 'hd') return ['👋', 'let some pets go'];
     if (v === 'give' || v === 'gives' || v === 'swap' || v === 'swapok') return ['🎁', 'gifted or swapped pets'];
     if (v === 'look' || v === 'aura') return ['💅', 'changed a look'];
-    if (v === 'deed' || v === 'sign' || v === 'ut' || v === 'sk' || v === 'su' || v === 'rw' || v === 'rel' || v === 'wsign') return null; /* bookkeeping */
+    if (v === 'deed' || v === 'sign' || v === 'sk' || v === 'su' || v === 'rw' || v === 'rel' || v === 'wsign') return null; /* bookkeeping */
     return q >= 1 ? ['✨', 'made a move'] : null;
   }
   /* One player doing the same kind of move many times (a 30-burn seance run) is one row with a count, at its newest spot. */
