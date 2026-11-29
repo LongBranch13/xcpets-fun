@@ -56,9 +56,10 @@ function plans(x) {
   return out; }
 const tag = p => V.parseTag(p.tag);
 const named = (p, x) => V.runTargets(x || w, me, tag(p), NB, []);
-/* the picked = named check's refusals: 'different pets' or, for a feed run whose shifted list only drops picked pets, the same check names them
- * ('this feed would waste XCPETS: #N not at its place', pickSendWhy since PR 350). Both stop the burn before signing. */
-const DIFF = /different pets|not at its place/;
+/* both refusals come from the same picked = named check (V2Rules pickSendWhy): 'different pets' when the burn would reach pets the page
+ * did not pick, 'would waste XCPETS ... not at its place' when it would reach only some of them (a feed run whose picked pets lost their
+ * places: block 977,994, the owner's wallet with #218599 missing, the run named the picked pets minus #220922 and #282730) */
+const DIFF = /different pets|would waste XCPETS: .*not at its place/;
 
 /* A. plans made on the full world: the rules read exactly the picked pets, and the check never cries wolf */
 const full = plans(w), kinds = Object.keys(full);

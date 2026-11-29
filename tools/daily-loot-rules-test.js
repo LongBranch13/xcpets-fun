@@ -25,9 +25,10 @@ ok(V.parseTag('pet:loot').action === 'loot' && V.parseTag('pet:loot:1').action !
 const gate0 = V.lootGate(); ok(gate0 === 977930, 'ACTIVATE_LOOT_BLOCK is 977930'); V._setLootActivation(null); /* gate-off checks run with the gate cleared (fixtures age past the real gate) */
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const me = Object.keys(w0.pets.reduce((m, p) => { if (!p.community && !p.dead && p.owner) m[p.owner] = 1; return m; }, {})).sort()[0];
-const wOff = run([row(me, 'pet:loot', nb)], nb);
+let wOff = run([row(me, 'pet:loot', nb)], nb);
 ok(!wOff.loot && logs(wOff, 1)[0].kind !== 'loot', 'gate off: pet:loot is an unknown tag (' + logs(wOff, 1)[0].kind + ')');
 ok(V.sendBlock(w0, V.lootPlan(), tip, { me }) !== null, 'gate off: the pre-sign check refuses a claim');
+wOff = null;
 
 /* 2. roll table */
 const cnt = {}; for (let i = 0; i < 100000; i++) { const k = V.lootRoll(crypto.createHash('sha256').update('t' + i).digest('hex'), 1); cnt[k] = (cnt[k] || 0) + 1; }
@@ -46,34 +47,44 @@ const D = V.lootInfo(w0, me, nb); ok(D.on && !D.claimed && D.next === 1 && D.str
 ok(V.sendBlock(w0, V.lootPlan(), tip, { me }) === null, 'pre-sign: the first claim of the day is allowed');
 ok(/already waiting/.test(V.sendBlock(w0, V.lootPlan(), tip, { me, pending: ['pet:loot'] }) || ''), 'pre-sign: a second claim while one is pending is refused');
 ok(/below/.test(V.sendBlock(w0, { tag: 'pet:loot', amount: 0 }, tip, { me }) || ''), 'pre-sign: an amount below 1 dander is refused');
-const bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0, n0 = w0.nextPet;
-const w1 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', nb)], nb), [l1, l2] = logs(w1, 2), R1 = w1.loot[me];
+/* count loot pets, never the next pet id: sweeps at the block can make other pets too (a quest's Jackpot Egg took the next id at 977,992) */
+const lootPets = w => w.pets.filter(p => p.owner === me && p.loot).length;
+const bal0 = (w0.pantry && w0.pantry[me] && w0.pantry[me].bal) || 0, n0 = lootPets(w0);
+let w1 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', nb)], nb), [l1, l2] = logs(w1, 2), R1 = w1.loot[me];
 ok(l1.kind === 'loot' && R1.n === 1 && R1.streak === 1 && R1.day === V.lootInfo(w1, me, nb).day, 'claim lands: ' + l1.msg);
 ok(l2.kind === 'rejected' && /already open/.test(l2.msg), 'a second claim the same game day is rejected: ' + l2.msg);
 const P1 = (w1.pantry || {})[me], /* an egg prize makes no Pantry: the prize comes from the block hash, so it changes as the feed tip moves */  meal = V.lootInfo(w0, me, nb).meal;
-if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && w1.nextPet === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
-else ok(w1.nextPet === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
+if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && lootPets(w1) === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
+else ok(lootPets(w1) === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
 ok(!Object.keys(w1.items).some(k => w1.items[k].src === 'loot'), 'no gear is ever a prize');
 ok(/already opened/.test(V.sendBlock(w1, V.lootPlan(), nb, { me }) || ''), 'pre-sign: after a claim the same game day, a new claim is refused');
 const I1 = V.lootInfo(w1, me, nb + 1); ok(I1.claimed && I1.streak === 1, 'lootInfo after a claim: claimed today, streak 1');
+w1 = null; /* a world is ~570 MB at 215k pets: drop each one once its checks are done (worlds kept alive made every later replay slower) */
 
 /* 4. streak across days: claims on 3 game days in a row, then a gap */
 const dS = V.dayStart, d0 = V.lootInfo(w0, me, nb).day, b2 = dS(d0 + 1), b3 = dS(d0 + 2), b5 = dS(d0 + 4);
-const w2 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', b2), row(me, 'pet:loot', b3)], b3), R2 = w2.loot[me];
+let w2 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', b2), row(me, 'pet:loot', b3)], b3), R2 = w2.loot[me];
 ok(R2.streak === 3 && R2.best === 3 && R2.n === 3 && R2.last.prize !== 'meal1', 'three game days in a row: streak 3, day 3 prize is ' + R2.last.prize + ' (never just 1 meal)');
 ok(V.sendBlock(w2, V.lootPlan(), dS(d0 + 3) - 1, { me }) === null && V.lootInfo(w2, me, dS(d0 + 3)).next === 4, 'the next game day the chest is open again (claim would be day 4)');
-const w3 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', b2), row(me, 'pet:loot', b5)], b5), R3 = w3.loot[me];
+let w3 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', b2), row(me, 'pet:loot', b5)], b5), R3 = w3.loot[me];
 ok(R3.streak === 1 && R3.best === 2, 'a missed game day starts the streak again at 1 (best stays 2)');
+w2 = w3 = null;
 
 /* a 7-day run gives the Gold Chest (Golden Egg + 3 meals) */
 const seven = []; for (let i = 0; i < 7; i++) seven.push(row(me, 'pet:loot', i ? dS(d0 + i) : nb));
-const w7 = run(seven, dS(d0 + 6)), R7 = w7.loot[me], g7 = w7.byId[R7.last.petId];
+let w7 = run(seven, dS(d0 + 6)), R7 = w7.loot[me], g7 = w7.byId[R7.last.petId];
 ok(R7.streak === 7 && R7.gold === 1 && R7.last.chest === 'gold' && R7.last.prize === 'golden' && R7.last.meals === 3 && g7 && g7.loot === 'golden', 'day 7: Gold Chest = Golden Egg #' + (g7 && g7.id) + ' (' + (g7 && g7.tier) + ') + 3 meals');
+w7 = null;
 
 /* with EGG HATCH on, a loot egg is born an Egg (care 0) like a bought one; find a claim seed that rolls an egg */
 const eg0 = V.eggHatchGate(); V._setEggHatch(nb);
-let eggRow = null, wE = null; for (let k = 0; k < 40 && !eggRow; k++) { const rr = row(me, 'pet:loot', nb); const we = run([rr], nb); const L = we.loot[me].last; if (L.petId) { eggRow = rr; wE = we; } }
+/* the prize is sha(block hash + tx hash + 'XCPETS:v2:loot'), so pick a tx hash whose roll is an egg before replaying: one replay instead of a
+ * replay per guess (that loop made up to 40 world replays and, with the rest, pushed this file past the 600 s limit on CI). */
+const lootH = (h, t) => crypto.createHash('sha256').update(h + t + 'XCPETS:v2:loot', 'utf8').digest('hex'), bhNb = H(nb)[nb];
+let eggRow = null, wE = null;
+for (let k = 0; k < 400 && !eggRow; k++) { const rr = row(me, 'pet:loot', nb); if (['egg', 'golden', 'lucky'].indexOf(V.lootRoll(lootH(bhNb, rr.tx_hash), 1)) < 0) continue;
+  const we = run([rr], nb); if (we.loot[me].last.petId) { eggRow = rr; wE = we; } else break; }
 ok(eggRow && wE.byId[wE.loot[me].last.petId].care === 0 && wE.byId[wE.loot[me].last.petId].stage === 0, 'EGG HATCH on: a loot egg is born an Egg (care 0), like a bought egg');
-V._setEggHatch(eg0);
+wE = null; V._setEggHatch(eg0);
 V._setLootActivation(gate0);
 console.log(fails ? fails + ' FAILED' : 'daily-loot-rules-test: all checks pass'); process.exit(fails ? 1 : 0);
