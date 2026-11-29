@@ -1384,7 +1384,7 @@
     return w;
   }
   function feedDays(tip, sk, td) {
-    var d = Math.floor((tip || 0) / 144), fd = {}, i;
+    var V = window.V2Rules, d = V && V.day ? V.day(tip || 0) : Math.floor((tip || 0) / 144), fd = {}, i; /* the rules' game day (feedDays keys), same as split.js streakAt */
     if (td) { fd[d] = 1; for (i = 1; i < sk; i++) fd[d - i] = 1; }
     else for (i = 1; i <= sk; i++) fd[d - i] = 1;
     return fd;

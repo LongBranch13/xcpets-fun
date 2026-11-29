@@ -333,8 +333,10 @@ function viewPet(p, worn, tables, opt) {
   rec.worn = (worn || []).map(g => Art.slimGear(g) || g);
   return rec;
 }
-function streakAt(p, tip) {
-  const fd = p.feedDays || {}, d0 = Math.floor((tip || 0) / 144);
+/* feedDays keys are the rules' game days (V2Rules.day: the Nov 14-19 pause skipped). Nov 29 2026: this read floor(tip / 144), five days
+ * ahead of every key, so every pet's feeding streak on the rank board was 0 and "fed today" was never set. */
+function streakAt(p, tip, dayOf) {
+  const fd = p.feedDays || {}, d0 = dayOf ? dayOf(tip || 0) : Math.floor((tip || 0) / 144);
   let d = fd[d0] ? d0 : d0 - 1, n = 0;
   while (fd[d]) { n++; d--; }
   return { sk: n, td: fd[d0] ? 1 : 0 };
@@ -410,8 +412,8 @@ function crossNamesOf(world, V) {
   (world.pets || []).forEach(p => { if (p && p.art && p.art.cross) { try { const l = V.petSpeciesLabel(p); if (l) out[p.id] = l; } catch (e) { /* label only */ } } });
   return out;
 }
-function rankPet(p, rec, tip, hof, bits) {
-  const s = p.stats || {}, st = streakAt(p, tip);
+function rankPet(p, rec, tip, hof, bits, dayOf) {
+  const s = p.stats || {}, st = streakAt(p, tip, dayOf);
   const row = {
     id: p.id | 0, o: rec.o, name: p.name || '', sp: p.species || '', ti: p.tier | 0, st: p.stage | 0,
     sn: p.stageName || '', care: p.care || 0, w: p.wins || 0, l: p.losses || 0, hb: p.hatchBlock == null ? null : p.hatchBlock,
@@ -537,7 +539,7 @@ function write(dir, world, meta) {
       let gn = 0, gt = 0;
       for (let gi = 0; gi < worn.length; gi++) { const g = worn[gi]; if (!g) continue; gn++; gt += g.legendary ? 3 : (g.tier | 0); }
       if ((p.id | 0) !== 1765) {
-        const w2 = writeLine(rankOut, JSON.stringify(rankPet(p, rec, tip, [gn, gt], bits)) + '\n');
+        const w2 = writeLine(rankOut, JSON.stringify(rankPet(p, rec, tip, [gn, gt], bits, scoreV && scoreV.day)) + '\n');
         if (w2) await w2;
       }
       const key = ownerKey(owner);

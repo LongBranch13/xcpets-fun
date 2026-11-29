@@ -7,7 +7,7 @@
   'use strict';
   var SPONSORS = ['XCP.fun', 'DigiRare.com', 'Dank Rares', 'Rare Pepe', 'Spells of Genesis', 'Bitcorn Crops', 'Bitcoin Stamps', 'SaruTobi'];
   /** sponsorAt(block) -> the fixed sponsor shown at that block (rotates every 144 blocks) */
-  function sponsorAt(b) { b = Math.max(0, Math.floor(Number(b) || 0)); return SPONSORS[Math.floor(b / 144) % SPONSORS.length]; }
+  function sponsorAt(b) { b = Math.max(0, Math.floor(Number(b) || 0)); return SPONSORS[Math.floor(b / 144) % SPONSORS.length]; } /* game-day-ok: a display rotation, not the game's day */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function tipOf(st) { return st && st.tip != null ? st.tip : 0; }
   /** line(st, block) -> 'Presented by NAME' for a fight at that block (or the current tip) */
