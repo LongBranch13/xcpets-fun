@@ -1,6 +1,6 @@
 {
-  "blockHeight": 978067,
-  "generatedAt": "2026-11-29T13:08:28Z",
+  "blockHeight": 978068,
+  "generatedAt": "2026-11-29T13:27:33Z",
   "asset": "XCPETS",
   "totalPets": 219124,
   "alive": 79278,
@@ -11,7 +11,7 @@
   "supplyXCPETS": 65868689.24713483,
   "owners": 27,
   "community": {
-    "tip": 978067,
+    "tip": 978068,
     "current": {
       "id": "rabbit",
       "no": 6,
