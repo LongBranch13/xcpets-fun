@@ -24,6 +24,12 @@ jobs:
           done
       - name: Full health answer
         run: node -e "fetch('https://node.xcpets.fun/xp/v1/health?cb=' + Date.now()).then(r => r.text()).then(t => console.log(t.slice(0, 6000)))"
+      - name: Counterparty nodes answering
+        run: |
+          node -e "
+            (async () => { for (const u of ['https://node.xcpets.fun/v2/', 'https://api.counterparty.io:4000/v2/', 'https://api.unspendablelabs.com:4000/v2/', 'https://api.counterparty.io:4000/v2/blocks?limit=1']) {
+              const t = Date.now(); try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); const x = await r.text(); console.log(u, r.status, (Date.now() - t) + ' ms', x.slice(0, 200).replace(/\\s+/g, ' ')); }
+              catch (e) { console.log(u, 'FAILED', (Date.now() - t) + ' ms', String(e.cause && e.cause.code || e.message)); } } })();"
       - name: Burn check and Spam City answers
         run: |
           node -e "
