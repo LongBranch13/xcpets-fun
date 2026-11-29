@@ -110,6 +110,7 @@
   UXB.afterHatch = function () { if (F.sort === 'num' && !F.flip) { F.sort = 'tier'; saveF(); try { bindControls(); U.render(); } catch (e) { } } };
   UXB.spsOn = function () { return F.sps.length > 0; }; UXB.spsKey = function () { return F.sps.slice().sort().join(','); }; UXB.shownSel = function (ids) { return spsShown(ids); }; /* mypets-species-filter */
   UXB.power = power; /* My Pets 'Power' sort: same measure as the ranking Power board and the fighter picker */
+  UXB.filterKey = function () { return JSON.stringify(F); }; /* everything UXB.filters() reads, for V2UI.petList's per-task memo */
   UXB.filters = function () { var q = String(F.q || '').trim().toLowerCase().replace(/^#/, ''), SM = window.V2PetSearch && String(F.q || '').trim() ? V2PetSearch.matcher(F.q, lastW || U.world()) : null; /* species-ranks-split: free-text AND search, or an exact id list (js/v2-pet-search.js) */
     return { flip: !!F.flip, spKey: function (p) { return isHyb(p) ? '~' + spL(p).toLowerCase() : spL(p).toLowerCase(); }, keep: function (p) { if (p.tier < (F.min || 0)) return false; if (F.origin !== 'all' && originOf(p) !== F.origin) return false; if (F.sp && F.sp !== 'all' && spOf(p) !== F.sp) return false; if (F.sps.length && F.sps.indexOf(spOf(p)) < 0) return false;
       if (SM) return SM(p);
@@ -154,8 +155,8 @@
 
   // ================================================================ D. selection: tri-state, tap/shift-range, sticky bar with costs
   var lastTap = null;
-  UXB.cardTap = function (id, e) { var S = U.S(), w = U.world(), list = U.petList(w).filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
-    if (e && e.shiftKey && lastTap != null && list.indexOf(lastTap) >= 0 && list.indexOf(id) >= 0) { var a = list.indexOf(lastTap), b = list.indexOf(id), lo = Math.min(a, b), hi = Math.max(a, b), on = S.sel.indexOf(lastTap) >= 0;
+  UXB.cardTap = function (id, e) { var S = U.S(), w = U.world(), shift = !!(e && e.shiftKey && lastTap != null), list = shift ? U.petList(w).filter(function (p) { return !p.dead; }).map(function (p) { return p.id; }) : []; /* wallet-ladder: the sorted list only for a shift range (it sorted all 40,000 pets on every tap) */
+    if (shift && list.indexOf(lastTap) >= 0 && list.indexOf(id) >= 0) { var a = list.indexOf(lastTap), b = list.indexOf(id), lo = Math.min(a, b), hi = Math.max(a, b), on = S.sel.indexOf(lastTap) >= 0;
       list.slice(lo, hi + 1).forEach(function (x) { var i = S.sel.indexOf(x); if (on && i < 0) S.sel.push(x); if (!on && i >= 0) S.sel.splice(i, 1); }); }
     else { var i = S.sel.indexOf(id); if (i >= 0) S.sel.splice(i, 1); else S.sel.push(id); }
     lastTap = id; U.save(); U.selUi(); };
@@ -172,12 +173,22 @@
     cb.checked = shown.length > 0 && onShown === shown.length; cb.indeterminate = onShown > 0 && onShown < shown.length;
     if (F.sps.length) { var hidN = n - onShown; n = onShown; $('selCount').textContent = fmt(onShown) + ' of ' + fmt(shown.length) + ' shown selected' + (hidN > 0 ? ' (+' + fmt(hidN) + ' not shown)' : ''); } else /* mypets-species-filter */
     $('selCount').textContent = fmt(n) + ' of ' + fmt(shown.length) + ' selected';
+    var bar = $('selBar'); bar.hidden = !n; document.body.classList.toggle('has-sel', !!n); if (n && $('bFeedSel')) $('bFeedSel').disabled = false;
+    /* wallet-ladder (Nov 28 2026): the count above follows each tap at once; the prices below (Feed all hungry, Roll gear, Auto-equip, Feed
+     * selected) are planned once the taps stop. Planning them on every tap cost ~200 ms a tap at phone speed on a 40,000-pet wallet. Labels
+     * only: every button plans fresh when pressed. */
+    clearTimeout(selPT); selPT = setTimeout(function () { selPT = 0; try { selPrice(); } catch (e) { } }, 250);
+  };
+  var selPT = 0;
+  UXB.selFlush = function () { if (selPT) { clearTimeout(selPT); selPT = 0; selPrice(); } };
+  function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), n = S.sel.length;
+    if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
     var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); })) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
     if (V.feedRunsOn && V.feedRunsOn(w.tip || 0)) hungry = hq.reduce(function (a, q) { return a.concat(q.petIds || (q.petId != null ? [q.petId] : [])); }, []); /* feed-all-one-burn: count only the pets the burn feeds (Mythics never eat) */
     if (!FAP) $('bFeedHungry').innerHTML = 'Feed all hungry <span class="cost">(' + fmt(hungry.length) + ' pet' + (hungry.length === 1 ? '' : 's') + ' · ' + fmt(sum(hq)) + ' XCPETS · ' + fmt(hq.length) + ' burn' + (hq.length === 1 ? '' : 's') + ')</span>'; if (!FAP) $('bFeedHungry').disabled = !hungry.length;
-    var bar = $('selBar'); bar.hidden = !n; document.body.classList.toggle('has-sel', !!n);
+
     if ($('bRelease')) $('bRelease').hidden = !!(window.V2Rules && V2Rules.retiredUI && window.V2UI && V2UI.world && V2Rules.retiredUI(V2UI.world())); if ($('bRelease')) $('bRelease').disabled = !n; if ($('bRelease')) $('bRelease').title = n ? 'Release ' + n + ' selected pet' + (n === 1 ? '' : 's') + ' (a burn, final)' : 'Select pets first';
     if (window.V2LairQoL && V2LairQoL.mount && document.getElementById('lairQol')) { try { V2LairQoL.mount(w); if (window.V2Shop && V2Shop.refreshRoll) V2Shop.refreshRoll(); } catch (e) { } }
     /* mypets-checkbox (owner Oct 28 2026): Roll gear / Auto-equip (Rare Room) act on the checked pets again (was starred pets) */
@@ -193,7 +204,7 @@
     $('selMeal').innerHTML = fq.length ? '🍖 <b>' + fmt(fedN) + '</b> hungry · meal <b>' + fmt(sum(fq)) + '</b> XCPETS' + (exact ? ' · <b>' + fmt(fq.length) + '</b> burn' + (fq.length === 1 ? '' : 's') : '') : '😋 all fed today';
     $('bFeedSel').innerHTML = 'Feed ' + (fq.length ? fmt(fedN) : '') + ' <span class="cost">' + (fq.length ? fmt(sum(fq)) + ' XCPETS' : 'nothing to feed') + '</span>'; $('bFeedSel').disabled = !fq.length;
     $('selWhy').textContent = '';
-  };
+  }
   function bindSel() {
     $('selAll').onchange = function () { var w = U.world(), S = U.S(), shown = U.petList(w).filter(function (p) { return !p.dead; }).map(function (p) { return p.id; });
       var selS = new Set(S.sel), shS = new Set(shown), all = shown.every(function (id) { return selS.has(id); });

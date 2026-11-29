@@ -12,7 +12,18 @@
   'use strict';
   function isZ(p) { return !!(p && p.zombie && !p.zombie.end); }
   function isLiving(p, me, o) { if (!p || !me || p.owner !== me || p.dead || p.released || p.community) return false; if (o && o.zombies === false && isZ(p)) return false; return true; }
-  function living(w, me, o) { if (!w || !me) return []; return (w.pets || []).filter(function (p) { return isLiving(p, me, o); }); }
+  /* ONE OWNER INDEX (Nov 28 2026, wallet-ladder, Jake: "it should work for small and very very large wallets"). Every "my pets" question
+   * scanned the whole world (216,000 pets) and most screens ask several times per tap: on Evan's 40,000-pet wallet one Select tick on My
+   * Pets cost ~1 s at phone speed, 60% of it re-finding the wallet's pets. Files grew their own memos (myLive, LQ...). ownerPets(w, me) is
+   * the one index: the world's pets owned by `me`, in world order. It is rebuilt when the world object, its pets array, its length or its tip
+   * changes (new pets, new block, a new page batch), and every read re-checks p.owner, so a pet given away in place drops out at once.
+   * A pet that becomes yours always comes with a new block or a new pet, so it rebuilds. Returns a fresh array (callers may sort it). */
+  var OWN = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function ownerPets(w, me) { var P = w && w.pets; if (!P || !me) return []; var c = OWN && OWN.get(w), i, o, out = [];
+    if (!c || c.P !== P || c.n !== P.length || c.tip !== w.tip || !c.by[me]) { if (!c || c.P !== P || c.n !== P.length || c.tip !== w.tip) { c = { P: P, n: P.length, tip: w.tip, by: {} }; if (OWN) OWN.set(w, c); }
+      o = []; for (i = 0; i < P.length; i++) if (P[i] && P[i].owner === me) o.push(P[i]); c.by[me] = o; }
+    o = c.by[me]; for (i = 0; i < o.length; i++) if (o[i].owner === me) out.push(o[i]); return out; }
+  function living(w, me, o) { if (!w || !me) return []; return ownerPets(w, me).filter(function (p) { return isLiving(p, me, o); }); }
   function canEat(p, me, pend) { return isLiving(p, me, { zombies: false }) && !!p.hungry && !discarded(p, me, { set: null, pend: pend || null }); }
   /* The Discard pile (Nov 25 2026, G Money: "I burned like 10 times to discard pets officially and it still won't let me feed them to zombies").
    * A wallet's Discard pile is BOTH lists: pets discarded ON CHAIN (pet:hd, p.hd === me, every device) and this browser's free Discard pile
@@ -36,7 +47,7 @@
   var poC = { k: null, s: null, out: [] };
   function pileOrder(me) { var out = [], seen = {}; if (!me) return out; try { var net = (root.LiveEngine && root.LiveEngine.CFG && root.LiveEngine.CFG.network) || 'mainnet', ls = root.localStorage;
       var k = 'xcpets-hidden-' + net + '-' + me, s = ls ? ls.getItem(k) || '[]' : '[]'; if (poC.k === k && poC.s === s) return poC.out.slice();
-      var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice() }; } catch (e) {}
+      var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice(), v: (poC.v || 0) + 1 }; } catch (e) {}
     return out; }
   function pileIds(me) { var h = {}; pileOrder(me).forEach(function (id) { h[id] = 1; }); return h; }
   function pendingHd() { try { var u = root.V2UI, o = u && u.pendingFeedIds && u.pendingFeedIds(); return (o && o.hd) || {}; } catch (e) { return {}; } }
@@ -45,13 +56,13 @@
     var st = o.set === undefined ? pileIds(me) : o.set; if (st && has(st, p.id)) return 'browser'; return null; }
   function onChain(p, me) { return discarded(p, me, { set: null, pend: null }) === 'chain'; }
   function inPile(p, me, set) { var d = p && me ? discarded(p, me, { set: set || null, pend: null }) : null; return d === 'chain' || d === 'browser'; }
-  function discardSet(w, me) { var h = pileIds(me), P = (w && w.pets) || [], i, p; if (!me) return h;
+  function discardSet(w, me) { var h = pileIds(me), P = ownerPets(w, me), i, p; if (!me) return h;
     for (i = 0; i < P.length; i++) { p = P[i]; if (p && p.owner === me && onChain(p, me)) h[p.id] = 1; }
     return h; }
   /* pileList(w, me, set, dead) (Nov 25 2026, Evan: "they are said to be in discard pile but they aren't"): the pets the Discard pile box SHOWS.
    * It has to be inPile's whole answer, or a pet hidden from My Pets lands nowhere: My Pets hid every on-chain discard, the box listed only
    * this browser's list (set, as { id: 1 } or a Set). dead = the Pet Cemetery tab (browser list only: a dead pet can't be added back on chain). */
-  function pileList(w, me, set, dead) { var P = (w && w.pets) || [], out = [], i, p, has = set ? (typeof set.has === 'function' ? function (id) { return set.has(id); } : function (id) { return !!set[id]; }) : function () { return false; };
+  function pileList(w, me, set, dead) { var P = ownerPets(w, me), out = [], i, p, has = set ? (typeof set.has === 'function' ? function (id) { return set.has(id); } : function (id) { return !!set[id]; }) : function () { return false; };
     if (!me) return out;
     for (i = 0; i < P.length; i++) { p = P[i]; if (!p || p.owner !== me || p.released || isZ(p) || !!p.dead !== !!dead) continue; if (has(p.id) || (!dead && onChain(p, me))) out.push(p); }
     return out; }
@@ -63,9 +74,20 @@
    *   V2Own.riskList(w, me)         every such pet of the wallet, the pile read once */
   function starving(p, me, tip) { return isLiving(p, me, { zombies: false }) && !!p.neglected && !p.mythicCare && p.deathBlock != null && p.deathBlock > tip; } /* discards included: only to say how many were left out */
   function atRisk(p, me, tip, o) { return starving(p, me, tip) && !discarded(p, me, o || {}); }
-  function riskList(w, me) { if (!w || !me) return []; var o = { set: pileIds(me), pend: pendingHd() }, P = w.pets || [], out = [], i;
+  /* asked by the urgency badge and the next-step line every 1.2 s and by the My Pets line after every tap: kept while the world, tip, pet count,
+   * Discard pile and waiting discards are the same (wallet-ladder, Nov 28 2026: ~100 ms a call at phone speed on 40,000 pets) */
+  var RISK = null;
+  function riskList(w, me) { if (!w || !me) return []; var o = { set: pileIds(me), pend: pendingHd() }, ks = Object.keys(o.set).length + '|' + Object.keys(o.pend || {}).join(','), P0 = w.pets;
+    if (RISK && RISK.w === w && RISK.P === P0 && RISK.n === P0.length && RISK.tip === w.tip && RISK.me === me && RISK.ks === ks) return RISK.out.filter(function (p) { return p.owner === me && !p.dead && p.hd !== me; });
+    var P = ownerPets(w, me), out = [], i;
     for (i = 0; i < P.length; i++) if (P[i] && P[i].owner === me && atRisk(P[i], me, w.tip, o)) out.push(P[i]);
-    return out; }
-  var api = root.V2Own = { living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+    RISK = { w: w, P: P0, n: P0.length, tip: w.tip, me: me, ks: ks, out: out }; return out.slice(); }
+  /* stamp(w, me): one short text that changes whenever this wallet's answers can (new world object or pets array, pet count, block, this
+   * browser's Discard pile, discards waiting to confirm). Timers that recount a wallet every few seconds skip the work while it is the same
+   * (wallet-ladder, Nov 28 2026: the next-step line and the spins badge recounted 40,000 pets every 1.2-3 s, ~100 ms each at phone speed). */
+  var SW = typeof WeakMap === 'function' ? new WeakMap() : null, swN = 0;
+  function stamp(w, me) { if (!w || !me) return ''; var P = w.pets || [], wi = SW && SW.get(w), pi = SW && SW.get(P); if (SW && !wi) { wi = ++swN; SW.set(w, wi); } if (SW && !pi) { pi = ++swN; SW.set(P, pi); }
+    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(',')].join('|'); }
+  var api = root.V2Own = { stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);

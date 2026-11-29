@@ -57,7 +57,10 @@ ok(w3.byId[egg.id].care === e.care && l3 >= 1, 'a third meal that day is refused
 
 /* the road to Mythic: same day count as a pet born a Hatchling and fed on its hatch day */
 V._setEggHatch(null);
-const wo = run([row(ME, 'pet:hatch', nb, hatchAmt), row(ME, 'pet:feed:' + w0.nextPet, b2, 600)], b2), po = wo.byId[w0.nextPet];
+/* the new pet's id is read from a replay, never taken as w0.nextPet: sweeps at the tip can make pets first (a quest coming home from
+ * Cold Storage hatched Jackpot Egg #284678 and took that id at block 977,992, so the feed named someone else's pet: 'owner only') */
+const hOld = row(ME, 'pet:hatch', nb, hatchAmt), oldId = mineNew(run([hOld], nb))[0].id;
+const wo = run([hOld, row(ME, 'pet:feed:' + oldId, b2, 600)], b2), po = wo.byId[oldId];
 ok(po && po.care === e.care, 'same care after the hatch day as before the change (old Hatchling fed once: ' + (po && po.care) + ', new egg hatched + fed: ' + e.care + ')');
 V._setEggHatch(nb);
 

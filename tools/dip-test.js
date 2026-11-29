@@ -4,10 +4,13 @@
  *  2. gate on: a pet on cooldown dips, its cooldown left is halved, breedable() agrees, the dip is logged.
  *  3. a second dip in the same cooldown, a dip by someone else, an underpaid dip and a dip off cooldown are rejected.
  *  4. after the next breed the pet can dip again.
- *   node tools/dip-test.js [--boot FILE] */
+ *  --full: only the check that the shortcut (a replay forked from the live tip) gives the same world as a full replay. That
+ *  full replay is about a third of this test's time, so it runs in its own file (tools/dip-full-test.js): the two together
+ *  took 594 s on CI (Nov 29 2026), a few seconds under the 600 s limit, and the chain keeps growing.
+ *   node tools/dip-test.js [--boot FILE] [--full] */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
+const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), FULL = A.includes('--full'), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
 function load() { const store = {}; const ls = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
@@ -44,18 +47,31 @@ const PA = pair[0], PB = pair[1], o = PA.owner, b2 = nb + 100;
 w0 = null;
 const brd = row(o, 'pet:breed:' + PA.id + ':' + PB.id, 690, nb);
 
+const gOff = V.dipGate();
+/* 2. gate on. Once the real gate is mined (feed tip past it), keep it: the checkpoint above replayed the chain's real dips
+ * (first ones at 977,465), and moving the gate up to nb would turn those into unknown tags in a full replay only, so forked and
+ * full worlds would follow two different rule sets (red from block 977,843, where a real dip changed a later breed). */
+const ON = gOff != null && gOff <= tip ? gOff : nb;
+if (FULL) {
+  /* the shortcut must not change the answer: the gate-on dip scenario, forked vs a full replay */
+  V._setDipActivation(ON); const ex = rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]);
+  let f = V.replay(ex, H(b2), [], Object.assign(opts(b2), { _forkUse: tip })); const fs0 = sig(f), fp = JSON.stringify(f.byId[PA.id]); f = null;
+  const full = V.replay(ex, H(b2), [], opts(b2));
+  ok(last(full).kind === 'dip', 'the full replay dipped too (' + last(full).msg + ')');
+  ok(fs0 === sig(full) && fp === JSON.stringify(full.byId[PA.id]), 'forked replay = full replay (pets and the dipped pet)');
+  V._setDipActivation(gOff);
+  console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exit(fails ? 1 : 0);
+}
+
 /* 1. gate off */
-const gOff = V.dipGate(); V._setDipActivation(b2 + 1);
+V._setDipActivation(b2 + 1);
 let wB = V.replay(rows.concat([brd]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip })), a0 = wB.byId[PA.id];
 ok(a0.lastBreed === nb, 'the breed landed (#' + PA.id + ' lastBreed ' + a0.lastBreed + ')');
 let wOff = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip }));
 ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && wOff.byId[PA.id].dipFor == null, 'gate off: pet:dip is an unknown tag (' + last(wOff).msg + ')');
 wOff = null;
 
-/* 2. gate on. Once the real gate is mined (feed tip past it), keep it: the checkpoint above replayed the chain's real dips
- * (first ones at 977,465), and moving the gate up to nb would turn those into unknown tags in a full replay only, so forked and
- * full worlds would follow two different rule sets (red from block 977,843, where a real dip changed a later breed). */
-const ON = gOff != null && gOff <= tip ? gOff : nb;
+/* 2. gate on (ON above) */
 V._setDipActivation(ON);
 const left0 = V.dipLeft(wB.byId[PA.id], b2);
 let wOn = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip })), a1 = wOn.byId[PA.id];
@@ -68,13 +84,13 @@ ok(!wOn.byId[PB.id].dipFor && V.dipLeft(wOn.byId[PB.id], b2) === left0, 'the par
 wOn = null;
 
 /* 3. rejections */
-const rej = (tag, amt, src, why) => { const w = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)], [row(src, tag, amt, b2 + 1)]), H(b2 + 1), [], Object.assign(opts(b2 + 1), { _forkUse: tip })); ok(last(w).kind === 'rejected' && why.test(last(w).msg), last(w).msg); };
-rej('pet:dip:' + PA.id, 345, o, /already dipped/);
-rej('pet:dip:' + PB.id, V.dipInfo(wB, wB.byId[PB.id], b2 + 1).cost / 2, o, /below dip cost/);
-const other = Object.keys(by).find(x => x !== o);
-rej('pet:dip:' + PB.id, 345, other, /not your pet/);
-const fresh = by[Object.keys(by).find(x => x !== o)][0];
-rej('pet:dip:' + fresh.id, 345, fresh.owner, /not on breed cooldown/);
+/* all four in one block of one replay: a rejected burn changes nothing, so each is checked by its own log line */
+const other = Object.keys(by).find(x => x !== o), fresh = by[other][0];
+const REJ = [['pet:dip:' + PA.id, 345, o, /already dipped/], ['pet:dip:' + PB.id, V.dipInfo(wB, wB.byId[PB.id], b2 + 1).cost / 2, o, /below dip cost/],
+  ['pet:dip:' + PB.id, 345, other, /not your pet/], ['pet:dip:' + fresh.id, 345, fresh.owner, /not on breed cooldown/]].map(([tag, amt, src, why]) => ({ r: row(src, tag, amt, b2 + 1), why }));
+{ let w = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)], REJ.map(x => x.r)), H(b2 + 1), [], Object.assign(opts(b2 + 1), { _forkUse: tip }));
+  REJ.forEach(x => { const e = w.log.find(l => l.tx === x.r.tx_hash); ok(!!e && e.kind === 'rejected' && x.why.test(e.msg), (e ? e.msg : 'no log line for ' + x.r.tx_hash)); });
+  w = null; }
 
 /* 4. the next breed opens a new dip */
 const dips = [brd, row(o, 'pet:dip:' + PA.id, 345, b2), row(o, 'pet:dip:' + PB.id, 345, b2)];
@@ -86,10 +102,6 @@ wR = null;
 const info = V.dipInfo(wB, wB.byId[PA.id], b2);
 ok(info && info.on && info.cost > 0 && info.after === left0 - Math.floor(left0 / 2) && info.why === null && info.tag === 'pet:dip:' + PA.id, 'dipInfo: cost ' + (info && info.cost) + ', ' + (info && info.left) + ' -> ' + (info && info.after));
 wB = null;
-/* the shortcut must not change the answer: the gate-on dip scenario, forked vs a full replay */
-{ V._setDipActivation(ON); const ex = rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]);
-  let f = V.replay(ex, H(b2), [], Object.assign(opts(b2), { _forkUse: tip })); const fs0 = sig(f), fp = JSON.stringify(f.byId[PA.id]); f = null;
-  const full = V.replay(ex, H(b2), [], opts(b2));
-  ok(fs0 === sig(full) && fp === JSON.stringify(full.byId[PA.id]), 'forked replay = full replay (pets and the dipped pet)'); }
+/* forked vs full replay: tools/dip-full-test.js (this file with --full) */
 V._setDipActivation(gOff);
 console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exit(fails ? 1 : 0);

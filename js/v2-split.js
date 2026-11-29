@@ -1384,7 +1384,7 @@
     return w;
   }
   function feedDays(tip, sk, td) {
-    var d = Math.floor((tip || 0) / 144), fd = {}, i;
+    var V = window.V2Rules, d = V && V.day ? V.day(tip || 0) : Math.floor((tip || 0) / 144), fd = {}, i; /* the rules' game day (feedDays keys), same as split.js streakAt */
     if (td) { fd[d] = 1; for (i = 1; i < sk; i++) fd[d - i] = 1; }
     else for (i = 1; i <= sk; i++) fd[d - i] = 1;
     return fd;
@@ -1538,6 +1538,44 @@
       });
     }, 1200);
   }
+  /* Live feed (Nov 28 2026, Jake: the Live place showed "0 events"): the world builder publishes the last 14 days of events with the pets
+   * they name (view/p/99902.json, see tools/sync-server/split.js liveOf). Asked once per published world; the pets join the page's world. */
+  var liveP = null, liveFor = '';
+  function liveKey() { return viewFolder && lastSummary && lastSummary.live ? viewFolder + lastSummary.live : ''; }
+  function liveAt(k) {
+    if (liveP && liveFor === k) return liveP;
+    liveFor = k;
+    liveP = getJson(k, 30000, false).then(function (pack) {
+      if (!pack || pack.v !== 1 || !pack.ev) return null;
+      mergePets(openList(pack.pets || [], pack.hashes || null));
+      return pack;
+    }).then(null, function () { liveP = null; liveFor = ''; return null; });
+    return liveP;
+  }
+  /* newer: the newest published world's list. A page with no wallet keeps the world it opened with (up to STALE blocks), so the Live
+   * page asks latest.json itself each minute and takes the list of a newer world (built every 6 blocks). */
+  function liveFeed(newer) {
+    if (!newer) { var k = liveKey(); return k ? liveAt(k) : Promise.resolve(null); }
+    var root = base();
+    if (!root || !viewFolder) return Promise.resolve(null);
+    return getJson(root + '/xp/v1/world/latest.json', 8000, true).then(function (lt) {
+      var at = lt && (lt.manifest || lt.url);
+      if (!at || !(lt.tip > ((last && last.man && last.man.tip) || 0))) return null;
+      return liveAt(dirOf(/^https?:/.test(at) ? at : root + at) + 'view/p/99902.json');
+    }, function () { return null; });
+  }
+  /* recent burn lines (Nov 28 2026): the replay's own log of the last 432 blocks, published with each world (view/p/99903.json,
+   * summary.recentLog, tools/sync-server/split.js recentOf). js/v2-view-log.js puts it on a fast world. Once per published world. */
+  var recentP = null, recentFor = '';
+  function recentLog() {
+    var k = viewFolder && lastSummary && lastSummary.recentLog ? viewFolder + lastSummary.recentLog : '';
+    if (!k) return Promise.resolve(null);
+    if (recentP && recentFor === k) return recentP;
+    recentFor = k;
+    recentP = getJson(k, 30000, false).then(function (pack) { return pack && pack.v === 1 && Array.isArray(pack.log) ? pack : null; })
+      .then(null, function () { recentP = null; recentFor = ''; return null; });
+    return recentP;
+  }
   function ensurePet(id) {
     id = id | 0;
     var w = window.V2Mock && V2Mock.world && V2Mock.world();
@@ -1611,5 +1649,5 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();

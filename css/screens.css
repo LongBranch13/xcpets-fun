@@ -59,3 +59,10 @@ html body .camtseg{flex-wrap:wrap;max-width:100%}
 html.docked body :is(#toasts, .toasts, .shtoast, .dz-toast, .sh-toast, .htray, .tut-tip, .ip-away, .ip-tour, .ip-awayfix, #nfeePop, #xwPill, #xhPill, #xhBar, #dexStaleNote, #riskNote){translate:0 calc(-1 * var(--dock-h, 0px))}
 /*     and the page itself scrolls clear of the bar, however tall it wraps (it was a fixed 96px; the desktop bar is ~150px) */
 html.docked body #petsPanel{padding-bottom:calc(var(--dock-h, 0px) + 16px)}
+
+/* wallet-ladder (Nov 28 2026): a wallet with no living pet sees one card with its next step (js/v2.js emptyMine), not sort / filter /
+ * Select / Daily chores controls for an empty list */
+body.mp-none #ctlRow, body.mp-none #bulkRow, body.mp-none #dcRow, body.mp-none #selBar, body.mp-none #mptStat { display: none !important; }
+.mp-empty { padding: 16px; border: 2px dashed rgba(255, 255, 255, .25); border-radius: 12px; margin: 4px 0 12px; }
+.mp-empty p { margin: 0 0 10px; line-height: 1.45; }
+.mp-empty .row { display: flex; flex-wrap: wrap; gap: 8px; }

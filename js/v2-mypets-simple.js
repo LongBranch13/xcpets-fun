@@ -40,7 +40,7 @@
     b.onclick = function () { var r = selHungry(); if (!r.hungry.length) return; d.feedIds('Feed selected pets (' + r.hungry.length + ')', r.hungry.map(function (p) { return p.id; })); };
     var a = $('bDiscAsk'); if (a) { a.hidden = true; a.setAttribute('aria-hidden', 'true'); }
     var n = 0; (function pd() { if (!placeDisc() && n++ < 100) setTimeout(pd, 100); })();
-    var t = null, soon = function () { clearTimeout(t); t = setTimeout(label, 60); };
+    var t = null, soon = function () { clearTimeout(t); t = setTimeout(label, 300); }; /* wallet-ladder: priced after the taps stop (a meal plan of the checked pets is ~100 ms on a big wallet at phone speed); the button plans fresh when pressed */
     var sc = $('selCount'); if (sc && window.MutationObserver) new MutationObserver(soon).observe(sc, { childList: true, characterData: true, subtree: true });
     document.addEventListener('xcpets-sel', soon);
     label(); }

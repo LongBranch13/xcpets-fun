@@ -46,7 +46,8 @@ function patchRules(name, text) {
   return next;
 }
 
-function load() {
+function load(o) {
+  const edit = (o && o.edit) || (t => t); /* optional text edit of js/v2-rules.js (a test that moves a gate with no setter), applied before the fork patch */
   const st = {}, ls = { getItem: k => st[k] || null, setItem: (k, v) => { st[k] = String(v); }, removeItem: k => { delete st[k]; } };
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, URL, TextEncoder, TextDecoder, structuredClone, fetch: () => Promise.reject(new Error('offline')) };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
@@ -56,7 +57,7 @@ function load() {
     if (f === '@LIVE') { vm.runInContext('window.LiveEngine={RealCore:window.RealCore}', c); continue; }
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p)) continue;
-    vm.runInContext(patchRules(f, fs.readFileSync(p, 'utf8')), c, { filename: f });
+    vm.runInContext(patchRules(f, f === 'js/v2-rules.js' ? edit(fs.readFileSync(p, 'utf8')) : fs.readFileSync(p, 'utf8')), c, { filename: f });
   }
   return c;
 }

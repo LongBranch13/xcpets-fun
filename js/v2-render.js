@@ -2191,6 +2191,7 @@
     var TN = ['Common', 'Uncommon', 'Rare', 'Legendary'], ch = [];
     [p.wizTier, p.wizTier2].forEach(function (t) { if (t) ch.push('Bitcoin Wizard tier rule at block ' + nfmt(t.block) + ': ' + (TN[t.from] || t.from) + ' to ' + (TN[t.to] || t.to) + ' (each stat ' + (t.bonus >= 0 ? '+' : '') + t.bonus + ', looks kept)'); });
     if (p.grantPower) ch.push('grant power boost at block ' + nfmt(p.grantPower.block) + ': total power ' + p.grantPower.from + ' to ' + p.grantPower.to + ' (rule for 1 of 1 and Burn Lord eggs)');
+    if (p.findPower) ch.push('rare find power at block ' + nfmt(p.findPower.block) + ': total power ' + p.findPower.from + ' to ' + p.findPower.to + ' (' + ({ star: 'Star-Lord Kek, about 1 in 78,000 eggs', top: 'Wizard, Lord Kek or DJ Pepe egg', slot: '1 in 777 slot pet or weird hatch' }[p.findPower.band] || 'rare find') + ')');
     var shN = p.shards ? Object.keys(p.shards).reduce(function (a, k) { return a + (p.shards[k] || 0); }, 0) : 0; /* POWER SHARDS (quest-shards-1103), display only */
     if (shN) ch.push('+' + shN + ' shard point' + (shN === 1 ? '' : 's') + ' (' + Object.keys(p.shards).filter(function (k) { return p.shards[k]; }).map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1) + ' +' + p.shards[k]; }).join(', ') + ')' + (p.shardsIn ? ', ' + p.shardsIn + ' passed down from its parents at half strength' : '') + ' (15 at most, 8 in one stat)');
     if (p.questBoost) ch.push('+' + p.questBoost + ' stat point' + (p.questBoost === 1 ? '' : 's') + ' from Legendary Haul quests (3 at most)');
@@ -2370,7 +2371,10 @@
    * (V2Rules.petThresholds: species scale + the owner's Mythic discount; the community pet keeps its own scale). Display only (2026-10-19, build mythic-target-fix):
    * every care target / Mythic line / progress bar uses this so the My Pets card, detail panel and pet page agree. pct = care toward Mythic, capped at 100. */
   function careTarget(w, p, tip) { var V = window.V2Rules, th = V.petThresholds ? V.petThresholds(w, p, tip) : V.thresholdsFor(p.species, tip), base = V.thresholdsFor(p.species, tip);
-    return { th: th, mythic: th[5], discount: th[5] < base[5], pct: Math.min(100, 100 * p.care / th[5]) }; }
+    /* MYTHIC NEVER EATS (Nov 29 2026, Jacob): a Mythic for good (moved Mythic on a wallet without the shortcut: 21,000 of 69,069) is done growing,
+     * so its bar is full and done = true (cards say "· Mythic" instead of a line it never needs to reach). The pet's own state decides, never the ladder. */
+    var done = V.mythicNoMeal ? V.mythicNoMeal(p) : !!(p && (p.ascended || p.mythicCare || p.stage === 5));
+    return { th: th, mythic: th[5], discount: th[5] < base[5], pct: done ? 100 : Math.min(100, 100 * p.care / th[5]), done: done }; }
   /* starve-warning (2026-10-19, owner option B 7:34 AM CT; replaces the burial-choice draft): display only, NO rule changes.
    * A living, non-Mythic, non-released, non-community pet that is neglected (3+ chain days unfed, V2Rules liveAt p.neglected) and wears gear gets a
    * starvation warning: countdown = the engine's own death block (liveAt: deathBlock = (day(last feed or hatch, or the live clock anchor) + NEGLECT_DAYS + 1) x 144)

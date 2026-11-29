@@ -113,9 +113,16 @@ export async function loadWorld() {
   const c = w.community || {}, cur = c.current || null;
   const out = { tip: +w.tip, cm: { current: cur, name: c.petName || cur, stage: +c.petStage || 0, stageName: c.petStageName || STAGE[+c.petStage || 0], fed: +(c[cur + "Fed"] || 0), burned: +c.burned || 0 },
     fights: (w.fights || []).filter((f) => f && f.status === "done" && f.winner != null).map((f) => ({ id: f.id, a: f.a, b: f.b, winner: f.winner, loser: f.loser, block: f.acceptBlock || f.block, tx: f.acceptTx || f.tx, spoils: f.spoils })),
-    everMythic: w.everMythic || {}, mythicOwners: w.mythicOwners || {}, owners: null };
+    everMythic: w.everMythic || {}, mythicOwners: w.mythicOwners || {}, owners: null, folder: NODE + String(latest.manifest || "").replace(/manifest\.json$/, "") };
   w = null;
   return out;
+}
+/* The game's own record of what each burn did over the last 432 blocks (tools/sync-server/split.js recentOf, view/p/99903.json,
+   published with every world). The daily recap counts from it: one burn can grind 2,000 pets, feed 100 or spin 3,000 times,
+   and a burn the rules refused did nothing at all. ~2 MB. Returns null when the server has no copy. */
+export async function loadRecentLog(W) {
+  if (!W || !W.folder) return null;
+  try { const j = await getJson(W.folder + "view/p/99903.json", 60); return j && j.v === 1 && Array.isArray(j.log) ? { from: +j.from, tip: +j.tip, log: j.log } : null; } catch (e) { return null; }
 }
 const loadTies = () => getJson(SITE + "/api/ties.json", 60);
 
@@ -391,10 +398,41 @@ function routineSent(st, it, nowMs) {
 
 /* ---------------------------------------------------------------- daily recap (8 AM CT, the previous CT day) */
 async function blockAtTime(unix) { const r = await fetch("https://mempool.space/api/v1/mining/blocks/timestamp/" + Math.floor(unix)); if (!r.ok) throw new Error("mempool " + r.status); return (await r.json()).height; }
-const decTag = (h) => { try { return new TextDecoder().decode(Uint8Array.from((h || "").match(/../g) || [], (x) => parseInt(x, 16))); } catch (e) { return ""; } };
 export function prevDay(nowMs) { const end = ctDayStart(nowMs); return [ctDayStart(end - 3600e3), end]; }
-/* Recap kinds: the 2nd part of each burn tag, grouped into the fun lines below. */
-const RECAP_GRAVE = { alt: "altar", ar: "altar", altg: "altar", seance: "seance", sr: "seance", resurrect: "rise", raise: "rise", rpl: "zmeal", rr: "zmeal", rplg: "zmeal", zfeed: "zmeal", zr: "zmeal", zfm: "zmeal" };
+/* What the game did in blocks lo < b <= hi, read from its own log (loadRecentLog), never from burn tags.
+   Nov 29 2026: the recap counted burn tags and called each one a pet: Jake ground 2,000 pets in ONE pet:grind:2000 burn and
+   the recap said "1 pet thrown in the Meat Grinder". Same mistake on other lines: 3,118 gear spins (pet:ut) showed as "1 gear spin",
+   a feed burn for 100 pets counted once, seance-part burns showed as "altar offerings", and burns the rules refused were counted.
+   A burn tag is only what a player asked for; the log is what happened (one entry per accepted burn, with its pets).
+   Pantry meals are not in the log, so recapFor adds pets.json's last meal to fedIds. */
+const nIn = (msg, re) => { const m = re.exec(String(msg || "")); return m ? +m[1] : 1; };
+export function logTally(log, lo, hi) {
+  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
+  for (const e of log || []) {
+    if (!e || !(e.block > lo && e.block <= hi)) continue;
+    switch (e.kind) {
+      case "feed": case "chores": (Array.isArray(e.petIds) && e.petIds.length ? e.petIds : e.kind === "feed" && e.petId != null ? [e.petId] : []).forEach((id) => t.fedIds.add(+id)); break;
+      case "grind": t.grind += Array.isArray(e.petIds) ? e.petIds.length : nIn(e.msg, /ground (\d+) pet/); break;
+      case "dip": t.dips++; break;
+      case "roll": t.spins += Array.isArray(e.spins) ? e.spins.length : 1; break; /* pet:ut "used 3056 saved spins" is ONE entry with every spin in e.spins */
+      case "croll": t.spins++; break;
+      case "raid": t.raids++; break;
+      case "spart": t.offered += nIn(e.msg, /: (\d+) pieces? held/); break; /* pet:alt = one seance part of up to 3 pieces */
+      case "pledge": t.offered++; break;
+      case "rpl": t.offered += nIn(e.msg, /pledged (\d+) to/); break;
+      case "raise": t.raised++; break;
+      case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; break; /* a failed Resurrection logs the same kind: it turned to dust */
+      case "mgrise": t.back++; break;
+      case "zfeed": t.eaten += nIn(e.msg, /ate (\d+) pet/); break;
+      case "quest": if (!e.quest) t.quests++; break; /* "set off" lines; a quest coming home logs again with e.quest */
+      case "fightDone": case "rumble": t.fights++; break; /* a challenge alone is not a fight yet */
+      case "hunt": t.hunts++; break;
+      case "wagmi": t.wagmi++; break;
+      case "deed": t.tokens++; break;
+    }
+  }
+  return t;
+}
 const RECAP_VIBES = ["Absolute cinema \u{1F3AC}", "The chain never sleeps \u{1F440}", "Certified degen activity \u{1F9EA}", "The pets were NOT quiet \u{1F4E3}", "Another day in pet paradise \u{1F334}", "Somebody check on the cemetery \u{1F47B}", "Peak pet behavior \u{1F525}"];
 /* Pet pictures (Nov 23 2026): t/<id>.png on the site exists only for tokenized pets, so most posts went out as text.
    The GitHub Actions announcer now also draws every pet the bot may post about (top pets, new eggs, Mythics, fighters)
@@ -407,12 +445,18 @@ export async function picUrl(id) {
   return null;
 }
 async function hasThumb(id) { return !!(await picUrl(id)); }
-export async function recapFor(day, P, W, meta, boot) {
+/* rlog: loadRecentLog(W). When it does not cover the whole day the recap waits; with opt.noLog (the last try of the morning)
+   it goes out without the lines only the log can count, rather than with guessed numbers. */
+export async function recapFor(day, P, W, meta, boot, rlog, opt) {
+  opt = opt || {};
   const dayStartMs = day[0], hStart = await blockAtTime(day[0] / 1000), hEnd = await blockAtTime(day[1] / 1000);
   if (P.tip < hEnd || +boot.tip < hEnd) return { wait: "feed behind the end of the day (feed " + Math.min(P.tip, +boot.tip) + ", day ends " + hEnd + ")" };
+  const logOk = !!(rlog && Array.isArray(rlog.log) && rlog.from <= hStart + 1 && rlog.tip >= hEnd);
+  if (!logOk && !opt.noLog) return { wait: "the game's log does not cover the day yet (log " + (rlog ? rlog.from + "-" + rlog.tip : "missing") + ", day " + (hStart + 1) + "-" + hEnd + ")" };
+  const tl = logOk ? logTally(rlog.log, hStart, hEnd) : null;
   let hPrev = null; try { hPrev = await blockAtTime((day[0] - 864e5) / 1000); } catch (e) { hPrev = null; }
   const inR = (b) => b > hStart && b <= hEnd;
-  let burns = 0, sats = 0n, big = 0n, prevSats = 0n; const wallets = new Map(), kinds = {};
+  let burns = 0, sats = 0n, big = 0n, prevSats = 0n; const wallets = new Map();
   for (const r of boot.rows) {
     if (r.status !== "valid") continue;
     const q = BigInt(r.quantity);
@@ -420,15 +464,15 @@ export async function recapFor(day, P, W, meta, boot) {
     if (!inR(r.block_index)) continue;
     burns++; sats += q; if (q > big) big = q;
     const w = wallets.get(r.source) || { sats: 0n, n: 0 }; w.sats += q; w.n++; wallets.set(r.source, w);
-    const k = decTag(r.tag).split(":")[1] || "other"; kinds[k] = (kinds[k] || 0) + 1;
   }
-  let hatched = 0, bred = 0, died = 0, fed = 0, best = null; const deadIds = [];
+  let hatched = 0, bred = 0, died = 0, best = null; const deadIds = [], fedIds = tl ? tl.fedIds : new Set();
   for (const r of P.rows) {
     if (r[10]) continue;
     if (inR(r[18])) { if (r[13]) bred++; else hatched++; if (r[4] != null && (!best || r[3] > best[3] || (r[3] === best[3] && r[4] > best[4]))) best = r; }
     if (r[8] === 1 && r[0] !== 1765 && inR(r[20])) { died++; deadIds.push(r[0]); }
-    if (inR(r[19])) fed++;
+    if (inR(r[19])) fedIds.add(r[0]); /* last meal in the day: catches Pantry meals, which the log does not list */
   }
+  const fed = fedIds.size;
   const myIds = Object.keys(W.everMythic).filter((id) => inR(+W.everMythic[id])).map(Number), mythics = myIds.length;
   const myPets = myIds.map((id) => petOf(P, rowById(P, id))).filter(Boolean).sort((a, b) => (b.score || 0) - (a.score || 0));
   const label = new Date(dayStartMs + 12 * 3600e3).toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "short", day: "numeric" });
@@ -437,7 +481,6 @@ export async function recapFor(day, P, W, meta, boot) {
   const f8 = (v) => { const i = v / 100000000n, r = (v % 100000000n).toString().padStart(8, "0").replace(/0+$/, ""); return i.toLocaleString("en-US") + (r ? "." + r.slice(0, 2) : ""); };
   const whole = (v) => (v / 100000000n).toLocaleString("en-US");
   const pl = (n, one, many) => fmt(n) + " " + (n === 1 ? one : (many || one + "s"));
-  const g = (ks) => ks.reduce((a, k) => a + (kinds[k] || 0), 0);
   /* the burn line: total XCPETS, then how it compares with the day before */
   if (burns) {
     let vs = "";
@@ -450,16 +493,17 @@ export async function recapFor(day, P, W, meta, boot) {
   if (hatched + bred) L.push("\u{1F95A} " + fmt(hatched + bred) + " new pets (" + fmt(hatched) + " hatched, " + fmt(bred) + " bred)" + (sats > 0n ? ", so " + fmt(Number(sats / 100000000n) / (hatched + bred)) + " XCPETS burned per new pet" : ""));
   if (best && (best[3] | 0) >= 2) { const b = petOf(P, best); L.push("\u{1F48E} Rarest newborn: " + b.name + " #" + b.id + ", " + an(TIER[b.tier]) + " " + TIER[b.tier] + " " + b.label); }
   if (mythics) L.push("✨ " + pl(mythics, "new Mythic") + (myPets[0] ? (mythics === 1 ? ": " : ", led by ") + myPets[0].name + " #" + myPets[0].id + " the " + myPets[0].label : ""));
-  if (fed) L.push("\u{1F356} " + pl(fed, "pet") + " got a meal");
+  if (fed) L.push("\u{1F356} " + (tl ? "" : "At least ") + pl(fed, "pet") + " got a meal");
   if (died) L.push("\u{1FAA6} " + (died === 1 ? "1 pet" : fmt(died) + " pets") + " passed on to the Pet Cemetery, so keep those bowls full");
-  const gv = {}; for (const k in kinds) if (RECAP_GRAVE[k]) gv[RECAP_GRAVE[k]] = (gv[RECAP_GRAVE[k]] || 0) + kinds[k];
-  const grave = [[gv.altar, "altar offering"], [gv.seance, "séance"], [gv.rise, "pet back from the dead", "pets back from the dead"], [gv.zmeal, "zombie snack"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  /* the lines below count what happened, from the game's log (logTally); without the log they are left out, never guessed */
+  const t = tl || {};
+  const grave = [[t.offered, "altar offering"], [t.raised, "zombie raised", "zombies raised"], [t.back, "pet back from the dead", "pets back from the dead"], [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (grave.length) L.push("\u{1F9DF} Graveyard shift: " + grave.join(", "));
-  const action = [[g(["raid"]), "raid hit"], [g(["grind"]), "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [g(["dip"]), "pool dip"], [g(["roll", "spin", "usespin"]), "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  const action = [[t.raids, "raid hit"], [t.grind, "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [t.dips, "pool dip"], [t.spins, "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (action.length) L.push("\u{1F4A5} " + action.join(", "));
   if (W.cm.current) { const s = W.cm.stage, hi = s < 5 ? CM_T[s + 1] : null; L.push("\u{1F451} " + cm + " is " + an(STAGE[s]) + " " + STAGE[s] + (hi ? ", " + fmt(Math.max(0, hi - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1] : "")); }
-  const extra = [["quest", kinds.quest], ["fight", (kinds.fight || 0) + (kinds.accept || 0) + (kinds.rumble || 0)], ["WAGMI", kinds.wagmi], ["pet token", kinds.deed]].filter((x) => x[1]).map((x) => fmt(x[1]) + " " + x[0] + (x[1] === 1 ? "" : "s"));
-  if (extra.length) L.push("⚔️ " + extra.join(", "));
+  const extra = [[t.quests, "quest"], [t.fights, "fight"], [t.hunts, "zombie hunt"], [t.wagmi, "WAGMI"], [t.tokens, "pet token"]].filter((x) => x[0]).map((x) => pl(x[0], x[1]));
+  if (extra.length) L.push("\u2694\uFE0F " + extra.join(", "));
   if (big > 0n) L.push("\u{1F3C6} Biggest single burn: " + f8(big) + " XCPETS");
   L.push("", RECAP_VIBES[h32(label) % RECAP_VIBES.length] + " Go feed your pets \u{1F49B}");
   let text = noQuotes(L.join("\n"));
@@ -467,7 +511,7 @@ export async function recapFor(day, P, W, meta, boot) {
   /* picture: the day's star pet (top new Mythic, else the rarest newborn) when the site has its picture */
   let photoId = null;
   for (const id of myPets.slice(0, 3).map((p) => p.id).concat(best ? [best[0]] : [])) if (await hasThumb(id)) { photoId = id; break; }
-  return { text, photoId, blocks: [hStart + 1, hEnd], counts: { burns, sats: String(sats), prevSats: String(prevSats), wallets: wallets.size, hatched, bred, fed, mythics, died, kinds } };
+  return { text, photoId, blocks: [hStart + 1, hEnd], counts: { burns, sats: String(sats), prevSats: String(prevSats), wallets: wallets.size, hatched, bred, fed, mythics, died, log: tl ? Object.assign({}, tl, { fedIds: undefined }) : null } };
 }
 
 /* ---------------------------------------------------------------- FOMO (hatchbot/fomo.mjs)
@@ -594,7 +638,8 @@ export async function watch(st, C, nowMs, opt) {
     const p = ctParts(nowMs);
     if (!st.recapInit) { st.recapInit = nowMs; st.recapDay = p.date; out.recapBaseline = p.date; } /* first look: the first recap is the next morning */
     if (p.h >= (C.recap_hour_ct || 8) && p.h < 12 && st.recapDay !== p.date) {
-      const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(nowMs), P, W, meta, boot);
+      const boot = await getJson(SITE + "/api/boot.json", 60), rlog = await loadRecentLog(W);
+      const r = await recapFor(prevDay(nowMs), P, W, meta, boot, rlog, { noLog: p.h >= 11 }); /* last hour of the window: post without the log's lines */
       if (r.text) { st.recapDay = p.date; out.posts.push({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }); }
       else out.recapWait = r.wait;
     }
@@ -626,6 +671,6 @@ export async function preview(C, opts) {
   add(lagPosts({ blockHeight: meta.blockHeight }, meta.blockHeight, { lag: { state: "behind", n: 3 } }, lagC), "sample: caught up");
   out.push({ type: "feed_lag_now", note: "live check", lag: (await chainTip()) - meta.blockHeight });
   add(routinePosts(P, W, {}, C, now, true), "routines, forced now (normally at their CT hour)");
-  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot); if (r.text) add([{ type: "recap", text: r.text, photoId: r.photoId }], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
+  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot, await loadRecentLog(W)); if (r.text) add([{ type: "recap", text: r.text, photoId: r.photoId }], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
   return { tips: { meta: meta.blockHeight, pets: P.tip, world: W.tip }, communityPet: cmName(meta, W), posts: out };
 }
