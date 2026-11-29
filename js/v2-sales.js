@@ -81,7 +81,8 @@
    * page caps count rows (k in units of the full page). */
   function shrinkPages(full) { var st = { lim: full, small: 0 };
     st.took = function (L) { if (L < full && --st.small <= 0) st.lim = full; return L / full; };
-    st.fail = function (L, e) { if (L > 1 && !(e && e.status === 404)) { st.lim = Math.max(1, Math.floor(L / 10)); st.small = 20; return true; } return false; };
+    /* only a failure that looks like 'page too big' (dropped socket / timeout, 502, 504, 413) shrinks: a 400 or 500 keeps its own handling (feed-invalid-order) */
+    st.fail = function (L, e) { var h = e && e.http; if (L > 1 && e && e.status !== 404 && !e.busy && (h ? h === 502 || h === 504 || h === 413 : true)) { st.lim = Math.max(1, Math.floor(L / 10)); st.small = 20; return true; } return false; };
     return st; }
   function pagesAt(base, path, cap) { var out = [], k = 0, seen = {}, sp = shrinkPages(1000);
     function go(cur) { var L = sp.lim; return getJ(base + path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=' + L + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) {
