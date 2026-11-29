@@ -51,6 +51,17 @@ function box(fetchImpl) {
   ok(bad.calls.some(u => /limit=100&cursor=/.test(u)), 'it went back to 100-row pages past the giant rows');
   ok(bad.calls.length < 60, 'a bounded number of requests: ' + bad.calls.length);
 
+  /* a second scan in the same process reads only the newest rows and gives the same list; a new mint row on top is found */
+  { const n = node(true), w = box(n.f), a = await w.V2Sales._mintScan([{ block_index: G + 5000 }]); const c1 = n.calls.length;
+    rows.unshift({ tx_index: 900001, block_index: G + 5001, asset: 'A4000000000000000000', description: desc });
+    w.V2Sales._memClear(); /* a minute later: the read cache (60 s) has let the first page go */
+    const b = await w.V2Sales._mintScan([{ block_index: G + 5001 }]); const c2 = n.calls.length - c1;
+    ok(JSON.stringify(b.slice().sort()) === JSON.stringify(a.concat(['A4000000000000000000']).sort()), 'second scan: the earlier finds plus the new mint token (' + b.length + ')');
+    ok(c2 < c1, 'second scan reads only the top of the list: ' + c2 + ' requests vs ' + c1);
+    const full = await box(node(false).f).V2Sales._mintScan([{ block_index: G + 5001 }]);
+    ok(JSON.stringify(full.slice().sort()) === JSON.stringify(b.slice().sort()), 'same list as a fresh full scan');
+    rows.shift(); }
+
   /* block events: a block whose 1,000-row page is too big */
   const ev = []; for (let i = 0; i < 1500; i++) ev.push({ event_index: i, event: i < 300 ? 'ASSET_ISSUANCE' : 'CREDIT', params: { description: i < 300 ? big : '' } });
   function evNode(refuse) { const calls = []; return { calls, f: url => { url = String(url); calls.push(url);
@@ -62,6 +73,15 @@ function box(fetchImpl) {
   let e2 = null, e2err = null; try { e2 = await box(evNode(true).f).V2Sales._blockEvents0(978108); } catch (e) { e2err = e; }
   ok(e1.length === 1500, 'block events from a node that answers every size: ' + e1.length);
   ok(!e2err && e2 && JSON.stringify(e2) === JSON.stringify(e1), 'block events from a node that refuses big pages: the same ' + (e2 ? e2.length : 0) + ' events (' + (e2err && e2err.message) + ')');
+  /* every other paged read (token issuances, balances, orders): the same */
+  { const R = []; for (let i = 0; i < 2500; i++) R.push({ tx_index: i, description: i > 1200 && i < 1260 ? big : 'ok' });
+    const mk = refuse => url => { url = String(url); const m = /limit=(\d+)(?:&cursor=(\d+))?$/.exec(url); if (!m) return Promise.resolve(resp(404, {}));
+      const lim = +m[1], from = m[2] ? +m[2] : 0, page = R.slice(from, from + lim);
+      if (refuse && lim > 10 && page.some(r => r.description === big)) return Promise.resolve(resp(502, { error: 'upstream failed' }));
+      return Promise.resolve(resp(200, { result: page, next_cursor: from + lim < R.length ? String(from + lim) : null })); };
+    const a = await box(mk(false)).V2Sales._pages('/assets/A1000000000000000001/issuances?verbose=true');
+    let b = null, be = null; try { b = await box(mk(true)).V2Sales._pages('/assets/A1000000000000000001/issuances?verbose=true'); } catch (e) { be = e; }
+    ok(a.length === 2500 && !be && b && JSON.stringify(b) === JSON.stringify(a), 'paged reads: a node that refuses big pages gives the same ' + (b ? b.length : 0) + ' rows (' + (be && be.message) + ')'); }
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

@@ -33,6 +33,11 @@ export function judge(h, real, feedTip) {
   if (!h) return { code: "down", text: "The game server is not answering." };
   const tip = h.tip || 0, loop = h.loop || null;
   if (loop && loop.stepSec >= STUCK_STEP_S) return { code: "stuck", text: "The game server's chain follower is stuck (one step running " + Math.round(loop.stepSec / 60) + " min, at block " + tip + ")." };
+  /* Nov 29 2026 (burns down ~40 min, nobody alerted first): huge token descriptions made every chain read fail. The follower kept
+   * restarting and was only 2-3 blocks behind, so the clearest signs were these two: failed steps in a row, and the burn check down. */
+  if (loop && loop.errorRun >= 3) return { code: "failing", text: "The game server can't read new blocks (" + loop.errorRun + " failed tries in a row" + (loop.lastHint ? ": " + String(loop.lastHint).slice(0, 80) : "") + ", at block " + tip + "). Burns can't be checked." };
+  const ck = h.check || null, building = !!(h.builder && h.builder.running);
+  if (ck && ck.state && ck.state !== "ready" && ck.state !== "off" && !building) return { code: "nocheck", text: "The burn check is down (" + ck.state + ", at block " + tip + "). Players can't burn until it's back." };
   if (loop && loop.restarts1h >= 3) return { code: "crashloop", text: "The game server keeps restarting (" + loop.restarts1h + " times in the last hour, at block " + tip + "). Usually that's running out of memory." };
   if (real && tip && real - tip >= FOLLOW_BEHIND_MAX) return { code: "behind", text: "The game server stopped following the chain: block " + tip + ", the chain is at " + real + " (" + (real - tip) + " behind). New burns don't show." };
   const w = h.lastSnapshotTip || 0, top = Math.max(tip, real || 0);

@@ -119,6 +119,9 @@ function stallServer() {
   ok('server watch: down', SW.judge(null, 977289).code === 'down');
   ok('server watch: healthy', SW.judge({ tip: 977289, lastSnapshotTip: 977285, loop: { stepSec: 3 } }, 977289) === null);
   ok('server watch: crash loop', SW.judge({ tip: 977289, lastSnapshotTip: 977289, loop: { stepSec: 1, restarts1h: 4 } }, 977289).code === 'crashloop');
+  ok('server watch: chain reads failing (Nov 29: huge tokens, 2 behind, restarting)', SW.judge({ tip: 978105, lastSnapshotTip: 978103, loop: { stepSec: 30, restarts1h: 7, errorRun: 3, lastHint: 'new pet tokens could not be read' } }, 978107).code === 'failing');
+  ok('server watch: burn check down while no build runs', SW.judge({ tip: 978109, lastSnapshotTip: 978109, loop: { stepSec: 3 }, check: { state: 'idle' }, builder: { running: false } }, 978109).code === 'nocheck');
+  ok('server watch: burn check paused for a build is fine', SW.judge({ tip: 978109, lastSnapshotTip: 978103, loop: { stepSec: 3 }, check: { state: 'paused' }, builder: { running: true } }, 978109) === null);
   ok('server watch: world far behind', SW.judge({ tip: 977289, lastSnapshotTip: 977260 }, 977289).code === 'world');
   ok('server watch: feed far behind (Nov 24: feed at 977,257, server fine)', SW.judge({ tip: 977329, lastSnapshotTip: 977328, loop: { stepSec: 2 } }, 977329, 977257).code === 'feed');
   ok('server watch: feed a few blocks behind is fine', SW.judge({ tip: 977329, lastSnapshotTip: 977328 }, 977329, 977320) === null);

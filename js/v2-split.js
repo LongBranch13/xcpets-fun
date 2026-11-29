@@ -221,7 +221,24 @@
   }
   /* the server's burn check is up and current: the device check need not warm up in the background (it still runs if a burn needs it) */
   var serverReady = false;
-  function noteCheck(h) { serverReady = !!(h && h.check && h.check.state === 'ready' && h.check.tip >= (h.tip || 0)); }
+  function noteCheck(h) { serverReady = !!(h && h.check && h.check.state === 'ready' && h.check.tip >= (h.tip || 0)); if (serverReady) checkBack(); }
+  /* Nov 29 2026 (Jake: 'The check did not finish' right above '🟢 Up to date'): when the game server was stuck, this device's check failed
+   * too and the bar kept saying so for good, while the status line (the published world, still fresh) said all was well. The failure now
+   * says what it means and that it tries again by itself (20 s, 40 s, ... up to 5 minutes, while a burn or Verify asked for it), and the
+   * note goes as soon as the server's check or this device's check is ready again. */
+  var FAIL_TXT = 'Burns are paused: the check before signing did not finish (the game server may be busy). Trying again by itself. Nothing was burned.';
+  var failShown = false, failN = 0, failT = 0;
+  function checkFailedNote() {
+    var b = wantBar && document.getElementById('splitViewBar'); if (b) { b.textContent = FAIL_TXT; failShown = true; }
+    if (failT || !wantBar) return;
+    var ms = Math.min(300000, 20000 * Math.pow(2, Math.min(failN++, 4)));
+    failT = setTimeout(function () { failT = 0; if (!ready && !serverReady) startVerify(true); }, ms);
+  }
+  function checkBack() {
+    failN = 0; if (failT) { clearTimeout(failT); failT = 0; }
+    if (!failShown) return; failShown = false;
+    var b = document.getElementById('splitViewBar'); if (b && b.textContent === FAIL_TXT) b.textContent = 'The game server checks burns again. Burns are open.';
+  }
   function pingHealth() {
     var root = base();
     if (!root || typeof fetch !== 'function') return Promise.resolve(healthTipN);
@@ -998,7 +1015,7 @@
     try { worker.postMessage({ cmd: 'sync', sigs: sigs, onlyChanged: !full }); } catch (e) {}
   }
   function unlock(m) {
-    ready = true;
+    ready = true; failShown = false; failN = 0; if (failT) { clearTimeout(failT); failT = 0; }
     var S = window.V2Mock && V2Mock.state && V2Mock.state();
     if (S) { S.viewChecked = true; S.provisional = false; S.verified = true; }
     var note = document.getElementById('splitViewBar');
@@ -1074,7 +1091,7 @@
       if (!j || !(j.tip > 0)) return;
       liveStat.pushes++; liveRetry = 0;
       noteHealth(j.tip);
-      if (j.ck >= j.tip) serverReady = true;
+      if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
       }
@@ -1105,7 +1122,7 @@
       worker.onerror = function (ev) { window.__xcpVerifyErr = 'worker: ' + String(ev && ev.message || ''); var w0 = pending; pending = {}; Object.keys(w0).forEach(function (k) { try { w0[k]({ ok: false, skip: ['The check stopped with an error. Nothing was burned. Press Retry.'] }); } catch (e) {} }); failed(); res({ ok: false }); };
       /* a failed check (network, bad hash) must not stick: the next burn or Verify starts a fresh one */
       function failed() {
-        var b = wantBar && document.getElementById('splitViewBar'); if (b) b.textContent = 'The check did not finish. The published world is still on screen.';
+        checkFailedNote();
         var w0 = worker; setTimeout(function () { if (worker === w0 && !ready) { try { w0.terminate(); } catch (e) {} worker = null; readyP = null; lastProg = null; } }, 0);
       }
       /* the same world the page painted from (it may be this page's rules' world rather than latest.json) */
