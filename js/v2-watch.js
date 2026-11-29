@@ -41,10 +41,17 @@
   function key(e) { return e.tx + ':' + e.cat + ':' + e.pet; }
   function petsOf(e) { var o = []; if (e.pet != null) o.push(+e.pet); (e.ids || []).forEach(function (i) { o.push(+i); }); e.t.forEach(function (x) { if (x && x.pet != null) o.push(+x.pet); }); return o; }
   function mineEv(e) { if (!MINE) return true; return petsOf(e).some(function (i) { return MINE[i]; }); }
+  /* ---- one player's pets on a fast world (Nov 28 2026): the published world holds only some pets, so "Watch one player" listed few or
+   * none. Their published owner pages are read with js/v2-lookup.js (the same reader as the other-wallet lookup, one screen of pages). ---- */
+  var OWN = null, ownAsk = '', lookP = null;
+  function lookupLib() { if (root.V2Lookup) return Promise.resolve(); if (lookP) return lookP;
+    lookP = new Promise(function (res) { var t = d.createElement('script'); t.src = 'js/v2-lookup.js?v=merge1124'; t.onload = res; t.onerror = res; d.body.appendChild(t); }); return lookP; }
+  function loadOwner() { if (!ADDR || ownAsk === ADDR || !W || !W._view) return; var a = ownAsk = ADDR;
+    lookupLib().then(function () { return root.V2Lookup && root.V2Lookup.loadOwner ? root.V2Lookup.loadOwner(a) : null; }).then(function (r) { if (a !== ADDR || !r) return; OWN = r; refresh(true); }, function () { if (a === ADDR) ownAsk = ''; }); }
   /* ---- build the world view ---- */
   function build() { var w = M.world(); if (!w || !w.pets) return false; if (W && w === W && EV.length) return false; W = w;
     MINE = null; if (ADDR) { MINE = {}; var A = ADDR.toLowerCase(); w.pets.forEach(function (p) { if (p && !p.released && String(p.owner || '').toLowerCase() === A) MINE[p.id] = 1; }); }
-    var all = L.events(w, V).filter(mineEv), fresh = [];
+    var all = (L.list || L.events)(w, V).filter(mineEv), fresh = [];
     if (!firstBuild) all.forEach(function (e) { if (!seen[key(e)]) fresh.push(e); }); all.forEach(function (e) { seen[key(e)] = 1; });
     EV = all; stageQueue(fresh); firstBuild = false; return true; }
   /* ---- the stage ---- */
@@ -84,23 +91,25 @@
         '<span class="wt-body"><span><span aria-hidden="true">' + e.icon + '</span> ' + line(e, true) + '</span><span class="wt-meta"><span class="wt-time" data-b="' + e.block + '">' + esc(timeTxt(e.block)) + '</span> · block ' + fmt(e.block) + ' · ' + CAT[e.cat] + '</span></span></li>'; }).join('')
       : '<li class="wt-empty muted">' + (ADDR ? 'No events about this player\u2019s pets in the last ' + Math.round(L.WINDOW / 144) + ' days.' : 'Nothing in the last ' + Math.round(L.WINDOW / 144) + ' days.') + '</li>';
     var bs = {}; vis2.forEach(function (e) { bs[e.block] = 1; }); Object.keys(bs).slice(0, 12).forEach(function (b) { needTime(+b); }); thumbs(box, true); }
+  var SHOW_N = 60;
   function petsPanel() { var sec = $('wtPets'); if (!sec) return; if (!ADDR) { sec.hidden = true; return; } sec.hidden = false;
     var L2 = W.pets.filter(function (p) { return p && MINE[p.id]; }), alive = L2.filter(function (p) { return !p.dead || p.zombie; });
     L2.sort(function (a, b) { return ((a.dead && !a.zombie) ? 1 : 0) - ((b.dead && !b.zombie) ? 1 : 0) || (b.stage | 0) - (a.stage | 0) || (b.tier | 0) - (a.tier | 0) || a.id - b.id; });
-    $('wtPetsH').textContent = 'Pets of ' + short(ADDR) + ': ' + fmt(L2.length) + (L2.length === 1 ? ' pet' : ' pets') + ' (' + fmt(alive.length) + ' alive)';
-    var SN = V.STAGE_NAMES || [], SHOW = 60;
+    var na = Math.max(alive.length, (OWN && OWN.alive) || 0);
+    $('wtPetsH').textContent = 'Pets of ' + short(ADDR) + ': ' + (W._view ? fmt(na) + ' alive' + (OWN && OWN.capped ? ' (showing ' + fmt(Math.min(L2.length, SHOW_N)) + ')' : '') : fmt(L2.length) + (L2.length === 1 ? ' pet' : ' pets') + ' (' + fmt(alive.length) + ' alive)');
+    var SN = V.STAGE_NAMES || [], SHOW = SHOW_N;
     $('wtGrid').innerHTML = L2.length ? L2.slice(0, SHOW).map(function (p) { var dead = p.dead && !p.zombie;
       return '<a class="wt-pet' + (dead ? ' wt-dead' : '') + '" href="pet.html?id=' + p.id + '"><canvas width="32" height="32" data-id="' + p.id + '" aria-hidden="true"></canvas><span class="wt-pn">#' + p.id + (p.name ? ' ' + esc(p.name) : '') + '</span><span class="wt-ps">' + esc((p.zombie ? 'Zombie' : dead ? 'Dead' : SN[p.stage] || '') + ' · ' + (V.petSpeciesLabel ? V.petSpeciesLabel(p) : p.species)) + '</span></a>'; }).join('') + (L2.length > SHOW ? '<p class="small muted">and ' + fmt(L2.length - SHOW) + ' more on <a href="play.html?addr=' + encodeURIComponent(ADDR) + '">the full list</a>.</p>' : '')
-      : '<p class="muted">No pets for this address yet. Check the address, or this player has not hatched one.</p>';
+      : W._view && !OWN ? '<p class="muted">Loading this player\u2019s pets…</p>' : '<p class="muted">No pets for this address yet. Check the address, or this player has not hatched one.</p>';
     thumbs($('wtGrid'), false); }
-  function status() { var el = $('wtStatus'); if (!el || !W) return; var beh = M.behind ? M.behind() : 0, live = W.pets.filter(function (p) { return p && !p.dead && !p.released && !p.community; }).length;
-    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Block <b>' + fmt(W.tip) + '</b>' + (timeTxt(W.tip) ? ' (<span class="wt-time" data-b="' + W.tip + '">' + esc(timeTxt(W.tip)) + '</span>)' : '') + ' · <b>' + fmt(live) + '</b> pets alive' + (beh ? ' · catching up ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') : '') + ' · new blocks checked every minute'; needTime(W.tip); }
-  function refresh() { try { var ch = build(); if (ch) { ticker(); petsPanel(); if (!cur || (Q.length && Q[0].wtNew && cur !== Q[0])) loadAnims().then(function () { if (Q.length) show(Q[0]); else idle(); kick(); }); } status(); } catch (e) { if (root.console) console.warn('[watch] refresh', e); } }
+  function status() { var el = $('wtStatus'); if (!el || !W) return; var pt = (L.pub && L.pub() && L.pub().tip) || 0, beh = Math.max(0, (M.behind ? M.behind() : 0) - Math.max(0, pt - (W.tip || 0))), live = W.pets.filter(function (p) { return p && !p.dead && !p.released && !p.community; }).length;
+    el.innerHTML = '<span class="lv-dot" aria-hidden="true"></span> Block <b>' + fmt(Math.max(W.tip, pt)) + '</b>' + (timeTxt(Math.max(W.tip, pt)) ? ' (<span class="wt-time" data-b="' + Math.max(W.tip, pt) + '">' + esc(timeTxt(Math.max(W.tip, pt))) + '</span>)' : '') + ' · <b>' + fmt(live) + '</b> pets alive' + (beh ? ' · catching up ' + fmt(beh) + ' block' + (beh === 1 ? '' : 's') : '') + ' · new blocks checked every minute'; needTime(W.tip); }
+  function refresh(force) { if (force === true) W = null; try { var ch = build(); loadOwner(); if (ch) { ticker(); petsPanel(); if (!cur || (Q.length && Q[0].wtNew && cur !== Q[0])) loadAnims().then(function () { if (Q.length) show(Q[0]); else idle(); kick(); }); } status(); } catch (e) { if (root.console) console.warn('[watch] refresh', e); } }
   /* ---- the share bar ---- */
   function shareUrl() { return 'https://xcpets.fun/live.html?view=big' + (ADDR ? '&addr=' + encodeURIComponent(ADDR) : ''); } /* live-merge-1123: Watch is now Live's 📺 Big screen */
   function setAddr(a) { ADDR = a; try { history.replaceState(null, '', location.pathname + '?view=big' + (a ? '&addr=' + encodeURIComponent(a) : '')); } catch (e) {}
     $('wtWho').textContent = a ? 'Watching ' + short(a) + '\u2019s pets' : 'Watching everyone'; $('wtAll').hidden = !a; $('wtLink').value = shareUrl();
-    W = null; EV = []; Q = []; cur = null; seen = {}; firstBuild = true; refresh(); }
+    W = null; EV = []; Q = []; cur = null; seen = {}; firstBuild = true; OWN = null; ownAsk = ''; refresh(); }
   function wire() { $('wtPause').onclick = function () { setPaused(!paused); }; $('wtNext').onclick = function () { next(1); kick(); }; $('wtPrev').onclick = function () { next(-1); kick(); };
     $('wtForm').addEventListener('submit', function (ev) { ev.preventDefault(); var a = $('wtAddr').value.trim(), er = $('wtErr');
       if (a && !ADDR_RE.test(a)) { er.textContent = 'That does not look like a Bitcoin address (bc1…, 1… or 3…).'; return; } er.textContent = ''; setAddr(a); });

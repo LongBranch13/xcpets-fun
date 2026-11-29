@@ -8,6 +8,7 @@
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), zlib = require('zlib');
 const Art = require('../../js/v2-art');
 const PetScore = require('../../js/pet-score');
+const LiveFeed = require('../../js/v2-live');
 const PET_SHARD = 2000;
 const PAGE = 24;
 const COLD_KEYS = ['wizard', 'kek', 'homer', 'rabbit', 'groyper', 'funtrump', 'djpepe']; /* groyper: community pet #7 (Nov 24 2026); reaches the VPS with a server-repair code update */
@@ -346,7 +347,7 @@ function streakAt(p, tip) {
  *  - best: each wallet's best pet by rarity then stage (WAGMI and burn boards) for the wallets those boards can show,
  *  - pets: the rank rows of every pet named above and every tokenized pet (dead ones too, so Proof Parade can leave them out).
  * The page shows the first rows from it and reads rank.json only when someone asks for more (species, Show more, Find, a week). */
-const LEAD_SHARD = '99900', LEAD_TOP = 300, SHOP_SHARD = '99901';
+const LEAD_SHARD = '99900', LEAD_TOP = 300, SHOP_SHARD = '99901', LIVE_SHARD = '99902', RECENT_SHARD = '99903', RECENT_BLOCKS = 432; /* LIVE_SHARD: a pet-shard name so every server and copy already serves it (server.js viewRel) */
 function leadFile(rows, hashes, tip, rsig, who, deedIds) {
   const RW = [1, 3, 10, 33], WEEK = 1008, live = rows.filter(r => !r.dead && !r.rel && (r.id | 0) !== 1765);
   const want = new Set(), tops = {}, players = {}, counts = {};
@@ -434,6 +435,29 @@ function rankPet(p, rec, tip, hof, bits) {
   if (rec._ac) row._ac = 1;
   if (rec._bh) row._bh = rec._bh;
   return row;
+}
+/* Live feed (Nov 28 2026, Jake: the Live place "is supposed to show whats happening" and showed "0 events"): the page's list of the last
+ * 14 days (js/v2-live.js events) reads the replay log, every pet and the full feed history; a fast page has none of them. Worked out
+ * here on the full world, with the pets the rows name (their view records, owner included). Display only; ~1,400 events, ~800 pets: ~2.3 MB, ~210 KB brotli. Written as view/p/99902.json. */
+function liveOf(world, meta, wornBy, tables, opt) {
+  const V = meta && meta.ctx && meta.ctx.V2Rules;
+  if (!V || !world || !world.log) return null;
+  try {
+    const out = LiveFeed.forServer(world, V), by = world.byId || {}, pets = [];
+    out.ids.forEach(id => { const p = by[id]; if (!p || ((p.id | 0) === 1765 && p.dead)) return; const rec = viewPet(p, wornBy.get(p.id) || [], tables, opt); rec.owner = p.owner || ''; pets.push(rec); });
+    return { ev: out.ev, pets: pets, window: out.window };
+  } catch (e) { console.error('live feed: ' + String(e && e.message || e).split('\n')[0]); return null; }
+}
+/* Recent burn lines (Nov 28 2026, same cause as the Live feed): a fast page's log was raw tag text from /xp/v1/sync (js/v2-view-log.js),
+ * with no pet ids, gear ids or results, so the "while you were away" feed and cemetery animations (FIRST_WINDOW 432 blocks), the gear
+ * "new" marks, the last Pepe Wheel spin and the burn log saw little or nothing. The replay's own lines for the last 432 blocks ride here
+ * (view/p/99903.json, summary.recentLog); the page adds raw lines only for blocks after this world. Display only. */
+function recentOf(world, tip) {
+  const lo = tip - RECENT_BLOCKS, L = world && world.log;
+  if (!Array.isArray(L)) return null;
+  let i = L.length;
+  while (i > 0 && L[i - 1] && L[i - 1].block > lo) i--;
+  return L.slice(i).filter(l => l && l.block != null && l.block > lo && l.block <= tip).map(l => copy(l));
 }
 function stashRec(g) {
   const o = Art.slimGear(g);
@@ -541,6 +565,8 @@ function write(dir, world, meta) {
     if (QM) QV.questOdds(world, QM, Object.keys(QV.QUESTS)[0], tip + 1); } catch (e) {}
   const st = stateOf(world, tip);
   const looksBy = looksByHolder(world);
+  const live = liveOf(world, meta, wornBy, tables, opt);
+  let recent = null; try { recent = recentOf(world, tip); } catch (e) { console.error('recent log: ' + String(e && e.message || e).split('\n')[0]); }
   return spill().then(() => {
   const summary = {
     v: 3, tip: tip, rsig: rsig, n: n, alive: alive, dead: dead, released: released,
@@ -578,6 +604,10 @@ function write(dir, world, meta) {
     gods: gods,
     /* the whole game's Pet Score curve (see above); ~90 KB raw, ~28 KB gzipped at 207,000 pets. Older summaries have none */
     psBase: psBase || undefined,
+    /* the Live feed's events and pets (see liveOf); older summaries have none and the page works the list out itself */
+    live: live ? 'view/p/' + LIVE_SHARD + '.json' : undefined,
+    /* the replay's burn lines of the last RECENT_BLOCKS blocks (see recentOf) */
+    recentLog: recent ? 'view/p/' + RECENT_SHARD + '.json' : undefined,
     /* FAST WORLD STATE (see STATE_OWN / STATE_SKIP / STATE_SLIM): every other rules table, so a page reads what a replay reads */
     state: st.state,
     stateBig: st.big.length ? st.big : undefined
@@ -694,6 +724,12 @@ function write(dir, world, meta) {
     bytes += writeJson(path.join(dir, 'zombies.json'), { v: 2, tip: tip, rsig: rsig, n: zpets.length, huntedBy: huntedBy, altars: altars, mg: mg, pets: zpets });
     files++;
     bytes += writeJson(path.join(dir, 'owners.json'), owners); files++;
+    if (recent) { bytes += writeJson(path.join(dir, 'p', RECENT_SHARD + '.json'), { v: 1, tip: tip, rsig: rsig, from: tip - RECENT_BLOCKS + 1, log: recent }); files++; }
+    if (live) {
+      const used = [], map = new Map();
+      live.pets.forEach(rec => { if (rec._h == null) return; const bh = hashes[rec._h]; let ix = map.get(bh); if (ix == null) { ix = used.length; used.push(bh); map.set(bh, ix); } rec._h = ix; });
+      bytes += writeJson(path.join(dir, 'p', LIVE_SHARD + '.json'), { v: 1, tip: tip, rsig: rsig, window: live.window, hashes: used, ev: live.ev, pets: live.pets }); files++;
+    }
     const rankPets = [];
     const rankText = fs.readFileSync(path.join(tmp, 'rank.ndjson'), 'utf8');
     rankText.split('\n').forEach(line => { if (line) rankPets.push(JSON.parse(line)); });
