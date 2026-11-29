@@ -2370,7 +2370,10 @@
    * (V2Rules.petThresholds: species scale + the owner's Mythic discount; the community pet keeps its own scale). Display only (2026-10-19, build mythic-target-fix):
    * every care target / Mythic line / progress bar uses this so the My Pets card, detail panel and pet page agree. pct = care toward Mythic, capped at 100. */
   function careTarget(w, p, tip) { var V = window.V2Rules, th = V.petThresholds ? V.petThresholds(w, p, tip) : V.thresholdsFor(p.species, tip), base = V.thresholdsFor(p.species, tip);
-    return { th: th, mythic: th[5], discount: th[5] < base[5], pct: Math.min(100, 100 * p.care / th[5]) }; }
+    /* MYTHIC NEVER EATS (Nov 29 2026, Jacob): a Mythic for good (moved Mythic on a wallet without the shortcut: 21,000 of 69,069) is done growing,
+     * so its bar is full and done = true (cards say "· Mythic" instead of a line it never needs to reach). The pet's own state decides, never the ladder. */
+    var done = V.mythicNoMeal ? V.mythicNoMeal(p) : !!(p && (p.ascended || p.mythicCare || p.stage === 5));
+    return { th: th, mythic: th[5], discount: th[5] < base[5], pct: done ? 100 : Math.min(100, 100 * p.care / th[5]), done: done }; }
   /* starve-warning (2026-10-19, owner option B 7:34 AM CT; replaces the burial-choice draft): display only, NO rule changes.
    * A living, non-Mythic, non-released, non-community pet that is neglected (3+ chain days unfed, V2Rules liveAt p.neglected) and wears gear gets a
    * starvation warning: countdown = the engine's own death block (liveAt: deathBlock = (day(last feed or hatch, or the live clock anchor) + NEGLECT_DAYS + 1) x 144)
