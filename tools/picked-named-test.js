@@ -56,7 +56,9 @@ function plans(x) {
   return out; }
 const tag = p => V.parseTag(p.tag);
 const named = (p, x) => V.runTargets(x || w, me, tag(p), NB, []);
-const DIFF = /different pets/;
+/* the picked = named check's refusals: 'different pets' or, for a feed run whose shifted list only drops picked pets, the same check names them
+ * ('this feed would waste XCPETS: #N not at its place', pickSendWhy since PR 350). Both stop the burn before signing. */
+const DIFF = /different pets|not at its place/;
 
 /* A. plans made on the full world: the rules read exactly the picked pets, and the check never cries wolf */
 const full = plans(w), kinds = Object.keys(full);

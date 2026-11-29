@@ -57,7 +57,9 @@ ok(w3.byId[egg.id].care === e.care && l3 >= 1, 'a third meal that day is refused
 
 /* the road to Mythic: same day count as a pet born a Hatchling and fed on its hatch day */
 V._setEggHatch(null);
-const wo = run([row(ME, 'pet:hatch', nb, hatchAmt), row(ME, 'pet:feed:' + w0.nextPet, b2, 600)], b2), po = wo.byId[w0.nextPet];
+/* the old pet is found by owner, not by w0.nextPet: real births still pending at the feed tip (bred pets landing a few blocks later) can take the next numbers first */
+const woH = run([row(ME, 'pet:hatch', nb, hatchAmt)], nb), oldId = (mineNew(woH)[0] || {}).id;
+const wo = run([row(ME, 'pet:hatch', nb, hatchAmt), row(ME, 'pet:feed:' + oldId, b2, 600)], b2), po = wo.byId[oldId];
 ok(po && po.care === e.care, 'same care after the hatch day as before the change (old Hatchling fed once: ' + (po && po.care) + ', new egg hatched + fed: ' + e.care + ')');
 V._setEggHatch(nb);
 
