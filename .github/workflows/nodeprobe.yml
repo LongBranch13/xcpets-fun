@@ -32,6 +32,22 @@ jobs:
               t = Date.now(); const s = await fetch(B + '/xp/v1/shop?cb=' + Date.now()).then(r => r.json()).catch(e => ({ error: e.message }));
               console.log('shop', (Date.now() - t) + ' ms', JSON.stringify({ ok: s.ok, tip: s.tip, rsig: s.rsig, listings: (s.listings || []).length, pets: (s.pets || []).length, orders: (s.orders || []).length, open: s.open, error: s.error }));
             })();"
+      - name: Live pets (mine answers and the live stream)
+        run: |
+          node -e "
+            const B = 'https://node.xcpets.fun';
+            (async () => {
+              const l = await fetch(B + '/xp/v1/world/latest.json?cb=' + Date.now()).then(r => r.json());
+              for (const me of ['bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD']) {
+                const t = Date.now(), j = await fetch(B + '/xp/v1/mine?me=' + me + '&since=' + (l.tip - 3)).then(r => r.json()).catch(e => ({ error: e.message }));
+                console.log('mine (test wallet)', (Date.now() - t) + ' ms', JSON.stringify({ ok: j.ok, tip: j.tip, since: j.since, floor: j.floor, rsig: j.rsig, pets: (j.pets || []).length, error: j.error }));
+              }
+              const ctl = new AbortController(), r = await fetch(B + '/xp/v1/live', { signal: ctl.signal }), rd = r.body.getReader(); let txt = '';
+              const stop = setTimeout(() => ctl.abort(), 8000);
+              try { while (!/data: /.test(txt)) { const x = await rd.read(); if (x.done) break; txt += new TextDecoder().decode(x.value); } } catch (e) {}
+              clearTimeout(stop); try { ctl.abort(); } catch (e) {}
+              console.log('live stream', r.status, r.headers.get('content-type'), (txt.match(/data: .*/) || ['no data'])[0]);
+            })().catch(e => console.log('live probe failed:', e.message));"
       - name: Raids in the slim view
         run: |
           node -e "
