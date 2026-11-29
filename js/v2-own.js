@@ -47,7 +47,7 @@
   var poC = { k: null, s: null, out: [] };
   function pileOrder(me) { var out = [], seen = {}; if (!me) return out; try { var net = (root.LiveEngine && root.LiveEngine.CFG && root.LiveEngine.CFG.network) || 'mainnet', ls = root.localStorage;
       var k = 'xcpets-hidden-' + net + '-' + me, s = ls ? ls.getItem(k) || '[]' : '[]'; if (poC.k === k && poC.s === s) return poC.out.slice();
-      var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice() }; } catch (e) {}
+      var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice(), v: (poC.v || 0) + 1 }; } catch (e) {}
     return out; }
   function pileIds(me) { var h = {}; pileOrder(me).forEach(function (id) { h[id] = 1; }); return h; }
   function pendingHd() { try { var u = root.V2UI, o = u && u.pendingFeedIds && u.pendingFeedIds(); return (o && o.hd) || {}; } catch (e) { return {}; } }
@@ -82,6 +82,12 @@
     var P = ownerPets(w, me), out = [], i;
     for (i = 0; i < P.length; i++) if (P[i] && P[i].owner === me && atRisk(P[i], me, w.tip, o)) out.push(P[i]);
     RISK = { w: w, P: P0, n: P0.length, tip: w.tip, me: me, ks: ks, out: out }; return out.slice(); }
-  var api = root.V2Own = { ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  /* stamp(w, me): one short text that changes whenever this wallet's answers can (new world object or pets array, pet count, block, this
+   * browser's Discard pile, discards waiting to confirm). Timers that recount a wallet every few seconds skip the work while it is the same
+   * (wallet-ladder, Nov 28 2026: the next-step line and the spins badge recounted 40,000 pets every 1.2-3 s, ~100 ms each at phone speed). */
+  var SW = typeof WeakMap === 'function' ? new WeakMap() : null, swN = 0;
+  function stamp(w, me) { if (!w || !me) return ''; var P = w.pets || [], wi = SW && SW.get(w), pi = SW && SW.get(P); if (SW && !wi) { wi = ++swN; SW.set(w, wi); } if (SW && !pi) { pi = ++swN; SW.set(P, pi); }
+    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(',')].join('|'); }
+  var api = root.V2Own = { stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);
