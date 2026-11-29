@@ -216,7 +216,10 @@
     if (!b) { b = d.createElement('button'); b.type = 'button'; b.id = 'ipUrg'; b.className = 'ip-urg'; b.title = 'Neglected pets (3+ days unfed): they die after 7 unfed days. Tap to sort by most urgent.'; tab.parentNode.insertBefore(b, tab.nextSibling);
       b.onclick = function () { var s = $('fSort'); if (s) { s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); } var pp = $('petsPanel'); if (pp) pp.scrollIntoView({ behavior: 'smooth' }); }; }
     b.textContent = '🪦 ' + n; b.setAttribute('aria-label', n + ' neglected pets, sort by most urgent'); }
-  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), L = myLive(w), mm = me(); if (!pp || !w) return; var day = Math.floor(w.tip / BPD);
+  var nbaK = null;
+  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), mm = me(); if (!pp || !w) return; var day = Math.floor(w.tip / BPD);
+    var k = V2Own.stamp(w, mm) + '|' + ls('xcpets-ip-nba') + '|' + (window.XCPETS_FEED_ALL_PAUSED === true) + '|' + !!box; if (k === nbaK && (!box || box.isConnected)) return; nbaK = k; /* wallet-ladder: recount only when the wallet's answers can have changed */
+    var L = myLive(w);
     if (ls('xcpets-ip-nba') === String(day) || !L.length) { if (box) box.remove(); return; }
     var starve = urgent(w), hungry = L.filter(function (p) { return p.nextMeal && V2Own.canEat(p, mm); }) /* Nov 28 2026: discarded pets are never "hungry" here (same as Today) */, line = '';
     if (starve.length) line = '🪦 ' + starve.length + ' neglected pet' + (starve.length === 1 ? '' : 's') + ' · first dies in ~' + left(Math.min.apply(null, starve.map(function (p) { return p.deathBlock - w.tip; }))) + ' · <a href="#" data-ipnba="urgent">see most urgent ▸</a>';
