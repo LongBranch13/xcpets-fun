@@ -439,7 +439,7 @@
   function gearRoll(w, wins, ME, done) { done = done || function () { }; var ev = null; try { ev = gearOf(w, wins, ME); } catch (e) { ev = null; } if (!ev || reduced() || BUSY) { done(); return; } play(ev, { w: w, done: done, noQueue: true }); }
   /* ---- confirmed events for one wallet, from the replayed world ---- */
   function seenKey(ME) { return 'xcpets-life-seen-' + ME; } function stKey(ME) { return 'xcpets-life-st-' + ME; }
-  function careOf(w, p, tip, careAt) { var R = window.V2Rules; try { var th = R.petThresholds(w, p, tip), s = R.stageFor(careAt, th); if (s >= 5) return { a: 1, b: 1, mythic: true };
+  function careOf(w, p, tip, careAt) { var R = window.V2Rules; if (R && R.mythicNoMeal && R.mythicNoMeal(p)) return { a: 1, b: 1, mythic: true }; /* a Mythic for good (moved Mythic) */ try { var th = R.petThresholds(w, p, tip), s = R.stageFor(careAt, th); if (s >= 5) return { a: 1, b: 1, mythic: true };
       var lo = th[s], hi = th[s + 1], m = R.mealFor(careAt - 1, p.species, tip, th), b4 = careAt - m; if (!(m > 0) || b4 + R.mealFor(b4, p.species, tip, th) !== careAt) b4 = careAt - (hi - lo) * 0.15;
       return { a: clamp((b4 - lo) / (hi - lo), 0, 1), b: clamp((careAt - lo) / (hi - lo), 0, 1) }; } catch (e) { return null; } }
   function collect(w, ME, tip) { if (!w || !w.log || !ME) return []; tip = tip || w.tip || 0; var k = seenKey(ME), seen = null; try { seen = JSON.parse(localStorage.getItem(k)); } catch (e) { }
