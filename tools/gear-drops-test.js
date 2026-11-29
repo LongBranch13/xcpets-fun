@@ -25,7 +25,7 @@ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }
 /* the wallet with the most living pets it has not discarded (pet:hd) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community && !p.hd) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb), dust0 = (w0.dust && w0.dust[me]) || 0;
-const spins0 = V.spinsLeft(w0, me, nb), pet0 = w0.pets.find(p => p.owner === me && !p.dead && !p.released && !p.community && !p.hd && p.stage < 5);
+const earned = w => (w.spins && w.spins[me] ? w.spins[me].earned - w.spins[me].used : 0), spins0 = earned(w0), pet0 = w0.pets.find(p => p.owner === me && !p.dead && !p.released && !p.community && !p.hd && p.stage < 5);
 ok(!!me && cnt[me] > 50 && !!pet0, 'test wallet ' + me.slice(0, 10) + '… has ' + cnt[me] + ' living pets');
 
 /* 1 + 2: parse and the gate */
@@ -38,15 +38,18 @@ ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:dustroll:' + pet0.id + ':GRIP'
 
 /* gate off: a lucky drop still gives a saved spin (replay SAME); gate on: Dust instead */
 /* not discarded (pet:hd): a discarded pet is refused a meal, and the biggest wallets discard thousands (Evan 977,999+) */
-const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5 && !p.hd && !p.feedDays[dayNb] && !V.isZombie?.(p)).slice(0, 400).map(p => p.id);
-const FEEDS = hungry.map(id => row(me, 'pet:feed:' + id, nb, 100000)), feedRows = () => FEEDS; /* same rows (same tx hashes = same drops) either side of the gate */
+const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5 && !p.hd && !p.feedDays[dayNb] && V.burnMeal(p, nb)).slice(0, 400);
+/* each meal at its real price: a 100,000 XCPETS overpay per meal (40M in all) finished the White Rabbit and the raid boss in the test block (Nov 29 2026),
+ * and their prizes moved the wallet's spin total. Saved spins are counted as the rule writes them (w.spins[me].earned / .used), not spinsLeft,
+ * which also counts raid / community prizes (fireSpins) and Mythic overflow. isZombie was never exported (isZ is): zombies used to be picked and refused. */
+const FEEDS = hungry.map(p => row(me, 'pet:feed:' + p.id, nb, p.nextMeal)), feedRows = () => FEEDS; /* same rows (same tx hashes = same drops) either side of the gate */
 ok(hungry.length >= 100, hungry.length + ' hungry pets to feed one by one');
 let wf0 = run(feedRows(nb), nb);
-const tok0 = wf0.log.filter(e => e.kind === 'token' && e.block === nb), spinsF0 = V.spinsLeft(wf0, me, nb + 1), dustF0 = (wf0.dust && wf0.dust[me]) || 0; wf0 = null;
+const tok0 = wf0.log.filter(e => e.kind === 'token' && e.block === nb), spinsF0 = earned(wf0), dustF0 = (wf0.dust && wf0.dust[me]) || 0; wf0 = null;
 ok(tok0.length > 0 && tok0.every(e => e.spin) && spinsF0 === spins0 + tok0.length && dustF0 === dust0, 'gate off: feeding them found ' + tok0.length + ' lucky drops, each a saved spin (' + spins0 + ' -> ' + spinsF0 + ')');
 V._setGearDrops(nb);
 let wf1 = run(feedRows(nb), nb);
-const tok1 = wf1.log.filter(e => e.kind === 'token' && e.block === nb), spinsF1 = V.spinsLeft(wf1, me, nb + 1), dustF1 = (wf1.dust && wf1.dust[me]) || 0; wf1 = null;
+const tok1 = wf1.log.filter(e => e.kind === 'token' && e.block === nb), spinsF1 = earned(wf1), dustF1 = (wf1.dust && wf1.dust[me]) || 0; wf1 = null;
 ok(tok1.length === tok0.length && tok1.every(e => e.dust === V.LUCKY_DUST && !e.spin), 'gate on: the same ' + tok1.length + ' lucky drops each give ' + V.LUCKY_DUST + ' Gear Dust (' + (tok1[0] && tok1[0].msg) + ')');
 ok(spinsF1 === spins0 && dustF1 === dust0 + V.LUCKY_DUST * tok1.length, 'no new saved spins; Dust ' + dust0 + ' -> ' + dustF1 + '; spins already saved still there (' + spinsF1 + ')');
 

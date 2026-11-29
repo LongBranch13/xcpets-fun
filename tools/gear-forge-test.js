@@ -44,8 +44,10 @@ wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its ch
 V._setGearForge(nb);
 const k0 = kinds(w0, me), worn0 = mine(w0, me).filter(g => g.on != null).map(g => g.gid).sort().join();
 const pv = V.forgePreview(w0, me, 'smash', 0, nb);
+/* the wallet may already hold Dust (lucky drops give Dust from 978,000, Nov 28 2026): the smash adds to it */
+const dust0 = (w0.dust && w0.dust[me]) || 0;
 let wS = run([row(me, 'pet:smash:C', nb)], nb), k1 = kinds(wS, me);
-ok(last(wS).kind === 'smash' && wS.dust[me] === pv.dust && pv.dust > 0, 'smash Commons: ' + last(wS).msg + ' (preview said ' + pv.n + ' pieces, ' + pv.dust + ' dust)');
+ok(last(wS).kind === 'smash' && wS.dust[me] === dust0 + pv.dust && pv.dust > 0, 'smash Commons: ' + last(wS).msg + ' (preview said ' + pv.n + ' pieces, ' + pv.dust + ' dust)');
 ok(Object.keys(k0).every(id => k1[id] >= 1), 'every piece the wallet owned still has at least one copy (' + Object.keys(k0).length + ' kinds)');
 ok(mine(wS, me).filter(g => g.on != null).map(g => g.gid).sort().join() === worn0, 'no worn piece was smashed');
 ok(Object.keys(wS.items).map(k => wS.items[k]).filter(g => g.spent && g.spent.why === 'smash').every(g => (g.tier | 0) === 0 && g.owner == null), 'only Commons melted, and they belong to nobody now');
@@ -75,7 +77,7 @@ w1 = null;
 /* 5 */
 let wD0 = run([row(me, 'pet:smash:L', nb), row(me, 'pet:dustroll:' + one, nb + 1)], nb + 1), d0 = wD0.dust[me];
 const smL = wD0.log.filter(l => l.kind === 'smash').pop();
-if (smL && (smL.dust || 0) >= 100) ok(last(wD0).kind === 'roll' && last(wD0).dust && d0 === smL.dust - 100, 'dust roll: ' + last(wD0).msg);
+if (smL && dust0 + (smL.dust || 0) >= 100) ok(last(wD0).kind === 'roll' && last(wD0).dust && d0 === dust0 + smL.dust - 100, 'dust roll: ' + last(wD0).msg);
 else ok(last(wD0).kind === 'rejected' && /Gear Dust/.test(last(wD0).msg), 'dust roll without 100 dust is rejected: ' + last(wD0).msg);
 wD0 = null;
 ok(/nothing|already/.test(V.sendBlock(wG, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a gear up that would do nothing is blocked');
