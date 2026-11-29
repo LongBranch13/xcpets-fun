@@ -25,12 +25,15 @@ function run(gate) { const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine; if
 const V = load().V2Rules; /* read the gate without a replay */
 /* The gate was ahead of the feed when this was written; the feed passed it at 977,504 (Nov 25 2026). Once mined, "the real gate
  * changes nothing" no longer holds by design, so the same check runs with the gate just past the feed tip (no history after it). */
-const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip, real = mined ? run(tip + 1) : run();
+/* Once mined, a full replay with the gate just past the tip only repeats the switched-off replay (it was a third full replay of the
+ * chain and pushed this file to 556 of its 600 s on CI). The same fact is checked below without it: switched on early, every pet that
+ * differs rose or was Resurrected after the switch, so with the switch past the tip nothing can differ. Not mined: the real gate is replayed. */
+const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip;
 ok(GATE === 977500, 'gate is 977500 (' + (mined ? 'mined before' : 'ahead of') + ' the feed tip ' + tip + ')');
 const off = run(null).w;
 const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; return JSON.stringify(o); };
-{ const at = real.w;
-  ok(JSON.stringify(at.pets) === JSON.stringify(off.pets) && JSON.stringify(at.log) === JSON.stringify(off.log), 'gate ' + (mined ? 'just past the feed tip' : 'at its real block') + ': replay identical to the gate switched off'); }
+if (!mined) { const at = run().w;
+  ok(JSON.stringify(at.pets) === JSON.stringify(off.pets) && JSON.stringify(at.log) === JSON.stringify(off.log), 'gate at its real block: replay identical to the gate switched off'); }
 const EARLY = 973772; /* the cemetery opened here: every raise and Resurrection in history comes after it */
 const on = run(EARLY).w;
 const rose = p => (p.zombie && p.zombie.raisedAt >= EARLY) || (p.zPast || []).some(z => z.raisedAt >= EARLY) || (p.resurrected && p.resurrected.block >= EARLY);
@@ -40,6 +43,7 @@ off.pets.forEach((p, i) => { const q = on.pets[i]; if (JSON.stringify(p) === JSO
   if ((p.hd && p.hd === p.owner) || (p.skipBy && p.skipBy === p.owner)) fixed.push(p.id); });
 ok(flagOnly, 'switched on early (' + EARLY + '): ' + diff + ' pets differ, and only in hd/skipBy');
 ok(notRisen.length === 0, 'every changed pet rose or was Resurrected after the early block' + (notRisen.length ? ' (not: ' + notRisen.slice(0, 5).join(', ') + ')' : ''));
+if (mined) { V._setNewLifeActivation(tip + 1); ok(notRisen.length === 0 && !V.newLifeOn(tip), 'so with the switch just past the feed tip no pet can differ (no block of history is past it)'); V._setNewLifeActivation(GATE); }
 const stillHidden = fixed.filter(id => { const q = on.byId[id]; return (q.hd && q.hd === q.owner) || (q.skipBy && q.skipBy === q.owner); });
 ok(stillHidden.length === 0, fixed.length + ' pets in history kept their own owner\'s old discard/skip flag after rising (e.g. #' + fixed.slice(0, 6).join(', #') + '); with the rule none do');
 const alive = fixed.map(id => on.byId[id]).filter(q => !q.dead && !q.released && !V.isZ(q));

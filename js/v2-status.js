@@ -2,6 +2,7 @@
  * One slim line under the header on every game page: which block the page shows, whether that is current, and any known issue
  * the team posted in /status.json, so players don't hard-reset again and again when something is already known (Jacob did).
  *   🟢 Live · block 977,075          checked against the chain and at most 3 blocks behind the newest tip the page knows
+ *   🟢 Live · block N                also: a published-world page whose own pets the server sent at the newest block (live pets, Nov 28 2026)
  *   🟢 Up to date · block N          the server's published world (rebuilt every 6 blocks), at most 8 behind; past 3 it names the blocks still to come
  *   📦 Saved copy · block N          the page still shows its saved or published copy while it reads the chain
  *   🟡 Catching up · block N         the data-lag bar (js/v2-datalag.js) or the chain line (#v2stale) already explains; this line stays short
@@ -40,13 +41,16 @@
     /* the published world (S.view) is rebuilt every 6 blocks, so up to 8 behind the node's tip is its normal state, not 'catching up' */
     var view = !!(S && S.view && !S.verified), hTip = 0; try { hTip = view && window.V2Split && V2Split.healthTip ? +V2Split.healthTip() || 0 : 0; } catch (e) { hTip = 0; }
     if (hTip > ref) ref = hTip;
-    var behind = tip && ref ? ref - tip : 0;
+    /* live pets (Nov 28 2026): the server sent this wallet's pets at the newest block (js/v2-split.js liveFollow), so the page is live even
+     * while the published world waits for its next build */
+    var live = view && S.liveTip > 0 && S.liveTip >= ref ? S.liveTip : 0;
+    var behind = tip && ref ? ref - Math.max(tip, live) : 0;
     var lag = !!(d.getElementById('dataLagBar') || d.getElementById('v2stale') || behind > (view ? 8 : 3));
     /* Nov 23 2026: a page painted from the server's published world (S.view) is current once it is within 3 blocks of the newest tip the
      * page knows. It used to say 'Saved copy · checking the chain' until a burn or Verify ran the full check, which read as stuck. Burns still
      * get that full check before anything is signed (js/v2-split.js checkPlans); this line is display only. */
     var fresh = view && ref > 0 && !lag;
-    var head = !(M && M.state) ? '' : !tip ? '<span class="st-dot">⏳ Loading</span>' : lag ? '<span class="st-dot">🟡 Catching up</span> · block ' + fmt(tip) : fresh ? '<span class="st-dot" title="Built by the game server from the chain. Burns get one more check before you sign.">🟢 Up to date</span> · block ' + fmt(tip) + (behind > 3 ? ' · ' + behind + ' newer blocks in the next update' : '') : !S.verified ? '<span class="st-dot">📦 Saved copy</span> · block ' + fmt(tip) + ' · checking the chain' : '<span class="st-dot">🟢 Live</span> · block ' + fmt(tip);
+    var head = !(M && M.state) ? '' : !tip ? '<span class="st-dot">⏳ Loading</span>' : lag ? '<span class="st-dot">🟡 Catching up</span> · block ' + fmt(tip) : fresh && live ? '<span class="st-dot" title="Your pets are at the newest block, sent by the game server as each block lands. Burns get one more check before you sign.">🟢 Live</span> · block ' + fmt(live) : fresh ? '<span class="st-dot" title="Built by the game server from the chain. Burns get one more check before you sign.">🟢 Up to date</span> · block ' + fmt(tip) + (behind > 3 ? ' · ' + behind + ' newer blocks in the next update' : '') : !S.verified ? '<span class="st-dot">📦 Saved copy</span> · block ' + fmt(tip) + ' · checking the chain' : '<span class="st-dot">🟢 Live</span> · block ' + fmt(tip);
     var html = head + (issue ? ' <span class="st-issue ' + issue.level + '">' + (issue.level === 'info' ? 'ℹ️ ' : '⚠️ ') + esc(issue.text) + '</span>' : '');
     if (html === last) return; last = html; var el = line(); el.innerHTML = html; el.hidden = !html;
   }

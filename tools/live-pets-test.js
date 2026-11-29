@@ -1,0 +1,148 @@
+#!/usr/bin/env node
+/* Live pets (Nov 28 2026, Jake: "why can't the game always be on the latest block?"). node tools/live-pets-test.js
+ *  1. The check service (tools/sync-server/checker.js) notes, after every block, which pets changed. GET /xp/v1/mine answers a wallet's
+ *     pets changed after the page's published block, and every one of them is exactly the pet a full replay at the newest block has.
+ *     No pet that a full replay changed is left out (checked for every wallet that burned in the window, at two later blocks).
+ *  2. A new published world with the same rules is taken over without a reload, and the notes keep answering pages still on the older
+ *     world. A block older than the notes is refused ('too old'), never answered wrong.
+ *  3. The check service keeps running (and advancing) while a world build runs, and steps aside when memory gets tight.
+ *  4. GET /xp/v1/mine checks its input; GET /xp/v1/live streams { tip, ck, world, rsig } and pushes a new block.
+ *  5. The page side (js/v2-split.js liveFollow) merges the answer through takeMine only for its own rules, block and wallet.
+ * Uses api/boot.json rows up to block 971,900 (a small world, a few seconds). */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
+const ROOT = path.resolve(__dirname, '..');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok  ', m); } else { fail++; console.log('FAIL', m); } };
+const S = require('./sync-server/snapshot');
+const CH = require('./sync-server/checker');
+(async () => {
+  const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8'));
+  const hc = { window: {} }; hc.window.window = hc.window; vm.createContext(hc); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/block-hashes.js'), 'utf8'), hc);
+  const hashes = Object.assign({}, hc.window.XCPETS_BLOCK_HASHES || {}, boot.hashes);
+  /* a busy window: the published world at A, then blocks with many burns after it */
+  const A = 971600, B = 971800, C = 971810;
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-live-'));
+  async function publish(tip) {
+    const built = await S.buildSnapshot({ rows: boot.rows.filter(r => r.block_index <= tip), hashes, tip, dex: boot.dex, outDir: path.join(data, 'world', 'pending'), compress: false });
+    const wdir = path.join(data, 'world', built.rsig, String(tip));
+    fs.mkdirSync(path.dirname(wdir), { recursive: true }); fs.renameSync(path.join(data, 'world', 'pending'), wdir);
+    require('./sync-server/index').writeLatest(data, { v: 1, rsig: built.rsig, tip, manifest: '/xp/v1/world/' + built.rsig + '/' + tip + '/manifest.json' });
+    return built.rsig;
+  }
+  const rsig = await publish(A);
+  const ref = S.workerFns(); S.replayWorld(ref, [], {}, A, null);
+  const V = ref.V2Rules, gates = { fire: V.ACTIVATE_FIRESALE_BLOCK != null ? V.ACTIVATE_FIRESALE_BLOCK : null, quest: V.questGate ? V.questGate() : null, raid: V.raidGate ? V.raidGate() : null };
+  const stateAt = tip => ({ ready: true, lag: 0, tip, rows: boot.rows.filter(r => r.block_index <= tip), hashes, dex: boot.dex, gates });
+  const fullAt = tip => { const v = require('./sync-server/answer').pageInputs(stateAt(tip)), f = S.workerFns(); return S.replayWorld(f, v.rows.slice(), v.hashes, tip, v.dex); };
+  const worn = w => { const by = {}; Object.keys(w.items || {}).forEach(k => { const g = w.items[k]; if (g && g.on != null) (by[g.on] = by[g.on] || []).push(g.gid + '/' + g.item); }); return by; };
+  const sigOf = (w, wb, p) => CH.petSig(p) + '#' + (wb[p.id] || []).join(',');
+  /* the reference: pets of `me` whose state at `to` differs from their state at `from` (or that are new) */
+  function changed(wFrom, wTo, me) {
+    const a = {}, wa = worn(wFrom), wb = worn(wTo), out = {};
+    (wFrom.pets || []).forEach(p => { if (p) a[p.id] = sigOf(wFrom, wa, p); });
+    (wTo.pets || []).forEach(p => { if (p && p.owner === me && !(p.dead || p.released) && a[p.id] !== sigOf(wTo, wb, p)) out[p.id] = p; });
+    return out;
+  }
+  const I = require('./sync-server/index');
+  const idle = async () => { const t = Date.now(); while ((I._CK.busy || I._CK.state === 'starting' || I._CK.state === 'loading' || I._CK.state === 'idle') && Date.now() - t < 120000) await new Promise(r => setTimeout(r, 50)); };
+  const wA = fullAt(A);
+  let st = stateAt(B);
+  I.ckTick(st, data, ROOT); await idle();
+  ok(I._CK.state === 'ready' && I._CK.tip === B, 'the check service loaded the world at ' + A + ' and replayed to ' + B);
+  const wB = fullAt(B), wbB = worn(wB);
+  const wallets = [...new Set(boot.rows.filter(r => r.block_index > A && r.block_index <= C).map(r => r.source))];
+  async function compare(stNow, wNow, since, wSince, label) {
+    const wbN = worn(wNow); let wantN = 0, gotN = 0, missing = 0, wrong = 0, extra = 0, artBad = 0;
+    for (const me of wallets) {
+      const a = await I.ckMine(stNow, me, since);
+      if (!a || !a.ok) { missing++; console.log('  no answer for', me.slice(0, 8), a && a.error); continue; }
+      const want = changed(wSince, wNow, me), got = {};
+      a.pets.forEach(p => { got[p.id] = p; });
+      Object.keys(want).forEach(id => { wantN++; if (!got[id]) { missing++; if (missing <= 3) console.log('  missing pet', id, 'of', me.slice(0, 8)); } });
+      a.pets.forEach(p => { gotN++; const full = wNow.byId[p.id];
+        const g = (p.worn || []).map(x => x.gid + '/' + x.item).join(',');
+        if (!full || CH.petSig(p) !== CH.petSig(full) || g !== (wbN[p.id] || []).join(',')) { wrong++; if (wrong <= 3) console.log('  wrong pet', p.id, CH.petSig(p), '|', full && CH.petSig(full)); }
+        if (!want[p.id] && !(p.dead || p.released)) extra++;
+        const isNew = !wSince.byId[p.id] || wSince.byId[p.id].owner !== me; if (isNew && !p.art) artBad++; });
+    }
+    ok(missing === 0 && wrong === 0, label + ': ' + wallets.length + ' wallets, ' + gotN + ' pets sent, every one the same as a full replay; none of the ' + wantN + ' changed pets left out');
+    ok(artBad === 0, label + ': pets new to a wallet carry their look');
+    return { gotN, extra };
+  }
+  const r1 = await compare(st, wB, A, wA, A + ' -> ' + B);
+  /* a page that already took block B asks again later */
+  const s2 = stateAt(C); I.ckTick(s2, data, ROOT); await idle();
+  ok(I._CK.tip === C && I._CK.advances === 1 && I._CK.loads === 1, 'the check world advanced to ' + C + ' (no reload)');
+  const wC = fullAt(C);
+  await compare(s2, wC, A, wA, A + ' -> ' + C);
+  await compare(s2, wC, B, wB, B + ' -> ' + C);
+  ok(r1.extra <= Math.max(5, r1.gotN / 10), 'few extra pets ride along (' + r1.extra + ' of ' + r1.gotN + ', changed and changed back, or a tail change)');
+  const old = await I.ckMine(s2, wallets[0], A - 1);
+  ok(old.ok === false && old.error === 'too old' && old.floor === A, 'a page older than the notes is told "too old", not answered');
+  ok((await I.ckMine(stateAt(C + 1), wallets[0], A)).ok === false, 'a check world behind the follower does not answer');
+  const again = await I.ckMine(s2, wallets[0], A);
+  ok(again === (await I.ckMine(s2, wallets[0], A)), 'one answer per wallet, block and world is kept');
+  const deedsAll = (() => { const me = wallets.find(m => (wC.pets || []).some(p => p.owner === m && p.deed)); if (!me) return true; return I.ckMine(s2, me, C - 1).then(a => { const want = {}; wC.pets.forEach(p => { if (p.owner === me && p.deed && wC.deeds[p.deed]) want[p.deed] = 1; }); return Object.keys(want).every(d => a.deeds[d]); }); })();
+  ok(await deedsAll, 'deeds cover every pet of the wallet (the page swaps its whole deed table)');
+
+  /* 2. a new published world with the same rules: taken over, no reload, older pages still answered */
+  await publish(C);
+  const loads = I._CK.loads; I.ckTick(s2, data, ROOT); await idle();
+  ok(I._CK.loads === loads && I.ckInfo().adopts === 1 && I._CK.manifest === '/xp/v1/world/' + rsig + '/' + C + '/manifest.json', 'a new world for the same rules is taken over without loading it again (no gap without burn checks)');
+  const D = C + 8, s3 = stateAt(D); I.ckTick(s3, data, ROOT); await idle();
+  ok(I._CK.tip === D && I._CK.loads === loads, 'and the check world keeps advancing on it (' + C + ' -> ' + D + ')');
+  const wD = fullAt(D);
+  await compare(s3, wD, A, wA, 'after the new world, a page still on ' + A);
+  await compare(s3, wD, C, wC, 'a page on the new world ' + C);
+
+  /* a jump past XP_CHECK_ADVANCE_MAX loads the world from disk again: the notes outlive the reload */
+  const F = D + 60, s5 = stateAt(F), loads2 = I._CK.loads; I.ckTick(s5, data, ROOT); await idle();
+  ok(I._CK.loads === loads2 + 1 && I._CK.tip === F, 'a long jump reloads the check world (' + D + ' -> ' + F + ')');
+  await compare(s5, fullAt(F), A, wA, 'after a reload, a page still on ' + A);
+  /* 3. a build runs: the check service stays up and advances while there is room, and steps aside when memory is tight */
+  ok(I.ckBuildRoom() === true, 'with room for a build, the check service is kept');
+  I._snap.running = true;
+  const loads3 = I._CK.loads, E = F + 5, s4 = stateAt(E); I.ckTick(s4, data, ROOT); await idle();
+  ok(I._CK.state === 'ready' && I._CK.tip === E && I._CK.loads === loads3 && I.ckInfo().duringBuild === true, 'during a build the check service keeps advancing (' + D + ' -> ' + E + ') and answers');
+  ok((await I.ckAsk(s4, { plans: [{ tag: 'pet:feed' }], me: wallets[0], pending: [] })).ok === true, 'burn checks are answered during the build');
+  process.env.XP_BUILD_FLOOR = String(1e9); I.ckTick(s4, data, ROOT);
+  ok(I._CK.proc === null && I._CK.state === 'paused', 'when memory gets tight during a build the check service steps aside');
+  delete process.env.XP_BUILD_FLOOR;
+  I.ckTick(stateAt(E + 1), data, ROOT);
+  ok(I._CK.proc === null && I._CK.state === 'paused', 'no new check service starts while the build runs');
+  I._snap.running = false;
+  I.ckStop('off');
+
+  /* 4. HTTP */
+  const { createServer } = require('./sync-server/server');
+  let info = { tip: 100, ck: 100, world: 95, rsig: 'rX' }, asked = null;
+  const srv = createServer({ getState: () => ({ tip: info.tip }), dataDir: data, mine: (me, since) => { asked = { me, since }; return { ok: true, tip: info.tip, since, floor: 90, rsig: 'rX', pets: [{ id: 7, owner: me }], fights: [], deeds: {}, mythicOwners: {}, breedReqs: [] }; }, live: () => info });
+  await new Promise(r => srv.server.listen(0, '127.0.0.1', r));
+  const base = 'http://127.0.0.1:' + srv.server.address().port, me0 = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q';
+  let r = await fetch(base + '/xp/v1/mine?me=' + me0 + '&since=971600'), j = await r.json();
+  ok(r.status === 200 && j.ok && j.pets[0].id === 7 && asked.me === me0 && asked.since === 971600 && r.headers.get('cache-control') === 'no-store', 'GET /xp/v1/mine answers, never cached');
+  ok((await fetch(base + '/xp/v1/mine?me=nope&since=971600')).status === 400 && (await fetch(base + '/xp/v1/mine?me=' + me0 + '&since=x')).status === 400 && (await fetch(base + '/xp/v1/mine?me=1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD&since=971600')).status === 200, 'a bad wallet or block is refused, legacy addresses work');
+  const ctl = new AbortController(), sr = await fetch(base + '/xp/v1/live', { signal: ctl.signal }), rd = sr.body.getReader(), dec = new TextDecoder();
+  let txt = ''; const readUntil = async (re, ms) => { const t = Date.now(); while (!re.test(txt) && Date.now() - t < ms) { const x = await Promise.race([rd.read(), new Promise(r => setTimeout(() => r({ timeout: 1 }), ms))]); if (x.timeout || x.done) break; txt += dec.decode(x.value); } return re.test(txt); };
+  ok(sr.status === 200 && /text\/event-stream/.test(sr.headers.get('content-type') || '') && await readUntil(/data: \{"tip":100/, 3000), 'GET /xp/v1/live opens a stream and sends the newest block at once');
+  info = { tip: 101, ck: 101, world: 95, rsig: 'rX' };
+  ok(await readUntil(/"tip":101/, 5000), 'a new block is pushed to the open stream within seconds');
+  const h = await (await fetch(base + '/xp/v1/health')).json();
+  ok(h.live && h.live.streams === 1 && h.live.pushes >= 1, 'health counts the open streams');
+  ctl.abort(); await new Promise(r => setTimeout(r, 200));
+  ok(srv.live.clients.size === 0, 'a closed stream is let go');
+  const many = []; for (let i = 0; i < 8; i++) { const c = new AbortController(); many.push(c); await fetch(base + '/xp/v1/live', { signal: c.signal }); }
+  ok((await fetch(base + '/xp/v1/live')).status === 503, 'at most 8 streams per address');
+  many.forEach(c => c.abort());
+  srv.server.close();
+
+  /* 5. the page */
+  const sp = fs.readFileSync(path.join(ROOT, 'js/v2-split.js'), 'utf8'), stl = fs.readFileSync(path.join(ROOT, 'js/v2-status.js'), 'utf8');
+  const fn = sp.slice(sp.indexOf('function liveFollow()'), sp.indexOf('function liveStream()'));
+  ok(/j\.rsig !== rsig/.test(fn) && /j\.since !== since/.test(fn) && /pageWallet\(\) !== me/.test(fn) && /takeMine\(\{ mode: 'diff'/.test(fn), 'the page merges a live answer only for its rules, its published block and its wallet, through takeMine');
+  ok(/function follow\(\) \{\s*liveFollow\(\);\s*return followWorker\(\);/.test(sp), 'every refresh asks for live pets first; a finished device check still follows too');
+  ok(/new EventSource\(base\(\) \+ '\/xp\/v1\/live'\)/.test(sp) && /liveStream\(\);\s*\}/.test(sp), 'a published-world page opens the live stream');
+  ok(/S\.liveTip >= ref/.test(stl) && /🟢 Live<\/span> · block ' \+ fmt\(live\)/.test(stl), 'the status line says Live at the newest block');
+  fs.rmSync(data, { recursive: true, force: true });
+  console.log(`live-pets-test: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
