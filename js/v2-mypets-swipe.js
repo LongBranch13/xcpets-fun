@@ -50,7 +50,7 @@
     h += '<button type="button" class="btn ghost" data-m="detail">🔎 Details &amp; gear</button><a class="btn ghost" data-m="page" href="pet.html?id=' + p.id + '">Pet page →</a>';
     return '<div class="mps-acts">' + h + '</div>'; }
   function draw(dir) { var u = U(), box = $('mpsBox'); if (!u || !box || !u.cardFor) return; var w = u.world(), L = list();
-    if (!L.length) { box.innerHTML = '<p class="muted">No pets match this filter.</p>'; return; }
+    if (!L.length) { box.innerHTML = (u.emptyMine && u.emptyMine()) || '<p class="muted">No pets match this filter.</p>'; return; } /* wallet-ladder: the same 'no pets yet' card as the grid (js/v2.js emptyMine) */
     var i = idx(L), p = L[i]; st.id = p.id; if (st.moved) set(KP, p.id);
     box.innerHTML = '<div class="mps-nav"><button type="button" class="btn ghost" id="mpsPrev" aria-label="Previous pet"' + (L.length < 2 ? ' disabled' : '') + '>◀</button><span class="mps-pos" id="mpsPos" aria-live="polite">' + (i + 1) + ' / ' + L.length + '</span><button type="button" class="btn ghost" id="mpsNext" aria-label="Next pet"' + (L.length < 2 ? ' disabled' : '') + '>▶</button></div>' +
       '<div class="mps-stage" id="mpsStage"><div class="mps-card" id="mpsCard"></div></div><div class="mps-hint">Swipe, or use ◀ ▶ / arrow keys. Swiping only changes the pet shown; it never burns anything.</div><div class="mps-hint" id="mpsStars" aria-live="polite">' + starLine() + '</div>';

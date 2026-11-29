@@ -38,6 +38,7 @@ function load(m) {
   const w = R.wsDecode(root, parts); root = null; parts = null;
   ownerTable = w._owners || null;
   if (w._owners || w._hashes) Art.restore(w, ctx.PetCore, { ftLook: ctx.V2Rules.ftLookOfTier ? t => ctx.V2Rules.ftLookOfTier(t) : null });
+  liveBase(w, meta.tip, rsig);
   const seen = {}; (meta.seen || []).forEach(k => { seen[k] = 1; });
   ctx.__rows = m.rows || []; ctx.__hashes = m.hashes || {}; ctx.__tip = m.tip || meta.tip; ctx.__dex = m.dex || undefined;
   ctx.__res = { w: w, seen: seen, dexPos: meta.dexPos || 0, grand: meta.grand ? 1 : 0, tip: meta.tip };
@@ -46,6 +47,7 @@ function load(m) {
   orders = (m.dex && m.dex.orders) || [];
   world = ctx.__world; ctx.__world = null; ctx.__rows = null; ctx.__hashes = null; ctx.__dex = null; ctx.__res = null; seenKeys = seen;
   loaded = { tip: world.tip, rsig: rsig, ms: Date.now() - t0 };
+  liveNote(world, world.tip, rsig);
   if (global.gc) global.gc();
   return Object.assign({ tip: world.tip, from: meta.tip, pets: (world.pets || []).length, ms: loaded.ms }, mem());
 }
@@ -69,6 +71,7 @@ function advance(m) {
   if (!world || world.tip !== m.tip) { world = null; throw new Error('advance missed the tip'); }
   orders = (m.dex && m.dex.orders) || orders;
   loaded.tip = world.tip;
+  liveNote(world, world.tip, loaded.rsig);
   return Object.assign({ tip: world.tip, from: from, ms: Date.now() - t0 }, mem());
 }
 /* Same as resolveChecked in js/v2-verify-worker.js: fill a checkpoint owner marker before the owner checks read it. */
@@ -126,8 +129,93 @@ function card(m) {
   if (!r) return { id: m.id, ok: true, none: 1, tip: world.tip };
   return { id: m.id, ok: true, tip: world.tip, png: r.png.toString('base64'), meta: r.meta };
 }
+/* Live pets (Nov 28 2026, Jake: "why can't the game always be on the latest block?"). The published world is rebuilt every 6 blocks,
+ * so an open page showed "5 newer blocks in the next update", and its own new hatches, feeds and gear showed only after the next
+ * build or a full catch-up on the player's own device ("Getting burns ready…"). This world is already at the newest block (advance),
+ * so after every block it notes, per pet, the block its state last changed (LIVE.m: id -> [state text, changed at, first seen, owner,
+ * owner changed at]). GET /xp/v1/mine?me=&since= then answers a wallet's pets that changed after block `since` in the same shape the
+ * device's check worker posts ('mine', mode 'diff'), so the page merges them the same way, in about a second, with nothing replayed on
+ * the device. The notes outlive a world reload in this process (a reload compares against them), so a page painted from an older
+ * published world is still answered; `floor` is the oldest block they cover. Display only: nothing here decides a burn. */
+const LIVE = { m: new Map(), floor: 0, tip: 0, rsig: '' }, MINE_MAX = Math.max(100, +(process.env.XP_MINE_MAX || 5000));
+/* the same fields as petSig in js/v2-split.js and js/v2-verify-worker.js, plus the pet's worn gear (pet:wear, gearoff, gearup move only items) */
+function petSig(p) {
+  const z = p && p.zombie;
+  if (!p) return '';
+  return [p.care | 0, p.owner || '', p.dead ? 1 : 0, p.released ? 1 : 0, p.stage | 0, p.deed || '', (z && !z.end) ? (z.fedAt | 0) : 0, p.feral ? 1 : 0,
+    p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || ''].join(':');
+}
+function wornOf(w) {
+  const by = new Map(), items = (w && w.items) || {};
+  for (const k of Object.keys(items)) { const g = items[k]; if (g && g.on != null) { const k2 = String(g.on); let a = by.get(k2); if (!a) { a = []; by.set(k2, a); } a.push(g); } }
+  return by;
+}
+/* id -> [state text, owner]: the pet's sig and worn gear as one string (kept as text: comparing ~200k short strings per block takes
+ * ~0.3 s, hashing them char by char took ~3 s on the real world) */
+function liveHashes(w) {
+  const out = new Map(), worn = wornOf(w), pets = (w && w.pets) || [];
+  for (const p of pets) {
+    if (!p || p.id == null) continue;
+    let h = petSig(p);
+    const g = worn.get(String(p.id)); if (g) for (const x of g) h += '|' + (x.gid || '') + '/' + (x.item || '') + '/' + (x.tier || '');
+    const prev = out.get(p.id); if (prev) h = prev[0] + '||' + h;
+    out.set(p.id, [h, String(p.owner || '')]);
+  }
+  return out;
+}
+/* the published world, before its newest burns: the first world of this process sets the floor */
+function liveBase(w, tip, rsig) {
+  if (LIVE.m.size && LIVE.rsig === rsig) return;
+  LIVE.m = new Map(); LIVE.rsig = rsig;
+  for (const [id, v] of liveHashes(w)) LIVE.m.set(id, [v[0], tip, tip, v[1], tip]);
+  LIVE.floor = tip; LIVE.tip = tip;
+}
+function liveNote(w, tip, rsig) {
+  if (LIVE.rsig !== rsig || !LIVE.m.size) { liveBase(w, tip, rsig); return; }
+  for (const [id, v] of liveHashes(w)) {
+    const r = LIVE.m.get(id);
+    if (!r) { LIVE.m.set(id, [v[0], tip, tip, v[1], tip]); continue; }
+    if (r[0] !== v[0]) { r[0] = v[0]; r[1] = tip; }
+    if (r[3] !== v[1]) { r[3] = v[1]; r[4] = tip; }
+  }
+  if (tip > LIVE.tip) LIVE.tip = tip;
+}
+/* { id, me, since } -> the 'mine' diff the check worker sends (js/v2-verify-worker.js syncMine), for pets changed after `since` */
+function mine(m) {
+  if (!world || !ctx) return { id: m.id, ok: false, error: 'not ready' };
+  const since = +m.since || 0, me = String(m.me || '');
+  if (!me) return { id: m.id, ok: false, error: 'no wallet' };
+  if (!(since >= LIVE.floor)) return { id: m.id, ok: false, error: 'too old', floor: LIVE.floor, tip: world.tip };
+  const pets = world.pets || [], out = [], ids = {}, deeds = {}, mythicOwners = {};
+  let worn = null, alive = 0;
+  for (const p of pets) {
+    if (!p) continue;
+    if (!p.dead && !p.released) alive++;
+    if (p.owner !== me) continue;
+    ids[p.id] = 1;
+    /* every deed of the wallet's pets, not only the changed ones: the page replaces its whole deed table with this (takeMine) */
+    if (p.deed && world.deeds && world.deeds[p.deed]) deeds[p.deed] = world.deeds[p.deed];
+    const r = LIVE.m.get(p.id); if (r && !(r[1] > since)) continue;
+    const gone = p.dead || p.released;
+    if (gone && !(r && r[2] <= since)) continue; /* a pet that was born and died after the page's world: the page never had it */
+    /* a pet is ~2 KB of JSON: a burn that changed more than XP_MINE_MAX (5,000) pets of one wallet (a huge feed) is left to the next
+     * world build or the device's own catch-up, so one answer never holds tens of MB in this service */
+    if (out.length >= MINE_MAX) return { id: m.id, ok: false, error: 'too many', tip: world.tip };
+    if (!worn) worn = wornOf(world);
+    /* art rides only with pets the page cannot have yet: new since its world, or new to this wallet (the worker's needArt) */
+    const needArt = !r || r[2] > since || r[4] > since;
+    const c = {}; for (const k of Object.keys(p)) if (k !== 'art' || needArt) c[k] = p[k];
+    c.worn = worn.get(String(p.id)) || [];
+    out.push(c);
+  }
+  if (world.mythicOwners && world.mythicOwners[me] != null) mythicOwners[me] = world.mythicOwners[me];
+  const fights = []; for (const f of world.fights || []) if (f && (ids[f.a] || ids[f.b] || f.challenger === me)) fights.push(f);
+  const reqs = []; for (const r0 of world.breedReqs || []) if (r0 && !r0.used && world.tip - (r0.block | 0) <= 192) reqs.push({ a: r0.a, b: r0.b, block: r0.block, tx: r0.tx || null, owner: r0.owner || null });
+  return { id: m.id, ok: true, tip: world.tip, since: since, floor: LIVE.floor, rsig: loaded.rsig, pets: out, fights: fights, deeds: deeds, mythicOwners: mythicOwners, breedReqs: reqs, n: pets.length, alive: alive };
+}
 process.on('message', m => {
   if (!m || typeof m !== 'object') return;
+  if (m.cmd === 'mine') { let out; try { out = mine(m); } catch (e) { out = { id: m.id, ok: false, error: 'mine failed' }; } send(Object.assign({ cmd: 'mined' }, out)); return; }
   if (m.cmd === 'check') { let out; try { out = check(m); } catch (e) { out = { id: m.id, ok: false, error: 'check failed' }; } send(Object.assign({ cmd: 'checked' }, out)); return; }
   if (m.cmd === 'load') {
     let out; try { out = Object.assign({ cmd: 'loaded', ok: true }, load(m)); } catch (e) { world = null; out = Object.assign({ cmd: 'loaded', ok: false, error: String(e && (e.code || e.message) || e).replace(/[\/][^ ]*/g, '[path]').slice(0, 80) }, mem()); }
@@ -142,4 +230,4 @@ process.on('message', m => {
   if (m.cmd === 'mem') send(Object.assign({ cmd: 'mem', tip: world ? world.tip : 0 }, mem()));
 });
 process.on('disconnect', () => process.exit(0));
-module.exports = { load, advance, check, shop, card };
+module.exports = { load, advance, check, shop, card, mine, petSig, _LIVE: LIVE };
