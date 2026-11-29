@@ -57,7 +57,7 @@
     v.onclick = function () { var one = d.body.classList.contains('mps-one'), t = $(one ? 'mpsGrid' : 'mpsOne'); if (t) t.click(); setTimeout(view, 0); };
     var fs = $('fShowing'), slot = $('fShowingSlot'); if (fs && slot) slot.appendChild(fs);
     var mt = 0; (function wm() { var f = $('fSort'); if (f && f.onchange) setTimeout(migrate, 50); else if (mt++ < 100) setTimeout(wm, 100); })();
-    var tm = null; function soon() { clearTimeout(tm); tm = setTimeout(function () { stat(); view(); }, 80); }
+    var tm = null; function soon() { clearTimeout(tm); tm = setTimeout(function () { stat(); view(); }, 250); } /* wallet-ladder: once the taps stop */
     var P = $('pets'); if (P && window.MutationObserver) new MutationObserver(soon).observe(P, { childList: true });
     d.addEventListener('xcpets-sel', soon); /* mypets-checkbox: the checked count changed */
     new MutationObserver(view).observe(d.body, { attributes: true, attributeFilter: ['class'] });

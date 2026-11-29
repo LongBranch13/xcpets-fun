@@ -1,0 +1,2 @@
+# Known, accepted wallet-ladder findings: one per line, any part of "rung | page | size | kind" (see run.js keyOf).
+# Keep this short: fix the screen instead. Each line says who owns it and why.
