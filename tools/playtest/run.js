@@ -502,6 +502,11 @@ FLOWS.places = async (H) => {
       let n = 0, t1 = Date.now(); for (let i = 0; i < 15; i++) { await H.pg.waitForTimeout(2000); const s2 = await H.pg.evaluate(() => ({ text: document.body.innerText.length, words: document.body.innerText.slice(0, 40000) })).catch(() => null); if (s2 && s2.text >= 400 && want.test(s2.words)) { n = s2.text; break; } }
       ok(n ? page + ' filled in late: ' + n + ' characters ' + ((Date.now() - t1) / 1000).toFixed(0) + ' s after the first look' : page + ' still empty 30 s later'); } else ok(page + ' content ok (' + ((Date.now() - t0) / 1000).toFixed(1) + ' s)');
     await H.freezes(0, page + ' load', FREEZE_LOAD);
+    /* the status bars and banners under the header (#topStrip: Fire Sale, Season, halving, world bar...) must leave the page its screen. Nov 29 2026:
+     * during a Fire Sale they took 562 px of a 844 px phone on every page and the pet you tapped sat below the fold. Budget: 40% of the screen. */
+    const strip = await H.pg.evaluate(() => { const t = document.getElementById('topStrip'); if (!t) return null; const h = Math.round(t.getBoundingClientRect().height);
+      return { h, H: innerHeight, what: [...t.querySelectorAll('.ts-in > *')].map(e => (e.id || String(e.className).split(' ')[0]) + ' ' + Math.round(e.getBoundingClientRect().height)).filter(x => !/ 0$/.test(x)).join(', ') }; }).catch(() => null);
+    if (strip && strip.h > strip.H * 0.4) problem('layout', page + ': the banners at the top take ' + strip.h + ' px of a ' + strip.H + ' px screen (' + strip.what + '): the page itself starts below the fold');
   }
   /* Pantheon on fast pages used to be empty */
   if (await H.open('pantheon.html')) {

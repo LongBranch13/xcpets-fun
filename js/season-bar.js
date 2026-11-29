@@ -32,6 +32,9 @@
       '.sbar-i{flex-basis:100%;font-size:13px}.sbar-buy{margin-left:6px;font-family:"Press Start 2P",monospace;font-size:9px;padding:6px 8px;background:#ffe14d;color:#000;border:2px solid #000;box-shadow:2px 2px 0 #000;cursor:pointer}' +
       '.sbar-x{position:absolute;top:4px;right:6px;background:none;border:0;color:#fff;font-size:18px;cursor:pointer;line-height:1}' +
       '.sbar-snow{position:absolute;inset:0;pointer-events:none}.sbar-snow i{position:absolute;top:-6px;width:3px;height:3px;background:#fff;opacity:.8;animation:sbarFall 6s linear infinite}' +
+      /* one strip, not half the screen (Nov 29 2026): on a phone the bar was 167 px; the tagline goes (it is on the season pages), the rest is one or two short rows */
+      '@media (max-width:600px){.sbar{margin:4px 6px;padding:4px 30px 4px 8px;gap:2px 8px;font-size:12px}.sbar-tag{display:none}.sbar-n{font-size:16px}.sbar-t,.sbar-c{font-size:8px}.sbar-c{padding:3px 5px}}' +
+      '.sbar{padding-top:5px;padding-bottom:5px}' +
       '@keyframes sbarFall{to{transform:translateY(90px)}}@media (prefers-reduced-motion:reduce){.sbar-snow,.sbar-c.hot{animation:none}.sbar-snow i{display:none}}';
     document.head.appendChild(st); }
   function snow() { var h = ''; for (var i = 0; i < 18; i++) h += '<i style="left:' + ((i * 53) % 100) + '%;animation-delay:-' + ((i * 7) % 60) / 10 + 's"></i>'; return '<div class="sbar-snow" aria-hidden="true">' + h + '</div>'; }
@@ -43,7 +46,7 @@
       var s = P.s; el.className = 'sbar'; el.dataset.key = key; el.dataset.theme = s.id;
       el.innerHTML = (s.id === 'kekmas' ? snow() : '') + '<span class="sbar-t">' + (P.live ? 'SEASON ' + s.n + ' IS LIVE' : 'SEASON ' + s.n + ' INCOMING') + '</span>' +
         '<span class="sbar-n">' + esc(s.emoji || '') + ' ' + esc(s.name) + '</span>' +
-        '<span>' + esc(P.live ? 'Limited ' + s.egg + 's are out. Finale boss: ' + s.boss + '.' : s.tagline + ' Limited ' + s.egg + 's drop at block ' + fmt(s.start) + '.') + '</span>' +
+        '<span class="sbar-tag">' + esc(P.live ? 'Limited ' + s.egg + 's are out. Finale boss: ' + s.boss + '.' : s.tagline + ' Limited ' + s.egg + 's drop at block ' + fmt(s.start) + '.') + '</span>' +
         '<span class="sbar-c" id="sbarLeft"></span><button type="button" class="sbar-x" aria-label="Hide the season bar">&times;</button>'; }
     var info = document.getElementById('sbarInfo'), RI = rulesInfo(P);
     if (P.live && RI && RI.season) { if (!info) { info = document.createElement('span'); info.id = 'sbarInfo'; info.className = 'sbar-i'; el.insertBefore(info, el.querySelector('.sbar-x')); }
