@@ -28,7 +28,7 @@
     el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#fsSiren'); if (!b) return; var on = !sirenOn(); try { localStorage.setItem(SK, on ? 'on' : 'off'); } catch (er) { } b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); siren(on && !!el.dataset.live); }); }
   function drawPets(w) { if (pets || !R() || !R().animate || !R().petFrames) return; var cvs = el.querySelectorAll('.fs-pet'); if (!cvs.length) return; pets = true;
     var list = (w.pets || []).filter(function (p) { return !p.dead && !p.released && !p.community && p.stage >= 1; }).slice(-40);
-    [].forEach.call(cvs, function (cv, i) { var p = list[(i * 13) % Math.max(1, list.length)]; if (!p) return; try { R().animate(cv, R().petFrames(p, w)); } catch (e) { } }); }
+    [].forEach.call(cvs, function (cv, i) { var p = list[(i * 13) % Math.max(1, list.length)]; if (!p) return; cv.setAttribute('data-pid', p.id) /* which pet this is: the play-test robot checks each pet picture on the page has one aura (Nov 29 2026) */; try { R().animate(cv, R().petFrames(p, w)); } catch (e) { } }); }
   function render(f) { var s = f.live || f.warning, H = document.documentElement; if (s) H.setAttribute('data-fire', f.live ? 'live' : 'warn'); else H.removeAttribute('data-fire'); if (!s) { if (el) { el.remove(); el = null; pets = false; siren(false); } return; } if (!el) build();
     var live = !!f.live, left = live ? s.end - f.nextBlock : s.start - f.nextBlock /* firesale-countdown-1104: blocks a burn sent now can still land in (live: nextBlock..end-1; warning: until start) */, key = (live ? 'L' : 'W') + s.arm;
     if (el.dataset.key !== key) { el.dataset.key = key; pets = false; var on = sirenOn();

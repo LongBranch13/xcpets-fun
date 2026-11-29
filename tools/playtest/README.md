@@ -28,6 +28,10 @@ Nov 25 2026 and runs in CI as a job that reports but never blocks), `--shots` (s
 - **aura** (and the pet page): every Mythic electric outline on screen sits on its own pet (same centre, 1.28x box) and, from a
   screenshot, covers its gold rim pixels; a pet with its own signature aura (FUNTRUMP, Homer...) has no electric outline on top.
   Added Nov 27 2026 after the outline sat 14% down-right of every Mythic for a day and nothing noticed.
+  Only outlines on the pet's own picture count (each pet picture carries `data-id` / `data-pid`; the pet page's pet is `#pcFront`), and the
+  pet page is scrolled to its pet first: Nov 29 2026 the Fire Sale banner's pets (with their own outlines) and the banner pushing the pet below a
+  phone's fold were read as 'two auras' and 'no outline'.
+- **open** Fire Sale: the banner's two faces are told apart (live sale vs 'FIRE SALE INCOMING' in the 6 blocks before it starts).
 
 Every step fails on: a freeze over 1 s (2 s while a page first loads), a script error, a pop-up that never opens, a button covered by something else,
 a price that differs from the rules, a result that never shows.

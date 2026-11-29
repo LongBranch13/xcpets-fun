@@ -193,7 +193,9 @@ function hands(pg) {
           if (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5 || Math.abs(k - 1.28) > 0.02) out.bad.push('off by ' + dx.toFixed(1) + ',' + dy.toFixed(1) + ' px, size x' + k.toFixed(2) + ' (sprite ' + Math.round(cr.width) + ' px)');
           if (out.rims.length < 3 && o._rim && cr.width >= 96 && cr.top >= 0 && cr.bottom <= innerHeight && cr.left >= 0 && cr.right <= innerWidth) { const pts = []; for (let q = 0; q < 1024; q++) if (o._rim[q]) pts.push([cr.left + ((q & 31) + 0.5) * cr.width / 32, cr.top + ((q >> 5) + 0.5) * cr.height / 32]); out.rims.push(pts); } });
         try { const w = V2Mock.world(), S = window.MythSig; if (S) document.querySelectorAll('canvas').forEach(c => { if (!c._mfx || !c._mfx.isConnected) return; const id = +(c.closest('[data-id],[data-pid]') || {}).dataset?.id || +(c.closest('[data-pid]') || {}).dataset?.pid || 0; const p = id && (w.byId ? w.byId[id] : (w.pets || []).find(x => x.id === id)); if (p && S.kind(p)) out.sig.push('#' + id); });
-          if (S && /pet\.html/.test(location.pathname)) { const id = +new URLSearchParams(location.search).get('id'), p = id && (w.byId ? w.byId[id] : (w.pets || []).find(x => x.id === id)); if (p && S.kind(p) && document.querySelector('canvas.mfx-cv')) out.sig.push('#' + id + ' (pet page)'); } } catch (e) {}
+          /* the pet page's own pet: only an outline on the big sprite counts (Nov 29 2026: the Fire Sale banner's three panicked pets carry
+           * their own outlines, and any outline anywhere on the page was read as this pet's second aura) */
+          if (S && /pet\.html/.test(location.pathname)) { const id = +new URLSearchParams(location.search).get('id'), p = id && (w.byId ? w.byId[id] : (w.pets || []).find(x => x.id === id)); if (p && S.kind(p) && [...document.querySelectorAll('canvas.mfx-cv')].some(o => o._c && o._c.closest('#pcFront'))) out.sig.push('#' + id + ' (pet page)'); } } catch (e) {}
         return out; }).catch(() => null);
       if (!got) return;
       got.bad.slice(0, 3).forEach(b => problem('aura', where + ': a Mythic outline is not on its pet: ' + b));
@@ -237,14 +239,17 @@ FLOWS.open = async (H, T) => {
   ok('away card or bell: ' + away);
   await H.dismiss(8000); await H.settled(); await H.calm('before counting'); await H.shot('open');
   const s = await H.pg.evaluate(() => { const w = V2Mock.world(); const t = (id) => ((document.getElementById(id) || {}).textContent || '');
-    return { mine: V2UI.mine(w).length, alive: V2UI.mine(w).filter(p => !p.dead).length, sale: !!document.querySelector('.fs-banner, #fsBanner, .firesale, [data-firesale]') || /FIRE SALE/i.test(document.body.innerText.slice(0, 20000)),
+    return { mine: V2UI.mine(w).length, alive: V2UI.mine(w).filter(p => !p.dead).length, sale: (() => { const f = document.getElementById('fireSale'); return f ? (f.dataset.live ? 'live' : 'warn') : ''; })(),
       hatch: t('hatchBtn'), dozen: t('dozenBtn'), kase: t('caseBtn'), zap: t('zapBtn'), feed: t('cfeedBtn'), tip: V2Mock.state().tip, wtip: w.tip }; });
   const listed = T.me.alive - (T.me.hdAlive || 0);
   /* pets that starve at the next block may already show dead (the page looks at the next block); either count is right */
   if (T.me.listed != null && s.alive !== T.me.listed && s.alive !== T.me.listedNext) problem('wrong-count', 'My Pets shows ' + s.alive + ' living pets, the full replay has ' + T.me.listed + (T.me.listedNext !== T.me.listed ? ' (' + T.me.listedNext + ' at the next block)' : ''));
   else ok('My Pets count ' + s.alive);
-  if (!!T.sale !== !!s.sale) problem('fire-sale', 'Fire Sale is ' + (T.sale ? 'ON' : 'off') + ' in the rules but the page ' + (s.sale ? 'shows' : 'does not show') + ' it');
-  else ok('Fire Sale banner ' + (s.sale ? 'shown' : 'not shown') + ' (rules agree)');
+  /* the banner has two faces: the live sale and 'FIRE SALE INCOMING' (the 6 blocks between the arm and the start). Nov 29 2026: the robot read any
+   * 'FIRE SALE' text as a live sale, so the warning at block 978,086 (sale armed at 978,085) was reported as 'off in the rules but the page shows it'. */
+  const want = T.sale ? 'live' : (T.fire && T.fire.warning ? 'warn' : ''), say = { live: 'the Fire Sale', warn: 'FIRE SALE INCOMING', '': 'no Fire Sale' };
+  if (want !== s.sale) problem('fire-sale', 'the rules say ' + say[want] + ' but the page shows ' + say[s.sale]);
+  else ok('Fire Sale banner: ' + say[s.sale] + ' (rules agree)');
   const num = (txt) => { const m = String(txt).match(/\(([\d,.]+)\)?\s*$/) || String(txt).match(/([\d,]+(?:\.\d+)?)\s*\)?\s*$/); return m ? Number(m[1].replace(/,/g, '')) : NaN; };
   [['hatch', s.hatch, T.costs.hatch], ['dozen', s.dozen, T.costs.hatch12], ['case', s.kase, T.costs.hatch144], ['zap', s.zap, T.costs.hatchzap]].forEach(([k, txt, want]) => {
     if (!txt) return problem('missing-button', k + ' button not on the page');
@@ -460,7 +465,12 @@ FLOWS.aura = async (H) => {
   for (const [k, id] of [['plain Mythic', pick.plain], ['signature Mythic', pick.sig]]) {
     if (!id) { ok('no ' + k + ' alive in this world'); continue; }
     if (!(await H.open('pet.html?id=' + id))) continue; await H.dismiss(6000); await H.pg.waitForTimeout(2500);
-    const n = await H.auras(k + ' #' + id + ' pet page', { quiet: true });
+    /* look at the pet itself: on a phone the Fire Sale / season banners can push the big sprite below the fold, and an outline off screen is not
+     * measured (Nov 29 2026: 'drew no Mythic outline' while the outline was there, 980 px down a 844 px screen). Only the pet's own outline counts:
+     * the banner's pets have theirs too. */
+    await H.pg.evaluate(() => { const a = document.querySelector('#pcFront .pc-art'); if (a) a.scrollIntoView({ block: 'center' }); }).catch(() => {}); await H.pg.waitForTimeout(1500);
+    await H.auras(k + ' #' + id + ' pet page', { quiet: true });
+    const n = await H.pg.evaluate(() => [...document.querySelectorAll('canvas.mfx-cv')].filter(o => o._c && o._c.isConnected && o._c.closest('#pcFront') && o.style.display !== 'none' && o.style.visibility !== 'hidden').length).catch(() => 0);
     if (k === 'plain Mythic' && !n) problem('aura', k + ' #' + id + ': the pet page drew no Mythic outline'); else ok(k + ' #' + id + ': ' + (n ? n + ' outline(s) on the pet' : 'its own aura only'));
     await H.shot('aura-' + id);
   }
