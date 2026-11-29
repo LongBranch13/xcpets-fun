@@ -1,0 +1,2 @@
+# Known findings the site tour may report without opening an alert. One per line; a line matches when it is part of
+# "where | kind | detail" (where = "page (phone|desktop, player)"). Say who owns the fix; remove the line once it is fixed.
