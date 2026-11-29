@@ -1,6 +1,6 @@
 {
  "lastBlock": 977999,
- "count": 571,
+ "count": 573,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6854,6 +6854,30 @@
    "speciesLabel": "Doge",
    "rarity": "Legendary",
    "stage": "Juvenile"
+  },
+  {
+   "id": 162959,
+   "asset": "A10390373436332445245",
+   "tiedBlock": 978005,
+   "tiedTx": "b342585b780f0fc1317816aa9f26ec1b636ae77f45deeb63c969ac39c9ea6c37",
+   "kind": "deed",
+   "name": "Vuwoomi",
+   "species": "lenny",
+   "speciesLabel": "Lenny",
+   "rarity": "Legendary",
+   "stage": "Mythic"
+  },
+  {
+   "id": 163178,
+   "asset": "A17670737634791342425",
+   "tiedBlock": 978005,
+   "tiedTx": "8f119fcffe8c77e7df339cc5c4f93d6a72f8b232482556b6abfffa63fcc313e7",
+   "kind": "deed",
+   "name": "Zeruli",
+   "species": "kevin",
+   "speciesLabel": "KEVIN",
+   "rarity": "Rare",
+   "stage": "Mythic"
   }
  ]
 }
