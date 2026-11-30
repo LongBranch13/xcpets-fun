@@ -293,8 +293,8 @@
         var mineB = bestB.filter(function (c) { return c.p.owner === ME; }), otherB = bestB.filter(function (c) { return c.p.owner !== ME; });
         shelves = (asks.length ? [{ id: 'asks', label: '💌 Asking you (' + asks.length + ')', hot: true, sort: false, list: asks, why: 'Other players asked one of your pets out. Pick one, then accept: the egg goes to them, your pet gets the stat carry.' }] : [])
           .concat([{ id: 'best', label: '⭐ Best match', list: bestB, why: A ? 'Dates with the strongest eggs for ' + esc(A.name) + ' (🥚 ⚡ = egg power, about).' : 'Pick your pet first for egg power.', empty: 'No date can breed right now. Try 🌍 Other players.' },
-            { id: 'mine', label: '🏠 My pets', list: mineB, why: 'Both pets yours: one burn, the egg is yours.', empty: 'No other pet of yours can breed right now.' },
-            { id: 'other', label: '🌍 Other players', list: otherB, why: 'Their owner gets ' + (Vr.BREED_WINDOW || 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
+            { id: 'mine', label: '🏠 My pets', list: mineB, scope: function (p) { return p.owner === ME; }, why: 'Both pets yours: one burn, the egg is yours.', empty: 'No other pet of yours can breed right now.' },
+            { id: 'other', label: '🌍 Other players', list: otherB, scope: function (p) { return p.owner !== ME; }, why: 'Their owner gets ' + (Vr.BREED_WINDOW || 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
             { id: 'fav', label: '★ Favorites', list: PK.favOf(allB), sort: false, why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorite dates yet. Tap the ☆ on a pet.' },
             { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allB), sort: false, why: 'Pets you picked lately.', empty: 'Nothing picked yet.' }]);
         shelf = s.shB || (asks.length && !A ? 'asks' : 'best'); cfgList = allB; }
