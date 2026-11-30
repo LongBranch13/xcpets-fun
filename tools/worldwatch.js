@@ -66,12 +66,20 @@ function followProblems(h, real) {
     (loop && loop.errorRun ? ', its last ' + loop.errorRun + ' reads failed (' + (loop.lastError || 'error') + (loop.lastStep ? ', at the ' + loop.lastStep + ' step' : '') + ')' : '') + '. New burns do not show until it catches up.');
   return out;
 }
+/* token-meta-giant (Nov 30 2026): the Proof of Pet writer (tools/token-meta.js, api/token-meta-state.json) failed every run for 190+ blocks and
+ * nobody knew: the page refuses every new pet token once it is more than TokenProof.MAX_LAG (36) blocks behind (Evan: "tokenizing stuck").
+ * Warn TOKEN_LAG_WARN blocks before that line, so it is fixed before players are blocked. */
+const TOKEN_LAG_WARN = +(process.env.WW_TOKEN_LAG_WARN || 24);
+function tokenProofProblem(st, tip) { if (!tip) return null; const lb = st && !st.__err ? Number(st.lastBlock) : 0, max = require('../js/token-proof.js').MAX_LAG;
+  if (!lb) return 'Could not read the Proof of Pet state (api/token-meta-state.json' + (st && st.__err ? ': ' + st.__err : '') + '). If it stays unreadable, pages refuse every new pet token (Tokenize step 1).';
+  const lag = tip - lb; if (lag <= TOKEN_LAG_WARN) return null;
+  return 'The Proof of Pet writer (tools/token-meta.js in the feed) last finished at block ' + lb + ', ' + lag + ' blocks ago. ' + (lag > max ? 'Pages refuse EVERY new pet token (Tokenize step 1) until it catches up.' : 'At ' + max + ' blocks pages refuse every new pet token.') + ' Check the feed log for "tokened: ... nodes ok false".'; }
 async function check() {
   const out = { at: new Date().toISOString(), problems: [], notes: [] };
   out.liveRsig = await liveRsig();
   try { out.mainRsig = checkoutRsig(); } catch (e) { out.mainRsig = null; }
-  const [h, latest, meta, cache] = await Promise.all([tryGet(NODE + '/xp/v1/health'), tryGet(NODE + '/xp/v1/world/latest.json'), tryGet(SITE + '/api/meta.json'),
-    tryGet(NODE + '/v2/assets/XCPETS')]);
+  const [h, latest, meta, cache, tms] = await Promise.all([tryGet(NODE + '/xp/v1/health'), tryGet(NODE + '/xp/v1/world/latest.json'), tryGet(SITE + '/api/meta.json'),
+    tryGet(NODE + '/v2/assets/XCPETS'), tryGet(SITE + '/api/token-meta-state.json')]);
   /* Nov 22 2026: the node cache (node.xcpets.fun/v2, the pages' first chain read and the feed's) answered 502 while /xp/v1 was fine. */
   out.nodeCache = cache && !cache.__err ? 'ok' : (cache && cache.__err) || 'not answering';
   if (out.nodeCache !== 'ok') out.problems.push('The node cache (node.xcpets.fun/v2) is ' + out.nodeCache + '. Pages fall back to the slower public Counterparty nodes and the feed and recap cannot be built. Last time the node cache had hung: Actions > server-restart (type RESTART) fixed it.');
@@ -110,6 +118,7 @@ async function check() {
   const feedTip = meta && !meta.__err ? (meta.blockHeight || meta.tip || null) : null;
   out.feedTip = feedTip;
   if (feedTip && out.chainTip && out.chainTip - feedTip > FEED_BEHIND_MAX) out.problems.push('The feed (api/meta.json) is ' + (out.chainTip - feedTip) + ' blocks behind the chain.');
+  const tp = tokenProofProblem(tms, out.chainTip || feedTip); out.tokenProofBlock = tms && !tms.__err ? Number(tms.lastBlock) || null : null; if (tp) out.problems.push(tp);
   return out;
 }
 function report(r) {
@@ -155,4 +164,4 @@ if (require.main === module) (async () => {
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(r, null, 1));
   process.exit(r.problems.length ? 1 : 0);
 })().catch(e => { console.error('worldwatch failed: ' + (e && e.message || e)); if (!A.includes('--wait-for-rsig')) process.exit(1); });
-module.exports = { followProblems, FOLLOW_BEHIND_MAX };
+module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN };
