@@ -6,7 +6,7 @@ const path = require('path'), assert = require('assert');
 function chromium(){for(const p of [process.env.PW,'playwright-core','playwright']){if(!p)continue;try{return require(p).chromium}catch(e){}}throw new Error('playwright not found')}
 const ROOT = path.join(__dirname, '..');
 (async () => {
-  const browser = await chromium().launch(process.env.CHROME ? { executablePath: process.env.CHROME, args: ['--no-sandbox'] } : {});
+  const browser = await chromium().launch(require('./lib/chrome').launchOpts()); /* the runner's Chrome on CI (playwright-core has no browsers there) */
   try {
     const page = await browser.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.setContent('<html><head></head><body><div id="pk"></div></body></html>');

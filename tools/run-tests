@@ -7,6 +7,7 @@
  *                            if unknown) plus the growth left in the running ones and $XCPETS_TEST_RESERVE_MB (default 1500) to spare;
  *                            the box is shared and has no swap, so more jobs never OOM-kill other agents. One test always may run.
  *   --only a,b               run only the named test files (e.g. --only feed-all-test.js,raids-test.js)
+ *   --report FILE            write {bad, failing: [{test, lines}], at} as JSON (the main-red alert reads it, Nov 29 2026)
  *   --keep-tmp               keep each test's temp dir (printed at the end) instead of deleting it
  * 1) rebuilds the burn snapshots from tools/fixtures (tools/lib/fixtures.js), 2) runs every tools/*-test.js,
  * 3) a test fails on a non-zero exit or on any FAIL line that is not in tools/fixtures/known-failures.txt.
@@ -67,22 +68,24 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
   await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
-  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set();
+  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = [];
   for (const r of results) {
     const fails = r.out.split('\n').map(l => l.replace(/\s+$/, '').replace(/\d+(\.\d+)?\s?ms\b/g, '')).filter(failLine).map(l => r.f + ' | ' + l.trim());
     const fresh = fails.filter(l => !KNOWN.has(l)); fails.filter(l => KNOWN.has(l)).forEach(l => seenKnown.add(l));
     const exitBad = r.code !== 0 && !fails.length;
     const ok = !fresh.length && !exitBad; if (!ok) bad++;
     console.log((ok ? 'ok   ' : 'FAIL ') + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s' + (fails.length ? ', ' + (fails.length - fresh.length) + ' known failure line(s)' : '') + ')');
+    if (!ok) failing.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code + (/timeout after/.test(r.out) ? ' (timeout)' : '')] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) });
     fresh.forEach(l => console.log('       new: ' + l)); if (exitBad) console.log('       exit code ' + r.code + '\n' + r.out.split('\n').slice(-15).join('\n'));
   }
   const gone = only ? [] : [...KNOWN].filter(l => !seenKnown.has(l)); if (gone.length) console.log('\nknown failures that no longer show (remove from tools/fixtures/known-failures.txt):\n  ' + gone.join('\n  '));
   for (const s of base ? SNAPS : []) { const r = done.find(x => x.s === s), o = r.out;
     /* exact: replay-check prints exactly 'SAME' only when the overall hash (pets, items, community, fights, breed requests) matches */
-    const same = r.code === 0 && o.split('\n').some(l => l.trim() === 'SAME') && !/\bDIFF\b|names aside/.test(o); if (!same) bad++;
+    const same = r.code === 0 && o.split('\n').some(l => l.trim() === 'SAME') && !/\bDIFF\b|names aside/.test(o); if (!same) { bad++; failing.push({ test: 'replay ' + s, lines: ['not SAME vs ' + base] }); }
     console.log((same ? 'ok   ' : 'FAIL ') + 'replay ' + s + ' vs ' + base + ': ' + (same ? 'SAME' : 'DIFFERENT (exit ' + r.code + ')\n' + o.split('\n').slice(-20).join('\n')));
   }
   try { fs.mkdirSync(CACHE, { recursive: true }); done.forEach(r => { times[r.f] = r.ms; }); [[TIMES, times], [MEMF, mem]].forEach(([F, o]) => { const tf = F + '.' + process.pid; fs.writeFileSync(tf, JSON.stringify(o)); fs.renameSync(tf, F); }); } catch (e) {}
+  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, tests: results.length, at: new Date().toISOString() }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
   if (keepTmp) console.log('\ntemp dirs kept in ' + RUN_TMP); else fs.rmSync(RUN_TMP, { recursive: true, force: true });
   console.log('\n' + (bad ? bad + ' problem(s)' : 'all ' + results.length + ' test files pass' + (base ? ', replay SAME' : '')) + '  [--jobs ' + jobs + ', wall ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s]');
   process.exit(bad ? 1 : 0);
