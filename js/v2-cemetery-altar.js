@@ -318,12 +318,21 @@
       '<div class="alt-dock" id="altDock" hidden><button type="button" class="alt-dockcv" id="altDockGo" aria-label="Scroll back up to the altar"><canvas id="altDockCv" width="' + AW + '" height="' + AH + '" aria-hidden="true"></canvas><span class="alt-dockfx" id="altDockFx" aria-hidden="true"></span></button><div class="alt-dockp"><b class="alt-dockr" id="altDockR"></b><span class="alt-dockn" id="altDockN"></span><div class="alt-dockbar"><i id="altDockB0"></i><i id="altDockB1"></i></div><span class="alt-dockx" id="altDockX"></span></div></div>' +
       '<div class="alt-steps" id="altSteps" role="list"><div role="listitem" data-s="1">1 · OFFER</div><div role="listitem" data-s="2">2 · REVIEW &amp; SIGN</div><div role="listitem" data-s="3">3 · RISE</div></div>' +
       /* step 1: offer */
-      '<div class="alt-pane alt-pick" id="altP1"><div class="alt-pileh"><b>☠️ THE CONDEMNED</b> <span class="small muted" id="altCount"></span></div>' +
-      '<div class="alt-filt" role="group" aria-label="Filter">' + [['all', 'All'], ['ripe', '🍂 Ripe'], ['0', 'Common'], ['1', 'Uncommon'], ['2', 'Rare'], ['3', 'Legendary']].map(function (f) { return '<button type="button" class="q" data-f="' + f[0] + '" aria-pressed="' + (A.filt === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      /* raise-like-grinder (Jake Nov 29 2026: "make it more like meat grinder ... it'll work better if we just remake it"): what goes in (filter),
+       * how many (slider + level chips), what you get, one SACRIFICE button, the real pets fly onto the altar, then Review & sign. Tapping single
+       * pets moved into the 'Pick by hand' fold. */
+      '<div class="alt-pane alt-pick" id="altP1"><div class="alt-pileh"><b>☠️ WHAT GOES IN?</b> <span class="small muted" id="altCount"></span></div>' +
+      '<div class="alt-filt" role="group" aria-label="Which pets go in">' + [['all', 'All'], ['ripe', '🍂 Ripe'], ['0', 'Common'], ['1', 'Uncommon'], ['2', 'Rare'], ['3', 'Legendary']].map(function (f) { return '<button type="button" class="q" data-f="' + f[0] + '" aria-pressed="' + (A.filt === f[0]) + '">' + f[1] + ' <small data-fn="' + f[0] + '"></small></button>'; }).join('') + '</div>' +
+      '<p class="small alt-hdnote" id="altHdNote" hidden></p>' +
+      '<div class="alt-qr" id="altQR"><h4><label for="altQN">HOW MANY?</label><output id="altQOut">0</output></h4>' +
+      '<input type="range" id="altQN" min="0" max="1" step="1" value="0" aria-describedby="altQOrder"><div class="alt-qchips" id="altQChips"></div><div class="alt-qtiers" id="altQTiers"></div>' +
+      '<div class="alt-qget"><div><b id="altQPow">0</b><small>zombie power</small></div><div><b id="altQLv">-</b><small>level</small></div><div><b id="altQAdd">+0</b><small>power added</small></div></div>' +
+      '<p class="small muted" id="altQOrder"></p>' +
+      '<button type="button" class="alt-qgo" id="altQGo" disabled>🔪 SACRIFICE 0 PETS</button><p class="small alt-qcost" id="altQCost" aria-live="polite"></p></div>' +
+      '<details class="alt-fold alt-hand" id="altHand"><summary><b>✋ Pick by hand</b> <span class="small muted">swap single pets in or out</span></summary>' +
       '<p class="small muted alt-how"><span class="alt-howx">Tap a pet to put it under the knife (or drag it onto the altar). Tap it again to spare it. Each card shows the power its blood adds. Ripe 🍂 pets bleed 1.5 times as much.</span></p>' +
-      '<p class="small alt-hdnote" id="altHdNote" hidden></p><div class="alt-tiles" id="altTiles"></div><div class="alt-more"><button type="button" class="q" id="altMore">Show more</button></div>' +
-      '<div class="alt-quick"><button type="button" class="btn alt-fill" id="altFill">🔪 Fill to next level<small id="altFillSub">sacrifices the cheapest pets that get there</small></button><button type="button" class="q alt-spare" id="altSpare" aria-label="Spare the last pet you put on the altar">↩ Spare</button>' +
-      '<button type="button" class="q" id="altAll">🗑️ Offer all</button><button type="button" class="q" id="altClr">↩ Take all back</button></div>' +
+      '<div class="alt-tiles" id="altTiles"></div><div class="alt-more"><button type="button" class="q" id="altMore">Show more</button></div>' +
+      '<div class="alt-quick"><button type="button" class="q alt-spare" id="altSpare" aria-label="Spare the last pet you put on the altar">↩ Spare</button><button type="button" class="q" id="altClr">↩ Take all back</button></div></details>' +
       '<details class="alt-fold alt-gear"><summary><b>🎒 Add spare gear</b> <span class="small muted" id="altGearSub">(optional, a smaller boost than a pet; it is sacrificed)</span></summary><div class="alt-gr">' + TL.map(function (t, i) { return '<span class="alt-gs tier-' + TID[i] + '"><span class="pill tier tier-' + TID[i] + '">' + t + '</span> <button type="button" class="q" data-g="' + i + '" data-d="-1" aria-label="One less ' + t + ' gear">−</button> <b id="altG' + i + '">0</b>/' + A.stash[i] + ' <button type="button" class="q" data-g="' + i + '" data-d="1" aria-label="One more ' + t + ' gear">+</button></span>'; }).join('') + '</div></details>' +
       '<details class="alt-fold" id="altLockF" hidden><summary><b id="altLockH"></b> <span class="small muted">see why</span></summary><ul class="small alt-locks" id="altLocks"></ul></details></div>' +
       /* step 2: review & sign */
@@ -434,7 +443,7 @@
       box.innerHTML = dieWarn() + (sOn ? (held ? '<span class="alt-pool">🕯️ Already given by you: ' + held.n + ' piece' + (held.n === 1 ? '' : 's') + ' (' + tierMix(held) + ') from your earlier burns. They are saved on this grave for you only until block ' + fmt(held.closesAt) + ' (' + hrs(held.closesAt) + '), and they are already in the power number above. To raise: press Hold seance with more pets, or Raise now to raise with just these.</span> ' : '') : v.altar ? '<span class="alt-pool">🤝 Altar open: closes in ' + v.altar.closesIn + ' blocks · ' + (v.altar.top ? 'top giver ' + esc(c.shortAddr(v.altar.top)) + (v.altar.top === c.ME ? ' (you)' : '') + ' · ' + v.altar.givers.length + (v.altar.givers.length === 1 ? ' giver' : ' givers') : 'no living offerings') + '</span> ' : '') +
         (why ? holdHint(why) : '<span>' + L.length + (L.length === 1 ? ' burn' : ' burns') + ' (each tag fits on chain) · ' + fmt(cost(L)) + ' XCPETS' + perPet(L) + (sOn ? '. The last burn is the seance: the zombie rises for you when it confirms, with everything you gave (earlier pieces included).</span>' : '. The last one holds the seance: if you are the top giver the zombie rises in that block; if not, your offerings join the pool.</span>'));
       box.innerHTML += ' <span class="muted alt-fresh">Chain data up to block ' + fmt(w.tip) + (updating() ? ' · updating…' : '') + ' <button type="button" class="linkish" id="altRefresh">↻ refresh</button></span>'; var rf = document.getElementById('altRefresh'); if (rf) rf.onclick = function () { refreshWorld(true); }; }
-    renderSend(); renderStep(); }
+    renderSend(); renderStep(); qrCost(); }
   function cap1(s) { s = String(s); return s.charAt(0).toUpperCase() + s.slice(1); }
   function holdHint(why) { var n = onlyChainDiscard(); if (n && why === hdPlain(n)) return '<span class="alt-hdwhy">' + hdExplainHtml(n) + '</span>'; return '<span class="muted">' + esc(why) + '</span>'; }
   function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
@@ -571,7 +580,7 @@
    * whole wallet) follow 300 ms after the last tap, so quick tapping never queues up seconds of work. Going to step 2 flushes it first. */
   function holdSoon() { clearTimeout(A.holdT); A.holdT = setTimeout(function () { A.holdT = 0; if (A.grave && document.getElementById('altTiles')) renderHold(); }, 300); }
   function holdFlush() { if (!A.holdT) return; clearTimeout(A.holdT); A.holdT = 0; if (A.grave) renderHold(); }
-  function renderAll(first, soft) { renderTiles(); renderPower(!first, soft); if (!first) saveBuild(); renderBtns(); renderStep(); if (A.step === 2) renderReview(); }
+  function renderAll(first, soft) { renderTiles(); renderPower(!first, soft); if (!first) saveBuild(); renderBtns(); renderStep(); if (A.step === 2) renderReview(); qrRender(); }
   function toast(s) { var t = document.getElementById('altToast'); if (!t) return; t.textContent = s; replay(t, 'go'); }
 
   /* ---------------------------------------------------------------- actions ---------------------------------------------------------------- */
@@ -590,17 +599,15 @@
     var sp = el.querySelector('#altSpare'); if (sp) sp.onclick = function () { if (A.run && A.run.busy) return; var L = A.offered.filter(function (o) { return o.kind === 'pet' && !o.held; }); if (L.length) takeBack(L[L.length - 1].id); else toast('Nothing on the altar to spare'); };
     el.querySelector('#altMore').onclick = function () { A.shown += PAGE; renderTiles(); };
     el.querySelector('#altHelpB').onclick = function () { var h = document.getElementById('altHelp'); h.hidden = !h.hidden; this.setAttribute('aria-expanded', !h.hidden); };
-    el.querySelector('#altFill').onclick = function () { if (A.run && A.run.busy) return; fill(); };
-    el.querySelector('#altAll').onclick = function () { if (A.run && A.run.busy) return; offerAll(); };
+    qrBind(el);
     el.querySelector('#altGo2').onclick = function () { var n = A.step || 1;
-      if (n === 1 && window.V2SacGuard) { var pk = A.offered.filter(function (o) { return o.kind !== 'gear' && !o.held; }).map(function (o) { return o.id; }); /* sac-guard (Nov 23 2026): name special pets before the review */
-        if (pk.length) return V2SacGuard.check({ w: A.ctx.w, ids: pk, me: A.ctx.ME, verb: 'offer them at this altar', onGo: function (keep) { pk.forEach(function (id) { if (keep.indexOf(id) < 0) takeBack(id); }); if (A.offered.length || (A.gear || []).some(function (x) { return x > 0; })) goStep(2); } }); }
-      if (n === 1) goStep(2); else if (n === 2) hold('seance'); else close(); };
+      if (n === 1) return qrGo(); /* one path with SACRIFICE: sac-guard (Nov 23 2026) names special pets, the pets fly in, then the review */
+      if (n === 2) hold('seance'); else close(); };
     el.querySelector('#altBack').onclick = function () { goStep(1); };
     el.querySelector('#altDig').onclick = digTap;
     el.querySelector('#altDockGo').onclick = function () { var st = el.querySelector('.alt-stage'); if (st) st.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); };
     el.querySelector('#altNext').onclick = function (e) { var b = e.target.closest('[data-nudge]'); if (b) offer(+b.getAttribute('data-nudge')); };
-    el.querySelector('.alt-filt').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; A.filt = b.getAttribute('data-f'); A.shown = PAGE; this.querySelectorAll('[data-f]').forEach(function (q) { q.setAttribute('aria-pressed', q === b); }); renderTiles(); var fs = document.getElementById('altFillSub'), fb = document.getElementById('altFill'); if (fs && fb && fb.firstChild && !/Maxed/.test(fb.firstChild.textContent)) fs.textContent = fillSub(); };
+    el.querySelector('.alt-filt').onclick = function (e) { var b = e.target.closest('[data-f]'); if (!b) return; A.filt = b.getAttribute('data-f'); A.shown = PAGE; this.querySelectorAll('[data-f]').forEach(function (q) { q.setAttribute('aria-pressed', q === b); }); renderTiles(); qrRender(); var fs = document.getElementById('altFillSub'), fb = document.getElementById('altFill'); if (fs && fb && fb.firstChild && !/Maxed/.test(fb.firstChild.textContent)) fs.textContent = fillSub(); };
     el.querySelector('.alt-gr').onclick = function (e) { var b = e.target.closest('[data-g]'); if (!b) return; var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's')); return; } var t = +b.getAttribute('data-g'), d = +b.getAttribute('data-d'), n = Math.max(0, Math.min(A.stash[t], A.gear[t] + d)); if (n === A.gear[t]) return;
       A.gear[t] = n; document.getElementById('altG' + t).textContent = n; if (d > 0) { if (reduced()) burnt({ tier: t }); else toss(t); } else { A.tally = Math.max(0, A.tally - 1); SFX.back(); }
       renderPower(true, true); kick(); };
@@ -620,7 +627,7 @@
     tiles.addEventListener('click', function (e) { if (e.target.closest('canvas.alt-sp')) e.preventDefault(); }, true);
     el.querySelector('#altRise').onclick = function () { if (!A.offered.length && A.step !== 3) return; A.rise = { t: 0 }; SFX.rise(); toast('…the ground stirs…'); if (reduced()) { A.rise.t = 3000; } kick(); var rc = document.getElementById('altRisen'); if (rc) rc.remove(); };
     el.querySelector('#altHold').onclick = function () { hold('seance'); }; var rz = el.querySelector('#altRaiseNow'); if (rz) rz.onclick = function () { hold('raise'); };
-    A.cv.addEventListener('click', function () { if (A.step === 3 && !A.rise) { digTap(); return; } if (!A.offered.length) toast('Tap a pet below to throw it on'); }); }
+    A.cv.addEventListener('click', function () { if (A.step === 3 && !A.rise) { digTap(); return; } if (!A.offered.length) toast('Pick how many below, then press SACRIFICE'); }); }
   /* ---------------------------------------------------------------- steps, bottom bar, review ---------------------------------------------------------------- */
   function anyOffer() { var H = heldParts(); return !!(A.offered.length || selGear().length || H.pets.length || H.gear.length); }
   function goStep(n) { if (A.run && A.run.busy && n !== 2) return; holdFlush(); A.step = n; if (n === 3) { A.dig = 0; A.rise = null; } renderStep(); if (n === 2) renderReview(); dockCheck(); var st = document.getElementById('altSteps'); if (st && n > 1) st.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); kick(); }
@@ -629,7 +636,7 @@
     var sum = document.getElementById('altSum'), go = document.getElementById('altGo2'), bk2 = document.getElementById('altBack'), dg = document.getElementById('altDig'), busy = !!(A.run && A.run.busy); if (!sum) return;
     if (dg) dg.hidden = !(n === 3 && !A.rise); bk2.hidden = n !== 2 || busy || !!(A.run && !A.run.done && A.run.i > 0);
     if (n === 1) { var np = A.offered.length, ng = selGear().length, L = np || ng ? (A.holdT ? null : holdWhy('seance') ? [] : plansV('seance')) : [];
-      sum.innerHTML = np || ng ? '<b>' + np + '</b> pet' + (np === 1 ? '' : 's') + (ng ? ' + <b>' + ng + '</b> gear' : '') + (!L ? ' · <span class="muted">counting the cost…</span>' : L.length ? ' · <b>' + L.length + '</b> burn' + (L.length === 1 ? '' : 's') + ' · <b>' + fmt(cost(L)) + '</b> XCPETS' : '') : (heldParts().n ? 'You already gave pieces to this grave. Add more, or review to raise now.' : 'Tap a pet to put it under the knife. Your offering is saved if you leave.');
+      sum.innerHTML = np || ng ? '<b>' + np + '</b> pet' + (np === 1 ? '' : 's') + (ng ? ' + <b>' + ng + '</b> gear' : '') + (!L ? ' · <span class="muted">counting the cost…</span>' : L.length ? ' · <b>' + L.length + '</b> burn' + (L.length === 1 ? '' : 's') + ' · <b>' + fmt(cost(L)) + '</b> XCPETS' : '') : (heldParts().n ? 'You already gave pieces to this grave. Add more, or review to raise now.' : 'Pick what goes in and how many, then press SACRIFICE. Your offering is saved if you leave.');
       go.textContent = '🩸 Raise it →'; go.disabled = !anyOffer(); go.title = go.disabled ? 'Offer at least 1 pet first' : ''; }
     else if (n === 2) { var hb = document.getElementById('altHold'); go.innerHTML = hb ? hb.innerHTML : '🕯️ Hold seance'; go.disabled = !hb || hb.disabled || busy; go.title = hb ? hb.title : '';
       sum.innerHTML = busy ? 'Signing in ' + esc(WL()) + '…' : A.run && !A.run.done ? 'Burns stopped halfway. Continue below.' : 'Check what you give up, then sign.'; }
@@ -688,6 +695,81 @@
     var kept = n0 - took.length; L = took; if (!L.length) { toast('Already maxed: more pets add nothing'); return; }
     L.slice(0, 10).forEach(function (p, k) { setTimeout(function () { if (A.grave) { var o = A.offered.filter(function (q) { return q.id === p.id; })[0]; if (o) { SFX.offer(o.tier); fly(o); } } }, reduced() ? 0 : k * 120); }); if (L.length > 10) A.tally += L.length - 10;
     renderAll(); toast('+' + L.length + ' pet' + (L.length === 1 ? '' : 's') + (kept > 0 ? '. Stopped there: more would add under 1 power each. ' + kept + ' kept for your next zombie' : '')); }
+  /* ---------------------------------------------------------------- the Grinder-style raise (Nov 30 2026) ----------------------------------------------------------------
+   * Jake: "make it more like meat grinder ... it'll work better if we just remake it". Pick WHAT GOES IN (the filter), HOW MANY (a slider and
+   * one chip per level), see the power you get, press SACRIFICE: the real pets fly onto the altar, then Review & sign as before (same plans(),
+   * same hold(), same checks). The slider only reaches pets that add at least 1 power each (no pets burned for nothing, like Offer all), and
+   * the grave's must-have pet (a Rare grave needs an Uncommon or better) goes in first when nothing given meets it. Dragging the slider
+   * only reads a table built once per filter (no engine calls per step); the offering and its price change when the slider is let go. */
+  var QMAX = 500, QR = { key: '', list: [], pw: [], base: 0, n: 0 };
+  function needNow() { var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } return v ? v.need | 0 : 0; }
+  /* the grave's must-have pet is met without the slider's pets (by gear you picked, or pieces you already gave) */
+  function needMetBase(need) { var H = heldParts(); return selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
+  function qrPool() { var pool = visible().slice().sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), need = needNow();
+    if (need > 0 && !needMetBase(need)) { var k = -1; for (var i = 0; i < pool.length; i++) if (pool[i].tier >= need) { k = i; break; }
+      if (k > 0) pool.unshift(pool.splice(k, 1)[0]); else if (k < 0) { var r1 = A.mine.filter(function (p) { return !p.why && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); })[0]; if (r1) pool.unshift(r1); } }
+    return pool; }
+  /* QR.pw[n] = power with the first n pets of the pool (held pieces and picked gear included), same math as V2Rules.cemPreview */
+  function qrBuild() { var k = stateKey() + '|' + A.filt + '|' + A.gear.join(',') + '|' + A.mineV; if (QR.key === k) return QR;
+    var E = eng(), H = heldParts(), P0 = E.V.cemPreview(E.w, E.G, H.pets, H.gear.concat(selGear()), E.b), keep = 1; P0.list.forEach(function (e) { keep *= 1 - e.share; });
+    var dp = P0.deathPower, capT = dp ? P0.ceiling / dp : 0, pool = !dp ? [] : qrPool(), list = [], pw = [dp * P0.times];
+    /* a resting grave (V2Rules huntRest: offerings add nothing) is seen by asking the engine once with one more pet */
+    var w0 = pool.length ? E.w.byId[pool[0].id] : null; if (w0 && P0.times < capT && E.V.cemPreview(E.w, E.G, H.pets.concat([w0]), H.gear.concat(selGear()), E.b).times <= P0.times) pool = [];
+    /* a pet that adds under 1 power is left out, and so is the rest of its kind (same rarity, same ripeness: the same share, and each adds less
+     * than the one before); a better kind further down still goes in. The share is read once per kind. */
+    var need = needNow(), first = need > 0 && !needMetBase(need), sh = {}, dead = {}, full = false;
+    for (var i = 0; i < pool.length; i++) { var q = pool[i], kd = (q.tier | 0) + (q.ripe ? 'r' : ''); if (dead[kd]) continue; var wp = E.w.byId[q.id]; if (!wp) continue;
+      if (list.length >= QMAX) { full = true; break; } if (sh[kd] == null) sh[kd] = shareOf(wp);
+      var k2 = keep * (1 - sh[kd]), p = dp * Math.min(capT, 1 + 2 * (1 - k2));
+      if (p - pw[pw.length - 1] < 1 && !(i === 0 && first && q.tier >= need)) { dead[kd] = 1; continue; } keep = k2; list.push(q); pw.push(p); }
+    QR = { key: k, list: list, pw: pw, base: dp, n: Math.min(QR.n, list.length), pool: pool.length, full: full }; return QR; }
+  function qrLevel(t) { var mi = mile(t); return mi < 0 ? 'Zombie' : mi === MILES.length - 1 ? 'Maxed' : MILES[mi][1]; }
+  /* one chip per level the slider can reach (the fewest pets that get there), and Max */
+  function qrChips(Q) { var out = [], t0 = Q.base ? Q.pw[0] / Q.base : 1, seen = {};
+    MILES.forEach(function (m) { if (t0 + 1e-9 >= m[0]) return; for (var n = 1; n < Q.pw.length; n++) if (Q.pw[n] / Q.base + 1e-9 >= m[0]) { if (!seen[n]) { seen[n] = 1; out.push([n, m[1] === 'Ceiling' ? 'Max' : 'To ' + m[1]]); } return; } });
+    var mx = Q.list.length; if (mx && !seen[mx]) out.push([mx, 'All']); return out; }
+  function qrPaint(n) { var Q = qrBuild(), mx = Q.list.length, rng = document.getElementById('altQN'); if (!rng) return; n = Math.max(0, Math.min(mx, n | 0)); Q.n = n;
+    rng.max = Math.max(1, mx); rng.disabled = !mx; if (+rng.value !== n) rng.value = n; document.getElementById('altQOut').textContent = fmt(n);
+    var ch = qrChips(Q); document.getElementById('altQChips').innerHTML = ch.map(function (c) { return '<button type="button" class="q" data-qn="' + c[0] + '" aria-pressed="' + (c[0] === n) + '">' + esc(c[1]) + ' <small>' + fmt(c[0]) + '</small></button>'; }).join('');
+    var by = [0, 0, 0, 0], rp = 0; Q.list.slice(0, n).forEach(function (p) { by[Math.max(0, Math.min(3, p.tier | 0))]++; if (p.ripe) rp++; });
+    document.getElementById('altQTiers').innerHTML = by.map(function (c, i) { return c ? '<span class="alt-qt' + i + '">' + fmt(c) + ' ' + TL[i] + '</span>' : ''; }).join('') + (rp ? '<span>🍂 ' + fmt(rp) + ' ripe</span>' : '');
+    var pw = Q.pw[n] || 0, t = Q.base ? pw / Q.base : 1; document.getElementById('altQPow').textContent = fmt(Math.round(pw)); document.getElementById('altQLv').textContent = n || heldParts().n ? qrLevel(t) : '-';
+    document.getElementById('altQAdd').textContent = '+' + fmt(Math.max(0, Math.round(pw) - Math.round(Q.pw[0] || 0)));
+    var hs = headStartNow(), locked = !!(hs && A.ctx.ME && A.ctx.ME !== hs.owner), go = document.getElementById('altQGo'), on = A.offered.length;
+    go.disabled = locked || !on || !!(A.run && A.run.busy); go.textContent = '🔪 SACRIFICE ' + fmt(on) + ' PET' + (on === 1 ? '' : 'S');
+    var all = visible().length, why = !Q.base ? '' : !mx ? (all ? 'Maxed out: more pets would add under 1 power each. Keep them for your next zombie.' : (A.loading ? 'Loading your pets…' : 'No pets in this filter can go in.')) :
+      'Ripe 🍂 pets go in first, then the lowest rarity' + (A.filt === 'all' ? '' : ' in this filter') + '. ' + (Q.full ? 'Up to ' + fmt(QMAX) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would add under 1 power each, so they stay out (no pets burned for nothing).' : '');
+    document.getElementById('altQOrder').textContent = locked ? 'Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's') + '.' : why; }
+  /* the slider's pick becomes the offering (pets picked by hand are replaced); gear and pieces already given stay */
+  function qrSet(n) { var Q = qrBuild(); n = Math.max(0, Math.min(Q.list.length, n | 0)); if (A.run && A.run.busy) return; var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; }
+    if (A.rise) A.rise = null; A.offered = Q.list.slice(0, n).map(function (p) { return { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; });
+    A.tally = n; Q.n = n; renderAll(false, true); kick(); }
+  function qrCost() { var el = document.getElementById('altQCost'); if (!el) return; var np = A.offered.length, ng = selGear().length; if (!np && !ng) { el.textContent = ''; return; }
+    var why = A.holdT ? null : holdWhy('seance'), L = A.holdT ? null : why ? [] : plansV('seance');
+    el.innerHTML = !L ? '<span class="muted">counting the cost…</span>' : why ? '<span class="warn">' + esc(why) + '</span>' : fmt(L.length) + ' burn' + (L.length === 1 ? '' : 's') + ' · <b>' + fmt(cost(L)) + ' XCPETS</b> · you check everything before signing'; }
+  /* SACRIFICE: the special-pets check, then the real pets fly onto the altar (up to 24, spread across the pick) with a counter, then Review & sign */
+  function qrGo() { if (A.run && A.run.busy) return; var pk = A.offered.filter(function (o) { return o.kind !== 'gear' && !o.held; }).map(function (o) { return o.id; });
+    function go() { qrParade(function () { goStep(2); }); }
+    if (!pk.length) { if (anyOffer()) goStep(2); else toast('Pick how many first'); return; }
+    if (window.V2SacGuard) return V2SacGuard.check({ w: A.ctx.w, ids: pk, me: A.ctx.ME, verb: 'offer them at this altar', onGo: function (keep) { pk.forEach(function (id) { if (keep.indexOf(id) < 0) takeBack(id); }); if (anyOffer()) go(); } });
+    go(); }
+  function qrParade(then) { var L = A.offered.filter(function (o) { return o.kind === 'pet'; }), n = L.length, k = Math.min(24, n); if (reduced() || !k || !A.cv) return then();
+    var st = document.querySelector('#cemAltar .alt-stage'); if (st) st.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    var fx = document.getElementById('altFxl'), ctr = document.createElement('div'); ctr.className = 'alt-qctr'; ctr.textContent = '0 / ' + fmt(n) + ' ON THE ALTAR'; if (fx) fx.appendChild(ctr);
+    A.tally = Math.max(0, n - k); var step = Math.max(70, Math.min(160, 2400 / k)), qg = document.getElementById('altQGo'); if (qg) qg.disabled = true;
+    for (var i = 0; i < k; i++) (function (i) { setTimeout(function () { if (!A.grave) return; var o = L[Math.floor(i * n / k)]; SFX.offer(o.tier); fly(o); ctr.textContent = fmt(Math.round((i + 1) * n / k)) + ' / ' + fmt(n) + ' ON THE ALTAR'; }, i * step); })(i);
+    setTimeout(function () { if (ctr.parentNode) ctr.parentNode.removeChild(ctr); if (A.grave) then(); }, k * step + 650); }
+  function qrBind(el) { var rng = el.querySelector('#altQN'), raf = 0;
+    rng.addEventListener('input', function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; qrPaint(+rng.value); }); });
+    rng.addEventListener('change', function () { qrSet(+rng.value); });
+    el.querySelector('#altQChips').onclick = function (e) { var b = e.target.closest('[data-qn]'); if (!b) return; SFX.offer(1); qrSet(+b.getAttribute('data-qn')); };
+    el.querySelector('#altQGo').onclick = qrGo; }
+  /* the filter chips show how many pets each holds; the panel follows the offering (a hand pick moves the slider too) */
+  function qrRender() { if (!document.getElementById('altQR') || !A.grave) return; var c = { all: 0, ripe: 0, 0: 0, 1: 0, 2: 0, 3: 0 };
+    (A.mine || []).forEach(function (p) { if (p.why) return; c.all++; if (p.ripe) c.ripe++; c[p.tier | 0]++; });
+    document.querySelectorAll('#cemAltar [data-fn]').forEach(function (e) { var k = e.getAttribute('data-fn'); e.textContent = c[k] ? fmt(c[k]) : ''; });
+    var Q = qrBuild(), n = A.offered.length, same = n <= Q.list.length && A.offered.every(function (o, i) { return Q.list[i] && Q.list[i].id === o.id; });
+    qrPaint(same ? n : Math.min(n, Q.list.length)); if (!same && n) document.getElementById('altQOut').textContent = fmt(n) + ' on the altar'; qrCost(); }
   /* step 3: tap the grave three times, then the claw rise and the meme card */
   function digTap() { A.dig = (A.dig || 0) + 1; shake(); SFX.back(); var g = GRV; for (var i = 0; i < 10; i++) A.fx.push({ k: 'chip', x: g.x - 8 + Math.random() * 16, y: g.y - 1, vx: Math.random() * 2 - 1, vy: -(0.6 + Math.random() * 1.6), t: 0, d: 500 }); if (A.dig < 3) splat();
     var dn = document.getElementById('altDigN'); if (dn) dn.textContent = '×' + Math.max(0, 3 - A.dig); kick();
@@ -707,5 +789,5 @@
   function risenCard0(P, mi) { var wrap = A.cv && A.cv.parentNode; if (!wrap) return;
     var d = document.createElement('div'); d.className = 'alt-risen'; d.id = 'altRisen'; d.innerHTML = '<b class="meme">RISEN!</b><span>' + esc(A.grave.name) + ' the ' + (mi >= 0 && mi < MILES.length - 1 ? MILES[mi][1] : mi === MILES.length - 1 ? 'Dread (maxed)' : 'Zombie') + ' · ⚡ ' + P.total + ' · ' + P.times.toFixed(2) + ' times</span><small>this is how it looks once the burns confirm · then it lives in <a href="play.html#pets">🧟 My Pets</a>, where you feed it</small>'; wrap.appendChild(d);
     setTimeout(function () { if (d.isConnected) d.classList.add('out'); }, 3800); setTimeout(function () { if (d.isConnected) d.remove(); }, 4300); }
-  window.V2CemeteryAltar = { _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
+  window.V2CemeteryAltar = { _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _qr: { build: qrBuild, set: qrSet, paint: qrPaint, go: qrGo }, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
 })();
