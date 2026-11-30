@@ -30,7 +30,9 @@
   function inSigOf(st) { st = st || S; var hk = Object.keys(st.hashes || {}).sort(function (a, b) { return a - b; }), hh = 0x811c9dc5; hk.forEach(function (k) { hh = fnv(k + ':' + st.hashes[k] + ';', hh); });
     var rows = st.rows || []; return st.tip + '|' + rows.length + '|' + fnv(JSON.stringify(rows)).toString(16) + '|' + hk.length + '|' + hh.toString(16) + (st.dex ? '|dex' + fnv(JSON.stringify([st.dex.issuances, st.dex.orders, st.dex.matches, st.dex.credits || null, st.dex.destructions || null])).toString(16) : ''); } /* pet-shop-sales: dex only exists once ACTIVATE_SALES_BLOCK is set. Pure, for the sync builder and tests. */
   function inSig() { return inSigOf(S); }
-  function keepOrDrop() { if (cache && cacheSig !== inSig()) cache = null; }
+  function keepOrDrop() { if (cache && cacheSig !== inSig()) drop(); }
+  /* no-main-replay: a dropped copy stays the shown world (lastW) until the worker's rebuild lands, so world() never replays it on this thread */
+  function drop() { if (cache) { lastW = cache; lastOps = opsSig; lastSig = cacheSig + '#' + opsSig; } cache = null; }
   /* Cross-visit cache (smooth-perf): the last replayed world is kept in IndexedDB under ONE entry, keyed by build id + inSig() + opsSig. A page whose
    * inputs match (same build, burns, tip, hashes and local ops) reuses it instead of replaying; anything else replays as before. The stored value is
    * a structured clone of the world V.replay returned, so it is the same data; V.reindex() rebuilds the gear index on it. Best effort: any IDB error,
@@ -248,9 +250,11 @@
     if (nj === opsSig && j === opsSig) return;
     if (cache && applyAppended(cache, opsSig, S.ops)) { opsSig = nj; lastW = cache; lastOps = nj; return; }
     if (!cache && lastW && applyAppended(lastW, lastOps, S.ops)) { lastOps = nj; return; }
-    cache = null; }
+    drop(); }
   try { window.addEventListener('storage', function (e) { if (e.key !== KEY || !e.newValue) return; var v; try { v = JSON.parse(e.newValue); } catch (x) { return; }
-    if (!v || !Array.isArray(v.ops)) return; var m = mergeOps(v.ops, S.ops || []); if (JSON.stringify(m) === JSON.stringify(S.ops || [])) return; S.ops = m; cache = null;
+    if (!v || !Array.isArray(v.ops)) return; var m = mergeOps(v.ops, S.ops || []); if (JSON.stringify(m) === JSON.stringify(S.ops || [])) return; var mj = JSON.stringify(m); S.ops = m;
+    /* no-main-replay (Nov 30 2026): another tab's gear change is worn on this tab's world in place (same as save() above), not a dropped copy */
+    if (cache && applyAppended(cache, opsSig, m)) { opsSig = mj; lastW = cache; lastOps = mj; } else if (!cache && lastW && applyAppended(lastW, lastOps, m)) lastOps = mj; else drop();
     try { window.dispatchEvent(new Event('xcpets-ops-sync')); } catch (x) {} }); } catch (e) {}
   /* page-load-freeze (2026-10-25): about 20 UI pollers (gift, quests, badges, Old Money marks, ...) call world() every 1-3 s. While the replay
    * worker was still building the world there was no cache, so the first poller to tick ran the whole replay (~12 s) on the main thread,
@@ -272,11 +276,25 @@
   }
   function updating() { if (S.view) return false; if (atTip() && lastW && !lastW.pending) return false; return !!S.provisional || (!current() && wkBusy > 0); }
   function waitWorld() { return new Promise(function (res) { (function chk() { if (current() || (!wkBusy && !pend) || atTip()) return res(); setTimeout(chk, 200); })(); }); }
+  function canWorker() { return !wkOff && !!BUILD && typeof Worker !== 'undefined' && !!(E.CFG && E.CFG.isMainnet) && !!ruleUrls(); }
+  /* the background rebuild for world() above: one at a time (workerReplay joins a running job with the same inputs), then the page's repaint hooks */
+  var behindP = null;
+  function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) {} freshHooks.forEach(function (fn) { try { fn(); } catch (e) {} }); } }, function () { behindP = null; }); }
   function world() {
     if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, (lastW.tip || 0) + 1); return lastW; }
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
+      if (lastW && lastOps !== oj && !lastW.pending && applyAppended(lastW, lastOps, S.ops)) lastOps = oj; /* gear saved meanwhile (this tab or another): worn on the shown world */
       if (lastW && lastOps === oj) { if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
       if (!emptyW) { emptyW = V.replay([], {}, [], { tip: S.tip, live: E.RealCore }); emptyW.pending = true; } return emptyW; }
+    /* no-main-replay (Nov 30 2026, Jake: the Cemetery raise screen froze, "Page Unresponsive", right after tapping 3 pets). Rebuilding every pet
+     * from every burn here, on the page's own thread, took 52 s for 246,000 pets on a fast machine (longer on a laptop). It ran whenever the replay
+     * copy had been dropped and no worker was busy: another game tab saving a gear change (the 'storage' listener below), a burn row read, a
+     * local op that is not a plain appended equip. Once a page has a world, it keeps showing that world and the replay worker builds the new one in
+     * the background (onFresh hooks repaint when it lands); updating() stays true meanwhile, so burns wait for the fresh world exactly as during a
+     * boot. Only a page with no world yet, or with no worker (an old browser, a worker error), still replays here. */
+    if (!cache && lastW && !lastW.pending && canWorker()) { var oj2 = JSON.stringify(S.ops || []);
+      if (lastOps !== oj2) applyAppended(lastW, lastOps, S.ops); /* appended gear is worn at once; anything else shows when the worker's world lands */
+      lastOps = oj2; behind(); if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
     if (!cache) { cache = V.replay(S.rows, S.hashes, S.ops, { tip: S.tip, live: E.RealCore, dex: S.dex || undefined }); opsSig = JSON.stringify(S.ops || []); cacheSig = inSig(); S.fromCache = false; }
     if (V.syncCosts) V.syncCosts(cache, (S.tip || 0) + 1); /* halving: UI prices at the next block */ return keep(cache); }
   function burn() { var m = 'Burns from the v2 pages are not wired to a wallet in this build. Nothing was burned.'; try { var t = document.getElementById('toasts'); if (t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = m; t.appendChild(d); setTimeout(function () { d.remove(); }, 5000); } else alert(m); } catch (e) {} }
