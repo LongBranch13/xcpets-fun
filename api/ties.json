@@ -1,5 +1,5 @@
 {
- "lastBlock": 978214,
+ "lastBlock": 978217,
  "count": 575,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
@@ -6733,7 +6733,7 @@
    "species": "nakamoto",
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 280657,
@@ -6805,7 +6805,7 @@
    "species": "funtrump",
    "speciesLabel": "FUNTRUMP",
    "rarity": "Legendary",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 163167,
@@ -6853,7 +6853,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 162959,
