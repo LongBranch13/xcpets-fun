@@ -1,6 +1,6 @@
 {
  "lastBlock": 977999,
- "count": 573,
+ "count": 574,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6878,6 +6878,18 @@
    "speciesLabel": "KEVIN",
    "rarity": "Rare",
    "stage": "Mythic"
+  },
+  {
+   "id": 300693,
+   "asset": "A171717171717171711",
+   "tiedBlock": 978133,
+   "tiedTx": "1600610957c993428178f5d13e4f07ce32c3a596acadf69a22c88480c8a987b0",
+   "kind": "deed",
+   "name": "Bofufoob",
+   "species": "hyb:pepe:viking",
+   "speciesLabel": "Peking (hybrid)",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
   }
  ]
 }
