@@ -67,9 +67,10 @@
     if (!full(c)) { el.innerHTML = '<p class="pp-help">Loading all your pets… (picking needs the whole list so the tag points at the right pets)</p>' + saveHtml(c); bindSave(c); return; }
     if (!P) { el.innerHTML = '<p class="pp-help">The pet picker is still loading.</p>'; return; }
     var L = lists(c, I), sum = changes();
+    var inL = function (a) { var o = {}; a.forEach(function (x) { o[x.p.id] = 1; }); return function (p) { return !!o[p.id]; }; };
     P.render(el, { id: 'pantry', w: c.w, slots: [], prompt: 'Tap pets to put them on or take them off the list', shelf: st.shelf,
-      shelves: [{ id: 'list', label: '🥫 On the list (' + fmt(L.list.length) + ')', list: L.list, why: 'Tap a pet to take it off.', empty: 'Nobody yet. Pick from Hungry now or All my pets.' },
-        { id: 'hungry', label: '😋 Hungry now (' + fmt(L.hungry.length) + ')', hot: L.hungry.length > 0, list: L.hungry, why: 'Hungry pets not on the list yet. Tap to add.', empty: 'No hungry pet outside the list.' },
+      shelves: [{ id: 'list', label: '🥫 On the list (' + fmt(L.list.length) + ')', list: L.list, scope: inL(L.list), /* tab-search: typing keeps to the chosen tab */ why: 'Tap a pet to take it off.', empty: 'Nobody yet. Pick from Hungry now or All my pets.' },
+        { id: 'hungry', label: '😋 Hungry now (' + fmt(L.hungry.length) + ')', hot: L.hungry.length > 0, list: L.hungry, scope: inL(L.hungry), why: 'Hungry pets not on the list yet. Tap to add.', empty: 'No hungry pet outside the list.' },
         { id: 'all', label: '🐾 All my pets (' + fmt(L.all.length) + ')', list: L.all, why: 'Every pet the pantry can feed.' }],
       searchList: L.all, onShelf: function (id) { st.shelf = id; st.seen = ''; paint(); }, onRedraw: function () { st.seen = ''; paint(); },
       onPick: function (x) { var id = x.p.id, listed = I.ids.indexOf(id) >= 0;
