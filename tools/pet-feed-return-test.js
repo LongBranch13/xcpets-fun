@@ -78,7 +78,7 @@ ok(x.confirms.length === 0 && x.toasts.some(t => /did not open/.test(t) && /Noth
 // ---- (4) pet page fed status (fedSent / fedNote / petActs from js/v2-pages.js)
 const pblock = slice(pages, '  function fedSent(w, p)', '  function petActs(w, p)') + slice(pages, '  function petActs(w, p)', '\n  document.addEventListener(');
 function page(search, p, tip) {
-  const ctx = vm.createContext({ location: { search }, URLSearchParams, ME: 'bc1qme', V: {}, esc: s => String(s), fmt: n => String(n), kept: () => false });
+  const ctx = vm.createContext({ location: { search }, URLSearchParams, ME: 'bc1qme', V: {}, window: {} /* nextCycleNote reads window.V2Rules (game day, Nov 29 2026) */, esc: s => String(s), fmt: n => String(n), kept: () => false });
   vm.runInContext(pblock + '\nthis.T = { fedSent: fedSent, fedNote: fedNote, petActs: petActs };', ctx);
   const w = { tip }; return { s: ctx.T.fedSent(w, p), note: ctx.T.fedNote(w, p), acts: ctx.T.petActs(w, p) };
 }

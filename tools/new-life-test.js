@@ -31,7 +31,7 @@ const V = load().V2Rules; /* read the gate without a replay */
 const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip;
 ok(GATE === 977500, 'gate is 977500 (' + (mined ? 'mined before' : 'ahead of') + ' the feed tip ' + tip + ')');
 const off = run(null).w;
-const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; return JSON.stringify(o); };
+const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; delete o.hdH; /* hdH = the discard flag's history (anchored discards, 977,550): it records the same hd change */ return JSON.stringify(o); };
 if (!mined) { const at = run().w;
   ok(JSON.stringify(at.pets) === JSON.stringify(off.pets) && JSON.stringify(at.log) === JSON.stringify(off.log), 'gate at its real block: replay identical to the gate switched off'); }
 const EARLY = 973772; /* the cemetery opened here: every raise and Resurrection in history comes after it */
@@ -41,7 +41,7 @@ let diff = 0, flagOnly = true, notRisen = [], fixed = [];
 off.pets.forEach((p, i) => { const q = on.pets[i]; if (JSON.stringify(p) === JSON.stringify(q)) return; diff++;
   if (strip(p) !== strip(q)) flagOnly = false; if (!rose(p)) notRisen.push(p.id);
   if ((p.hd && p.hd === p.owner) || (p.skipBy && p.skipBy === p.owner)) fixed.push(p.id); });
-ok(flagOnly, 'switched on early (' + EARLY + '): ' + diff + ' pets differ, and only in hd/skipBy');
+ok(flagOnly, 'switched on early (' + EARLY + '): ' + diff + ' pets differ, and only in hd/skipBy (+ its history hdH)');
 ok(notRisen.length === 0, 'every changed pet rose or was Resurrected after the early block' + (notRisen.length ? ' (not: ' + notRisen.slice(0, 5).join(', ') + ')' : ''));
 if (mined) { V._setNewLifeActivation(tip + 1); ok(notRisen.length === 0 && !V.newLifeOn(tip), 'so with the switch just past the feed tip no pet can differ (no block of history is past it)'); V._setNewLifeActivation(GATE); }
 const stillHidden = fixed.filter(id => { const q = on.byId[id]; return (q.hd && q.hd === q.owner) || (q.skipBy && q.skipBy === q.owner); });

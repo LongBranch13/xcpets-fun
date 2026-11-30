@@ -12,6 +12,12 @@ on:
     # Nov 22 2026: the game-server timer commits api/ (the feed) every 20-25 minutes. Each of those started a full
     # hour-long run of the same code, and about ten runs were stacked at once. Feed-only pushes no longer run the suite.
     paths-ignore: ['api/**']
+  # Nov 29 2026: main was red all day and nobody was told. Many tests read the live chain (api/boot.json), so they can turn red
+  # between code pushes (feed pushes skip the suite). A daily run on main catches that; any main run that fails opens (or updates)
+  # one issue labelled main-red and tells TELEGRAM_ALERT_CHAT_ID; a green main run closes it (tools/main-red-alert.js).
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch: {}
 permissions:
   contents: read
 # A newer push to a pull request replaces the run still going for the older one. Pushes to main are never cancelled:
@@ -23,7 +29,9 @@ jobs:
   tests:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 120 (was 90): on Nov 29 2026 four PR runs at once made one run take over 90 min before it finished (main alone: 71 min).
+    timeout-minutes: 120
+    permissions: { contents: read, issues: write }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,4 +45,12 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then BASE="origin/${{ github.base_ref }}"; else BASE="${{ github.event.before }}"; fi
           git rev-parse --verify -q "$BASE^{commit}" >/dev/null || BASE=origin/main
-          node tools/run-tests --replay-base "$BASE"
+          node tools/run-tests --replay-base "$BASE" --report "$RUNNER_TEMP/tests-report.json"
+      - name: Main red? Open, update or close the main-red issue (main only, never for a pull request)
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/main-red-alert.js "$RUNNER_TEMP/tests-report.json"

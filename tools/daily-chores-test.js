@@ -46,7 +46,10 @@ ok(/not set yet/.test(V.sendBlock(w, { tag: 'pet:dc:3' }, tip, { me: Object.keys
 /* 2. gate off: same as any unknown tag */
 /* Nov 28 2026: a wallet whose chores would make its FIRST Mythic gets a one-pet plan (V2Rules.firstMythicPets, tools/feed-landing-test.js);
  * this test wants a whole chores burn, so it plays a wallet without one. */
-const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), who = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.frEats(p, nb)).length, spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => x.eat <= 400 && !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.frEats(p, nb)), nb).length)).sort((a, b) => (b.eat > 0) - (a.eat > 0) || a.said - b.said || (b.spins > 0) - (a.spins > 0) || b.eat - a.eat)[0];
+const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), who = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.frEats(p, nb)).length, spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.frEats(p, nb)), nb).length))
+  /* up to 400 eaters is preferred (a small plan), but the chain decides who has hungry pets: on Nov 29 2026 every wallet with a pet that
+   * eats had 400+, so the picker fell to a wallet with none and "fed exactly the 0 planned pets" failed. Then the smallest wallet that eats wins. */
+  .sort((a, b) => (b.eat > 0) - (a.eat > 0) || (b.eat <= 400) - (a.eat <= 400) || a.said - b.said || (b.spins > 0) - (a.spins > 0) || (a.eat <= 400 ? b.eat - a.eat : a.eat - b.eat))[0];
 console.log('  test wallet ' + who.o.slice(0, 10) + '…: ' + who.eat + ' pets that eat, ' + who.spins + ' saved spins, WAGMI today: ' + who.said);
 { const r1 = mk(nb, who.o, 1, 'pet:dc:3', 'g'), r2 = Object.assign({}, r1, { tag: hex('pet:zz:3') });
   const a = play([r1], nb + 1), b = play([r2], nb + 1), l = a.log.find(x => x.tx === r1.tx_hash);
@@ -76,7 +79,12 @@ if (plan) { const head = plan.plans[0], all = plan.plans.map(q => mk(nb, who.o, 
   /* 4. second burn the same day: every part skipped -> rejected, nothing changes */
   const again = mk(nb + 1, who.o, 0.00000001, 'pet:dc:3'), w4 = play(all.concat([again]), nb + 2), la = w4.log.filter(x => x.tx === again.tx_hash);
   ok(la.some(x => x.kind === 'rejected' && /did nothing/.test(x.msg)) && la.filter(x => x.kind === 'chores-skip').length === 2, 'second pet:dc:3 the same day: WAGMI + spins skipped, burn rejected [' + la.map(x => x.msg).join(' / ') + ']');
-  ok(V.dailyChoresPlan(w2, who.o, nb + 1) === null, 'planner: nothing left to do after the chores');
+  /* Egg Hatch (977,944): the meal that hatches an Egg does not stamp the fed day (hatchMealFree), so a hatched Egg may eat again the same day.
+   * On Nov 29 2026 the test wallet's 977 eaters were all fresh Eggs and the planner rightly offered each its second meal. "Nothing left"
+   * means: nothing left but those second meals. */
+  const eggs = new Set(owners[who.o].filter(p => p.stage === 0).map(p => p.id)), after = V.dailyChoresPlan(w2, who.o, nb + 1);
+  const again2 = after ? after.plans.reduce((a, q) => a.concat(q.petIds || []), []) : [];
+  ok(!after || (again2.length && again2.every(id => eggs.has(id)) && !after.plans[0].parts.wagmi && !after.plans[0].parts.spins), 'planner: nothing left to do after the chores' + (after ? ' but the second meal of ' + again2.length + ' Eggs it hatched' : ''));
   ok(/waiting to confirm/.test(V.sendBlock(w, head, tip, { me: who.o, pending: [head.tag] }) || ''), 'send guard: one chores burn at a time');
   ok(V.sendBlock(w, head, tip, { me: who.o }) === null, 'send guard: the planned burn may go');
   /* partial: spins only, none left -> rejected; WAGMI-only for a wallet that already said it today -> rejected */
