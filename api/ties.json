@@ -1,6 +1,6 @@
 {
- "lastBlock": 978241,
- "count": 581,
+ "lastBlock": 978245,
+ "count": 582,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -5032,18 +5032,6 @@
    "stage": "Mythic"
   },
   {
-   "id": 68298,
-   "asset": "A4422090322393549643",
-   "tiedBlock": 976692,
-   "tiedTx": "763d85e9ff5270eb51280035b973c4a930108104590cb21d9280ea2ac09813b8",
-   "kind": "deed",
-   "name": "Cheputot",
-   "species": "hyb:peepo:mumu",
-   "speciesLabel": "Peemu (hybrid)",
-   "rarity": "Legendary",
-   "stage": "Juvenile"
-  },
-  {
    "id": 171222,
    "asset": "A4204204204204204204",
    "tiedBlock": 976745,
@@ -6974,6 +6962,30 @@
    "speciesLabel": "Chud",
    "rarity": "Legendary",
    "stage": "Mythic"
+  },
+  {
+   "id": 316719,
+   "asset": "A2857151918516635500",
+   "tiedBlock": 978245,
+   "tiedTx": "e4aeb3b5d5f3587bc8d25da67a021828ff6cdfc0c6baa42bb5ce3e4e63f977cc",
+   "kind": "deed",
+   "name": "Zatak",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 316720,
+   "asset": "A14173919487833890682",
+   "tiedBlock": 978245,
+   "tiedTx": "f812d7746ed6a175e7ee55b8576bf74dc34c50b4e95b43cda95796d59840d411",
+   "kind": "deed",
+   "name": "Batefemi",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
   }
  ]
 }
