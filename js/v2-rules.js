@@ -1990,7 +1990,7 @@
    *     meals later, so nothing is lost; a burn that paid the sale price is still taken as before;
    *   - Daily Loot and welcome-gift meals go into the Pantry at the full meal price (a sale no longer shrinks a prize meal to a third).
    * Below the gate nothing changes. */
-  var ACTIVATE_GRACE_KEEP_BLOCK = 978190, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1 },
+  var ACTIVATE_GRACE_KEEP_BLOCK = 978230, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1 },
     GRACE_KEEP_FIXED = { hatch: 1, pack: 1, zap: 1, roll: 1, spin: 1, fight: 1, accept: 1, breed: 1 };
   function graceKeepOn(b) { return ACTIVATE_GRACE_KEEP_BLOCK != null && b != null && b >= ACTIVATE_GRACE_KEEP_BLOCK && fireGraceOn(b); }
   /** prizeMeal(w, b): the XCPETS one Daily Loot / welcome-gift meal is worth (full meal price from the grace-keep gate). */
