@@ -1,6 +1,6 @@
 {
- "lastBlock": 978220,
- "count": 575,
+ "lastBlock": 978228,
+ "count": 579,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6902,6 +6902,54 @@
    "speciesLabel": "Pepe",
    "rarity": "Legendary",
    "stage": "Mythic"
+  },
+  {
+   "id": 67159,
+   "asset": "A2404559175610540608",
+   "tiedBlock": 978221,
+   "tiedTx": "304f67cd4d79b13ef04f0bc7ee7b3d92db702d1d20a31cf5499a53dc8c6e2d68",
+   "kind": "deed",
+   "name": "Timurep",
+   "species": "bobo",
+   "speciesLabel": "Bobo",
+   "rarity": "Legendary",
+   "stage": "Mythic"
+  },
+  {
+   "id": 313702,
+   "asset": "A325936506999419276",
+   "tiedBlock": 978222,
+   "tiedTx": "0fe0bcac9d15a8c4617bc77e162bbe29572b163f5d6063b86f8174003812ce04",
+   "kind": "deed",
+   "name": "Beperu",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 313703,
+   "asset": "A129296689850466408",
+   "tiedBlock": 978222,
+   "tiedTx": "fd9bda1d29466c22f1a62ef3bacd07c943d7e917dcb462738a255c331fdc42ac",
+   "kind": "deed",
+   "name": "Zafootup",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 278654,
+   "asset": "A15861077908737708199",
+   "tiedBlock": 978227,
+   "tiedTx": "516618d43c82d2ef5b9a19b9c7b2256376ddbca9ad129f882a4ced1007e6dc24",
+   "kind": "deed",
+   "name": "Zakanoo",
+   "species": "pepe",
+   "speciesLabel": "Pepe",
+   "rarity": "Legendary",
+   "stage": "Adult"
   }
  ]
 }
