@@ -17,7 +17,7 @@ async function toSelect(p) { await p.mouse.move(200, 200); for (let i = 0; i < 6
   if (r.t > 80 && r.t < r.h * 0.6) return; await p.mouse.wheel(0, r.t >= r.h * 0.6 ? Math.min(400, r.t - r.h / 3) : -300); await p.waitForTimeout(60); } }
 (async () => {
   await new Promise(res => server.listen(0, '127.0.0.1', res)); const base = 'http://127.0.0.1:' + server.address().port;
-  const b = await chromium.launch();
+  const b = await chromium.launch(require('./lib/chrome').launchOpts());
   for (const phone of [false, true]) {
     const tag = phone ? 'phone: ' : 'desktop: ';
     const ctx = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1280, height: 900 } });
