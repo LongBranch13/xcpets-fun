@@ -6613,7 +6613,7 @@
    "species": "sarutobi",
    "speciesLabel": "Sarutobi",
    "rarity": "Rare",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 269630,
@@ -6625,7 +6625,7 @@
    "species": "hyb:kevin:doge",
    "speciesLabel": "Kege (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 271637,
@@ -6637,7 +6637,7 @@
    "species": "kek",
    "speciesLabel": "Lord Kek",
    "rarity": "Rare",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 271638,
@@ -6673,7 +6673,7 @@
    "species": "hyb:pepe:snibby",
    "speciesLabel": "Pebby (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 275646,
@@ -6685,7 +6685,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 275648,
@@ -6697,7 +6697,7 @@
    "species": "hyb:snibby:mumu",
    "speciesLabel": "Snimu (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 275649,
@@ -6709,7 +6709,7 @@
    "species": "hyb:kevin:homer",
    "speciesLabel": "Kemer (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 218453,
@@ -6745,7 +6745,7 @@
    "species": "hyb:dodo:pepe",
    "speciesLabel": "Dopep (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 280658,
@@ -6757,7 +6757,7 @@
    "species": "hyb:dodo:pepe",
    "speciesLabel": "Dopep (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 280659,
@@ -6769,7 +6769,7 @@
    "species": "hyb:snibby:dodo",
    "speciesLabel": "Snido (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 280660,
@@ -6781,7 +6781,7 @@
    "species": "hyb:snibby:dodo",
    "speciesLabel": "Snido (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 280661,
@@ -6793,7 +6793,7 @@
    "species": "hyb3:chad:dodo:snibby",
    "speciesLabel": "Chadoby (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 282667,
@@ -6889,7 +6889,7 @@
    "species": "hyb:pepe:viking",
    "speciesLabel": "Peking (hybrid)",
    "rarity": "Legendary",
-   "stage": "Hatchling"
+   "stage": "Juvenile"
   },
   {
    "id": 4135,
