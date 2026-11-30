@@ -32,8 +32,10 @@ function topOf(profile, from, to) { /* JS self + inclusive time for samples betw
     await pg.goto(BASE + '/cemetery.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
     await pg.waitForFunction(() => window.__cemV2 && window.__cemV2.n > 0 && window.V2CemeteryScene, null, { timeout: 600000, polling: 500 });
     log(at(), 'cemetery ready', JSON.stringify(await pg.evaluate(() => window.__cemV2)));
-    await pg.evaluate(() => V2CemeteryScene._state().openAltar());
-    await pg.waitForFunction(() => { const A = window.V2CemeteryAltar && V2CemeteryAltar._state(); return A && A.mine && !A.loading && document.querySelector('#altTiles'); }, null, { timeout: 600000, polling: 500 });
+    const s = Date.now(); let n = 0;
+    while (Date.now() - s < 600000) { const q = Date.now();
+      const r = await Promise.race([pg.evaluate(() => { const A = window.V2CemeteryAltar && V2CemeteryAltar._state(); if (A && A.mine && !A.loading && document.querySelector('#altTiles')) return 'open'; V2CemeteryScene._state().openAltar(); return 'asked'; }).catch(e => 'err ' + e.message), new Promise(r => setTimeout(() => r('frozen'), 20000))]);
+      if (r === 'open') break; if (r !== 'asked' || Date.now() - q > 2000 || ++n % 10 === 0) log(at(), 'opening altar:', r, (Date.now() - q) + ' ms'); await pg.waitForTimeout(3000); }
   }
   await open();
   if (SEED) { const n = await pg.evaluate(([a, n]) => { const w = V2CemeteryAltar._state().ctx.w, ids = V2Own.ownerPets(w, a).filter(p => V2Own.isLiving(p, a, { zombies: false }) && !V2Own.onChain(p, a)).slice(0, n).map(p => p.id); localStorage.setItem('xcpets-hidden-mainnet-' + a, JSON.stringify(ids)); return ids.length; }, [ME, SEED]); log('seeded browser discards', n); await open(); }
