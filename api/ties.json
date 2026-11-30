@@ -1,6 +1,6 @@
 {
  "lastBlock": 977999,
- "count": 574,
+ "count": 575,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6890,6 +6890,18 @@
    "speciesLabel": "Peking (hybrid)",
    "rarity": "Legendary",
    "stage": "Hatchling"
+  },
+  {
+   "id": 4135,
+   "asset": "A8881298822194231927",
+   "tiedBlock": 978146,
+   "tiedTx": "54b913ba7152303a62c9bb7421cd2e5bfc70d94221a09b2cf92ab59d7706cdd8",
+   "kind": "deed",
+   "name": "Pipzu",
+   "species": "pepe",
+   "speciesLabel": "Pepe",
+   "rarity": "Legendary",
+   "stage": "Mythic"
   }
  ]
 }
