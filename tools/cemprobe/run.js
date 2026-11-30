@@ -8,7 +8,7 @@
 const fs = require('fs');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : d; };
 const BASE = opt('--base', 'https://xcpets.fun').replace(/\/+$/, ''), ME = opt('--wallet', 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4');
-const FILT = opt('--filter', '3'), TAPS = +opt('--taps', 3), WATCH = +opt('--watch', 90), CPU = +opt('--cpu', 1), SEED = +opt('--browser-discards', 0), DPR = +opt('--dpr', 1);
+const FULL = A.includes('--wait-full'), FILT = opt('--filter', '3'), TAPS = +opt('--taps', 3), WATCH = +opt('--watch', 90), CPU = +opt('--cpu', 1), SEED = +opt('--browser-discards', 0), DPR = +opt('--dpr', 1);
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('playwright-core')); }
 const out = []; const log = (...a) => { const s = a.join(' '); out.push(s); console.log(s); };
 function topOf(profile, from, to) { /* JS self + inclusive time for samples between from..to (profile microseconds) */
@@ -37,6 +37,10 @@ function topOf(profile, from, to) { /* JS self + inclusive time for samples betw
   }
   await open();
   if (SEED) { const n = await pg.evaluate(([a, n]) => { const w = V2CemeteryAltar._state().ctx.w, ids = V2Own.ownerPets(w, a).filter(p => V2Own.isLiving(p, a, { zombies: false }) && !V2Own.onChain(p, a)).slice(0, n).map(p => p.id); localStorage.setItem('xcpets-hidden-mainnet-' + a, JSON.stringify(ids)); return ids.length; }, [ME, SEED]); log('seeded browser discards', n); await open(); }
+  if (FULL) { const s = Date.now(); let last = '';
+    while (Date.now() - s < 900000) { const r = await Promise.race([pg.evaluate(() => { const A = V2CemeteryAltar._state(), w = A.ctx.w, M = window.V2Mock && V2Mock.world ? V2Mock.world() : null; return { full: !!(M && M._full), pets: M ? M.pets.length : 0, altPets: w.pets.length, mine: A.mine.length, ok: A.mine.filter(p => !p.why).length }; }), new Promise(r => setTimeout(() => r({ frozen: true }), 30000))]);
+      const k = JSON.stringify(r); if (k !== last) { log(at(), 'loading', k); last = k; } if (r.full) break; await pg.waitForTimeout(3000); }
+    await pg.waitForTimeout(5000); }
   const info = await pg.evaluate(() => { const A = V2CemeteryAltar._state(), w = A.ctx.w, S = window.V2Mock && V2Mock.state ? V2Mock.state() : {}; let h = null; try { h = performance.memory.usedJSHeapSize / 1e6 | 0; } catch (e) {}
     return { grave: A.grave && A.grave.id, mine: A.mine.length, ok: A.mine.filter(p => !p.why).length, pets: w.pets.length, tip: w.tip, full: !!w._full, rows: (S.rows || []).length, mempool: (S.mempool || []).length, verified: !!S.verified, heapMB: h }; });
   log(at(), 'altar open', JSON.stringify(info));
@@ -48,7 +52,7 @@ function topOf(profile, from, to) { /* JS self + inclusive time for samples betw
     await el.scrollIntoViewIfNeeded().catch(() => {}); const bb = await el.boundingBox(); if (bb) await pg.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
     log(at(), 'tap', i + 1, (Date.now() - s) + ' ms'); await pg.waitForTimeout(400); }
   const marks = [];
-  for (let k = 0; k < WATCH; k += 5) { const s = Date.now(); let r = null; try { r = await Promise.race([pg.evaluate(() => ({ sum: (document.getElementById('altSum') || {}).textContent, n: V2CemeteryAltar._state().offered.length, tip: V2CemeteryAltar._state().ctx.w.tip, lt: window.__lt.length })), new Promise((_, j) => setTimeout(() => j(new Error('frozen')), 20000))]); } catch (e) { r = { frozen: Date.now() - s }; }
+  for (let k = 0; k < WATCH; k += 5) { const s = Date.now(); let r = null; try { r = await Promise.race([pg.evaluate(() => { const A = V2CemeteryAltar._state(), M = window.V2Mock && V2Mock.world ? V2Mock.world() : null; return { sum: (document.getElementById('altSum') || {}).textContent, n: A.offered.length, tip: A.ctx.w.tip, lt: window.__lt.length, mine: A.mine.length, altPets: A.ctx.w.pets.length, pets: M ? M.pets.length : 0, full: !!(M && M._full) }; }), new Promise((_, j) => setTimeout(() => j(new Error('frozen')), 20000))]); } catch (e) { r = { frozen: Date.now() - s }; }
     marks.push(r); log(at(), 'watch', JSON.stringify(r), 'answered in', (Date.now() - s) + ' ms'); await pg.waitForTimeout(5000); }
   const lt = await pg.evaluate(() => window.__lt.slice()); const { profile } = await cdp.send('Profiler.stop');
   const big = lt.filter(x => x[1] >= 200); log('long tasks >= 200 ms:', JSON.stringify(big), '| all long tasks total', lt.reduce((a, x) => a + x[1], 0), 'ms in', lt.length);
