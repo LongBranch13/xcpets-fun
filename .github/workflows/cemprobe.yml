@@ -1,0 +1,28 @@
+# Cemetery raise probe (Nov 30 2026): opens the live cemetery view-only as a wallet, taps pets on the altar and prints every freeze with the
+# JS that ran in it. Nothing is signed. Runs by hand, and when tools/cemprobe changes on a branch.
+name: cemprobe
+on:
+  workflow_dispatch:
+    inputs:
+      wallet: { description: 'Wallet (empty = owner)', required: false, default: '' }
+      filter: { description: 'Filter to press first (all, ripe, 0-3)', required: false, default: '3' }
+  push:
+    paths: ['tools/cemprobe/**', '.github/workflows/cemprobe.yml']
+permissions: { contents: read }
+concurrency: { group: 'cemprobe-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { run: ['fast', 'laptop-cpu4', 'browser-discards'] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save --no-package-lock playwright-core@1
+      - name: Probe
+        env: { WALLET: '${{ github.event.inputs.wallet }}', FILT: '${{ github.event.inputs.filter }}', RUN: '${{ matrix.run }}' }
+        run: |
+          X=""; [ "$RUN" = laptop-cpu4 ] && X="--cpu 4"; [ "$RUN" = browser-discards ] && X="--browser-discards 3000"
+          node tools/cemprobe/run.js ${WALLET:+--wallet "$WALLET"} --filter "${FILT:-3}" --watch 120 $X
