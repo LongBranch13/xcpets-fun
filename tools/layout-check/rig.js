@@ -27,7 +27,13 @@ process.on('uncaughtException', e => console.error('rig: ' + String(e && e.messa
     latest = { v: 1, rsig: b.rsig, tip, manifest: '/xp/v1/world/' + b.rsig + '/' + tip + '/manifest.json' };
     I.writeLatest(DATA, latest);
   }
-  const state = { tip, coreHeight: tip, lag: 0, ready: true, upstream: 'public', world: { tip }, rows: boot.rows, hashes, dex: boot.dex, tipHash: hashes[tip] || '' };
+  /* Nov 30 2026: the real server answers /xp/v1/sync with the block hashes of every burn block PLUS every block from the Fire Sale, quest and
+   * raid gates on (answer.js neededMap, state.gates from the rules). The rig left gates out, so its pages got burn blocks only: a quest that
+   * came home in a block with no burns (a Jackpot Egg at 978,153) never settled in the page's check world, the next hatch took that egg's
+   * pet number, and the robot reported a meal paid for a pet that isn't yours (paid-for-nothing). The live server was never affected. */
+  const RV = require(path.join(ROOT, 'tools/lib/load-rules')).load().V2Rules;
+  const gates = { fire: RV.ACTIVATE_FIRESALE_BLOCK != null ? RV.ACTIVATE_FIRESALE_BLOCK : null, quest: RV.questGate ? RV.questGate() : null, raid: RV.raidGate ? RV.raidGate() : null };
+  const state = { tip, coreHeight: tip, lag: 0, ready: true, upstream: 'public', world: { tip }, rows: boot.rows, hashes, dex: boot.dex, tipHash: hashes[tip] || '', gates };
   createServer({ getState: () => state, dataDir: DATA, ratePer10s: 1e6 }).server.listen(SPORT, '127.0.0.1');
   const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', mp3: 'audio/mpeg', ico: 'image/x-icon', txt: 'text/plain' };
   http.createServer((q, r) => {

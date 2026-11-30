@@ -520,7 +520,7 @@
     var live = R && (R.day === D || R.day === D - 1) ? R.streak : 0;
     return { on: lootOn(nb), gate: ACTIVATE_LOOT_BLOCK, day: D, claimed: claimed, streak: live, best: R ? R.best : 0, next: claimed ? null : nx, chest: claimed ? null : lootChest(nx),
       floor: !claimed && nx >= LOOT_FLOOR_DAY, toGold: LOOT_GOLD_EVERY - (claimed ? live : nx) % LOOT_GOLD_EVERY, toLucky: LOOT_LUCKY_EVERY - (claimed ? live : nx) % LOOT_LUCKY_EVERY,
-      meal: costAt(w, COSTS.feedMin, nb), n: R ? R.n : 0, meals: R ? R.meals : 0, eggs: R ? R.eggs.slice() : [], gold: R ? R.gold : 0, lucky: R ? R.lucky : 0, goblin: R ? R.goblin : null, last: R ? R.last : null }; }
+      meal: prizeMeal(w, nb), n: R ? R.n : 0, meals: R ? R.meals : 0, eggs: R ? R.eggs.slice() : [], gold: R ? R.gold : 0, lucky: R ? R.lucky : 0, goblin: R ? R.goblin : null, last: R ? R.last : null }; }
   function lootPlan() { return { tag: 'pet:loot', amount: LOOT_COST, label: 'Open today’s Daily Loot chest' }; }
   /* ===== HOLDER WELCOME GIFT (Jake Nov 28 2026: "a plan to get XCPETS holders that have not played ... to start playing", he picked the one-time free
    *  starter pack). 97 wallets held 1+ XCPETS at block 977,947 and had never burned for the game (Counterparty balances vs every game burn; the fixed
@@ -579,7 +579,7 @@
     if (w && w.welcome && w.welcome[a]) return 'This wallet already claimed its welcome gift'; return null; }
   /** welcomeInfo(w, a, nb): the gift as the page shows it: { on, open, listed, claimed, rec, eggs, meals, meal (price of 1 meal now), endsDay, daysLeft, gate }. */
   function welcomeInfo(w, a, nb) { if (!w || !a) return null; nb = nb != null ? nb : (w.tip || 0) + 1; var R = (w.welcome && w.welcome[a]) || null, on = welcomeOn(nb);
-    return { on: on, open: welcomeOpen(nb), listed: welcomeListed(a), claimed: !!R, rec: R, eggs: WELCOME_EGGS, meals: WELCOME_MEALS, meal: costAt(w, COSTS.feedMin, nb), gate: ACTIVATE_WELCOME_BLOCK,
+    return { on: on, open: welcomeOpen(nb), listed: welcomeListed(a), claimed: !!R, rec: R, eggs: WELCOME_EGGS, meals: WELCOME_MEALS, meal: prizeMeal(w, nb), gate: ACTIVATE_WELCOME_BLOCK,
       daysLeft: on ? Math.max(0, WELCOME_DAYS - (day(nb) - day(ACTIVATE_WELCOME_BLOCK))) : WELCOME_DAYS }; }
   function welcomePlan() { return { tag: 'pet:welcome', amount: WELCOME_COST, label: 'Claim your holder welcome gift' }; }
   /* a piece still on a dead pet (not a zombie, not grave-locked) is spare too: the end-of-block sweep takes it off anyway, and the page's finished world
@@ -1980,6 +1980,21 @@
   function fireGraceOn(b) { return ACTIVATE_FIRE_GRACE_BLOCK != null && b != null && b >= ACTIVATE_FIRE_GRACE_BLOCK; }
   function graceSale(w, b) { if (!fireGraceOn(b) || !fireOn(b) || !w || !w.fire) return null; var L = w.fire.sales; for (var i = L.length - 1; i >= 0; i--) { var d = span(b, L[i].arm); if (d >= FIRE_WARN + FIRE_LEN && d < FIRE_WARN + FIRE_LEN + FIRE_GRACE) return L[i]; } return null; }
   function priceSale(w, b) { return saleAt(w, b) || (REPLAYING ? graceSale(w, b) : null); }
+  /* FIRE SALE GRACE KEEP (Jake Nov 30 2026: "Shouldn't be blocking feeding"). In the FIRE_GRACE blocks after a sale the replay priced pets'
+   * next meals (p.nextMeal, set inside the replay) at the sale price, while the check before signing prices a burn at full cost (it may land
+   * after the grace). So for ~6 blocks after every sale each Feed plan was refused ("press Feed again"), and a full-price feed that did land in
+   * the grace paid the sale price per pet and the rest was lost. From ACTIVATE_GRACE_KEEP_BLOCK:
+   *   - p.nextMeal is the full price from the sale's end block (as the check and every other planner price it), so Feed is never blocked;
+   *   - a sale-priced burn (hatch, packs, Electric Egg cases, gear rolls / spins, fights, breeds, Rug Me, every feed) that lands in the grace and
+   *     paid more than the sale price keeps the difference, up to the full price, in the signer's Pantry (w.pantry[a].bal, .grace): it pays for
+   *     meals later, so nothing is lost; a burn that paid the sale price is still taken as before;
+   *   - Daily Loot and welcome-gift meals go into the Pantry at the full meal price (a sale no longer shrinks a prize meal to a third).
+   * Below the gate nothing changes. */
+  var ACTIVATE_GRACE_KEEP_BLOCK = 978230, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1 },
+    GRACE_KEEP_FIXED = { hatch: 1, pack: 1, zap: 1, roll: 1, spin: 1, fight: 1, accept: 1, breed: 1 };
+  function graceKeepOn(b) { return ACTIVATE_GRACE_KEEP_BLOCK != null && b != null && b >= ACTIVATE_GRACE_KEEP_BLOCK && fireGraceOn(b); }
+  /** prizeMeal(w, b): the XCPETS one Daily Loot / welcome-gift meal is worth (full meal price from the grace-keep gate). */
+  function prizeMeal(w, b) { return graceKeepOn(b) ? fullAt(w, COSTS.feedMin, b) : costAt(w, COSTS.feedMin, b); }
   function fireFactor(w, b, feed) { return priceSale(w, b) ? (feed ? FIRE_FEED_PAY : FIRE_PAY) : 1; }
   function fireInfo(w, tip) { var b = (tip || (w && w.tip) || 0) + 1, F = (w && w.fire) || { sales: [] }, last = F.sales[F.sales.length - 1] || null, live = saleAt(w, b);
     return { gate: ACTIVATE_FIRESALE_BLOCK, grace: fireGraceOn(b) ? FIRE_GRACE : 0, live: live, warning: last && b < last.start ? last : null, last: last, sales: F.sales.slice(), missing: F.missing || null, nextBlock: b }; }
@@ -3126,7 +3141,7 @@
       wizTrack(w, r, amt); kekTrack(w, r, amt); ftTrack(w, r, amt); homerTrack(w, r, amt); rabbitTrack(w, r, amt); groyperTrack(w, r, amt); /* GROYPER care (PREVIEW, inert: ACTIVATE_GROYPER_BLOCK null) */ /* THE WHITE RABBIT care (PREVIEW, inert: ACTIVATE_RABBIT_BLOCK null) */ /* HOMER PEPE care (inert: ACTIVATE_HOMER_BLOCK null) */ /* FUNTRUMP care (live from 972,880) */ /* Lord Kek care + Cold Storage (live from 972,396) */ /* Wizard Cold Storage trigger (display record, see ACTIVATE_WIZ_COLD_BLOCK) */
       if (!v2 && (t.action === 'fight' || t.action === 'accept' || t.action === 'rumble' || t.action === 'breed')) { L(r, 'plain', 'before v2 cutoff block ' + V2_FROM_BLOCK + ': plain burn (community food)'); return; }
       if (fireOn(r.block_index)) fireExtend(w, r.block_index - 1); /* fire sale arms are decided for blocks before this burn */
-      var np0 = w.nextPet, res = handle(w, r, t, amt, bh, L); if (fireOn(r.block_index)) fireCredit(w, r, t, amt, res); if (ACTIVATE_RAID_V2_BLOCK != null) raidChip(w, r, res, amt); if (ACTIVATE_SEASONS_BLOCK != null) seasonPoints(w, r, res, w.nextPet - np0); if (earnOn(r.block_index) && res && res.kind !== 'rejected' && res.kind !== 'plain' && res.petId != null) earnBurn(w, w.byId[res.petId], amt, r.block_index);
+      var np0 = w.nextPet, res = handle(w, r, t, amt, bh, L); if (fireOn(r.block_index)) { graceKeep(w, r, t, amt, res, L); fireCredit(w, r, t, amt, res); } if (ACTIVATE_RAID_V2_BLOCK != null) raidChip(w, r, res, amt); if (ACTIVATE_SEASONS_BLOCK != null) seasonPoints(w, r, res, w.nextPet - np0); if (earnOn(r.block_index) && res && res.kind !== 'rejected' && res.kind !== 'plain' && res.petId != null) earnBurn(w, w.byId[res.petId], amt, r.block_index);
     });
     pantrySweep(w, tip);
     cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);
@@ -3162,6 +3177,20 @@
     return w;
   }
   /** fireCredit: a valid discounted-action burn in a live sale that paid at least the full (era) price -> one saved wheel spin (ledger only). */
+  /** graceKeep: GRACE KEEP (see ACTIVATE_GRACE_KEEP_BLOCK). A burn landing in a sale's grace blocks that paid more than the sale price keeps
+   * the difference (up to the full price) in the signer's Pantry. Feeds: full and sale = the sums over the pets it fed (w._fireFull, w._graceSale);
+   * the chores burn's WAGMI dander is not a meal. Fixed-price burns: full = fullOf, sale = full x FIRE_PAY. */
+  function graceKeep(w, r, t, amt, res, L) { var b = r.block_index, gs = w._graceSale || 0; if ('_graceSale' in w) delete w._graceSale;
+    if (!graceKeepOn(b) || !pantryOn(b) || !res || res.kind === 'rejected' || res.kind === 'plain' || saleAt(w, b) || !graceSale(w, b)) return;
+    var feedK = !!GRACE_KEEP_FEEDS[t.action], rugF = (t.action === 'ad' || t.action === 'rug') && rugOn(b), full, sale, pay = amt;
+    if (feedK) { full = w._fireFull; sale = gs; if (t.action === 'chores' && res.parts && res.parts.some(function (q) { return q.part === 'wagmi' && q.done; })) pay = amt - COSTS.wagmi; }
+    else if (GRACE_KEEP_FIXED[t.action] || rugF) { full = fullOf(w, t, b, rugF); sale = full != null ? r8(full * FIRE_PAY) : null; }
+    else return;
+    if (full == null || sale == null) return;
+    var keep = r8(Math.min(pay, full) - sale); if (!(keep >= 1e-8)) return;
+    var KP = pantryRec(w, r.source); if (w.pantryDay == null) w.pantryDay = day(b); KP.bal = r8(KP.bal + keep); KP.grace = r8((KP.grace || 0) + keep);
+    L(r, 'pantry', 'Fire Sale grace: ' + keep + ' XCPETS of this burn (paid above the sale price) went into the Pantry (balance ' + KP.bal + ')', { src: r.source, graceKeep: keep, pantry: { op: 'grace', n: 0, bal: KP.bal, list: KP.ids.length } }); }
+  function fullOf(w, t, b, rugF) { return rugF ? fullAt(w, t.action === 'ad' ? RUG_AD_COST * ((t.ids && t.ids.length) || 1) : rugCost(b), b) : t.action === 'hatch' ? fullAt(w, COSTS.hatch, b) : t.action === 'pack' || t.action === 'zap' ? fullAt(w, t.cost, b) : t.action === 'spin' ? fullAt(w, COSTS.roll, b) : t.action === 'breed' ? fullAt(w, breedCost(b), b) : COSTS[t.action] != null ? fullAt(w, COSTS[t.action], b) : null; }
   function fireCredit(w, r, t, amt, res) { var b = r.block_index; var rugF = (t.action === 'ad' || t.action === 'rug') && rugOn(b); /* Rug Me burns earn credit only from ACTIVATE_RUGME_BLOCK (below it they are rejected anyway) */
     if (!res || res.kind === 'rejected' || !(FIRE_ACTIONS[t.action] || rugF) || !saleAt(w, b) || (t.action === 'zap' && !electricOn(b))) return;
     var full = rugF ? fullAt(w, t.action === 'ad' ? RUG_AD_COST * ((t.ids && t.ids.length) || 1) : rugCost(b), b) : t.action === 'hatch' ? fullAt(w, COSTS.hatch, b) : t.action === 'pack' || t.action === 'zap' ? fullAt(w, t.cost, b) : t.action === 'spin' ? fullAt(w, COSTS.roll, b) : t.action === 'breed' ? fullAt(w, breedCost(b), b) : COSTS[t.action] != null ? fullAt(w, COSTS[t.action], b) : w._fireFull;
@@ -3196,7 +3225,7 @@
     w._noNote = true; try { liveAt(w, p, tip); } finally { w._noNote = false; } /* only gated (mythicRaisedOnlyOn) inside noteMythicOwner */
     if (p.dead) { var keep = !!p.graveGear && graveOn(p.graveGear); /* grave gear: a flagged pet keeps what it wore at death (on + grave = its id); default: back to the bag */
       wornOf(w, p.id).forEach(function (g) { if (keep) g.grave = p.id; else g.on = null; }); } /* gear index (smooth-perf): same items taken off, no full scan per dead pet */
-    p.fedToday = !!p.feedDays[day(tip)]; p.nextMeal = mythicFullOn(tip + 1) && mythicNoMeal(p) ? 0 : mealFor(p.care, p.species, tip, petThresholds(w, p, tip)); /* MYTHIC NEVER EATS: no meal on the new owner's ladder */ var nmc = mealCost(w, p, p.nextMeal, tip + 1); if (nmc !== p.nextMeal) { p.nextCare = p.nextMeal; p.nextMeal = nmc; } /* nextMeal = XCPETS to burn (halving), nextCare = care it adds */ p.hungry = !p.dead && !p.released && !p.fedToday && p.nextMeal > 0;
+    p.fedToday = !!p.feedDays[day(tip)]; p.nextMeal = mythicFullOn(tip + 1) && mythicNoMeal(p) ? 0 : mealFor(p.care, p.species, tip, petThresholds(w, p, tip)); /* MYTHIC NEVER EATS: no meal on the new owner's ladder */ var nmc, nmR = REPLAYING; if (graceKeepOn(tip + 1)) REPLAYING = false; try { nmc = mealCost(w, p, p.nextMeal, tip + 1); } finally { REPLAYING = nmR; } /* GRACE KEEP: full price after a sale's end, as the check prices it */ if (nmc !== p.nextMeal) { p.nextCare = p.nextMeal; p.nextMeal = nmc; } /* nextMeal = XCPETS to burn (halving), nextCare = care it adds */ p.hungry = !p.dead && !p.released && !p.fedToday && p.nextMeal > 0;
     p.blackEye = p.blackEyeUntil != null && span(tip, p.blackEyeUntil - BLACK_EYE_BLOCKS) < BLACK_EYE_BLOCKS; p.crowned = p.crownUntil != null && span(tip, p.crownUntil - WEEK) < WEEK;
   }
   // ---------------------------------------------------------------- live reader + cutoff import (2026-10-14)
@@ -4839,7 +4868,7 @@
       case 'feed': {
         var q = pet(t.petId), why = !q ? 'no such pet' : q.released ? 'released' : q.owner !== src ? 'owner only' : q.dead ? 'dead (Pet Cemetery)' : hdHidden(q, src, b) ? 'discarded' : q.feedDays[day(b)] ? 'already fed this day' : mythicFullOn(b) && mythicNoMeal(q) ? 'Mythic (does not eat)' : mealFor(q.care, q.species, b, petThresholds(w, q, b)) === 0 ? 'fully fed' : (function (mc) { return eraAt(w, b) || saleAt(w, b) ? amt + 5e-9 < mc : amt < mc; })(mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b)) ? 'below meal ' + mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b) : null;
         if (why) return L(r, 'rejected', why);
-        w._fireFull = mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b, true); var qs = dropStage(w, q, b), qm = mealFor(q.care, q.species, b, petThresholds(w, q, b)); var hf1 = hatchMealFree(w, q, b); q.care += qm; noteOwnCare(w, q, qm); if (!hf1) q.feedDays[day(b)] = 1; q.lastFed = b; liveAt(w, q, b); streakFeed(w, src, q, b, r.tx_hash);
+        w._fireFull = mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b, true); if (graceKeepOn(b)) w._graceSale = mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b); var qs = dropStage(w, q, b), qm = mealFor(q.care, q.species, b, petThresholds(w, q, b)); var hf1 = hatchMealFree(w, q, b); q.care += qm; noteOwnCare(w, q, qm); if (!hf1) q.feedDays[day(b)] = 1; q.lastFed = b; liveAt(w, q, b); streakFeed(w, src, q, b, r.tx_hash);
         var fl = L(r, 'feed', 'fed #' + q.id + ' (care ' + q.care + ')', { petId: q.id }); token(q, dropStage(w, q, b) > qs ? 'stageUp' : 'meal'); return fl;
       }
       case 'grind': { /* THE MEAT GRINDER (see ACTIVATE_GRIND_BLOCK) */
@@ -4904,7 +4933,7 @@
         var LD = day(b), LR = lootRec(w, src); if (LR.day === LD) return L(r, 'rejected', 'Daily Loot: today’s chest is already open (a new one unlocks next game day)');
         var lst = lootStreakAt(LR, LD), lch = lootChest(lst), lh = sha(bh + r.tx_hash + 'XCPETS:v2:loot'), lpz = lch === 'lucky' ? 'lucky' : lch === 'gold' ? 'golden' : lootRoll(lh, lst);
         var lml = lch ? 3 : LOOT_MEALS[lpz], lcr = 0, lpet = null;
-        if (lml) { var lmc = costAt(w, COSTS.feedMin, b); lcr = r8(lmc * lml); var LP = pantryRec(w, src); LP.bal = r8(LP.bal + lcr); LP.won = r8((LP.won || 0) + lcr); }
+        if (lml) { var lmc = prizeMeal(w, b); lcr = r8(lmc * lml); var LP = pantryRec(w, src); LP.bal = r8(LP.bal + lcr); LP.won = r8((LP.won || 0) + lcr); }
         if (!LOOT_MEALS[lpz]) { var lea = lootEggArt(bh, r.tx_hash, b, lpz); lpet = mk(w, src, lea.art, b, lootBorn(b), lea.id); lpet.loot = lpz; LR.eggs.push(lpet.id); token(lpet, 'stageUp'); }
         LR.day = LD; LR.streak = lst; LR.best = Math.max(LR.best, lst); LR.n++; LR.meals += lml; if (lch === 'gold') LR.gold++; if (lch === 'lucky') { LR.lucky++; if (LR.goblin == null) LR.goblin = b; }
         LR.last = { day: LD, block: b, tx: r.tx_hash, prize: lpz, chest: lch, meals: lml, credit: lcr, petId: lpet ? lpet.id : null, tier: lpet ? lpet.tier : null, streak: lst };
@@ -4914,7 +4943,7 @@
         if (!(amt >= WELCOME_COST)) return L(r, 'rejected', 'below the welcome gift cost 1 dander');
         var wwhy = welcomeWhy(w, src, b); if (wwhy) return L(r, 'rejected', 'welcome gift: ' + wwhy);
         if (!bh) return L(r, 'rejected', 'block hash pending');
-        var WE = [], wmc = costAt(w, COSTS.feedMin, b), wcr = r8(wmc * WELCOME_MEALS), WP = pantryRec(w, src); WP.bal = r8(WP.bal + wcr); WP.won = r8((WP.won || 0) + wcr);
+        var WE = [], wmc = prizeMeal(w, b), wcr = r8(wmc * WELCOME_MEALS), WP = pantryRec(w, src); WP.bal = r8(WP.bal + wcr); WP.won = r8((WP.won || 0) + wcr);
         for (var wk = 0; wk < WELCOME_EGGS; wk++) { var wea = welcomeEggArt(bh, r.tx_hash, b, wk), wpet = mk(w, src, wea.art, b, bornCare(b), wea.id); wpet.welcome = wk === WELCOME_EGGS - 1 ? 'golden' : 'egg'; WE.push(wpet); token(wpet, 'stageUp'); }
         w.welcome = w.welcome || {}; w.welcome[src] = { block: b, tx: r.tx_hash, eggs: WE.map(function (q) { return q.id; }), meals: WELCOME_MEALS, credit: wcr };
         return L(r, 'welcome', 'Holder welcome gift: ' + WE.map(function (q) { return '#' + q.id + ' (' + TIER_LABELS[q.tier] + ' ' + speciesLabel(q.species) + ')'; }).join(', ') + ' + ' + WELCOME_MEALS + ' meals (' + wcr + ' XCPETS) into the Pantry',
@@ -4936,14 +4965,14 @@
       }
       case 'feeda': {
         if (b < FEED_ALL_BLOCK) return L(r, 'rejected', 'unknown pet: tag (community food)');
-        var aleft = amt, afed = [], askip = 0, aup = {}; w._fireFullM = 0;
+        var aleft = amt, afed = [], askip = 0, aup = {}; w._fireFullM = 0; var gks = graceKeepOn(b) ? 0 : null; /* GRACE KEEP: sale price paid for the pets fed */
         t.ex.forEach(function (id) { var z = w.byId[id]; if (z && z.owner === src) z.skipBy = t.un ? null : src; }); /* pet:fx adds to / pet:fy removes from the owner's feed-skip set, then feeds */
         w.pets.filter(function (z) { return z.owner === src && z.skipBy !== src; }).sort(function (x, y) { return x.id - y.id; }).forEach(function (z) {
           if (feedAllLiveOn(b)) liveAt(w, z, b); /* FEED ALL LIVE CHECK: refresh death before the dead check (pet() does this for every other feed) */
           var m = mealFor(z.care, z.species, b, petThresholds(w, z, b));
           if (z.released || z.dead || isZ(z) || z.feedDays[day(b)] || m === 0 || (mythicFullOn(b) && mythicNoMeal(z)) || (questOn(b) && questAway(z, b)) || aleft + 1e-9 < mealCost(w, z, m, b)) { askip++; return; }
-          var zs = dropStage(w, z, b); aleft -= mealCost(w, z, m, b); w._fireFullM = (w._fireFullM || 0) + mealCost(w, z, m, b, true); var hf2 = hatchMealFree(w, z, b); z.care += m; noteOwnCare(w, z, m); if (!hf2) z.feedDays[day(b)] = 1; z.lastFed = b; liveAt(w, z, b); streakFeed(w, src, z, b, r.tx_hash); aup[z.id] = dropStage(w, z, b) > zs; afed.push(z.id); });
-        w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!afed.length) return L(r, 'rejected', 'feed-all fed nobody (' + askip + ' pets not feedable or burn too small)');
+          var zs = dropStage(w, z, b); aleft -= mealCost(w, z, m, b); if (gks != null) gks += mealCost(w, z, m, b); w._fireFullM = (w._fireFullM || 0) + mealCost(w, z, m, b, true); var hf2 = hatchMealFree(w, z, b); z.care += m; noteOwnCare(w, z, m); if (!hf2) z.feedDays[day(b)] = 1; z.lastFed = b; liveAt(w, z, b); streakFeed(w, src, z, b, r.tx_hash); aup[z.id] = dropStage(w, z, b) > zs; afed.push(z.id); });
+        w._fireFull = w._fireFullM || null; if (gks != null) w._graceSale = gks; w._fireFullM = 0; if (!afed.length) return L(r, 'rejected', 'feed-all fed nobody (' + askip + ' pets not feedable or burn too small)');
         var aml = L(r, 'feed', 'fed ' + afed.length + ' pets #' + afed.join(', #') + (askip ? ' · ' + askip + ' not fed' : ''), { petIds: afed, petId: afed[0] });
         afed.forEach(function (id) { token(w.byId[id], aup[id] ? 'stageUp' : 'meal'); }); return aml;
       }
@@ -4980,12 +5009,12 @@
       case 'feedl': if (b < FEED_LIST_BLOCK) return L(r, 'rejected', 'unknown pet: tag (community food)'); /* falls through: same valuation/validation as feedm */
       case 'feedm': {  /* pets in ascending id order, each takes its own meal from the burn; a pet that can't be fed (or that the rest of the burn can't pay for) is skipped */
         if (t.action === 'feedm' && b < ACTIVATE_FEEDM_BLOCK) return L(r, 'rejected', 'unknown pet: tag (community food)');
-        var left = amt, fed = [], skip = [], up = {}; w._fireFullM = 0;
+        var left = amt, fed = [], skip = [], up = {}; w._fireFullM = 0; var gks = graceKeepOn(b) ? 0 : null; /* GRACE KEEP: sale price paid for the pets fed */
         t.ids.forEach(function (id) { var z = pet(id), m = z ? mealFor(z.care, z.species, b, petThresholds(w, z, b)) : 0,
             no = !z ? 'no such pet' : z.released ? 'released' : z.owner !== src ? 'owner only' : z.dead ? 'dead (Pet Cemetery)' : hdHidden(z, src, b) ? 'discarded' : isZ(z) ? 'zombie (eats pets)' : (t.fr || mythicFullOn(b)) && (z.ascended || z.mythicCare || z.stage === 5) ? 'Mythic (does not eat)' : t.fr && questOn(b) && questAway(z, b) ? 'away on a quest' : z.feedDays[day(b)] ? 'already fed this day' : m === 0 ? 'fully fed' : left + 1e-9 < mealCost(w, z, m, b) ? 'burn too small for meal ' + mealCost(w, z, m, b) : null;
           if (no) { skip.push('#' + id + ' ' + no); return; }
-          var zs = dropStage(w, z, b); left -= mealCost(w, z, m, b); w._fireFullM = (w._fireFullM || 0) + mealCost(w, z, m, b, true); var hf2 = hatchMealFree(w, z, b); z.care += m; noteOwnCare(w, z, m); if (!hf2) z.feedDays[day(b)] = 1; z.lastFed = b; liveAt(w, z, b); streakFeed(w, src, z, b, r.tx_hash); up[z.id] = dropStage(w, z, b) > zs; fed.push(z.id); });
-        w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!fed.length) return L(r, 'rejected', 'multi-feed fed nobody: ' + skip.join(', '));
+          var zs = dropStage(w, z, b); left -= mealCost(w, z, m, b); if (gks != null) gks += mealCost(w, z, m, b); w._fireFullM = (w._fireFullM || 0) + mealCost(w, z, m, b, true); var hf2 = hatchMealFree(w, z, b); z.care += m; noteOwnCare(w, z, m); if (!hf2) z.feedDays[day(b)] = 1; z.lastFed = b; liveAt(w, z, b); streakFeed(w, src, z, b, r.tx_hash); up[z.id] = dropStage(w, z, b) > zs; fed.push(z.id); });
+        w._fireFull = w._fireFullM || null; if (gks != null) w._graceSale = gks; w._fireFullM = 0; if (!fed.length) return L(r, 'rejected', 'multi-feed fed nobody: ' + skip.join(', '));
         var ml = L(r, 'feed', 'fed ' + fed.length + ' pets #' + fed.join(', #') + (skip.length ? ' · skipped ' + skip.join(', ') : ''), { petIds: fed, petId: fed[0] });
         fed.forEach(function (id) { token(w.byId[id], up[id] ? 'stageUp' : 'meal'); }); return ml;
       }
@@ -6626,6 +6655,7 @@
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
+    graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, graceKeepOn: graceKeepOn, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
     pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
     dailyChoresGate: function () { return ACTIVATE_DAILY_CHORES_BLOCK; }, choresOn: choresOn, dailyChoresPlan: dailyChoresPlan, DC_PREFIX: DC_PREFIX, DC_BODY: DC_BODY, _setDailyChoresActivation: function (b) { ACTIVATE_DAILY_CHORES_BLOCK = b == null ? null : Number(b); },
     seanceRaisesGate: function () { return ACTIVATE_SEANCE_RAISES_BLOCK; }, seanceOn: seanceOn, _setSeanceRaisesActivation: function (b) { ACTIVATE_SEANCE_RAISES_BLOCK = b; }, cemHeld: cemHeld,

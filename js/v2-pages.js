@@ -819,8 +819,14 @@
       return L.sort(function (x, y) { return order === 'newest' ? (newest[y.key] || 0) - (newest[x.key] || 0) : order === 'mine' ? (mine[y.key] - mine[x.key]) || ((n[y.key] || 0) - (n[x.key] || 0)) : ((n[y.key] || 0) - (n[x.key] || 0)) || pos[x.key] - pos[y.key]; }); }
     var list = all, three = all.filter(function (e) { return (e.roots || []).length > 2; }).length;
     $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them.' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
-    function draw() { list = sorted();
-      grid.innerHTML = list.map(function (e, i) { var roots = e.roots || [e.a, e.b], k = n[e.key] || 0, my = mine[e.key] || 0;
+    /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
+     * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
+    var HYB_STEP = 40, upto = HYB_STEP;
+    function draw() { list = sorted(); var more = list.length - upto, mb = $('hybMore');
+      if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
+      mb.onclick = function () { upto += HYB_STEP; draw(); };
+      mb.style.display = more > 0 ? 'block' : 'none'; mb.textContent = 'Show more (' + fmt(Math.max(0, more)) + ' left)';
+      grid.innerHTML = list.slice(0, upto).map(function (e, i) { var roots = e.roots || [e.a, e.b], k = n[e.key] || 0, my = mine[e.key] || 0;
         return '<div class="hybitem' + (my ? ' hybmine' : '') + '" data-hyb="' + esc(e.key) + '"><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
           (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
@@ -832,7 +838,7 @@
     tabs.innerHTML = V.STAGE_NAMES.map(function (nm, si) { return si ? '<button type="button" data-st="' + si + '">' + esc(nm) + '</button>' : ''; }).join('');
     tabs.onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; stage = +b.getAttribute('data-st'); draw(); };
     if (sortBar) { sortBar.innerHTML = all.length > 1 ? Object.keys(ORDERS).map(function (k) { return '<button type="button" data-o="' + k + '">' + esc(ORDERS[k]) + '</button>'; }).join('') : '';
-      sortBar.onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; order = b.getAttribute('data-o'); try { sessionStorage.setItem('xcpets-hyb-order', order); } catch (e) {} draw(); }; }
+      sortBar.onclick = function (ev) { var b = ev.target.closest('button'); if (!b) return; order = b.getAttribute('data-o'); upto = HYB_STEP; try { sessionStorage.setItem('xcpets-hyb-order', order); } catch (e) {} draw(); }; }
     draw(); document.body.setAttribute('data-hyb-ready', String(all.length));
   }
   function inscriptions() { if (window.V2InscribeEnv && window.V2InscribeUI) V2InscribeUI.page(); /* without the test flag the page redirects home (inscriptions.html) */ }
