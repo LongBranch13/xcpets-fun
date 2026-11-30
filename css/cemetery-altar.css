@@ -251,3 +251,26 @@
  * ready shake, Doom Week fog, neon and the crawling sign). Paused while you sacrifice so each frame and each tap only redraws the altar. */
 .alt-open .gs-wrap,.alt-open [class^="dw-"],.alt-open [class*=" dw-"],.alt-open .dw-stext b{animation-play-state:paused!important}
 .alt-tiles{contain:layout paint}
+/* raise-like-grinder (Nov 30 2026): WHAT GOES IN / HOW MANY / SACRIFICE panel, styled like the Meat Grinder (v2-grinder.js mgr-*) */
+.alt-filt small{opacity:.8;font-size:11px}
+.alt-qr{background:#1d1530;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:10px;margin:8px 0}
+.alt-qr h4{margin:0 0 4px;font:10px "Press Start 2P",monospace;color:#ffd166;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.alt-qr h4 output{font:400 28px Bangers,Impact,sans-serif;letter-spacing:1px;color:#fff;text-shadow:2px 2px 0 #000}
+.alt-qr input[type=range]{width:100%;margin:6px 0;accent-color:#d8283a;height:28px;cursor:pointer}
+.alt-qchips{display:flex;flex-wrap:wrap;gap:6px}
+.alt-qchips button{flex:1 1 0;min-width:72px;min-height:40px;font-weight:700;font-size:14px;background:#2a2150;border:2px solid #000;box-shadow:2px 2px 0 #000;line-height:1.1}
+.alt-qchips button small{display:block;font-size:11px;opacity:.85}
+.alt-qchips button[aria-pressed="true"]{background:#ffd166;color:#100e14}
+.alt-qtiers{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 0;font-size:13px;font-weight:700}
+.alt-qt0{color:#c7cdd8}.alt-qt1{color:#4fd18b}.alt-qt2{color:#6fb1ff}.alt-qt3{color:#ffc93c}
+.alt-qget{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0}
+.alt-qget div{background:#2a0c12;border:2px solid #000;text-align:center;padding:6px 2px}
+.alt-qget b{display:block;font:400 24px Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffd166;text-shadow:2px 2px 0 #000;line-height:1.05}
+.alt-qget small{display:block;font-size:12px;line-height:1.2;margin-top:2px}
+.alt-qgo{display:block;width:100%;margin-top:6px;font-family:Bangers,Impact,sans-serif;font-size:30px;letter-spacing:2px;color:#fff;background:#d8283a;border:3px solid #000;box-shadow:4px 4px 0 #000;padding:10px;min-height:56px;text-shadow:2px 2px 0 #000;cursor:pointer}
+.alt-qgo:disabled{opacity:.45;cursor:not-allowed}.alt-qgo:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 #000}
+.alt-qcost{margin:6px 0 0;text-align:center}
+.alt-qctr{position:absolute;left:50%;top:6%;transform:translateX(-50%);font:400 22px Bangers,Impact,sans-serif;letter-spacing:1px;color:#fff;background:#000c;border:2px solid #000;padding:2px 10px;text-shadow:2px 2px 0 #d8283a;white-space:nowrap;pointer-events:none;z-index:5}
+.alt-hand>summary{cursor:pointer}
+@media (max-width:520px){.alt-qget b{font-size:20px}.alt-qgo{font-size:26px}}
+@media (max-width:520px){.alt-qchips button{flex:1 1 30%;min-width:0;font-size:12px;white-space:nowrap;padding:4px 3px}}
