@@ -20,3 +20,13 @@
 .fs-yell::before{content:'';position:absolute;left:-8px;bottom:6px;border:5px solid transparent;border-right-color:#1a1020}
 .fs-yell{max-width:260px}
 @media (max-width:480px){.fs-dancv{width:40px;height:56px}.fs-yell{max-width:200px;font-size:12px}}
+/* one strip, not half the screen (Nov 29 2026): with the Season bar, the halving chip and the status bars the Fire Sale banner (255 px on a phone,
+ * 150 px on a laptop) pushed every page's own content below the fold (the pet you tapped sat at 963 px on a 844 px phone). Laptop: one row, Dan
+ * smaller. Phone: a short line, the 3 panicked pets small, Dan and his bubble off, thin flames. Same banner, same countdown, same siren. */
+.fs-txt-s{display:none}
+.fs-body{padding:5px 10px;gap:4px 12px}.fs-dancv{width:34px;height:48px}.fs-yell{font-size:12px}
+@media (max-width:1500px){.fs-txt-l{display:none}.fs-txt-s{display:inline}}@media (max-width:1000px){.fs-yell{display:none}}
+@media (max-width:600px){.firesale{margin:4px 6px}.fs-flames{height:6px}.fs-flames i{height:6px}.fs-flames i:nth-child(3n){height:4px}
+  .fs-body{flex-wrap:wrap;gap:2px 8px;padding:4px 8px}.fs-title{font-size:14px}.fs-txt{font-size:12px}.fs-txt-l{display:none}.fs-txt-s{display:inline}
+  .fs-dan{display:none}.fs-pet{width:24px;height:24px}.fs-siren.q{font-size:16px;padding:2px 6px;min-height:32px;min-width:36px;margin:0;flex:none}.fs-sl{display:none}.fs-title{white-space:nowrap;flex:none}
+  .fs-body{flex-wrap:nowrap;justify-content:space-between;text-align:left}.fs-pets{flex:none;gap:2px}}
