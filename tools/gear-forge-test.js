@@ -63,14 +63,12 @@ else ok(last(wF).kind === 'rejected', 'fuse with nothing to fuse is rejected (' 
 wF = null;
 
 /* 4 */
-const gp = V.forgePreview(w0, me, 'gearup', [], nb), pets = Array.from(new Set(gp.moves.map(m => m.petId)));
-const wG = run([row(me, 'pet:gearup', nb)], nb);
-ok(gp.ok && last(wG).kind === 'gearup' && last(wG).n === gp.n, 'gear up: ' + last(wG).msg + ' (preview ' + gp.n + ')');
-ok(pets.every(id => dmgOf(wG, id) >= dmgOf(w0, id)) && pets.some(id => dmgOf(wG, id) > dmgOf(w0, id)), 'no pet lost damage per hit, ' + pets.length + ' gained (no local op involved: this is chain gear, the gear battles read)');
-let wG2 = run([row(me, 'pet:gearup', nb), row(me, 'pet:gearup', nb + 1)], nb + 1);
-ok(last(wG2).kind === 'rejected', 'a second gear up right after has nothing left to do: ' + last(wG2).msg);
-wG2 = null;
-const one = pets[0]; let w1 = run([row(me, 'pet:gearup:' + one, nb)], nb);
+/* the whole-wallet gear up (preview, burn, a second burn, its pre-sign checks) is tools/gear-forge-gearup-test.js: on this 10k-piece
+ * wallet each whole-wallet preview or replay takes 30-70 s, and with them this file reached the 600 s limit on CI (Nov 29 2026). Here one pet. */
+const one = (() => { const ids = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community).map(p => p.id).sort((a, b) => a - b);
+  for (let i = 0; i < ids.length && i < 400; i++) { const pv1 = V.forgePreview(w0, me, 'gearup', [ids[i]], nb); if (pv1.ok && pv1.moves.some(m => m.petId === ids[i])) return ids[i]; } return null; })();
+ok(one != null, 'a pet that a one-pet gear up improves: #' + one);
+let w1 = run([row(me, 'pet:gearup:' + one, nb)], nb);
 ok(last(w1).kind === 'gearup' && last(w1).petIds.join() === String(one), 'pet:gearup:' + one + ' dresses only that pet');
 w1 = null;
 
@@ -80,9 +78,7 @@ const smL = wD0.log.filter(l => l.kind === 'smash').pop();
 if (smL && dust0 + (smL.dust || 0) >= 100) ok(last(wD0).kind === 'roll' && last(wD0).dust && d0 === dust0 + smL.dust - 100, 'dust roll: ' + last(wD0).msg);
 else ok(last(wD0).kind === 'rejected' && /Gear Dust/.test(last(wD0).msg), 'dust roll without 100 dust is rejected: ' + last(wD0).msg);
 wD0 = null;
-ok(/nothing|already/.test(V.sendBlock(wG, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a gear up that would do nothing is blocked');
 ok(/Gear Dust/.test(V.sendBlock(w0, { tag: 'pet:dustroll:' + one, amount: 0.00000001 }, nb, { me: me }) || '') || (w0.dust || {})[me] >= 100, 'pre-sign: a dust roll without the dust is blocked');
-ok(!V.sendBlock(w0, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }), 'pre-sign: a useful gear up goes through');
 V._setGearForge(null); ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:fuse', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: before the gate every forge burn is blocked');
 V._setGearForge(gate0);
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

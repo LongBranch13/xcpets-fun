@@ -29,7 +29,8 @@ jobs:
   tests:
     if: github.event.action != 'closed'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # 120 (was 90): on Nov 29 2026 four PR runs at once made one run take over 90 min with every test passing so far (main alone: 71 min).
+    timeout-minutes: 120
     permissions: { contents: read, issues: write }
     steps:
       - uses: actions/checkout@v4
