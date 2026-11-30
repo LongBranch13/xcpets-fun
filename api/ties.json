@@ -1,6 +1,6 @@
 {
- "lastBlock": 978232,
- "count": 580,
+ "lastBlock": 978235,
+ "count": 581,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6960,6 +6960,18 @@
    "name": "Togi",
    "species": "dodo",
    "speciesLabel": "Dodo",
+   "rarity": "Legendary",
+   "stage": "Mythic"
+  },
+  {
+   "id": 67244,
+   "asset": "A2894366472025513473",
+   "tiedBlock": 978234,
+   "tiedTx": "344c2be81fc94574511976b6153d694b436c12ee40c4f57399c6c0a86bcd853f",
+   "kind": "deed",
+   "name": "Mazubun",
+   "species": "chud",
+   "speciesLabel": "Chud",
    "rarity": "Legendary",
    "stage": "Mythic"
   }
