@@ -84,7 +84,9 @@ async function run(ctx, input, built, argv) {
   if (!since || !(since > 0)) since = input.tip - 36; since = Math.min(since, input.tip - 36);
   let mintsOk = true;
   if (A.includes('--tokened')) { const DS = require('./deed-scan.js'), CF = ctx.XCPETS_CONFIG, API = (CF.read || [])[0] || 'https://api.counterparty.io:4000/v2';
-    const r = await DS.recentMints(pets, API, CF.composeList || [], since); mints = r.mints; mintsOk = r.ok; console.log('tokened: mint lookback from block', since, 'nodes ok', r.ok);
+    /* token-meta-giant: the feed's own pet-token issuances are the confirmed mints (no global /issuances scan); --snap / no feed dex scans in small pages */
+    const known = feedByAsset && input.dex && !input.dex.stale ? input.dex.issuances : null;
+    const r = await DS.recentMints(pets, API, CF.composeList || [], since, known); console.log('tokened: confirmed mints from', known ? 'the feed (' + known.length + ' pet-token issuances)' : 'the full-node scan'); mints = r.mints; mintsOk = r.ok; console.log('tokened: mint lookback from block', since, 'nodes ok', r.ok);
     for (const id of Object.keys(mints)) if (!mints[id].mempool) await fetchIss(mints[id].asset); }
   for (const a of (opt('--assets') || '').split(',').filter(Boolean)) await fetchIss(a);
   const assetOf = V.deedScan ? V.deedScan(w, rows, dex || {}) : {}; /* main has no deedScan until the shop ships: everything is 'not tied yet' */

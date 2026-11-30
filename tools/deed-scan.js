@@ -46,15 +46,30 @@ async function findMints(pets, api, cache) { const owner = {}; pets.forEach(p =>
     if (newer) out[id] = { asset: x.asset, block: x.block_index, tx: x.tx_hash, by: x.source || x.issuer, mempool: !!x.mempool, tx_index: x.tx_index }; }
   return out; }
 
-/** recentMints(pets, api, nodes, minBlock) -> same shape as findMints, but reads the full nodes' global /issuances list (newest first) back to
- * minBlock instead of every owner's balances (one or a few requests per run, so the hourly CI job stays light). Plus the Core node mempool (CFG.read[0], Counterparty Core direct). */
-async function recentMints(pets, api, nodes, minBlock) { const owner = {}; pets.forEach(p => { if (p.status !== 'dead' && !p.community && p.owner) owner[p.id] = p.owner; });
+/** recentMints(pets, api, nodes, minBlock, known) -> { mints: same shape as findMints, ok }. Confirmed mints back to minBlock plus the Core node
+ * mempool (CFG.read[0], Counterparty Core direct).
+ * token-meta-giant (Nov 30 2026): this used to read the full nodes' GLOBAL /issuances list 1,000 rows a page. Outside tokens with ~380 KB
+ * descriptions (block 978,108, the Nov 29 outage) made one page bigger than a JavaScript string can be ("Cannot create a string longer than
+ * 0x1fffffe8 characters"), every run failed, api/token-meta-state.json stayed at 977,999, and the page's Proof of Pet check (js/token-proof.js
+ * serviceWhy, 36 blocks) refused EVERY new token for 190+ blocks (Evan: "tokenizing stuck for almost 150 blocks"). Now:
+ * - known = the feed's own pet-token issuances (api-feed's V2Sales.loadDex, which already reads big pages in small pieces): when given, they
+ *   are the confirmed mints and the global list is not read at all (no second scan of everyone's tokens).
+ * - without them, the global list is read 100 rows a page, and a page that fails is asked again at a tenth of the size (10, then 1 row),
+ *   same as js/v2-sales.js shrinkPages. At most SCAN_ROWS rows. */
+const SCAN_PAGE = 100, SCAN_ROWS = 10000;
+async function scanIssuances(node, minBlock, take, get) { let cur = null, lim = SCAN_PAGE, small = 0, rows = 0;
+  for (;;) { let j; try { j = await get(node + '/issuances?limit=' + lim + '&verbose=true' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''), 30000); }
+    catch (e) { if (lim > 1) { lim = Math.max(1, Math.floor(lim / 10)); small = 20; console.error('issuances', node, 'page failed (' + e.message + '), asking again for', lim, 'rows'); continue; } throw e; }
+    const r = (j && j.result) || []; r.forEach(take); rows += r.length; if (lim < SCAN_PAGE && --small <= 0) lim = SCAN_PAGE;
+    cur = j && j.next_cursor; if (!r.length || !cur || Math.min(...r.map(x => Number(x.block_index))) < minBlock) return true;
+    if (rows >= SCAN_ROWS) { console.error('issuances', node, 'scan stopped at ' + rows + ' rows before block ' + minBlock + ' (api-hardening warning)'); return true; } } }
+async function recentMints(pets, api, nodes, minBlock, known, get) { get = get || getJ; const owner = {}; pets.forEach(p => { if (p.status !== 'dead' && !p.community && p.owner) owner[p.id] = p.owner; });
   const cand = [];
-  try { const j = await getJ(api + '/mempool/events/ASSET_ISSUANCE?limit=1000'); (j.result || []).forEach(e => { const x = e.params || {}; cand.push(Object.assign({}, x, { tx_hash: e.tx_hash || x.tx_hash, block_index: null, mempool: true })); }); } catch (e) { console.error('mempool:', e.message); }
+  try { const j = await get(api + '/mempool/events/ASSET_ISSUANCE?limit=1000'); (j.result || []).forEach(e => { const x = e.params || {}; cand.push(Object.assign({}, x, { tx_hash: e.tx_hash || x.tx_hash, block_index: null, mempool: true })); }); } catch (e) { console.error('mempool:', e.message); }
+  const take = x => { if (x && descId(x.description) != null) cand.push(x); };
   let got = false;
-  for (const node of nodes || []) { try { let cur = null, n = 0; do { const j = await getJ(node + '/issuances?limit=1000&verbose=true' + (cur ? '&cursor=' + cur : ''), 30000); const r = j.result || [];
-        r.forEach(x => { if (descId(x.description) != null) cand.push(x); }); cur = j.next_cursor; if (!r.length || Math.min(...r.map(x => Number(x.block_index))) < minBlock) { cur = null; break; } } while (cur && ++n < 10); if (cur) console.error('issuances', node, 'scan stopped at 10 pages before block ' + minBlock + ' (api-hardening warning)');
-      got = true; break; } catch (e) { console.error('issuances', node, e.message); } }
+  if (Array.isArray(known)) { known.forEach(x => { if (x && Number(x.block_index) >= minBlock) take(x); }); got = true; }
+  else for (const node of nodes || []) { try { got = await scanIssuances(node, minBlock, take, get); break; } catch (e) { console.error('issuances', node, e.message); } }
   if (!got) console.error('recentMints: no full node reachable; only mempool mints seen');
   const out = {};
   for (const x of cand) { const id = descId(x.description); if (id == null || !owner[id]) continue; if (x.status && x.status !== 'valid') continue;
