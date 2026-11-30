@@ -50,7 +50,8 @@ let wS = run([row(me, 'pet:smash:C', nb)], nb), k1 = kinds(wS, me);
 ok(last(wS).kind === 'smash' && wS.dust[me] === dust0 + pv.dust && pv.dust > 0, 'smash Commons: ' + last(wS).msg + ' (preview said ' + pv.n + ' pieces, ' + pv.dust + ' dust)');
 ok(Object.keys(k0).every(id => k1[id] >= 1), 'every piece the wallet owned still has at least one copy (' + Object.keys(k0).length + ' kinds)');
 ok(mine(wS, me).filter(g => g.on != null).map(g => g.gid).sort().join() === worn0, 'no worn piece was smashed');
-ok(Object.keys(wS.items).map(k => wS.items[k]).filter(g => g.spent && g.spent.why === 'smash').every(g => (g.tier | 0) === 0 && g.owner == null), 'only Commons melted, and they belong to nobody now');
+/* only the pieces THIS burn melted: players smash on chain too (pet:smash:U / R at any time), so earlier smashes are left out (Nov 30 2026) */
+ok(Object.keys(wS.items).filter(k => !(w0.items[k] && w0.items[k].spent)).map(k => wS.items[k]).filter(g => g.spent && g.spent.why === 'smash').every(g => (g.tier | 0) === 0 && g.owner == null), 'only Commons melted, and they belong to nobody now');
 wS = null;
 
 /* 3 */

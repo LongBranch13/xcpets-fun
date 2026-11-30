@@ -40,7 +40,13 @@ const hex = s => Buffer.from(String(s), 'utf8').toString('hex');
   }
   const rows = boot.rows.slice();
   let txi = Math.max(...rows.map(r => r.tx_index || 0)) + 1, gen = 0;
-  const state = { tip: tip0, coreHeight: tip0, lag: 0, ready: true, upstream: 'public', world: { tip: tip0 }, rows, hashes, dex: boot.dex, tipHash: hashes[tip0] || '', mempool: [], mempoolGen: 0, added: [] };
+  /* Nov 30 2026: the real server answers /xp/v1/sync with the block hashes of every burn block PLUS every block from the Fire Sale, quest and
+   * raid gates on (answer.js neededMap, state.gates from the rules). The rig left gates out, so its pages got burn blocks only: a quest that
+   * came home in a block with no burns (a Jackpot Egg at 978,153) never settled in the page's check world, the next hatch took that egg's
+   * pet number, and the robot reported a meal paid for a pet that isn't yours (paid-for-nothing). The live server was never affected. */
+  const RV = require(path.join(ROOT, 'tools/lib/load-rules')).load().V2Rules;
+  const gates = { fire: RV.ACTIVATE_FIRESALE_BLOCK != null ? RV.ACTIVATE_FIRESALE_BLOCK : null, quest: RV.questGate ? RV.questGate() : null, raid: RV.raidGate ? RV.raidGate() : null };
+  const state = { tip: tip0, coreHeight: tip0, lag: 0, ready: true, upstream: 'public', world: { tip: tip0 }, rows, hashes, dex: boot.dex, tipHash: hashes[tip0] || '', gates, mempool: [], mempoolGen: 0, added: [] };
   const rowOf = (b, blk) => ({ tx_index: txi++, tx_hash: crypto.createHash('sha256').update('playtest' + txi + JSON.stringify(b)).digest('hex'), block_index: blk, source: b.source, asset: 'XCPETS', quantity: Math.round(Number(b.qty) * 1e8), tag: hex(b.tag), status: 'valid' });
   function mine(burns, hash) {
     const blk = state.tip + 1, list = state.mempool.splice(0).concat((burns || []).map(b => rowOf(b, blk)));
