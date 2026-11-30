@@ -41,7 +41,7 @@ const srv = http.createServer((q, r) => { const p = q.url.split('?')[0];
 
 (async () => {
   await new Promise(res => srv.listen(0, '127.0.0.1', res)); const BASE = 'http://127.0.0.1:' + srv.address().port;
-  const b = await chromium.launch();
+  const b = await chromium.launch(require('./lib/chrome').launchOpts());
   const run = async (page, what) => { const cx = await b.newContext(); const pg = await cx.newPage(); await pg.goto(BASE + page);
     await pg.evaluate(() => { window.__pt = { long: [] }; });
     const before = R.report.length; const H = R.hands(pg); const pressed = await H.press('#go', what, { wait: 2000 });
