@@ -70,11 +70,13 @@
     el.querySelectorAll('[data-pk2lk]').forEach(function (n) { var tmp = document.createElement('div'); tmp.innerHTML = lookLine(x); if (tmp.firstChild) n.replaceWith(tmp.firstChild); }); }
   /** found(w, x, hits): search hits with an exact #number first, then a typed wallet's pets; a loaded pet typed by number that this side
    * can't pick is added on top, greyed, with the reason. */
-  function found(w, x, hits) {
+  function found(w, x, hits, all) {
     var q = String(x.q || '').trim().replace(/^#/, ''), id = /^\d{1,9}$/.test(q) ? +q : 0, addr = !id && q.length >= 25 ? q.toLowerCase() : '';
     if (!id && !addr) return hits;
-    var top = [], rest = [], i, c;
-    for (i = 0; i < hits.length; i++) { c = hits[i]; if (id ? c.p.id === id : String(c.p.owner || '').toLowerCase() === addr) top.push(c); else rest.push(c); }
+    var top = [], rest = [], i, c, ex = function (c) { return id ? c.p.id === id : String(c.p.owner || '').toLowerCase() === addr; };
+    all = all || hits; /* tab-search: an exact #number / wallet typed is found even when it is outside the chosen tab */
+    for (i = 0; i < all.length; i++) if (ex(all[i])) top.push(all[i]);
+    for (i = 0; i < hits.length; i++) { c = hits[i]; if (!ex(c)) rest.push(c); }
     if (id && !top.length && w && w.byId && w.byId[id]) { var p = w.byId[id], why = null; try { why = x.missWhy ? x.missWhy(p) : null; } catch (e) { why = null; }
       top.push({ p: p, key: 'x' + id, why: why || (p.dead ? 'Not a living pet' : 'Can’t be picked here'), line: esc(short(p.owner)), noStar: true }); }
     return top.length ? top.concat(rest) : hits;
@@ -125,6 +127,15 @@
    *         alert: {html} + onAlert() (a big button on top, e.g. "breed requests for you"),
    *         dual: { A: side cfg, B: side cfg } (both sides side by side; a side cfg holds prompt, shelves, shelf, searchList, searchPh, selected, sorts, sortOn, st) }
    * st = the caller's state object for this side (q, n); kept between paints. */
+  /* tab-search (Nov 30 2026, Evan: at Gooby's he picked 🌍 Other players, typed a pet number in the search box and the tab "unselected").
+   * The search used to run over EVERY pet on that side (searchList) and switch all tabs off, so the tab the player chose was dropped and
+   * their own pets came back into the results. Now the chosen tab stays lit and a tab that is a group of pets (whose pets, ★ Favorites,
+   * 🕘 Recent, or a shelf's own `scope(p)`) keeps the search inside that group. Tabs that only sort or hide not-ready pets (⭐ Best ...)
+   * still search all, and say so ("Search all"). An exact #number or wallet typed is always found, on top. */
+  function scopeOf(sh) { if (!sh) return null; if (typeof sh.scope === 'function') return sh.scope;
+    if (sh.id === 'fav') return function (p) { return isFav(p.id); };
+    if (sh.id === 'recent') { var R = {}; recent().forEach(function (id) { R[id] = 1; }); return function (p) { return !!R[p.id]; }; }
+    return null; }
   function render(el, cfg, st) {
     if (!el) return;
     var mode = cfg.views ? viewMode() : 'cards', per = perOf(mode);
@@ -132,13 +143,17 @@
     var sides = cfg.dual ? [['A', cfg.dual.A], ['B', cfg.dual.B]] : [['', { prompt: cfg.prompt, shelves: cfg.shelves, shelf: cfg.shelf, searchList: cfg.searchList, searchPh: cfg.searchPh, selected: cfg.selected, sorts: cfg.sorts, sortOn: cfg.sortOn, st: st, look: cfg.look, missWhy: cfg.missWhy }]];
     sides.forEach(function (sd) { var x = sd[1]; x.st = x.st || {}; if (!(x.st.n > 0) || x.st.mode !== mode) { x.st.n = per; x.st.mode = mode; }
       x.sh = x.shelves.filter(function (s) { return s.id === x.shelf; })[0] || x.shelves[0];
-      x.q = String(x.st.q || '').trim(); x.list = x.q ? found(cfg.w, x, (x.searchList || x.sh.list).filter(function (c) { return match(c.p, x.q, spL); })) : x.sh.list; x.view = x.list.slice(0, x.st.n); });
+      x.q = String(x.st.q || '').trim(); x.scoped = false;
+      if (x.q) { var all = (x.searchList || x.sh.list).filter(function (c) { return match(c.p, x.q, spL); }), sc = x.searchList ? scopeOf(x.sh) : null;
+        x.scoped = !x.searchList || !!sc; x.list = found(cfg.w, x, sc ? all.filter(function (c) { return sc(c.p); }) : all, all); }
+      else x.list = x.sh.list;
+      x.view = x.list.slice(0, x.st.n); });
     var pickHtml = function (side, x, first) { var sh = x.sh, q = x.q, list = x.list, view = x.view, selId = String(x.selected || '');
       var sortable = x.sorts && x.sorts.length && (q ? !!x.searchList : sh.sort !== false); /* stat-sort-search: the search results follow the sort too, so the chips stay */
       return '<div class="pk2-pick' + (side ? ' pk2-side' + (cfg.active === side ? ' live' : '') : '') + '" data-pk2side="' + side + '"><div class="pk2-pr">' + esc(x.prompt || '') + ' <span aria-hidden="true">⬇</span></div>' +
-        '<div class="pk2-tabs" role="tablist" aria-label="Suggestions">' + x.shelves.map(function (s) { var on = s.id === sh.id && !q;
+        '<div class="pk2-tabs" role="tablist" aria-label="Suggestions">' + x.shelves.map(function (s) { var on = s.id === sh.id; /* tab-search: the chosen tab stays chosen while you type */
           return '<button type="button" role="tab" class="pk2-tab' + (on ? ' on' : '') + (s.hot ? ' hot' : '') + '" data-pk2shelf="' + esc(s.id) + '" aria-selected="' + on + '">' + s.label + '</button>'; }).join('') + '</div>' +
-        '<p class="pk2-why0">' + (q ? 'Search: ' + fmt(list.length) + ' match' + (list.length === 1 ? '' : 'es') + ' for "' + esc(q) + '"' : (sh.why || '')) + '</p>' +
+        '<p class="pk2-why0">' + (q ? 'Search' + (x.scoped ? ' in ' + sh.label : ' all') + ': ' + fmt(list.length) + ' match' + (list.length === 1 ? '' : 'es') + ' for "' + esc(q) + '"' : (sh.why || '')) + '</p>' +
         (sortable ? '<div class="pk2-sorts" role="group" aria-label="Sort"><span class="pk2-sl2">Sort</span>' + x.sorts.map(function (o) { var on = String(x.sortOn || '') === o[0];
           return '<button type="button" class="pk2-so' + (on ? ' on' : '') + '" data-pk2sort="' + esc(o[0]) + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div>' : '') +
         '<div class="pk2-qrow"><label class="pk2-q"><span class="pk2-mag" aria-hidden="true">🔎</span><span class="pk2-vh">Search</span><input type="search" data-pk2q autocomplete="off" value="' + esc(x.st.q || '') + '" placeholder="' + esc(x.searchPh || 'Name, #number or species') + '"' + (x.look ? ' enterkeyhint="search"' : '') + '></label>' +
@@ -262,5 +277,5 @@
     '@media (prefers-reduced-motion:reduce){.pk2-alert{animation:none}}';
   function css() { if (typeof document === 'undefined' || document.getElementById('pk2Css')) return; var s = document.createElement('style'); s.id = 'pk2Css'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
   css();
-  root.V2Pick = { canFav: canFav, render: render, winChance: winChance, used: used, buddy: buddy, recent: recent, favOf: favOf, recentOf: recentOf, isFav: isFav, match: match, short: short, fmt: fmt, esc: esc, PER: PER, viewMode: viewMode, perOf: perOf };
+  root.V2Pick = { canFav: canFav, scopeOf: scopeOf, render: render, winChance: winChance, used: used, buddy: buddy, recent: recent, favOf: favOf, recentOf: recentOf, isFav: isFav, match: match, short: short, fmt: fmt, esc: esc, PER: PER, viewMode: viewMode, perOf: perOf };
 })(typeof window !== 'undefined' ? window : this);
