@@ -8,17 +8,26 @@
   /* Doom 2 (owner Nov 23 2026: "Id like to bring doom back", "On until I say stop"). Starts at 977,136 with no end block.
    * The first week (975,630 to 976,648) froze phones and swapped the token art; both are fixed below.
    * To stop it: set ENABLED to false here AND DOOM_ENABLED to false in js/v2-events.js, then bump v2-events.js ?v=. */
-  var ENABLED = true, START = 977136, END = 99999999;
+  /* Doom ends when Season 1 (Kekmas in Cold Storage) starts at block 979,058 (owner Nov 30 2026: "doom can end when kekmas starts"):
+   * both looks hang trim under the top bar and Doom's red bunting hid the Kekmas icicles. ?doom=1 still previews it. */
+  var ENABLED = true, START = 977136, END = 979058, OVER_KEY = 'xcpets-doom-over';
   var SABO_ID = 1765;
   var me = document.currentScript, ver = (me && /[?&]v=([\w.-]+)/.exec(me.src) || [])[1] || '';
   var root = document.documentElement, on = false, cssEl = null, layer = null, countEl = null, shopObs = null, cemObs = null, btcQuote = null, supplyLeft = null;
   function flag() { var m = /[?&]doom=([01])\b/.exec(location.search); return m ? m[1] : null; }
-  function tip() { try { var M = window.V2Mock, s = M && M.state && M.state(); return s && s.tip ? s.tip : null; } catch (e) { return null; } }
+  /* the chain tip: the game's own (Play and friends), else api/meta.json (front page and other pages with no game loaded), so the END block
+   * turns Doom off on every page, not only where the game runs */
+  var metaTip = null, metaAt = 0;
+  function loadMeta() { if (Date.now() - metaAt < 120000 || !window.fetch) return; metaAt = Date.now();
+    fetch('api/meta.json?cb=' + Math.floor(Date.now() / 60000), { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.blockHeight > 0) { metaTip = j.blockHeight; apply(); } }).catch(function () { }); }
+  function tip() { try { var M = window.V2Mock, s = M && M.state && M.state(); if (s && s.tip) return s.tip; } catch (e) { } loadMeta(); return metaTip; }
   function inWindow(t) { return ENABLED && t != null && t >= START && t < END; }
   /* boot-look (Nov 26 2026): js/boot-look.js already put the look on before the first paint. Until the chain tip is known, trust it, so the
    * page never paints regular first and flips to Doom later (the "glitch"). Once the tip is known the block window decides, as before. */
   function booted() { return !!(window.XcpBootLook && XcpBootLook.doom); }
-  function wanted() { var f = flag(); if (f === '1') return true; if (f === '0') return false; var t = tip(); return t == null ? ENABLED && booted() : inWindow(t); }
+  function wanted() { var f = flag(); if (f === '1') return true; if (f === '0') return false; var t = tip();
+    if (t != null && t >= END) { try { localStorage.setItem(OVER_KEY, String(END)); } catch (e) { } } /* boot-look reads this: no Doom flash on the next load */
+    return t == null ? ENABLED && booted() : inWindow(t); }
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   function loadCss() { if (cssEl) return; cssEl = document.getElementById('dwCss'); if (cssEl) return; cssEl = document.createElement('link'); cssEl.id = 'dwCss'; cssEl.rel = 'stylesheet'; cssEl.href = 'css/doom-week.css' + (ver ? '?v=' + ver : ''); document.head.appendChild(cssEl); }
   function parseCoinbase(j) { var n = j && j.data && Number(j.data.amount); return n > 0 ? n : null; }
@@ -288,7 +297,7 @@
   }
   function apply() { if (wanted()) turnOn(); else turnOff(); }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) apply(); });
-  setInterval(function () { if (!on && flag() === null) apply(); if (on) { paintCount(); paintBadge(); watchPlaces(); watchCem(); paintSign(); } }, 2500);
+  setInterval(function () { if (flag() === null) apply(); if (on) { paintCount(); paintBadge(); watchPlaces(); watchCem(); paintSign(); } }, 2500);
   function start() { apply(); }
   window.XCDoomWeek = {
     ENABLED: ENABLED, START: START, END: END, SABO_ID: SABO_ID, inWindow: inWindow, wanted: wanted, isOn: function () { return on; }, showcaseOn: function () { return on; },
