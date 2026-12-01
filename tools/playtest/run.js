@@ -316,6 +316,34 @@ FLOWS.hatch = async (H, T, ctx) => {
   if (n2 < want) problem('result-never-shows', 'even after a reload the page shows ' + n2 + ' of the ' + want + ' new eggs'); else ok('after a reload: all ' + want + ' new eggs listed');
 };
 
+/* A wallet with 0 XCPETS (Nov 28 2026, Jake: "rich in XCPETS and poor"). Balances come from Counterparty, which the rig never reaches, so this
+ * flow alone answers the page's balance read with 0. Pressing Hatch must open the Sign & burn sheet with the "Not enough XCPETS" note and a
+ * Sign button that does nothing: no burn may reach the wallet (it used to show "balance after -50" and let the player sign). */
+FLOWS.poor = async (H, T) => {
+  await H.pg.context().route(/\/addresses\/[^/]+\/balances\//, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ result: [{ quantity: 0 }] }) }));
+  if (!(await H.open('play.html'))) return;
+  await H.dismiss(8000);
+  let bal = null; for (let i = 0; i < 20 && bal === null; i++) { bal = await H.pg.evaluate(() => { const s = V2Mock.state(); return s.balanceAt ? s.balance : null; }).catch(() => null); if (bal === null) await H.pg.waitForTimeout(1000); }
+  if (bal !== 0) { problem('robot-error', 'the pretend 0 XCPETS balance never reached the page (balance ' + bal + ')'); return; }
+  ok('the page reads the wallet as 0 XCPETS');
+  if (!(await H.press('#hatchBtn', 'hatch with 0 XCPETS'))) return;
+  const sh = await H.sheet(); if (!sh) { problem('no-sheet', '#hatchBtn did not open the Sign & burn sheet'); return; }
+  await H.layout('hatch sheet, 0 XCPETS');
+  const s = await H.pg.evaluate(() => { const n = document.querySelector('#confirmBox .cf-short'), y = document.getElementById('cfYes'); return { note: n ? n.textContent : '', shown: !!(n && n.getClientRects().length), off: !!(y && y.disabled), text: (document.getElementById('confirmBox') || {}).innerText || '' }; });
+  if (!s.shown) problem('no-short-note', 'a wallet with 0 XCPETS opened the hatch sheet with no "Not enough XCPETS" note');
+  else ok('short note: ' + s.note.slice(0, 120));
+  if (/-\s?\d/.test((s.text.match(/balance after[^\n]*/i) || [''])[0])) problem('negative-balance', 'the sheet shows a negative balance after: ' + (s.text.match(/balance after[^\n]*/i) || [''])[0]);
+  if (!s.off) problem('sign-not-held', 'Sign & burn is pressable with 0 XCPETS');
+  await L.clearBurns(H.pg);
+  await H.pg.evaluate(() => { const y = document.getElementById('cfYes'); if (y) y.click(); }); /* a stubborn tap on the held button */
+  await H.pg.waitForTimeout(1500);
+  const b = await L.burns(H.pg);
+  if (b.length) problem('burned-while-short', 'pressing Sign with 0 XCPETS sent ' + b.length + ' burn(s) to the wallet: ' + JSON.stringify(b).slice(0, 160));
+  else ok('pressing the held Sign sent nothing to the wallet');
+  await H.shot('poor');
+  await H.cancel();
+};
+
 /* Select all -> Discard selected -> Cancel: no freeze at thousands of pets, nothing lost */
 FLOWS.select = async (H) => {
   if (!(await H.open('play.html'))) return;

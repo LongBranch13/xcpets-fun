@@ -22,6 +22,8 @@ Nov 25 2026 and runs in CI as a job that reports but never blocks), `--shots` (s
 - **open**: My Pets count against a full replay of the rules (the referee, `oracle.js`), every hatch price and the Fire Sale banner.
 - **hatch**: one egg + a pack, the burn amounts against the rules, mines them in one block, waits for the eggs to show
   without a reload, the box reveal or pill, and the list after a reload.
+- **poor**: a wallet with 0 XCPETS (the robot answers the page's balance read with 0, nothing else changes). Hatch must open the Sign & burn
+  sheet with the "Not enough XCPETS" note, no negative "balance after", and a held Sign that sends nothing to the wallet.
 - **select**: Select all, Discard selected, Cancel. Nothing may be burned and no pet lost.
 - **feed**: Daily chores / Feed hungry. Mines the burns and checks the referee says every pet it paid for actually ate.
 - **grinder**, **petpage**, **gift**, **places** (every page loads, buttons reachable, Pantheon draws).

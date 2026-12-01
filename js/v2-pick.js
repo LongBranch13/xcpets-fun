@@ -160,7 +160,7 @@
         (cfg.views && first ? '<div class="pk2-views" role="group" aria-label="How pets are shown">' + VIEWS.map(function (v) { return '<button type="button" class="pk2-vw' + (mode === v[0] ? ' on' : '') + '" data-pk2view="' + v[0] + '" aria-pressed="' + (mode === v[0]) + '">' + v[1] + '</button>'; }).join('') + '</div>' : '') + '</div>' +
         lookLine(x) + (sh.top && !q ? sh.top : '') +
         '<div class="pk2-grid' + (mode === 'list' ? ' pk2-list' : '') + '" role="list">' + (view.map(function (c) { return card(c, selId && String(c.key || c.p.id) === selId, mode); }).join('') ||
-          '<p class="pk2-empty">' + (q ? 'No pet matches. Try a name, a #number or a species.' : esc(sh.empty || 'No pets here yet.')) + '</p>') + '</div>' +
+          '<p class="pk2-empty">' + (q ? 'No pet matches. Try a name, a #number or a species.' : esc(sh.empty || 'No pets here yet.')) + (!q && sh.go ? ' <a class="pk2-go" href="' + esc(sh.go[0]) + '">' + esc(sh.go[1]) + '</a>' : '') + '</p>') + '</div>' +
         (list.length > view.length ? '<button type="button" class="pk2-more" data-pk2more="1">Show ' + fmt(Math.min(per, list.length - view.length)) + ' more · ' + fmt(list.length - view.length) + ' left</button>' : '') +
         (side ? '' : (cfg.extra || '')) + '</div>'; };
     var v = cfg.verdict || {};
@@ -255,6 +255,7 @@
     '.pk2-star{position:absolute;top:2px;right:2px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:#c9bff0;font-size:18px;cursor:pointer;text-shadow:1px 1px 0 #000}.pk2-star.on{color:#ffd166}' +
     '.pk2-more{display:block;width:100%;margin-top:8px;min-height:44px;background:#1e1638;border:2px solid #4b3f7a;color:#ffd166;font-family:"Press Start 2P",monospace;font-size:9px;cursor:pointer}' +
     '.pk2-empty{grid-column:1/-1;margin:0;padding:14px;text-align:center;border:2px dashed #4b3f7a;color:#c9bff0}' +
+    '.pk2-go{display:inline-block;margin:8px 0 0;padding:6px 12px;border:2px solid #1a0d1f;background:#ffd84a;color:#1a0d1f;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1a0d1f}' +
     '.pk2-ghost{position:fixed;left:0;top:0;z-index:99999;pointer-events:none;width:72px;height:72px}.pk2-ghost canvas{width:72px;height:72px;image-rendering:pixelated;border:2px solid #ffd166;box-shadow:0 0 16px #ffd166}' +
     '.pk2 button:focus-visible,.pk2 input:focus-visible,.pk2-x:focus-visible{outline:3px solid #9fe8ff;outline-offset:2px}' +
     '@media (max-width:520px){.pk2-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.pk2-sp canvas{width:64px;height:64px}.pk2-nm{font-size:13px}.pk2-big,.pk2-big canvas{width:88px;height:88px}.pk2-big img{max-width:88px;max-height:88px}.pk2-slot{min-height:160px}.pk2-mid{font-size:24px}.pk2-stage{grid-template-columns:minmax(0,1fr) 30px minmax(0,1fr)}}' +

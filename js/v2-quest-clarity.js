@@ -103,7 +103,7 @@
     var h = '<h3 class="qc-h">⏱️ My cooldowns</h3>';
     if (!a) { el.innerHTML = h + '<p class="small muted">Connect a wallet to see when each of your pets can breed or quest again.</p>'; return; }
     var pets = w.pets.filter(function (p) { return V2Own.isLiving(p, a); }).map(function (p) { return { p: p, t: timers(w, p, b) }; });
-    if (!pets.length) { el.innerHTML = h + '<p class="small muted">No living pets in this wallet.</p>'; return; }
+    if (!pets.length) { el.innerHTML = h + '<p class="small muted">No living pets in this wallet. <a href="play.html">🥚 Hatch a pet</a></p>'; return; }
     pets.sort(function (x, y) { if (st.sort === 'id') return x.p.id - y.p.id; return key(x.t, st.sort) - key(y.t, st.sort) || x.p.id - y.p.id; });
     var nB = pets.filter(function (r) { return r.t.breed === 0; }).length, nQ = pets.filter(function (r) { return r.t.quest === 0; }).length, live = pets.filter(function (r) { return key(r.t, 'either') < Infinity; }), nNo = pets.length - live.length, list = st.all ? pets : live, show = st.all ? pets : live.slice(0, 25);
     h += '<p class="small">' + fmt(pets.length) + ' pets · <b>' + fmt(nB) + '</b> can breed now · <b>' + fmt(nQ) + '</b> can quest now. Block ' + fmt(b - 1) + '; 6 blocks is about an hour.</p>' +
