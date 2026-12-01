@@ -40,7 +40,7 @@
     if (X.sets.length) h += '<h3 class="gk-h">✨ Sets' + (draft ? ' <small>coming soon: bonuses switch on with a rules update</small>' : '') + '</h3><div class="gk-sets">' + X.sets.filter(function (s) { return F === 'all' || (F === 'got' ? s.n : !s.done); }).map(function (s) {
       return '<div class="gk-set' + (s.done ? ' done' : '') + '"' + (s.set.glow ? ' style="--glow:' + esc(s.set.glow) + '"' : '') + '><div class="gk-sn"><b>' + esc(s.set.name) + '</b><small>' + s.n + '/' + s.set.items.length + '</small>' + (s.done ? '<span class="pdx-stamp">SET COMPLETE</span>' : '') + '</div><div class="gk-si">' +
         s.set.items.map(function (id) { var it = (V().GEAR_BY_ID || {})[id]; return it ? cell(it, (C().owned(w, me) || {})[id] || 0) : ''; }).join('') + '</div></div>'; }).join('') + '</div>' +
-      '<p class="pdx-note">Wear all ' + (X.sets[0] ? X.sets[0].set.need : 3) + ' pieces of a set on Bitcoin (Gear up in the Rare Room) for its glow' + (draft ? '' : ' and fight bonus') + '. Looks from the 🪞 Wardrobe don’t count.</p>';
+      '<p class="pdx-note">Wear every piece of a set on Bitcoin (Gear up in the Rare Room) for its glow' + (draft ? '' : ' and fight bonus') + '. Looks from the 🪞 Wardrobe don’t count.</p>';
     X.slots.forEach(function (s) { var L = s.items.filter(function (x) { return F === 'all' || (F === 'got' ? x.n : !x.n); }); if (!L.length) return;
       h += '<h3 class="gk-h">' + esc(slotName(s.slot)) + ' <small>' + s.got + '/' + s.of + '</small>' + (s.got === s.of ? ' <span class="pdx-stamp">MASTERED</span>' : '') + '</h3><div class="gk-grid">' + L.map(function (x) { return cell(x.it, x.n); }).join('') + '</div>'; });
     return h; }

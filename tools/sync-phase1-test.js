@@ -58,7 +58,8 @@ function fixtureState() {
   ok(/composeList: \[COUNTERPARTY_CORE, CORE_BACKUP\]/.test(cfg) && cfg === gitBuf('rjs/config.js').toString('utf8'), 'compose list unchanged and config.js is byte-identical');
   const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
   RULE7.forEach(f => { const a = crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, f))).digest('hex'); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === crypto.createHash('md5').update(gitBuf(f)).digest('hex'), f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule MD5 unchanged ' + f); });
-  RULE11.forEach(f => ok(f === 'js/v2-rules.js' ? crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, f))).digest('hex') === RULES_MD5 : fs.readFileSync(path.join(ROOT, f)).equals(gitBuf(f)), f === 'js/v2-rules.js' ? 'replay script MD5 is ' + RULES_MD5 : 'replay script unchanged ' + f));
+  const RP = require('./lib/rules-pin'); /* every pinned rule file is checked against tools/fixtures/rules-pin.json (a reviewed rules PR moves the pin), the rest against main */
+  RULE11.forEach(f => ok(RP.PIN[f] ? RP.md5(f) === RP.PIN[f] : fs.readFileSync(path.join(ROOT, f)).equals(gitBuf(f)), RP.PIN[f] ? 'replay script MD5 is the pinned ' + f : 'replay script unchanged ' + f));
   ok(fs.readFileSync(path.join(ROOT, 'js/v2-replay-worker.js')).equals(gitBuf('js/v2-replay-worker.js')), 'worker bytes unchanged');
   const chainSrc = fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8');
   const listed = chainSrc.match(/var RULE_SCRIPTS = \[([^\]]+)\]/);
