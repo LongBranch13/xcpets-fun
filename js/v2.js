@@ -2255,6 +2255,10 @@
   // ---------------------------------------------------------------- breeding
   function renderBreed(w) {
     if (window.V2Motel && V2Motel.placeOn && !V2Motel.placeOn()) return; /* hidden on every place except Gooby: do not scan the world or build cards */
+    /* Dec 1 2026 (instant load, Evan's 40,000 pets at phone speed): Play does not load js/v2-motel.js, so the check above never ran there and
+     * every redraw scanned the whole world for breeding cards nobody can see (~0.25-0.5 s per redraw at phone speed). Same check without it:
+     * the breeding panel is parked (.split-off) on every page but Gooby's, exactly what V2Motel.placeOn reads. */
+    if (!window.V2Motel && !placeShown('breedPanel')) return;
     var a = $('bA').value, b = $('bB').value, pick = window.V2Motel && V2Motel.picker ? V2Motel.picker : V.breedPicker.bind(V), L = pick(w, ME, S.tip, a, pendingBreedIds());
     if (a && !L.mine.some(function (x) { return String(x.p.id) === a && !x.why; })) a = $('bA').value = '';
     if (b && !L.partners.some(function (x) { return String(x.p.id) === b && !x.why; })) b = $('bB').value = '';
