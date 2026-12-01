@@ -303,7 +303,7 @@
    * the same list as pet:hd:AA:BODY with the other rarities left out. T followed by X (pet:hd:CUX:AA:BODY) = every pet of those rarities
    * EXCEPT the named places (like pet:hd:1:AA:BODY). Hatch batches are runs of pet numbers, so the same discard is 1 burn. Everything else
    * about a discard is unchanged (anchor, skips, 1 dander). Before the block these tags are unknown (community food), as they were. */
-  var ACTIVATE_HD_TIER_RUNS_BLOCK = 978396, HD_TIERS = 'CURL';
+  var ACTIVATE_HD_TIER_RUNS_BLOCK = 978420, HD_TIERS = 'CURL';
   function hdTierOn(b) { return ACTIVATE_HD_TIER_RUNS_BLOCK != null && b != null && Number(b) >= ACTIVATE_HD_TIER_RUNS_BLOCK; }
   /* New life (Nov 24 2026, root-cause cleanup): a pet that rises from the grave (zombie raise, seance) or is Resurrected starts its new
    * life clean. The on-chain discard flag (hd) and the feed-skip flag (skipBy) set in its old life are dropped. Before this block a

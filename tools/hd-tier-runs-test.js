@@ -60,9 +60,9 @@ let who = mixed(ARVIK) ? ARVIK : null;
 if (!who) { const n = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community) n[p.owner] = (n[p.owner] || 0) + 1; });
   who = Object.keys(n).filter(o => n[o] >= 800 && n[o] <= 20000).sort((a, b) => n[a] - n[b]).find(mixed); }
 if (!who) { console.log('skip real chain: no wallet with 800+ pets of every rarity'); process.exit(fails ? 1 : 0); }
-const L = place(who), sale = id => V.hdPlan(w0, who, [id], nb).left.some(x => x.why === 'listed for sale');
+const L = place(who), onSale = new Set(V.hdPlan(w0, who, L.map(p => p.id), nb).left.filter(x => x.why === 'listed for sale').map(x => x.id)); /* one plan, not one per pet (CI timeout) */
 console.log('wallet ' + who.slice(0, 10) + '... at block ' + tip + ': ' + L.length + ' pets in its discard list, ' + L.filter(p => p.hd === who).length + ' already discarded on chain');
-const free = L.filter(p => p.hd !== who && !sale(p.id));
+const free = L.filter(p => p.hd !== who && !onSale.has(p.id));
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 const blocks = {}; free.forEach(p => { if (!(p.hatchBlock in blocks)) blocks[p.hatchBlock] = rnd() < 0.7; });
 const picks = {
@@ -95,10 +95,11 @@ if (tierQ.length) {
   const wOff = run(tierQ.map(q => row(who, q.tag, nb)), nb); ok(diff(base, hdOf(wOff)).length === 0, 'gate off: replaying the tier-run tags changes no discard'); }
 /* gate on: each pick replayed at the next block discards exactly the picked pets */
 V._setHdTierRunsActivation(nb);
-['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(base, hdOf(wOn));
+let wD = null; /* the 70% discard world is reused for the add back (one fork fewer) */
+['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(base, hdOf(wOn)); if (k === k1) wD = wOn;
   ok(want(d) === want(s.ids), k + ': replay at the next block discards exactly the ' + s.ids.length + ' picked pets (changed ' + d.length + ')'); });
 /* add back: after the 70% discard, add back its Uncommons (scattered among discarded Commons) */
-const s1 = sent[k1], wD = run(s1.neu.plans.map(q => row(who, q.tag, nb)), nb);
+const s1 = sent[k1];
 const back = s1.ids.filter(id => (wD.byId[id].tier | 0) === 1), save = w0; w0 = wD;
 const bo = plan(back, null, { restore: true }, nb + 1), bn = plan(back, nb, { restore: true }, nb + 1);
 w0 = save;
