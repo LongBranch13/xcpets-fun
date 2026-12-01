@@ -3961,7 +3961,7 @@
    * wallet of a chip kill) each get a Lump of Coal (Grip, Legendary, "coal for your booty hole. it's over."); one wallet that is both gets one. Both pieces = the Naughty List set.
    * New pieces go to the stash. If he escapes nobody gets anything. */
   var RAID_KRAMPUS = { id: 'krampus', name: 'Krampus', art: 'KRAMPUSPEPE', hp: 1225000, season: 'kekmas', line: 'coal for your booty hole. it\'s over.' };
-  function krampusAt(open) { if (!kxOn(open)) return false; var S = seasonAt(open); if (!S || S.id !== 'kekmas' || raidEventAt(open)) return false;
+  function krampusAt(open) { if (!kxOn(open) || !raidOn(open) || (open - ACTIVATE_RAID_BLOCK) % RAID_EVERY !== 0) return false; /* only a real raid opening block */ var S = seasonAt(open); if (!S || S.id !== 'kekmas' || raidEventAt(open)) return false;
     for (var o = open + RAID_EVERY; o < S.start + SEASON_LEN; o += RAID_EVERY) if (!raidEventAt(o)) return false; return true; }
   /* RAID REBALANCE (owner Nov 22 2026 "up to you do whats best"; raids 1-5 all escaped, only raid 1 got hits: 7,446 of 420,000 HP).
    * LIVE from ACTIVATE_RAID_V2_BLOCK (null = off, set at deploy to tip + about 6). Only raids that OPEN at or after the gate change; every
