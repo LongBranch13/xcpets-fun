@@ -418,7 +418,7 @@
    * that really eat (V.frEats: no Mythic, no pet away on a quest) and use ONE pet:fr burn for the total (more only if the 34-byte tag can't hold the
    * runs), whenever that is no more burns than the old plan. Below the gate: exactly the old plans. */
   function runsOn(w, nb) { var b = nb != null ? nb : ((w && w.tip) || 0); return !!(V.feedRunsOn && V.feedRunsOn(b)) ? b : null; }
-  function eaters(w, me, ids, nb) { return (ids || w.pets.filter(function (p) { return p.owner === me; }).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && p.owner === me && V.frEats(p, nb); }); }
+  function eaters(w, me, ids, nb) { return (ids || w.pets.filter(function (p) { return p.owner === me; }).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && (V.ownEats ? V.ownEats(p, me, nb) : p.owner === me && V.frEats(p, nb)); }); } /* Dec 1 2026: V.ownEats also leaves out pets discarded on chain (the rules refuse their meals) */
   function feedQold(w, me, ids, nb, list) { var q = V.feedQueue(w, me, ids, faNb(w, nb, list)); return (FEED_ALL_PAUSED || list) ? q.filter(function (p) { return !isFeedAllTag(p.tag); }) : q; }
   /* Nov 23 2026 (a 29,000-pet wallet 'can't even feed my pets'): runs (pet:fr) and feed-all tags (pet:fa/fx/fy) name pets by their place in
    * the owner's WHOLE list, and their amount is for every hungry pet. While the list is still arriving in pages that list is short here, so the
@@ -1119,7 +1119,20 @@
     var d = V.day(t); if (V.day(w.tip || 0) === d && !w._hungerDay) return; w._hungerDay = d;
     for (var i = 0; i < w.pets.length; i++) { var p = w.pets[i]; if (!p || p.owner !== ME || !p.feedDays || p.dead || p.released || (p.zombie && !p.zombie.end)) continue;
       p.fedToday = !!p.feedDays[d]; p.hungry = !p.fedToday && (p.nextMeal || 0) > 0; } }
+  /* no-change redraws (Dec 1 2026, Jake: "make the whole game load instantly"; measured on Evan's 40,000 pets at phone speed): the 60 s
+   * chain poll and the fresh-world hook redrew the whole page even when nothing it shows had changed (the same world, the same block): about
+   * 2 s frozen every minute, and two extra full redraws while a big wallet loads. drawSig() is what those two callers can change: the world
+   * itself, its block and pet count, the chain tip, rows, balance, saved local actions and unconfirmed burns. When it is the same as the last
+   * drawn one they skip; at least every 10 minutes they draw anyway (anything time based). Every other caller (taps, burns, tabs) still
+   * draws every time, exactly as before. Display only. */
+  var wIds = typeof WeakMap === 'function' ? new WeakMap() : null, wSeq = 0, drawnSig = '';
+  function drawSig() { var w = null; try { w = world(); } catch (e) { return ''; } if (!w || !wIds) return '';
+    var id = wIds.get(w); if (!id) { id = ++wSeq; wIds.set(w, id); } var mp = ''; try { mp = (S.mempool || []).map(function (x) { return x && x.tx_hash; }).join(); } catch (e) {}
+    var ops = ''; try { ops = JSON.stringify(S.ops || []); } catch (e) {}
+    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, S.balanceAt, ME, ops.length, ops.slice(-200), mp, Math.floor(Date.now() / 600000)].join('|'); }
+  function renderIfChanged() { var g = drawSig(); if (g && g === drawnSig) return; render(); }
   function render() {
+    try { drawnSig = drawSig(); } catch (e) { drawnSig = ''; }
     var w = world(), c = w.community; try { freshHunger(w); } catch (e) { } try { godUnhide(w); } catch (e) { } try { sweepHu(w); } catch (e) { } try { autoStarBackfill(w); } catch (e) { } notifyHatch(w); notifyWins(w); setTimeout(nextReveal, 0);
     $('bal').textContent = S.balanceAt ? fmt(S.balance) : '\u2013'; V2Wallet.paint(ME, $);
     $('cBurned').textContent = fmt(w._counts && w._counts.burned != null ? w._counts.burned : c.burned); $('cGame').textContent = fmt(w._counts && w._counts.burns != null ? w._counts.burns : S.rows.length); $('cPets').textContent = fmt(w._counts ? w._counts.n : w.pets.length);
@@ -2490,18 +2503,18 @@
     if (wait > 0) { freshT = setTimeout(freshRender, wait); return; }
     /* Nov 25 2026 (robot, 40,000-pet wallet: breed/fight/raid froze ~1 s): a partial repaint ran inside the same task as the owner-page
      * batch that set the world, so the two costs added up into one freeze. Paint it in its own task; the complete world still paints at once. */
-    if (partial) { freshAt = Date.now(); freshT = setTimeout(function () { freshT = 0; render(); }, 0); return; }
+    if (partial) { freshAt = Date.now(); freshT = setTimeout(function () { freshT = 0; renderIfChanged(); }, 0); return; }
     /* Nov 28 2026 (robot, Evan's 40,000 pets: GRIND froze the page ~3 s): a fresh world that lands while a sheet is open (the Grinder, Sign & burn,
      * a dialog) redrew all of My Pets behind it, in the same moment the player pressed a button in the sheet. The sheet reads the world itself,
      * so the page behind waits until the sheet closes (at most 60 s, then it draws anyway). */
     if (sheetHeld()) { if (!freshHeld) freshHeld = Date.now(); freshT = setTimeout(freshRender, 700); return; }
-    freshHeld = 0; freshAt = Date.now(); render(); }
+    freshHeld = 0; freshAt = Date.now(); renderIfChanged(); }
   var freshHeld = 0;
   function sheetHeld() { if (freshHeld && Date.now() - freshHeld > 60000) return false; try { return !!(window.XcpDock && XcpDock.sheetUp && XcpDock.sheetUp('#animBox')); } catch (e) { return false; } }
   if (M.onFresh) M.onFresh(freshRender); /* boot-from-cache: repaint when the fresh world replaces the saved one */
   /* new confirmed burns (e.g. your roll result) every 60 s. smooth-perf (2026-10-19): skipped while the tab is hidden (no background API calls or
    * re-renders); coming back to the tab after a missed poll reads the chain once right away. An unchanged chain keeps the same world (v2-chain.js). */
-  var lastPoll = Date.now(); function poll() { lastPoll = Date.now(); M.refresh(render); }
+  var lastPoll = Date.now(); function poll() { lastPoll = Date.now(); M.refresh(renderIfChanged); }
   setInterval(function () { if (document.hidden) return; poll(); }, 60000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastPoll > 60000) poll(); });
   window.__demo = { pickIds: pickIds, starIds: starIds, queueAnim: queueAnim, S: function () { return S; }, world: world, render: render, toggle: toggle, detail: function (id) { detailId = id; detail(world().byId[id]); }, playFight: playFight, discardIds: discardIds, mine: mine, isKept: isKept, keptIds: keptIds, toggleKeep: toggleKeep, idList: idList, selUi: selUi, confirmPlans: confirmPlans, feedIds: function (title, ids) { feedAsync(title, ids, true); }, hiddenIds: hiddenIds, openPile: openPile, feedQueueList: function (w, ids) { return feedSelQ(w, ME, ids); } /* list burns only (pet:feed/fl/fm), never pet:fa */ };
