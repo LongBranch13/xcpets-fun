@@ -81,6 +81,17 @@
     for (i = 0; i < 2; i++) { var lx = (i ? 26 : 1) + (((f >> 2) + i) % 2); put(o, M, lx, wy, '#3f9a3a'); put(o, M, lx + 1, wy, '#3f9a3a'); put(o, M, lx + 2, wy, '#2c6e2a'); } }; /* two little lily pads bobbing */
   /* Ragnar the Viking: ice-blue frost glow, slow snowflakes */
   FX.frost = function (o, M, f) { glow(o, M, '#9fe8ff', pul(f, 0.35, 0.6), 0.2); for (var i = 0; i < 6; i++) { var x = 2 + hsh(i, 5) % 28, y = (hsh(i, 6) % 32 + f * 2) % 34 - 1; put(o, M, x, y, '#eafcff', i % 2 === 0, 1); } };
+  /* KEKMAS PETS (Dec 1 2026). Santa: a warm red-gold glow and snow falling, with a gold star twinkling at his hat. */
+  FX.sleigh = function (o, M, f) { glow(o, M, f % 2 ? '#ff5a5a' : '#ffd23f', pul(f, 0.3, 0.55), 0.15); for (var i = 0; i < 7; i++) { var x = 1 + hsh(i, 31) % 30, y = (hsh(i, 32) % 32 + f * 2) % 34 - 1; put(o, M, x, y, '#ffffff', i % 3 === 0, 1); }
+    if (f % 4 < 2) put(o, M, M.bb.x1, M.bb.y0 + 1, '#ffe27a', true, f % 2 ? 1 : 2); };
+  /* Snowman: an icy blue glow and a blizzard blowing sideways */
+  FX.blizzard = function (o, M, f) { glow(o, M, '#bfe8ff', pul(f, 0.35, 0.65), 0.22); for (var i = 0; i < 10; i++) { var y = (hsh(i, 33) % 32 + f) % 32, x = (hsh(i, 34) % 32 + f * 3) % 34 - 1; put(o, M, x, y, i % 2 ? '#ffffff' : '#d8f2ff'); } };
+  /* Softwar Reindeer: a red power glow and embers rising off the skull, with an orange Bitcoin spark now and then */
+  FX.softwar = function (o, M, f) { glow(o, M, '#ff2a3a', pul(f, 0.3, 0.6), 0.14); for (var i = 0; i < 6; i++) { var x = 2 + hsh(i, 35) % 28, y = 31 - ((f * 2 + hsh(i, 36)) % 34); put(o, M, x, y, i % 2 ? '#ff7a1a' : '#ffd23f'); }
+    spots(M, 2, 37).forEach(function (s, i) { if ((f + i * 4) % NF < 2) put(o, M, s[0], s[1], '#f7931a', true, 1); }); };
+  /* Mine Rat: dark coal dust drifting, glowing coal sparks popping, and the headlamp's yellow glow */
+  FX.coalmine = function (o, M, f) { glow(o, M, '#ffb02e', pul(f, 0.25, 0.5), 0.1); for (var i = 0; i < 8; i++) { var x = 1 + hsh(i, 38) % 30, y = (hsh(i, 39) % 32 + f) % 34 - 1; put(o, M, x, y, i % 3 ? '#3a3640' : '#ff7a1a'); }
+    spots(M, 3, 40).forEach(function (s, i) { if ((f + i * 3) % NF < 2) put(o, M, s[0], s[1], '#ffd23f', true, 1); }); };
   /* Bo Jackson: speed lines streaking past and a baseball orbiting (Bo Knows) */
   FX.bo = function (o, M, f) { glow(o, M, '#ff8a1f', pul(f, 0.25, 0.5), 0.1); for (var i = 0; i < 5; i++) { var y = 3 + hsh(i, 2) % 26, x0 = 31 - ((f * 6 + hsh(i, 4)) % 44); for (var k = 0; k < 4; k++) put(o, M, x0 + k, y, k ? '#ffe0b0' : '#ffffff'); }
     var cx = (M.bb.x0 + M.bb.x1) / 2, cy = (M.bb.y0 + M.bb.y1) / 2, a = f / NF * 6.283, x = Math.round(cx + Math.cos(a) * ((M.bb.x1 - M.bb.x0) / 2 + 3)), y2 = Math.round(cy + Math.sin(a) * ((M.bb.y1 - M.bb.y0) / 2 + 2));
