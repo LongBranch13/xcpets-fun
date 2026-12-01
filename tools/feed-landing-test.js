@@ -29,9 +29,11 @@ ok(M >= 2, 'a feed burn gets at least 2 blocks to confirm (FEED_LAND_BLOCKS = ' 
 
 /* a mid-size wallet with hungry pets that eat */
 const eat = {}; w.pets.forEach(p => { if (p.owner && !p.dead && !p.released && V.frEats(p, NB)) eat[p.owner] = (eat[p.owner] || 0) + 1; });
-const me = Object.keys(eat).filter(o => eat[o] >= 20 && eat[o] <= 5000).sort((a, b) => eat[b] - eat[a])[0];
-if (!me) { console.log('skip: no wallet with 20-5,000 hungry pets'); process.exit(0); }
-const ref = V.refList(w, me, TIP, NB), hungry = ref.filter(p => V.frEats(p, NB));
+/* fixture aging (Dec 1 2026): a wallet's hungry pets can sit outside its feed list (discarded), so the owner's wallet had 1 hungry pet in a 16-pet list and
+ * chores had no plan at all. Pick the biggest wallet whose FEED LIST holds 20+ hungry pets. */
+let me = null, ref = [], hungry = [];
+for (const o of Object.keys(eat).filter(o => eat[o] >= 20 && eat[o] <= 5000).sort((a, b) => eat[b] - eat[a])) { const r = V.refList(w, o, TIP, NB), h = r.filter(p => V.frEats(p, NB)); if (h.length >= 20) { me = o; ref = r; hungry = h; break; } }
+if (!me) { console.log('skip: no wallet with 20-5,000 hungry pets in its feed list'); process.exit(0); }
 console.log('wallet ' + me.slice(0, 10) + '... at block ' + TIP + ': ' + ref.length + ' pets in its feed list, ' + hungry.length + ' eat');
 
 /* X starves soon: its last feed day ends within the next day. A one-day landing window (144 blocks) always holds a chain-day turn, so the
@@ -45,7 +47,7 @@ X.lastFed = L;
 ok(!V.burnMeal(X, NB) && !V.frEats(X, NB), '#' + X.id + ': no feed burn can pay for it (burnMeal / frEats false)');
 const ids = p => [].concat(...p.map(q => q.petIds || (q.petId != null ? [q.petId] : [])));
 const dc = V.dailyChoresPlan(w, me, NB, {}), fq = V.feedQueue(w, me, null, NB), fr = V.feedRunsQueue(w, me, null, NB);
-ok(!dc || !ids(dc.plans || []).includes(X.id), 'Daily chores ("Do it all in one burn") leaves it out' + (dc ? '' : ' (nothing else to do in this wallet: no plan at all)')); /* fixture aging (Dec 1 2026): the picked wallet can have X as its only hungry pet, then chores rightly has no plan */
+ok(dc && !ids(dc.plans).includes(X.id), 'Daily chores ("Do it all in one burn") leaves it out');
 ok(!ids(fq).includes(X.id), 'Feed all (feedQueue) leaves it out');
 ok(!ids(fr || []).includes(X.id), 'one-burn feed runs leave it out (' + (fr ? fr.length + ' burns' : 'no runs plan: the page uses pet-number burns') + ')');
 ok(dc.plans.every((p, i) => V.sendBlock(w, p, TIP, { me, pending: dc.plans.slice(0, i).map(q => q.tag) }) === null), 'no false alarm: every chores burn passes the check before signing');
