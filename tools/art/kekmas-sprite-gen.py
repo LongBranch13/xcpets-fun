@@ -176,7 +176,7 @@ for pid, (fn, pal, sets) in PETS.items():
     pal2 = dict(pal); pal2.update({k: v for k, v in EGGPAL.items() if k not in pal2 or k in 'zZx'})
     out[pid] = {'grids': st, 'pal': pal2, 'egg': {k: EGGPAL[k] for k in EGGPAL}, 'skin': sets['skin'], 'suit': sets['suit']}
 
-# preview sheet (stages 0..4 + mythic rim)
+# preview sheet (stages 0..5; the Mythic is the Elder pose, its aura comes from js/mythic-sig.js)
 def paint(rows, pal, rim=False):
     a = np.zeros((N, N, 4), np.uint8); a[..., :3] = (29, 43, 83); a[..., 3] = 255
     for y in range(N):
@@ -191,7 +191,7 @@ K = 6; sheet = Image.new('RGBA', (6 * (N * K + 6) + 6, 4 * (N * K + 6) + 6), (34
 for i, (pid, d) in enumerate(out.items()):
     for s in range(6):
         rows = d['grids'][min(s, 4)]; pal = dict(d['pal']); pal.update(d['egg'] if s == 0 else {})
-        im = Image.fromarray(paint(rows, pal, rim=(s == 5)), 'RGBA').resize((N * K, N * K), Image.NEAREST)
+        im = Image.fromarray(paint(rows, pal, rim=False), 'RGBA').resize((N * K, N * K), Image.NEAREST)
         sheet.paste(im, (6 + s * (N * K + 6), 6 + i * (N * K + 6)))
 sheet.save(PREV)
 json.dump(out, open(OUTJS, 'w'))

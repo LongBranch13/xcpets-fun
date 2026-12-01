@@ -4,7 +4,7 @@
  * Same API as AspieSprite / VikingSprite: draw(stage, frame, gear) -> 32x32 key grid; render(stage, frame, bg, gear, opts) -> {width,height,data:[RGBA]};
  * frames(stage, bg, gear, opts) -> 4 frames; anchors(stage, frame). Stages 0 Egg..5 Mythic: the Egg is the shared Frozen Egg (ice, red gift ribbon)
  * with a hint of the pet frozen inside; Hatchling / Juvenile are the Adult drawn smaller; Elder adds a prop (Santa's spectacles + gift sack,
- * the Snowman's broom, extra antler tines and a brighter Bitcoin heart in the ribs, the Mine Rat's pickaxe and lamp beam); Mythic = Elder + the shared gold rim.
+ * the Snowman's broom, extra antler tines and a brighter Bitcoin heart in the ribs, the Mine Rat's pickaxe and lamp beam); Mythic = the Elder pose; its look is the Mythic signature aura (no gold rim, one aura per pet).
  * Idle: 0 stand, 1 a little bounce (feet stay down), 2 blink, 3 stand. Display only: the rules never read this file.
  * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
@@ -23,7 +23,7 @@
       if (f === 1) { /* bounce: everything above the bottom two rows rises 1px */ var bot = -1; for (y = 0; y < N; y++) if (g[y].some(Boolean)) bot = y;
         var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < bot - 2; y++) g[y] = o[y + 1].slice(); }
       if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P') { var up = g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
-      if (s === 5) { var o2 = g.map(function (r) { return r.slice(); }); for (y = 0; y < N; y++) for (x = 0; x < N; x++) if (!g[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { var X = x + d[0], Y = y + d[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X] === 'n'; })) o2[y][x] = RIM; g = o2; }
+      /* Mythic (stage 5) is drawn as the Elder: no gold rim, the Mythic signature (js/mythic-sig.js: sleigh, blizzard, softwar, coalmine) is its one aura (Jake Nov 27 2026: one aura per pet) */
       CACHE[key] = g.map(function (r) { return r.slice(); }); return g; }
     /** anchors(stage, frame): head box, eyes, body box, hands, ground (same fields as AspieSprite.anchors) */
     function anchors(stage, frame) { var g = base(stage, frame === 2 ? 0 : frame), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ey1: -1, ex0: 99, ex1: -1, top: 99, gy: -1, my: -1, hx: -1, hy: -1, lhx: 99, lhy: -1 };
