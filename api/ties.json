@@ -1,6 +1,6 @@
 {
- "lastBlock": 978264,
- "count": 584,
+ "lastBlock": 978266,
+ "count": 590,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -7010,6 +7010,78 @@
    "speciesLabel": "Peepo",
    "rarity": "Legendary",
    "stage": "Adult"
+  },
+  {
+   "id": 295145,
+   "asset": "A6057696412146939525",
+   "tiedBlock": 978266,
+   "tiedTx": "eebf9922ed37e9a8f312a450d961b3275f6cd5b04d15dfc9a1cd43e6dcd7bc61",
+   "kind": "deed",
+   "name": "Kushun",
+   "species": "mumu",
+   "speciesLabel": "Mumu",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 295224,
+   "asset": "A6203120924031135172",
+   "tiedBlock": 978266,
+   "tiedTx": "a567a78135b39dabe5a2100fb5437051ba5ebe0ddd51c5700a46f9bcb7cbca55",
+   "kind": "deed",
+   "name": "Pinusoopop",
+   "species": "homer",
+   "speciesLabel": "Homer Pepe",
+   "rarity": "Rare",
+   "stage": "Adult"
+  },
+  {
+   "id": 295969,
+   "asset": "A6115560773958344808",
+   "tiedBlock": 978266,
+   "tiedTx": "3c0dcac885efae04f2c311071b06008e93f454e10cde0ddaf009c205a2f26e74",
+   "kind": "deed",
+   "name": "Ludook",
+   "species": "bobo",
+   "speciesLabel": "Bobo",
+   "rarity": "Rare",
+   "stage": "Adult"
+  },
+  {
+   "id": 296372,
+   "asset": "A10801131003238072881",
+   "tiedBlock": 978266,
+   "tiedTx": "747308d8f69b741d4719f2a9273ac7ee9880f98f64aa0a5a920aacc8ff3f18c3",
+   "kind": "deed",
+   "name": "Pizizab",
+   "species": "kek",
+   "speciesLabel": "Lord Kek",
+   "rarity": "Rare",
+   "stage": "Adult"
+  },
+  {
+   "id": 296464,
+   "asset": "A16786096293230044151",
+   "tiedBlock": 978266,
+   "tiedTx": "4bd9c5673253f568d8da8f17306bc8f372a37c0c8d76d94978cc473c3280c41e",
+   "kind": "deed",
+   "name": "Jutookatot",
+   "species": "homer",
+   "speciesLabel": "Homer Pepe",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 315713,
+   "asset": "A7292161122490887324",
+   "tiedBlock": 978266,
+   "tiedTx": "41b641635b40cf8dc4af47a3df523154eef6c2ce0339676ce1d6bbc19dc75f2e",
+   "kind": "deed",
+   "name": "Kichupip",
+   "species": "hyb:mumu:kevin",
+   "speciesLabel": "Muvin (hybrid)",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
   }
  ]
 }
