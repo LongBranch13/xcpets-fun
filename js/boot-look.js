@@ -10,12 +10,15 @@
 (function () {
   'use strict';
   var DOOM = true; /* Doom 2 (owner Nov 23 2026: "On until I say stop"); doom-week.js still keeps its START block */
+  /* Doom ends at Kekmas (block 979,058, owner Nov 30 2026). This file runs before the chain tip is known, so it skips Doom once doom-week.js
+   * has seen the tip past its END block in this browser, and for everyone from Dec 8 2026 (a day or two after that block). */
+  try { if (localStorage.getItem('xcpets-doom-over') || Date.now() >= Date.UTC(2026, 11, 8)) DOOM = false; } catch (e) { if (Date.now() >= Date.UTC(2026, 11, 8)) DOOM = false; }
   var d = document, root = d.documentElement;
   function flag(k) { var m = new RegExp('[?&]' + k + '=([01])\\b').exec(location.search); return m ? m[1] : null; }
   var practice = /practice/i.test(location.pathname || ''), df = flag('doom');
   var doom = !practice && df !== '0' && (df === '1' || DOOM);
   /* the Doom files carry their own tokens (bumped with the files; this file's token is bumped after them) */
-  var DW_CSS = 'css/doom-week.css?v=0982146202', DW_JS = 'js/doom-week.js?v=b868d3db08';
+  var DW_CSS = 'css/doom-week.css?v=0982146202', DW_JS = 'js/doom-week.js?v=00604a336a';
   if (doom) {
     root.classList.add('dw');
     /* document.write while <head> is still being parsed = a parser-inserted stylesheet: the browser holds the first paint until it is
