@@ -94,10 +94,11 @@ if (oldG) ok(/first game/.test(V.stashPreview(wT, me, 'wear', { petId: tp.id, gi
 ok(/not a game action/.test(V.sendBlock(wT, { tag: 'pet:wear:' + tp.id + ':::', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a malformed pet: tag is refused (it would only be community food)');
 
 /* 5 */
-const S = V.GEAR_SETS, ALLG = V.GEAR_BY_ID;
-ok(S.length === 12 && S.every(s => s.items.length === 3 && new Set(s.items.map(id => ALLG[id] && ALLG[id].slot)).size === 3), '12 sets, each 3 pieces in 3 different slots');
-ok(S.every(s => s.items.every(id => ALLG[id] && !ALLG[id].exclusive && !ALLG[id].noRoll)), 'every set piece is shared gear any pet can roll');
-ok(new Set([].concat.apply([], S.map(s => s.items))).size === 36, 'no piece is in two sets');
+const ALLG = V.GEAR_BY_ID, isKx = s => s.items.every(id => ALLG[id] && ALLG[id].kx), S = V.GEAR_SETS.filter(s => !isKx(s)), KXS = V.GEAR_SETS.filter(isKx); /* Krampus raid sets (Kekmas): checked in tools/krampus-raid-test.js */
+ok(S.length === 12 && S.every(s => s.items.length === 3 && new Set(s.items.map(id => ALLG[id] && ALLG[id].slot)).size === 3), '12 rolled sets, each 3 pieces in 3 different slots');
+ok(S.every(s => s.items.every(id => ALLG[id] && !ALLG[id].exclusive && !ALLG[id].noRoll)), 'every rolled-set piece is shared gear any pet can roll');
+ok(KXS.every(s => s.items.every(id => ALLG[id].noRoll)) && KXS.length <= 1, 'the Krampus set (Naughty List) is the only other set, and its pieces never roll');
+ok(new Set([].concat.apply([], V.GEAR_SETS.map(s => s.items))).size === V.GEAR_SETS.reduce((a, s) => a + s.items.length, 0), 'no piece is in two sets');
 ok(V.setsIn(S[11].items.map(id => ({ item: id }))).join() === 'moon' && V.setsIn(S[11].items.slice(0, 2).map(id => ({ item: id }))).length === 0, 'setsIn: 3 of 3 = set, 2 of 3 = none');
 const st = { vigor: 10, spark: 10, grit: 10, zoom: 0, luck: 0 }, mk = (g, b) => Object.assign({ id: 1, stage: 3, tier: 1, stats: st, gear: g }, b || {});
 const gear = S[0].items.map((id, i) => ({ gid: 'g' + i, item: id, slot: ALLG[id].slot }));
