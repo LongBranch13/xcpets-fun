@@ -274,3 +274,22 @@
 .alt-hand>summary{cursor:pointer}
 @media (max-width:520px){.alt-qget b{font-size:20px}.alt-qgo{font-size:26px}}
 @media (max-width:520px){.alt-qchips button{flex:1 1 30%;min-width:0;font-size:12px;white-space:nowrap;padding:4px 3px}}
+/* one-screen (Jake Dec 1 2026: "like meat grinder all in one screen"; the floating altar copy in the top right is gone). Wide screens: the altar
+ * (meter + slab) on the left stays in view while the picker on the right is used. Phones: a compact altar (slab beside the meter) stays pinned
+ * at the top while the picker scrolls under it. */
+.alt-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:8px}
+.alt-main>.alt-stage{position:sticky;top:calc(var(--altTop,64px) + 4px);z-index:3;display:block;max-width:none;margin:0;padding:0;border:0;background:transparent}
+.alt-main>.alt-stage .alt-power{margin:0 0 10px}
+.alt-side{min-width:0}
+.alt-side>.alt-steps{margin-top:0}
+@media (max-width:900px){
+  .alt-main{display:block}
+  .alt-main>.alt-stage{position:sticky;top:var(--altTop,52px);display:grid;grid-template-columns:minmax(0,48%) minmax(0,1fr);gap:8px;align-items:center;margin:0 -12px 8px;padding:6px 12px 8px;background:#1a0b14;border-bottom:3px solid #4a0610;box-shadow:0 4px 0 #000}
+  .alt-main>.alt-stage .alt-cvwrap{order:-1}
+  .alt-main>.alt-stage .alt-power{margin:0}
+  .alt-main>.alt-stage .alt-bar{margin:14px 0 4px;height:16px}
+  .alt-main>.alt-stage .alt-stats,.alt-main>.alt-stage .alt-need{display:none}
+  .alt-main>.alt-stage .alt-next{font-size:11px;margin:2px 0}
+  .alt-main>.alt-stage .alt-rank{font-size:16px}
+  .alt-main>.alt-stage .alt-mk em{font-size:6px}
+}
