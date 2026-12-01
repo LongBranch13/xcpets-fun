@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* SEASON 1 ICE LOOK (js/season-ice.js, display only). node tools/season-ice-test.js
- * Checks: which pets are iced (Season 1 trait, not the season's own finds, not dead); freeze() recolours only the pet's pixels onto the ice ramp,
- * keeps the darkest lines dark, adds head crystals (not on an Egg) and leaves the backdrop alone apart from a few snowflakes; the V2Render hook wraps
+ * Checks: which pets are iced (Season 1 trait, not the season's own finds, not dead); freeze() ices over only the pet's pixels and keeps their own colours,
+ * turns the darkest lines ice blue, adds a thin ice shell, adds head crystals (not on an Egg) and leaves the backdrop alone apart from a few snowflakes; the V2Render hook wraps
  * petFrames for an iced pet only, keeps frame count and size, caches, and never throws (a broken render returns the plain frames). */
 'use strict';
 const path = require('path');
@@ -14,8 +14,8 @@ ok(I && typeof I.freeze === 'function' && typeof I.hook === 'function', 'SeasonI
 ok(I.iced({ season: 1 }) && !I.iced({ season: 2 }) && !I.iced({}) && !I.iced({ season: 1, kekmasFind: 'santa' }) && !I.iced({ season: 1, dead: true }), 'iced: Season 1 trait only, not the finds, not the dead');
 
 const hash = s => require('crypto').createHash('sha256').update(s).digest('hex');
-const ICE = new Set(['14,30,70', '30,70,140', '56,120,196', '100,170,236', '160,214,252', '226,246,255', '8,16,44', '255,255,255']);
-let changedBg = 0, offRamp = 0, crystals = 0, eggCrystals = 0;
+const nb = (m, p) => { const x = p & 31, y = p >> 5; return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => x + dx >= 0 && x + dx < 32 && y + dy >= 0 && y + dy < 32 && m[(y + dy) * 32 + x + dx]); };
+let changedBg = 0, sat = 0, kept = 0, same = 0, petPx = 0, crystals = 0, eggCrystals = 0;
 for (let i = 0; i < 20; i++) {
   const art = PC.generate({ blockHash: hash('ice' + i), petId: 'p' + i, blockHeight: 979100 });
   for (const st of [0, 3]) {
@@ -24,12 +24,14 @@ for (let i = 0; i < 20; i++) {
     const m = I.mask(A.data, B.data), o = new Uint8ClampedArray(plain.data); I.freeze(o, m, 0, st === 0);
     let top = 32; for (let p = 0; p < 1024; p++) if (m[p]) top = Math.min(top, p >> 5);
     for (let p = 0; p < 1024; p++) { const k = [o[p * 4], o[p * 4 + 1], o[p * 4 + 2]].join(','), was = [plain.data[p * 4], plain.data[p * 4 + 1], plain.data[p * 4 + 2]].join(',');
-      if (m[p] && !ICE.has(k)) offRamp++;
-      if (!m[p] && k !== was) { if ((p >> 5) >= top - 2 && (p >> 5) <= top && (k === '214,240,255' || k === '120,190,240')) { if (st === 0) eggCrystals++; else crystals++; } else if (k !== '236,248,255') changedBg++; } }
+      if (m[p]) { petPx++; if (k === was) same++; const s0 = [plain.data[p * 4], plain.data[p * 4 + 1], plain.data[p * 4 + 2]], s1 = [o[p * 4], o[p * 4 + 1], o[p * 4 + 2]], mx = Math.max.apply(null, s0), mn = Math.min.apply(null, s0);
+        if (mx - mn > 70 && mx > 90) { sat++; const top0 = s0.indexOf(mx), top1 = s1.indexOf(Math.max.apply(null, s1)); if (top0 === top1) kept++; } }
+      if (!m[p] && k !== was) { if ((p >> 5) >= top - 2 && (p >> 5) <= top && (k === '214,240,255' || k === '120,190,240')) { if (st === 0) eggCrystals++; else crystals++; } else if (k !== '236,248,255' && !nb(m, p)) changedBg++; } }
   }
 }
-ok(offRamp === 0, 'every pet pixel lands on the ice ramp (' + offRamp + ' off)');
-ok(changedBg === 0, 'the backdrop only gets snowflakes and crystals (' + changedBg + ' other changes)');
+ok(same < petPx * 0.05, 'the pet is iced over (' + same + ' of ' + petPx + ' pixels unchanged)');
+ok(sat > 200 && kept / sat > 0.7, 'pets keep their own colours under the ice (' + kept + ' of ' + sat + ' coloured pixels keep their main colour)');
+ok(changedBg === 0, 'the backdrop only gets the ice shell (next to the pet), snowflakes and crystals (' + changedBg + ' other changes)');
 ok(crystals > 0 && eggCrystals === 0, 'ice crystals on the head, none on an Egg (' + crystals + ')');
 
 /* the hook */
