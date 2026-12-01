@@ -45,7 +45,7 @@ X.lastFed = L;
 ok(!V.burnMeal(X, NB) && !V.frEats(X, NB), '#' + X.id + ': no feed burn can pay for it (burnMeal / frEats false)');
 const ids = p => [].concat(...p.map(q => q.petIds || (q.petId != null ? [q.petId] : [])));
 const dc = V.dailyChoresPlan(w, me, NB, {}), fq = V.feedQueue(w, me, null, NB), fr = V.feedRunsQueue(w, me, null, NB);
-ok(dc && !ids(dc.plans).includes(X.id), 'Daily chores ("Do it all in one burn") leaves it out');
+ok(!dc || !ids(dc.plans || []).includes(X.id), 'Daily chores ("Do it all in one burn") leaves it out' + (dc ? '' : ' (nothing else to do in this wallet: no plan at all)')); /* fixture aging (Dec 1 2026): the picked wallet can have X as its only hungry pet, then chores rightly has no plan */
 ok(!ids(fq).includes(X.id), 'Feed all (feedQueue) leaves it out');
 ok(!ids(fr || []).includes(X.id), 'one-burn feed runs leave it out (' + (fr ? fr.length + ' burns' : 'no runs plan: the page uses pet-number burns') + ')');
 ok(dc.plans.every((p, i) => V.sendBlock(w, p, TIP, { me, pending: dc.plans.slice(0, i).map(q => q.tag) }) === null), 'no false alarm: every chores burn passes the check before signing');

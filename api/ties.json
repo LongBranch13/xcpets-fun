@@ -1,6 +1,6 @@
 {
- "lastBlock": 978278,
- "count": 590,
+ "lastBlock": 978286,
+ "count": 593,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -7081,6 +7081,42 @@
    "species": "hyb:mumu:kevin",
    "speciesLabel": "Muvin (hybrid)",
    "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 294915,
+   "asset": "A17498306639403992176",
+   "tiedBlock": 978283,
+   "tiedTx": "ca319c2b605668166a59882f0435f76c97a84eeee214f80e4fa377ce30c58e1d",
+   "kind": "deed",
+   "name": "Chashupop",
+   "species": "doge",
+   "speciesLabel": "Doge",
+   "rarity": "Common",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 295108,
+   "asset": "A2992326410911792464",
+   "tiedBlock": 978283,
+   "tiedTx": "f2acd7b0dea77378cd0e7c7d19690e8d9121fdf9c1ce03e2d2f7710523bb52db",
+   "kind": "deed",
+   "name": "Semob",
+   "species": "chad",
+   "speciesLabel": "Chad",
+   "rarity": "Uncommon",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 295171,
+   "asset": "A2014166847921657238",
+   "tiedBlock": 978283,
+   "tiedTx": "dc87ed58464f8de91bc5a8c44b8eb06d739299fae8ca4b532c6b4e911de9c3e1",
+   "kind": "deed",
+   "name": "Noovolu",
+   "species": "mumu",
+   "speciesLabel": "Mumu",
+   "rarity": "Uncommon",
    "stage": "Juvenile"
   }
  ]

@@ -54,6 +54,18 @@
       });
     }).then(null, function () {});
   }
+  /* G Money (Dec 1 2026, 89,000 pets after 18 Shock Boxes: 'the game is not smooth'). A big wallet's pets arrive in owner-page batches and
+   * every batch is a new world object with no lines. put() then gave it the lines AND redrew the whole page (V2UI.render), on top of the
+   * page's own throttled repaint of that world (js/v2.js freshRender: at most every 4 s while pages arrive). So every batch drew the whole
+   * page twice, and each draw grew with the wallet: 8 of the 16 full redraws while his page loaded came from here (~7 s of freezes at
+   * phone speed). Now V2Mock.setViewWorld (js/v2-chain.js) hands each new world the lines before anything draws it, so put() finds them and
+   * draws nothing; the page's own repaint shows them. Only the first arrival of the lines still redraws (once). Display only. */
+  function attach(w) {
+    if (!LINES || !w || !w._view || (w.log && w.log.length)) return false;
+    w.log = LINES.slice();
+    return true;
+  }
+  window.V2ViewLog = { attach: attach };
   function later() { setTimeout(fill, 0); }
   window.addEventListener('xcpets-world-fresh', later);
   if (document.readyState === 'complete') later();
