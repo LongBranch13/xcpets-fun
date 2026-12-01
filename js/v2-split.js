@@ -845,6 +845,7 @@
     publishOwner(pageJob.pets, pageJob.pages, pageJob.fights, !!done);
   }
   function more(n, quiet) {
+    if (ownJob) { if (!quiet && pageJob) publishJob(false); return Promise.resolve(true); } /* the own-pets worker is building the rest: show what is here */
     if (paging) { if (!quiet) pagingLoud = true; return paging; } /* 'Show more' joining a background batch still gets its publish */
     pagingLoud = !quiet;
     if (!pageJob && restView) { adoptJob(restView); restView = null; }
@@ -976,6 +977,87 @@
       });
     });
   }
+  /* Own-pets worker (Dec 1 2026, Jake: big wallets are "a constant issue"; G Money ~35,000 living pets after 18 Shock Boxes). With page 0's
+   * id order (pg.ord) the rest of the wallet's living pets are built in js/v2-own-worker.js (shard download or device copy, look, owner names)
+   * instead of here, a page batch at a time: at phone speed that took G Money's page ~7.5 s of freezes. The finished pets arrive in pieces of
+   * 400 and wait in pageJob; the page repaints with them at most every DRAIN_GAP and once when the last one is in (pages.got = pages, so the
+   * hatch review and Feed all see the whole list). Ids the worker could not build (a shard that failed twice) are built here as before.
+   * 'Show more' repaints at once with what has arrived. ?ownworker=0, no Worker, no id order or a worker error -> the old page batches (drain). */
+  var ownJob = null;
+  function ownWorkerOk(pg) {
+    return !!(pg && pg.ord && pg.ord.ids && pg.ord.ids.length && typeof Worker !== 'undefined' && q('ownworker') !== '0' && viewFolder && !verifiedTakeover && scriptList());
+  }
+  function ownWork(pg) {
+    if (!ownWorkerOk(pg)) return false;
+    var job = ownJob = { pg: pg, worker: null, got: 0, left: null, t0: Date.now() };
+    ownersReady().then(function () {
+      if (ownJob !== job || verifiedTakeover || !pageJob) return;
+      try { ownStart(job, pg); } catch (e) { ownFail(job); }
+    });
+    return true;
+  }
+  /* a worker that goes quiet for OWN_IDLE (stuck download, device copy that never answers) is dropped: what arrived stays, the rest is built here */
+  var OWN_IDLE = 90000;
+  function ownIdle(job) {
+    if (job.idle) clearTimeout(job.idle);
+    job.idle = setTimeout(function () { if (ownJob === job) ownFail(job); }, OWN_IDLE);
+  }
+  function ownStart(job, pg) {
+    var have = {}, i, ids = [], all = pg.ord.ids;
+    for (i = 0; i < pageJob.pets.length; i++) if (pageJob.pets[i]) have[pageJob.pets[i].id] = 1;
+    for (i = 0; i < all.length; i++) if (!have[all[i]]) ids.push(all[i]);
+    if (pg.rev) ids.reverse(); /* newest first, as the page batches read them */
+    if (!ids.length) { ownEnd(job, []); return; }
+    job.left = {}; for (i = 0; i < ids.length; i++) job.left[ids[i]] = 1;
+    var wk;
+    try { wk = job.worker = new Worker(new URL('js/v2-own-worker.js?v=e65ed747d0', location.href).href); }
+    catch (e) { ownFail(job); return; }
+    wk.onmessage = function (ev) {
+      var m = ev.data || {};
+      if (ownJob !== job) return;
+      ownIdle(job);
+      if (m.cmd === 'pets') { ownTake(job, m.pets || []); return; }
+      if (m.cmd === 'done') { ownEnd(job, m.missing || []); return; }
+      if (m.cmd === 'error') ownFail(job);
+    };
+    wk.onerror = function () { if (ownJob === job) ownFail(job); };
+    keepFlush();
+    wk.postMessage({ cmd: 'start', scripts: scriptList(), ids: ids, folder: viewFolder, owners: viewOwners || [], shardSig: (lastSummary && lastSummary.shardSig) || {},
+      keep: { on: keepOn(), rsig: keepRsig, me: me() }, slice: 400 });
+    ownIdle(job);
+  }
+  function ownTake(job, pets) {
+    if (verifiedTakeover || !pageJob) return;
+    var i, p, ok = viewOwners && filledFor === viewOwners && filledSet;
+    for (i = 0; i < pets.length; i++) {
+      p = pets[i]; if (!p || p.id == null || !job.left[p.id]) continue;
+      delete job.left[p.id]; job.got++;
+      if (p.dead || p.released) continue;
+      notePet(p); if (ok) filledSet.add(p); /* built with this owner table in the worker */
+      pageJob.pets.push(p);
+    }
+    if (Date.now() - lastPubAt >= DRAIN_GAP || pagingLoud) { pagingLoud = false; publishJob(false); }
+  }
+  function ownEnd(job, missing) {
+    if (ownJob !== job) return;
+    var left = job.left ? Object.keys(job.left).map(Number) : [];
+    if (job.idle) { clearTimeout(job.idle); job.idle = null; }
+    try { if (job.worker) job.worker.terminate(); } catch (e) {}
+    job.worker = null;
+    var finish = function () { if (ownJob !== job) return; ownJob = null; if (verifiedTakeover || !pageJob) return; nextPage = pageJob.pages.pages; publishJob(true); if (ready) requestSync(); };
+    if (!left.length) { finish(); return; }
+    /* the few the worker could not build: here, the old way */
+    resolveIds(left, true).then(function (pets) { ownTake(job, pets || []); finish(); }, finish);
+  }
+  function ownFail(job) {
+    if (ownJob !== job) return;
+    if (job.idle) { clearTimeout(job.idle); job.idle = null; }
+    try { if (job.worker) job.worker.terminate(); } catch (e) {}
+    job.worker = null;
+    if (job.got) { ownEnd(job, []); return; } /* some arrived: build the rest here (by id) */
+    ownJob = null; drain(); /* nothing arrived: the old page batches */
+  }
+  function ownStop() { var j = ownJob; ownJob = null; if (j && j.idle) clearTimeout(j.idle); if (j && j.worker) { try { j.worker.terminate(); } catch (e) {} } }
   function rest() {
     var v = restView, pg;
     if (!v || !v._pages || !(v._pages.pages > 1)) { restView = null; return; }
@@ -983,9 +1065,9 @@
     restView = null;
     pg = v._pages;
     loadNewest(pg).then(function () {
-      if (underCap(pg)) drain();
+      if (underCap(pg)) { if (!ownWork(pg)) drain(); }
       else { var need = Math.min(SCREEN_PAGES, pg.pages) - (pg.got || 1); if (need > 0) more(need); }
-    }, function () { if (underCap(pg)) drain(); });
+    }, function () { if (underCap(pg) && !ownWork(pg)) drain(); });
   }
   var diffBuf = [];
   function takeMine(m) {
@@ -1015,7 +1097,7 @@
       publishOwner(pets, pg, (m.fights || (pageJob && pageJob.fights) || []), !!(pg && nextPage >= pg.pages));
       return;
     }
-    verifiedTakeover = true;
+    verifiedTakeover = true; ownStop();
     var pages = pageJob && pageJob.pages;
     if (!pageJob || m.from === 0) pageJob = { pets: [], fights: [], pages: pages };
     if (m.pets && m.pets.length) pageJob.pets = pageJob.pets.concat(m.pets);
