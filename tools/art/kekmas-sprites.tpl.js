@@ -5,7 +5,7 @@
  * frames(stage, bg, gear, opts) -> 4 frames; anchors(stage, frame). Stages 0 Egg..5 Mythic: the Egg is the shared Frozen Egg (ice, red gift ribbon)
  * with a hint of the pet frozen inside; Hatchling / Juvenile are the Adult drawn smaller; Elder adds a prop (Santa's spectacles + gift sack,
  * the Snowman's broom, extra antler tines and a brighter Bitcoin heart in the ribs, the Mine Rat's pickaxe and lamp beam); Mythic = the Elder pose; its look is the Mythic signature aura (no gold rim, one aura per pet).
- * Idle: 0 stand, 1 a little bounce (feet stay down), 2 blink, 3 stand. Display only: the rules never read this file.
+ * Idle: 0 stand, 1 a little bounce (feet stay down), 2 blink, 3 stand; D.glow keys (the Reindeer's nose) brighten on frames 1 and 3. Display only: the rules never read this file.
  * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
   else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; } })(this, function () {
@@ -63,7 +63,7 @@
         else { for (var xq = hx; xq <= hx + 2; xq++) for (var yq = hy - 2; yq <= hy; yq++) set(xq, yq, a0); set(hx + 1, hy - 1, a1); } }
       Object.keys(put).forEach(function (j) { j = +j; var x = j % N, y = (j / N) | 0; if (!g[y][x]) return; [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (q) { var X = x + q[0], Y = y + q[1]; if (X >= 0 && Y >= 0 && X < N && Y < N && !g[Y][X] && !orig[Y][X]) g[Y][X] = 'n'; }); });
       return g; }
-    function render(stage, frame, bg, gear, opts) { var g = draw(stage, frame, gear), P = Object.assign({}, (stage | 0) === 0 ? EGG : PAL, (opts && opts.pal) || {}), B = hexRgb(typeof bg === 'string' ? bg : '#2a3a2e'), d = [];
+    function render(stage, frame, bg, gear, opts) { var g = draw(stage, frame, gear), P = Object.assign({}, (stage | 0) === 0 ? EGG : PAL, (stage | 0) > 0 && (frame | 0) % 2 && D.glow ? D.glow : {}, (opts && opts.pal) || {}), B = hexRgb(typeof bg === 'string' ? bg : '#2a3a2e'), d = [];
       if (Array.isArray(bg)) B = bg.slice(0, 3);
       for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var k = g[y][x], c = k ? hexRgb(P[k] || k) : B; d.push(c[0], c[1], c[2], 255); } return { width: N, height: N, data: d }; }
     function frames(stage, bg, gear, opts) { return [0, 1, 2, 3].map(function (f) { return render(stage, f, bg, gear, opts); }); }

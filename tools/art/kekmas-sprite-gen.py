@@ -48,39 +48,51 @@ class G:
 
 # ---------------------------------------------------------------- pets (adult frame)
 def santa(g, elder=False):
-    g.disc(16, 24.5, 10.5, 7, 'R', 'r')
-    g.rect(6, 23, 26, 25, 'K'); g.rect(14, 23, 18, 25, 'Y'); g.px([(15, 24), (16, 24), (17, 24)], 'K')
-    g.disc(16, 13.5, 8, 7.5, 'S', 's')
-    g.disc(16, 19.5, 8.5, 6.5 if not elder else 7.5, 'W', 'w')
-    g.disc(16, 14.6, 4.6, 1.6, 'W', 'w')
-    g.rect(8, 8, 24, 9, 'W')
-    g.poly([(8.5, 8), (23.5, 8), (21, 3), (17, 1.5), (13, 2.5)], 'R'); g.poly([(19, 3), (23.5, 8), (22, 8)], 'r')
-    g.poly([(17, 1.5), (23, 1.5), (26, 4), (24, 5), (21, 3)], 'R')
-    g.disc(26, 4.5, 1.8, 1.8, 'W', 'w')
-    g.px([(12, 11), (13, 11), (19, 11), (20, 11)], 'E'); g.px([(12, 12), (20, 12)], 'E')
-    g.px([(10, 13), (11, 13), (21, 13), (22, 13)], 'c'); g.px([(15, 13), (16, 13)], 'c')
-    g.px([(15, 17), (16, 17), (17, 17)], 'm')
-    g.rect(15, 26, 17, 29, 'W')
-    g.disc(5.5, 24, 2, 2.2, 'W', 'w'); g.disc(26.5, 24, 2, 2.2, 'W', 'w')
-    g.rect(10, 29, 14, 30, 'K'); g.rect(18, 29, 22, 30, 'K')
-    if elder:  # round gold spectacles + the sack of gifts over his shoulder
-        g.px([(11, 11), (14, 11), (18, 11), (21, 11), (11, 12), (14, 12), (18, 12), (21, 12), (15, 11), (16, 11), (17, 11)], 'Y')
-        g.disc(27.5, 15, 3.6, 4.4, 'B', 'b'); g.px([(27, 11), (28, 11)], 'b'); g.px([(26, 13), (29, 14)], 'G')
+    """Santa Claus, the 1 of 1 (Jake Dec 1 2026: "santa and snowman need to look more powerful"): broad shoulders, big arms with fists at his
+    hips, a wide stance in black boots, a heavy belt with a gold buckle, stern white brows over a fierce stare and a huge beard.
+    Elder: gold epaulettes, a gold star on his hat and a candy-cane staff."""
+    g.rect(7, 26, 13, 27, 'r'); g.rect(19, 26, 25, 27, 'r')                     # legs
+    g.rect(6, 28, 13, 30, 'K'); g.rect(19, 28, 26, 30, 'K'); g.px([(7, 28), (20, 28)], 'k')   # wide boots
+    g.poly([(4, 14), (28, 14), (25, 26), (7, 26)], 'R'); g.poly([(22, 14), (28, 14), (25, 26), (21, 26)], 'r')   # broad torso
+    for sx in (-1, 1):                                                          # big arms, fists at the hips
+        g.disc(16 + sx * 11.5, 16, 3.4, 3, 'R', 'r'); g.poly([(16 + sx * 9, 16), (16 + sx * 14.5, 16), (16 + sx * 13.5, 22), (16 + sx * 10, 22)], 'R')
+        g.disc(16 + sx * 11.5, 23, 2.4, 2.2, 'W', 'w')                          # white glove fists
+    g.rect(15, 14, 17, 26, 'W')                                                 # fur trim down the front
+    g.rect(7, 22, 25, 24, 'K'); g.rect(14, 21, 18, 25, 'Y'); g.rect(15, 22, 17, 24, 'K'); g.px([(16, 23)], 'Y')   # heavy belt + gold buckle
+    g.disc(16, 10, 6.6, 5.4, 'S', 's')                                         # face
+    g.poly([(8, 11), (24, 11), (23, 18), (19, 22), (16, 23), (13, 22), (9, 18)], 'W'); g.poly([(16, 12), (24, 11), (23, 18), (19, 22), (16, 23)], 'w')   # huge beard
+    g.disc(16, 12.4, 4.4, 1.4, 'W', 'w')                                       # moustache
+    g.rect(9, 4, 23, 6, 'W')                                                    # hat brim
+    g.poly([(9.5, 4), (22.5, 4), (20, 1), (16, 0), (12, 1)], 'R'); g.poly([(18, 1), (22.5, 4), (20.5, 4)], 'r')
+    g.poly([(16, 0), (22, 0), (26, 3), (24, 4), (20, 1)], 'R'); g.disc(26, 3.5, 1.7, 1.7, 'W', 'w')   # flopped tip + pom
+    g.line(11, 7, 14, 8, 'W'); g.line(21, 7, 18, 8, 'W')                       # stern white brows
+    g.px([(12, 9), (13, 9), (19, 9), (20, 9)], 'E'); g.px([(13, 9), (19, 9)], 'P')   # fierce stare
+    g.px([(10, 11), (22, 11)], 'c'); g.px([(15, 11), (16, 11)], 'c')            # cheeks + nose
+    g.px([(15, 14), (16, 14), (17, 14)], 'm')                                   # set mouth in the beard
+    if elder:
+        for sx in (-1, 1): g.rect(16 + sx * 12 - 2, 13, 16 + sx * 12 + 2, 13, 'Y'); g.px([(16 + sx * 12 - 1, 14), (16 + sx * 12 + 1, 14)], 'Y')   # gold epaulettes
+        g.px([(16, 1), (15, 2), (16, 2), (17, 2)], 'Y')                         # gold star on the hat
+        g.line(30, 9, 30, 29, 'W'); g.px([(30, 11), (30, 15), (30, 19), (30, 23), (30, 27)], 'R'); g.px([(29, 8), (28, 8), (27, 9), (27, 10)], 'W'); g.px([(28, 8)], 'R')   # candy-cane staff
 def snowman(g, elder=False):
-    """Snowman: three stacked snowballs (Jake: "a 3 tiered snowman"), coal eyes, carrot nose, top hat, red scarf, stick arms."""
-    g.disc(16, 26.3, 9.2, 4.9, 'W', 'w')                    # bottom ball
-    g.disc(16, 19.6, 7.2, 4.1, 'W', 'w')                    # middle ball
-    g.disc(16, 11.8, 5.8, 4.6, 'W', 'w')                    # head
+    """Snowman: a three-ball SNOW GOLEM (Jake: "a 3 tiered snowman", "need to look more powerful"): thick branch arms flexed up with icicles, angry brows over glowing ice-blue eyes, a jagged grin, carrot nose, top hat, red scarf. Elder: an icicle crown on the hat
+    brim and frost armour on the middle ball."""
+    g.disc(16, 26.3, 9.6, 4.9, 'W', 'w')                    # bottom ball
+    g.disc(16, 19.4, 7.8, 4.4, 'W', 'w')                    # middle ball (broad chest)
+    g.disc(16, 11.8, 6.2, 5, 'W', 'w')                      # head
+    for sx in (-1, 1):                                       # thick branch arms flexed up, twig fists
+        g.line(16 + sx * 7, 19, 16 + sx * 11, 17, 'T'); g.line(16 + sx * 7, 20, 16 + sx * 11, 18, 'T'); g.line(16 + sx * 11, 17, 16 + sx * 13, 11, 'T'); g.line(16 + sx * 12, 18, 16 + sx * 14, 11, 'T')
+        g.px([(16 + sx * 12, 10), (16 + sx * 14, 10), (16 + sx * 15, 11), (16 + sx * 13, 9)], 'T')
+        g.px([(16 + sx * 10, 15), (16 + sx * 11, 14), (16 + sx * 14, 13), (16 + sx * 15, 12)], 'I'); g.px([(16 + sx * 12, 15), (16 + sx * 15, 14)], 'i')   # icicles hanging off the branch arms
     g.rect(10, 6, 22, 7, 'K'); g.rect(12, 0, 20, 5, 'K'); g.rect(12, 5, 20, 5, 'R'); g.px([(13, 1), (13, 2), (13, 3)], 'k')   # top hat + red band
-    if elder: g.px([(18, 2), (19, 2), (18, 1)], 'G'); g.px([(19, 1)], 'R')   # holly on the hat
-    g.px([(13, 10), (14, 10), (18, 10), (19, 10)], 'E')
-    g.px([(16, 12), (17, 12), (18, 12), (19, 12), (20, 13)], 'O'); g.px([(17, 13), (18, 13)], 'o')
-    g.px([(13, 14), (14, 15), (16, 15), (18, 15), (19, 14)], 'K')
-    g.rect(10, 16, 22, 16, 'D'); g.rect(19, 17, 20, 21, 'D'); g.px([(19, 19), (20, 21)], 'd')   # scarf between head and middle
-    g.px([(16, 18), (16, 21), (16, 25), (16, 28)], 'K')       # coal buttons down the middle and bottom balls
-    g.line(9, 19, 3, 14, 'T'); g.px([(4, 13), (2, 15)], 'T'); g.line(23, 19, 29, 14, 'T'); g.px([(28, 13), (30, 15)], 'T')
-    if elder:  # a broom in hand
-        g.line(30, 6, 30, 22, 'T'); g.poly([(28, 22), (32, 22), (32, 27), (28, 27)], 'Y'); g.px([(29, 24), (31, 25)], 'y')
+    g.px([(12, 9), (13, 9), (14, 10), (20, 9), (19, 9), (18, 10)], 'K')   # angry brows
+    g.px([(13, 11), (14, 11), (18, 11), (19, 11)], 'E'); g.px([(14, 11), (18, 11)], 'P')   # glowing ice eyes
+    g.px([(16, 12), (17, 12), (18, 12), (19, 13), (20, 13)], 'O'); g.px([(17, 13), (18, 13)], 'o')
+    g.rect(13, 14, 19, 15, 'K'); g.px([(13, 14), (15, 14), (17, 14), (19, 14), (14, 15), (16, 15), (18, 15)], 'W')   # jagged snow-tooth grin
+    g.rect(10, 16, 22, 16, 'D'); g.rect(19, 17, 20, 21, 'D'); g.px([(19, 19), (20, 21)], 'd')   # scarf
+    g.px([(16, 18), (16, 21), (16, 25), (16, 28)], 'K')       # coal buttons
+    if elder:
+        g.px([(10, 8), (12, 8), (14, 8), (18, 8), (20, 8), (22, 8), (11, 9), (21, 9)], 'I')   # icicle crown hanging off the brim
+        g.px([(10, 19), (11, 21), (21, 21), (22, 19), (12, 23), (20, 23)], 'i'); g.px([(10, 20), (22, 20)], 'I')   # frost armour
 def reindeer(g, elder=False):
     """Softwar Reindeer: a bone-white reindeer SKULL (Jason Lowery's Softwar) with brown branching antlers and a long muzzle, empty sockets with
     red ember eyes and Rudolph's nose glowing in the nasal hole, on a deer SKELETON (neck bones, ribcage, leg bones) with an orange Bitcoin
@@ -96,7 +108,8 @@ def reindeer(g, elder=False):
     g.poly([(16, 10), (21, 9), (19.2, 16), (17.5, 19.5), (16, 19.5)], 't')
     g.rect(12, 8, 14, 10, 'k'); g.rect(18, 8, 20, 10, 'k')                 # deep eye sockets
     g.px([(13, 9), (19, 9)], 'P'); g.px([(13, 10), (19, 10)], 'E')         # red ember eyes
-    g.px([(15, 14), (16, 14), (15, 15), (16, 15)], 'k'); g.px([(15, 15), (16, 15)], 'R')    # nasal hole with Rudolph's glowing nose
+    g.px([(14, 13), (17, 13), (13, 14), (18, 14), (13, 15), (18, 15), (14, 16), (17, 16)], 'h'); g.px([(15, 13), (16, 13), (14, 14), (17, 14), (14, 15), (17, 15), (15, 16), (16, 16)], 'R')
+    g.px([(15, 14), (16, 14), (15, 15), (16, 15)], 'Q')       # Rudolph's nose glowing in the nasal hole (Jake: "the nose on the deer should glow"), pulses (glow keys)
     g.px([(14, 18), (15, 18), (16, 18), (17, 18)], 'k'); g.px([(15, 17), (17, 17)], 'k')       # teeth line
     g.px([(13, 12), (18, 7)], 'a')                           # cracks
     g.rect(15, 20, 16, 21, 'B'); g.px([(15, 20)], 'b')        # neck vertebrae
@@ -153,11 +166,11 @@ def egg(g, hint):
     if hint == 'minerat': g.px([(13, 17), (14, 17), (15, 17), (16, 17), (17, 17), (18, 17)], 'Y'); g.px([(15, 16), (16, 16)], 'Y'); g.px([(19, 20), (20, 20)], 'K'); g.px([(20, 21)], 'F')   # helmet + a coal bit
 
 PETS = {
-    'santa': (santa, {'n': '#1c1220', 'S': '#f6c9a8', 's': '#e0a582', 'R': '#d8202f', 'r': '#9c1424', 'W': '#f7f7fb', 'w': '#c9cfdc', 'K': '#26202a', 'Y': '#ffd23f', 'E': '#1c1220', 'c': '#f08c8c', 'm': '#8a2a2a', 'B': '#8a5a34', 'b': '#5e3a1e', 'G': '#2f8f4f'},
+    'santa': (santa, {'n': '#1c1220', 'P': '#3a7ad8', 'k': '#4a4250', 'S': '#f6c9a8', 's': '#e0a582', 'R': '#d8202f', 'r': '#9c1424', 'W': '#f7f7fb', 'w': '#c9cfdc', 'K': '#26202a', 'Y': '#ffd23f', 'E': '#1c1220', 'c': '#f08c8c', 'm': '#8a2a2a', 'B': '#8a5a34', 'b': '#5e3a1e', 'G': '#2f8f4f'},
               {'skin': 'Ss', 'suit': 'Rr'}),
-    'snowman': (snowman, {'n': '#1c1220', 'W': '#f4f8ff', 'w': '#b9c9e2', 'K': '#1c1820', 'k': '#3a3440', 'E': '#1c1820', 'O': '#ff8a1c', 'o': '#c65a0a', 'R': '#d8202f', 'D': '#d8202f', 'd': '#9c1424', 'T': '#6b4628', 'G': '#2f8f4f', 'Y': '#e0b35a', 'y': '#a87c2c'},
+    'snowman': (snowman, {'n': '#1c1220', 'W': '#f4f8ff', 'w': '#b9c9e2', 'K': '#1c1820', 'k': '#3a3440', 'E': '#4fd8ff', 'O': '#ff8a1c', 'o': '#c65a0a', 'R': '#d8202f', 'D': '#d8202f', 'd': '#9c1424', 'T': '#6b4628', 'G': '#2f8f4f', 'Y': '#e0b35a', 'y': '#a87c2c', 'I': '#bfeaff', 'i': '#5aa8e0', 'P': '#e8fbff'},
                 {'skin': 'Ww', 'suit': 'Dd'}),
-    'softreindeer': (reindeer, {'n': '#1c1220', 'T': '#eee6d2', 't': '#c4b89c', 'k': '#241a22', 'A': '#9a6232', 'a': '#6a3e1c', 'R': '#ff2a3a', 'E': '#ffd0a0', 'P': '#ff2a3a', 'O': '#f7931a', 'o': '#b86a0c', 'W': '#ffffff', 'B': '#e2d8c0', 'b': '#b0a486', 'v': '#4a3a30', 'f': '#ffd23f'},
+    'softreindeer': (reindeer, {'n': '#1c1220', 'T': '#eee6d2', 't': '#c4b89c', 'k': '#241a22', 'A': '#9a6232', 'a': '#6a3e1c', 'R': '#ff2a3a', 'Q': '#fff0e0', 'h': '#f2a08c', 'E': '#ffd0a0', 'P': '#ff2a3a', 'O': '#f7931a', 'o': '#b86a0c', 'W': '#ffffff', 'B': '#e2d8c0', 'b': '#b0a486', 'v': '#4a3a30', 'f': '#ffd23f'},
                      {'skin': 'Tt', 'suit': 'Bb'}),
     'minerat': (minerat, {'n': '#1c1220', 'G': '#8a8790', 'g': '#5f5c68', 'B': '#c9c3cc', 'p': '#f2a0b4', 'H': '#f2c230', 'h': '#b88a14', 'L': '#fff6b0', 'Y': '#fff2a0', 'W': '#ffffff',
                          'E': '#ffffff', 'P': '#1c1220', 'm': '#5a1e2a', 'k': '#3a3640', 'w': '#d8d4dc', 'K': '#2a262e', 'F': '#ff7a1a', 'f': '#ffd23f', 'T': '#7a4e2a', 'S': '#a8b0bc'},
@@ -175,6 +188,7 @@ for pid, (fn, pal, sets) in PETS.items():
     g = G(); fn(g, elder=True); st[4] = g.outline().rows()
     pal2 = dict(pal); pal2.update({k: v for k, v in EGGPAL.items() if k not in pal2 or k in 'zZx'})
     out[pid] = {'grids': st, 'pal': pal2, 'egg': {k: EGGPAL[k] for k in EGGPAL}, 'skin': sets['skin'], 'suit': sets['suit']}
+    if pid == 'softreindeer': out[pid]['glow'] = {'h': '#ff5a4a', 'Q': '#ffffff', 'R': '#ff4a3a'}   # frames 1 and 3: the nose glow pulses brighter
 
 # preview sheet (stages 0..5; the Mythic is the Elder pose, its aura comes from js/mythic-sig.js)
 def paint(rows, pal, rim=False):

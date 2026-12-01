@@ -14,6 +14,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const KX = V.KX_ORDER, WANT = { santa: 1, snowman: 5, softreindeer: 5, minerat: 5 };
 ok(!!ctx.KekmasSprites && KX.every(k => ctx.KekmasSprites[k] && ctx.KekmasSprites[k].draw), 'KekmasSprites loads (' + KX.join(', ') + ')');
 ok(V.kekmasGate() === V.SEASON.TABLE[0].start && V.SEASON.TABLE[0].id === 'kekmas', 'finds switch on with Season 1 (block ' + V.kekmasGate() + ')');
+ok(V.FIND_POWER ? V.FIND_POWER.kekmas.lo === 141 : true, 'power band over 140');
 ok(KX.every(k => V.KX_PETS[k].n === WANT[k]), 'supply: 1 Santa, 5 Snowmen, 5 Softwar Reindeer, 5 Mine Rats');
 ok(V.speciesLabel('santa') === 'Santa Claus' && V.speciesLabel('softreindeer') === 'Softwar Reindeer' && V.speciesLabel('minerat') === 'Mine Rat', 'species labels');
 
@@ -41,7 +42,7 @@ ok(santa && santa.seasonLegend === 1 && Z.legends.length === 1 && Z.legends[0] =
 const pw = p => ['vigor', 'spark', 'grit', 'zoom', 'luck'].reduce((a, k) => a + p.stats[k], 0);
 ok(santa && santa.findPower && pw(santa) >= 160 && pw(santa) <= 170, 'Santa power 160-170 (' + (santa && pw(santa)) + ')');
 const others = finds.filter(p => p.species !== 'santa');
-ok(others.every(p => pw(p) >= 110 && (pw(p) <= 120 || !p.findPower)), 'Snowmen, Reindeer and Mine Rats get at least the 110-120 find band (never lowered) (' + others.map(pw).sort((a, b) => a - b).slice(0, 3).join(', ') + ' ...)');
+ok(others.every(p => pw(p) >= 141 && pw(p) <= 150), 'Snowmen, Reindeer and Mine Rats: power 141-150 (' + others.map(pw).sort((a, b) => a - b).join(', ') + ')');
 ok(eggs.filter(p => !p.kekmasFind).every(p => !V.isKx(p.species)), 'the other 674 eggs are normal pets');
 const si = V.seasonInfo(w, S + 20, null);
 ok(si.finds && si.finds.every(f => f.left === 0 && f.out === WANT[f.id]) && si.found.length === 16, 'seasonInfo lists the finds (all out after the sell-out)');

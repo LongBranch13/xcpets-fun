@@ -423,7 +423,7 @@
    * x below the number of finds left hatches find number x (KX_ORDER minus the ones already out), so every find has hatched by the time the 690 sell out.
    * Santa replaces Season 1's 1-in-690 legend roll (other seasons keep it). Finds are Legendary, drawn by js/kekmas-sprites.js (KekmasSprites), wear
    * every gear slot and breed; their babies keep the root as a HYBRID (kxChild, the Aspie pattern), so a pure one only comes out of a Frozen Egg.
-   * Rare Find Power (FIND_POWER): Santa 160-170 (cap 36), the others the slot band 110-120. Season 1 opens at ACTIVATE_SEASONS_BLOCK; nothing changes before. */
+   * Rare Find Power (FIND_POWER): Santa 160-170 (cap 36), the others 141-150 (cap 32; Jake: "all these pets should be over 140"). Season 1 opens at ACTIVATE_SEASONS_BLOCK; nothing changes before. */
   var ACTIVATE_KEKMAS_PETS_BLOCK = 979058; /* = Season 1's start (ACTIVATE_SEASONS_BLOCK); no season egg exists before it */
   var KX_PETS = { santa: { label: 'Santa Claus', n: 1, end: 'claus', pre: 'Santa', h3: ['San', 'ta', 'claus'] }, snowman: { label: 'Snowman', n: 5, end: 'flake', pre: 'Snow', h3: ['Sno', 'no', 'man'] },
     softreindeer: { label: 'Softwar Reindeer', n: 5, end: 'deer', pre: 'Skull', h3: ['Skul', 'ul', 'deer'] }, minerat: { label: 'Mine Rat', n: 5, end: 'rat', pre: 'Rat', h3: ['Ra', 'at', 'rat'] } };
@@ -1207,12 +1207,12 @@
    * resurrected Gods (their stats come from the grave). Flag p.findPower = { block, band, from, to }. Breeding is unchanged (a child averages its
    * parents' stats as before). Nothing fires below the gate, so the replay before it is identical. OFF while null. */
   var ACTIVATE_FIND_POWER_BLOCK = 978120; /* feed tip 978,082 (Nov 29 2026 15:10 UTC) + ~38 blocks */
-  var FIND_POWER = { star: { lo: 150, hi: 160, cap: 34 }, top: { lo: 125, hi: 135, cap: 30 }, slot: { lo: 110, hi: 120, cap: 30 }, santa: { lo: 160, hi: 170, cap: 36 } }; /* santa: KEKMAS PETS' 1 of 1 */
-  var FIND_TOP = { wizard: 1, kek: 1, djpepe: 1 }, FIND_SLOT = { homer: 1, funtrump: 1, nakamoto: 1, rabbit: 1, groyper: 1, snowman: 1, softreindeer: 1, minerat: 1 }; /* KEKMAS PETS: no such pet before ACTIVATE_KEKMAS_PETS_BLOCK */
+  var FIND_POWER = { star: { lo: 150, hi: 160, cap: 34 }, top: { lo: 125, hi: 135, cap: 30 }, slot: { lo: 110, hi: 120, cap: 30 }, santa: { lo: 160, hi: 170, cap: 36 }, kekmas: { lo: 141, hi: 150, cap: 32 } }; /* santa / kekmas: KEKMAS PETS (Jake: "all these pets should be over 140") */
+  var FIND_TOP = { wizard: 1, kek: 1, djpepe: 1 }, FIND_SLOT = { homer: 1, funtrump: 1, nakamoto: 1, rabbit: 1, groyper: 1 };
   function findPowerOn(b) { return ACTIVATE_FIND_POWER_BLOCK != null && b != null && b >= ACTIVATE_FIND_POWER_BLOCK; }
   function findPowerBand(p) { if (!p || p.community || p.supreme || p.burnLord || p.zombie || p.resurrected) return null;
     if ((p.parents && p.parents.length) || p.hybrid || (p.art && p.art.hybrid)) return null;
-    var sp = p.species; if (sp === 'starlordkek') return 'star'; if (sp === 'santa') return 'santa'; if (FIND_TOP[sp]) return 'top'; if (FIND_SLOT[sp]) return 'slot';
+    var sp = p.species; if (sp === 'starlordkek') return 'star'; if (sp === 'santa') return 'santa'; if (sp === 'snowman' || sp === 'softreindeer' || sp === 'minerat') return 'kekmas'; /* KEKMAS PETS: no such pet before ACTIVATE_KEKMAS_PETS_BLOCK */ if (FIND_TOP[sp]) return 'top'; if (FIND_SLOT[sp]) return 'slot';
     var r = weirdParent(p); return r && r.origin !== 'breed' ? 'slot' : null; }
   function findPowerTarget(p, band) { var F = FIND_POWER[band]; return F.lo + parseInt(sha('XCPETS:findpower:' + p.id + ':' + String(p.hatchTx)).slice(0, 8), 16) % (F.hi - F.lo + 1); }
   function findPowerApply(p, b) { if (!p || p.findPower) return false; var band = findPowerBand(p); if (!band) return false;
