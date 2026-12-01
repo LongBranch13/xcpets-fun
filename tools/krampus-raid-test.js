@@ -32,13 +32,15 @@ const KO = [1, 2, 3, 4].map(V.raidOpenOf).filter(o => V.krampusAt(o));
 ok(KO.length === 1 && KO[0] === S + 3024, 'test season: Krampus opens at ' + KO[0]);
 const K = S + 3024;
 function play(rows, tip) { const hashes = {}; for (let b = S - 10; b <= tip + 10; b++) hashes[b] = fakeHash(b); return V.replay(rows, hashes, [], { tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore }); }
+const SM = Array.from({ length: 12 }, (_, i) => 'bc1qkrampus' + String(i).padStart(4, '0') + 'x'.repeat(26)); /* 12 small hitters + A, B, C */
 function world(kill) {
-  const r = [row(K + 1, A, 69, 'pet:hatch'), row(K + 1, B, 69, 'pet:hatch'), row(K + 1, C, 69, 'pet:hatch')];
-  let w = play(r.slice(), K + 2), idOf = a => w.pets.filter(p => p.owner === a)[0].id; const ia = idOf(A), ib = idOf(B), ic = idOf(C); w = null;
-  r.push(row(K + 2, A, 690, 'pet:feed:' + ia), row(K + 2, B, 690, 'pet:feed:' + ib), row(K + 2, C, 690, 'pet:feed:' + ic));
-  r.push(row(K + 4, A, 100, 'pet:raid:' + ia), row(K + 5, B, 100, 'pet:raid:' + ib));
-  if (kill) r.push(row(K + 6, C, BIG, 'pet:raid:' + ic));
-  return { w: play(r, K + 460), ia, ib, ic };
+  const all = [A, B, C].concat(SM), r = all.map(a => row(K + 1, a, 69, 'pet:hatch'));
+  let w = play(r.slice(), K + 2); const id = {}; all.forEach(a => { id[a] = w.pets.filter(p => p.owner === a)[0].id; }); w = null;
+  all.forEach(a => r.push(row(K + 2, a, 690, 'pet:feed:' + id[a])));
+  r.push(row(K + 4, A, 100, 'pet:raid:' + id[A]), row(K + 5, B, 100, 'pet:raid:' + id[B]));
+  SM.forEach((a, i) => r.push(row(K + 5, a, 150 + i * 40, 'pet:raid:' + id[a])));
+  if (kill) r.push(row(K + 6, C, BIG, 'pet:raid:' + id[C]));
+  return { w: play(r, K + 460), ia: id[A], ib: id[B], ic: id[C] };
 }
 V._setKekmasActivation(S);
 let { w, ic } = world(true), R = w.raids.filter(x => x.open === K)[0];
@@ -46,9 +48,13 @@ if (process.env.DBG) console.log(JSON.stringify(R && { hp: R.hp, left: R.left, o
 ok(R && R.boss === 'krampus' && R.result === 'won', 'Krampus raid opens and is won (' + (R && R.result) + ', HP ' + (R && R.hp) + ')');
 const kx = Object.values(w.items).filter(g => g.src === 'krampus');
 const hats = kx.filter(g => g.item === 'kx-santa-hat'), coals = kx.filter(g => g.item === 'kx-coal');
-ok(hats.length === 3 && [A, B, C].every(a => hats.some(g => g.owner === a)), 'every wallet that hit him gets a Santa hat (' + hats.length + ')');
-const want = new Set([w.byId[R.lucky] && w.byId[R.lucky].owner, w.byId[ic].owner]);
-ok(coals.length === 2 && coals.every(g => want.has(g.owner) && g.tier === 3), 'lucky drop + killing blow get a Lump of Coal (' + coals.map(g => g.owner.slice(0, 15)).join(', ') + ')');
+ok(hats.length === 15 && [A, B, C].concat(SM).every(a => hats.some(g => g.owner === a)), 'every wallet that hit him gets a Santa hat (' + hats.length + ')');
+const dmg = {}; R.hits.forEach(x => { dmg[x.owner] = (dmg[x.owner] || 0) + x.hit; }); Object.keys(R.chip).forEach(a => { dmg[a] = (dmg[a] || 0) + R.chip[a]; });
+const rank = Object.keys(dmg).sort((a, b) => dmg[b] - dmg[a]), top = rank.slice(0, V.KRAMPUS_COAL_TOP), lo = w.byId[R.lucky] && w.byId[R.lucky].owner;
+const want = new Set(top.concat([lo, w.byId[ic].owner]));
+ok(V.KRAMPUS_COAL_TOP === 10 && coals.length === want.size && coals.length >= 10 && coals.every(g => want.has(g.owner) && g.tier === 3) && new Set(coals.map(g => g.owner)).size === coals.length,
+  'the top 10 by damage + lucky drop + killing blow each get one Lump of Coal (' + coals.length + ' of 15 wallets)');
+ok(rank.slice(10).filter(a => a !== lo).every(a => !coals.some(g => g.owner === a)), 'the lowest hitters (outside the top 10, not lucky) get a hat only');
 ok(R.killPet === ic, 'killing blow #' + ic);
 ok(kx.every(g => g.on == null && g.stashed), 'new pieces wait in the stash');
 ok(w.log.some(x => /Krampus is beaten/.test(x.msg) && /booty hole/.test(x.msg)), 'log: ' + (w.log.filter(x => /Krampus is beaten/.test(x.msg))[0] || {}).msg);
