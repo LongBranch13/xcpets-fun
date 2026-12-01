@@ -31,7 +31,8 @@
       '.lp-list{margin:6px 0 0;padding:0;list-style:none}.lp-list li{position:relative;display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid #2b2350;font-size:13px}.lp-list canvas{width:40px;height:40px;image-rendering:pixelated;background:#0b0816;flex:0 0 40px}' +
       '.lp-mv{display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:3px}.lp-mv select{max-width:170px;font-size:12px;background:#1b1530;color:#eee;border:2px solid #4b3f7a}.lp-tg[disabled]{opacity:.5;cursor:not-allowed}.lp-note{font-size:12px;color:#9fe8ff;margin:6px 0}@media (max-width:520px){.lp-grid{grid-template-columns:repeat(2,1fr)}.lp-card canvas{width:80px;height:80px}}' +
       '.lp-pkspr{display:block;width:44px;height:44px;margin:0 auto 2px;image-rendering:pixelated}.lp-card .lp-st{color:#9fe8ff}' +
-      '.lp-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0}.lp-link .lp-lk-t{flex:1 1 220px}.lp-link .lp-lk-go{white-space:nowrap}';
+      '.lp-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:0}.lp-link .lp-lk-t{flex:1 1 220px}.lp-link .lp-lk-go{white-space:nowrap}' +
+      '.lp-worn{flex:1 1 100%;margin:4px 0 0;padding:0;list-style:none}.lp-worn li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:4px 0;border-top:1px solid #2b2350}.lp-link .lp-note{flex:1 1 100%;margin:2px 0 0}.lp-alloff{font-size:13px;padding:2px 8px;margin-top:2px}';
     /* collectible card feel: each look is a little trading card (foil frame, holo sheen when on); the confirm window is a card being sealed */
     s.textContent += '.lp-card{border-radius:8px;border:3px solid #6d5bd0;background:linear-gradient(160deg,#2a1f4d,#151027 60%,#22193f);box-shadow:3px 3px 0 #000,inset 0 0 0 2px #0b0816}' +
       '.lp-card canvas{border:2px solid #ffd166;border-radius:4px;background:radial-gradient(circle,#2b2350,#0b0816)}.lp-card.on{border-color:#ffd166;background:linear-gradient(135deg,#3a2a10,#1b1530 40%,#24304f 70%,#3a2a10)}' +
@@ -56,8 +57,12 @@
   function previewSoon(c, w, p, L) { pq.push([c, w, p, L]); if (!pqT) pqT = setTimeout(pqDrain, 0); }
   function lookFx(L) { return { id: L.id, type: L.type, name: L.name, kind: L.kind }; }
   function gateText(w) { var V = window.V2Rules, b = tip(w) + 1; return V.lookPickOn(b) ? '' : NAMES.feature + ' opens at block ' + fmt(V.lookPickGate()) + ' (about ' + Math.max(1, V.lookPickGate() - b) + ' blocks from now). Until then, this is a sneak peek at the looks you own.'; }
-  function send(petId, ops, done) { var V = window.V2Rules, plans = V.lookPlans(petId, ops), ME = me(); if (!plans.length) return;
-    var m = document.createElement('div'); m.className = 'qs-modal lp-modal'; m.innerHTML = '<div role="dialog" aria-modal="true"><h3>🃏 ' + esc(NAMES.feature) + ' for card #' + petId + '</h3><p class="small">' + ops.length + ' card change' + (ops.length === 1 ? '' : 's') + ' in ' + plans.length + ' burn' + (plans.length === 1 ? '' : 's') + ' of <b>' + Number(plans[0].amount).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' XCPETS</b> each:</p>' +
+  /* send(petId, ops, done) or send([{ id, ops }, ...], null, done): one confirm window for every burn (holo-foil-off, Dec 1 2026: "take it off
+   * every pet" used to open one window per pet, stacked on top of each other). Still one pet:look burn per pet: the memo names one pet. */
+  function send(petId, ops, done) { var V = window.V2Rules, list = Array.isArray(petId) ? petId : [{ id: petId, ops: ops }], ME = me(), plans = [], nOps = 0;
+    list.forEach(function (x) { nOps += x.ops.length; plans = plans.concat(V.lookPlans(x.id, x.ops)); }); if (!plans.length) return;
+    var head = list.length === 1 ? 'card #' + list[0].id : list.length + ' cards';
+    var m = document.createElement('div'); m.className = 'qs-modal lp-modal'; m.innerHTML = '<div role="dialog" aria-modal="true"><h3>🃏 ' + esc(NAMES.feature) + ' for ' + head + '</h3><p class="small">' + nOps + ' card change' + (nOps === 1 ? '' : 's') + ' in ' + plans.length + ' burn' + (plans.length === 1 ? '' : 's') + ' of <b>' + Number(plans[0].amount).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' XCPETS</b> each:</p>' +
       plans.map(function (pl) { return '<p class="small"><code>' + esc(pl.tag) + '</code></p>'; }).join('') + '<p class="small muted">The game reads each burn from the chain. A change that fails its check when it confirms is skipped; if every change in a burn fails, that burn becomes community food.</p><div data-nfee="' + plans.length + '"></div><p><button class="q" data-x>' + NAMES.cancel + '</button> <button class="btn" data-go>✨ ' + NAMES.send + '</button></p></div>';
     document.body.appendChild(m); if (window.V2Wallet && V2Wallet.mountFeeSlots) V2Wallet.mountFeeSlots(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; m.querySelector('[data-x]').onclick = function () { m.remove(); };
     m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { alert('Connect the owner wallet first.'); return; }
@@ -78,7 +83,8 @@
       (owned.length ? '<div class="lp-grid">' + owned.map(function (L, i) { var on = want(L), cap = L.kind === 'flame' ? (L.cap ? ' · up to ' + L.cap + ' pet' + (L.cap === 1 ? '' : 's') : '') : L.n > 1 ? ' · one pet each' : '';
         var hint = !on || isOn(L) ? '' : L.kind === 'flame' ? (L.cap && L.on.length >= L.cap ? (L.cap === 1 ? 'moves here from #' + L.on[0] : 'already on ' + L.cap + ' pets; take it off one first') : '') : (L.on.length >= L.n ? 'moves here from #' + L.on[0] : '');
         return '<div class="lp-card' + (on ? ' on' : '') + (on !== isOn(L) ? ' chg' : '') + '"><canvas width="32" height="32" data-i="' + i + '"></canvas><b title="' + esc(KIND[L.kind] + copies(L) + cap) + '">' + esc(L.name) + '</b><small class="lp-st">' + (isOn(L) ? '✓ On this pet' : L.on.length ? 'On #' + L.on[0] + (L.on.length > 1 ? ' +' + (L.on.length - 1) : '') : 'Free to use') + '</small>' + /* one plain status line (Nov 26 2026); kind and limits sit in the name's hover */
-          (hint ? '<small style="color:#7CFF6B">' + esc(hint) + '</small>' : '') + '<button type="button" class="lp-tg" data-code="' + L.code + '" aria-pressed="' + on + '">' + (on ? NAMES.off : NAMES.wear) + '</button></div>'; }).join('') + '</div>'
+          (hint ? '<small style="color:#7CFF6B">' + esc(hint) + '</small>' : '') + '<button type="button" class="lp-tg" data-code="' + L.code + '" aria-pressed="' + on + '">' + (on ? NAMES.off : NAMES.wear) + '</button>' +
+          (L.on.length > 1 ? '<button type="button" class="q lp-alloff" data-alloff="' + L.code + '"' + (V.lookPickOn(tip(w) + 1) ? '' : ' disabled') + '>' + NAMES.off + ' all ' + L.on.length + '</button>' : '') + '</div>'; }).join('') /* holo-foil-off: one window for every pet a look is on (one burn each) */ + '</div>'
         : '<p class="lp-note">Your closet is empty. Burn for flame looks, go questing, or earn looks with your pets to decorate this card.</p>') +
       '<div class="lp-bar"><button type="button" class="btn" data-send' + (ops.length && V.lookPickOn(tip(w) + 1) ? '' : ' disabled') + '>' + (!ops.length ? '✨ Try a look on first' : (opt.id === 'lpStation' ? '✨ ' + esc(NAMES.send) + ': ' : 'Send ') + ops.length + ' card change' + (ops.length === 1 ? '' : 's')) + (ops.length ? ' (' + V.lookPlans(p.id, ops).length + ' burn' + (V.lookPlans(p.id, ops).length === 1 ? '' : 's') + ')' : '') + '</button>' +
       (ops.length ? '<button type="button" class="q" data-reset>' + NAMES.undo + '</button>' : '') + '<span class="small muted">One look per spot on each pet (head, back, skin, foil, aura): forging a new one on takes off the old one in that spot.</span></div></div>';
@@ -88,6 +94,7 @@
     el.querySelectorAll('canvas[data-i]').forEach(function (c) { previewSoon(c, w, p, lookFx(owned[+c.dataset.i])); });
     el.querySelectorAll('.lp-tg').forEach(function (b) { b.onclick = function () { var L = owned.filter(function (x) { return x.code === b.dataset.code; })[0]; st.want[L.code] = !want(L); panel(el, w, p, ME, opt); }; });
     var r = el.querySelector('[data-reset]'); if (r) r.onclick = function () { st.want = {}; panel(el, w, p, ME, opt); };
+    el.querySelectorAll('[data-alloff]').forEach(function (b) { b.onclick = function () { var L = owned.filter(function (x) { return x.code === b.dataset.alloff; })[0]; if (L) send(offAll(L)); }; });
     el.querySelector('[data-send]').onclick = function () { send(p.id, ops, function (ok) { if (ok) { st.want = {}; } }); };
     return { owned: owned.length, ops: ops }; }
   /* one-tap move row for My Looks: a pet menu (pets this look is not on) + Move, and Off when it is on a pet */
@@ -105,7 +112,7 @@
         (L.on.length ? 'On ' + L.on.slice(0, 6).map(function (id) { var q = w.byId[id]; return '<a href="pet.html?id=' + id + '#looks">#' + id + (q && q.name ? ' ' + esc(q.name) : '') + '</a>'; }).join(', ') + (L.on.length > 6 ? ' and ' + (L.on.length - 6) + ' more' : '') : '<span class="muted">Not on a card yet</span>') + (L.kind === 'flame' && L.cap ? ' <small class="muted">(up to ' + L.cap + ' pets)</small>' : '') + '<br>' + moveRow(w, ME, L, i) + '</span></li>'; }).join('') + '</ul>' +
         '<p class="lp-note">Pick a pet and tap ' + NAMES.wear + ' or ' + NAMES.move + ' (one burn). ' + NAMES.move + ' shows when the look is already on as many pets as it can be, so it comes off a pet it is on now. ' + NAMES.off + ' takes it off every card it is on (one burn per card). For several changes at once use a pet\'s ' + NAMES.panel + ' or the ' + NAMES.station + ' in The Rare Room.</p>' : '<p class="lp-note">No looks yet. Go earn some!</p>') + '</details>';
     el.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { var L = owned[+b.dataset.mv], sel = el.querySelector('xc-select[data-mvs="' + b.dataset.mv + '"]'), to = sel && +sel.value; if (!to) return; send(to, [{ code: L.code, on: true }]); }; });
-    el.querySelectorAll('[data-off]').forEach(function (b) { b.onclick = function () { var L = owned[+b.dataset.off]; L.on.forEach(function (pid) { send(pid, [{ code: L.code, on: false }]); }); }; });
+    el.querySelectorAll('[data-off]').forEach(function (b) { b.onclick = function () { var L = owned[+b.dataset.off]; send(offAll(L)); }; }); /* one window for every card it is on */
     var first = null; el.querySelectorAll('canvas[data-i]').forEach(function (c) { var L = owned[+c.dataset.i], p = w.byId[L.on[0]] || first || (first = w.pets.filter(function (q) { return V2Own.isLiving(q, ME); })[0]); if (p) previewSoon(c, w, p, lookFx(L)); }); }
   /* shownLooks() asks copyList() to sort every look copy in the world. Doing that inside a sort of every living pet
    * (about 9k for the owner wallet, each comparison sorting the copies again) was one long task of tens of seconds
@@ -132,9 +139,25 @@
     return best.id; }
   /* flexLink (Nov 26 2026, Jake: the Flex Forge "shouldn't be on the pet pages"): the pet page keeps one small row that says which looks this pet
    * wears and opens the Rare Room's Flex door on this pet. Forging itself happens only in the Rare Room. */
-  function flexLink(el, w, p, ME) { var V = window.V2Rules; css(); var owned = grouped(V, w, ME), on = owned.filter(function (L) { return L.on.indexOf(p.id) >= 0; });
+  function flexLink(el, w, p, ME) { var V = window.V2Rules; css(); var owned = grouped(V, w, ME), on = owned.filter(function (L) { return L.on.indexOf(p.id) >= 0; }), open = V.lookPickOn(tip(w) + 1);
+    /* holo-foil-off (Dec 1 2026, Arvik: "can't get the holo foil off my viking crew"): tying a pet to a pet token earns the Holo foil look and it goes
+     * straight on that pet, so a player who tokenizes every new hatch sees foil "from hatch". The only way off was Rare Room > FLEX > pick the pet >
+     * Take off, and nothing said where the foil came from. Now each look this pet wears says where it came from and has its own Take off (one burn). */
     el.innerHTML = '<div class="lp lp-link" id="looks"><span class="lp-lk-t">🃏 <b>' + esc(NAMES.feature) + '</b> · ' + (on.length ? 'wearing ' + on.map(function (L) { return esc(L.name); }).join(', ') : owned.length ? 'no looks on this card yet' : 'decorate this card with looks you earn') + '</span>' +
-      '<a class="btn lp-lk-go" href="rare-room.html#flex-' + p.id + '">Flex this pet →</a></div>'; }
+      '<a class="btn lp-lk-go" href="rare-room.html#flex-' + p.id + '">Flex this pet →</a>' +
+      (on.length ? '<ul class="lp-worn">' + on.map(function (L, i) { var why = lookWhy(w, p, L);
+        return '<li><span><b>' + esc(L.name) + '</b>' + (why ? ' <small class="muted">' + esc(why) + '</small>' : '') + '</span> <button type="button" class="lp-tg" data-woff="' + i + '"' + (open ? '' : ' disabled') + '>' + NAMES.off + '</button></li>'; }).join('') + '</ul>' +
+        '<p class="lp-note">' + NAMES.off + ' sends one small burn. The look stays yours: put it back on, or on another pet, in the Flex Forge.</p>' : '') + '</div>';
+    el.querySelectorAll('[data-woff]').forEach(function (b) { b.onclick = function () { var L = on[+b.dataset.woff]; send(p.id, [{ code: L.code, on: false }]); }; }); }
+  /* lookWhy(w, p, L): where a look on pet p came from, in plain words (display only) */
+  function lookWhy(w, p, L) { if (L.kind === 'flame') return 'flame look: from XCPETS this wallet burned';
+    if (L.kind === 'quest') return 'quest look';
+    var src = L.srcs.filter(function (id) { var c = w.lookCopies && w.lookCopies['earn:' + L.id + ':' + id]; return c ? c.at === p.id : id === p.id; })[0] || p.id, sp = w.byId[src];
+    var lg = sp && sp.earn && sp.earn.log ? sp.earn.log.filter(function (x) { return x.look === L.id; })[0] : null;
+    var why = lg && lg.why ? lg.why : L.id === 'holo-foil' ? 'tied to a pet token (Proof of Pet)' : 'earned';
+    return 'earned' + (src !== p.id ? ' by #' + src : '') + ': ' + why; }
+  /* offAll(L): every pet this look is on, as one send() list */
+  function offAll(L) { return L.on.map(function (pid) { return { id: pid, ops: [{ code: L.code, on: false }] }; }); }
   /* Rare Room Looks station: pick one of your pets (shared picker + sort menu), then the panel for it */
   function station(el, w, ME) { css(); if (!el.__st) el.__st = { pid: 0 }; var S = el.__st, live = V2Own.living(w, ME);
     if (!S.pid && live[0]) S.pid = startPet(w, live); /* start on the pet already wearing the most looks, then the best Pet Score */
@@ -160,5 +183,5 @@
     var pp = $('petsPanel'); if (pp && ME && page === 'play' && window.MYFLEX_ON_PLAY && keys.my !== k) { keys.my = k; var ml = $('myLooks'); if (!ml) { ml = document.createElement('div'); ml.id = 'myLooks'; pp.appendChild(ml); } /* below the pet list (owner 2026-10-27: pets first) */ myLooks(ml, w, ME); }
     var inv = $('invPanel'); if (inv && ME && page === 'rare' && keys.rr !== k) { keys.rr = k; var s = $('lookStation'); if (!s) { s = document.createElement('section'); s.id = 'lookStation'; s.className = 'panel shop8 split-keep'; inv.parentNode.insertBefore(s, inv.nextSibling); } station(s, w, ME); } }
   if (typeof document !== 'undefined') { setInterval(tick, 3000); if (document.readyState !== 'loading') setTimeout(tick, 600); else document.addEventListener('DOMContentLoaded', function () { setTimeout(tick, 600); }); }
-  window.V2LookPicker = { panel: panel, myLooks: myLooks, station: station, looksOn: looksOn, startPet: startPet, tick: function () { keys = {}; tick(); } };
+  window.V2LookPicker = { panel: panel, myLooks: myLooks, station: station, flexLink: flexLink, lookWhy: lookWhy, offAll: offAll, send: send, looksOn: looksOn, startPet: startPet, tick: function () { keys = {}; tick(); } };
 })();
