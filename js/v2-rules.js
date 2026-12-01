@@ -303,7 +303,7 @@
    * the same list as pet:hd:AA:BODY with the other rarities left out. T followed by X (pet:hd:CUX:AA:BODY) = every pet of those rarities
    * EXCEPT the named places (like pet:hd:1:AA:BODY). Hatch batches are runs of pet numbers, so the same discard is 1 burn. Everything else
    * about a discard is unchanged (anchor, skips, 1 dander). Before the block these tags are unknown (community food), as they were. */
-  var ACTIVATE_HD_TIER_RUNS_BLOCK = 978392, HD_TIERS = 'CURL';
+  var ACTIVATE_HD_TIER_RUNS_BLOCK = 978396, HD_TIERS = 'CURL';
   function hdTierOn(b) { return ACTIVATE_HD_TIER_RUNS_BLOCK != null && b != null && Number(b) >= ACTIVATE_HD_TIER_RUNS_BLOCK; }
   /* New life (Nov 24 2026, root-cause cleanup): a pet that rises from the grave (zombie raise, seance) or is Resurrected starts its new
    * life clean. The on-chain discard flag (hd) and the feed-skip flag (skipBy) set in its old life are dropped. Before this block a
@@ -3869,7 +3869,7 @@
    * came out foiled). From ACTIVATE_FOIL_CLOSET_BLOCK the Holo foil a pet earns by being tied to a pet token is still earned and still the wallet's copy,
    * but it starts OFF (at 0, in the Flex closet): the player puts it on any pet with pet:look:ID:EF:on. Decided by the block the look was earned
    * (p.earn.log), so a foil earned before the gate stays on its pet. Every other earned look, and every quest look, is unchanged. null = off. */
-  var ACTIVATE_FOIL_CLOSET_BLOCK = 978400; /* tip 978354 (feed, Dec 1 2026 4:55 PM UTC) + 46 */
+  var ACTIVATE_FOIL_CLOSET_BLOCK = 978385; /* tip 978368 (feed, Dec 1 2026 7:06 PM UTC) + 17: Jake asked for 2 to 3 hours out (was 978,400; the discard tier-runs gate 978,400 of PR 409 moves off it) */
   function foilClosetOn(b) { return ACTIVATE_FOIL_CLOSET_BLOCK != null && b != null && b >= ACTIVATE_FOIL_CLOSET_BLOCK; }
   function foilCloset(p, id) { if (id !== 'holo-foil' || ACTIVATE_FOIL_CLOSET_BLOCK == null) return false; var lg = p.earn && p.earn.log, i;
     for (i = 0; lg && i < lg.length; i++) if (lg[i].look === id) return foilClosetOn(lg[i].block); return false; }
