@@ -52,13 +52,17 @@ const FULL = () => { try { const w = V2Mock.world(), n = w && w.tip > 0 && w.pet
       res = await pg.evaluate(() => { const end = window.__fullAt + 3000, L = window.__long.filter(x => x[0] <= end).map(x => x[1]); let mine = 0; try { const w = V2Mock.world(); mine = w.pets.filter(p => p.owner === V2Mock.ME && !p.dead).length; } catch (e) {}
         return { fullMs: Math.round(window.__fullAt), frozenMs: L.reduce((a, b) => a + b, 0), longestMs: Math.max(0, ...L), freezes: L.length, mine }; });
       /* nothing new on the chain: the page must not redraw My Pets on its own (it did every 60 s: ~2 s frozen each time on a phone) */
-      if (IDLE) { await pg.evaluate(() => { window.__idleRe = 0; const e = document.getElementById('pets'); if (e) new MutationObserver(() => { window.__idleRe++; }).observe(e, { childList: true }); });
-        await pg.waitForTimeout(IDLE); res.idleRedraws = await pg.evaluate(() => window.__idleRe); }
+      /* the idle window starts once the background pet scores are in (that repaint is a real change: the score chips appear), at most 30 s */
+      if (IDLE) await pg.evaluate(() => new Promise(res => { let d = false; const go = () => { if (!d) { d = true; setTimeout(res, 3000); } };
+        try { const w = V2Mock.world(); if (window.PetScore && PetScore.peek && w.pets && w.pets.length && PetScore.peek(w, w.pets[0])) return go(); } catch (e) {}
+        document.addEventListener('xcpets-score-ready', go, { once: true }); setTimeout(go, 30000); }));
+      if (IDLE) { await pg.evaluate(() => { window.__idleRe = 0; window.__idleAt = []; const t0 = performance.now(), e = document.getElementById('pets'); if (e) new MutationObserver(() => { window.__idleRe++; window.__idleAt.push(Math.round((performance.now() - t0) / 1000)); }).observe(e, { childList: true }); });
+        await pg.waitForTimeout(IDLE); res.idleRedraws = await pg.evaluate(() => window.__idleRe); res.idleAt = await pg.evaluate(() => window.__idleAt.join(',')); }
     } catch (e) { res = { fullMs: Infinity, frozenMs: Infinity, longestMs: Infinity, error: String(e.message).slice(0, 120) }; }
     res.rung = r; res.errs = errs.slice(0, 3); out.push(res);
     const bad = Object.keys(BUDGET).filter(k => !(res[k] <= BUDGET[k])); if (IDLE && res.idleRedraws) bad.push('idleRedraws');
     if (bad.length) over.push(r + ': ' + bad.map(k => k === 'idleRedraws' ? 'My Pets redrawn ' + res[k] + ' times in ' + IDLE / 1000 + ' s with nothing new' : k + ' ' + res[k] + ' > ' + BUDGET[k]).join(', '));
-    console.log((bad.length ? 'OVER ' : 'ok   ') + r.padEnd(8) + ' ' + (res.mine || 0).toLocaleString('en-US') + ' pets · all in ' + (res.fullMs / 1000).toFixed(1) + ' s · frozen ' + (res.frozenMs / 1000).toFixed(1) + ' s in ' + res.freezes + ' freezes · longest ' + res.longestMs + ' ms (CPU ' + CPU + 'x)' + (IDLE ? ' · idle redraws ' + res.idleRedraws : '') + (res.error ? ' · ' + res.error : '') + (errs.length ? ' · page errors: ' + errs.join(' | ') : ''));
+    console.log((bad.length ? 'OVER ' : 'ok   ') + r.padEnd(8) + ' ' + (res.mine || 0).toLocaleString('en-US') + ' pets · all in ' + (res.fullMs / 1000).toFixed(1) + ' s · frozen ' + (res.frozenMs / 1000).toFixed(1) + ' s in ' + res.freezes + ' freezes · longest ' + res.longestMs + ' ms (CPU ' + CPU + 'x)' + (IDLE ? ' · idle redraws ' + res.idleRedraws + (res.idleRedraws ? ' (at ' + res.idleAt + ' s)' : '') : '') + (res.error ? ' · ' + res.error : '') + (errs.length ? ' · page errors: ' + errs.join(' | ') : ''));
     await cx.close();
   }
   await browser.close();
