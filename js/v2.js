@@ -418,7 +418,7 @@
    * that really eat (V.frEats: no Mythic, no pet away on a quest) and use ONE pet:fr burn for the total (more only if the 34-byte tag can't hold the
    * runs), whenever that is no more burns than the old plan. Below the gate: exactly the old plans. */
   function runsOn(w, nb) { var b = nb != null ? nb : ((w && w.tip) || 0); return !!(V.feedRunsOn && V.feedRunsOn(b)) ? b : null; }
-  function eaters(w, me, ids, nb) { return (ids || w.pets.filter(function (p) { return p.owner === me; }).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && p.owner === me && V.frEats(p, nb); }); }
+  function eaters(w, me, ids, nb) { return (ids || w.pets.filter(function (p) { return p.owner === me; }).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && (V.ownEats ? V.ownEats(p, me, nb) : p.owner === me && V.frEats(p, nb)); }); } /* Dec 1 2026: V.ownEats also leaves out pets discarded on chain (the rules refuse their meals) */
   function feedQold(w, me, ids, nb, list) { var q = V.feedQueue(w, me, ids, faNb(w, nb, list)); return (FEED_ALL_PAUSED || list) ? q.filter(function (p) { return !isFeedAllTag(p.tag); }) : q; }
   /* Nov 23 2026 (a 29,000-pet wallet 'can't even feed my pets'): runs (pet:fr) and feed-all tags (pet:fa/fx/fy) name pets by their place in
    * the owner's WHOLE list, and their amount is for every hungry pet. While the list is still arriving in pages that list is short here, so the

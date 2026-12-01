@@ -3,6 +3,8 @@
 # holder with no pets to the biggest wallet in the game (tools/wallet-ladder/ladder.json), on a real-data world built from api/boot.json,
 # and fails when a page goes over the shared budget (freezes, too many elements / pet pictures / animations, NaN / undefined on screen,
 # a slow tap on My Pets). Nothing is signed or sent. The two biggest wallets report but do not block a merge (runner speed varies).
+# Dec 1 2026 (Jake: big wallets are "a constant issue"): the 'bigload' job DOES block. It loads the two biggest wallets at phone speed
+# (CPU 4x, tools/wallet-ladder/load-check.js) and fails when the whole wallet takes too long to arrive or freezes the page too long.
 name: wallet-ladder
 on:
   pull_request:
@@ -23,6 +25,7 @@ jobs:
           - { name: middle, rungs: 'hundred,keen', big: false }
           - { name: huge, rungs: 'huge', big: true }
           - { name: biggest, rungs: 'biggest', big: true }
+          - { name: bigload, rungs: 'huge,biggest', big: false, load: true }
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +37,11 @@ jobs:
         run: |
           node --max-old-space-size=6000 tools/layout-check/rig.js > rig.log 2>&1 &
           for i in $(seq 1 120); do grep -q '^ready' rig.log && break; sleep 5; done; cat rig.log; grep -q '^ready' rig.log
+      - name: Load the biggest wallets at phone speed (blocks a merge)
+        if: matrix.load
+        run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/load-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/load.json
       - name: Open every page as each wallet
+        if: '!matrix.load'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}
       - if: always()
         uses: actions/upload-artifact@v4
