@@ -1,5 +1,5 @@
 {
- "lastBlock": 978351,
+ "lastBlock": 978354,
  "count": 594,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
@@ -7129,7 +7129,7 @@
    "species": "hyb:viking:bobo",
    "speciesLabel": "Vikbo (hybrid)",
    "rarity": "Legendary",
-   "stage": "Hatchling"
+   "stage": "Juvenile"
   }
  ]
 }
