@@ -3823,7 +3823,7 @@
    * came out foiled). From ACTIVATE_FOIL_CLOSET_BLOCK the Holo foil a pet earns by being tied to a pet token is still earned and still the wallet's copy,
    * but it starts OFF (at 0, in the Flex closet): the player puts it on any pet with pet:look:ID:EF:on. Decided by the block the look was earned
    * (p.earn.log), so a foil earned before the gate stays on its pet. Every other earned look, and every quest look, is unchanged. null = off. */
-  var ACTIVATE_FOIL_CLOSET_BLOCK = 978400; /* tip 978354 (feed, Dec 1 2026 4:55 PM UTC) + 46 */
+  var ACTIVATE_FOIL_CLOSET_BLOCK = 978385; /* tip 978368 (feed, Dec 1 2026 7:06 PM UTC) + 17: Jake asked for 2 to 3 hours out (was 978,400; the discard tier-runs gate 978,400 of PR 409 moves off it) */
   function foilClosetOn(b) { return ACTIVATE_FOIL_CLOSET_BLOCK != null && b != null && b >= ACTIVATE_FOIL_CLOSET_BLOCK; }
   function foilCloset(p, id) { if (id !== 'holo-foil' || ACTIVATE_FOIL_CLOSET_BLOCK == null) return false; var lg = p.earn && p.earn.log, i;
     for (i = 0; lg && i < lg.length; i++) if (lg[i].look === id) return foilClosetOn(lg[i].block); return false; }
