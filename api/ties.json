@@ -1,6 +1,6 @@
 {
- "lastBlock": 978261,
- "count": 582,
+ "lastBlock": 978264,
+ "count": 584,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6986,6 +6986,30 @@
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
    "stage": "Juvenile"
+  },
+  {
+   "id": 284676,
+   "asset": "A14506157777892627348",
+   "tiedBlock": 978264,
+   "tiedTx": "9f20acfed3f884523ac843157db92da2e8fb9730c786027f2953420952f507df",
+   "kind": "deed",
+   "name": "Wozoonun",
+   "species": "hyb3:wojak:snibby:funtrump",
+   "speciesLabel": "Wonibtrump (hybrid)",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 294909,
+   "asset": "A12051736119003508655",
+   "tiedBlock": 978264,
+   "tiedTx": "ae4ac020036f2a1094393a331285cdd0ae37885b472c468892f2522284a7642b",
+   "kind": "deed",
+   "name": "Nawok",
+   "species": "peepo",
+   "speciesLabel": "Peepo",
+   "rarity": "Legendary",
+   "stage": "Adult"
   }
  ]
 }
