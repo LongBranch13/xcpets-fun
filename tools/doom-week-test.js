@@ -57,8 +57,8 @@ ok(W.downFlags({ usd: 68764.4, tokens: 68515801.74 }, 68764.4, 68515701.74).supp
 var html = W.counterHtml(68000, 68e6, { btc: true, supply: false });
 ok(html.indexOf('dw-down') === html.lastIndexOf('dw-down') && html.indexOf('$68,000') < html.indexOf('dw-down') && html.indexOf('dw-down') < html.indexOf('XCPETS left') && !/price/i.test(html), 'the arrow sits beside the number that went down');
 ok(!/price/i.test(fs.readFileSync(path.join(ROOT, 'js/doom-week.js'), 'utf8').split('function paintCount')[1].split('function burners')[0]), 'the counter markup does not say price');
-ok(W.inWindow(977136) && W.inWindow(990000) && !W.inWindow(977135) && !W.inWindow(null), 'turns on at 977,136 and stays on (no end block)');
-ok(W.ENABLED === true && W.START === 977136 && W.END === 99999999 && W.SABO_ID === 1765, 'doom 2 start, open end, and Sabo id');
+ok(W.inWindow(977136) && W.inWindow(979057) && !W.inWindow(979058) && !W.inWindow(990000) && !W.inWindow(977135) && !W.inWindow(null), 'turns on at 977,136 and ends when Kekmas starts (979,058, owner Nov 30 2026)');
+ok(W.ENABLED === true && W.START === 977136 && W.END === 979058 && W.SABO_ID === 1765, 'doom 2 start, Kekmas end, and Sabo id');
 { const src = fs.readFileSync(path.join(ROOT, 'js/doom-week.js'), 'utf8');
   ['play.html', 'fight.html', 'rare-room.html', 'breed.html', 'shop.html', 'raid.html', 'cemetery.html', 'pantheon.html', 'tokens.html', 'live.html', 'ranking.html', 'pet.html'].forEach(f => ok(src.indexOf("'" + f + "': [") >= 0, 'doom sign for ' + f));
   const pg = fs.readFileSync(path.join(ROOT, 'js/v2-pages.js'), 'utf8');
