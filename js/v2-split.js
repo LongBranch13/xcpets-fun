@@ -529,6 +529,7 @@
   function openList(list, hashes, pageOwner) {
     if (!list) return [];
     var opt = artOpt(); opt.hashes = hashes || null; opt.pageOwner = pageOwner || '';
+    if (viewOwners) { if (filledFor !== viewOwners || !filledSet) { filledFor = viewOwners; filledSet = typeof WeakSet === 'function' ? new WeakSet() : null; } if (filledSet) opt.done = filledSet; } /* G Money Dec 1 2026: opened once = filled once (see fillWorld) */
     var out = [], i, p;
     for (i = 0; i < list.length; i++) {
       p = list[i];
@@ -739,7 +740,7 @@
   /* Nov 25 2026 (robot, 40,000-pet wallet): shards that arrive together were all opened (art built for every pet) in one run of promise
    * callbacks, one long freeze. After about 40 ms of that work in one task the next shard waits for a new task, so the page can paint and take taps
    * in between. Yielding after every shard halved the load speed (hundreds of timer waits), so only a busy run yields. Same pets. */
-  var runOpen = false, runT0 = 0;
+  var runOpen = false, runT0 = 0, OPEN_SLICE = 150;
   function nextTask(v) {
     var t = Date.now();
     if (typeof setTimeout !== 'function') return v;
@@ -757,14 +758,23 @@
     names = Object.keys(need);
     return Promise.all(names.map(function (nm) {
       return shardFor(folder, nm, need[nm], keep).then(nextTask).then(function (pack) {
-        var map = pack && pack.pets || {}, hashes = pack && pack.hashes || [], j, src, out = [];
-        for (j = 0; j < need[nm].length; j++) {
-          src = map[String(need[nm][j])];
-          if (!src) continue;
-          if (pack && pack.v === 3) out.push(openList([src], hashes)[0]);
-          else out.push(src);
+        /* G Money (Dec 1 2026, 18 Shock Boxes): a box is 1,000 pets with back-to-back numbers, and a shard holds 2,000 numbers, so one
+         * shard can hold 2,000 of one wallet's pets. Opening them (art for each pet) ran as one task: 1 to 2 s frozen per shard at phone
+         * speed, the biggest freezes while his page loaded. Open in slices; after ~40 ms of work in a task the next slice waits for a new
+         * task (nextTask), so the page keeps painting and taking taps. Same pets, same order. */
+        var map = pack && pack.pets || {}, hashes = pack && pack.hashes || [], list = need[nm], j = 0, out = [];
+        function slice() {
+          var end = Math.min(list.length, j + OPEN_SLICE), src;
+          for (; j < end; j++) {
+            src = map[String(list[j])];
+            if (!src) continue;
+            if (pack && pack.v === 3) out.push(openList([src], hashes)[0]);
+            else out.push(src);
+          }
+          if (j >= list.length) return out;
+          return Promise.resolve(nextTask()).then(slice);
         }
-        return out;
+        return slice();
       }, function () { return []; });
     })).then(function (groups) {
       var all = [], g, k;
@@ -821,13 +831,22 @@
     noteGraves(pg, n + 1, false);
     return false;
   }
+  /* G Money (Dec 1 2026, 35,000 living pets after 18 Shock Boxes, 'the game is not smooth'): each background batch re-assembled the whole
+   * owner world (every pet copied again, owner tables walked again, the merge step, a new world object) and the page then redrew all of
+   * My Pets for it. Past 441 pages the batches stop growing (DRAIN_MAX), so every extra 6,000 pets added one more of the biggest rebuilds:
+   * 11 rebuilds for his 1,470 pages, 1 to 2 s each at phone speed. A background batch now publishes only when the last publish is
+   * DRAIN_GAP old; the pets it read wait in pageJob (feeds, the diff merge and 'Show more' still see them) and the next batch, or the last
+   * one, publishes them all. The first batch and the last always publish at once. Display only: the same pets end up in the same world. */
+  var lastPubAt = 0, DRAIN_GAP = 12000, heldPub = false, pagingLoud = false;
   function publishJob(done) {
     if (!pageJob) return;
+    lastPubAt = Date.now(); heldPub = false;
     pageJob.pages.got = nextPage;
     publishOwner(pageJob.pets, pageJob.pages, pageJob.fights, !!done);
   }
-  function more(n) {
-    if (paging) return paging;
+  function more(n, quiet) {
+    if (paging) { if (!quiet) pagingLoud = true; return paging; } /* 'Show more' joining a background batch still gets its publish */
+    pagingLoud = !quiet;
     if (!pageJob && restView) { adoptJob(restView); restView = null; }
     if (!pageJob || !pageJob.pages) return Promise.resolve(false);
     var pg = pageJob.pages, count = n || SCREEN_PAGES, last = Math.min(pg.pages, nextPage + count), nums = [], i;
@@ -844,13 +863,21 @@
           return resolveIds(page.ids, true).then(function (pets) { page.pets = pets; });
         });
       });
-      return chain.then(function () {
-      for (i = 0; i < rows.length; i++) {
-        if (verifiedTakeover || stop) break;
-        if (!takeLiving(pg, rows[i].page, rows[i].n)) stop = true;
+      /* G Money Dec 1 2026: a background batch is up to 256 owner pages (6,000 pets); opening them all ran as one long task. Pages are
+       * taken in order as before, with a new task after ~40 ms of work (nextTask). */
+      var k = 0;
+      function takeSome() {
+        for (; k < rows.length; k++) {
+          if (verifiedTakeover || stop) break;
+          if (!takeLiving(pg, rows[k].page, rows[k].n)) stop = true;
+          if (k + 1 < rows.length && runOpen && Date.now() - runT0 >= 40) { k++; return Promise.resolve(nextTask()).then(takeSome); }
+        }
+        return null;
       }
+      return chain.then(takeSome).then(function () {
       nextPage = stop ? pg.pages : last;
       paging = null;
+      if (quiet && !pagingLoud && nextPage < pg.pages && lastPubAt && Date.now() - lastPubAt < DRAIN_GAP) { heldPub = true; return true; }
       publishJob(nextPage >= pg.pages);
       return true;
       });
@@ -903,7 +930,8 @@
     if (!pageJob || !pageJob.pages || verifiedTakeover) return;
     if (!(nextPage < pageJob.pages.pages)) { publishJob(true); if (ready) requestSync(); return; }
     drainBatch = drainBatch ? Math.min(DRAIN_MAX, drainBatch * 2) : SCREEN_PAGES;
-    more(drainBatch).then(function (ok) {
+    more(drainBatch, true).then(function (ok) {
+      if (!ok && heldPub && pageJob && !verifiedTakeover) publishJob(false); /* a failed batch never strands pets an earlier batch held back */
       if (!ok || verifiedTakeover || !pageJob) return;
       if (nextPage < pageJob.pages.pages) drain();
       else requestSync();
@@ -1108,7 +1136,7 @@
     var scripts = scriptList();
     if (!scripts || typeof Worker === 'undefined') return Promise.resolve(null);
     readyP = new Promise(function (res) {
-      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=c425bf4f15', location.href).href); }
+      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=a14b4054b6', location.href).href); }
       catch (e) { res(null); return; }
       worker.onmessage = function (ev) {
         var m = ev.data || {};

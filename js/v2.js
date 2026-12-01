@@ -660,7 +660,7 @@
    * played over and over. Now: (1) saved compact as {v:2, t:{tx:'1-1000,1003'}} (same keys, ranges per hatch tx, ~1/20 the size; old saves
    * still read); (2) the last seen set is also kept in memory, so a failed save can never re-queue a hatch in the same page. Display only:
    * V.newHatches gets exactly the same key object it always did. */
-  var hMem = null;
+  var hMem = null, hMemN = 0, hRawW = null, hTipW = null; /* hRawW: the exact seen-list text this page last saved (see notifyHatch) */
   /* hatch-replay-1114: the published world paints one owner page, then the rest.
    * A missing seen-list (a cache clear) used to baseline only that first page and then
    * open a sort screen for every older hatch. Pets already in this published tip are
@@ -695,12 +695,22 @@
   var hDbg = { calls: 0, at: 0, got: 0, why: '' }; /* read by V2Held.why() only */
   function notifyHatch(w) { dataSeen(); hDbg.calls++; hDbg.at = Date.now(); hDbg.why = 'start';
     if (!ME || !w || !w.pets) return [];
-    var raw = null; try { raw = JSON.parse(localStorage.getItem(HKEY)); } catch (e) { }
-    var persisted = hUnpack(raw);
-    var hasKeys = !!(persisted && Object.keys(persisted).length);
-    var savedTip = raw && raw.v === 2 && raw.tip != null ? Number(raw.tip) : null;
-    var seen = persisted ? Object.assign({}, persisted) : null;
-    if (hMem) seen = Object.assign(seen || {}, hMem);
+    /* G Money (Dec 1 2026, ~89,000 pets after 18 Shock Boxes): this runs on every repaint, and each run parsed the saved seen-list, unpacked
+     * it into ~89,000 keys, copied it twice and packed + saved it again (0.6 s of hUnpack alone while his page loaded at phone speed).
+     * When the saved list is still exactly what this page wrote last time, the in-memory copy (hMem) already holds all of it: use that,
+     * and save again only when a pet was added. Same keys, same answer from V.newHatches. Display only. */
+    var rawS = null; try { rawS = localStorage.getItem(HKEY); } catch (e) { }
+    var mine0 = hMem && rawS != null && rawS === hRawW, raw = null, persisted = null, hasKeys, savedTip = null, seen;
+    if (mine0) { hasKeys = hMemN > 0; seen = hMem; }
+    else {
+      try { raw = JSON.parse(rawS); } catch (e) { }
+      persisted = hUnpack(raw);
+      hasKeys = !!(persisted && Object.keys(persisted).length);
+      savedTip = raw && raw.v === 2 && raw.tip != null ? Number(raw.tip) : null;
+      seen = persisted ? Object.assign({}, persisted) : null;
+      if (hMem) seen = Object.assign(seen || {}, hMem);
+    }
+    var seenN = mine0 ? hMemN : (seen ? Object.keys(seen).length : 0);
     if (hatchTip == null) hatchTip = savedTip != null ? savedTip : (w.tip || 0);
     var settled = hatchListSettled(w);
     /* hatch-tray-1124 (owner Nov 24 2026: one Shock Box opened as three pop-ups, 47 then 353 then 600, and 'the animation just popping up is annoying').
@@ -710,8 +720,8 @@
     /* box-reveal-1124: past the cap (HDEFER_MS) the list counts as settled for 'live vs away' too. Before, a wallet whose pages were still loading
      * never set hSessTip, so every hatch (even one you watched land) went quietly into the tray. */
     var counted = settled || !!hDefer0;
-    var r = V.newHatches(w, ME, seen); hMem = r.seen;
-    if (hasKeys || settled) { try { localStorage.setItem(HKEY, JSON.stringify(hPack(r.seen))); } catch (e) { } }
+    var r = V.newHatches(w, ME, seen); hMem = r.seen; hMemN = Object.keys(r.seen).length;
+    if ((hasKeys || settled) && (!mine0 || hMemN !== seenN || (hatchTip != null && hatchTip !== hTipW))) { try { var packed = JSON.stringify(hPack(r.seen)); localStorage.setItem(HKEY, packed); hRawW = packed; hTipW = hatchTip; } catch (e) { hRawW = null; } }
     var groups = hatchKeepGroups(r.groups, hatchTip, hasKeys);
     if (hSessTip == null && counted) hSessTip = w.tip || 0;
     /* box-reveal-1124 (GMONEY via owner Nov 24 2026: 'the egg boxes dont pop up to preview like before'; owner: 'I didnt want to lose that popup.
