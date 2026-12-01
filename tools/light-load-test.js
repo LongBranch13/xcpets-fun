@@ -16,7 +16,7 @@ const split = rd('js/v2-split.js');
 ok(/var STALE = 48;/.test(split), 'a view stays up for 48 blocks of snapshot lag');
 ok(!/setTimeout\(function \(\) \{ startVerify\(\); \}, 2000\)/.test(split), 'the full check does not start by itself');
 ok(/id="splitVerify"/.test(split) && /startVerify\(\)/.test(split), 'Verify still starts the check');
-ok(/function more\(n\)/.test(split) && /SCREEN_PAGES = 7/.test(split), 'living pets load a screen at a time');
+ok(/function more\(n[,)]/.test(split) && /SCREEN_PAGES = 7/.test(split), 'living pets load a screen at a time');
 ok(!/for \(i = 1; i < pg\.pages; i\+\+\) left\.push\(i\)/.test(split), 'owner pages are not all queued up front');
 ok(/view\/p\//.test(split) && /function ensurePet[\s\S]{0,500}view\/p\//.test(split), 'one pet comes from its shard');
 ok(/function ensureDead\(/.test(split), 'the cemetery still asks for graves');
