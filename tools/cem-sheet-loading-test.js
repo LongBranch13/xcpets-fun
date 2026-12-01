@@ -50,6 +50,7 @@ const FIXTURE = () => {
       let s = await S(page);
       ok(s && s.tiles === 240 && left(s.more) === 270 - 240, '3 pages in: 270 discarded pets listed (' + JSON.stringify(s) + ')');
       ok(/Still loading your pets \(3 of 10 pages\)/.test(s.load), 'the sheet says the pets are still loading');
+      await page.click('.csac-hand summary'); /* Dec 1 2026: single pets live in the "Pick by hand" fold (the slider is the main way in) */
       await page.click('.csac-t[data-id="2"]');
       await page.evaluate(() => { for (let k = 3; k < 7; k++) window.addPage(k); });
       await page.waitForTimeout(3000);
