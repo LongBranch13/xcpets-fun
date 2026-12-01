@@ -24,7 +24,8 @@
     pyramid: { idle: 'float', theme: 'gold', eyes: [[50, 14]], eye: '#ff3030', rays: true },
     necrofrog: { idle: 'float', theme: 'necro', eyes: [[45, 20], [55, 20]], eye: '#7dff5a' },
     vader: { idle: 'sway', theme: 'shadow', eyes: [[31, 19], [42, 19]], eye: '#ff2030' },
-    blockschild: { idle: 'breathe', theme: 'spark', eyes: [[45, 16], [55, 16]], eye: '#ffe14a' } };
+    blockschild: { idle: 'breathe', theme: 'spark', eyes: [[45, 16], [55, 16]], eye: '#ffe14a' },
+    krampus: { idle: 'heave', theme: 'frost', eyes: [[38, 24.6], [49, 24.6]], eye: '#ff2a1a' } /* Kekmas Season 1 finale boss (snow falls round him) */ };
   function fxOf(id) { return FX[id] || { idle: 'breathe', theme: 'spark', eyes: [], eye: '#fff' }; }
   function rnd(seed) { var x = Math.sin(seed * 9301 + 49297) * 233280; return x - Math.floor(x); }
   function particles(theme, n) { var h = ''; for (var i = 0; i < n; i++) { var x = (rnd(i + 1) * 90 + 5).toFixed(1), d = (rnd(i + 7) * 3).toFixed(2), t = (2.2 + rnd(i + 13) * 2.4).toFixed(2), s = 1 + Math.floor(rnd(i + 21) * 2);

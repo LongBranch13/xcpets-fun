@@ -46,6 +46,11 @@ ok(others.every(p => pw(p) >= 141 && pw(p) <= 150), 'Snowmen, Reindeer and Mine 
 ok(eggs.filter(p => !p.kekmasFind).every(p => !V.isKx(p.species)), 'the other 674 eggs are normal pets');
 const si = V.seasonInfo(w, S + 20, null);
 ok(si.finds && si.finds.every(f => f.left === 0 && f.out === WANT[f.id]) && si.found.length === 16, 'seasonInfo lists the finds (all out after the sell-out)');
+const posts = require('../hatchbot/announce.js').collect(V, w, S + 20, S).filter(e => /^kekmas-find-/.test(e.key));
+ok(posts.length === 16 && posts.filter(e => e.prio >= 4).length === 16, 'HatchBot posts all 16 finds, every one a big post the caps never drop (' + posts.length + ')');
+const sp = posts.filter(e => /SANTA HAS BEEN FOUND/.test(e.text)), lastSnow = posts.filter(e => /SNOWMAN HAS BEEN FOUND/.test(e.text)).pop();
+ok(sp.length === 1 && posts.filter(e => /still frozen/.test(e.text)).length === 12 && lastSnow && /last Snowman/.test(lastSnow.text), 'Santa post + frozen-left counts (' + (lastSnow && lastSnow.text.split('\n')[0]) + ')');
+ok(!require('../hatchbot/announce.js').collect(V, w, S + 20, S).some(e => /^season-legend-/.test(e.key) && /SEASON LEGEND/.test(e.text) && w.byId[e.key.split('-').pop()] && w.byId[e.key.split('-').pop()].kekmasFind), 'no "1 in 690 pull" post for Santa');
 w = null;
 let w2 = season(false), eggs2 = w2.pets.filter(p => p.season === 1);
 ok(eggs2.length === 690 && eggs2.every(p => !V.isKx(p.species) && !p.kekmasFind), 'gate off: Season 1 eggs are all normal pets');

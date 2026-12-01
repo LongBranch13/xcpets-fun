@@ -464,6 +464,15 @@
     ['rp-cap', 'Rarepigeon courier cap', 'head', 'head', 2, 'hat', ['..mmmm...', '.mmOOmm..', 'mmmmmmmZZ']]
   ];
   RP_GEAR.forEach(function (x) { DEFS[x[0]] = { slot: x[2], tier: 3, label: x[1], at: x[3], dy: x[4] == null ? undefined : x[4], map: x[6], origin: null, exclusive: false, kind: x[5], rp: true }; });
+  /* KRAMPUS GEAR (Jake Dec 1 2026, Kekmas Season 1: "coal grip i like your idea"): RENDER-ONLY maps, same rules as RP_GEAR. NOT in ITEMS, so never in any
+   * roll pool or drop; V2Rules gives them only when the Krampus raid is won (see RAID_KRAMPUS): the Santa hat (Rare) to every wallet that hit him, the
+   * Lump of Coal (Legendary, "coal for your booty hole. it's over.") to the lucky drop and the killing blow. Both worn = the Naughty List set.
+   * [id, label, slot, at, dy, kind, map, tier] */
+  var KX_GEAR = [
+    ['kx-santa-hat', 'Krampus-stolen Santa hat', 'head', 'head', 2, 'hat', ['.......ww', '......Rww', '....RRRR.', '...RRRRr.', '..RRRRRr.', '.RRRRRRr.', 'wwwwwwwww', 'dwdwdwdwd'], 2],
+    ['kx-coal', 'Lump of Coal', 'hand', 'handR', null, 'held', ['..ZZZZ.', '.ZZnZZZ', 'ZZnZOZZ', 'ZnZOyOZ', 'ZZZZOZn', '.ZZnZZ.', '..ZZZ..'], 3]
+  ];
+  KX_GEAR.forEach(function (x) { DEFS[x[0]] = { slot: x[2], tier: x[7], label: x[1], at: x[3], dy: x[4] == null ? undefined : x[4], map: x[6], origin: null, exclusive: false, kind: x[5], kx: true }; });
   /* BITCOIN STAFF (owner, Oct 20 2026): Wizard-only ★ weapon, the meme's long brown staff tilted up-right with a big orange ₿ coin. Worn in its own
    * 'weapon' slot (right hand) so it pairs with the "Join us" sign (Grip, left hand); rolls inside the Grip pool (rollSlot 'hand', weight 5 like other ★).
    * item.since 'wiz-staff' = OFF until V2Rules.ACTIVATE_WIZ_STAFF_BLOCK is set (null now). Appended at the END of ITEMS. No grants. */
@@ -601,5 +610,5 @@
     ['sig-dodo-face', 'v2-bobo-face', '2026-10-14', 'Black-swan eye mask removed -> nearest eyewear (same as the retired Dodo face alias)'],
     ['v2-nakamoto-face', 'beam-eyes', '2026-10-14', 'Laser eyes removed (redundant) -> the regular Beam eyes']
   ];
-  return { BO_GEAR: BO_GEAR, RP_GEAR: RP_GEAR, WR_RAISER_GEAR: WR_RAISER_GEAR, GP_BATCH: GP_BATCH, FT_BATCH: FT_BATCH, FT_FLAGS: FT_FLAGS, WIZ_BATCH: WIZ_BATCH, WIZ_STAFF: WIZ_STAFF, STAR_BATCH: STAR_BATCH, SIG_SHUFFLE: SIG_SHUFFLE, RETIRED: RETIRED, CAST_KITS: CAST_KITS, reworkNakamoto: reworkNakamoto, NAKA_MAPS: NAKA_MAPS, ALIAS: ALIAS, SIG: SIG, SIG_MAPS: SIG_MAPS, isSig: isSig, sigKindOf: sigKindOf, HEAD_REDO: HEAD_REDO, EYE_GEAR: EYE_GEAR, SHADES: SHADES, SIG_HAT: SIG_HAT, SHARED_CROWNS: SHARED_CROWNS, FACE_MAPS: FACE_MAPS, FEET_MAPS: FEET_MAPS, JEWELRY: JEWELRY, BANNERS: BANNERS, BODY_MAPS: BODY_MAPS, REDRAW: REDRAW, REMOVED: REMOVED, DEFS: DEFS, ITEMS: ITEMS, LIST: LIST, KINDS: KINDS, KIND_SLOT: KIND_SLOT, PAL: PAL, install: install };
+  return { BO_GEAR: BO_GEAR, RP_GEAR: RP_GEAR, KX_GEAR: KX_GEAR, WR_RAISER_GEAR: WR_RAISER_GEAR, GP_BATCH: GP_BATCH, FT_BATCH: FT_BATCH, FT_FLAGS: FT_FLAGS, WIZ_BATCH: WIZ_BATCH, WIZ_STAFF: WIZ_STAFF, STAR_BATCH: STAR_BATCH, SIG_SHUFFLE: SIG_SHUFFLE, RETIRED: RETIRED, CAST_KITS: CAST_KITS, reworkNakamoto: reworkNakamoto, NAKA_MAPS: NAKA_MAPS, ALIAS: ALIAS, SIG: SIG, SIG_MAPS: SIG_MAPS, isSig: isSig, sigKindOf: sigKindOf, HEAD_REDO: HEAD_REDO, EYE_GEAR: EYE_GEAR, SHADES: SHADES, SIG_HAT: SIG_HAT, SHARED_CROWNS: SHARED_CROWNS, FACE_MAPS: FACE_MAPS, FEET_MAPS: FEET_MAPS, JEWELRY: JEWELRY, BANNERS: BANNERS, BODY_MAPS: BODY_MAPS, REDRAW: REDRAW, REMOVED: REMOVED, DEFS: DEFS, ITEMS: ITEMS, LIST: LIST, KINDS: KINDS, KIND_SLOT: KIND_SLOT, PAL: PAL, install: install };
 });
