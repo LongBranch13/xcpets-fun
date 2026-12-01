@@ -6,6 +6,8 @@ on:
     inputs:
       wallet: { description: 'Wallet (empty = owner)', required: false, default: '' }
       filter: { description: 'Filter to press first (all, ripe, 0-3)', required: false, default: '3' }
+      slide: { description: 'Grinder path: level chip to press then SACRIFICE (e.g. To Dread, last-1; empty = tap tiles)', required: false, default: 'last-1' }
+      seed: { description: 'Browser-only discards to seed first (0 = none)', required: false, default: '40' }
   push:
     paths: ['tools/cemprobe/**', '.github/workflows/cemprobe.yml']
 permissions: { contents: read }
@@ -22,7 +24,7 @@ jobs:
         with: { node-version: '20' }
       - run: npm install --no-save --no-package-lock playwright-core@1
       - name: Probe
-        env: { WALLET: '${{ github.event.inputs.wallet }}', FILT: '${{ github.event.inputs.filter }}', RUN: '${{ matrix.run }}' }
+        env: { WALLET: '${{ github.event.inputs.wallet }}', FILT: '${{ github.event.inputs.filter }}', RUN: '${{ matrix.run }}', SLIDE: "${{ github.event.inputs.slide || 'last-1' }}", SEED: "${{ github.event.inputs.seed || '40' }}" }
         run: |
           X=""; [ "$RUN" = full ] && X="--wait-full"; [ "$RUN" = full-cpu4 ] && X="--wait-full --cpu 4"
-          node tools/cemprobe/run.js ${WALLET:+--wallet "$WALLET"} --filter "${FILT:-3}" --watch 120 $X
+          node tools/cemprobe/run.js ${WALLET:+--wallet "$WALLET"} --filter "${FILT:-3}" --watch 120 $X ${SLIDE:+--slide "$SLIDE" --taps 0} --browser-discards "$SEED"

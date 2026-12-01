@@ -3,12 +3,12 @@
  * Opens the LIVE cemetery view-only as a wallet (localStorage xcpets-v2-me; nothing signed), opens the altar, presses a filter, taps pets,
  * then watches the page for a while and prints every long task with the JS that ran in it (CPU profile). Runs on GitHub (the cloud sandbox
  * can't reach xcpets.fun). Workflow: cemprobe.
- *   node tools/cemprobe/run.js [--base https://xcpets.fun] [--wallet ADDR] [--filter 3] [--taps 3] [--watch 90] [--cpu 1] [--browser-discards N] [--dpr 1] */
+ *   node tools/cemprobe/run.js [--base https://xcpets.fun] [--wallet ADDR] [--filter 3] [--taps 3] [--watch 90] [--cpu 1] [--browser-discards N] [--dpr 1] [--slide 'To Dread'|last-1 (Grinder path; use --taps 0)] */
 'use strict';
 const fs = require('fs');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : d; };
 const BASE = opt('--base', 'https://xcpets.fun').replace(/\/+$/, ''), ME = opt('--wallet', 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4');
-const FULL = A.includes('--wait-full'), FILT = opt('--filter', '3'), TAPS = +opt('--taps', 3), WATCH = +opt('--watch', 90), CPU = +opt('--cpu', 1), SEED = +opt('--browser-discards', 0), DPR = +opt('--dpr', 1);
+const FULL = A.includes('--wait-full'), FILT = opt('--filter', '3'), TAPS = +opt('--taps', 3), WATCH = +opt('--watch', 90), CPU = +opt('--cpu', 1), SEED = +opt('--browser-discards', 0), DPR = +opt('--dpr', 1), SLIDE = opt('--slide', '');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require('playwright-core')); }
 const out = []; const log = (...a) => { const s = a.join(' '); out.push(s); console.log(s); };
 function topOf(profile, from, to) { /* JS self + inclusive time for samples between from..to (profile microseconds) */
@@ -49,6 +49,18 @@ function topOf(profile, from, to) { /* JS self + inclusive time for samples betw
   await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start');
   const p0 = await pg.evaluate(() => { window.__lt.length = 0; return performance.now(); });
   await pg.evaluate(f => { const b = document.querySelector('.alt-filt [data-f="' + f + '"]'); if (b) b.click(); }, FILT); await pg.waitForTimeout(600);
+  if (SLIDE) { /* Grinder-style path (Dec 1 2026, Jake froze after PR 389): press a level chip, then SACRIFICE, accept the special-pets check, reach step 2 */
+    const step = async (name, fn) => { const s = Date.now(); let r; try { r = await Promise.race([pg.evaluate(fn), new Promise((_, j) => setTimeout(() => j(new Error('frozen')), 60000))]); } catch (e) { r = 'ERR ' + e.message; } log(at(), name, JSON.stringify(r), (Date.now() - s) + ' ms'); await pg.waitForTimeout(2500); };
+    await step('chips', () => [...document.querySelectorAll('#altQChips [data-qn]')].map(b => b.textContent.trim()));
+    await step('press chip ' + SLIDE, k => { const L = [...document.querySelectorAll('#altQChips [data-qn]')], b = k === 'last-1' ? L[Math.max(0, L.length - 2)] : L.find(x => x.textContent.indexOf(k) === 0) || L[L.length - 1]; if (!b) return 'no chip'; b.click(); return b.textContent.trim(); });
+    await step('cost', () => (document.getElementById('altQCost') || {}).textContent);
+    await step('drag slider', () => { const r = document.getElementById('altQN'); if (!r) return 'none'; r.value = Math.max(1, (+r.value) - 3); r.dispatchEvent(new Event('input')); r.dispatchEvent(new Event('change')); return r.value; });
+    await step('cost2', () => (document.getElementById('altQCost') || {}).textContent);
+    await step('SACRIFICE', () => { const b = document.getElementById('altQGo'); if (!b || b.disabled) return 'disabled'; b.click(); return b.textContent; });
+    await step('guard', () => { const t = document.querySelector('.sg-bg'); if (!t) return 'no guard'; const c = t.querySelector('#sgSure'); c.checked = true; c.onchange(); t.querySelector('[data-sg=all]').click(); return 'accepted'; });
+    await pg.waitForTimeout(5000);
+    await step('step', () => ({ step: V2CemeteryAltar._state().step, sum: (document.getElementById('altSum') || {}).textContent, info: (document.getElementById('altHoldInfo') || {}).textContent }));
+  }
   for (let i = 0; i < TAPS; i++) { const s = Date.now();
     const el = await pg.$('#altTiles .alt-tile:not(.on):not(.myth) .alt-tn'); if (!el) { log('no tile to tap'); break; }
     await el.scrollIntoViewIfNeeded().catch(() => {}); const bb = await el.boundingBox(); if (bb) await pg.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2);
