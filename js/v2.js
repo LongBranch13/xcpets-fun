@@ -1123,16 +1123,16 @@
    * chain poll and the fresh-world hook redrew the whole page even when nothing it shows had changed (the same world, the same block): about
    * 2 s frozen every minute, and two extra full redraws while a big wallet loads. drawSig() is what those two callers can change: the world
    * itself, its block and pet count, the chain tip, rows, balance, saved local actions and unconfirmed burns. When it is the same as the last
-   * drawn one they skip; at least every 10 minutes they draw anyway (anything time based). Every other caller (taps, burns, tabs) still
+   * drawn one they skip; once 10 minutes have passed since the last draw they draw anyway (anything time based). Every other caller (taps, burns, tabs) still
    * draws every time, exactly as before. Display only. */
-  var wIds = typeof WeakMap === 'function' ? new WeakMap() : null, wSeq = 0, drawnSig = '';
+  var wIds = typeof WeakMap === 'function' ? new WeakMap() : null, wSeq = 0, drawnSig = '', drawnAt = 0;
   function drawSig() { var w = null; try { w = world(); } catch (e) { return ''; } if (!w || !wIds) return '';
     var id = wIds.get(w); if (!id) { id = ++wSeq; wIds.set(w, id); } var mp = ''; try { mp = (S.mempool || []).map(function (x) { return x && x.tx_hash; }).join(); } catch (e) {}
     var ops = ''; try { ops = JSON.stringify(S.ops || []); } catch (e) {}
-    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, S.balanceAt, ME, ops.length, ops.slice(-200), mp, Math.floor(Date.now() / 600000)].join('|'); }
-  function renderIfChanged() { var g = drawSig(); if (g && g === drawnSig) return; render(); }
+    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, S.balanceAt, ME, ops.length, ops.slice(-200), mp].join('|'); }
+  function renderIfChanged() { var g = drawSig(); if (g && g === drawnSig && Date.now() - drawnAt < 600000) return; render(); }
   function render() {
-    try { drawnSig = drawSig(); } catch (e) { drawnSig = ''; }
+    try { drawnSig = drawSig(); drawnAt = Date.now(); } catch (e) { drawnSig = ''; }
     var w = world(), c = w.community; try { freshHunger(w); } catch (e) { } try { godUnhide(w); } catch (e) { } try { sweepHu(w); } catch (e) { } try { autoStarBackfill(w); } catch (e) { } notifyHatch(w); notifyWins(w); setTimeout(nextReveal, 0);
     $('bal').textContent = S.balanceAt ? fmt(S.balance) : '\u2013'; V2Wallet.paint(ME, $);
     $('cBurned').textContent = fmt(w._counts && w._counts.burned != null ? w._counts.burned : c.burned); $('cGame').textContent = fmt(w._counts && w._counts.burns != null ? w._counts.burns : S.rows.length); $('cPets').textContent = fmt(w._counts ? w._counts.n : w.pets.length);
@@ -2255,6 +2255,10 @@
   // ---------------------------------------------------------------- breeding
   function renderBreed(w) {
     if (window.V2Motel && V2Motel.placeOn && !V2Motel.placeOn()) return; /* hidden on every place except Gooby: do not scan the world or build cards */
+    /* Dec 1 2026 (instant load, Evan's 40,000 pets at phone speed): Play does not load js/v2-motel.js, so the check above never ran there and
+     * every redraw scanned the whole world for breeding cards nobody can see (~0.25-0.5 s per redraw at phone speed). Same check without it:
+     * the breeding panel is parked (.split-off) on every page but Gooby's, exactly what V2Motel.placeOn reads. */
+    if (!window.V2Motel && !placeShown('breedPanel')) return;
     var a = $('bA').value, b = $('bB').value, pick = window.V2Motel && V2Motel.picker ? V2Motel.picker : V.breedPicker.bind(V), L = pick(w, ME, S.tip, a, pendingBreedIds());
     if (a && !L.mine.some(function (x) { return String(x.p.id) === a && !x.why; })) a = $('bA').value = '';
     if (b && !L.partners.some(function (x) { return String(x.p.id) === b && !x.why; })) b = $('bB').value = '';
