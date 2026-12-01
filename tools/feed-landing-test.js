@@ -21,6 +21,7 @@ const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index);
 const TIP = rows[rows.length - 1].block_index, NB = TIP + 1;
 const c = load(), V = c.V2Rules;
+const eats = (p, o) => (V.ownEats ? V.ownEats(p, o, NB) : V.frEats(p, NB)); /* Dec 1 2026: a pet discarded on chain eats nothing (main went red when Jake's 4,556 discarded hungry pets made his wallet the pick) */
 if (!V.burnMeal || !V._setFeedLandBlocks) { ok(false, 'V2Rules exports burnMeal and _setFeedLandBlocks'); process.exit(1); }
 const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: TIP, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex });
 if (!V.feedRunsOn(NB) || !V.choresOn(NB)) { console.log('skip: feed runs / daily chores not open at block ' + NB); process.exit(0); }
@@ -28,7 +29,7 @@ const M = V.FEED_LAND_BLOCKS;
 ok(M >= 2, 'a feed burn gets at least 2 blocks to confirm (FEED_LAND_BLOCKS = ' + M + ')');
 
 /* a mid-size wallet with hungry pets that eat */
-const eat = {}; w.pets.forEach(p => { if (p.owner && !p.dead && !p.released && V.frEats(p, NB)) eat[p.owner] = (eat[p.owner] || 0) + 1; });
+const eat = {}; w.pets.forEach(p => { if (p.owner && !p.dead && !p.released && eats(p, p.owner)) eat[p.owner] = (eat[p.owner] || 0) + 1; });
 const me = Object.keys(eat).filter(o => eat[o] >= 20 && eat[o] <= 5000).sort((a, b) => eat[b] - eat[a])[0];
 if (!me) { console.log('skip: no wallet with 20-5,000 hungry pets'); process.exit(0); }
 const ref = V.refList(w, me, TIP, NB), hungry = ref.filter(p => V.frEats(p, NB));
@@ -59,10 +60,10 @@ const why = oldB && V.sendBlock(w, oldB, TIP, { me });
 ok(/starves before this burn/.test(why || ''), 'that burn is refused before signing: ' + String(why).slice(0, 120));
 const one = V.sendBlock(w, { tag: 'pet:feed:' + X.id, amount: X.nextMeal }, TIP, { me });
 ok(/starves before this burn/.test(one || ''), 'a single pet:feed for it is refused too');
-const P2 = hungry.find(p => p !== X), sv = (tag, pend) => V._starveSendWhy(w, V.parseTag(tag), me, NB, (pend || []).map(g => V.parseTag(g)));
+const P2 = hungry.find(p => p !== X && !V.starvesBy(p, NB + 144)), sv = (tag, pend) => V._starveSendWhy(w, V.parseTag(tag), me, NB, (pend || []).map(g => V.parseTag(g)));
 ok(/starves within/.test(sv('pet:fr:' + X.id) || ''), 'a gear roll naming it is refused (the rules refuse a dead pet)');
 ok(/starves within/.test(sv('pet:breed:' + P2.id + ':' + X.id) || '') && /starves within/.test(sv('pet:quest:' + X.id + ':SPAM') || ''), 'a breed or quest naming it is refused');
-ok(sv('pet:fr:' + P2.id) === null, 'no false alarm for a pet that does not starve');
+ok(sv('pet:fr:' + P2.id) === null, 'no false alarm for a pet that does not starve (#' + P2.id + ': ' + sv('pet:fr:' + P2.id) + ')');
 const pendFeed = sv('pet:fr:' + X.id, ['pet:feed:' + X.id]);
 ok(!/starves/.test(pendFeed || ''), 'not refused for starving while a feed for it is still waiting to confirm');
 Object.assign(X, keepX);
@@ -82,7 +83,7 @@ Z.zombie = keepZ;
  * the rest get other meal sizes, and its feed list shrinks under the next runs burns (chores-discard-test on main, Nov 28 2026: 55 planned, 14
  * fed, 2 burns "no pets at those places"). The trigger pet is fed alone. */
 if (V.mythicDiscountOn && V.mythicDiscountOn(NB)) {
-  const own = {}; w.pets.forEach(p => { if (p.owner && !p.dead && !p.released && V.frEats(p, NB)) (own[p.owner] = own[p.owner] || []).push(p); });
+  const own = {}; w.pets.forEach(p => { if (p.owner && !p.dead && !p.released && eats(p, p.owner)) (own[p.owner] = own[p.owner] || []).push(p); });
   const fresh = Object.keys(own).filter(o => !(w.mythicOwners && w.mythicOwners[o] != null) && own[o].length >= 5 && own[o].length <= 3000).sort((a, b) => own[b].length - own[a].length)[0];
   if (!fresh) console.log('skip first Mythic: no wallet without a Mythic and with 5+ hungry pets');
   else {
@@ -104,7 +105,28 @@ if (V.mythicDiscountOn && V.mythicDiscountOn(NB)) {
       const wait = V.sendBlock(w, { tag: 'pet:feed:' + own[fresh].find(p => p.id !== one && V.burnMeal(p, NB)).id, amount: 1e6 }, TIP, { me: fresh, pending: ['pet:feed:' + one] });
       ok(/still confirming/.test(wait || ''), 'another feed waits while the first-Mythic feed confirms: ' + String(wait).slice(0, 100));
     }
+    /* Dec 1 2026 (main red, issue 401): a hungry pet DISCARDED on chain (pet:hd) one meal from Mythic was picked as the first Mythic, fed
+     * "alone", then dropped as outside the eater list, so "Do it all in one burn" fed no pet at all (Jake's wallet). The rules refuse a discarded
+     * pet's meal, so it can never be the first Mythic, and every other hungry pet is planned as usual. */
     if (T) { T.care = keepT.care; if (w.mythicGot) { if (keepT.got) w.mythicGot[T.id] = keepT.got; else delete w.mythicGot[T.id]; } }
+    const D = own[fresh].find(p => !p.ascended && V.petThresholds(w, p, NB)[5] > 21000 && V.burnMeal(p, NB));
+    if (!D) console.log('skip discarded first Mythic: no pet to use');
+    else {
+      const keepD = { care: D.care, hd: D.hd, hdH: D.hdH, got: w.mythicGot && w.mythicGot[D.id] };
+      D.care = V.petThresholds(w, D, NB)[5] - 1; if (w.mythicGot) delete w.mythicGot[D.id];
+      ok(V.firstMythicPets(w, fresh, [D], NB).length === 1, 'before its discard, #' + D.id + ' is a first-Mythic trigger');
+      D.hd = fresh; delete D.hdH; /* discarded on chain by its owner */
+      const rest = w.pets.filter(p => V.ownEats(p, fresh, NB)), anyT = V.firstMythicPets(w, fresh, rest, NB).length > 0;
+      ok(V.firstMythicPets(w, fresh, own[fresh], NB).every(p => p.id !== D.id), 'discarded #' + D.id + ' is never the first Mythic, even in an unfiltered list');
+      ok(!rest.some(p => p.id === D.id), 'ownEats leaves the discarded pet out');
+      const Pd = V.dailyChoresPlan(w, fresh, NB, {}), rd = V.feedRunsQueue(w, fresh, null, NB), qd = V.feedQueue(w, fresh, null, NB);
+      const want = anyT ? 1 : rest.length;
+      ok(Pd && !ids(Pd.plans).includes(D.id) && ids(Pd.plans).length === want && Pd.parts.firstMythic !== D.id, 'Daily chores leaves #' + D.id + ' out and still feeds the ' + want + ' real eater(s) (fed ' + (Pd ? ids(Pd.plans).length : 0) + ')');
+      ok(rd && !ids(rd).includes(D.id) && ids(rd).length === want, 'feed runs leave it out and feed the ' + want + ' real eater(s) (fed ' + (rd ? ids(rd).length : 0) + ')');
+      ok(!ids(qd).includes(D.id) && ids(qd).length === want, 'Feed all leaves it out and feeds the ' + want + ' real eater(s)');
+      ok(Pd && Pd.plans.every((p, i) => V.sendBlock(w, p, TIP, { me: fresh, pending: Pd.plans.slice(0, i).map(q => q.tag) }) === null), 'every one of those chores burns passes the check before signing');
+      D.care = keepD.care; D.hd = keepD.hd; if (keepD.hdH !== undefined) D.hdH = keepD.hdH; if (w.mythicGot) { if (keepD.got) w.mythicGot[D.id] = keepD.got; else delete w.mythicGot[D.id]; }
+    }
   }
 }
 
