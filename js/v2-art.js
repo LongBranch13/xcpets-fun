@@ -274,7 +274,10 @@
     opt = opt || {};
     var p = {}, ks = Object.keys(rec || {}), i;
     for (i = 0; i < ks.length; i++) p[ks[i]] = rec[ks[i]];
-    fillOwners(p, opt.owners, opt.pageOwner || '');
+    /* opt.done (G Money, Dec 1 2026): the caller's WeakSet for this owner table (js/v2-split.js fillWorld). The pet is walked here once;
+     * fillWorld used to walk every opened pet again after each batch (3 s at phone speed for his 35,000 pets). The worn copies and the art
+     * made below come from values already filled here, so they hold no markers. */
+    fillOwners(p, opt.owners, opt.pageOwner || '', opt.owners && opt.done ? opt.done : undefined);
     if (p.worn) {
       var worn = [], j;
       for (j = 0; j < p.worn.length; j++) worn.push(openGear(p.worn[j], p.owner, p.id, opt));
