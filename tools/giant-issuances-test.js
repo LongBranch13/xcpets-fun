@@ -82,6 +82,32 @@ function box(fetchImpl) {
     const a = await box(mk(false)).V2Sales._pages('/assets/A1000000000000000001/issuances?verbose=true');
     let b = null, be = null; try { b = await box(mk(true)).V2Sales._pages('/assets/A1000000000000000001/issuances?verbose=true'); } catch (e) { be = e; }
     ok(a.length === 2500 && !be && b && JSON.stringify(b) === JSON.stringify(a), 'paged reads: a node that refuses big pages gives the same ' + (b ? b.length : 0) + ' rows (' + (be && be.message) + ')'); }
+  /* Dec 1 2026 (burn check down): the public nodes now refuse answers over 8 MB with HTTP 422 response_too_large. That is 'too big':
+   * the read asks smaller pages, gives the same rows, and never marks the node dead (it used to be dead for the server process's life) */
+  { const R = []; for (let i = 0; i < 2500; i++) R.push({ tx_index: i, description: i > 1200 && i < 1260 ? big : 'ok' });
+    const TOO = { error: 'response_too_large', message: 'Request a smaller page. Do not retry writes automatically.', limit_bytes: 8388608 };
+    const hosts = []; const mk = url => { url = String(url); hosts.push(url.split('/v2/')[0]); const m = /limit=(\d+)(?:&cursor=(\d+))?$/.exec(url); if (!m) return Promise.resolve(resp(404, {}));
+      const lim = +m[1], from = m[2] ? +m[2] : 0, page = R.slice(from, from + lim);
+      if (lim > 10 && page.some(r => r.description === big)) return Promise.resolve(resp(422, TOO));
+      return Promise.resolve(resp(200, { result: page, next_cursor: from + lim < R.length ? String(from + lim) : null })); };
+    const w = box(mk); let b = null, be = null; try { b = await w.V2Sales._pages('/assets/A1000000000000000001/issuances?verbose=true'); } catch (e) { be = e; }
+    ok(!be && b && b.length === 2500 && b.every((r, i) => r.tx_index === i), '422 response_too_large: paged read shrinks and gives the same ' + (b ? b.length : 0) + ' rows (' + (be && be.message) + ')');
+    ok(new Set(hosts).size === 1, '422: stayed on the first node (' + Array.from(new Set(hosts)).join(', ') + ')');
+    let dead = {}; try { dead = (JSON.parse(w.sessionStorage.getItem('xcpets-dead-nodes') || '{}').n) || {}; } catch (e) { }
+    ok(!Object.keys(dead).length, '422: no node marked dead');
+    /* the mint scan and block events also go through a 422 */
+    const n2 = node(false), f422 = url => { const m = /limit=(\d+)/.exec(String(url)); if (m && +m[1] > 10 && /\/issuances\?/.test(url)) { const from = (/cursor=(\d+)/.exec(url) || [0, 0])[1]; if (rows.slice(+from, +from + +m[1]).some(r => r.giant)) return Promise.resolve(resp(422, TOO)); } return n2.f(url); };
+    let g = null, ge = null; try { g = await box(f422).V2Sales._mintScan([{ block_index: G + 5000 }]); } catch (e) { ge = e; }
+    ok(!ge && g && JSON.stringify(g.slice().sort()) === JSON.stringify(want.slice().sort()), '422: mint scan gives the same token list (' + (ge && ge.message) + ')'); }
+  /* the game server keeps the mint scan across restarts: a fresh process given the saved scan reads only the newest rows */
+  { const n = node(false), w = box(n.f); const a = await w.V2Sales._mintScan([{ block_index: G + 5000 }]); const c1 = n.calls.length, saved = JSON.parse(JSON.stringify(w.V2Sales.mintScanState()));
+    ok(saved && saved.G === G && saved.top === G + 5000, 'mint scan state can be saved (top ' + (saved && saved.top) + ')');
+    const n2 = node(false), w2 = box(n2.f); w2.V2Sales.mintScanState(saved); const b = await w2.V2Sales._mintScan([{ block_index: G + 5000 }]);
+    ok(JSON.stringify(b.slice().sort()) === JSON.stringify(a.slice().sort()), 'restored scan: same token list');
+    ok(n2.calls.length < c1, 'restored scan reads only the newest rows: ' + n2.calls.length + ' requests vs ' + c1);
+    const w3 = box(node(false).f); w3.V2Sales.mintScanState({ G: G - 1, top: G + 5000, at: {} }); const c = await w3.V2Sales._mintScan([{ block_index: G + 5000 }]);
+    ok(JSON.stringify(c.slice().sort()) === JSON.stringify(a.slice().sort()), 'a saved scan for another gate is not used');
+    w3.V2Sales.mintScanState('junk'); ok(w3.V2Sales.mintScanState() === null, 'a bad saved scan is dropped'); }
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

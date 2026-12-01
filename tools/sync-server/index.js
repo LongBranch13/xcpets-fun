@@ -104,6 +104,8 @@ function salesIo(bases, boot, root) {
   const chain = chainFns(root);
   return { getJson, hashOf, mempool, mempoolHeight, gates, seed: ctx.XCPETS_BLOCK_HASHES || seedHashes(), mergeRows: (j, rows, tip) => chain.mergeRows(j, rows, tip),
     normalize: d => ctx.V2Sales && ctx.V2Sales.normalizeDex ? ctx.V2Sales.normalizeDex(d) : d,
+    /* the sales read's last token scan, kept in follow-state.json across restarts (js/v2-sales.js mintScanState) */
+    mintScan: v => { try { return ctx.V2Sales && ctx.V2Sales.mintScanState ? JSON.parse(JSON.stringify(ctx.V2Sales.mintScanState(v)) || 'null') : null; } catch (e) { return null; } },
     loadDex: async (rows, cx) => { if (!V.salesGate || V.salesGate() == null) return null; if (!ctx.V2Sales) throw new Error('sales');
       const d = await ctx.V2Sales.loadDex(rows, { tip: cx.tip, hashes: cx.hashes });
       if (ctx.V2Sales.loadDex.lastAssets) salesIo.assets = ctx.V2Sales.loadDex.lastAssets.slice();
@@ -124,6 +126,16 @@ function writeLatest(dataDir, latest) {
   /* the per-rsig pointer first, so a page never sees latest.json name a world whose own pointer is missing */
   for (const d of dirs.reverse()) { fs.mkdirSync(d, { recursive: true }); const f = path.join(d, 'latest.json'); fs.writeFileSync(f + '.tmp', body); fs.renameSync(f + '.tmp', f); }
 }
+/* see main(): restart for new rules only once their world is built (or it can't be: no rsig change, follower not ready or failing,
+ * a build failed since, or waited too long) and never during a build */
+function rulesRestartDue(o) {
+  if (!o.wanted || startSnapshot.running) return false;
+  const st = o.state || {}, now = o.now || Date.now();
+  if (!o.rsig || (st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) return true;
+  if (!st.ready || LOOP.errorRun >= 3 || (startSnapshot.failAt && startSnapshot.failAt > o.at)) return true;
+  return now - o.at > Math.max(5, +(process.env.XP_RULES_RESTART_WAIT_MIN || 40)) * 60000;
+}
+function hasRsigWorld(dataDir, rsig) { try { const j = JSON.parse(fs.readFileSync(path.join(dataDir, 'world', rsig, 'latest.json'), 'utf8')); return !!(j && j.rsig === rsig && j.tip); } catch (e) { return false; } }
 function backfillRsigLatest(dataDir) {
   const latest = readLatest(dataDir); if (!latest || !/^r[0-9a-f]{32}$/.test(latest.rsig || '')) return;
   const f = path.join(dataDir, 'world', latest.rsig, 'latest.json');
@@ -304,6 +316,17 @@ function ckTick(state, dataDir, codeDir) {
   try { CK.proc.send({ cmd: 'load', codeDir: codeDir || '', worldDir: worldDir, rsig: latest.rsig, rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex }); }
   catch (e) { CK.busy = false; ckStop('crashed'); }
 }
+/* Dec 1 2026: after a restart the check service is loaded before a catch-up build starts. A build blocks a full load (both need the
+ * memory), so the check used to stay down for the whole build (minutes) after every restart whose world was 6+ blocks behind. When a
+ * world for these rules exists, the build waits (at most XP_CHECK_FIRST_MIN, default 5 min, after the start) until the check service has
+ * loaded it; the check then advances block by block through the build as usual. New rules (no world for them yet) build at once. */
+const BOOT_AT = Date.now();
+function ckFirst(state, newRules) {
+  if (newRules || CK.loads > 0 || CK.state === 'off' || process.env.XP_CHECK_FIRST === '0') return false;
+  if (/^(failed|crashed|low-memory)$/.test(CK.state)) return false;
+  if (!state.world || !state.world.tip || !state.world.rsig) return false;
+  return Date.now() - BOOT_AT < Math.max(1, +(process.env.XP_CHECK_FIRST_MIN || 5)) * 60000;
+}
 /* used by POST /xp/v1/check: answers only from a world at the follower's tip, within 2.5 s */
 function ckAsk(state, body) {
   return new Promise(res => {
@@ -381,7 +404,7 @@ function recordStart(dataDir) {
   try { fs.mkdirSync(dataDir, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(a)); fs.renameSync(f + '.tmp', f); } catch (e) { }
   return a;
 }
-const FOLLOW_KEYS = ['tip', 'tipHash', 'rows', 'hashes', 'dex', 'dexTip', 'dexHash', 'dexAssets'];
+const FOLLOW_KEYS = ['tip', 'tipHash', 'rows', 'hashes', 'dex', 'dexTip', 'dexHash', 'dexAssets', 'mscan'];
 function saveFollow(dataDir, state) {
   if (!state.ready || !state.tip || !Array.isArray(state.rows)) return false;
   const o = { v: 1, at: new Date().toISOString() }; FOLLOW_KEYS.forEach(k => { o[k] = state[k]; });
@@ -446,10 +469,12 @@ function main() {
   const port = +(process.env.XP_PORT || 8787);
   httpd.server.listen(port, '127.0.0.1');
   const rules = follower(dataDir);
+  const bootCode = rules.dir(); /* the rule files this process loaded; its check service keeps them until the restart for new rules */
   let io0 = null;
   try { io0 = rules.dir() ? salesIo(bases, boot, rules.dir()) : null; } catch (e) { console.error('rules: main copy did not load, using the installed files'); io0 = null; }
   if (!io0) io0 = salesIo(bases, boot);
   state.gates = io0.gates;
+  if (saved && saved.mscan && io0.mintScan) { io0.mintScan(saved.mscan); LOOP.mscanTop = saved.mscan.top || 0; }
   const io = Object.assign({}, io0, { upstream: 'public', seed: io0.seed });
   /* Nov 24 2026: after the second never-freeze repair every step failed on the server while the same code followed the chain from the
    * public Counterparty nodes (tools/followprobe.js). When the configured nodes fail 6 steps in a row, the follower reads from the
@@ -462,14 +487,23 @@ function main() {
   /* After the builder's files changed on main: the gates and the chain merge must come from the new copy too. Nov 22 2026: loading
    * a second rules context in this process (and its sales data) ran the service out of heap within minutes, every time main moved.
    * Now the service restarts itself instead (systemd starts it again and it loads the new copy once), but never during a build. */
-  let restartWanted = null;
-  function adopt(r) { if (!r || !r.changed) return; restartWanted = r.rsig || 'new files'; console.log('rules: builder files changed (' + restartWanted + '); restarting the service once no build runs'); }
+  let restartWanted = null, restartRsig = null, restartAt = 0;
+  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) restartAt = Date.now(); restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
+    console.log('rules: builder files changed (' + restartWanted + '); restarting the service once the world for them is built and no build runs'); }
+  /* Dec 1 2026 (HatchBot: "the burn check is down", ~15 min after every rules merge): the service used to restart as soon as main's
+   * rules changed. The new process then had no check service until its first follow step (minutes) AND a full world build for the new
+   * rules (minutes more) were done, and the pages still running the previous rules (the site deploys only once the new world exists)
+   * lost their server check at once. Now this process builds the new rules' world first, from main's copy, in its child builder, while
+   * its check service keeps answering for the pages on the previous rules; it restarts only once that world is published, so the new
+   * process finds a current world for its rules and its check service loads within a minute. It restarts anyway when the rules
+   * signature did not change, when the follower can't build (not ready / failing), after a failed build, or after XP_RULES_RESTART_WAIT_MIN. */
+  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, at: restartAt, state: state, dataDir: dataDir }); }
   let timer = null, held = false;
   const every = Math.max(1, +(process.env.XP_SNAPSHOT_EVERY || 6));
   /* Nov 24 2026: a failed step used to be retried every 10 s from scratch, the whole sales read included, which can keep a public
    * node's rate limit closed for good. After a failure the next step waits 20 s, 40 s, ... up to 5 minutes. */
   const loop = singleFlight(async function () { if (LOOP.errorRun && Date.now() - LOOP.lastFailAt < backoffMs()) return; LOOP.runningSince = Date.now(); let ok = false; try {
-    if (restartWanted && !startSnapshot.running) { console.log('rules: restarting to load ' + restartWanted); clearInterval(timer); ckStop('off'); setTimeout(() => process.exit(75), 200); return; }
+    if (restartDue()) { console.log('rules: restarting to load ' + restartWanted); clearInterval(timer); ckStop('off'); setTimeout(() => process.exit(75), 200); return; }
     if (!(process.env.XP_HOLD === '1' && held)) { const usePub = pubOn && (LOOP.errorRun >= 6 || LOOP.pubSticky) && LOOP.steps % 30 !== 0; LOOP.fallback = usePub;
       if (usePub) { await tick(state, pubIo()); LOOP.pubSticky = true; } else { io.upstream = io0.upstreamOf(); await tick(state, io); LOOP.pubSticky = false; } ok = true; state.upstream = usePub ? 'public' : io.upstream === 'private' ? 'private' : 'public'; if (process.env.XP_HOLD === '1' && state.ready) held = true; }
     const latest = readLatest(dataDir); if (latest && latest.tip) state.world = { ready: true, rsig: latest.rsig, tip: latest.tip, manifest: latest.manifest };
@@ -477,11 +511,11 @@ function main() {
     const cooled = !startSnapshot.failAt || Date.now() - startSnapshot.failAt > 10 * 60 * 1000;
     /* main's rules changed: build now with them instead of waiting for the next 6 blocks */
     const newRules = !!(rules.state.rsig && state.world && state.world.rsig && state.world.rsig !== rules.state.rsig && rules.dir());
-    if (process.env.XP_SNAPSHOT !== '0' && state.ready && state.lag < 2 && cooled && (!state.world || !state.world.tip || behindSnap >= every || newRules)) { if (!ckBuildRoom()) ckStop('paused'); startSnapshot(state, dataDir, rules.dir()); }
-    ckTick(state, dataDir, rules.dir());
+    if (process.env.XP_SNAPSHOT !== '0' && state.ready && state.lag < 2 && cooled && (!state.world || !state.world.tip || behindSnap >= every || newRules) && !ckFirst(state, newRules)) { if (!ckBuildRoom()) ckStop('paused'); startSnapshot(state, dataDir, rules.dir()); }
+    ckTick(state, dataDir, restartWanted ? bootCode : rules.dir());
     rules.poll().then(adopt, () => {});
     if (ok || held) { LOOP.lastOkAt = Date.now(); LOOP.errorRun = 0; }
-    if (ok && state.ready && state.tip > LOOP.savedTip) { if (saveFollow(dataDir, state)) LOOP.savedTip = state.tip; console.log('sync: tip ' + state.tip + ', heap ' + Math.round(process.memoryUsage().heapUsed / 1048576) + ' MB of ' + HEAP_LIMIT_MB); }
+    if (ok && state.ready && state.tip > LOOP.savedTip) { if (io0.mintScan) state.mscan = io0.mintScan(); if (saveFollow(dataDir, state)) LOOP.savedTip = state.tip; console.log('sync: tip ' + state.tip + ', heap ' + Math.round(process.memoryUsage().heapUsed / 1048576) + ' MB of ' + HEAP_LIMIT_MB); }
   } catch (e) { LOOP.errors++; LOOP.errorRun++; LOOP.lastError = errCode(e); LOOP.lastHint = errHint(e); LOOP.lastStep = state.step || null; LOOP.lastFailAt = Date.now();
       /* the sales code marks a node dead for the life of the process after one hard failure; after 4 sales failures in a row a fresh
        * process (systemd starts it again within seconds, the published world stays served) gets clean node state */
@@ -493,4 +527,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };

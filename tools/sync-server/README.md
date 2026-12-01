@@ -48,6 +48,24 @@ The world builder no longer depends on the rule files someone copied onto the se
 
 Each rsig also keeps its own pointer, `/xp/v1/world/<rsig>/latest.json`. During a rules change, pages that still run the previous rules keep finding the previous world there instead of rebuilding everything in the browser.
 
+## Rules merges keep the burn check up (Dec 1 2026)
+
+HatchBot reported "the burn check is down" after rules merges: the service restarted the moment main's rules changed, and the new
+process had no check service until its first follow step (the full token scan, minutes) and a full world build for the new rules
+(minutes more) were done. Pages still on the old rules (the site deploys only once the new world exists) lost their server check too.
+
+- The service now builds the new rules' world first, from main's copy, in its child builder, while its check service (old rules, the
+  rule files it started with) keeps answering. It restarts once that world is published (`rulesRestartDue`); it restarts anyway when
+  the rules signature did not change, the follower is not ready or failing, a build failed, or after `XP_RULES_RESTART_WAIT_MIN` (40).
+- After any restart, a catch-up build waits until the check service has loaded a world for these rules (`ckFirst`, at most
+  `XP_CHECK_FIRST_MIN`, default 5; `XP_CHECK_FIRST=0` off), then the check advances through the build as usual.
+- The Counterparty nodes now refuse answers over 8 MB with HTTP 422 `response_too_large`. js/v2-sales.js treats that as "page too big"
+  (asks smaller pages, never marks the node dead); tools/recent-events.js too.
+- The token mint scan is saved in follow-state.json (`mscan`) and restored on start, so the first step after a restart reads only the
+  newest issuances.
+
+Test: `node tools/rules-restart-order-test.js`, `node tools/giant-issuances-test.js`. Reaches the server only through a server-repair run.
+
 ## Never freeze (Nov 24 2026)
 
 Nov 23 2026 the follower sat at 977,257 for hours. Two causes, both silent:
