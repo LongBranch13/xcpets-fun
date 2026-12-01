@@ -1,6 +1,6 @@
 {
- "lastBlock": 978349,
- "count": 593,
+ "lastBlock": 978351,
+ "count": 594,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -7118,6 +7118,18 @@
    "speciesLabel": "Mumu",
    "rarity": "Uncommon",
    "stage": "Juvenile"
+  },
+  {
+   "id": 317725,
+   "asset": "A1818181818181818188",
+   "tiedBlock": 978350,
+   "tiedTx": "643a93c14e87f59537bbfcabd212d0a7f9f8e9ca372eaf78ae819f9d16e017e9",
+   "kind": "deed",
+   "name": "Pehubook",
+   "species": "hyb:viking:bobo",
+   "speciesLabel": "Vikbo (hybrid)",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
   }
  ]
 }
