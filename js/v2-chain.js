@@ -763,7 +763,7 @@
     Object.defineProperty(w, '__ix', { configurable: true, enumerable: false, get: function () { if (X) return X; var on = new Map(), own = new Map(), seq = new Map(), n = 0, it = w.items || {}, ks = Object.keys(it), i, g, a, m;
       for (i = 0; i < ks.length; i++) { g = it[ks[i]]; if (!g || typeof g !== 'object') continue; seq.set(g, n++); a = on.get(g.on); if (!a) { a = []; on.set(g.on, a); } a.push(g); m = own.get(g.owner); if (!m) { m = {}; own.set(g.owner, m); } m[g.item] = (m[g.item] || 0) + 1; }
       X = { on: on, own: own, seq: seq, n: n, view: 1 }; (typeof queueMicrotask === 'function' ? queueMicrotask : function (f) { Promise.resolve().then(f); })(drop); return X; } }); }
-  function setViewWorld(w) { if (!S.view || !w) return; if (window.V2Merge && lastW && lastW !== w) { try { V2Merge.carry(lastW, w, ME); } catch (eM) {} } viewIx(w); lastW = w; lastOps = JSON.stringify(S.ops || []); clearTimeout(viewPaint); viewPaint = setTimeout(repaint, 200); }
+  function setViewWorld(w) { if (!S.view || !w) return; if (window.V2Merge && lastW && lastW !== w) { try { V2Merge.carry(lastW, w, ME); } catch (eM) {} } try { if (window.V2ViewLog) V2ViewLog.attach(w); } catch (eL) {} /* G Money Dec 1 2026: the burn lines ride on every new world, so js/v2-view-log.js no longer redraws the page per owner-page batch */ viewIx(w); lastW = w; lastOps = JSON.stringify(S.ops || []); clearTimeout(viewPaint); viewPaint = setTimeout(repaint, 200); }
   watchWallet();
   /* ready(): the page's world is up (Nov 25 2026). The tickers (Fire Sale banner, halving ribbon, saved spins, data lag) waited for 'no #v2boot
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
