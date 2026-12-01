@@ -65,7 +65,11 @@
     return list.map(function (u) { u = String(u || '').replace(/\/+$/, ''); if (!u || /xcp\.fun/i.test(u)) return ''; return /\/v2$/.test(u) ? u : u + '/v2'; }).filter(function (u) { if (!u || seen[u]) return false; seen[u] = 1; return true; }); }
   function coreBases() { return readBases(); }
   function cacheHost(u) { return /node\.xcpets\.fun/i.test(String(u || '')); }
-  function softFail(e) { return !!(e && (e.busy || e.http === 429 || e.http === 503)); }
+  function softFail(e) { return !!(e && (e.busy || e.http === 429 || e.http === 503 || tooBig(e))); }
+  /* Dec 1 2026 (burn check down): the Counterparty nodes now refuse an answer over 8 MB with HTTP 422 {"error":"response_too_large",
+   * "message":"Request a smaller page..."}. That is 'page too big', never 'node broken': ask a smaller page, and never mark the node dead
+   * for it (it was marked dead for the life of the game server's process, so every later read went to the slow last node). */
+  function tooBig(e) { return !!(e && (e.http === 413 || (e.http === 422 && /response_too_large|smaller page/i.test(e.message || '')))); }
   function noteNet(base, e) { if (isNet(e) && !cacheHost(base)) markNet(base); }
   function noteDead(base, e) { if (softFail(e) || cacheHost(base) || (e && e.status === 404)) return; DEAD[base] = 1; try { sessionStorage.setItem('xcpets-dead-nodes', JSON.stringify({ at: Date.now(), n: DEAD })); } catch (x) {} }
   function isNet(e) { return !!e && !e.busy && e.status == null && !/DEX API \d/.test(e.message || '') && (e.name === 'AbortError' || /abort|fetch|network|timed out|load failed/i.test(e.message || String(e))); }
@@ -81,8 +85,8 @@
    * page caps count rows (k in units of the full page). */
   function shrinkPages(full) { var st = { lim: full, small: 0 };
     st.took = function (L) { if (L < full && --st.small <= 0) st.lim = full; return L / full; };
-    /* only a failure that looks like 'page too big' (dropped socket / timeout, 502, 504, 413) shrinks: a 400 or 500 keeps its own handling (feed-invalid-order) */
-    st.fail = function (L, e) { var h = e && e.http; if (L > 1 && e && e.status !== 404 && !e.busy && (h ? h === 502 || h === 504 || h === 413 : true)) { st.lim = Math.max(1, Math.floor(L / 10)); st.small = 20; return true; } return false; };
+    /* only a failure that looks like 'page too big' (dropped socket / timeout, 502, 504, 413, 422 response_too_large) shrinks: a 400 or 500 keeps its own handling (feed-invalid-order) */
+    st.fail = function (L, e) { var h = e && e.http; if (L > 1 && e && e.status !== 404 && !e.busy && (h ? h === 502 || h === 504 || tooBig(e) : true)) { st.lim = Math.max(1, Math.floor(L / 10)); st.small = 20; return true; } return false; };
     return st; }
   function pagesAt(base, path, cap) { var out = [], k = 0, seen = {}, sp = shrinkPages(1000);
     function go(cur) { var L = sp.lim; return getJ(base + path + (path.indexOf('?') < 0 ? '?' : '&') + 'limit=' + L + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) {
@@ -190,6 +194,10 @@
       return go(null).catch(function (e) { noteNet(base, e); noteDead(base, e); return on(i + 1); }); }
     return on(0); }
   var MSCAN = null; /* the last complete mint-token scan: { G, top: newest block seen, at: { asset: block of its mint issuance } } */
+  /* Dec 1 2026: the game server keeps the last scan across its restarts (follow-state.json), so the first step after a restart reads only
+   * the newest rows instead of every issuance back to the gate (minutes, and the burn check waits for that first step). Same check as an
+   * in-memory scan: only used for the same gate, and re-read from 6 blocks under its newest block. */
+  function mintScanState(v) { if (v !== undefined) { MSCAN = v && typeof v === 'object' && v.G != null && v.top > 0 && v.at && typeof v.at === 'object' ? { G: +v.G, top: +v.top, at: v.at } : null; } return MSCAN; }
   /* sale-cache: a verified BASE copy of the sale data (CI's api/boot.json, or this browser's last verified read) is stamped {tip, hash, assets}.
    * It is used only when (1) the fresh chain read has the SAME block hash at base.tip (no reorg), and (2) a full node's per-block event list
    * for EVERY block base.tip+1 .. tip was read. Tokens touched by any of those events (by asset name, or by one of their order / match hashes),
@@ -343,7 +351,7 @@
     if (PREVIEW) return Promise.resolve(plan);
     return fetch('api/token-meta-state.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
       .then(function (st) { var w = TP.serviceWhy(st, tip); if (w) throw new Error(w); return plan; }); }
-  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _mintScan: nodeMintAssets, _pages: pages, _memClear: function () { mem = {}; }, _blockEvents0: blockEvents0, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
+  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _mintScan: nodeMintAssets, mintScanState: mintScanState, _pages: pages, _memClear: function () { mem = {}; }, _blockEvents0: blockEvents0, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
   if (!$('shop')) return;
   /* Spam City is one package: Buy / Sell (pet tokens) / Trade (swaps) / Gift (one or many), one launch gate (V.spamCityGate).
    * Trade + Gift reuse js/v2-gift.js flows; they confirm on play.html exactly like the pet.html / play.html entry points. */

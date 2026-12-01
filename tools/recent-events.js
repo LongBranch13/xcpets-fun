@@ -32,7 +32,7 @@ async function getJ(u, tries = 7) {
   for (let n = 0; ; n++) {
     let ra = null;
     try { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (r.status === 429 || r.status >= 500) { ra = Number(r.headers.get('retry-after')); throw new Error('HTTP ' + r.status); }
-      if (!r.ok) { const e = new Error('HTTP ' + r.status); e.fatal = 1; throw e; } return await r.json(); }
+      if (!r.ok) { const e = new Error('HTTP ' + r.status); e.fatal = 1; e.http = r.status; throw e; } return await r.json(); }
     catch (e) { if (e.fatal || n + 1 >= tries) throw e; await wait(ra > 0 ? Math.min(ra, 30) * 1000 : 2000 * (n + 1)); }
   }
 }
@@ -45,9 +45,13 @@ async function onNode(base, prev) {
   async function one(b) {
     const h = H[b], p = prev && prev.blocks && prev.blocks[b];
     if (p && p.hash === h && p.complete === true && Array.isArray(p.events)) { blocks[b] = Object.assign({}, p, { events: p.events.map(slimEv) }); reused++; return; }
-    let out = [], cur = null, pg = 0;
-    do { const j = await getJ(base + '/blocks/' + b + '/events?limit=1000' + (cur ? '&cursor=' + encodeURIComponent(cur) : '')); if (!Array.isArray(j.result)) throw new Error('bad events ' + b);
-      out = out.concat(j.result); cur = j.next_cursor; if (++pg > 50) throw new Error('too many event pages ' + b); } while (cur);
+    /* Dec 1 2026: the nodes answer 422 (response_too_large, over 8 MB) for a page of huge token descriptions: ask the same cursor
+     * again at a tenth of the size (1,000, 100, 10, 1 rows); the page cap counts rows in units of 1,000 */
+    let out = [], cur = null, pg = 0, lim = 1000;
+    for (;;) { let j; try { j = await getJ(base + '/blocks/' + b + '/events?limit=' + lim + (cur ? '&cursor=' + encodeURIComponent(cur) : '')); }
+      catch (e) { if ((e.http === 422 || e.http === 413) && lim > 1) { lim = Math.max(1, Math.floor(lim / 10)); continue; } throw e; }
+      if (!Array.isArray(j.result)) throw new Error('bad events ' + b);
+      out = out.concat(j.result); cur = j.next_cursor; pg += lim / 1000; if (pg > 50) throw new Error('too many event pages ' + b); if (!cur) break; }
     blocks[b] = { hash: h, complete: true, total: out.length, events: out.filter(keep).map(slimEv) };
     await wait(250); /* gentle: the public nodes answer 429 to bursts */
   }
