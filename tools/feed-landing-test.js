@@ -60,13 +60,18 @@ const why = oldB && V.sendBlock(w, oldB, TIP, { me });
 ok(/starves before this burn/.test(why || ''), 'that burn is refused before signing: ' + String(why).slice(0, 120));
 const one = V.sendBlock(w, { tag: 'pet:feed:' + X.id, amount: X.nextMeal }, TIP, { me });
 ok(/starves before this burn/.test(one || ''), 'a single pet:feed for it is refused too');
-const P2 = hungry.find(p => p !== X && !V.starvesBy(p, NB + 144)), sv = (tag, pend) => V._starveSendWhy(w, V.parseTag(tag), me, NB, (pend || []).map(g => V.parseTag(g)));
+/* P2: a pet of the same wallet that does not starve within the day. Fixtures age (Dec 1 2026, main red: the picked wallet fed every pet on one
+ * chain day, so none of its hungry pets lasted past NB + 144 and P2 was undefined): if none does on the live chain, use one fed at the tip. */
+let P2 = hungry.find(p => p !== X && !V.starvesBy(p, NB + 144)), keepP2 = null;
+if (!P2) { P2 = hungry.find(p => p !== X); keepP2 = { lastFed: P2.lastFed, clockFrom: P2.clockFrom }; P2.lastFed = TIP; P2.clockFrom = null; }
+ok(P2 && !V.starvesBy(P2, NB + 144), 'a pet that does not starve within the day: #' + (P2 && P2.id) + (keepP2 ? ' (fed at the tip in this test)' : ''));
+const sv = (tag, pend) => V._starveSendWhy(w, V.parseTag(tag), me, NB, (pend || []).map(g => V.parseTag(g)));
 ok(/starves within/.test(sv('pet:fr:' + X.id) || ''), 'a gear roll naming it is refused (the rules refuse a dead pet)');
 ok(/starves within/.test(sv('pet:breed:' + P2.id + ':' + X.id) || '') && /starves within/.test(sv('pet:quest:' + X.id + ':SPAM') || ''), 'a breed or quest naming it is refused');
 ok(sv('pet:fr:' + P2.id) === null, 'no false alarm for a pet that does not starve (#' + P2.id + ': ' + sv('pet:fr:' + P2.id) + ')');
 const pendFeed = sv('pet:fr:' + X.id, ['pet:feed:' + X.id]);
 ok(!/starves/.test(pendFeed || ''), 'not refused for starving while a feed for it is still waiting to confirm');
-Object.assign(X, keepX);
+Object.assign(X, keepX); if (keepP2) Object.assign(P2, keepP2);
 V._setFeedLandBlocks(M);
 
 /* a living zombie is "hungry" but eats pets, never burns */
