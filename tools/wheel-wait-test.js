@@ -81,6 +81,8 @@ function dom() {
       wornOf: () => [], GEAR_BY_ID: {}
     },
     V2Wallet: { tracker: { list: () => tracker } },
+    /* the one pending list (V2Mock.myPending, js/v2-chain.js): the shop reads it since the Dec 2 2026 audit (C2) */
+    V2Mock: { myPending: () => tracker.filter(t => t.status !== 'confirmed').map(t => ({ tx: t.txid, tag: t.tag })) },
     UXB: { pendingSpins: () => 0, pendingFor: () => 0, pendingForIds: () => 0 }
   };
   win.window = win; win.self = win; win.globalThis = win;
@@ -160,7 +162,7 @@ window.__w = { tip: 975337, pets: [pet], itemList: [gear], items: { g1: gear }, 
 window.__st = { tip: 975337, rows: [{ tx_hash: 'confirmed-old' }], mempool: [], sel: [], ops: [], hashes: {} };
 window.V2UI = { ME, S: () => __st, world: () => __w, mine: () => __w.pets.filter(p => p.owner === ME && !p.dead), myPendingTags: () => __pending.slice(), confirmPlans: (title, plans) => { __sent.push({ title, tag: plans && plans[0] && plans[0].tag }); }, viewOnly: () => false, toast(){}, save(){}, render(){}, refreshGear(){} };
 window.V2Rules = { wheelOn: () => true, wheelPool: () => __w.pets, spinsOn: () => true, spinsLeft: () => 200, spinTargetOn: () => false, useAllOn: () => false, SPINS_MAX_PER_BURN: 10, COSTS: { roll: 86.25 }, allSlotsNow: () => true, wornOf: () => [], speciesLabel: s => s, slotLabel: s => s, slotOpen: (p, sl) => (p.openSlots || []).indexOf(sl) >= 0, equipCheck: () => ({ ok: true, gid: 'g1' }), GEAR_BY_ID: { 'hard-hat': { id: 'hard-hat', slot: 'head', tier: 1, label: 'Hard hat' } }, buildTag: k => k === 'spin' ? 'pet:spin' : 'pet:' + k, useSpinPlan: n => ({ tag: n > 1 ? 'pet:usespin:' + n : 'pet:usespin', n: n }), useAllSpinsPlan: n => ({ tag: 'pet:usespin:all', n: n, all: true }), parseTag: tag => /^pet:ut:/.test(tag) ? { action: 'usespint', n: 140 } : /^pet:usespin/.test(tag) ? { action: 'usespin', all: /all$/i.test(tag), n: 1 } : tag === 'pet:spin' ? { action: 'spin' } : { action: 'no' } };
-window.V2Mock = { ME, state: () => ({ tip: 975337 }) };
+window.V2Mock = { ME, state: () => ({ tip: 975337 }), myPending: () => __tracker.filter(t => t.status !== 'confirmed').map(t => ({ tx: t.txid, tag: t.tag })) };
 window.V2Render = { iconCanvas: () => document.createElement('canvas'), framesWith: () => null, drawSprite(){}, paint(){}, spriteCanvas: () => null };
 window.UXB = { pendingSpins: () => __paid, pendingFor: () => 0, pendingForIds: () => 0 };
 window.V2Wallet = { tracker: { list: () => __tracker }, label: () => 'XCP Wallet' };

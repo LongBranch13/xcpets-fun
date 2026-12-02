@@ -48,9 +48,28 @@
   /** sheetUp(except): a sheet or full-screen scene the player is looking at is open (Nov 28 2026, play-test robot: an egg-crack scene opened over
    * the Grinder and covered GRIND). One answer for every "wait until no sheet is open" check: a .reveal.on sheet, any aria-modal dialog
    * (Grinder, cemetery and gear dialogs, the Sign & burn sheet) or a life scene (.la-ov). Hidden ones (calm mode) and the away card don't count. */
-  function sheetUp(except) { var L = d.querySelectorAll('.reveal.on, [aria-modal="true"], .la-ov'), i, e;
-    for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList.contains('returnov')) continue; if (except && (except === e || (typeof except === 'string' && e.closest && e.closest(except)))) continue; if (e.offsetWidth || e.offsetHeight) return true; }
-    return false; }
-  win.XcpDock = { BARS: BARS, refresh: sched, height: dockHeight, busy: busy, sheetUp: sheetUp };
+  /* Dec 2 2026 (five-area audit + play-test robot: a fight replay #animBox opened over the Gift picker and covered Select all, Clear,
+   * the pet boxes and Cancel). Two lists, the one answer for every page:
+   *  SHEETS = what the player opened and is using (sheets, dialogs, pickers, the Grinder, the Dress drawer, life scenes). Every class
+   *           a page script gives a full-screen overlay is in SHEETS or AUTO (tools/overlay-list-test.js fails otherwise).
+   *  AUTO   = scenes that open on their own (fight / breed replays, cemetery and quest moments, the wheel spin, egg pops, Daily Loot).
+   *           They never count as a sheet, queued ones wait for sheetUp() before opening, and an open one steps aside (its own close)
+   *           the moment a new sheet opens over it: same z-index overlays stack by when they were first made, not when they opened, so a replay made
+   *           later in the page's life sat on top of every sheet opened after it. */
+  var SHEETS = '.reveal.on:not(#animBox), [aria-modal="true"]:not(#animBox), .la-ov, .mgr-bg, .dz-modal, .ip-sheet:not([hidden]), .pk-modal, .qs-modal, .sg-bg, .cp-bg, .csac-bg, .sh-modal, .sh-ov, .mg-dlg-wrap, .xcs-ov, .cs-ov.on, .fpick, .pn-dlg, .ftg-ov, #petdex:not(.pdx-page), #xhOv';
+  var AUTO = '#animBox, .ca-ov, .qa-ov, .wspin, .eggpop, #dlOv';
+  function shown(e) { return !!(e && (e.offsetWidth || e.offsetHeight)); }
+  function upList(except) { var L = d.querySelectorAll(SHEETS), out = [], i, e;
+    for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList.contains('returnov')) continue; if (e.matches && e.matches(AUTO)) continue; if (except && (except === e || (except.contains && except.contains(e)) || (typeof except === 'string' && e.closest && e.closest(except)))) continue; if (shown(e)) out.push(e); }
+    return out; }
+  function sheetUp(except) { return upList(except).length > 0; }
+  /** stepAside(el, close): a scene that opened on its own (AUTO) calls this when it shows; close() runs once a NEW sheet opens over it.
+   *  Sheets already up when it opened don't count (a replay tapped inside a sheet keeps playing). */
+  var asides = [], asideT = 0;
+  function stepAside(el, close) { if (!el || typeof close !== 'function') return; asides.push({ el: el, close: close, had: upList(el) }); if (!asideT) asideT = setInterval(watchAside, 400); }
+  function watchAside() { asides = asides.filter(function (a) { if (!a.el.isConnected || !shown(a.el)) return false; a.had = a.had.filter(shown); /* a sheet closed and opened again is new */
+      if (upList(a.el).some(function (e) { return a.had.indexOf(e) < 0; })) { try { a.close(); } catch (x) { } return false; } return true; });
+    if (!asides.length) { clearInterval(asideT); asideT = 0; } }
+  win.XcpDock = { BARS: BARS, SHEETS: SHEETS, AUTO: AUTO, refresh: sched, height: dockHeight, busy: busy, sheetUp: sheetUp, stepAside: stepAside, _watchAside: watchAside };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

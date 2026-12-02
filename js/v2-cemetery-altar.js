@@ -510,9 +510,7 @@
     var cp = document.getElementById('altCopy'); if (cp) cp.onclick = function () { copyText(txt, cp); };
     var go = document.getElementById('altGo'); if (go) go.onclick = function () { step(); };
     var dr = document.getElementById('altDrop'); if (dr) dr.onclick = function () { A.run = null; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } saveBuild(); renderHold(); }; }
-  function pendingTags() { var o = [], cf = confirmed(), seen = {}, me = A.ctx.ME; function add(h, t) { if (!t || cf[h] || seen[h]) return; seen[h] = 1; o.push(String(t)); }
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t.status !== 'confirmed') add(t.txid, t.tag); }); } catch (e) {}
-    (VS().mempool || []).forEach(function (x) { if (x && x.source === me) add(x.tx_hash, x.tag); }); return o; }
+  function pendingTags() { var M = M_(); return (M && M.myPending ? M.myPending(A.ctx.ME) : []).map(function (e) { return e.tag; }); } /* Dec 2 2026 audit (C2): the one pending list */
   function connect(then) { if (!window.V2Wallet) { toast(WL() + ' support did not load. Reload the page.'); return; } saveBuild(); setMsg('Connecting ' + WL() + '…');
     V2Wallet.connect().then(function (a) { if (!a) return; if (a !== A.ctx.ME) { saveBuild(); setMsg('Wallet connected. Reloading this page for ' + c0(a) + '; your offering is saved and comes back.'); setTimeout(function () { location.reload(); }, 300); return; } if (then) then(); }, function (e) { setMsg('<span class="warn">' + V2Wallet.errHtml(e) + '</span>', true); }); }
   function c0(a) { return A.ctx.shortAddr ? A.ctx.shortAddr(a) : a; }

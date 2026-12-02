@@ -8,7 +8,7 @@
  */
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make;
-  else { root.V2Wallet = make({ Wallet: root.Wallet, BurnCore: root.BurnCore, CFG: root.XCPETS_CONFIG, win: root, fetch: root.fetch && root.fetch.bind(root), storage: root.localStorage }); try { root.V2Wallet.autoBoot(); } catch (e) { } }
+  else { root.V2Wallet = make({ Wallet: root.Wallet, BurnCore: root.BurnCore, CFG: root.XCPETS_CONFIG, win: root, fetch: root.fetch && root.fetch.bind(root), storage: root.localStorage }); try { root.V2Wallet.autoBoot(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.autoBoot', e); } }
 })(typeof self !== 'undefined' ? self : this, function (d) {
   'use strict';
   var Wallet = d.Wallet, BurnCore = d.BurnCore, CFG = d.CFG, win = d.win, F = d.fetch, store = d.storage;
@@ -243,7 +243,7 @@
     var raw = BurnCore.toRaw(amt(plan.amount)), exp = { address: me, quantityRaw: raw, tag: plan.tag, satPerVbyte: fee }, urls = composeNodes(), errs = [], stops = [];
     /* compose-failover-1110: Cancel aborts the request in flight. A hang fails over to the other public Core node immediately.
      * A 429 or 503 gets one short retry on the node that answered, then the other node. Not three exponential waits. */
-    function stopAll() { stops.splice(0).forEach(function (fn) { try { fn(); } catch (e) {} }); }
+    function stopAll() { stops.splice(0).forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.cb', e); } }); }
     cancelWait.push(stopAll);
     function unhook(p) { return p.then(function (x) { var i = cancelWait.indexOf(stopAll); if (i >= 0) cancelWait.splice(i, 1); return x; }, function (e) { var i = cancelWait.indexOf(stopAll); if (i >= 0) cancelWait.splice(i, 1); throw e; }); }
     function call(i, mode, tries) {
@@ -326,7 +326,7 @@
     var cap = new Promise(function (_, j) { reject = j; arm(200); });
     return Promise.race([Promise.resolve(p).then(function (x) { stop(); return x; }, function (e) { stop(); throw e; }), cap]); }
   /* burn-stuck-1101: cancel() (the sheet's Cancel) drops every burn that has not reached the wallet window yet; nothing is signed or sent. */
-  var cancelGen = 0, cancelWait = []; function cancel() { cancelGen++; var w = cancelWait; cancelWait = []; w.forEach(function (f) { try { f(); } catch (e) { } }); }
+  var cancelGen = 0, cancelWait = []; function cancel() { cancelGen++; var w = cancelWait; cancelWait = []; w.forEach(function (f) { try { f(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.cb', e); } }); }
   function cancelP() { return new Promise(function (_, rej) { cancelWait.push(function () { rej(cancelErr()); }); }); }
   function cancelErr() { var e = new Error('Cancelled. Nothing was signed or sent.'); e.cancelled = true; e.retry = true; return e; }
   function send(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
@@ -514,7 +514,7 @@
   function forget() { try { store.removeItem(PROV_KEY); } catch (e) { } }
   function status() { return wallet && !locked ? 'on' : wallet && locked ? 'locked' : !get(PROV_KEY) ? 'none' : lockSeen ? 'locked' : settled ? 'off' : 'checking'; }
   function emit() { try { if (win.dispatchEvent && win.CustomEvent) win.dispatchEvent(new win.CustomEvent('xcpets:wallet', { detail: { status: status(), address: wallet && wallet.address } })); } catch (e) { }
-    if (lastPaint) try { paint(lastPaint[0], lastPaint[1]); } catch (e) { } pill(); }
+    if (lastPaint) try { paint(lastPaint[0], lastPaint[1]); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.paint', e); } pill(); }
   function hook(p) { if (!p || !p.on || hooked === p) return; hooked = p;
     p.on('accountsChanged', function (a) { if (!wallet) { silent(true); return; }
       if (!a || !a[0]) { locked = true; emit(); return; } if (a[0] === wallet.address) { locked = false; emit(); return; } /* same address re-emitted on unlock: no reload */
@@ -624,7 +624,7 @@
       feeQuote().then(function (q) { if (root.isConnected === false) return; var n = Math.max(1, opts.burns || 1), one = feeEstimate(1, q.rate), all = feeEstimate(n, q.rate);
         rate.textContent = rateText(q.rate) + ' · ~' + fmtSats(one) + ' sats' + (n > 1 ? ' per burn · ~' + fmtSats(all) + ' sats for ' + n : '');
         var note = root.querySelector('.nfee-note'); if (q.note) { if (!note) { note = win.document.createElement('p'); note.className = 'nfee-note'; rate.insertAdjacentElement('afterend', note); } note.textContent = q.note; } else if (note) note.textContent = '';
-        if (opts.onQuote) try { opts.onQuote(q); } catch (e) { } }); }
+        if (opts.onQuote) try { opts.onQuote(q); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.onQuote', e); } }); }
     host.__nfeeOff = paint; if (win.addEventListener) win.addEventListener('xcpets:fee', paint); paint(); return host; }
   function mountFeeSlots(root) { if (!root || !root.querySelectorAll || !feeUiOn()) return; root.querySelectorAll('[data-nfee]').forEach(function (n) { if (n.__nfee) return; n.__nfee = 1; mountFeePicker(n, { burns: Number(n.getAttribute('data-nfee')) || 1 }); }); }
   function toggleFeePop() { var doc = win.document; if (!doc || !doc.body || !feeUiOn()) return; injectFeeCss(); var pop = doc.getElementById('nfeePop');

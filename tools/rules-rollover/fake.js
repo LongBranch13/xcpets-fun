@@ -44,7 +44,7 @@ function fakeWorld(o) {
     if (p === '/v2' || p === '/v2/') return json(res, 200, { result: { counterparty_height: st.tip, last_block: { block_index: st.tip } } });
     if (p.indexOf('/v2/') === 0) {
       const lim = +(u.searchParams.get('limit') || 100);
-      if (o.tooLarge && lim > 10 && !/destructions$/.test(p)) { st.tooLarge++; return json(res, 422, { error: 'response_too_large' }); }
+      if (o.tooLarge && lim > 10 && !/destructions$/.test(p) && !/^\/v2\/blocks\/\d+$/.test(p)) { /* one block (no list) is never too large: the server's block hashes need the node as a second source (PR 415) */ st.tooLarge++; return json(res, 422, { error: 'response_too_large' }); }
       if (/\/assets\/XCPETS\/destructions$/.test(p)) {
         const from = +(u.searchParams.get('cursor') || 0), page = rows.slice(from, from + Math.min(lim, 1000));
         return json(res, 200, { result: page, next_cursor: from + page.length < rows.length ? String(from + page.length) : null, result_count: rows.length });

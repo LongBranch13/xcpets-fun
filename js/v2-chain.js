@@ -279,7 +279,7 @@
   function canWorker() { return !wkOff && !!BUILD && typeof Worker !== 'undefined' && !!(E.CFG && E.CFG.isMainnet) && !!ruleUrls(); }
   /* the background rebuild for world() above: one at a time (workerReplay joins a running job with the same inputs), then the page's repaint hooks */
   var behindP = null;
-  function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) {} freshHooks.forEach(function (fn) { try { fn(); } catch (e) {} }); } }, function () { behindP = null; }); }
+  function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } freshHooks.forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } }); } }, function () { behindP = null; }); }
   function world() {
     if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, (lastW.tip || 0) + 1); return lastW; }
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
@@ -341,7 +341,7 @@
   function fetchStatic() { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac && setTimeout(function () { ac.abort(); }, 4000), reuse = false;
     try { var ba = Number(sessionStorage.getItem(BKEY)) || 0; reuse = Date.now() - ba >= 0 && Date.now() - ba < BOOT_REUSE_MS; } catch (e) {}
     return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} return r.ok ? r.json() : null; }, function () { return null; })
-      .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) {} bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) {} } return j && j.tip ? j : null; }, function () { return null; }); }
+      .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } } return j && j.tip ? j : null; }, function () { return null; }); }
   /* stale-copy-fix (2026-10-26): a phone showed its own 9-hour-old saved copy (block 973,246) while api/boot.json was at 973,306, because the saved
    * copy always won and boot.json was never read. pickCopy: the saved copy only when it is under 30 min old AND its tip is >= boot.json's;
    * otherwise boot.json; an older saved copy (up to 7 days) only when boot.json can't load. Pure, for tools/stale-copy-test.js. */
@@ -354,9 +354,28 @@
   var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now(); var base = (E.CFG && E.CFG.mempoolApi) || 'https://mempool.space/api';
     return fetch(base + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { var n = parseInt(t, 10); if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
   /* api-reduction: the mempool read, shared by load() and the quick poll */
-  function readMempool(chain) { return chain.getJson('/mempool/events/ASSET_DESTRUCTION?limit=1000').then(function (j) { return ((j && j.result) || []).map(function (e) { var x = e.params || {}, t = x.tag;
-      if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
-      return x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid' ? { tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null } : null; }).filter(Boolean); }, function () { return []; }); }
+  /* Dec 2 2026 audit (B2): the node's mempool list holds every token's burns, newest first, 1,000 a page. Spam could push this wallet's
+   * own waiting burn past page 1, and the check before signing would then not know about it (a second feed or breed). Up to MP_PAGES
+   * pages are read; only XCPETS rows are kept. Display + pending list only: never a replay input. */
+  var MP_PAGES = 5;
+  function readMempool(chain) { var out = [], seen = {}, k = 0, P = '/mempool/events/ASSET_DESTRUCTION?limit=1000';
+    function go(cur) { return chain.getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { var res = (j && j.result) || [];
+      res.forEach(function (e) { var x = e.params || {}, t = x.tag;
+        if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
+        if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { return out; }); }
+    return go(null); }
+  /* Dec 2 2026 audit (C2): THE list of this wallet's burns still on their way: this browser's sent-burn tracker (not confirmed yet)
+   * plus the node mempool rows this wallet signed, minus every burn already in the confirmed list, one entry per transaction.
+   * Every page that asks "what have I already sent?" (the check before signing, roll/spin counts, breed requests, cemetery raises)
+   * reads it here; tools/pending-one-list-test.js fails if a copy comes back. myPending(me?) -> [{ tx, tag, at, from }] */
+  var confC = { rows: null, n: -1, m: {} };
+  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
+  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {};
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || conf[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { }
+    (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
+    return out; }
   /* nav-cache-1102: the background re-read asks only for what is new. Burns come newest first, 1,000 a page (3,017 burns = 4 pages). When the
    * burns shown came from a FULL read (all pages) less than 30 min ago (S.fullAt: this tab's read, the saved copy's, or api/boot.json's CI read),
    * only page 1 is read; it is the same request the page head already started. mergeRows keeps the rows of page 1 above block baseTip - 6 (new
@@ -531,7 +550,7 @@
    * rebuild. Those pet numbers cannot change. A changed read, or a provisional older world, still waits. */
   function whenFresh() { var wasW = lastSig; return whenRead().then(function (r) { if (!r.ok) return r; if (r.same && sameShown()) return r; if (!updating()) return r;
     staleBar('Updating pets to the latest block before your burn… Nothing is signed until this finishes.', 'none');
-    return waitWorld().then(function () { try { world(); } catch (e) {} var b = document.getElementById('v2stale'); if (b && !b.querySelector('button')) b.remove();
+    return waitWorld().then(function () { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } var b = document.getElementById('v2stale'); if (b && !b.querySelector('button')) b.remove();
       return { ok: !!S.verified, same: r.same && lastSig === wasW }; }); }); }
   /* boot-from-cache: worldOrShow() = the old "wait for the worker" step, except when a provisional saved world is showing: then the page boots at
    * once and armFresh() repaints it when the worker's fresh world lands. */
@@ -573,7 +592,7 @@
   function armFresh() { if (armed) return; armed = true; updBar(true);
     /* a background re-read still running may bring newer burns: wait for it (and the replay it starts) so the page repaints once */
     var settle = function () { return waitWorld().then(function () { if (!reval || atTip()) return; return reval.then(settle, settle); }); };
-    settle().then(function () { if (current()) { try { world(); } catch (e) {} } else if (!atTip()) { try { world(); } catch (e) {} } S.provisional = false; updBar(false);
+    settle().then(function () { if (current()) { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } } else if (!atTip()) { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } } S.provisional = false; updBar(false);
       /* hooks are registered by the page scripts the boot callback loads: give them until the window load event */
       var fire = function () { setTimeout(repaint, 50); }; if (document.readyState === 'complete') fire(); else window.addEventListener('load', fire, { once: true }); }); }
   /* nav-cache-1102: Chrome may PRERENDER a page the pointer rests on (js/nav-fast.js), so the click shows it at once. While prerendered
@@ -735,7 +754,7 @@
   var feedAt = 0;
   function feedPoll(cb) { if (Date.now() - feedAt < 60e3) return Promise.resolve(); feedAt = Date.now(); var t0 = S.tip;
     return fetch('api/boot.json?t=' + Math.floor(Date.now() / 60e3), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.tip) S.feedTip = Math.max(S.feedTip || 0, j.tip); if (!j || !(j.tip > t0)) return; try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) {}
+      if (j && j.tip) S.feedTip = Math.max(S.feedTip || 0, j.tip); if (!j || !(j.tip > t0)) return; try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.setBase', e); }
       if (applyStale(j, j.hashes)) return fromIdb().then(workerReplay).then(function () { feedBar(); cb(); }); }, function () {}); }
   var lastFull = Date.now();
   if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(function () { if (!booted || document.hidden || S.verified || lastCb) return; refTip(); if (S.feed) feedPoll(feedCb); }, 60e3); /* stale-copy-fix: no-poll pages */
@@ -769,5 +788,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

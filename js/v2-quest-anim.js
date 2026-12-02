@@ -75,7 +75,7 @@
     var name = o.pet ? '#' + o.pet.id + ' ' + (o.pet.name || '') : '';
     cap.textContent = kind === 'out' ? name + ' · ' + (TXT[o.code] || 'Off questing!') : name + ' is home! ' + (o.egg ? 'A Jackpot Egg!' : TIERS[o.tier] || '') + (o.ambush ? ' FUNTRUMP Ambush!' : '');
     function end() { if (ended) return; ended = true; clearInterval(tm); window.removeEventListener('keydown', end); ov.remove(); if (o.done) try { o.done(); } catch (e) {} }
-    ov.addEventListener('click', end); window.addEventListener('keydown', end);
+    ov.addEventListener('click', end); window.addEventListener('keydown', end); if (window.XcpDock && XcpDock.stepAside) XcpDock.stepAside(ov, end); /* Dec 2 2026: a sheet the player opens wins */
     if (reduced()) { paintF(g, o, kind === 'out' ? 15 : 18, spr); skip.textContent = 'Tap to close'; tm = setInterval(end, 2600); return { end: end, canvas: c }; }
     paintF(g, o, 0, spr); tm = setInterval(function () { f++; if (f > N) return end(); paintF(g, o, f, spr); }, 1000 / FPS);
     return { end: end, canvas: c, frame: function (k) { clearInterval(tm); paintF(g, o, k, spr); } }; }

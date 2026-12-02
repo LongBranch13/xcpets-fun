@@ -574,14 +574,14 @@
       if (window.XcpArt && XcpArt.fillOwners) XcpArt.fillOwners(p, viewOwners, '', filledSet || undefined);
       else stampOwner(p, viewOwners, '');
     });
-    if (w && window.V2Mock && V2Mock.setViewWorld) { try { V2Mock.setViewWorld(w); } catch (e) {} }
+    if (w && window.V2Mock && V2Mock.setViewWorld) { try { V2Mock.setViewWorld(w); } catch (e) { if (typeof xcErr === 'function') xcErr('split.setViewWorld', e); } }
   }
   var ownersP = null;
   function ownersKnown() { return viewOwners != null || !viewFolder; }
   function ownerTable() { return viewOwners; }
   function adoptOwners(rows) {
     viewOwners = rows || [];
-    try { fillWorld(); } catch (e) {}
+    try { fillWorld(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.fillWorld', e); }
     return viewOwners;
   }
   function ownersReady() {
@@ -1188,7 +1188,7 @@
         noteHealth(j.tip);
         if (S) S.liveTip = j.tip;
         try { window.dispatchEvent(new CustomEvent('xcpets-live', { detail: { tip: j.tip, n: pets.length } })); } catch (e) {}
-        try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) {}
+        try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
         return true;
       }, function () { liveStat.last = 'failed'; return false; });
     }).then(done, function () { return done(false); });
@@ -1205,7 +1205,7 @@
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
       }
-      try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) {}
+      try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
     /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
     liveSrc.onerror = function () { if (++liveRetry >= 6 && liveSrc) { try { liveSrc.close(); } catch (e) {} liveSrc = null; } };
@@ -1325,7 +1325,7 @@
   function pendingForCheck(worldTip) {
     var out = [], me = pageWallet(), U = window.V2UI, S = window.V2Mock && window.V2Mock.state && window.V2Mock.state();
     function add(t) { t = tagText(t); if (t) out.push(t); }
-    try { if (U && U.myPendingTags) U.myPendingTags().forEach(add); } catch (e) { }
+    try { if (U && U.myPendingTags) U.myPendingTags().forEach(add); } catch (e) { if (typeof xcErr === 'function') xcErr('split.pending', e); }
     if (me && worldTip > 0) (S && S.rows || []).forEach(function (r) { if (r && r.source === me && Number(r.block_index) > worldTip) add(r.tag); });
     return out;
   }
@@ -1650,7 +1650,7 @@
       if (!p || (p.art && p.art.dna)) continue;
       var hs = p._lead ? leadHashes : rankHashes;
       if (window.XcpArt && window.PetCore && hs && p._h != null) {
-        try { opt.hashes = hs; p.art = XcpArt.buildArt(p, hs, PetCore, opt); n++; } catch (e) {}
+        try { opt.hashes = hs; p.art = XcpArt.buildArt(p, hs, PetCore, opt); n++; } catch (e) { if (typeof xcErr === 'function') xcErr('split.buildArt', e); }
         continue;
       }
       name = ('00000' + Math.floor(id / 2000)).slice(-5);

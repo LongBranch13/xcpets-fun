@@ -1701,7 +1701,7 @@
     open('detail');
   }
   /* founder free rolls (prototype 2026-10-15): pet:fr:ID button + "Free rolls left: N" (minus our unconfirmed pet:fr burns); hidden at 0, non-founders, before activation */
-  function frPendingTags() { var T = window.V2Wallet && V2Wallet.tracker ? V2Wallet.tracker.list() : []; return T.filter(function (t) { return !S.rows.some(function (x) { return x.tx_hash === t.txid; }); }).map(function (t) { return t.tag; }); }
+  function frPendingTags() { return (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).map(function (e) { return e.tag; }); } /* Dec 2 2026 audit (C2): the one pending list (V2Mock.myPending), mempool included */
   /* Mythic discount overflow rolls: one gear roll per full 1,000 care above 21,000; claimed with a 1-sat pet:of:ID burn (same style as the founder Free roll) */
   function ofBtn(w, p) { var f = V.overflowRolls ? V.overflowRolls(w, p, frPendingTags()) : null; return f && f.on ? freeRollButton('oroll', 'Care past Mythic', 'Overflow roll', f.left) : ''; }
   /** one free-roll button + its "left" counter (founder Free roll and Mythic-discount Overflow roll share the same markup) */
@@ -1871,10 +1871,7 @@
    * (dead, Mythic, already fed this 144-block day, no meal due) and pets with a feed burn of ours still unconfirmed (so a reload never re-burns
    * them), then rebuild the burns with V.feedQueue from the pets that remain. */
   /** myPendingTags(): tags of my burns not yet in the confirmed rows (this browser's tracker + node mempool) */
-  function myPendingTags() { var o = [], conf = {}, seen = {}; (S.rows || []).forEach(function (r) { conf[r.tx_hash] = 1; });
-    function add(h, tag) { if (!tag || conf[h] || seen[h]) return; seen[h] = 1; o.push(String(tag)); }
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t.status !== 'confirmed') add(t.txid, t.tag); }); } catch (e) { }
-    (S.mempool || []).forEach(function (x) { if (x && x.source === ME) add(x.tx_hash, x.tag); }); return o; }
+  function myPendingTags() { return (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).map(function (e) { return e.tag; }); } /* Dec 2 2026 audit (C2): the one pending list (V2Mock.myPending) */
   /* burn-stale-fix (2026-10-24): what this burn depends on, taken before the chain re-read and compared after it (V2Wallet.send).
    * Only a change that matters stops the burn: a pet named in the tag (owner, alive, stage, meal, fed today), the cost list for the
    * next block, a wallet balance below this burn, or the normal send guard (sendBlock) now saying no. New burns by other players don't. */
@@ -1896,8 +1893,7 @@
      * (V2Habits.feedWhy) leaves them out instead of paying for meals the rules refuse once the discard lands first. */
     var hdW = null; o.hd = {}; function hdAdd(t) { if (!V.hdIdsOf) return; try { hdW = hdW || world(); if (hdW) V.hdIdsOf(hdW, ME, t, (S.tip || 0) + 1).forEach(function (id) { o.hd[id] = 1; }); } catch (e) { } }
     function add(tag) { var t = V.parseTag(tag); if (!t) return; if (t.action === 'hd') return hdAdd(t); if (t.action === 'feed') o[t.petId] = 1; if (t.action === 'feedm' || t.action === 'feedl') t.ids.forEach(function (id) { o[id] = 1; }); if (t.action === 'feedr' && V.feedRunsIds) V.feedRunsIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); if (t.action === 'feeda') { var ex = new Set(t.ex); world().pets.forEach(function (p) { if (p.owner === ME && (t.un ? (ex.has(p.id) || p.skipBy !== ME) : (!ex.has(p.id) && p.skipBy !== ME))) o[p.id] = 1; }); } }
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t.status !== 'confirmed' && !conf[t.txid]) add(t.tag); }); } catch (e) { }
-    (S.mempool || []).forEach(function (x) { if (x && x.source === ME && !conf[x.tx_hash]) add(x.tag); }); return o; }
+    (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).forEach(function (e) { add(e.tag); }); return o; }
   /* bigfix 2026-10-20: plain-words heads-up for runs longer than the unconfirmed-burn limit */
   /* feed-burns-fix: say plainly what pet:sk / pet:su burns are, so a feed with setup burns is not a surprise. */
   function setupNote(plans) { var n = plans.filter(function (p) { return /^pet:s[ku]:/.test(p.tag); }).length; if (!n) return '';
@@ -2055,7 +2051,7 @@
     var conf = {}, seen = {}, hit = null; (S.rows || []).forEach(function (r) { if (r && r.tx_hash) conf[r.tx_hash] = 1; });
     function look(h, tag, src) { if (hit || !h || conf[h] || seen[h]) return; seen[h] = 1; if (src && src === me) return; var t = V.parseTag(breedTagText(tag)); if (t && t.action === 'breed' && +t.a === b && +t.b === a) hit = h; }
     (S.mempool || []).forEach(function (x) { if (x) look(x.tx_hash, x.tag, x.source); });
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') look(t.txid, t.tag, ME); }); } catch (e) { }
+    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') look(t.txid, t.tag, ME); }); } catch (e) { } /* pending-list-ok: looks for anyone's waiting breed (mempool first), not this wallet's pending list */
     return hit ? { kind: 'pending', tx: hit } : null; }
   function breedFlipText(flip) { if (!flip) return ''; return flip.kind === 'pending'
     ? 'They already asked for this pair, still waiting to confirm. If theirs confirms first, this accepts it: they get the egg, your pet gets the stat carry.'
@@ -2157,9 +2153,14 @@
     withLife(function (ok) { if (!ok) return; var LA = window.V2LifeAnim, w2 = world(), q = LA.collect(w2, ME, S.tip || w2.tip || 0);
       q.forEach(function (ev) { queueAnim(function () { LA.play(ev, { w: world() }); }, LA.caption(ev, w2).slice(0, 70)); }); }); }
   function notifyCem(w) { var CA = window.V2CemAnim; if (!CA) return; if (CA.preview(w, ME)) return; if (!ME) return; dataSeen(); var q = CA.collect(w, ME, S.tip || w.tip || 0);
-    q.forEach(function (ev) { var key = ev.key || (ev.kind + ':' + (ev.id || '') + ':' + (ev.tx || ev.block || '')); window.V2CemReplay = window.V2CemReplay || {}; window.V2CemReplay[key] = ev;
+    /* Dec 2 2026 audit (U4): a big wallet can have dozens of new cemetery events at once (zombie meals, rises); each was its own
+     * full-screen animation and toast, covering My Pets for minutes. The first CEM_SHOW play; the rest go in one toast (Cemetery has them all). */
+    var CEM_SHOW = 2, more = q.length - CEM_SHOW;
+    q.forEach(function (ev, i) { var key = ev.key || (ev.kind + ':' + (ev.id || '') + ':' + (ev.tx || ev.block || '')); window.V2CemReplay = window.V2CemReplay || {}; window.V2CemReplay[key] = ev;
+      if (i >= CEM_SHOW) return;
       toast(esc(CA.caption(ev, w)) + ' <a href="#" data-cemreplay="' + esc(key) + '">▶ Replay</a>', 15000);
-      queueAnim(function () { CA.play(ev, { w: world() }); }, '🧟 ' + CA.caption(ev, w).replace(/^\S+\s/, '').slice(0, 60)); }); }
+      queueAnim(function () { CA.play(ev, { w: world() }); }, '🧟 ' + CA.caption(ev, w).replace(/^\S+\s/, '').slice(0, 60)); });
+    if (more > 0) toast('🧟 ' + fmt(more) + ' more cemetery moment' + (more === 1 ? '' : 's') + ' while you were away. <a href="cemetery.html">See the Cemetery</a>', 15000); }
   /* rare-room-unequip: the arena panel is hidden on Rare Room (and every place except the fight page). Filling the two
    * fighter lists and the arena scene scanned the whole world on every render, including a free Take off. */
   function placeShown(id) { var el = $(id); return !!(el && !el.hidden && el.getAttribute('aria-hidden') !== 'true' && !el.classList.contains('split-off')); }
@@ -2210,12 +2211,17 @@
       pack: $('packBox').classList.contains('on'), other: otherUp(), busy: playerBusy(), pick: picking(), life: !!(window.V2LifeAnim && V2LifeAnim.busy && V2LifeAnim.busy()), hold: holding(), heldR: heldR,
       settled: hatchListSettled(w), defer: hDefer0 ? Date.now() - hDefer0 : 0, sessTip: hSessTip, hatchTip: hatchTip, tip: w && w.tip, pending: !!(w && w.pending), pages: pg ? pg.got + '/' + pg.pages : null, nh: { calls: hDbg.calls, ago: hDbg.at ? Date.now() - hDbg.at : -1, got: hDbg.got, why: hDbg.why } }; } };
   function queueAnim(fn, label) { if (holding()) { heldA.push({ fn: fn, label: label || '▶ Replay' }); awayPing(); return; } animQ.push(fn); if (!animM.el && animQ.length === 1) setTimeout(nextAnim, 600); }
-  function nextAnim() { if (animM.el || !animQ.length) return; if ((window.V2CemAnim && V2CemAnim.busy()) || (window.V2LifeAnim && V2LifeAnim.busy())) return; /* a cemetery animation is on screen; it calls V2AnimDone when it ends */ if ($('packBox').classList.contains('on') || sheetOpen() || playerBusy()) return setTimeout(nextAnim, 1500); animQ.shift()(); } /* Nov 26 2026: and while the player is tapping or scrolling (js/v2-dock.js busy) */
+  function nextAnim() { if (animM.el || !animQ.length) return; if ((window.V2CemAnim && V2CemAnim.busy()) || (window.V2LifeAnim && V2LifeAnim.busy())) return; /* a cemetery animation is on screen; it calls V2AnimDone when it ends */ if ($('packBox').classList.contains('on') || sheetOpen() || playerBusy()) return setTimeout(nextAnim, 1500); var fn = animQ.shift(); animM.q = { fn: fn, at: Date.now() }; fn(); } /* Nov 26 2026: and while the player is tapping or scrolling (js/v2-dock.js busy) */
   /* playtest (Nov 25 2026): a fight replay used to pop up in front of the Sign & burn sheet (or any other open sheet) a few seconds after the
    * page opened, and the player's press landed on the replay. Replays wait until no sheet is open. */
   function sheetOpen() { if (window.XcpDock && XcpDock.sheetUp) return XcpDock.sheetUp('#animBox'); /* Nov 28 2026: the one shared answer (js/v2-dock.js) */ var L = document.querySelectorAll('.reveal.on, [aria-modal="true"]'); for (var i = 0; i < L.length; i++) { var e = L[i]; if (e.id === 'animBox' || e.closest('#animBox')) continue; if (e.offsetWidth || e.offsetHeight) return true; } return false; }
   window.V2AnimDone = function () { if (!animM.el && animQ.length) setTimeout(nextAnim, 500); };
-  function animOpen(el, iv, onClose) { animClose(true); var box = $('animBox'); if (!box) { box = document.createElement('div'); box.id = 'animBox'; box.className = 'reveal anim'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  function animOpen(el, iv, onClose) { var q = animM.q; animM.q = null;
+    /* Dec 2 2026 (play-test robot: a fight replay covered the Gift picker's Select all / Cancel). A queued replay may load pets first, so a
+     * sheet can open between nextAnim's check and here: put it back in the queue instead of opening over the sheet. A replay the
+     * player tapped (no queue entry) still opens. An open replay steps aside the moment a sheet opens over it (XcpDock.stepAside). */
+    if (q && Date.now() - q.at < 30000 && sheetOpen()) { clearInterval(iv); animQ.unshift(q.fn); setTimeout(nextAnim, 1500); return; }
+    animClose(true); var box = $('animBox'); if (!box) { box = document.createElement('div'); box.id = 'animBox'; box.className = 'reveal anim'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
       box.innerHTML = '<div class="box wide"><button type="button" class="q" id="animClose" style="float:right" aria-label="Close">&times;</button><div id="animSlot"></div></div>'; document.body.appendChild(box);
       box.addEventListener('click', function (e) { if (e.target === box) animClose(); }); $('animClose').onclick = function () { animClose(); }; }
     /* smooth-perf scroll fix (owner approved 2026-10-19): the pop-up never moves the page. The arena's spot in the page is held by a placeholder of the
@@ -2224,7 +2230,7 @@
     animM.y = window.scrollY; animM.el = el; animM.home = document.createElement('div'); animM.home.className = 'animhome'; animM.home.setAttribute('aria-hidden', 'true');
     var r = el.getBoundingClientRect(), cs = window.getComputedStyle(el); animM.home.style.cssText = 'height:' + r.height + 'px;margin:' + cs.marginTop + ' ' + cs.marginRight + ' ' + cs.marginBottom + ' ' + cs.marginLeft + ';display:' + (cs.display === 'none' ? 'none' : (cs.display === 'inline' ? 'inline-block' : cs.display)) + (r.width ? ';width:' + r.width + 'px;max-width:100%' : '') + ';visibility:hidden;pointer-events:none';
     el.parentNode.insertBefore(animM.home, el); $('animSlot').appendChild(el); animM.onClose = onClose || null;
-    box.classList.add('on'); }
+    box.classList.add('on'); if (window.XcpDock && XcpDock.stepAside) XcpDock.stepAside(box, function () { animClose(); }); }
   function animClose(silent) { var box = $('animBox'); if (!animM.el) return; var y = animM.y, cb = animM.onClose; animM.home.parentNode.insertBefore(animM.el, animM.home); animM.home.remove(); animM.el = null; animM.onClose = null;
     if (box) box.classList.remove('on'); if (!silent && cb) cb(); if (animQ.length) setTimeout(nextAnim, 500); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && animM.el) animClose(); });

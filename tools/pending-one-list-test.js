@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+/* One list of "my burns still on their way" (Dec 2 2026 five-area audit, C2 + B2).
+ * The check before signing, roll/spin counts, breed requests and cemetery raises all ask V2Mock.myPending (js/v2-chain.js).
+ *  1. no page file builds its own copy from the sent-burn tracker again (a line may opt out with 'pending-list-ok' and a reason)
+ *  2. myPending: tracker (not confirmed) + this wallet's mempool rows, minus confirmed burns, one entry per tx
+ *  3. readMempool reads past page 1, so spam can't push this wallet's own waiting burn off the list */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm');
+const ROOT = path.resolve(__dirname, '..');
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok  ', m); } else { fail++; console.log('FAIL', m); } };
+
+/* 1. no copies */
+const COPY = /tracker\.list\(\)\.forEach\(function \(t\) \{ if \((?:t && )?t\.status !== 'confirmed'|tracker\.list\(\) : \[\]; (?:var o|return T\.filter)/;
+const bad = [];
+for (const f of fs.readdirSync(path.join(ROOT, 'js'))) { if (!/\.js$/.test(f) || f === 'v2-chain.js' || f === 'v2-wallet.js') continue;
+  fs.readFileSync(path.join(ROOT, 'js', f), 'utf8').split('\n').forEach((l, i) => { if (COPY.test(l) && !/pending-list-ok/.test(l)) bad.push('js/' + f + ':' + (i + 1)); }); }
+ok(!bad.length, 'no page builds its own pending-burn list' + (bad.length ? ': ' + bad.join(', ') : ''));
+
+/* 2 + 3. the real v2-chain.js in a sandbox */
+function load(me, tracker) {
+  const store = { 'xcpets-v2-me': me };
+  const ls = { getItem: k => (k in store ? store[k] : null), setItem() {}, removeItem() {} };
+  const win = { V2Rules: { replay() { return { pets: [] }; } }, LiveEngine: { RealCore: {}, CFG: { isMainnet: true, asset: 'XCPETS', mempoolApi: 'https://mempool.space/api' } },
+    V2Wallet: { tracker: { list: () => tracker } }, addEventListener() {}, location: { search: '' } };
+  const ctx = { window: win, document: { getElementById() { return null; }, currentScript: null, hidden: true, addEventListener() {}, querySelector() { return null; }, createElement() { return {}; }, scripts: [] },
+    location: { search: '' }, localStorage: ls, sessionStorage: ls, setInterval() { return 0; }, setTimeout() { return 0; }, clearTimeout() {}, URLSearchParams, console };
+  win.window = win; win.localStorage = ls; vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8'), ctx, { filename: 'js/v2-chain.js' });
+  return win.V2Mock;
+}
+const ME = 'bc1qme', OTHER = 'bc1qother';
+const M = load(ME, [{ txid: 'a', tag: 'pet:feed:1', status: 'sent', at: 1 }, { txid: 'b', tag: 'pet:feed:2', status: 'confirmed' }, { txid: 'c', tag: 'pet:feed:3', status: 'sent' }]);
+ok(typeof M.myPending === 'function', 'V2Mock.myPending exists');
+const S = M.state(); S.rows = [{ tx_hash: 'c', block_index: 10 }];
+S.mempool = [{ tx_hash: 'a', source: ME, tag: 'pet:feed:1' }, { tx_hash: 'd', source: ME, tag: 'pet:breed:4:5' }, { tx_hash: 'e', source: OTHER, tag: 'pet:feed:9' }];
+const L = M.myPending();
+ok(JSON.stringify(L.map(e => e.tx)) === '["a","d"]', 'myPending: tracker + own mempool, no confirmed, no other wallets, no doubles -> ' + L.map(e => e.tx).join(','));
+ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from another device (mempool only) is on the list');
+
+(async () => {
+  /* spam: page 1 is 1,000 other-token burns, this wallet's burn is on page 2 */
+  const spam = []; for (let i = 0; i < 1000; i++) spam.push({ tx_hash: 's' + i, params: { asset: 'SPAMTOKEN', source: OTHER, tag: '', quantity: 1, status: 'valid' } });
+  const mine = { tx_hash: 'm1', params: { asset: 'XCPETS', source: ME, tag: '7065743a666565643a37', quantity: 1e8, status: 'valid', tx_hash: 'm1' } };
+  const reads = [];
+  const chain = { getJson: p => { reads.push(p); return Promise.resolve(/cursor=2/.test(p) ? { result: [mine], next_cursor: null } : { result: spam, next_cursor: 2 }); } };
+  const mp = await M.readMempool(chain);
+  ok(mp.length === 1 && mp[0].tx_hash === 'm1' && mp[0].tag === 'pet:feed:7', 'readMempool: an own burn behind 1,000 spam rows is found (hex tag decoded)');
+  ok(reads.length === 2, 'readMempool: stops at the last page (' + reads.length + ' reads)');
+  const loop = { getJson: () => Promise.resolve({ result: spam, next_cursor: 7 }) };
+  const n = []; await M.readMempool({ getJson: p => { n.push(p); return loop.getJson(p); } });
+  ok(n.length === 2, 'readMempool: a repeated cursor stops the read');
+  const cap = { getJson: p => { const c = /cursor=(\d+)/.exec(p); return Promise.resolve({ result: spam, next_cursor: (c ? +c[1] : 0) + 1 }); } }; const n2 = [];
+  await M.readMempool({ getJson: p => { n2.push(p); return cap.getJson(p); } });
+  ok(n2.length === 5, 'readMempool: at most 5 pages');
+  console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})();
