@@ -51,45 +51,24 @@ function seedHashes() {
 function makeIo(bases) {
   const raw = (u, o) => timedFetch(u, o, FETCH_MS);
   const limited = LIM.makeFetch(raw, { conc: +(process.env.XP_CONC || 1), rps: +(process.env.XP_RPS || 2), timeoutMs: FETCH_MS, match: u => bases.some(b => String(u).indexOf(b) === 0) });
-  let lastKind = hostKind(bases[0]), pin = -1;
-  /* Dec 2 2026 audit (B1/B3): one node per follow step. beginStep() forgets the pin; the first base that answers is asked first for the
-   * rest of the step, so the tip and the burn pages come from one node unless it fails. A 404 on a read that must have rows
-   * ({ need: true }: the burn list) is that node failing, so the next base is asked; elsewhere a 404 stays an empty answer, marked
-   * notFound so a caller can tell it from a real empty list. */
-  function beginStep() { pin = -1; }
-  async function getJson(pathname, opts) { let last = 'failed'; const need = !!(opts && opts.need);
-    const order = bases.map((b, i) => i); if (pin > 0) { order.splice(pin, 1); order.unshift(pin); }
-    for (const i of order) { const base = bases[i]; try { const r = await limited(base + pathname);
-      if (r.status === 404) { if (need) { last = '404'; continue; } return { result: [], notFound: true }; }
-      if (!r.ok) { last = String(r.status); continue; } const j = await r.json(); lastKind = hostKind(base); if (pin < 0) pin = i; return j; } catch (e) { last = 'down'; } }
+  let lastKind = hostKind(bases[0]);
+  async function getJson(pathname) { let last = 'failed';
+    for (const base of bases) { try { const r = await limited(base + pathname); if (r.status === 404) return { result: [] };
+      if (!r.ok) { last = String(r.status); continue; } lastKind = hostKind(base); return await r.json(); } catch (e) { last = 'down'; } }
     throw new Error('upstream ' + last); }
-  /* Dec 2 2026 audit (B4): a block hash decides every roll, so the server now takes one the way pages do (rjs/chain.js): Bitcoin
-   * proof of work (16 leading zero nibbles) and two independent sources that agree. mempool.space and the Counterparty node are
-   * asked together; blockstream.info breaks a tie or stands in for a source that did not answer. */
-  const powOk = h => /^0{16}[0-9a-f]{48}$/.test(h || '');
-  async function textHash(u) { try { const r = await timedFetch(u, {}, FETCH_MS); if (!r.ok) return null; const t = (await r.text()).trim(); return powOk(t) ? t : null; } catch (e) { return null; } }
-  async function cpHash(n) { try { const j = await getJson('/blocks/' + n); const h = j && j.result && j.result.block_hash; return powOk(h) ? h : null; } catch (e) { return null; } }
   async function hashOf(n) {
-    const [a, b] = await Promise.all([textHash('https://mempool.space/api/block-height/' + n), cpHash(n)]);
-    if (a && a === b) return a;
-    const c = await textHash('https://blockstream.info/api/block-height/' + n);
-    if (c && (c === a || c === b)) return c;
-    throw new Error('missing hash');
+    try { const r = await timedFetch('https://mempool.space/api/block-height/' + n, {}, FETCH_MS); const t = (await r.text()).trim(); if (/^[0-9a-f]{64}$/.test(t)) return t; } catch (e) {}
+    const j = await getJson('/blocks/' + n); const h = j && j.result && j.result.block_hash; if (!/^[0-9a-f]{64}$/.test(h || '')) throw new Error('missing hash'); return h;
   }
-  /* Dec 2 2026 audit (B2): up to 5 pages of the node's mempool (every token's burns, 1,000 a page), so spam can't push a player's own
-   * waiting burn off the list the pages' check before signing reads. */
-  async function mempool() { const P = '/mempool/events/ASSET_DESTRUCTION?limit=1000'; let ev = [], cur = null; const seen = {};
-    for (let k = 0; k < 5; k++) { const j = await getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')); const res = (j && j.result) || []; ev = ev.concat(res);
-      cur = j && j.next_cursor; if (cur == null || !res.length || seen[cur]) break; seen[cur] = 1; }
-    return bootSync().mempoolOf(ev, 'XCPETS'); }
+  async function mempool() { const j = await getJson('/mempool/events/ASSET_DESTRUCTION?limit=1000'); return bootSync().mempoolOf((j && j.result) || [], 'XCPETS'); }
   async function mempoolHeight() { const r = await timedFetch('https://mempool.space/api/blocks/tip/height', {}, FETCH_MS); const t = await r.text(); const n = parseInt(t, 10); return n > 0 ? n : 0; }
-  return { getJson, hashOf, mempool, mempoolHeight, beginStep, upstreamOf: () => lastKind };
+  return { getJson, hashOf, mempool, mempoolHeight, upstreamOf: () => lastKind };
 }
 /* root: where the rule files are read from. The installed repo by default, main's copy once rules-follow.js has one. */
 function salesIo(bases, boot, root) {
   root = root || ROOT;
   const vm = require('vm');
-  const { getJson, hashOf, mempool, mempoolHeight, beginStep, upstreamOf } = makeIo(bases);
+  const { getJson, hashOf, mempool, mempoolHeight, upstreamOf } = makeIo(bases);
   /* Nov 24 2026: the sales read's global /issuances scan failed on the server on every node ('every Counterparty node failed') while
    * the same read worked from GitHub. Its heavy pages get a longer limit for the headers (XP_SALES_FETCH_MS, default 60 s), and every
    * failed sales request is noted per node (public names only: the public API hosts by name, anything else as 'other') so health
@@ -108,7 +87,7 @@ function salesIo(bases, boot, root) {
     removeItem: k => { if (k in store) { storeChars -= store[k].length; delete store[k]; } } };
   const win = { console, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'xcpets-sync' },
     setTimeout, clearTimeout, URLSearchParams: global.URLSearchParams, URL: global.URL, TextEncoder, TextDecoder, AbortController: global.AbortController, fetch: wrapped,
-    addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: function CustomEvent(type, o) { this.type = type; this.detail = o && o.detail; }, XCPETS_PATIENT: 1, XCPETS_TOUCH_MAX: 400, XCPETS_DEX_MS: 15 * 60 * 1000 };
+    addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: function CustomEvent(type, o) { this.type = type; this.detail = o && o.detail; }, XCPETS_PATIENT: 1, XCPETS_TOUCH_MAX: 400, XCPETS_MINT_SCAN: 1, XCPETS_DEX_MS: 15 * 60 * 1000 };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
   win.window = win; win.self = win; win.globalThis = win;
   const ctx = vm.createContext(win);
@@ -123,7 +102,7 @@ function salesIo(bases, boot, root) {
   const V = ctx.V2Rules, gates = { fire: V.ACTIVATE_FIRESALE_BLOCK != null ? V.ACTIVATE_FIRESALE_BLOCK : null, quest: V.questGate ? V.questGate() : null, raid: V.raidGate ? V.raidGate() : null };
   if (boot && boot.dex && boot.dexTip && boot.dexHash && ctx.V2Sales && ctx.V2Sales.setBase) ctx.V2Sales.setBase(boot);
   const chain = chainFns(root);
-  return { getJson, hashOf, mempool, mempoolHeight, beginStep, gates, seed: ctx.XCPETS_BLOCK_HASHES || seedHashes(), mergeRows: (j, rows, tip) => chain.mergeRows(j, rows, tip),
+  return { getJson, hashOf, mempool, mempoolHeight, gates, seed: ctx.XCPETS_BLOCK_HASHES || seedHashes(), mergeRows: (j, rows, tip) => chain.mergeRows(j, rows, tip),
     normalize: d => ctx.V2Sales && ctx.V2Sales.normalizeDex ? ctx.V2Sales.normalizeDex(d) : d,
     /* the sales read's last token scan, kept in follow-state.json across restarts (js/v2-sales.js mintScanState) */
     mintScan: v => { try { return ctx.V2Sales && ctx.V2Sales.mintScanState ? JSON.parse(JSON.stringify(ctx.V2Sales.mintScanState(v)) || 'null') : null; } catch (e) { return null; } },
@@ -149,22 +128,10 @@ function writeLatest(dataDir, latest) {
 }
 /* see main(): restart for new rules only once their world is built (or it can't be: no rsig change, follower not ready or failing,
  * a build failed since, or waited too long) and never during a build */
-const RSIG_SEEN = new Map();
 function rulesRestartDue(o) {
   if (!o.wanted || startSnapshot.running) return false;
   const st = o.state || {}, now = o.now || Date.now();
-  if (!o.rsig) return true;
-  /* the rules signature did not change (only other builder files did): nothing for the site to deploy, restart now */
-  if (o.from ? o.from === o.rsig : (st.world && st.world.rsig === o.rsig)) return true;
-  if ((st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) {
-    /* Dec 2 2026 (rules-merge rehearsal: 112-124 s with no burn check, budget 120): the site deploys the new rules 1-3 min AFTER their
-     * world is published, and the new process needs ~1-1.5 min to load its check. Restarting the moment the world appeared left the
-     * pages still on the old rules with no check for the whole deploy wait. Waiting XP_RULES_RESTART_LEAD_S (45 s) first lets the new
-     * check come up about when the site switches, so the gap is about one check load, not a deploy plus a load. */
-    const lead = Math.max(0, +(process.env.XP_RULES_RESTART_LEAD_S || 45)) * 1000;
-    if (!RSIG_SEEN.has(o.rsig)) RSIG_SEEN.set(o.rsig, now);
-    return now - RSIG_SEEN.get(o.rsig) >= lead;
-  }
+  if (!o.rsig || (st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) return true;
   if (!st.ready || LOOP.errorRun >= 3 || (startSnapshot.failAt && startSnapshot.failAt > o.at)) return true;
   return now - o.at > Math.max(5, +(process.env.XP_RULES_RESTART_WAIT_MIN || 40)) * 60000;
 }
@@ -456,7 +423,7 @@ function tickMaxMs() { return Math.max(2, +(process.env.XP_TICK_MAX_MIN || 10)) 
  * full message (upstream addresses scrubbed) goes to the journal only. */
 const SALES_ERR = /^(new pet tokens could not be read|DEX API busy|DEX API \d+|could not check the chain|bad \w+ reply|bad events|token held on a utxo|no saved sale book|balance check failed|unknown (credit|debit)|send (credit|debit) without a known \w+|node repeated a page cursor|more than \d+ pages|pet token transfers could not be read|could not find a free token name|sales)\b/;
 function errCode(e) { const m = String(e && e.message || e || 'error');
-  if (/^upstream \w+$|^tip$|^missing hash(es)?$|^burn page cursor$|^burn (read failed|list incomplete|list shrank)$|^timeout after \d+ ms$|^base too old$/.test(m)) return m;
+  if (/^upstream \w+$|^tip$|^missing hash(es)?$|^burn page cursor$|^timeout after \d+ ms$|^base too old$/.test(m)) return m;
   if (e && e.name === 'TimeoutError') return 'timeout';
   if (e && e.name === 'AbortError') return 'aborted';
   const sm = SALES_ERR.exec(m); if (sm) return 'sales: ' + sm[1].toLowerCase();
@@ -520,8 +487,8 @@ function main() {
   /* After the builder's files changed on main: the gates and the chain merge must come from the new copy too. Nov 22 2026: loading
    * a second rules context in this process (and its sales data) ran the service out of heap within minutes, every time main moved.
    * Now the service restarts itself instead (systemd starts it again and it loads the new copy once), but never during a build. */
-  let restartWanted = null, restartRsig = null, restartAt = 0, restartFrom = null;
-  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) { restartAt = Date.now(); restartFrom = state.world && state.world.rsig || null; } restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
+  let restartWanted = null, restartRsig = null, restartAt = 0;
+  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) restartAt = Date.now(); restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
     console.log('rules: builder files changed (' + restartWanted + '); restarting the service once the world for them is built and no build runs'); }
   /* Dec 1 2026 (HatchBot: "the burn check is down", ~15 min after every rules merge): the service used to restart as soon as main's
    * rules changed. The new process then had no check service until its first follow step (minutes) AND a full world build for the new
@@ -530,7 +497,7 @@ function main() {
    * its check service keeps answering for the pages on the previous rules; it restarts only once that world is published, so the new
    * process finds a current world for its rules and its check service loads within a minute. It restarts anyway when the rules
    * signature did not change, when the follower can't build (not ready / failing), after a failed build, or after XP_RULES_RESTART_WAIT_MIN. */
-  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, from: restartFrom, at: restartAt, state: state, dataDir: dataDir }); }
+  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, at: restartAt, state: state, dataDir: dataDir }); }
   let timer = null, held = false;
   const every = Math.max(1, +(process.env.XP_SNAPSHOT_EVERY || 6));
   /* Nov 24 2026: a failed step used to be retried every 10 s from scratch, the whole sales read included, which can keep a public
@@ -560,4 +527,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, makeIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
