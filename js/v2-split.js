@@ -1549,7 +1549,7 @@
       dead: !!row.dead, released: !!row.rel, community: row.cm ? 1 : null, resurrected: row.rs || null,
       hybrid: row.hybrid || (row.hy ? 1 : null), parents: row.par ? new Array(row.par).fill(0) : null,
       mutation: row.mu || null, shows: row.shw || null, blackEye: row.be || null, crowned: row.cr || null,
-      deed: row.dd || '', electric: row.el ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
+      deed: row.dd || '', electric: row.el ? 1 : 0, stentor: row.stn ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
       stats: { vigor: s[0] || 0, spark: s[1] || 0, grit: s[2] || 0, zoom: s[3] || 0, luck: s[4] || 0 },
       feedDays: feedDays(tip, row.sk || 0, row.td), _hof: { n: (row.hf && row.hf[0]) || 0, t: (row.hf && row.hf[1]) || 0 },
       _bits: row.rb, _h: row._h, as: row.as || '', sid: row.sid || '', ax: row.ax || null, _ac: row._ac || 0
