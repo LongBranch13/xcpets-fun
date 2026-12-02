@@ -27,9 +27,9 @@
     /* Nov 25 2026 (G Money discarded ~17,000 pets on chain and this sheet said "No pets in your Discard pile"): pets discarded ON CHAIN are in the
      * pile on every device. The rules accept only those (cemOfferWhy 'only a discarded pet can be offered'); the browser list alone was never enough.
      * Nov 26 2026: the pile is V2Own.discardSet (browser list + on-chain), the one answer every screen uses. */
-    hid = V2Own.discardSet(w, me);
+    hid = V2Own.discardSet(w, me); var rh = V.cemRplHeld ? V.cemRplHeld(w) : {}; /* never quietly take a pet from a Resurrection */
     if (!(V.retiredUI && V.retiredUI(w))) (w.pets || []).forEach(function (a) { if (a.skipBy === me) hid[a.id] = 1; });
-    return (w.pets || []).filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
+    return (w.pets || []).filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !rh[a.id] && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
       .sort(function (a, c) { return tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }); }
   /** browserOnly(o): pets only in this browser's Discard pile (not discarded on chain). The rules refuse them, so the sheet says how to fix it. */
   function browserOnly(o) { var w = o.w, me = o.ME, n = 0, set = V2Own.pileIds(me); Object.keys(set).forEach(function (id) { var a = w.byId && w.byId[id]; if (a && V2Own.isLiving(a, me, { zombies: false }) && V2Own.discarded(a, me, { set: set, pend: null }) === 'browser') n++; }); return n; }
@@ -38,7 +38,8 @@
     var fits = function (g) { var p = V.cemPlan(w, kind, z, g, b); return p && p.tag && p.tag.length <= MAXB ? p : null; };
     s.forEach(function (id) { var g = cur.concat([id]); if (cur.length && !fits(g)) { list.push(fits(cur)); cur = [id]; } else cur = g; }); if (cur.length) list.push(fits(cur));
     if (list.some(function (p) { return !p; })) list = null;
-    var runs = V.cemRunsPlan ? V.cemRunsPlan(w, kind, z, s, o.ME, b) : null, pick = runs && runs.length && (!list || runs.length <= list.length) ? runs : list;
+    var cn = V.cemCountPlan ? V.cemCountPlan(w, kind, z, s, o.ME, b) : null; if (cn && cn.length && (!list || cn.length <= list.length)) list = cn; /* CEMETERY BY COUNT: what the slider picked = one burn (pet:zr:Z:C30U5) */
+    var runs = V.cemRunsPlan ? V.cemRunsPlan(w, kind, z, s, o.ME, b) : null, pick = runs && runs.length && (!list || runs.length < list.length) ? runs : list;
     return (pick || []).map(function (p) { return V.cemPetAmount ? V.cemPetAmount(w, p, b) : p; }); }
   function css() { if (document.getElementById('cemSacCss')) return; var s = document.createElement('style'); s.id = 'cemSacCss';
     s.textContent = '.csac-bg{position:fixed;inset:0;z-index:9000;background:rgba(5,4,12,.78);display:flex;align-items:flex-end;justify-content:center;padding:max(8px,env(safe-area-inset-top,0px)) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}' +

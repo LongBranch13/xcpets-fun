@@ -65,7 +65,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3   # runner budget (Dec 2 2026; was 8): see tools/runner-budget-test.js
       matrix:
         size: [phone, desktop]
         player: ${{ fromJSON(needs.gate.outputs.players) }}
