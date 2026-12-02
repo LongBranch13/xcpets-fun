@@ -1,6 +1,6 @@
 {
- "lastBlock": 978431,
- "count": 596,
+ "lastBlock": 978433,
+ "count": 597,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -7152,6 +7152,18 @@
    "name": "Layoob",
    "species": "pepe",
    "speciesLabel": "Pepe",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 317729,
+   "asset": "A6826007679366132334",
+   "tiedBlock": 978433,
+   "tiedTx": "b1c33c47462e6f1938f5a44f9a3d40f5d8d15cb31a20643417ea624af920c4ac",
+   "kind": "deed",
+   "name": "Naheki",
+   "species": "nakamoto",
+   "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
    "stage": "Juvenile"
   }
