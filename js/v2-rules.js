@@ -3507,9 +3507,10 @@
       if (np && /^one move per pet per block: #(\d+)/.test(msg)) return '#' + RegExp.$1 + ' already has a burn waiting to confirm; if both land in the same block only the first counts (one move per pet per block): wait for it to confirm';
       return msg; }
     catch (e) { DRY_ERR = { tag: tag, b: b, msg: String(e && e.message || e) }; return null; } finally { ELIG_B = keepE; if (w._b !== keepB) w._b = keepB; } }
-  /* a burn still on its way, at its price (unknown price: left out of the dry run) */
+  /* a burn still on its way, at its price */
   function dryPendAmt(w, g, t, b) { if (t.action === 'raid') return costAt(w, RAID_MIN, b); if (t.action === 'quest' || t.action === 'aura' || t.action === 'grind' || FORGE_ACTIONS[t.action] || STASH_ACTIONS[t.action] || t.action === 'loot' || t.action === 'welcome' || t.action === 'hd' || t.action === 'hu') return 1e-8 + (t.action === 'grind' ? costAt(w, GRIND_COST, b) : t.action === 'loot' ? LOOT_COST : t.action === 'welcome' ? WELCOME_COST : FORGE_COST);
-    var q = planAmount(w, { tag: g, amount: 1e9 }, b); return q && q.amount < 1e9 ? Number(q.amount) : null; }
+    var c = cemPetAmount(w, { tag: g, amount: 0 }, b); if (c && Number(c.amount) > 0) return Number(c.amount);
+    var q = planAmount(w, { tag: g, amount: 1e9 }, b); return q && q.amount < 1e9 ? Number(q.amount) : 1e7; } /* no price known: enough to pay for anything (a burn on its way only ever makes the check stricter) */
   function sendBlock(w, plan, tip, o) { var why = sendBlock0(w, plan, tip, o); if (why) return why; o = o || {}; var t = parseTag(typeof plan === 'string' ? plan : plan && plan.tag); if (!t || !w || !w.byId) return null;
     return starveSendWhy(w, t, o.me, (tip || w.tip || 0) + 1, (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean)) || dryRunWhy(w, plan, tip, o); }
   function sendBlock0(w, plan, tip, o) { o = o || {}; var tag = typeof plan === 'string' ? plan : plan && plan.tag, t = parseTag(tag); if (!t || !w || !w.byId) return null;

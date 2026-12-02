@@ -79,8 +79,8 @@ const w = V.replay(rows, { [GATE]: bh }, [], { tip: GATE });
 const mine = w.pets.filter(p => p.owner === 'dj-owner');
 ok(() => assert(mine.length >= 2));
 const A = mine[0], B = mine[1];
-A.species = 'djpepe'; A.art.species = 'djpepe'; A.stage = 3; A.tier = 2;
-B.species = 'pepe'; B.art.species = 'pepe'; B.stage = 3; B.tier = 2;
+A.species = 'djpepe'; A.art.species = 'djpepe'; A.stage = 3; A.tier = 2; A.care = 50000; /* the pre-sign dry run (Dec 2 2026) runs the real rules, which bring a pet's stage up from its care */
+B.species = 'pepe'; B.art.species = 'pepe'; B.stage = 3; B.tier = 2; B.care = 50000;
 const tag = 'pet:breed:' + A.id + ':' + B.id;
 V._setDjBreedActivation(null);
 ok(() => assert(String(V.sendBlock(w, { tag: tag, amount: 100000 }, GATE - 1, { me: 'dj-owner' }) || '').indexOf('Cold Storage') >= 0));
