@@ -3469,7 +3469,7 @@
    * confirm sheet, the server and device check workers); display badges call sendBlock without an amount and never pay for it.
    * Heavy runs burns that have their own full checks (DRY_SKIP) are left out to keep the server check fast. A crash in the dry run never
    * blocks a burn (null). Measured against every burn since block 971,501 (tools/dry-run-parity.js). */
-  var DRY_SKIP = { feedr: 1, chores: 1, pantry: 1, cemr: 1, hd: 1, hu: 1, usespint: 1, usespin: 1, rewear: 1, spin: 1, gearup: 1, smash: 1, fuse: 1, dustroll: 1, gearoff: 1, wear: 1, grind: 1, unleash: 1 }; /* each has its own full check above; a dry run of them walks the whole wallet (0.3-2.6 s on the real world) */
+  var DRY_SKIP = { feedr: 1, chores: 1, pantry: 1, cemr: 1, hd: 1, hu: 1, usespint: 1, usespin: 1, rewear: 1, spin: 1, gearup: 1, smash: 1, fuse: 1, dustroll: 1, gearoff: 1, wear: 1, grind: 1, unleash: 1, look: 1, hatch: 1, pack: 1, zap: 1, shatch: 1 }; /* each has its own check above; a dry run of them walks the whole wallet (0.3-2.6 s on the real world) or makes up to 1,000 eggs. look: TODO own check (place audit, gear) */
   var DRY_ERR = null; /* the last dry run that crashed (tools/dry-run-parity.js reports them; a crash never blocks a burn) */
   function dryWorld(root) {
     var PX = new WeakMap(), ISP = new WeakSet(), DEL = {};
@@ -3531,6 +3531,9 @@
     if (t.action === 'loot') { if (!lootOn(b)) return 'Daily Loot prizes open at block ' + (ACTIVATE_LOOT_BLOCK == null ? '(not set yet)' : ACTIVATE_LOOT_BLOCK); if (amt != null && !(Number(amt) >= LOOT_COST)) return 'below Daily Loot cost 1 dander';
       if (pend.some(function (q) { return q.action === 'loot'; })) return 'your chest claim is already waiting to confirm';
       if (me && w.loot && w.loot[me] && w.loot[me].day === day(b)) return 'You already opened today’s chest. A new one unlocks next game day.'; return null; } /* DAILY LOOT: never sign a second claim the same game day */
+    if (t.action === 'hatch' || t.action === 'pack' || t.action === 'zap') { if (t.action === 'zap' && !electricOn(b)) return 'Electric Egg cases are not open: this burn would only be community food'; var hbase = t.action === 'hatch' ? COSTS.hatch : t.cost;
+      if (amt != null && below(w, Number(amt), hbase, b)) return 'below ' + (t.action === 'hatch' ? 'hatch cost' : t.action === 'pack' ? 'pack price' : 'Electric Egg case cost') + ' ' + costAt(w, hbase, b); return null; } /* EGG SHOP (place audit Dec 2 2026): the same price floors as the rules, before the 1,000-egg loop */
+    if (t.action === 'hatchwiz') return 'the Wizard egg closed at block ' + ACTIVATE_WIZ_PRIORITY_BLOCK + ' (the Wizard is roll-only now): this burn would only be community food';
     if (t.action === 'shatch') { var SSn = seasonsOn(b) && seasonAt(b); if (!SSn) return 'season eggs are sold only while a season runs'; var SZn = (w.seasons && w.seasons[SSn.n]) || { sold: 0, bought: {} }, pEggs = pend.reduce(function (n, q) { return n + (q.action === 'shatch' ? q.n || 1 : 0); }, 0);
       var sLeftn = SEASON_EGG_SUPPLY - SZn.sold - pEggs, sMinen = SEASON_WALLET_CAP - ((me && SZn.bought[me]) || 0) - pEggs, fill = Math.min(t.n, sLeftn, me ? sMinen : t.n);
       if (fill < t.n) return fill <= 0 ? (sLeftn <= 0 ? 'season eggs are sold out' + (pEggs ? ' (counting your ' + pEggs + ' still on the way)' : '') : 'you reached the ' + SEASON_WALLET_CAP + ' season eggs per wallet limit' + (pEggs ? ' (counting your ' + pEggs + ' still on the way)' : ''))
