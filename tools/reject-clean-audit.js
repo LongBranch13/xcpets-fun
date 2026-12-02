@@ -30,8 +30,8 @@ win.__rec = function (handle, w, r, t, amt, bh, L) { REC = []; const res = handl
   if (res && res.kind === 'rejected') { const wr = got.filter(x => !/^w\.log\b|^w\._|\._[a-zA-Z]/.test(x) && !LIVE.test(x)); if (wr.length) BAD.push({ b: r.block_index, src: r.source, tag: r.tag, amt, action: t.action, msg: res.msg, writes: [...new Set(wr)].slice(0, 12) }); NREJ++; }
   return res; };
 let BAD = [], NREJ = 0;
-/* bringing a pet to the burn's block (liveAt / finish: stage, death, Mythic, slots) and the one-move-per-block mark happen before any judgement and give nothing */
-const LIVE = /^w\.(byId|pets)\.\d+\.(mythicCare|deathBlock|dead|neglected|stage|stageName|ageDays|fedDays|capacity|maxCap|allSlots|openSlots(\.\w+)?|ascended|hungry|nextMeal|careTarget|starveAt|hp)$|^w\.(everMythic(\.\d+)?|mythicOwners|moveAt(\.\d+)?)$/;
+/* bringing a pet to the burn's block (liveAt / finish: stage, death, Mythic, slots; cemLive: a zombie's feral / crumble clock) and the one-move-per-block mark happen before any judgement and give nothing */
+const LIVE = /^w\.(byId|pets)\.\d+\.(mythicCare|deathBlock|dead|neglected|stage|stageName|ageDays|fedDays|capacity|maxCap|allSlots|openSlots(\.\w+)?|ascended|hungry|nextMeal|careTarget|starveAt|hp|feral|zombie\\.feralAt|zombie\\.crumbleAt)$|^w\.(everMythic(\.\d+)?|mythicOwners|moveAt(\.\d+)?)$/;
 for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext('window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG}', c); continue; }
   const p = path.join(ROOT, f); if (!fs.existsSync(p)) continue; let s = fs.readFileSync(p, 'utf8');
   if (f === 'js/v2-rules.js') { if (s.split(ANCH).length !== 2) throw new Error('reject-clean-audit: handle anchor not found once'); s = s.replace(ANCH, () => 'var np0 = w.nextPet, res = window.__rec(handle, w, r, t, amt, bh, L);'); }
