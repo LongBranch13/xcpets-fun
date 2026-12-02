@@ -1,0 +1,9 @@
+# Puts the newest game feed (api/ and t/ from the `feed` branch) into the checkout. The feed is no longer committed to main
+# (Dec 2 2026): see tools/feed-pull.js. Run it right after actions/checkout in any job that reads api/ or t/.
+name: use-feed
+description: Overlay the newest game feed from the feed branch
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node tools/feed-pull.js || echo "::warning::feed-pull failed; using the checkout's feed"

@@ -26,6 +26,7 @@ jobs:
       OWNER_ID: ${{ github.event.inputs.owner_id }}
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Make or refresh the packs

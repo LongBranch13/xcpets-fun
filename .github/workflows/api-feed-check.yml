@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: node tools/api-feed.js --out /tmp/api --save-dex /tmp/api/dex.json

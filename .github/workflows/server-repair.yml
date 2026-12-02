@@ -19,6 +19,7 @@ on:
       enable_builder: { description: 'Turn the world builder in the sync service back on (XP_SNAPSHOT=0 becomes 1; a .bak copy is kept)', type: boolean, default: false }
       sync_memory: { description: 'Size the sync service for the 8 GB server: MemoryHigh 5000M / MemoryMax 5600M and a 3.5 GB JavaScript heap (a drop-in file; delete it to undo)', type: boolean, default: false }
       node_watchdog: { description: 'Install the node cache watchdog (restarts the cache when it stops answering) and let the sync service restart itself', type: boolean, default: false }
+      server_feed: { description: 'The server feed job (api/ files every ~20 min): keep, stop (STOP file; GitHub publishes the feed to the feed branch) or start again', type: choice, options: [keep, stop, start], default: keep }
       sync_watchdog: { description: 'Install the game server watchdog (restarts the sync service when it stops answering or its follow step is stuck) and a time limit on the feed job', type: boolean, default: true }
 permissions: { contents: read }
 concurrency: { group: server-restart, cancel-in-progress: false }
@@ -66,7 +67,7 @@ jobs:
           done
           echo "The rescue system did not answer within 10 minutes."; exit 1
       - name: Diagnose and repair
-        env: { UPDATE: '${{ github.event.inputs.update_code }}', LOOK: '${{ github.event.inputs.diagnose_only }}', BUILD: '${{ github.event.inputs.enable_builder }}', RULES: '${{ github.event.inputs.sync_rules }}', DOG: '${{ github.event.inputs.node_watchdog }}', SDOG: '${{ github.event.inputs.sync_watchdog }}', SMEM: '${{ github.event.inputs.sync_memory }}' }
+        env: { UPDATE: '${{ github.event.inputs.update_code }}', LOOK: '${{ github.event.inputs.diagnose_only }}', BUILD: '${{ github.event.inputs.enable_builder }}', RULES: '${{ github.event.inputs.sync_rules }}', DOG: '${{ github.event.inputs.node_watchdog }}', SDOG: '${{ github.event.inputs.sync_watchdog }}', SMEM: '${{ github.event.inputs.sync_memory }}', SFEED: '${{ github.event.inputs.server_feed }}' }
         run: |
           echo "::add-mask::$IP"
           S="ssh -i $RUNNER_TEMP/k -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR root@$IP"
@@ -321,6 +322,14 @@ jobs:
             fi
             [ -x /mnt/r/usr/bin/curl ] && echo "sync watchdog installed (port from the service settings: $([ "$SPORT" = 8787 ] && echo default || echo custom))" || echo "WARNING: curl is missing on the server, the sync watchdog cannot check"
           fi
+          # Dec 2 2026 (back-end audit, fix 2): the feed now lives on the `feed` branch, published by the GitHub feed workflow (api-feed).
+          # The server's feed script still pushes to main, which would grow the repository again, and its runs peak near 2 GB of
+          # memory. `stop` drops the STOP file its script already honours (the run exits at once); `start` removes it.
+          if [ "$LOOK" != "true" ] && [ -d /mnt/r/home/xcfeed ]; then
+            if [ "$SFEED" = "stop" ]; then touch /mnt/r/home/xcfeed/STOP && echo "server feed job: stopped (STOP file; the GitHub feed publishes to the feed branch)"; fi
+            if [ "$SFEED" = "start" ]; then rm -f /mnt/r/home/xcfeed/STOP && echo "server feed job: started again (STOP file removed)"; fi
+          fi
+          [ -e /mnt/r/home/xcfeed/STOP ] && echo "server feed job: STOP file present (not running)" || true
           echo "disk after: $(df -m /mnt/r | awk 'NR==2{print $4" MB free"}')"
           sync; umount /mnt/r
           EOS
