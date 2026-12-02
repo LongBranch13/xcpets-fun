@@ -130,33 +130,48 @@ def yeti_elder(k):
 
 FOOT = ['X.X.X', '.....', '.XXXX', 'XXXXX', 'XXXX.', '.XXX.', '.XXX.', '..XX.']   # a big footprint, toes up
 def foot(x0, y0): return [(x0 + i, y0 + j) for j, r in enumerate(FOOT) for i, c in enumerate(r) if c == 'X']
+SQ_REF = os.path.join(HERE, 'ref', 'sasquatch-ref.png')   # Jake's Sasquatch picture (Dec 2 2026: "Lets try from this image. Use the whole thing")
+def sq_down(H=31, bottom=30):
+    im = np.array(Image.open(SQ_REF).convert('RGBA')).astype(int); a, m = im[..., :3], im[..., 3] > 128
+    ys, xs = np.where(m); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1; s = max((y1 - y0) / H, (x1 - x0) / 32)
+    oh, ow = int(round((y1 - y0) / s)), int(round((x1 - x0) / s)); out = np.zeros((N, N, 3)); cov = np.zeros((N, N), bool); oy = bottom + 1 - oh; ox = (N - ow) // 2
+    for j in range(oh):
+        for i in range(ow):
+            ya, xa = int(y0 + j * s), int(x0 + i * s); yb, xb = max(ya + 1, int(y0 + (j + 1) * s)), max(xa + 1, int(x0 + (i + 1) * s))
+            mm = m[ya:yb, xa:xb]
+            if mm.mean() < 0.4: continue
+            px = a[ya:yb, xa:xb][mm]; med = np.median(px, axis=0); d = np.abs(px - med).sum(1); out[oy + j, ox + i] = px[d <= np.percentile(d, 50)].mean(0); cov[oy + j, ox + i] = True
+    return out, cov
 def sasquatch():
-    """Jake: "For the sasquatch just use the top half of the reference picture and start over", "His head doesn't have to be tilted",
-    "Maybe he gets a big foot print". Drawn by hand: head and shoulders of his panel facing front, palms out, a footprint on the egg + Mythic"""
-    g = G()
-    pal = {'2': '#a8743e', '4': '#865428', '5': '#6a3f1e', '7': '#43260f', 'S': '#d89a68', 's': '#a06838', 'W': '#f2eee6', 'w': '#aaa49c',
-           'E': '#ffffff', 'P': '#1a120c', 'm': '#4a1810', 'u': '#c0485a', 'T': '#ffffff', 'k': '#2a180c', 'K': '#3a2618'}
-    g.poly([(7, 31.5), (8, 21), (11, 17), (21, 17), (24, 21), (25, 31.5)], '5')                                                    # chest, cut like a portrait
-    for t in range(4): g.line(9 - t * 0 + 0, 19 + t, 3, 26 + t, '5'); g.line(23, 19 + t, 28, 23 + t, '5')                        # arms out
-    g.rect(0, 25, 3, 28, 'S'); g.px([(0, 24), (2, 24), (1, 29), (3, 29)], 'S'); g.px([(2, 26), (2, 27)], 's')                       # left palm up
-    g.rect(28, 22, 31, 25, 'S'); g.px([(28, 21), (30, 21), (29, 26), (31, 26)], 'S'); g.px([(29, 23), (29, 24)], 's')              # right palm up
+    rgb, on = sq_down(); g = G()
+    pal = {'0': '#e0a872', '1': '#b8804c', '2': '#a86c38', '3': '#8a5a2c', '4': '#73481f', '6': '#552f12', '7': '#3e210b',
+           'E': '#ffffff', 'P': '#1a120c', 'm': '#3a1a10', 'T': '#ffffff', 'k': '#2a180c'}
     for y in range(N):
         for x in range(N):
-            if g.get(x, y) == '5': v = (x * 5 + (y // 3) * 3 + (y % 3 == 0) * x) % 7; g.set(x, y, '4' if v == 0 else '7' if v == 4 else '5')   # shaggy streaks down
-    g.line(16, 23, 16, 31, '7')
-    # head, straight on: dark shaggy mane, tan face, brows, big eyes, nose, white beard with a big grin
-    g.disc(16, 9, 8.0, 8.4, '5'); g.disc(15.0, 5.8, 4.8, 3.8, '4'); g.px([(13, 2), (14, 2), (15, 2), (12, 3), (13, 3)], '2')
-    for (x, y) in [(8, 12), (8, 9), (24, 12), (24, 9), (12, 1), (19, 1), (10, 4), (22, 4), (9, 15), (23, 15), (16, 1)]: g.set(x, y, '7')
-    g.disc(16, 10.4, 5.2, 5.0, 'S'); g.disc(16.6, 11.6, 4.2, 3.4, 'S', 's')
-    g.px([(12, 7), (13, 7), (14, 7), (17, 7), (18, 7), (19, 7)], 'k')                                                            # heavy brows
-    g.rect(12, 8, 14, 9, 'E'); g.rect(17, 8, 19, 9, 'E'); g.px([(13, 8), (13, 9), (18, 8), (18, 9)], 'P')                        # eyes, straight ahead
-    g.px([(15, 10), (16, 10)], 's'); g.px([(15, 11), (16, 11)], 'k')                                                              # wide nose
-    g.disc(16, 15.4, 6.6, 4.2, 'W'); g.disc(17.4, 16.4, 4.8, 2.8, 'W', 'w'); g.px([(15, 19), (16, 19)], 'w')                     # white beard
-    g.px([(12, 12), (19, 12)], 'm'); g.rect(13, 12, 18, 12, 'T'); g.rect(13, 13, 18, 13, 'm'); g.px([(15, 13), (16, 13)], 'u')    # big grin
-    for (x, y) in [(11, 15), (20, 15), (13, 17), (18, 17)]: g.set(x, y, 'w')
-    return g.k, pal, 'Ss', '2457'
+            if not on[y, x]: continue
+            r, gg, bb = rgb[y, x]; skin = r > 150
+            L = x == 0 or not on[y, x - 1]; R = x == N - 1 or not on[y, x + 1]; D = y == N - 1 or not on[y + 1, x]; U = y == 0 or not on[y - 1, x]
+            if skin: g.set(x, y, '1' if (R or D) else '0'); continue
+            v = (x * 5 + (y // 2) * 3) % 7
+            g.set(x, y, '7' if (R and D) else '6' if R or D or v == 4 else '2' if L or U else '3' if v == 1 else '4')   # lit from the top left, shaggy streaks
+    # his face (from the picture): tan face, two dark eyes, a little nose, a toothy grin
+    g.rect(15, 3, 21, 6, '0'); g.px([(15, 6), (21, 6), (21, 3), (21, 4)], '1'); g.px([(15, 3), (16, 3), (20, 3)], '2')
+    g.px([(16, 4), (19, 4)], 'E'); g.px([(17, 4), (20, 4)], 'P'); g.px([(18, 5)], 'k')
+    g.px([(16, 6), (20, 6)], 'm'); g.px([(17, 6), (18, 6), (19, 6)], 'T'); g.px([(17, 7), (18, 7), (19, 7)], 'm')
+    return g.k, pal, '01', '0123467'
+def sq_small(k):
+    """a smaller frame keeps both eyes and the grin: find the face (skin in the head) and redraw them"""
+    k = copy(k); mk = [(x, y) for y in range(N) for x in range(N) if k[y][x] in 'EPmTk']
+    if not mk: return k
+    bx = (min(x for x, y in mk) - 1, min(y for x, y in mk) - 1, max(x for x, y in mk) + 1, max(y for x, y in mk) + 1)
+    pts = [(x, y) for y in range(bx[1], bx[3] + 1) for x in range(bx[0], bx[2] + 1) if 0 <= x < N and 0 <= y < N and k[y][x] in '01EPmTk']
+    x0 = min(x for x, y in pts); x1 = max(x for x, y in pts); y0 = min(y for x, y in pts); g = G(k)
+    for (x, y) in pts: g.set(x, y, '0')
+    if x1 - x0 < 3: x0, x1 = x0 - 1, x1 + 1; g.rect(x0, y0, x1, y0 + 2, '0')
+    cx = (x0 + x1) // 2; g.px([(cx - 1, y0 + 1), (cx + 1, y0 + 1)], 'P'); g.px([(cx - 1, y0 + 2), (cx, y0 + 2), (cx + 1, y0 + 2)], 'T') if x1 - x0 >= 3 else g.set(cx, y0 + 2, 'm')
+    return g.k
 def sasquatch_elder(k):
-    g = G(copy(k)); g.px(foot(18, 22), 'I')                                                                                       # a glowing footprint
+    g = G(copy(k)); g.px(foot(12, 24), 'I')                                                                                       # a glowing big footprint at his feet
     return g.k
 
 def greypepe():
@@ -253,7 +268,8 @@ def build():
     for pid, (fn, elder) in PETS.items():
         adult, pal, skin, suit = fn(); adult = strip(adult)
         pal = dict(pal, **EXTRA.get(pid, {})); pal['n'] = '#141218'
-        st = {0: rows(egg(pid)), 1: rows(outline(scaled(adult, 0.58))), 2: rows(outline(scaled(adult, 0.78))), 3: rows(outline(adult)), 4: rows(outline(strip(elder(adult))))}
+        sm = sq_small if pid == 'sasquatch' else (lambda k: k)
+        st = {0: rows(egg(pid)), 1: rows(outline(sm(scaled(adult, 0.58)))), 2: rows(outline(sm(scaled(adult, 0.78)))), 3: rows(outline(adult)), 4: rows(outline(strip(elder(adult))))}
         eg = dict(EGGPAL, **EGG_OWN[pid]); eg['H'] = HINT[pid][1]; eg['n'] = '#141218'
         p2 = dict(pal); p2.update({k: v for k, v in eg.items() if k in 'zZxH'})
         used = set(''.join(''.join(r) for r in st.values())) - {'.'}
