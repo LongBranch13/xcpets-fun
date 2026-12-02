@@ -2153,9 +2153,14 @@
     withLife(function (ok) { if (!ok) return; var LA = window.V2LifeAnim, w2 = world(), q = LA.collect(w2, ME, S.tip || w2.tip || 0);
       q.forEach(function (ev) { queueAnim(function () { LA.play(ev, { w: world() }); }, LA.caption(ev, w2).slice(0, 70)); }); }); }
   function notifyCem(w) { var CA = window.V2CemAnim; if (!CA) return; if (CA.preview(w, ME)) return; if (!ME) return; dataSeen(); var q = CA.collect(w, ME, S.tip || w.tip || 0);
-    q.forEach(function (ev) { var key = ev.key || (ev.kind + ':' + (ev.id || '') + ':' + (ev.tx || ev.block || '')); window.V2CemReplay = window.V2CemReplay || {}; window.V2CemReplay[key] = ev;
+    /* Dec 2 2026 audit (U4): a big wallet can have dozens of new cemetery events at once (zombie meals, rises); each was its own
+     * full-screen animation and toast, covering My Pets for minutes. The first CEM_SHOW play; the rest go in one toast (Cemetery has them all). */
+    var CEM_SHOW = 2, more = q.length - CEM_SHOW;
+    q.forEach(function (ev, i) { var key = ev.key || (ev.kind + ':' + (ev.id || '') + ':' + (ev.tx || ev.block || '')); window.V2CemReplay = window.V2CemReplay || {}; window.V2CemReplay[key] = ev;
+      if (i >= CEM_SHOW) return;
       toast(esc(CA.caption(ev, w)) + ' <a href="#" data-cemreplay="' + esc(key) + '">▶ Replay</a>', 15000);
-      queueAnim(function () { CA.play(ev, { w: world() }); }, '🧟 ' + CA.caption(ev, w).replace(/^\S+\s/, '').slice(0, 60)); }); }
+      queueAnim(function () { CA.play(ev, { w: world() }); }, '🧟 ' + CA.caption(ev, w).replace(/^\S+\s/, '').slice(0, 60)); });
+    if (more > 0) toast('🧟 ' + fmt(more) + ' more cemetery moment' + (more === 1 ? '' : 's') + ' while you were away. <a href="cemetery.html">See the Cemetery</a>', 15000); }
   /* rare-room-unequip: the arena panel is hidden on Rare Room (and every place except the fight page). Filling the two
    * fighter lists and the arena scene scanned the whole world on every render, including a free Take off. */
   function placeShown(id) { var el = $(id); return !!(el && !el.hidden && el.getAttribute('aria-hidden') !== 'true' && !el.classList.contains('split-off')); }
