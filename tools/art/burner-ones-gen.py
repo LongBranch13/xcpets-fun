@@ -129,17 +129,24 @@ def yeti_elder(k):
     return g.k
 
 def sasquatch():
-    rgb, on = down('sasquatch', H=29, maxw=31, sx=1.45, bottom=28); k, pal, lum = keyify(rgb, on, 8); g = G(k)
-    pal.update({'S': '#c08a5a', 's': '#8a5a34', 'W': '#e8e4dc', 'w': '#a8a29a', 'E': '#ffffff', 'P': '#1a120c', 'm': '#3a1a10', 'T': '#ffffff', 'K': '#3a2618', 'k': '#24170e'})
-    # face: find the head box (top rows) and draw the face Jake drew: tan skin, white beard, a big grin
-    top = min(y for y in range(N) for x in range(N) if k[y][x] != '.'); xs = [x for x in range(N) if k[top + 4][x] != '.']; cx = (min(xs) + max(xs)) // 2
-    g.rect(cx - 2, top + 2, cx + 2, top + 5, 'S'); g.px([(cx - 2, top + 2), (cx + 2, top + 2)], 's')
-    g.px([(cx - 2, top + 3), (cx - 1, top + 3), (cx + 1, top + 3), (cx + 2, top + 3)], 'E'); g.px([(cx - 1, top + 3), (cx + 1, top + 3)], 'P')
-    g.px([(cx - 2, top + 2), (cx - 1, top + 2), (cx + 1, top + 2), (cx + 2, top + 2)], 'k')                                # heavy brow
-    g.px([(cx, top + 4)], 's')                                                                                              # nose
-    g.rect(cx - 3, top + 6, cx + 3, top + 8, 'W'); g.px([(cx - 2, top + 9), (cx - 1, top + 9), (cx, top + 9), (cx + 1, top + 9), (cx + 2, top + 9), (cx, top + 10)], 'W')   # white beard
-    g.px([(cx - 3, top + 8), (cx + 3, top + 8), (cx + 2, top + 9), (cx - 2, top + 9)], 'w')
-    g.px([(cx - 2, top + 5), (cx - 1, top + 6), (cx, top + 6), (cx + 1, top + 6), (cx + 2, top + 5)], 'm'); g.px([(cx - 1, top + 5), (cx, top + 5), (cx + 1, top + 5)], 'T')   # big grin
+    rgb, on = down('sasquatch', H=27, maxw=31, sx=1.45, bottom=28); k, pal, lum = keyify(rgb, on, 8); g = G(k)
+    pal.update({'S': '#c88a58', 's': '#8e5832', 'W': '#f0ece4', 'w': '#b0aaa2', 'E': '#ffffff', 'P': '#1a120c', 'm': '#4a1810', 'u': '#c0485a', 'T': '#ffffff', 'K': '#3a2618', 'k': '#24170e'})
+    # a big head drawn by hand (Jake: "Sasquatch face needs work"): shaggy fur cap, tan face, heavy brow, big eyes, a wide grin, white beard (his panel)
+    top = min(y for y in range(N) for x in range(N) if k[y][x] != '.'); xs = [x for x in range(N) if k[top + 3][x] != '.']; cx = (min(xs) + max(xs) + 1) / 2
+    for y in range(0, top + 12):
+        for x in range(N):
+            if k[y][x] != '.' and abs(x + 0.5 - cx) < 8 and y < top + 6: k[y][x] = '.'
+    hy = 7.5
+    g.disc(cx, hy, 7.2, 7.0, lum[4]); g.disc(cx - 0.6, hy - 0.8, 6.0, 5.8, lum[3]); g.disc(cx - 1.4, hy - 2.2, 3.6, 2.6, lum[2])   # shaggy head, lit from the top left
+    for (dx, y) in [(-7, 4), (-8, 7), (-7, 10), (7, 4), (8, 7), (7, 10), (-3, 0), (2, 0), (5, 1), (-5, 1)]: g.set(int(cx + dx), y, lum[5])   # fur tufts
+    for (dx, y) in [(-6, 3), (-4, 1), (4, 2), (6, 5), (-6, 11), (6, 11)]: g.set(int(cx + dx), y, lum[6])
+    g.disc(cx, hy + 1.6, 5.0, 4.6, 'S'); g.disc(cx + 0.8, hy + 2.6, 4.2, 3.4, 'S', 's')                                          # tan face, shaded right
+    ix = int(cx)
+    g.px([(ix - 4, 6), (ix - 3, 6), (ix + 2, 6), (ix + 3, 6)], 'k'); g.px([(ix - 2, 6), (ix + 1, 6)], 's')                      # bushy brows, raised (happy)
+    g.rect(ix - 4, 7, ix - 2, 8, 'E'); g.rect(ix + 1, 7, ix + 3, 8, 'E'); g.px([(ix - 3, 7), (ix - 3, 8), (ix + 2, 7), (ix + 2, 8)], 'P')   # big eyes, pupils
+    g.px([(ix - 1, 9), (ix, 9)], 's'); g.px([(ix - 1, 10), (ix, 10)], 'k')                                                        # wide nose
+    g.disc(cx, hy + 5.6, 5.6, 3.4, 'W'); g.disc(cx + 1.4, hy + 6.2, 4.0, 2.4, 'W', 'w'); g.px([(ix - 1, 15), (ix, 15)], 'w')      # white beard round the jaw
+    g.px([(ix - 4, 11), (ix + 3, 11)], 'm'); g.rect(ix - 3, 11, ix + 2, 11, 'T'); g.rect(ix - 3, 12, ix + 2, 12, 'm'); g.px([(ix - 1, 12), (ix, 12)], 'u')   # the big open grin
     # HUGE feet (Jake: "Sasquatch needs big feet")
     bot = max(y for y in range(N) for x in range(N) if k[y][x] != '.'); legs = [x for x in range(N) if k[bot][x] != '.']
     L = [x for x in legs if x < 16] or [12]; R = [x for x in legs if x >= 16] or [20]
