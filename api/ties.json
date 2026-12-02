@@ -1,6 +1,6 @@
 {
- "lastBlock": 978434,
- "count": 597,
+ "lastBlock": 978436,
+ "count": 599,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -7164,6 +7164,30 @@
    "name": "Naheki",
    "species": "nakamoto",
    "speciesLabel": "Nakamoto",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 316714,
+   "asset": "A9185042799755931455",
+   "tiedBlock": 978436,
+   "tiedTx": "5bf7700e7ff848d95af2513d6df991950d034ff912f6600d6967989c01e96be0",
+   "kind": "deed",
+   "name": "Piwisook",
+   "species": "doge",
+   "speciesLabel": "Doge",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 317730,
+   "asset": "A17511032403042358953",
+   "tiedBlock": 978436,
+   "tiedTx": "da60672c41b4d605c9f0fd6795a0d5d3db2041817bb102a832a04bf456aedb89",
+   "kind": "deed",
+   "name": "Runagoobit",
+   "species": "mumu",
+   "speciesLabel": "Mumu",
    "rarity": "Legendary",
    "stage": "Juvenile"
   }
