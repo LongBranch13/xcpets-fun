@@ -40,9 +40,11 @@ const p0 = plans.find(p => (p.petIds || []).length > 1);
 if (p0) { const n = p0.petIds.length, cut = play(rows.concat([row(S + 5, A, (Math.round(p0.amount * 1e8) - 1) / 1e8, p0.tag)]), S + 6, S + 3), nCut = p0.petIds.filter(id => cut.byId[id].care > w.byId[id].care).length;
   ok(nCut === n - 1, 'one sat short: exactly one pet waits (' + nCut + ' of ' + n + ' fed)'); }
 /* 5) one-time refunds, credited once at the gate */
-const keep = V.pantryRefunds(); V._setPantryRefunds({ rejected: { [A]: 10.5 }, overpaid: { [A]: 2.25, bc1qnobodyelse: 1 } });
+const keep = V.pantryRefunds(), sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+ok(Math.abs(sum(keep.wasted) - 1720.63) < 0.01 && Math.abs(sum(keep.overpaid) - 110108.58) < 0.01, 'the giveback table Jake saw: wasted ' + sum(keep.wasted).toFixed(2) + ', overpaid ' + sum(keep.overpaid).toFixed(2));
+ok(!keep.wasted['bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4'] && !keep.overpaid['bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4'], 'the owner\'s own wallet is not in the giveback'); V._setPantryRefunds({ wasted: { [A]: 10.5 }, overpaid: { [A]: 2.25, bc1qnobodyelse: 1 } });
 const g1 = play(rows, S + 9, S + 3), refs = g1.log.filter(l => l.kind === 'pantry' && l.refund);
 ok(refs.length === 3 && Math.abs(bal(g1) - 12.75) < 1e-9, 'refunds: once per wallet and kind at the gate (' + refs.length + ' rows, A has ' + bal(g1) + ')');
 ok(play(rows, S + 2, S + 3).log.every(l => !l.refund), 'refunds: nothing before the gate');
-V._setPantryRefunds(keep); ok(Object.keys(keep.rejected).length + Object.keys(keep.overpaid).length >= 0, 'refund tables restored');
+V._setPantryRefunds(keep); ok(Object.keys(keep.wasted).length + Object.keys(keep.overpaid).length >= 0, 'refund tables restored');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
