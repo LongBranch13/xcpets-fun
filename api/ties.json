@@ -1,5 +1,5 @@
 {
- "lastBlock": 978394,
+ "lastBlock": 978397,
  "count": 594,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
@@ -6937,7 +6937,7 @@
    "species": "pepe",
    "speciesLabel": "Pepe",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 951,
