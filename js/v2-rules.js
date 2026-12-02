@@ -478,12 +478,12 @@
    * pool (kxFind reads KX_ORDER only). p.supreme of 1 (1 of 1: never ground, eaten or sacrificed), power raised once to the Santa band (FIND_POWER.santa
    * 160-170, cap 36; left out of the grant power sweep). Babies keep the root as a HYBRID (kxChild, from the same gate), so a pure one never comes again.
    * Gate null = OFF: replay unchanged (no such species exists before it). */
-  var ACTIVATE_JX_BLOCK = 978560 /* feed tip ~978,530 (Dec 2 2026 22:30 UTC) + ~30, about 9:30 PM Central */, JX_TO = 'bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n', JX_TITLE = 'Top Burner 1 of 1';
+  var ACTIVATE_JX_BLOCK = 978560 /* feed tip ~978,530 (Dec 2 2026 22:30 UTC) + ~30, about 9:30 PM Central */, JX_TO = 'bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n', JX_TITLE = 'Top Burner 1 of 1', JX_FIRST = 'Top Burner Original';
   KX_PETS.yeti = { label: 'Abominable Snowman', n: 1, end: 'yeti', pre: 'Yeti', h3: ['Ye', 'et', 'ti'], grant: true };
   KX_PETS.sasquatch = { label: 'Sasquatch', n: 1, end: 'squatch', pre: 'Squatch', flip: true, h3: ['Sas', 'qua', 'tch'], grant: true };
-  KX_PETS.greypepe = { label: 'Grey Pepe', n: 1, end: 'lmao', pre: 'Ayy', h3: ['Ay', 'yy', 'lmao'], grant: true };
+  KX_PETS.greypepe = { label: 'Grey Pepe', n: 1, end: 'lmao', pre: 'Ayy', first: true, h3: ['Ay', 'yy', 'lmao'], grant: true };
   KX_PETS.chupacabra = { label: 'Chupacabra', n: 1, end: 'cabra', pre: 'Chupa', h3: ['Chu', 'pa', 'cabra'], grant: true };
-  KX_PETS.starman = { label: 'Starman', n: 1, end: 'star', pre: 'Star', flip: true, h3: ['Sta', 'ar', 'man'], grant: true };
+  KX_PETS.starman = { label: 'Starman', n: 1, end: 'star', pre: 'Star', flip: true, first: true, h3: ['Sta', 'ar', 'man'], grant: true };
   var JX_ORDER = ['yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman'];
   function jxOn(b) { return ACTIVATE_JX_BLOCK != null && b != null && Number(b) >= ACTIVATE_JX_BLOCK; }
   function kxOn(b) { return ACTIVATE_KEKMAS_PETS_BLOCK != null && b != null && Number(b) >= ACTIVATE_KEKMAS_PETS_BLOCK; }
@@ -508,8 +508,10 @@
       Object.keys(art.baseStats).forEach(function (k) { art.baseStats[k] = Math.max(1, art.baseStats[k] + d); }); art.tierIndex = 3; art.tier = L1.id; art.species = sp; art.defaultName = KX_PETS[sp].label;
       art = noBornShades(art); var p = mk(w, JX_TO, art, G, 0, seed); p.species = sp; p.name = KX_PETS[sp].label;
       var F = FIND_POWER.santa, to = F.lo + parseInt(sha('XCPETS:jxpower:' + sp + ':' + gh).slice(0, 8), 16) % (F.hi - F.lo + 1), n = grantPowerScale(p.stats, to, F.cap); if (n) PetCore.STAT_KEYS.forEach(function (k) { p.stats[k] = n[k]; });
-      p.supreme = { id: sp, title: JX_TITLE, n: 1, of: 1, gate: G, egg: true };
-      w.log.push({ block: G, tx: seed, kind: 'hatch', msg: JX_TITLE + ': egg #' + p.id + ' ' + KX_PETS[sp].label + ' (1 of 1, a thank-you to the #1 burner), feed it to hatch', petId: p.id }); }); }
+      /* first (Jake Dec 2 2026: "Star man and the alien may not stay 1 of 1s. We may use those in the future but he gets them now"): the first ever,
+       * no promise of the only one; still kept like a 1 of 1 (of: 1: never ground, eaten or sacrificed) */
+      var first = !!KX_PETS[sp].first; p.supreme = { id: sp, title: first ? JX_FIRST : JX_TITLE, n: 1, of: 1, gate: G, egg: true, jx: true, first: first };
+      w.log.push({ block: G, tx: seed, kind: 'hatch', msg: p.supreme.title + ': egg #' + p.id + ' ' + KX_PETS[sp].label + (first ? ' (the first ever' : ' (1 of 1') + ', a thank-you to the #1 burner), feed it to hatch', petId: p.id }); }); }
   function sausageSpecial(bh, id, b) { return grind2On(b) && parseInt(sha(bh + id + 'XCPETS:v2:sausage-special').slice(0, 12), 16) % GRIND2_SPECIAL_IN === 0; }
   function grindRec(w, a) { w.grind = w.grind || {}; return w.grind[a] || (w.grind[a] = { meat: 0, ground: 0, spins: 0, eggs: 0, golden: 0, grinds: 0, last: null }); }
   /** grindWhy(w, p, src, b): why this pet can't go in the Grinder (null = it can). */
@@ -6464,7 +6466,7 @@
     (p.raidTrophies || []).forEach(function (x) { var B = raidBossById(x.boss), nm = B ? B.name : x.boss; out.push({ id: 'raid-' + x.kind, icon: x.kind === 'kill' ? '\uD83D\uDDE1\uFE0F' : x.kind === 'top1' ? '\uD83E\uDD47' : x.kind === 'top2' ? '\uD83E\uDD48' : '\uD83E\uDD49', name: x.kind === 'kill' ? 'KILLING BLOW' : 'RAID TOP ' + x.kind.slice(3), tip: (x.kind === 'kill' ? 'Landed the killing blow on ' : 'Number ' + x.kind.slice(3) + ' in damage against ') + nm + ' (raid ' + x.raid + ')' }); });
     if (p.raidRelics && p.raidRelics.length) out.push({ id: 'boss-relic', icon: '\uD83C\uDF40', name: 'BOSS RELIC', tip: 'Lucky drop from ' + p.raidRelics.map(function (x) { var B = raidBossById(x.boss); return (B ? B.name : x.boss) + ' (raid ' + x.raid + ')'; }).join(', ') });
     if (p.contest) out.push({ id: 'contest-' + p.contest.id, icon: '\uD83C\uDFC6', name: '1 of 1', tip: p.contest.title + ': ' + CONTEST[p.contest.id].name + ', 1 of 1. Granted as an egg at block ' + p.contest.gate + '.' });
-    if (p.supreme) out.push({ id: 'supreme-' + p.supreme.id, icon: '\uD83D\uDC51', name: p.supreme.title, tip: p.supreme.id === 'bo' ? 'Bo Knows. Bo Jackson 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'rarepigeon' ? 'The first pigeon ever considered rare. Rarepigeon 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'jacksonpepe' ? 'Tough as hickory. Old Hickory Pepe 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'viking' ? 'Horns up, shield locked. ' + VIKING_NAME + ' 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.title + ' 1 of 1: ' + (p.supreme.id === 'archmage' ? '#1 all-time XCPETS burner' : 'top XCPETS holder') + ' at block ' + p.supreme.gate + '. Granted as an egg; cannot breed.' });
+    if (p.supreme) out.push({ id: 'supreme-' + p.supreme.id, icon: '\uD83D\uDC51', name: p.supreme.title, tip: p.supreme.id === 'bo' ? 'Bo Knows. Bo Jackson 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'rarepigeon' ? 'The first pigeon ever considered rare. Rarepigeon 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'jacksonpepe' ? 'Tough as hickory. Old Hickory Pepe 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.id === 'viking' ? 'Horns up, shield locked. ' + VIKING_NAME + ' 1 of 1, granted as an egg at block ' + p.supreme.gate + '.' : p.supreme.jx ? (KX_PETS[p.supreme.id] ? KX_PETS[p.supreme.id].label : p.supreme.id) + (p.supreme.first ? ', the first ever' : ' 1 of 1') + ': a thank-you to the #1 all-time XCPETS burner, granted as an egg at block ' + p.supreme.gate + '. Its babies are hybrids.' : p.supreme.title + ' 1 of 1: ' + (p.supreme.id === 'archmage' ? '#1 all-time XCPETS burner' : 'top XCPETS holder') + ' at block ' + p.supreme.gate + '. Granted as an egg; cannot breed.' });
     if (p.burnLord) out.push({ id: 'burn-lord', icon: '\uD83D\uDD25', name: 'Burn Lord', tip: 'Burn Lord edition ' + p.burnLord.n + ' of ' + p.burnLord.of + ': top ' + p.burnLord.of + ' burner reward (rank ' + p.burnLord.rank + ', ' + Math.round(p.burnLord.total).toLocaleString('en-US') + ' XCPETS burned to the end of block ' + p.burnLord.gate.toLocaleString('en-US') + ')' });
     if (p.shows) out.push({ id: 'throwback', icon: '\uD83E\uDDEC', name: 'THROWBACK', tip: hiddenLabel(p.shows) + ' (skipped a generation)' });
     return out; }

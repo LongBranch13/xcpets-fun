@@ -205,7 +205,7 @@ function collect(V, w, tip, from) {
     if (R.result === 'escaped' && R.decided != null && R.decided > from && (R.order.length || R.chipTotal)) add('raid-esc-' + R.n, R.decided, '💨 NOOO! ' + nm + ' escaped with ' + f(R.left) + ' HP left. It will be back... Next boss in a few days. 👀' + url, 2, ra({ phase: 'escape', pct: R.hp ? R.left / R.hp : 0.2 })); });
   /* 2b2) TOP BURNER 1 OF 1s (Jake Dec 2 2026): the five eggs for the #1 burner, one TOP post (a history moment, never the roundup) */
   try { const G = w.jxGranted, J = (V.JX_ORDER || []).map(k => w.pets.find(p => p.supreme && p.supreme.id === k && p.hatchBlock === G)).filter(Boolean);
-    if (G != null && G > from && G <= tip && J.length) add('jx-grant-' + G, G, '🔥🔥 FIVE LEGENDS HAVE ARRIVED!! 🔥🔥\nOne player has burned more XCPETS than anyone in history, more than 3x the next burner. The thank-you: five 1 of 1 eggs that will never exist again.\n' +
+    if (G != null && G > from && G <= tip && J.length) add('jx-grant-' + G, G, '🔥🔥 FIVE LEGENDS HAVE ARRIVED!! 🔥🔥\nOne player has burned more XCPETS than anyone in history, more than 3x the next burner. The thank-you: five Legendary eggs made just for them, three 1 of 1s and the first Grey Pepe and Starman ever.\n' +
       J.map(p => ({ yeti: '❄️ ', sasquatch: '🦶 ', greypepe: '👽 ', chupacabra: '🦎 ', starman: '👨‍🚀 ' }[p.species] || '') + petName(w, p.id, V) + ' ' + link(p.id)).join('\n') + '\nTheir babies come out hybrids. Feed them to hatch them! 🥚', TOP, { kind: 'hatch', id: J[0].id, top: 'FIVE LEGENDS!' });
   } catch (e) { console.log('jx hook skipped: ' + e.message); }
   /* 2c) seasons: legend pulls, egg supply milestones, the season result */
