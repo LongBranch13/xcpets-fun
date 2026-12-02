@@ -49,3 +49,10 @@ body.rkc .wf5{padding:8px 10px}body.rkc .wf5 .small{display:block;margin:2px 0}b
  * appearing above the toolbar and pushing everything down */
 body.rkc #rkTabsHost:empty{min-height:40px;margin:4px 0 8px}
 @media (max-width:600px){body.rkc #rkTabsHost:empty{min-height:46px}}
+/* rank-wide-1202 (Dec 2 2026): on a phone the board never makes the page scroll sideways. The WAGMI leader's "🔥 12-day WAGMI" (no wrap,
+ * wider with some emoji fonts) pushed ranking.html 3 px past the screen. Scores may wrap at their spaces, and a board that is still too
+ * wide scrolls inside its own box instead of moving the whole page. */
+@media (max-width:600px){
+  html body #board .tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  html body #board .board td.num b{white-space:normal}
+}

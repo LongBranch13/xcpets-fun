@@ -1593,7 +1593,7 @@
       [[1, 0], [0, 1], [1, 1], [-1, 1]].forEach(function (d) { if (!on(x + d[0], y + d[1])) return; if (d[0] && d[1] && (on(x + d[0], y) || on(x, y + d[1]))) return; core.moveTo(cx, cy); core.lineTo(cx + d[0], cy + d[1]); }); }
     p = { line: line, core: core }; if (cvPaths.size > 600) cvPaths.clear(); cvPaths.set(r.k, p); return p; }
   function cvCanvas(info) { var o = document.createElement('canvas'); o.className = 'mfx mfx-' + info.mode + ' mfx-cv'; o.setAttribute('aria-hidden', 'true');
-    o.style.cssText = 'position:absolute;pointer-events:none;background:transparent;border:0;box-shadow:none;outline:0;margin:0;padding:0;border-radius:0;max-width:none;image-rendering:auto'; /* page CSS styles every canvas (card frames, black backs): none of it applies to the overlay */ o._info = info; o._arcs = []; o._spk = [];
+    o.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;background:transparent;border:0;box-shadow:none;outline:0;margin:0;padding:0;border-radius:0;max-width:none;image-rendering:auto'; /* page CSS styles every canvas (card frames, black backs): none of it applies to the overlay. Zero-sized until mythPlace sizes it in the next frame: a bare canvas is 300x150, and while it waited hidden it pushed phone pages 47 px sideways (rankings, Dec 2 2026) */ o._info = info; o._arcs = []; o._spk = [];
     var r = (info.rims && info.rims[0]) || [], pts = [], cx = (info.bb.x0 + info.bb.x1 + 1) / 2, cy = (info.bb.y0 + info.bb.y1 + 1) / 2, k, p;
     for (p = 0; p < 1024; p++) if (r[p]) pts.push([(p & 31) + 0.5, (p >> 5) + 0.5]); o._pts = pts;
     if (pts.length && !MYTH_STILL) {
