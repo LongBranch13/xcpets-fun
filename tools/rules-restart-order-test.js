@@ -25,6 +25,11 @@ ok(!due(), 'new rules world just published: wait a little first (the site deploy
 ok(!due({ now: now + 30000 }), '30 s after the world appeared: still waiting');
 ok(due({ now: now + 46000 }), '45 s after the world appeared: restart now');
 ok(I.hasRsigWorld(data, NEW) && !I.hasRsigWorld(data, OLD), 'hasRsigWorld reads world/<rsig>/latest.json');
+/* the waiting check keeps following its own rules' world, not the newest one */
+I.writeLatest(data, { v: 1, rsig: OLD, tip: 978380, manifest: 'old' }); I.writeLatest(data, { v: 1, rsig: NEW, tip: 978384, manifest: 'm' });
+ok(I.ckLatest(data, OLD).rsig === OLD && I.ckLatest(data, OLD).manifest === 'old', 'restart waiting: the check follows world/<its rsig>/latest.json');
+ok(I.ckLatest(data, null).rsig === NEW, 'no restart waiting: the check follows world/latest.json');
+ok(I.ckLatest(data, 'r' + 'c'.repeat(32)).rsig === NEW, 'no world for the pinned rules: the newest world');
 const data2 = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-rr2-'));
 ok(due({ dataDir: data2, from: OLD, state: st({ world: { ready: true, rsig: NEW, tip: 1 } }), now: now + 46000 }), 'the world already has the new rsig: restart after the same short wait');
 ok(due({ dataDir: data2, rsig: null, wanted: 'new files' }), 'files changed with no rsig given: restart now (old behaviour)');

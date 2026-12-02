@@ -308,14 +308,22 @@ function ckBuildTight() {
 /* how often the check service drops its advanced world and loads the newest published world again anyway (hours), so a world that has
  * only ever been advanced is checked against a fresh replay now and then */
 function ckReloadMs() { return Math.max(1, +(process.env.XP_CHECK_RELOAD_H || 6)) * 3600e3; }
-function ckTick(state, dataDir, codeDir) {
+/* Dec 2 2026 (rules-merge rehearsal): while a restart for new rules is waiting, the check runs the rules this process started with
+ * (bootCode) and must keep following their world (world/<rsig>/latest.json). It used to follow world/latest.json, so the moment the new
+ * rules' world was published it threw its own world away and loaded the new one with the old rules: no answers (and wrong ones) until the
+ * restart. pin = the rules signature of the world this process was on when the restart became wanted. */
+function ckLatest(dataDir, pin) {
+  if (pin) { try { const j = JSON.parse(fs.readFileSync(path.join(dataDir, 'world', pin, 'latest.json'), 'utf8')); if (j && j.rsig === pin && j.tip) return j; } catch (e) { } }
+  return readLatest(dataDir);
+}
+function ckTick(state, dataDir, codeDir, pin) {
   if (CK.state === 'off') return;
   if (startSnapshot.running) {
     if (!CK.proc) { CK.state = 'paused'; return; }
     if (CK.state !== 'ready' || ckBuildTight() || process.env.XP_CHECK_DURING_BUILD === '0') { ckStop('paused'); return; }
     CK.duringBuild = true;
   }
-  const latest = readLatest(dataDir);
+  const latest = ckLatest(dataDir, pin);
   if (!latest || !latest.rsig || !latest.tip || !state.ready || state.lag >= 2) return;
   /* after a failure or a crash, wait 10 minutes (and after 3 crashes in a row, an hour) before trying again */
   const rest = CK.crashes >= 3 ? 3600e3 : 600e3;
@@ -552,7 +560,7 @@ function main() {
     /* main's rules changed: build now with them instead of waiting for the next 6 blocks */
     const newRules = !!(rules.state.rsig && state.world && state.world.rsig && state.world.rsig !== rules.state.rsig && rules.dir());
     if (process.env.XP_SNAPSHOT !== '0' && state.ready && state.lag < 2 && cooled && (!state.world || !state.world.tip || behindSnap >= every || newRules) && !ckFirst(state, newRules)) { if (!ckBuildRoom()) ckStop('paused'); startSnapshot(state, dataDir, rules.dir()); }
-    ckTick(state, dataDir, restartWanted ? bootCode : rules.dir());
+    ckTick(state, dataDir, restartWanted ? bootCode : rules.dir(), restartWanted ? restartFrom : null);
     rules.poll().then(adopt, () => {});
     if (ok || held) { LOOP.lastOkAt = Date.now(); LOOP.errorRun = 0; }
     if (ok && state.ready && state.tip > LOOP.savedTip) { if (io0.mintScan) state.mscan = io0.mintScan(); if (saveFollow(dataDir, state)) LOOP.savedTip = state.tip; console.log('sync: tip ' + state.tip + ', heap ' + Math.round(process.memoryUsage().heapUsed / 1048576) + ' MB of ' + HEAP_LIMIT_MB); }
@@ -567,4 +575,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, makeIo, salesIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, makeIo, salesIo, rulesRestartDue, ckLatest, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
