@@ -16,7 +16,7 @@ function run(opts = {}) {
   const win = { addEventListener: (t, f) => { L[t] = f; } };
   const ctx = { window: win, document: doc, location: { href: 'https://xcpets.fun/pet.html?id=5&addr=bc1qfgqx0q3ptr6gfy38kn5ehs4dzfg06y7up328e0', origin: 'https://xcpets.fun', pathname: '/pet.html' },
     navigator: { sendBeacon: (u, b) => { sent.push({ u, b: JSON.parse(b) }); return true; } }, fetch: () => Promise.resolve(), URL, JSON, String, Promise };
-  vm.createContext(ctx); vm.runInContext(ER.JS, ctx); return { sent, L, DL };
+  vm.createContext(ctx); vm.runInContext(ER.JS, ctx); return { sent, L, DL, ctxWin: win };
 }
 let h = run();
 ok(h.L.error && h.L.unhandledrejection, 'listens for error + unhandledrejection');
@@ -31,6 +31,11 @@ ok(h.sent.length === 1, 'same error again = not sent again (dedupe)');
 h.L.error({ message: 'Script error.', filename: '', lineno: 0 }); ok(h.sent.length === 1, 'cross-origin "Script error." skipped');
 h.L.unhandledrejection({ reason: { name: 'TypeError', message: 'x is undefined', stack: 'TypeError: x is undefined\n    at f (https://xcpets.fun/js/v2-sales.js?v=abcdef1234:77:5)' } });
 const s1 = h.sent[1] && h.sent[1].b; ok(s1 && s1.k === 'rejection' && s1.m === 'TypeError: x is undefined' && s1.f === '/js/v2-sales.js' && s1.l === 77, 'unhandled rejection: message + file:line from the stack (' + JSON.stringify(s1) + ')');
+/* xcErr (Dec 2 2026 audit C1): an error a page catches on purpose is still reported, as k 'caught', with where it was caught */
+{ const c = run(), w = c.ctxWin; ok(typeof w.xcErr === 'function', 'window.xcErr exists for caught errors');
+  w.xcErr('split.fillWorld', { message: 'p.art is undefined', stack: 'TypeError: p.art is undefined\n    at g (https://xcpets.fun/js/v2-split.js?v=abcdef1234:584:9)' });
+  const sc = c.sent[0] && c.sent[0].b; ok(sc && sc.k === 'caught' && sc.m === 'split.fillWorld: p.art is undefined' && sc.f === '/js/v2-split.js' && sc.l === 584, 'a caught error: where + message + file:line (' + JSON.stringify(sc) + ')');
+  let threw = false; try { w.xcErr('x', null); w.xcErr(); } catch (e) { threw = true; } ok(!threw, 'xcErr never throws'); }
 for (let i = 0; i < 10; i++) h.L.error({ message: 'boom ' + i, filename: 'https://xcpets.fun/js/a.js', lineno: i });
 ok(h.sent.length === 5, 'at most 5 reports per page load (' + h.sent.length + ')');
 h = run({ pre: true }); h.L.error({ message: 'pre', filename: 'https://cdn.example/x.js', lineno: 1 });

@@ -212,7 +212,7 @@
    * is used ONLY when its stamped block hash equals the hash from this page's fresh chain read (cx.hashes); otherwise that block falls to a
    * :4000 node, then (any doubt) to the full read. Same-origin, so it works where the :4000 nodes are blocked. */
   var REC = null, FEED = {}; /* data-lag-banner: tip + time of the feed file already read here (no extra fetch) */
-  function recent() { if (!REC) REC = (typeof fetch === 'function' && typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? getJ0('api/recent-events.json?t=' + Math.floor(Date.now() / 60000)).then(function (j) { try { if (j && j.tip) FEED.tip = +j.tip; if (j && j.generatedAt) FEED.at = Date.parse(j.generatedAt) || null; } catch (e) {} return j && j.v === 1 && j.blocks ? j : null; }, function () { return null; }) : Promise.resolve(null)); return REC; }
+  function recent() { if (!REC) REC = (typeof fetch === 'function' && typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? getJ0('api/recent-events.json?t=' + Math.floor(Date.now() / 60000)).then(function (j) { try { if (j && j.tip) FEED.tip = +j.tip; if (j && j.generatedAt) FEED.at = Date.parse(j.generatedAt) || null; } catch (e) { if (typeof xcErr === 'function') xcErr('sales.feedTip', e); } return j && j.v === 1 && j.blocks ? j : null; }, function () { return null; }) : Promise.resolve(null)); return REC; }
   function blockEvents(n, hx) { return recent().then(function (R) { var e = R && R.blocks[n]; if (e && e.complete === true && Array.isArray(e.events) && hx && hx[n] && e.hash === hx[n]) { blockEvents.src[n] = 'file'; return e.events; } blockEvents.src[n] = 'node'; return blockEvents0(n); }); }
   blockEvents.src = {};
   function blockEvents0(n) { var nodes = readBases();
@@ -437,7 +437,7 @@
   var SRC = '', upP = null, liveTry = 0;
   function useBook(pack, src) { SRC = src; window.__xcpShopSrc = src; applyBook(pack); }
   function deviceBook() { window.__xcpShopSrc = 'device'; return bookInputs().then(replayBook).then(function (m) { useBook(m, 'device'); }); }
-  function redraw() { if (!window.V2Sales.scene.ready) return; try { render(); } catch (e) { } try { document.dispatchEvent(new CustomEvent('v2sales:fresh')); } catch (x) { } }
+  function redraw() { if (!window.V2Sales.scene.ready) return; try { render(); } catch (e) { if (typeof xcErr === 'function') xcErr('sales.render', e); } try { document.dispatchEvent(new CustomEvent('v2sales:fresh')); } catch (x) { } }
   /* published shelves: ask the server again every 30 s (10 minutes at most) for the newest book */
   function liveLater() { if (SRC !== 'published' || liveTry >= 20 || !(window.V2Split && V2Split.serverShop)) return; liveTry++;
     setTimeout(function () { if (SRC !== 'published' || upP || document.hidden) { liveLater(); return; }
@@ -469,7 +469,7 @@
   var paintQ = [], paintOn = false;
   function paintNext(f) { if (window.requestAnimationFrame && !document.hidden) requestAnimationFrame(f); else setTimeout(f, 0); }
   function paintRun() { var R = window.V2Render, t0 = Date.now();
-    while (paintQ.length && (Date.now() - t0 < 10)) { var j = paintQ.shift(); if (!j.c.isConnected) continue; try { var fr = R.petFrames(j.p, W); if (R.animate) R.animate(j.c, fr); } catch (e) { } }
+    while (paintQ.length && (Date.now() - t0 < 10)) { var j = paintQ.shift(); if (!j.c.isConnected) continue; try { var fr = R.petFrames(j.p, W); if (R.animate) R.animate(j.c, fr); } catch (e) { if (typeof xcErr === 'function') xcErr('sales.frames', e); } }
     if (paintQ.length) paintNext(paintRun); else paintOn = false; }
   function paint() { var R = window.V2Render; if (PREVIEW || !R || !R.petFrames) return; document.querySelectorAll('[data-shsp]').forEach(function (s) { if (s.firstChild) return; var p = W.byId[s.getAttribute('data-shsp')];
     var c = document.createElement('canvas'); c.width = c.height = 32; s.appendChild(c); if (p) paintQ.push({ c: c, p: p }); });

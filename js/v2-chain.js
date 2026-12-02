@@ -279,7 +279,7 @@
   function canWorker() { return !wkOff && !!BUILD && typeof Worker !== 'undefined' && !!(E.CFG && E.CFG.isMainnet) && !!ruleUrls(); }
   /* the background rebuild for world() above: one at a time (workerReplay joins a running job with the same inputs), then the page's repaint hooks */
   var behindP = null;
-  function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) {} freshHooks.forEach(function (fn) { try { fn(); } catch (e) {} }); } }, function () { behindP = null; }); }
+  function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } freshHooks.forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } }); } }, function () { behindP = null; }); }
   function world() {
     if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, (lastW.tip || 0) + 1); return lastW; }
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
@@ -341,7 +341,7 @@
   function fetchStatic() { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac && setTimeout(function () { ac.abort(); }, 4000), reuse = false;
     try { var ba = Number(sessionStorage.getItem(BKEY)) || 0; reuse = Date.now() - ba >= 0 && Date.now() - ba < BOOT_REUSE_MS; } catch (e) {}
     return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} return r.ok ? r.json() : null; }, function () { return null; })
-      .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) {} bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) {} } return j && j.tip ? j : null; }, function () { return null; }); }
+      .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } } return j && j.tip ? j : null; }, function () { return null; }); }
   /* stale-copy-fix (2026-10-26): a phone showed its own 9-hour-old saved copy (block 973,246) while api/boot.json was at 973,306, because the saved
    * copy always won and boot.json was never read. pickCopy: the saved copy only when it is under 30 min old AND its tip is >= boot.json's;
    * otherwise boot.json; an older saved copy (up to 7 days) only when boot.json can't load. Pure, for tools/stale-copy-test.js. */
@@ -550,7 +550,7 @@
    * rebuild. Those pet numbers cannot change. A changed read, or a provisional older world, still waits. */
   function whenFresh() { var wasW = lastSig; return whenRead().then(function (r) { if (!r.ok) return r; if (r.same && sameShown()) return r; if (!updating()) return r;
     staleBar('Updating pets to the latest block before your burn… Nothing is signed until this finishes.', 'none');
-    return waitWorld().then(function () { try { world(); } catch (e) {} var b = document.getElementById('v2stale'); if (b && !b.querySelector('button')) b.remove();
+    return waitWorld().then(function () { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } var b = document.getElementById('v2stale'); if (b && !b.querySelector('button')) b.remove();
       return { ok: !!S.verified, same: r.same && lastSig === wasW }; }); }); }
   /* boot-from-cache: worldOrShow() = the old "wait for the worker" step, except when a provisional saved world is showing: then the page boots at
    * once and armFresh() repaints it when the worker's fresh world lands. */
@@ -592,7 +592,7 @@
   function armFresh() { if (armed) return; armed = true; updBar(true);
     /* a background re-read still running may bring newer burns: wait for it (and the replay it starts) so the page repaints once */
     var settle = function () { return waitWorld().then(function () { if (!reval || atTip()) return; return reval.then(settle, settle); }); };
-    settle().then(function () { if (current()) { try { world(); } catch (e) {} } else if (!atTip()) { try { world(); } catch (e) {} } S.provisional = false; updBar(false);
+    settle().then(function () { if (current()) { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } } else if (!atTip()) { try { world(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.world', e); } } S.provisional = false; updBar(false);
       /* hooks are registered by the page scripts the boot callback loads: give them until the window load event */
       var fire = function () { setTimeout(repaint, 50); }; if (document.readyState === 'complete') fire(); else window.addEventListener('load', fire, { once: true }); }); }
   /* nav-cache-1102: Chrome may PRERENDER a page the pointer rests on (js/nav-fast.js), so the click shows it at once. While prerendered
@@ -754,7 +754,7 @@
   var feedAt = 0;
   function feedPoll(cb) { if (Date.now() - feedAt < 60e3) return Promise.resolve(); feedAt = Date.now(); var t0 = S.tip;
     return fetch('api/boot.json?t=' + Math.floor(Date.now() / 60e3), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      if (j && j.tip) S.feedTip = Math.max(S.feedTip || 0, j.tip); if (!j || !(j.tip > t0)) return; try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) {}
+      if (j && j.tip) S.feedTip = Math.max(S.feedTip || 0, j.tip); if (!j || !(j.tip > t0)) return; try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.setBase', e); }
       if (applyStale(j, j.hashes)) return fromIdb().then(workerReplay).then(function () { feedBar(); cb(); }); }, function () {}); }
   var lastFull = Date.now();
   if (typeof setInterval === 'function' && typeof document !== 'undefined') setInterval(function () { if (!booted || document.hidden || S.verified || lastCb) return; refTip(); if (S.feed) feedPoll(feedCb); }, 60e3); /* stale-copy-fix: no-poll pages */
