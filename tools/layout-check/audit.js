@@ -40,7 +40,24 @@
       if (!shown(el) || scrollerX(el)) return; var r = el.getBoundingClientRect();
       if (r.right > W + 2 && r.right > wr && getComputedStyle(el).position !== 'fixed') { wr = r.right; worst = el; }
     });
-    add('page-wider-than-screen', worst || document, 'page scrolls sideways by ' + dx + 'px' + (worst ? ' (widest: ' + Math.round(wr) + 'px)' : ''));
+    /* nothing shown sticks out: name what does (hidden, fixed, inside a sideways scroller or a ::before / ::after), so a red run says
+       which element to fix instead of only "document" (Dec 2 2026: ranking.html went 3px wide on CI only) */
+    var why = '';
+    if (!worst) {
+      /* walk down from <body>: at each level hide one child at a time; the child whose hiding ends the sideways scroll holds the cause */
+      var D = document.documentElement, wide = function () { return D.scrollWidth - D.clientWidth > 2; }, cur = document.body, path = [];
+      for (var depth = 0; depth < 40 && cur; depth++) {
+        var hit = null;
+        for (var i = 0; i < cur.children.length && !hit; i++) { var c = cur.children[i], old = c.style.getPropertyValue('display'), pr = c.style.getPropertyPriority('display');
+          c.style.setProperty('display', 'none', 'important'); if (!wide()) hit = c; if (old) c.style.setProperty('display', old, pr); else c.style.removeProperty('display'); }
+        if (!hit) break; path.push(hit); cur = hit;
+      }
+      if (path.length) { var el = path[path.length - 1], r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+        why = ' (cause: ' + path.slice(-4).map(function (e) { return e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).slice(0, 3).join('.') : ''); }).join(' > ') +
+          ', box ' + Math.round(r.left) + '-' + Math.round(r.right) + 'px, ' + (shown(el) ? '' : 'not shown, ') + 'position ' + cs.position + ', margin-right ' + cs.marginRight + ', overflow-x ' + cs.overflowX + ')'; }
+      else why = ' (no single element: hiding any one child of <body> leaves it wide)';
+    }
+    add('page-wider-than-screen', worst || document, 'page scrolls sideways by ' + dx + 'px' + (worst ? ' (widest: ' + Math.round(wr) + 'px)' : why));
   }
 
   /* 1b. an open dialog that is not on screen (Nov 25 2026: the Grinder's style id clashed with the Mythic God road's, so its dialog

@@ -9,6 +9,8 @@
  * When the page has settled it slows the CPU 4x (a laptop / phone) and presses what a player presses: three graves, every quick sort,
  * the next page, a search, every door, the altar and a level chip. Fails when one press freezes the page longer than BUDGET.
  * Measured on the rig at 4x, whole game: tapping a grave froze 5,377 ms before (PetScore graded every pet in one go), 474 ms after.
+ * Also presses every "Legendary" chip (Jake Dec 2 2026: "I tapped legendary"): grave list rarity, altar filter, halo / feed sheets. The
+ * whole-game run then caught a 9,679 ms freeze on any press: the snapshot recheck worker posted the whole world back (fixed: idbOnly).
  *   node tools/wallet-ladder/cemetery-check.js [--rungs owner] [--modes fast,whole] [--cpu 4] [--why (CPU profile of each slow press)] [--json out.json]
  * Workflow wallet-ladder, job 'cemetery'. */
 'use strict';
@@ -37,7 +39,16 @@ function presses(tombs, doors) {
   P.push(['search pepe', () => { const i = document.getElementById('cemFind'); if (!i) return 'none'; i.value = 'pepe'; document.getElementById('cemGo').click(); return 'ok'; }, null, 3000]);
   doors.forEach(d => P.push(['door ' + d, click, '[data-door="' + d + '"]', 3000]));
   P.push(['open the altar', () => { V2CemeteryScene._state().openAltar(); return 'ok'; }, null, 8000]);
+  /* Dec 2 2026, Jake: "I tapped legendary": the 'what goes in' chips of the altar and of the halo / feed sheets */
+  const pick = (v) => { const e = document.getElementById('cemTier'); if (!e) return 'none'; e.value = v; if (e.onchange) e.onchange.call(e); else e.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; };
+  ['3', '2', ''].forEach(v => P.push(['rarity ' + (v || 'all'), pick, v, 3000]));
+  ['all', '3', '2', '0'].forEach(f => P.push(['altar filter ' + f, click, '.alt-filt [data-f="' + f + '"]', 3000]));
   P.push(['altar level chip', () => { const L = [...document.querySelectorAll('#altQChips [data-qn]')], b = L[L.length - 1]; if (!b) return 'none'; b.click(); return 'ok'; }, null, 3000]);
+  [['rpl', 'halo sheet'], ['zfeed', 'feed sheet']].forEach(([k, nm]) => {
+    P.push(['open ' + nm, (k) => { const b = document.querySelector('[data-zsac="' + k + '"]'); if (!b) return 'none'; b.click(); return 'ok'; }, k, 4000]);
+    ['3', '2', 'all'].forEach(f => P.push([nm + ' chip ' + f, click, '#cemSac [data-k="' + f + '"]', 3000]));
+    P.push(['close ' + nm, () => { const x = document.querySelector('#cemSac .csac-x'); if (!x) return 'none'; x.click(); return 'ok'; }, null, 1000]);
+  });
   return P;
 }
 /* --why: the JS that ran longest (inclusive) while a press was measured */

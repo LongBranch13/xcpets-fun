@@ -102,7 +102,9 @@ function finishStore(m, pack, resumed) {
       dexPos: pack.holder.dexPos, grand: pack.holder.grand, parts: pack.holder.enc.parts.length, n: pack.holder.enc.n });
     cp = { enc: pack.holder.enc, meta: meta, seen: pack.holder.seen || [] };
   }
-  function sendWorld() { self.postMessage({ id: m.id, ok: true, world: pack.world, ms: pack.ms, resumed: resumed, tailOnly: !!pack.tailOnly, rows: m.rows ? m.rows.length : 0 }); }
+  /* idbOnly (the snapshot recheck, js/v2-boot-sync.js): the page only wants to know the world was stored. Never post the world itself
+   * there: a page holding the whole game froze 7-10 s (laptop speed) taking in ~244,000 pets it then threw away (Dec 2 2026, cemetery). */
+  function sendWorld() { if (m.idbOnly) { self.postMessage({ id: m.id, ok: false, idb: false, error: 'world not stored' }); return; } self.postMessage({ id: m.id, ok: true, world: pack.world, ms: pack.ms, resumed: resumed, tailOnly: !!pack.tailOnly, rows: m.rows ? m.rows.length : 0 }); }
   if (m.idbKey && typeof indexedDB !== 'undefined') return idbPut(m.idbKey, pack.world, cp).then(function (ok) {
     if (ok) self.postMessage({ id: m.id, ok: true, idb: true, stored: true, key: m.idbKey, ms: pack.ms, resumed: resumed, tailOnly: !!pack.tailOnly, rows: m.rows ? m.rows.length : 0 });
     else sendWorld();
