@@ -44,7 +44,9 @@ export function judge(h, real, feedTip, hb, now) {
   if (loop && loop.errorRun >= 3) return { code: "failing", text: "The game server can't read new blocks (" + loop.errorRun + " failed tries in a row" + (loop.lastHint ? ": " + String(loop.lastHint).slice(0, 80) : "") + ", at block " + tip + "). Burns can't be checked." };
   const ck = h.check || null, building = !!(h.builder && h.builder.running);
   if (ck && ck.state && ck.state !== "ready" && ck.state !== "off" && !building) return { code: "nocheck", text: "The burn check is down (" + ck.state + ", at block " + tip + "). Players can't burn until it's back." };
-  if (loop && loop.restarts1h >= 3) return { code: "crashloop", text: "The game server keeps restarting (" + loop.restarts1h + " times in the last hour, at block " + tip + "). Usually that's running out of memory." };
+  /* Dec 2 2026: after a restart loop ended (fixed 19:00 UTC), the alert kept saying "keeps restarting" for an hour because the count
+   * covers the last hour. A process that has been up 15+ minutes with no failed step is not looping: no alert. */
+  if (loop && loop.restarts1h >= 3 && !(loop.upSec >= 900 && !loop.errorRun)) return { code: "crashloop", text: "The game server keeps restarting (" + loop.restarts1h + " times in the last hour, at block " + tip + "). Usually that's running out of memory." };
   if (real && tip && real - tip >= FOLLOW_BEHIND_MAX) return { code: "behind", text: "The game server stopped following the chain: block " + tip + ", the chain is at " + real + " (" + (real - tip) + " behind). New burns don't show." };
   const w = h.lastSnapshotTip || 0, top = Math.max(tip, real || 0);
   if (w && top - w > WORLD_BEHIND_MAX) return { code: "world", text: "The fast-load world is " + (top - w) + " blocks behind (world " + w + ", chain " + top + "). Players get the slow load." };
