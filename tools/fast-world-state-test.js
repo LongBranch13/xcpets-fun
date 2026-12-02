@@ -52,12 +52,20 @@ function namedFunctions(src) {
 }
 const fns = namedFunctions(RULES), byName = {}; fns.forEach(f => { if (!byName[f.name] || f.body.length > byName[f.name].body.length) byName[f.name] = f; });
 const names = Object.keys(byName);
+/* Tables the pre-sign dry run (sendBlock -> dryRunWhy -> handle on a copy-on-write view) may meet missing on a fast world: handle only
+ * writes them there (into the dry overlay, thrown away) or reads them for a case a dry run never decides, so no refusal depends on them. */
+const DRY_OK = {
+  moveAt: 'one move per pet per block: only moves in the landing block count; pending burns are applied in the dry run first and set it there',
+  lookOwners: 'written by lookSweep / saleLooks after a hunt or sale is already decided; look burns are in DRY_SKIP',
+  shopSkips: 'a log the replay writes; never read to decide a burn',
+  _preTies: 'read only for deeds before the sales gate (old era)'
+};
 /* readers[k] = rules functions that read table k (directly or through a function they call) */
 function readersOf(k) {
   const direct = new Set(names.filter(n => new RegExp('\\bw\\.' + k.replace(/\$/g, '\\$') + '\\b').test(byName[n].body)));
   let grew = true; const all = new Set(direct);
   const callRe = {}; names.forEach(n => { callRe[n] = new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\s*\\('); });
-  while (grew) { grew = false; names.forEach(n => { if (all.has(n)) return; for (const d of all) if (n !== d && callRe[d].test(byName[n].body)) { all.add(n); grew = true; break; } }); }
+  while (grew) { grew = false; names.forEach(n => { if (all.has(n)) return; for (const d of all) if (n !== d && !(DRY_OK[k] && d === 'handle') && callRe[d].test(byName[n].body)) { all.add(n); grew = true; break; } }); }
   return all;
 }
 /* the replay's own entry points: a function only they reach is never run by a page on its view world */
