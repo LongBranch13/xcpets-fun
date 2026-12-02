@@ -56,3 +56,21 @@ ok('the God look is fetched for pages without js/v2-mythic-god.js', /^js\/v2-myt
   if (fails.length) { console.log('\n' + fails.length + ' failed'); process.exit(1); }
   console.log('\nall passed');
 })();
+/* it steps aside when the player opens a sheet over it (playtest Dec 2 2026: it covered the Grinder's GRIND button), and a moment it
+ * stepped aside for is not marked seen, so it plays on the next page */
+(() => {
+  const store = {}, els = [];
+  const el = () => { const e = { className: '', children: [], style: {}, setAttribute() {}, addEventListener() {}, remove() { e.gone = true; }, focus() {},
+    querySelector: (q) => q === 'canvas' ? { getContext: () => ctx } : { onclick: null, focus() {}, textContent: '' } }; els.push(e); return e; };
+  let aside = null;
+  global.localStorage = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } };
+  global.document = { createElement: el, body: { appendChild() {} }, addEventListener() {}, removeEventListener() {} };
+  global.matchMedia = () => ({ matches: true }); /* reduced motion: one still frame, no animation loop */
+  global.XcpDock = { stepAside: (e, close) => { aside = close; } };
+  store[G.SEEN_KEY] = JSON.stringify([m[0].key]);
+  const o = G.play(w, m[0]);
+  ok('the cutscene registers to step aside for a sheet the player opens', !!o && typeof aside === 'function');
+  aside();
+  ok('stepping aside closes it and un-marks the moment (plays again next page)', o.el.gone === true && JSON.parse(store[G.SEEN_KEY]).indexOf(m[0].key) < 0);
+  ['localStorage', 'document', 'matchMedia', 'XcpDock'].forEach(k => delete global[k]);
+})();

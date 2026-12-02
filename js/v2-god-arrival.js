@@ -112,6 +112,7 @@
     return out.sort(function (a, b) { return a.block - b.block; }); }
   function seenList() { try { return JSON.parse(root.localStorage.getItem(SEEN_KEY) || '[]') || []; } catch (e) { return []; } }
   function markSeen(keys) { try { var s = seenList(); keys.forEach(function (k) { if (s.indexOf(k) < 0) s.push(k); }); root.localStorage.setItem(SEEN_KEY, JSON.stringify(s.slice(-200))); } catch (e) { } }
+  function unsee(key) { try { root.localStorage.setItem(SEEN_KEY, JSON.stringify(seenList().filter(function (k) { return k !== key; }))); } catch (e) { } }
   /** pick(list, tip, seen): the newest moment of the last MAX_AGE blocks this player has not seen (null = nothing to play) */
   function pick(list, tip, seen) { seen = seen || []; var fresh = (list || []).filter(function (m) { return m.block && tip - m.block <= MAX_AGE && seen.indexOf(m.key) < 0; }); return fresh.length ? fresh[fresh.length - 1] : null; }
 
@@ -145,6 +146,9 @@
     function esc2(e) { if (e.key === 'Escape') done(); }
     btn.onclick = done; ov.addEventListener('click', function (e) { if (e.target === ov) done(); }); doc.addEventListener('keydown', esc2); btn.focus();
     open = { el: ov, close: done };
+    /* it opened by itself: the moment the player opens a sheet (the Grinder from play.html#grinder, a burn sheet, a picker...), it steps
+     * aside instead of covering what they asked for (playtest Dec 2 2026: the cutscene sat over the Grinder's GRIND button) */
+    try { if (!o.manual && root.XcpDock && root.XcpDock.stepAside) root.XcpDock.stepAside(ov, function () { unsee(ev.key); done(); }); } catch (e) { }  /* stepped aside = not seen: plays on the next page */
     function paint(f) { ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false; draw(ctx, f, sp); }
     if (reduced()) { paint(ev.kind === 'battle' ? 200 : B2 + 30); return open; }
     (function step(ts) { if (stop) return; if (!last || ts - last >= 33) { last = ts || 0; paint(t); if (ev.kind !== 'battle' && t > B3 + 30 && t < B4 && t % 16 === 0) pluck(t / 16); t++; if (t >= FRAMES) btn.textContent = 'Close'; } if (t < FRAMES) root.requestAnimationFrame(step); })();
