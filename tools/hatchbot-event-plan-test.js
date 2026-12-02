@@ -7,7 +7,7 @@
  *   2) checks every kind planned as an announce post really is handled by hatchbot/announce.js;
  *   3) runs the Pantheon posts on a made-up world: a new seat, the first seat, a God with no seat, a won / held / walkover seat battle;
  *      each has its own key, animation, TOP priority, no wallet address, and a seat already posted keeps its old key;
- *   4) checks TOP moments are never folded into the roundup, however busy the run, and a God is not also posted as "a new Mythic";
+ *   4) checks TOP moments are never folded into the roundup, however busy the run, and new Mythics are not posted at all (common now);
  *   5) checks an unplanned kind in the live log is reported (the run's warning). */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -82,10 +82,7 @@ ok('a God back from its grave is not also "a new Mythic"', nm.join() === 'mythic
 const wE = { tip: 9, pets: [pet(1, 'a', 'pepe'), pet(3, 'old', 'pepe'), pet(4, 'new', 'pepe')], byId: {}, everMythic: { 1: 1, 3: 2, 4: 8 } };
 wE.pets.forEach(p => { wE.byId[p.id] = p; });
 ok('a Mythic that first hit Mythic before the last run is never "new" again (came back after leaving the list)', A.newMythics(V, wE, { mythics: [1] }, 5).map(e => e.key).join() === 'mythic-4');
-const five = [280657, 280658, 280659, 280660, 280661]; const w5 = { byId: {} }; five.forEach(id => { w5.byId[id] = pet(id, 'P' + id, 'pepe'); });
-const g5 = A.groupMythics(five.map(id => ({ key: 'mythic-' + id, at: 9, prio: 5, text: 't' })).concat([{ key: 'raise-x', at: 9, prio: 3, text: 'r' }]), w5, V, 978401);
-ok('5 Mythics in one run are one post with a lineup, not 5 posts', g5.length === 2 && /5 NEW MYTHICS/.test(g5[1].text) && g5[1].art.kind === 'lineup' && g5[1].keys.length === 5);
-ok('1 or 2 Mythics keep their own posts', A.groupMythics(five.slice(0, 2).map(id => ({ key: 'mythic-' + id, at: 9, prio: 5, text: 't' })), w5, V, 1).length === 2);
+ok('no "new Mythic" posts at all (Jake Dec 2 2026: "Dont even announce new mythics. Its common")', !/concat\(newMythics\(/.test(ann) && !/groupMythics/.test(ann));
 
 /* 5) the live-run warning */
 const said = []; const log0 = console.log; console.log = s => said.push(String(s));

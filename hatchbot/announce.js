@@ -236,16 +236,6 @@ function newMythics(V, w, st, from) { const now = w.pets.filter(p => p && isMyth
   st.mythics = now; return fresh.map(id => ({ key: 'mythic-' + id, at: w.tip, prio: 5, text: '👑 A NEW MYTHIC HAS RISEN! ' + petName(w, id, V) + ' just hit Mythic. Bow down. 🙇\n' + link(id), art: { kind: 'shine', id, halo: false } })); }
 
 
-/* Dec 2 2026 (Jake: "double post on some mythics", e.g. #280657-#280661): one feed burn can take several pets to Mythic in the same
-   block, and each got its own "A NEW MYTHIC HAS RISEN!" post, five in a row. Three or more new Mythics in one run are one post now, with
-   a lineup picture; one or two still get their own. */
-function groupMythics(ev, w, V, tip) {
-  const my = ev.filter(e => /^mythic-\d+$/.test(e.key)); if (my.length < 3) return ev;
-  const ids = my.map(e => +e.key.slice(7)), names = ids.slice(0, 4).map(id => petName(w, id, V)).join(', ') + (ids.length > 4 ? ' and ' + (ids.length - 4) + ' more' : '');
-  const post = { key: 'mythics-' + tip + '-' + ids[0], keys: my.map(e => e.key), at: tip, prio: 5, text: '👑👑 ' + ids.length + ' NEW MYTHICS HAVE RISEN! ' + names + ' just hit Mythic. Bow down. 🙇\nxcpets.fun/pet.html?id=' + ids[0], art: { kind: 'lineup', ids: ids.slice(0, 6), top: ids.length + ' NEW MYTHICS!' } };
-  return ev.filter(e => my.indexOf(e) < 0).concat([post]);
-}
-
 /* ---------------------------------------------------------------- pet pictures for the Cloudflare bot (Nov 23 2026)
  * The Worker (hatchbot/auto.js) cannot draw pets, and t/<id>.png only exists for tokenized pets, so Pet of the Day,
  * breeding news, milestones, battles and the recap went out as text. Each run draws a still of every pet the Worker
@@ -344,7 +334,9 @@ async function main() {
   const PICS = opt('--pics'), pics = () => { if (PICS) try { drawPics(w, ctx, tip, PICS); } catch (e) { console.log('pics failed: ' + (e && e.message)); } };
   if (S.tip && tip <= S.tip) { console.log('no new blocks since ' + S.tip); pics(); return; }
   const from = S.tip || tip, seen = new Set(S.posted || []);
-  let ev = groupMythics(collect(V, w, tip, first ? tip : from).concat(newMythics(V, w, S, first ? null : from)).filter(e => !seen.has(e.key)), w, V, tip);
+  /* no "A NEW MYTHIC HAS RISEN" posts since Dec 2 2026 (Jake: "Dont even announce new mythics. Its common"): Mythic Gods, community pets'
+     Cold Storage and the rest of the big moments still post. newMythics() is kept for tools and tests. */
+  let ev = collect(V, w, tip, first ? tip : from).filter(e => !seen.has(e.key));
   if (first) { /* baseline: remember what already happened, post nothing */
     collect(V, w, tip, 0).forEach(e => seen.add(e.key)); ev = [];
     console.log('first run: baseline recorded, nothing posted');
@@ -373,4 +365,4 @@ async function main() {
   console.log('posted ' + posts.length + ' (block ' + from + ' -> ' + tip + ')');
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { collect, newMythics, groupMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

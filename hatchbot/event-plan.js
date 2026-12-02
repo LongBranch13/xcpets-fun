@@ -5,7 +5,8 @@
  *   post:   'announce'  = hatchbot/announce.js posts it (collect: the log loop, or the hook named in `via`)
  *           'worker'    = the Cloudflare bot (hatchbot/auto.js) posts it (battles, tokenized roundup, daily recap)
  *   quiet:  a reason. Quiet means "not its own post", on purpose: routine steps, or a step whose RESULT is the post.
- * Big moments that are not log lines (raids, seasons, halvings, Fire Sales, new Mythics, mutants, Kekmas finds) are posted from their own
+ * Big moments that are not log lines (raids, seasons, halvings, Fire Sales, mutants, Kekmas finds; new Mythics are NOT posted since
+ * Dec 2 2026, Jake: "Its common") are posted from their own
  * tables in collect(); see BIG_TABLES. */
 'use strict';
 const P = (via) => ({ post: 'announce', via: via || 'log' }), W = (why) => ({ post: 'worker', why }), Q = (why) => ({ quiet: why });
@@ -37,6 +38,6 @@ const PLAN = {
   wizcold: Q('Wizard era, done (Oct 2026)'), kekcold: Q('Lord Kek era, done'), funtrumpcold: Q('FUNTRUMP era, done'), wizhat: Q('Wizard era, done')
 };
 /* moments that come from world tables, not log lines: collect() must keep a post for each (the test checks their keys exist) */
-const BIG_TABLES = ['raid-open-', 'raid-kill-', 'raid-esc-', 'raid-hp-', 'season-open-', 'season-legend-', 'season-end-', 'season-supply-', 'kekmas-find-', 'mutant-', 'mythic-', 'pantheon-', 'throne-', 'mgrise0-'];
+const BIG_TABLES = ['raid-open-', 'raid-kill-', 'raid-esc-', 'raid-hp-', 'season-open-', 'season-legend-', 'season-end-', 'season-supply-', 'kekmas-find-', 'mutant-', 'pantheon-', 'throne-', 'mgrise0-'];
 function planOf(kind) { return PLAN[kind] || null; }
 module.exports = { PLAN, BIG_TABLES, planOf };
