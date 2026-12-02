@@ -27,23 +27,49 @@
   var W = null, S = null;
   function world() { try { W = M.world(); S = M.state(); } catch (e) { W = null; } return W; }
   function readId() { try { var v = new URLSearchParams(location.search).get('id'); return v && /^\d{1,7}$/.test(v) ? +v : null; } catch (e) { return null; } }
-  function frames(p) { var ids = []; try { ids = (R.worn(W, p.id) || []).map(function (g) { return g.item; }).filter(function (it) { return it && !NOPE.test(it); }); } catch (e) {}
-    try { var f = R.framesWith(p.art, p.stage, ids, []); if (f && f.length && f[0] && f[0].data) return f; } catch (e) {} return R.petFrames(p, W); }
+  /* Dec 2 2026 audit (fix 5): this page replays the whole game in the tab before it showed anything (a minute and more at 240k pets, and
+   * the first wait gave up after 2 min). Now a pet asked for before that shows at once from the game server's published copy
+   * (latest.json -> view/p/<shard>.json, opened with XcpArt like every fast page), clearly marked as the server's copy, and the card is
+   * redone from this tab's own replay the moment it finishes, with a check that the server's seed and DNA were the same. */
+  var cur = { id: null, src: null, pub: null }, pubSeq = 0, folderP = null;
+  function pubBase() { try { var s = new URLSearchParams(location.search).get('sync'); if (s === '0' || s === 'off') return ''; if (s) return String(s).replace(/\/+$/, '');
+    var f = localStorage.getItem('xcpets-sync'); if (f) return String(f).replace(/\/+$/, ''); var h = String(location.hostname || '').toLowerCase();
+    if (h === 'xcpets.fun' || h === 'www.xcpets.fun') return 'https://node.xcpets.fun'; } catch (e) {} return ''; }
+  function getJ(u, fresh) { return fetch(u, fresh ? { cache: 'no-store' } : {}).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }); }
+  function pubFolder() { if (folderP) return folderP; var b = pubBase(); if (!b || typeof fetch !== 'function') return Promise.reject(new Error('no server'));
+    folderP = getJ(b + '/xp/v1/world/latest.json', true).then(function (l) { var path = l && (l.manifest || l.url); if (!path) throw new Error('no world');
+      return String(/^https?:/.test(path) ? path : b + path).replace(/[^/]+$/, ''); });
+    folderP.then(null, function () { folderP = null; }); return folderP; }
+  function pubPet(id) { return pubFolder().then(function (folder) { return getJ(folder + 'view/p/' + ('00000' + Math.floor(id / 2000)).slice(-5) + '.json').then(function (pack) {
+    var r = pack && pack.pets && pack.pets[String(id)]; if (!r) return null; var X = root.XcpArt;
+    var p = X && X.openPet ? X.openPet(r, { PetCore: PC, hashes: pack.hashes || null, owners: null, ftLook: V.ftLookOfTier ? function (t) { return V.ftLookOfTier(t); } : null, itemOf: V.itemOf ? function (k) { return V.itemOf(k); } : null }) : r;
+    return p && p.art && p.art.seed ? { p: p, tip: +pack.tip || 0 } : null; }); }); }
+  function frames(p, w) { var ids = []; try { ids = ((w ? R.worn(w, p.id) : p.worn) || []).map(function (g) { return g.item; }).filter(function (it) { return it && !NOPE.test(it); }); } catch (e) {}
+    try { var f = R.framesWith(p.art, p.stage, ids, []); if (f && f.length && f[0] && f[0].data) return f; } catch (e) {} try { return R.petFrames(p, w); } catch (e2) { return null; } }
   /* ---- one pet ---- */
   function show(id) {
-    var out = $('vfOut'), err = $('vfErr'); err.textContent = '';
-    if (!world()) { err.textContent = 'Still reading the chain. Try again in a moment.'; return; }
+    var out = $('vfOut'), err = $('vfErr'); err.textContent = ''; cur.id = id; var my = ++pubSeq;
+    if (!world()) { /* the tab is still reading the chain: the game server's copy first */
+      err.textContent = 'Looking up pet #' + id + '…';
+      pubPet(id).then(function (r) { if (my !== pubSeq) return; if (world()) { show(id); return; } err.textContent = '';
+        if (!r) { err.textContent = 'Pet #' + id + ' is not in the game server\u2019s copy. This tab is still reading the chain; it checks again when it is done.'; return; }
+        paint(r.p, null, r.tip); }, function () { if (my === pubSeq && !world()) err.textContent = 'Still reading the chain. This pet shows when it is done.'; });
+      return; }
     var p = W.byId[id];
-    if (!p) { out.hidden = true; err.textContent = 'There is no pet #' + id + ' (yet). The newest pet is #' + fmt(W.pets.length ? W.pets[W.pets.length - 1].id : 0) + '.'; return; }
+    if (!p) { out.hidden = true; cur.src = null; err.textContent = 'There is no pet #' + id + ' (yet). The newest pet is #' + fmt(W.pets.length ? W.pets[W.pets.length - 1].id : 0) + '.'; return; }
+    paint(p, W, 0); }
+  /* w = this tab's own replay; w null = the game server's copy at block pubTip */
+  function paint(p, w, pubTip) {
+    var out = $('vfOut'), id = p.id, pub = !w, prev = cur.pub && cur.pub.id === id ? cur.pub : null; cur.src = pub ? 'pub' : 'local'; cur.pub = pub ? { id: id, seed: String((p.art || {}).seed || ''), dna: String((p.art || {}).dna || '') } : null;
     try { history.replaceState(null, '', 'verify-pet.html?id=' + id); } catch (e) {}
-    var a = p.art || {}, seed = String(a.seed || ''), bh = seed.slice(0, 64), pid = seed.slice(65), hb = p.hatchBlock, chainHash = (S && S.hashes && S.hashes[hb]) || (root.XCPETS_BLOCK_HASHES || {})[hb] || '';
+    var a = p.art || {}, seed = String(a.seed || ''), bh = seed.slice(0, 64), pid = seed.slice(65), hb = p.hatchBlock, chainHash = (!pub && S && S.hashes && S.hashes[hb]) || (root.XCPETS_BLOCK_HASHES || {})[hb] || '';
     /* every published roll rule, same seed in: the one that matches the most traits is the one this egg used */
     var rule = null, ruleName = '', best = -1;
     [['raw', function () { return PC.generate({ blockHash: bh, petId: pid, blockHeight: hb }); }]].concat(Object.keys(RULES).filter(function (k) { return typeof V[k] === 'function'; }).map(function (k) { return [k, function () { return V[k](bh, pid, hb); }]; }))
       .forEach(function (c) { var r = null; try { r = c[1](); } catch (e) {} if (!r) return; var n = TRAITS.filter(function (t) { return same(r[t[0]], a[t[0]]); }).length; if (n > best) { best = n; rule = r; ruleName = c[0]; } });
     $('vfName').textContent = '#' + p.id + (p.name ? ' ' + p.name : '');
     $('vfSub').textContent = (p.dead ? 'Dead' : p.released ? 'Released' : p.stageName || '') + ' · ' + (V.petSpeciesLabel ? V.petSpeciesLabel(p) : p.species) + ' · ' + (TIERS[p.tier] || '');
-    var c0 = $('vfSprite'), c = c0.cloneNode(false); c0.parentNode.replaceChild(c, c0); try { if (R && R.lazy) R.lazy(c, function () { return frames(p); }, false); } catch (e) {}
+    var c0 = $('vfSprite'), c = c0.cloneNode(false); c0.parentNode.replaceChild(c, c0); try { if (R && R.lazy) R.lazy(c, function () { return frames(p, w); }, false); } catch (e) {}
     c.classList.toggle('vf-dead', !!p.dead);
     var rows = [
       ['Hatched by burn (tx)', p.hatchTx ? txLink(p.hatchTx) : '—'],
@@ -54,9 +80,11 @@
     ];
     $('vfFacts').innerHTML = rows.map(function (r) { return '<div class="vf-row"><dt>' + r[0] + '</dt><dd>' + r[1] + '</dd></div>'; }).join('');
     var checks = [];
-    checks.push(chainHash && bh === chainHash.toLowerCase() ? ['ok', 'The seed starts with the real hash of block ' + fmt(hb) + '.'] : ['warn', chainHash ? 'The seed\u2019s block hash is not block ' + fmt(hb) + '\u2019s hash (this pet was rolled from another block, e.g. a special egg).' : 'Block ' + fmt(hb) + '\u2019s hash isn\u2019t loaded here, so check it on the block link.']);
+    if (pub) checks.push(['warn', 'This is the game server\u2019s copy of pet #' + fmt(id) + (pubTip ? ' (block ' + fmt(pubTip) + ')' : '') + '. Your tab is still reading every burn from the chain itself; when it is done, this card is redone from your own replay.']);
+    else if (prev) checks.push(prev.seed === seed && prev.dna === String(a.dna || '') ? ['ok', 'Your own replay gives the same seed and DNA as the game server\u2019s copy shown before it.'] : ['bad', 'Your own replay gives a different seed or DNA than the game server\u2019s copy shown before it.']);
+    checks.push(chainHash && bh === chainHash.toLowerCase() ? ['ok', 'The seed starts with the real hash of block ' + fmt(hb) + '.'] : pub && !chainHash ? ['warn', 'Block ' + fmt(hb) + '\u2019s hash is checked when your tab has read the chain.'] : ['warn', chainHash ? 'The seed\u2019s block hash is not block ' + fmt(hb) + '\u2019s hash (this pet was rolled from another block, e.g. a special egg).' : 'Block ' + fmt(hb) + '\u2019s hash isn\u2019t loaded here, so check it on the block link.']);
     checks.push(p.hatchTx && pid.indexOf(String(p.hatchTx).toLowerCase()) === 0 ? ['ok', 'The pet id in the seed is the hatch burn\u2019s tx' + (pid.length > 64 ? ' plus "' + esc(pid.slice(64)) + '"' + (/^:\d+$/.test(pid.slice(64)) ? ' (its number in a pack burn)' : pid.slice(64) === ':child' ? ' (a motel egg)' : '') : '') + '.'] : ['warn', 'The pet id in the seed is not just the hatch tx (' + esc(pid.slice(0, 40)) + (pid.length > 40 ? '…' : '') + '), as for special eggs.']);
-    $('vfChecks').innerHTML = checks.map(function (k) { return '<li class="vf-' + k[0] + '">' + (k[0] === 'ok' ? '✓ ' : '• ') + k[1] + '</li>'; }).join('') + '<li id="vfDnaCheck">… checking the DNA with your browser\u2019s own SHA-256</li>';
+    $('vfChecks').innerHTML = checks.map(function (k) { return '<li class="vf-' + k[0] + '">' + (k[0] === 'ok' ? '✓ ' : k[0] === 'bad' ? '✗ ' : '• ') + k[1] + '</li>'; }).join('') + '<li id="vfDnaCheck">… checking the DNA with your browser\u2019s own SHA-256</li>';
     sha256(seed).then(function (h) { var li = $('vfDnaCheck'); if (!li) return; var ok = h === String(a.dna || '').toLowerCase(); li.className = ok ? 'vf-ok' : 'vf-bad';
       li.textContent = ok ? '✓ Your browser\u2019s SHA-256 of the seed gives the same DNA.' : '✗ Your browser\u2019s SHA-256 of the seed is ' + h + ', not the DNA above.'; });
     var ruleAll = rule && best === TRAITS.length, ruleLbl = RULES[ruleName] || ruleName;
@@ -103,8 +131,9 @@
     $('vfForm').addEventListener('submit', function (e) { e.preventDefault(); var v = String($('vfId').value || '').replace(/[#\s,]/g, ''); if (!/^\d{1,7}$/.test(v)) { $('vfErr').textContent = 'Type a pet number, like 1 or 4104.'; return; } show(+v); });
     $('vfRun').addEventListener('click', run);
     $('vfRandom').addEventListener('click', function () { if (!world() || !W.pets.length) return; var p = W.pets[Math.floor(Math.random() * W.pets.length)]; $('vfId').value = p.id; show(p.id); });
-    var go = function () { if (world()) { $('vfStatus').textContent = 'Read up to block ' + fmt(S.tip) + ' (' + fmt(W.pets.length) + ' pets). Everything below is computed in this tab.'; if (id != null && $('vfOut').hidden) show(id); } };
+    var go = function () { if (world()) { $('vfStatus').textContent = 'Read up to block ' + fmt(S.tip) + ' (' + fmt(W.pets.length) + ' pets). Everything below is computed in this tab.'; var want = cur.id != null ? cur.id : id; if (want != null && ($('vfOut').hidden || cur.src !== 'local')) show(want); } };
+    if (id != null && !world()) { $('vfStatus').textContent = 'Reading the chain in this tab… The pet below is the game server\u2019s copy until your own replay is done.'; show(id); }
     var tries = 0; (function wait() { if (world()) go(); else if (tries++ < 120) setTimeout(wait, 1000); })(); if (M.onFresh) M.onFresh(go); }
-  root.V2Verify = { show: show, run: run };
+  root.V2Verify = { show: show, run: run, _cur: cur, _pubPet: pubPet };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
 })(window);
