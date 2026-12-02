@@ -69,7 +69,8 @@ process had no check service until its first follow step (the full token scan, m
 - The service now builds the new rules' world first, from main's copy, in its child builder, while its check service (old rules, the
   rule files it started with) keeps answering. It restarts `XP_RULES_RESTART_LEAD_S` (45 s) after that world is published
   (`rulesRestartDue`; Dec 2 2026: the site deploys 1-3 min after the world, so restarting at once left old pages with no check for the
-  whole deploy wait, 112-124 s in the rehearsal); it restarts anyway when
+  whole deploy wait, 112-124 s in the rehearsal). Until then the old check follows its own rules' world (`ckLatest`, world/<rsig>/latest.json),
+  never the new one it can't run; it restarts anyway when
   the rules signature did not change, the follower is not ready or failing, a build failed, or after `XP_RULES_RESTART_WAIT_MIN` (40).
 - After any restart, a catch-up build waits until the check service has loaded a world for these rules (`ckFirst`, at most
   `XP_CHECK_FIRST_MIN`, default 5; `XP_CHECK_FIRST=0` off), then the check advances through the build as usual.
