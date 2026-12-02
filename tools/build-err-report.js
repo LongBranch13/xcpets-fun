@@ -21,7 +21,10 @@ const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=doc
   "W.addEventListener('error',function(e){if(!e||!e.message)return;rep('error',e.message,e.filename,e.lineno,e.colno)});" +
   "W.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,f='',l=0,c=0,s=r&&r.stack&&String(r.stack).split('\\n'),i,m;" +
   "for(i=0;s&&i<s.length;i++){m=/(https?:\\/\\/[^\\s)]+?):(\\d+):(\\d+)/.exec(s[i]);if(m){f=m[1];l=+m[2];c=+m[3];break}}" +
-  "rep('rejection',r&&r.message?(r.name&&r.name!=='Error'?r.name+': ':'')+r.message:String(r),f,l,c)})}catch(e){}})();";
+  "rep('rejection',r&&r.message?(r.name&&r.name!=='Error'?r.name+': ':'')+r.message:String(r),f,l,c)});" +
+  /* xcErr(where, e) (Dec 2 2026 audit C1): an error a page caught on purpose so the page keeps going is still reported (k 'caught') and logged */
+  "W.xcErr=function(w,r){try{var f='',l=0,c=0,s=r&&r.stack&&String(r.stack).split('\\n'),i,m;for(i=0;s&&i<s.length;i++){m=/(https?:\\/\\/[^\\s)]+?):(\\d+):(\\d+)/.exec(s[i]);if(m){f=m[1];l=+m[2];c=+m[3];break}}" +
+  "if(W.console&&console.warn)console.warn('[xcpets] '+w,r);rep('caught',w+': '+(r&&r.message?r.message:String(r)),f,l,c)}catch(x){}}}catch(e){}})();";
 const TAG = '<!--err-report-1102-->', SNIP = TAG + '<script>/* err-report-1102: page errors -> message, file, line, build, page only (no wallet, no query string); see tools/build-err-report.js */' + JS + '</script>' + TAG;
 const RE = /<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/;
 function apply(h) { h = h.replace(RE, '');

@@ -206,6 +206,7 @@
     ov.appendChild(c); ov.appendChild(cap); ov.appendChild(skip); document.body.appendChild(ov); var f = 0, tm = null, ended = false;
     function end() { if (ended) return; ended = true; clearInterval(tm); window.removeEventListener('keydown', end); ov.remove(); BUSY = null; if (o.done) try { o.done(); } catch (e) {} if (window.V2AnimDone) try { V2AnimDone(); } catch (e) {} }
     ov.addEventListener('click', end); window.addEventListener('keydown', end); BUSY = { end: end };
+    if (window.XcpDock && XcpDock.stepAside) XcpDock.stepAside(ov, end); /* Dec 2 2026: a sheet the player opens wins over a moment that opened on its own */
     if (!o.still && !o.noClip) clipLib(function () { if (!ended) V2Clip.offer(ov, c, function (d) { ov.style.visibility = 'hidden'; return play(ev, { w: w, done: d }); }, caption(ev, P), (ev.kind === 'hunted' ? 'hunt' : ev.kind || 'clip') + '-' + (ev.id || '')); });
     var draw = function (k) { try { paint(c, ev, k, w); } catch (e) { if (window.console) console.warn('cem anim', e); } };
     try { if (window.V2SFX && ev.kind === 'raise' && V2SFX.rise) V2SFX.rise(); } catch (e) {}

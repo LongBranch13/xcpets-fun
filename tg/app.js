@@ -52,8 +52,9 @@
   /* Opens xcpets.fun outside Telegram (the player's browser or wallet app), where the wallet can sign. */
   function openSite(path) {
     var u = siteUrl(path); haptic('medium');
-    try { if (TG && TG.openLink) { TG.openLink(u); return; } } catch (e) {}
-    W.open(u, '_blank', 'noopener');
+    try { if (TG && TG.openLink && TG.initData) { TG.openLink(u); return; } } catch (e) {} /* inside Telegram only: outside it openLink can do nothing */
+    /* Dec 2 2026 (site tour: "Open the full Live Feed" / "Hit the boss" did nothing): a blocked pop-up used to fail silently; then go there in this tab */
+    var t = null; try { t = W.open(u, '_blank'); } catch (e) {} if (t) { try { t.opener = null; } catch (e) {} } else W.location.href = u;
   }
   function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} try { if (TG && TG.CloudStorage && TG.isVersionAtLeast && TG.isVersionAtLeast('6.9')) TG.CloudStorage.setItem(k, v, function () {}); } catch (e) {} }
   function recall(cb) {

@@ -138,7 +138,7 @@ const LOOK = () => {
   return { chars: text.length, head: text.slice(0, 200), loading: [...new Set(loading)].slice(0, 4), canvases: cv, blank, imgs: imgs.slice(0, 4), title: document.title };
 };
 const MODAL = '.reveal.on, [role=dialog], [aria-modal=true], dialog[open], #confirmBox.on, .sheet.on, .modal.on, .ov.on';
-const MODALS = (sel) => [...document.querySelectorAll(sel)].filter(e => !e.hasAttribute('data-tour-base')).filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; }).map(e => e.id || String(e.className).split(' ')[0] || e.tagName);
+const MODALS = (sel) => [...document.querySelectorAll(sel + (window.XcpDock && XcpDock.SHEETS ? ', ' + XcpDock.SHEETS + ', ' + XcpDock.AUTO : ''))] /* Dec 2 2026: + the page's own overlay lists (js/v2-dock.js), e.g. the Flex Forge .qs-modal */.filter(e => !e.hasAttribute('data-tour-base')).filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; }).map(e => e.id || String(e.className).split(' ')[0] || e.tagName);
 /* pop-ups open right now, minus what the page shows by itself (petdex.html's whole page is a dialog) */
 async function modals(pg) { return pg.evaluate(MODALS, MODAL).catch(() => []); }
 /* close what is open, like a player: Cancel on a burn sheet, then Escape, then the box's own close words. Never Sign & burn. */
@@ -186,6 +186,9 @@ const BUTTONS = ([inside, pre]) => {
 async function press(pg, log, b, what, sel) {
   const loc = pg.locator((sel ? sel + ' ' : '') + '[data-tour="' + b.i + '"]').first();
   if (!(await loc.count().catch(() => 0))) return 'gone';
+  /* a header drop-down (☰ menu, Places) left open by the last press closes on the player's next tap outside it (js/v2-header.js), but the
+   * robot's click refuses a covered target first: close it the way that tap would (Dec 2 2026: the season bar's × read "covered by the menu") */
+  await loc.evaluate(n => document.querySelectorAll('header details[open]').forEach(dt => { if (!dt.contains(n)) dt.open = false; })).catch(() => {});
   await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {});
   await sleep(150);
   const before = await pg.evaluate(() => ({ t: performance.now(), y: scrollY, burns: (window.__pt.burns || []).length })).catch(() => null);
