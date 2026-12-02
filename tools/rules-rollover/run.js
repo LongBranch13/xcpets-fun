@@ -26,6 +26,7 @@ const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 && argv[i + 1] 
 const BEFORE = path.resolve(opt('--before', ROOT));
 const BOOT = path.resolve(opt('--boot', path.join(ROOT, 'api', 'boot.json')));
 const BUDGET_S = +opt('--budget', 120), BLOCK_S = +opt('--block-s', 90), DEPLOY_S = +opt('--deploy-s', 120);
+const EXPECT_FAIL = argv.indexOf('--expect-fail') >= 0; /* self-check: the old server code (before Dec 1 2026's fix) must fail */
 const TOO_LARGE = opt('--too-large', '1') !== '0', CRASH = argv.indexOf('--no-crash') < 0, REPORT = opt('--report', '');
 const BOOT_MAX_MIN = +opt('--boot-max-min', 40), ROLL_MAX_MIN = +opt('--roll-max-min', 45), SETTLE_S = +opt('--settle-s', 180);
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'xp-rollover-'));
@@ -102,7 +103,10 @@ function getJson(port, p, body) {
     const s = { at: Date.now(), phase, want, ck: !!(c.ok === true && c.rsig === want && c.tip >= need), ckWhy: c.ok ? (c.rsig !== want ? 'other rules' : c.tip < need ? 'behind' : 'ok') : (c.error || c.state || (ck.status ? 'http ' + ck.status : 'no answer')),
       world: !!(w.rsig === want && w.tip > 0), worldTip: w.tip || 0, tip: fake.state.tip };
     if (rsigB && !roll.worldBAt && roll.mergedAt) { const b = await getJson(port, '/xp/v1/world/' + rsigB + '/latest.json'); if (b.j && b.j.rsig === rsigB) { roll.worldBAt = Date.now(); roll.deployAt = roll.worldBAt + DEPLOY_S * 1000; log('world for the new rules published (tip ' + b.j.tip + '); the site deploys them in ' + DEPLOY_S + ' s'); } }
-    samples.push(s); return s;
+    samples.push(s);
+    if (!sample.lastLog || s.at - sample.lastLog >= 30000 || (samples.length > 1 && samples[samples.length - 2].ck !== s.ck)) { sample.lastLog = s.at;
+      log(phase + ': chain ' + s.tip + ', burn check for the live rules ' + (s.ck ? 'OK' : 'DOWN (' + s.ckWhy + ')') + ', world for them ' + (s.world ? 'at ' + s.worldTip : 'MISSING')); }
+    return s;
   }
   let blockTimer = null;
   function blocks() { blockTimer = setInterval(() => { const n = fake.block(); tips.push([Date.now(), n]); }, BLOCK_S * 1000); }
@@ -114,10 +118,13 @@ function getJson(port, p, body) {
   const finish = async (code) => {
     svc.stop = true; clearInterval(blockTimer); if (svc.proc) svc.proc.kill('SIGKILL'); fake.close();
     const tail = fs.readFileSync(path.join(work, 'service.log'), 'utf8').split('\n').filter(l => /rules:|snapshot|check|restart|sync:/.test(l)).slice(-40);
-    const rep = { ok: code === 0, fails, rsigA, rsigB, budgetS: BUDGET_S, merge: roll, exits: svc.exits, tooLarge: fake.state.tooLarge, asked: fake.state.asked, results: module.exports.results || null, log: tail };
+    const rep = { ok: code === 0, fails, rsigA, rsigB, budgetS: BUDGET_S, merge: roll, exits: svc.exits, tooLarge: fake.state.tooLarge, asked: fake.state.asked, results: module.exports.results || null, samples: samples.map(x => [x.at, x.phase, x.ck ? 1 : 0, x.ckWhy, x.world ? 1 : 0, x.tip]), log: tail };
     if (REPORT) fs.writeFileSync(REPORT, JSON.stringify(rep, null, 1));
     console.log('--- service log (last lines) ---\n' + tail.join('\n'));
     console.log(code === 0 ? 'PASS rules-merge rehearsal' : 'FAIL rules-merge rehearsal: ' + fails.join('; '));
+    if (EXPECT_FAIL) { const caught = code !== 0 && fails.some(f => /no burn check|no world/.test(f));
+      console.log(caught ? 'PASS self-check: the rehearsal catches the old server code\'s outage' : 'FAIL self-check: the old server code was expected to fail the rehearsal and did not');
+      process.exit(caught ? 0 : 1); }
     process.exit(code);
   };
 
