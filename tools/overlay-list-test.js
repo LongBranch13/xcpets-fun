@@ -64,6 +64,12 @@ ok(/animM\.q = \{ fn: fn, at: Date\.now\(\) \}; fn\(\);/.test(v2), 'nextAnim mar
 ok(/box\.classList\.add\('on'\); if \(window\.XcpDock && XcpDock\.stepAside\) XcpDock\.stepAside\(box/.test(v2), 'the fight / breed replay steps aside for a new sheet');
 ok(/XcpDock\.stepAside\(ov, end\)/.test(rd('js/v2-cem-anim.js')), 'cemetery moments step aside for a new sheet');
 ok(/XcpDock\.stepAside\(ov, end\)/.test(rd('js/v2-quest-anim.js')), 'quest moments step aside for a new sheet');
+/* Dec 2 2026 (play-test robot, Grinder): the hatch scene opened in the gap while the Grinder was closed and opened again, and stayed over it */
+const la = rd('js/v2-life-anim.js');
+ok(/if \(o\.aside && window\.XcpDock && XcpDock\.stepAside\) XcpDock\.stepAside\(ov,/.test(la), 'a life scene that opened on its own steps aside for a new sheet');
+ok((la.match(/noQueue: true, aside: aside \}/g) || []).length === 3 && /reduced\(\) \|\| stopped\) return then0\(\)/.test(la), 'the hatch, rare-find and birth scenes step aside, and a stepped-aside hatch skips the scenes after it');
+ok(/function openRev\(r\) \{ if \(rev !== r\) \{ wspinOn = false; return; \} if \(otherUp\(\)\) \{ setTimeout/.test(v2) && (v2.match(/openRev\(r[12]\)/g) || []).length === 2, 'the reveal after a scene waits while a sheet is up instead of opening over it');
+gift.show(true); w = page([gift]); gift.style = { visibility: 'hidden' }; ok(w.XcpDock.sheetUp() === false, 'an overlay hidden with visibility:hidden (a clip being recorded) is not a sheet'); delete gift.style;
 
 console.log('overlay-list-test: ' + (fail ? fail + ' failure(s)' : 'all good'));
 process.exit(fail ? 1 : 0);
