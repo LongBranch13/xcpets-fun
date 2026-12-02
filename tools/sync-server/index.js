@@ -126,6 +126,9 @@ function salesIo(bases, boot, root) {
   return { getJson, hashOf, mempool, mempoolHeight, beginStep, gates, seed: ctx.XCPETS_BLOCK_HASHES || seedHashes(), mergeRows: (j, rows, tip) => chain.mergeRows(j, rows, tip),
     normalize: d => ctx.V2Sales && ctx.V2Sales.normalizeDex ? ctx.V2Sales.normalizeDex(d) : d,
     /* the sales read's last token scan, kept in follow-state.json across restarts (js/v2-sales.js mintScanState) */
+    /* Dec 2 2026: a verified sale base (the follower's own saved state) so the first step after a restart re-reads only the tokens the
+     * newest blocks touched, not every pet token (js/v2-sales.js pickBase: used only when its block hash matches the chain) */
+    setBase: b => { try { if (b && b.dex && b.dexTip && b.dexHash && b.dexAssets && ctx.V2Sales && ctx.V2Sales.setBase) { ctx.V2Sales.setBase(b); return true; } } catch (e) { } return false; },
     mintScan: v => { try { return ctx.V2Sales && ctx.V2Sales.mintScanState ? JSON.parse(JSON.stringify(ctx.V2Sales.mintScanState(v)) || 'null') : null; } catch (e) { return null; } },
     loadDex: async (rows, cx) => { if (!V.salesGate || V.salesGate() == null) return null; if (!ctx.V2Sales) throw new Error('sales');
       const d = await ctx.V2Sales.loadDex(rows, { tip: cx.tip, hashes: cx.hashes });
@@ -507,6 +510,10 @@ function main() {
   try { io0 = rules.dir() ? salesIo(bases, boot, rules.dir()) : null; } catch (e) { console.error('rules: main copy did not load, using the installed files'); io0 = null; }
   if (!io0) io0 = salesIo(bases, boot);
   state.gates = io0.gates;
+  /* Dec 2 2026 (burn check down ~25 min, restart loop at 978,503): the sale base came only from the boot file, which is no longer kept
+   * fresh on the server, so the first step after every restart re-read every pet token, hit the public nodes' rate limit (429), ran past
+   * the 10-minute stall limit and restarted, again and again. The follower's saved state carries the last verified sale data: use it. */
+  if (saved && io0.setBase && io0.setBase(saved)) LOOP.saleBase = saved.dexTip || 0;
   if (saved && saved.mscan && io0.mintScan) { io0.mintScan(saved.mscan); LOOP.mscanTop = saved.mscan.top || 0; }
   const io = Object.assign({}, io0, { upstream: 'public', seed: io0.seed });
   /* Nov 24 2026: after the second never-freeze repair every step failed on the server while the same code followed the chain from the
@@ -514,7 +521,7 @@ function main() {
    * public nodes instead (the same chain and the same checks) and stays there, trying its own nodes again every 30th step. XP_PUBLIC_FALLBACK=0 turns this off. */
   const pubOn = process.env.XP_PUBLIC_FALLBACK !== '0' && bases.join(',') !== PUBLIC.join(',');
   let ioPub = null;
-  function pubIo() { if (!ioPub) { let p0 = null; try { p0 = rules.dir() ? salesIo(PUBLIC, boot, rules.dir()) : null; } catch (e) { p0 = null; } if (!p0) p0 = salesIo(PUBLIC, boot); ioPub = Object.assign({}, p0, { upstream: 'public', seed: p0.seed }); } return ioPub; }
+  function pubIo() { if (!ioPub) { let p0 = null; try { p0 = rules.dir() ? salesIo(PUBLIC, boot, rules.dir()) : null; } catch (e) { p0 = null; } if (!p0) p0 = salesIo(PUBLIC, boot); if (saved && p0.setBase) p0.setBase(saved); ioPub = Object.assign({}, p0, { upstream: 'public', seed: p0.seed }); } return ioPub; }
   state.rules = rules.info;
   backfillRsigLatest(dataDir);
   /* After the builder's files changed on main: the gates and the chain merge must come from the new copy too. Nov 22 2026: loading
@@ -560,4 +567,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, makeIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, makeIo, salesIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
