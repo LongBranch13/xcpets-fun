@@ -10,12 +10,12 @@
  * Kinds: idle, shine (new Mythic, Legendary), hatch (egg wobbles, cracks, pet pops out), rise (zombie climbs out of its grave),
  * miracle (resurrection: grey pet, light from above, colour and halo), dust (failed resurrection: the pet crumbles),
  * breed (two parents, a heart, an egg), devour (a zombie eats a Mythic), rage (unleashed or full-power zombie),
- * lineup, grind, raid, banner. */
+ * lineup, grind, raid, banner, ascend (a new Mythic God rises from its grave onto its Pantheon throne), clash (a Pantheon seat battle). */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), zlib = require('zlib');
 const ROOT = path.resolve(__dirname, '..');
 /* the species registry + every pet's sprite script (js/species-registry.js scripts(), the same files pet.html loads), then the renderer */
-const EXTRA = ['js/species-registry.js'].concat(require('../js/species-registry.js').scripts(), ['js/dan-sprite.js', 'js/v2-bg.js', 'js/v2-looks.js', 'js/v2-clown-hair.js', 'js/v2-render.js']);
+const EXTRA = ['js/species-registry.js'].concat(require('../js/species-registry.js').scripts(), ['js/dan-sprite.js', 'js/v2-bg.js', 'js/v2-looks.js', 'js/v2-clown-hair.js', 'js/v2-render.js', 'js/v2-mythic-god.js']); /* v2-mythic-god.js: a Mythic God's seat look (wings, halo, glow) on V2Render.petFrames, used by spriteSet({ god: true }) */
 
 function load(ctx) {
   if (ctx.V2Render) return ctx;
@@ -141,6 +141,11 @@ function bbox(S) { let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; S.forEach(sp => { f
 /** spriteSet(ctx, w, p, opts): the pet's animation frames as the site draws them, each with a mask of the pet's own pixels. */
 function spriteSet(ctx, w, p, o) {
   o = o || {}; const R = ctx.V2Render, q = o.stage != null ? Object.assign({}, p, { stage: o.stage }) : p, ex = { noHunger: true };
+  if (o.god && p.mythicGod && ctx.V2MythicGod) try { /* a God as the Pantheon shows it: its seat look is drawn by v2-mythic-god.js around the pet (wings and
+      halo reach outside the body), so the mask is "not the key colour" of one keyed drawing, not the keyed body outline */
+    const G = R.petFrames(Object.assign({}, q, { art: Object.assign({}, q.art, { background: 'solid', bgColor: KEY, pattern: 'none' }) }), w, ex).map(flat), k0 = [255, 0, 254];
+    const S = G.map(f => { const m = new Uint8Array(f.w * f.h); for (let j = 0; j < m.length; j++) m[j] = Math.abs(f.d[j * 4] - k0[0]) + f.d[j * 4 + 1] + Math.abs(f.d[j * 4 + 2] - k0[2]) > 60 ? 1 : 0; return { w: f.w, h: f.h, d: f.d, m }; });
+    if (S.length && S.some(f => f.m.some(Boolean))) { S.bb = bbox(S); return S; } } catch (e) { /* fall back to the plain pet */ }
   const real = R.petFramesRaw(q, w, ex).map(flat);
   let keyed = null; try { keyed = R.petFramesRaw(Object.assign({}, q, { hatchBlock: 0, mutation: null, shows: null, art: Object.assign({}, q.art, { background: 'solid', bgColor: KEY, pattern: 'none' }) }), w, ex).map(flat); } catch (e) { keyed = null; }
   const S = real.map((f, i) => { const m = new Uint8Array(f.w * f.h), k = keyed && keyed[i % keyed.length];
@@ -453,6 +458,95 @@ function lineup(sets, o) { o = o || {}; const n = Math.min(6, sets.length), cols
   text(im, o.top || 'LEGENDARY HAUL!', W / 2, 4, { z: 2, c: C.goldL, c2: C.gold });
   return im; }
 
+/** throneChair: a golden throne (back + arms + seat) with the seat's Roman number on its crest, feet on y. */
+function throneChair(im, cx, y, c, num, t) { const cd = lerp(c, [0, 0, 0], 0.45), cl = lerp(c, C.white, 0.45), bw = 34, bh = 46, x0 = Math.round(cx - bw / 2), top = y - bh;
+  for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) { const edge = i < 2 || i >= bw - 2 || j < 2, r = bw / 2, dy = j < r * 0.5 ? r * 0.5 - j : 0, dx = i + 0.5 - r; if (dy && dx * dx * 0.25 + dy * dy > r * r * 0.25) continue;
+    const inner = i > 4 && i < bw - 5 && j > 6 && j < bh - 12; im.px(x0 + i, top + j, inner ? lerp([70, 20, 90], [40, 10, 60], j / bh) : edge ? cl : ((i + j) % 7 === 0 ? cl : c)); }
+  for (const s of [-1, 1]) { const ax = s < 0 ? x0 - 5 : x0 + bw - 1; im.rect(ax, y - 18, 6, 3, cl); im.rect(ax + 1, y - 15, 4, 15, c); im.rect(ax + (s < 0 ? 1 : 4), y - 15, 1, 15, cd); }
+  im.rect(x0 + 2, y - 10, bw - 4, 3, cl); im.rect(x0 + 2, y - 7, bw - 4, 7, cd);
+  for (let k = -2; k <= 2; k++) sparkle(im, cx + k * 6, top - 3 - (k % 2 ? 0 : 2), (t + k) % 4 === 0 ? C.white : C.goldL, (t + k) % 5 === 0 ? 2 : 1);
+  if (num) text(im, num, cx, top + 3, { z: 1, c: C.white, c2: C.goldL, o: cd }); }
+/** crown: a small gold crown with gems, centre x, bottom y. */
+function crown(im, cx, y, t) { const g = C.gold, gl = C.goldL; im.rect(cx - 6, y - 3, 13, 3, g); im.rect(cx - 6, y - 1, 13, 1, C.goldD);
+  [[-6, 4], [-3, 6], [0, 8], [3, 6], [6, 4]].forEach(([dx, h], i) => { im.rect(cx + dx, y - 3 - h, 1, h, gl); im.px(cx + dx, y - 4 - h, i === 2 ? C.pink : C.cyan); });
+  im.px(cx - 3, y - 2, C.red); im.px(cx + 3, y - 2, C.cyan); im.px(cx, y - 2, C.pink); if (t % 6 < 2) sparkle(im, cx + 4, y - 9, C.white, 1); }
+/** bolt: a lightning strike from the sky to (x, y). */
+function bolt(im, x, y, seed, c) { const r = rnd(seed); let xx = x + (r() - 0.5) * 20; for (let yy = 0; yy < y; yy++) { xx += (r() - 0.5) * 3 + (x - xx) * 0.06; im.px(xx, yy, c || C.white); im.px(xx + 1, yy, C.purpleL, 0.7); } glow(im, x, y, 10, C.white, 0.5); }
+
+/** Homer Pepe, the Pantheon's bard (js/homer-sprite.js, his Mythic stage, the same sprite pantheon.html's stage draws), as a sprite set. */
+let HOMER;
+function homerSet() { if (HOMER !== undefined) return HOMER; HOMER = null;
+  try { const HS = require('../js/homer-sprite.js'), hex = c => { const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '')); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255]; }, S = [];
+    for (let f = 0; f < 4; f++) { const g = HS.draw(5, f, null), d = new Uint8ClampedArray(32 * 32 * 4), m = new Uint8Array(32 * 32);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const k = g[y] && g[y][x], c = k ? hex(HS.PAL[k] || k) : null; if (!c) continue; const j = y * 32 + x; d.set([c[0], c[1], c[2], 255], j * 4); m[j] = 1; }
+      S.push({ w: 32, h: 32, d, m }); }
+    S.bb = bbox(S); HOMER = S; } catch (e) { HOMER = null; }
+  return HOMER; }
+/* his golden lyre (12x14, from js/v2-homer-stage.js) and a music note */
+const LYRE = ['.oo......oo.', 'oAo......oAo', 'oA........Ao', '.oA......Ao.', '.oA......Ao.', '..oAAAAAAo..', '..o.s.s.s.o.', '..o.s.s.s.o.', '..o.s.s.s.o.', '..o.s.s.s.o.', '..o.s.s.s.o.', '..oAAAAAAo..', '...oAAAAo...', '....oooo....'];
+function lyre(im, x, y, glowOn) { LYRE.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const c = r[i]; if (c === '.') continue; im.px(x + i, y + j, c === 'o' ? [138, 90, 18] : c === 'A' ? C.gold : glowOn ? [255, 246, 200] : [230, 216, 168]); } }); }
+function note(im, x, y, c, a) { ['..##', '..#.', '..#.', '###.', '##..'].forEach((r, j) => { for (let i = 0; i < 4; i++) if (r[i] === '#') im.px(x + i, y + j, c, a); }); }
+/** homer: Homer Pepe stands by the throne strumming his lyre, notes float up, "BOOK N" over his head. */
+function homer(im, cx, by, f, book) { const H = homerSet(); if (!H) return; const b = pet(im, H, f >> 1, cx, by, { z: 1 }), strum = f % 4 < 2;
+  lyre(im, b.x + b.w - 6, by - 20, strum);
+  for (let k = 0; k < 3; k++) { const t = ((f * 1.3 + k * 9) % 26) / 26; note(im, b.x + b.w + 2 + Math.round(Math.sin((f + k * 7) * 0.4) * 3), Math.round(by - 22 - t * 26), [C.goldL, C.white, C.pinkL][k], 1 - t); }
+  if (book) text(im, book, cx, Math.max(1, b.top - 11), { z: 1, c: C.goldL, c2: C.gold }); }
+
+/** ascend: a NEW GOD. Night over the Pantheon, a violet grave, lightning, the pet rises out of the ground in its God look, floats up in a
+ *  beam of light onto its golden throne (the seat's Roman number on the crest), a crown drops on its head, confetti. o: { num, top, mid, bottom } */
+function ascend(S, o) { o = o || {}; const W = W2, A = out0(), gy = H1 - 7, cx = (W >> 1) + 14, seatY = gy - 9, bh0 = S.bb.y1 - S.bb.y0 + 1, z = Math.min(2, 38 / bh0), ph = Math.round(bh0 * z) / 2; /* the God fits its throne (~38 px tall) */
+  for (let f = 0; f < 64; f++) { const im = new Img(W, H1), flash = f === 5 || f === 7 || f === 22, beam = ease((f - 8) / 10), up = ease((f - 12) / 22), lit = ease((f - 34) / 6);
+    sky(im, flash ? [150, 120, 220] : lerp([8, 4, 24], [40, 14, 70], lit), flash ? [230, 210, 255] : lerp([40, 16, 70], [140, 70, 160], lit), gy); stars(im, 21, f, gy - 20);
+    for (const [x, h] of [[8, 34], [W - 23, 40], [W - 9, 34]]) { im.rect(x - 3, gy - h, 7, h, [70, 60, 110]); im.rect(x - 3, gy - h, 1, h, [110, 100, 160]); im.rect(x - 5, gy - h - 3, 11, 3, [120, 110, 170]); im.rect(x - 5, gy - 2, 11, 2, [90, 80, 130]); } /* Pantheon columns */
+    if (lit > 0) rays(im, cx, seatY - 30, f * 0.05, C.gold, 0.28 * lit, 16);
+    throneChair(im, cx, seatY, C.gold, o.num, f);
+    ground(im, gy, [34, 20, 52], [90, 60, 130], 5);
+    if (beam > 0 && f < 46) for (let y = 0; y < gy; y++) for (let x = -14; x <= 14; x++) im.px(cx + x, y, C.purpleL, (0.4 - Math.abs(x) * 0.026) * beam * (f > 40 ? (46 - f) / 6 : 1));
+    if (f < 24) { tomb(im, cx - 7, gy - 4 - 18, 15, 18, [120, 70, 170], 'RIP'); for (let x = -16; x <= 16; x++) { const h = Math.round(3 * Math.cos(x / 16 * Math.PI / 2)); for (let y = 0; y < h; y++) im.px(cx + x, gy - y, [70, 40, 90]); } }
+    if (f === 24) burst(im, cx, gy - 12, f, 24, 77, 30, [[120, 70, 170], C.purpleL, C.white], { v: 2.6, g: 0.1, life: 10, size: 2 });
+    if (flash) bolt(im, f === 22 ? cx : (f === 5 ? cx - 30 : cx + 28), f === 22 ? gy - 10 : gy - 30, f * 31);
+    if (f >= 12) { const by = Math.round(gy + (1 - up) * (ph * 2 + 4) - up * (gy - seatY)), clip = f < 34 ? gy - 1 : null;
+      glow(im, cx, by - ph, 30, C.purpleL, 0.2 + 0.15 * lit); aura(im, S, f, cx, by, { z, clipY: clip }, f >= 34 ? C.goldL : C.purpleL, 0.35 + 0.25 * Math.sin(f * 0.5) * (f >= 34 ? 1 : 0.5));
+      const b = pet(im, S, f, cx, by, { z, clipY: clip, fx: f < 34 ? (x, y, c) => lerp(c, C.purpleL, 0.25 * (1 - up)) : null });
+      if (f >= 38) { const drop = Math.round((1 - ease((f - 38) / 5)) * 20); crown(im, cx, b.top - 1 - drop, f); if (f === 43) wash(im, C.white, 0.6); } }
+    if (f >= 30) homer(im, 34 + Math.round((1 - ease((f - 30) / 10)) * -40), gy, f, f >= 44 ? 'BOOK ' + (o.num || '') : null); /* Homer Pepe walks on and sings the new book */
+    if (f >= 43) confetti(im, f - 43, 51, 26);
+    if (f >= 43) burst(im, cx, seatY - ph, f, 43, 91, 30, [C.goldL, C.white, C.pinkL, C.purpleL], { v: 2.8, g: 0.03, life: 18 });
+    if (f < 34) pop(im, o.mid || 'THE GRAVE OPENS...', W >> 1, 3, f, 2, { z: 1, c: C.purpleL, c2: C.purple });
+    else pop(im, o.top || 'A GOD IS BORN!', W >> 1, 3, f, 43, { z: 2, c: C.goldL, c2: C.gold, wave: 1 });
+    pop(im, o.bottom, W >> 1, H1 - 8, f, 46, { z: 1, up: true });
+    push(A, im, f === 63 ? 260 : f < 12 ? 8 : 6, flash || (f >= 43 && f < 46) ? jit(f, 2) : null); }
+  return A; }
+
+/** clash: a SEAT BATTLE. The holder sits on its throne, the challenger charges in, they clash in sparks and lightning; the loser greys out
+ *  and falls (FALLEN), the winner stands on the throne with the crown. o: { num, won (true = the challenger took the seat), top, bottom } */
+function clash(Sc, Sh, o) { o = o || {}; const W = W2, A = out0(), gy = H1 - 7, cx = W >> 1, seatY = gy - 9, won = o.won !== false, zOf = S => Math.min(2, 34 / (S.bb.y1 - S.bb.y0 + 1)), zc = zOf(Sc), zh = zOf(Sh);
+  for (let f = 0; f < 66; f++) { const im = new Img(W, H1), hit = f >= 20 && f < 38, flash = f === 20 || f === 26 || f === 32, done = f >= 40, k = ease((f - 40) / 8);
+    sky(im, flash ? [180, 150, 255] : [16, 6, 30], flash ? [255, 230, 255] : [70, 24, 70], gy); stars(im, 7, f, gy - 24);
+    for (const x of [10, 28, W - 29, W - 11]) { im.rect(x - 3, gy - 40, 7, 40, [70, 60, 110]); im.rect(x - 5, gy - 43, 11, 3, [120, 110, 170]); }
+    if (done) rays(im, cx, seatY - 30, f * 0.05, C.gold, 0.25 * k, 16);
+    throneChair(im, cx, seatY, C.gold, o.num, f); ground(im, gy, [34, 20, 52], [90, 60, 130], 9);
+    if (flash) bolt(im, cx + (f % 3 - 1) * 14, gy - 26, f * 17);
+    const Lw = won ? Sc : Sh, Ll = won ? Sh : Sc, zw = won ? zc : zh, zl = won ? zh : zc;   /* winner / loser sets and zooms */
+    let hx = cx, hy = seatY, chx = Math.round(-20 + ease(f / 18) * (cx - 30 + 20)), chy = gy;
+    if (hit) { const j = Math.sin(f * 1.9) * 3; chx = cx - 22 + Math.round(j); hx = cx + 4 - Math.round(j); hy = gy; }
+    else if (f >= 18 && f < 20) { hx = cx; hy = Math.round(seatY + (gy - seatY) * (f - 17) / 3); }
+    if (done) { /* loser tumbles off to the right and greys; winner rises onto the throne */
+      const lx = Math.round(cx + 30 + k * 30), ly = gy + Math.round(easeIn((f - 40) / 14) * 6), wy = Math.round(gy - (gy - seatY) * k);
+      pet(im, Ll, f, lx, ly, { z: zl, flip: true, shear: Math.round(k * 4), fx: (x, y, c) => lerp(c, grey(c), Math.min(1, k * 1.3)) });
+      aura(im, Lw, f, cx, wy, { z: zw }, C.goldL, 0.4 + 0.2 * Math.sin(f * 0.6)); const b = pet(im, Lw, f, cx, wy, { z: zw });
+      if (f >= 48) { const drop = Math.round((1 - ease((f - 48) / 5)) * 18); crown(im, cx, b.top - 1 - drop, f); }
+      if (f >= 53) confetti(im, f - 53, 13, 26);
+      if (f >= 44) text(im, 'FALLEN', Math.min(W - 20, lx), gy - 34, { z: 1, c: [190, 190, 200] }); }
+    else { /* the holder starts on the throne with the crown, the challenger charges in from the left */
+      const hb = pet(im, Sh, f, hx, hy, { z: zh }); if (f < 18) crown(im, cx, hb.top - 1, f);
+      pet(im, Sc, f, chx, chy, { z: zc }); }
+    if (hit) { burst(im, cx - 9, gy - 22, f, f - (f % 4), f * 5, 14, [C.white, C.goldL, C.pink, C.cyan], { v: 2.4, g: 0, life: 6 }); speedLines(im, cx - 9, gy - 22, f, C.white, 0.18); }
+    pop(im, done ? (o.top || (won ? 'NEW KING!' : 'THE THRONE HOLDS!')) : 'SEAT BATTLE!', cx, 3, f, done ? 48 : 0, { z: 2, c: done ? C.goldL : C.pinkL, c2: done ? C.gold : C.pink, wave: 1 });
+    if (done) pop(im, o.bottom, cx, H1 - 8, f, 50, { z: 1, up: true });
+    push(A, im, f === 65 ? 260 : 6, hit || flash ? jit(f, 2) : null); }
+  return A; }
+
 /* ---------------------------------------------------------------- entry */
 function anim(a) { const w = a.frames[0].w, s = Math.max(3, Math.min(6, Math.floor(640 / w))); return { type: 'animation', name: 'hatchbot.gif', file: gif(a.frames, a.delays, s) }; }
 const BOSS = {};
@@ -470,6 +564,9 @@ function event(ctx, w, ev) {
     if (k === 'devour') return anim(devour(Pa, Pb, cap));
     let E = null; if (ev.egg && pet0(ev.egg)) try { E = set(ev.egg, { stage: 0 }); } catch (e) { E = null; }
     return anim(breed(Pa, Pb, E, Object.assign({ bottom: ev.egg ? 'NEW EGG #' + ev.egg : 'LOVE IN THE SWAMP' }, cap))); }
+  if (k === 'clash') { const [a, b] = ev.ids || []; const Sa = set(a, { god: true }), Sb = set(b, { god: true }); if (!Sa || !Sb) return null;
+    return anim(clash(Sa, Sb, Object.assign({}, cap, { num: ev.num, won: ev.won !== false }))); }
+  if (k === 'ascend') { const S = set(ev.id, { god: true }); return S ? anim(ascend(S, Object.assign({}, cap, { num: ev.num, bottom: cap.bottom || nm(ev.id) }))) : anim(banner(Object.assign({ color: C.purple }, cap))); }
   const p = pet0(ev.id), S = set(ev.id, k === 'hatch' ? { stage: Math.max(1, (p || {}).stage | 0) } : null); if (!S) return null; /* a fresh pet is still an Egg: the hatch shows the Hatchling it becomes */
   const bottom = cap.bottom || nm(ev.id), tier = p ? (p.tier | 0) : 3;
   if (k === 'hatch') { let E = null; try { E = set(ev.id, { stage: 0 }); } catch (e) { E = null; } return anim(hatch(S, E, Object.assign({}, cap, { bottom, tier, top: cap.top || ['COMMON', 'UNCOMMON', 'RARE!', 'LEGENDARY!'][tier] }))); }
@@ -481,4 +578,4 @@ function event(ctx, w, ev) {
   if (k === 'shine') return anim(shine(S, Object.assign({}, cap, { bottom, halo: ev.halo !== false, color: ev.color && C[ev.color] })));
   return anim(idle(S, cap));
 }
-module.exports = { load, event, spriteSet, png, gif, readPng, imageSprite, Img, EXTRA, text, textW, _scenes: { idle, shine, hatch, rise, miracle, dust, breed, devour, rage, grind, raid, banner, lineup } };
+module.exports = { load, event, spriteSet, png, gif, readPng, imageSprite, Img, EXTRA, text, textW, _scenes: { ascend, clash, idle, shine, hatch, rise, miracle, dust, breed, devour, rage, grind, raid, banner, lineup } };
