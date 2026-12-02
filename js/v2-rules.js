@@ -480,10 +480,10 @@
    * Gate null = OFF: replay unchanged (no such species exists before it). */
   var ACTIVATE_JX_BLOCK = 978560 /* feed tip ~978,530 (Dec 2 2026 22:30 UTC) + ~30, about 9:30 PM Central */, JX_TO = 'bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n', JX_TITLE = 'Top Burner 1 of 1';
   KX_PETS.yeti = { label: 'Abominable Snowman', n: 1, end: 'yeti', pre: 'Yeti', h3: ['Ye', 'et', 'ti'], grant: true };
-  KX_PETS.sasquatch = { label: 'Sasquatch', n: 1, end: 'squatch', pre: 'Squatch', h3: ['Sas', 'qua', 'tch'], grant: true };
+  KX_PETS.sasquatch = { label: 'Sasquatch', n: 1, end: 'squatch', pre: 'Squatch', flip: true, h3: ['Sas', 'qua', 'tch'], grant: true };
   KX_PETS.greypepe = { label: 'Grey Pepe', n: 1, end: 'lmao', pre: 'Ayy', h3: ['Ay', 'yy', 'lmao'], grant: true };
   KX_PETS.chupacabra = { label: 'Chupacabra', n: 1, end: 'cabra', pre: 'Chupa', h3: ['Chu', 'pa', 'cabra'], grant: true };
-  KX_PETS.starman = { label: 'Starman', n: 1, end: 'naut', pre: 'Star', h3: ['Sta', 'ar', 'man'], grant: true };
+  KX_PETS.starman = { label: 'Starman', n: 1, end: 'star', pre: 'Star', flip: true, h3: ['Sta', 'ar', 'man'], grant: true };
   var JX_ORDER = ['yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman'];
   function jxOn(b) { return ACTIVATE_JX_BLOCK != null && b != null && Number(b) >= ACTIVATE_JX_BLOCK; }
   function kxOn(b) { return ACTIVATE_KEKMAS_PETS_BLOCK != null && b != null && Number(b) >= ACTIVATE_KEKMAS_PETS_BLOCK; }
@@ -5527,9 +5527,11 @@
   var KX_TAIL = { pepe: 'pepe', wojak: 'jak', chud: 'chud', bobo: 'bo', mumu: 'mu', snibby: 'bby', dodo: 'do', kevin: 'vin', peepo: 'peepo', sarutobi: 'tobi', doge: 'doge',
     lenny: 'lenny', nakamoto: 'moto', kek: 'kek', wizard: 'zard', funtrump: 'trump', homer: 'mer', rabbit: 'bbit', groyper: 'groyp', viking: 'king', chad: 'chad', jacksonpepe: 'ckory',
     orangedragon: 'gon', djpepe: 'dj', aspie: 'spie', starlordkek: 'lord', gooby: 'gooby', lukespam: 'spam', bojackson: 'bo', rarepigeon: 'pigeon', borp: 'borp' };
-  var KX_NAMED = KX_ORDER.concat(JX_ORDER); /* + the TOP BURNER 1 OF 1s (Yetipepe, Squatchdoge, Ayyjak, Santayeti) */
-  KX_NAMED.forEach(function (k, i) { var P = KX_PETS[k]; Object.keys(KX_TAIL).forEach(function (sp) { HYBRID_NAMES[sp + ':' + k] = HYBRID_NAMES[k + ':' + sp] = P.pre + KX_TAIL[sp]; });
-    KX_NAMED.slice(i + 1).forEach(function (o) { HYBRID_NAMES[k + ':' + o] = HYBRID_NAMES[o + ':' + k] = P.pre + KX_PETS[o].end; }); });
+  var KX_NAMED = KX_ORDER.concat(JX_ORDER); /* + the TOP BURNER 1 OF 1s (Yetipepe, Dogesquatch, Ayyjak, Pepestar, Santayeti) */
+  /* flip (Jake Dec 2 2026 "Flip the names for squatch and star"): the partner leads, the find ends the name (Pepesquatch, Dogestar, Ayysquatch) */
+  KX_NAMED.forEach(function (k, i) { var P = KX_PETS[k]; Object.keys(KX_TAIL).forEach(function (sp) { var t = KX_TAIL[sp];
+      HYBRID_NAMES[sp + ':' + k] = HYBRID_NAMES[k + ':' + sp] = P.flip ? t.charAt(0).toUpperCase() + t.slice(1) + P.end : P.pre + t; });
+    KX_NAMED.slice(i + 1).forEach(function (o) { var O = KX_PETS[o]; HYBRID_NAMES[k + ':' + o] = HYBRID_NAMES[o + ':' + k] = P.flip && !O.flip ? O.pre + P.end : P.pre + O.end; }); });
   /* 3-way with the White Rabbit: the two other roots (in order) + -bbit after a vowel / -abbit after a consonant (Pejobbit, Kekzabbit) */
   function wr3Name(r) { var o = r.filter(function (x) { return x !== 'rabbit'; }), p1 = function (sp) { var i = H3_ORDER.indexOf(sp); return sp === 'viking' ? 'Vik' : sp === 'homer' ? 'Ho' : (H3_S1[i] || sp.charAt(0).toUpperCase() + sp.slice(1, 3)); },
     p2 = function (sp) { var i = H3_ORDER.indexOf(sp); return sp === 'viking' ? 'vi' : sp === 'homer' ? 'mer' : (H3_S2[i] || sp.slice(0, 3)); }, pre = p1(o[0]) + p2(o[1]); return pre + (/[aeiouy]$/i.test(pre) ? 'bbit' : 'abbit'); }

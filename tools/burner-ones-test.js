@@ -53,7 +53,7 @@ ok(pure === 0 && !bad.length && hyb === JX.length * 400 * 2, 'a parent of their 
 
 /* 3) names */
 const names = ['hyb:yeti:pepe', 'hyb:doge:sasquatch', 'hyb:greypepe:wojak', 'hyb:santa:yeti', 'hyb:yeti:greypepe', 'hyb:chupacabra:doge', 'hyb:pepe:starman', 'hyb:chupacabra:starman'].map(k => V.hybridName(k));
-ok(names.join(',') === 'Yetipepe,Squatchdoge,Ayyjak,Santayeti,Yetilmao,Chupadoge,Starpepe,Chupanaut', 'hybrid names: ' + names.join(', '));
+ok(names.join(',') === 'Yetipepe,Dogesquatch,Ayyjak,Santayeti,Yetilmao,Chupadoge,Pepestar,Chupastar', 'hybrid names: ' + names.join(', '));
 ok(JX.every(k => MAIN.concat(['aspie', 'kek', 'wizard', 'homer', 'rabbit', 'groyper', 'funtrump', 'viking', 'djpepe', 'santa']).every(p => !/-/.test(V.hybridName('hyb:' + k + ':' + p)))), 'every pair has a real name');
 
 /* 4) hybrid renders: each as shape, colour and feature */
