@@ -6,9 +6,12 @@
  * with a hint of the pet frozen inside; Hatchling / Juvenile are the Adult drawn smaller; Elder adds a prop (Santa's spectacles + gift sack,
  * the Snowman's broom, extra antler tines and a brighter Bitcoin heart in the ribs, the Mine Rat's pickaxe and lamp beam); Mythic = the Elder pose; its look is the Mythic signature aura (no gold rim, one aura per pet).
  * Idle: 0 stand, 1 a little bounce (feet stay down), 2 blink, 3 stand; D.glow keys (the Reindeer's nose) brighten on frames 1 and 3. Display only: the rules never read this file.
- * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat }. */
+ * TOP BURNER 1 OF 1s (Jake Dec 2 2026, a thank-you to the #1 burner): Abominable Snowman (yeti), Sasquatch, Grey Pepe (greypepe) live here too, same API;
+ *   their eggs are gift eggs with a gold ribbon (ice, mossy, silver pod) instead of the Frozen Egg.
+ * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite (one per species-registry entry) and
+ *   KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
-  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; } })(this, function () {
+  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; root.YetiSprite = o.yeti; root.SasquatchSprite = o.sasquatch; root.GreyPepeSprite = o.greypepe; } })(this, function () {
   'use strict';
   var N = 32, RIM = '#ffc93c', STAGES = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   var DATA = __DATA__;

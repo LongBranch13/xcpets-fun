@@ -106,6 +106,17 @@
     { id: 'minerat', name: 'Mine Rat', kind: 'contest', emoji: '🐀', sig: 'coalmine', sprite: { g: 'MineRatSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Gg', min: 3 },
       tap: ['coal for your booty hole', 'it’s over', 'back to the mines'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
+    /* Top burner 1 of 1s (Dec 2 2026, Jake): a thank-you to the #1 burner (rules ACTIVATE_JX_BLOCK). One of each exists; their babies are hybrids.
+     * Drawn by js/kekmas-sprites.js (one global each). */
+    { id: 'yeti', name: 'Abominable Snowman', short: 'Yeti', kind: 'oneofone', emoji: '❄️', sig: 'whiteout', sprite: { g: 'YetiSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Ww', min: 3 },
+      tap: ['RAAAWR', 'cold wallet, colder heart', 'they said I was a myth. I said HODL.'],
+      skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
+    { id: 'sasquatch', name: 'Sasquatch', short: 'Squatch', kind: 'oneofone', emoji: '🦶', sig: 'bigfoot', sprite: { g: 'SasquatchSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Bb', min: 3 },
+      tap: ['no photos please', '*blurry wave*', 'size 30. dont ask.'],
+      skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
+    { id: 'greypepe', name: 'Grey Pepe', short: 'Grey Pepe', kind: 'oneofone', emoji: '👽', sig: 'abduct', sprite: { g: 'GreyPepeSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Aa', min: 3 },
+      tap: ['ayy lmao', 'take me to your node', 'feels good to be probed man'],
+      skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     { id: 'starlordkek', name: 'Star-Lord Kek', kind: 'contest', emoji: '🌌', sig: 'cosmic', sprite: CONTEST,
       skip: { clownHair: 'no Honk hair fitting yet', hybridName: 'special pair hybrids are not in the rules yet' } },
     { id: 'gooby', name: 'Gooby', kind: 'contest', emoji: '🟢', sig: 'goo', sprite: CONTEST,
