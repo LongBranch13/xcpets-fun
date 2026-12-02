@@ -1,6 +1,6 @@
 {
- "lastBlock": 978398,
- "count": 594,
+ "lastBlock": 978401,
+ "count": 596,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6733,7 +6733,7 @@
    "species": "hyb:dodo:pepe",
    "speciesLabel": "Dopep (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 280658,
@@ -6745,7 +6745,7 @@
    "species": "hyb:dodo:pepe",
    "speciesLabel": "Dopep (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 280659,
@@ -6757,7 +6757,7 @@
    "species": "hyb:snibby:dodo",
    "speciesLabel": "Snido (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 280660,
@@ -6769,7 +6769,7 @@
    "species": "hyb:snibby:dodo",
    "speciesLabel": "Snido (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 280661,
@@ -6781,7 +6781,7 @@
    "species": "hyb3:chad:dodo:snibby",
    "speciesLabel": "Chadoby (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 282667,
@@ -6997,7 +6997,7 @@
    "species": "hyb3:wojak:snibby:funtrump",
    "speciesLabel": "Wonibtrump (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 294909,
@@ -7009,7 +7009,7 @@
    "species": "peepo",
    "speciesLabel": "Peepo",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 295145,
@@ -7021,7 +7021,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 295224,
@@ -7033,7 +7033,7 @@
    "species": "homer",
    "speciesLabel": "Homer Pepe",
    "rarity": "Rare",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 295969,
@@ -7045,7 +7045,7 @@
    "species": "bobo",
    "speciesLabel": "Bobo",
    "rarity": "Rare",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 296372,
@@ -7057,7 +7057,7 @@
    "species": "kek",
    "speciesLabel": "Lord Kek",
    "rarity": "Rare",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 296464,
@@ -7069,7 +7069,7 @@
    "species": "homer",
    "speciesLabel": "Homer Pepe",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 315713,
@@ -7081,7 +7081,7 @@
    "species": "hyb:mumu:kevin",
    "speciesLabel": "Muvin (hybrid)",
    "rarity": "Legendary",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 294915,
@@ -7093,7 +7093,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Common",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 295108,
@@ -7105,7 +7105,7 @@
    "species": "chad",
    "speciesLabel": "Chad",
    "rarity": "Uncommon",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 295171,
@@ -7117,7 +7117,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Uncommon",
-   "stage": "Juvenile"
+   "stage": "Adult"
   },
   {
    "id": 317725,
@@ -7128,6 +7128,30 @@
    "name": "Pehubook",
    "species": "hyb:viking:bobo",
    "speciesLabel": "Vikbo (hybrid)",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 69000,
+   "asset": "A15233868725922956203",
+   "tiedBlock": 978399,
+   "tiedTx": "56b19a879655debd0ea83fac4e241648f7449b514c91f087aaa4ff27ef61ec63",
+   "kind": "deed",
+   "name": "Zotoheboo",
+   "species": "wojak",
+   "speciesLabel": "Wojak",
+   "rarity": "Uncommon",
+   "stage": "Mythic"
+  },
+  {
+   "id": 317726,
+   "asset": "A3440056827044831168",
+   "tiedBlock": 978401,
+   "tiedTx": "85c43f3ebb7a919e2a1f081c55558ec78beaf737465d9c14c7b314af2bdc0e78",
+   "kind": "deed",
+   "name": "Layoob",
+   "species": "pepe",
+   "speciesLabel": "Pepe",
    "rarity": "Legendary",
    "stage": "Juvenile"
   }
