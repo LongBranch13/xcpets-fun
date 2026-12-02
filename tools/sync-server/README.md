@@ -48,6 +48,18 @@ The world builder no longer depends on the rule files someone copied onto the se
 
 Each rsig also keeps its own pointer, `/xp/v1/world/<rsig>/latest.json`. During a rules change, pages that still run the previous rules keep finding the previous world there instead of rebuilding everything in the browser.
 
+## Builds continue from the last world (Dec 2 2026)
+
+Every build used to replay every burn since the first one (about 4 minutes at 242k pets, growing with every pet). The builder now keeps
+a private copy of its newest world's checkpoint in `<XP_DATA>/world/<rsig>/resume/` (the world just before the tip pass, not slimmed,
+so it is never published) and the next build continues from it with only the newer burns, the same `_resume` the catch-up worker and
+the burn check already use. The published world is the same, byte for byte (same digest), as a full replay, so desktop rechecks still
+match. It replays everything when the rules signature changed, `canResume` says the inputs moved (a burn removed or reordered, a
+changed block hash, other sale data), the copy is missing or unreadable, or the last full replay is older than `XP_FULL_EVERY_MIN`
+(default 360). `XP_RESUME=0` turns it off. The manifest's `build2` says what happened (`resumedFrom`, `why`, `fullAt`, step times in
+`ms`). Measured at block 975,343: the replay step went from 30 s to 7 s; writing the files is now most of a build. snapshot.js runs from
+main's copy (rules follower), so this needs no server-repair run. Test: `node tools/snapshot-resume-test.js` (`--tip live` for the tip).
+
 ## Rules merges keep the burn check up (Dec 1 2026)
 
 HatchBot reported "the burn check is down" after rules merges: the service restarted the moment main's rules changed, and the new

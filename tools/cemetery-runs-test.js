@@ -14,7 +14,9 @@ function load() { const store = {}; const ls = { getItem: k => store[k] || null,
   return ctx; }
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
-const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine;
+/* one full replay is kept as a checkpoint (tools/lib/fork-replay.js) and the engine scenarios at tip + 1 branch off it: with 7 full replays the
+ * test passed 600 s on CI (Dec 2 2026, issue 422). The gate-null vs gate-at-tip+1 proof below stays two full replays. */
+const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine; void load;
 const b32 = n => Number(n).toString(32).toUpperCase();
 /* 1. parse */
 const t1 = V.parseTag('pet:zr:1A:0F:01');
@@ -29,7 +31,7 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 const GATE0 = V.cemRunsGate(); ok(GATE0 == null || Number.isInteger(GATE0), 'gate in the code is null or a block (' + GATE0 + ', snapshot tip ' + tip + '; the live chain may already be past it)');
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== 'function').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 const sig = w => canon({ pets: w.pets, items: w.items, log: w.log.map(x => [x.block, x.tx, x.kind, x.msg]) });
-V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ const w0 = V.replay(rows, hashes, [], opts(tip)), s0 = sig(w0);
+V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), s0 = sig(w0); w0 = null;
 V._setCemRunsActivation(nb); const w = V.replay(rows, hashes, [], opts(tip));
 ok(sig(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): same replay with the gate null and with the gate at tip + 1');
 ok(V.cemOn(nb), 'cemetery loop is on at tip + 1');
@@ -85,17 +87,17 @@ if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== z
   if (!pl) console.log('  (zombie meal runs plan is null: discarded pets are hidden from the list)'); else {
   const extra = pl.map(q => ({ tx_index: tx++, tx_hash: 'e'.repeat(64 - String(tx).length) + tx, block_index: nb, source: zo.owner, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
   const h2 = Object.assign({}, hashes); if (!h2[nb]) h2[nb] = '0'.repeat(63) + '1';
-  const w2 = V.replay(rows.concat(extra), h2, [], opts(nb)), gone = eat.filter(id => w2.byId[id].released);
+  const w2 = V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkUse: tip })), gone = eat.filter(id => w2.byId[id].released);
   ok(pl.length === 1 && gone.length === eat.length, 'engine: 1 pet:zr burn fed zombie #' + zo.id + ' all ' + eat.length + ' picked pets (list form: ' + zfeedListBurns(zo.id, eat) + ' burns)');
-  V._setCemRunsActivation(null); const w3 = V.replay(rows.concat(extra), h2, [], opts(nb));
+  V._setCemRunsActivation(null); const w3 = V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkUse: tip }));
   ok(eat.every(id => !w3.byId[id].released), 'gate null: the same burns eat nothing (unknown tag, community food, as before)'); V._setCemRunsActivation(nb);
   /* underpaid run burns are REJECTED (same as any cemetery burn below cost today): nothing eaten, fee stays burned */
-  const short = (d, lbl) => { const bad = extra.map(x => Object.assign({}, x, { quantity: x.quantity - d })), wu = V.replay(rows.concat(bad), h2, [], opts(nb)), lg = wu.log.filter(x => x.block === nb && /below cost/.test(x.msg || ''));
+  const short = (d, lbl) => { const bad = extra.map(x => Object.assign({}, x, { quantity: x.quantity - d })), wu = V.replay(rows.concat(bad), h2, [], Object.assign(opts(nb), { _forkUse: tip })), lg = wu.log.filter(x => x.block === nb && /below cost/.test(x.msg || ''));
     ok(eat.every(id => !wu.byId[id].released) && lg.length === bad.length, 'engine: a pet:zr burn ' + lbl + ' is rejected (nothing eaten, log: ' + (lg[0] ? lg[0].msg : '-') + ')'); };
   short(1, '1e-8 XCPETS short of ' + eat.length + ' x ' + U.zmeal); short(Math.round(U.zmeal * 1e8), 'paying for ' + (eat.length - 1) + ' of ' + eat.length + ' pets');
-  const flat = extra.map(x => Object.assign({}, x, { quantity: Math.round(U.zmeal * 1e8) })), wf = V.replay(rows.concat(flat), h2, [], opts(nb));
+  const flat = extra.map(x => Object.assign({}, x, { quantity: Math.round(U.zmeal * 1e8) })), wf = V.replay(rows.concat(flat), h2, [], Object.assign(opts(nb), { _forkUse: tip }));
   ok(eat.every(id => !wf.byId[id].released), 'engine: the old flat price (one meal fee for ' + eat.length + ' pets) is rejected');
-  const over = extra.map(x => Object.assign({}, x, { quantity: x.quantity + 5e8 })), wo = V.replay(rows.concat(over), h2, [], opts(nb));
+  const over = extra.map(x => Object.assign({}, x, { quantity: x.quantity + 5e8 })), wo = V.replay(rows.concat(over), h2, [], Object.assign(opts(nb), { _forkUse: tip }));
   ok(eat.every(id => wo.byId[id].released), 'engine: paying more than the per-pet total is accepted, as everywhere');
   ok(!V.sendBlock(w, pl[0], tip, { me: zo.owner }) && /below cost/.test(V.sendBlock(w, Object.assign({}, pl[0], { amount: U.zmeal }), tip, { me: zo.owner }) || ''), 'send guard: exact per-pet amount passes, the flat amount is stopped before the wallet (' + V.sendBlock(w, Object.assign({}, pl[0], { amount: U.zmeal }), tip, { me: zo.owner }) + ')'); } }
 else console.log('  (no zombie with 3+ offerable pets of the same owner in this snapshot: engine meal check skipped)');
