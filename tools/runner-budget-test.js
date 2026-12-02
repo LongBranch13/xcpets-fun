@@ -29,11 +29,15 @@ function width(s) {
 }
 const wfs = fs.readdirSync(DIR).filter(f => /\.ya?ml$/.test(f)).map(f => ({ f, s: fs.readFileSync(path.join(DIR, f), 'utf8') }));
 let pr = 0;
-wfs.forEach(({ f, s }) => { const w = width(s), onPR = /\n\s+pull_request:/.test(s), heavy = /matrix:/.test(s);
-  if (!heavy) { if (onPR) pr += 1; return; }
-  if (onPR) { pr += w; ok(f + ': a PR runs at most ' + PER_WF + ' of its jobs at once (now ' + w + ')', w <= PER_WF); }
+/* does a PR that changes a page (an .html file) start this workflow? (rules-only checks such as rules-rollover list their own paths) */
+function onPagePR(s) { const m = /\n  pull_request:([\s\S]*?)\n  [a-z_]+:/.exec(s + '\n  end:'); if (!m) return false;
+  const pm = /paths:\s*\[([\s\S]*?)\]/.exec(m[1]); if (!pm) return true; return /\*\*\.html|'\*\.html'|'js\/\*\*'/.test(pm[1]); }
+wfs.forEach(({ f, s }) => { const w = width(s), onPR = /\n\s+pull_request:/.test(s), page = onPR && onPagePR(s), heavy = /matrix:/.test(s);
+  if (!heavy) { if (page) pr += 1; return; }
+  if (onPR) { if (page) pr += w; ok(f + ': a PR runs at most ' + PER_WF + ' of its jobs at once (now ' + w + ')', w <= PER_WF); }
   else ok(f + ': at most ' + SCHED + ' jobs at once (now ' + w + ')', w <= SCHED); });
 ok('one PR that touches the pages starts at most ' + PER_PR + ' jobs at once (now ' + pr + ')', pr <= PER_PR);
+ok('a rules-only check is not counted against page PRs', !onPagePR("on:\n  pull_request:\n    paths: ['js/v2-rules.js']\n  schedule:\n") && onPagePR("on:\n  pull_request:\n    paths: ['**.html', 'js/**']\n") && onPagePR("on:\n  pull_request:\n  push:\n"));
 ok('width() reads a plain matrix: 4 sizes = 4', width('jobs:\n  a:\n    strategy:\n      matrix: { size: [phone, tablet, laptop, desktop] }\n    steps:\n') === 4);
 ok('width() reads include rows and max-parallel', width('jobs:\n  a:\n    strategy:\n      matrix:\n        include:\n          - { n: 1 }\n          - { n: 2 }\n    steps:\n') === 2 &&
   width('jobs:\n  a:\n    strategy:\n      max-parallel: 2\n      matrix: { x: [1, 2, 3] }\n') === 2);

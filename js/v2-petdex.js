@@ -177,7 +177,7 @@
         '<div class="pdx-top"><span class="pdx-score"></span><span class="pdx-rank"></span><span class="pdx-sub small"></span><div class="pdx-bar"><i></i></div></div>' +
         '<div class="pdx-tabs"><button type="button" data-tab="species"></button><button type="button" data-tab="legends"></button><button type="button" data-tab="hybrids"></button><button type="button" data-tab="gear" hidden></button><button type="button" class="pdx-share" data-share="1">📤 Share</button></div>' +
         '<div class="pdx-body"></div><div class="pdx-tip">Tap a square: what it is, how many exist, how to get one.</div></div>';
-      var mount = $('petdexMount'); if (mount) { el.className = 'pdx-page'; mount.appendChild(el); } else d.body.appendChild(el);
+      var mount = $('petdexMount'); if (mount) { el.className = 'pdx-page'; el.setAttribute('role', 'region'); el.removeAttribute('aria-modal'); mount.appendChild(el); } else d.body.appendChild(el); /* Dec 2 2026: on petdex.html the Petdex IS the page, not a pop-up (it read as a sheet that never closed: replays and arrivals waited forever, site tour 'stuck pop-up') */
       el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('.pdx-x')) return close();
         var t = e.target.closest('[data-tab]'); if (t) { tab = t.getAttribute('data-tab'); el.scrollTop = 0; return paint(); }
         if (e.target.closest('[data-share]')) return share(e.target.closest('[data-share]'));

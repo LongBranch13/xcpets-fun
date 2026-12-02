@@ -119,3 +119,4 @@
 #shModal .sh-card .sh-tag{position:static;transform:none;margin:4px 3px 0;max-width:none;text-align:center}
 #shModal .sh-art{position:relative;z-index:4}
 .sh-sp{display:flex;align-items:center;justify-content:center}
+.sh-modal .box .sh-x{position:sticky;top:0;float:right;z-index:6;margin:-8px -8px 4px 8px;min-width:40px;min-height:40px;background:#100E14;border:3px solid #FAFAF5;color:#FAFAF5;font:16px/1 monospace;cursor:pointer} /* audit U1: every shop pop-up has a close button */

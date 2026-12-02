@@ -404,7 +404,7 @@
       sw.postMessage({ cmd: 'digest', id: 2 });
     };
     w.onerror = function () { try { w.terminate(); } catch (e) {} };
-    try { w.postMessage({ id: id, scripts: scripts, rows: S.rows, hashes: S.hashes, ops: [], tip: S.tip, dex: S.dex || undefined, idbKey: api.idbKey(), rsig: rsig }); } catch (e) { try { w.terminate(); } catch (e2) {} }
+    try { w.postMessage({ id: id, scripts: scripts, rows: S.rows, hashes: S.hashes, ops: [], tip: S.tip, dex: S.dex || undefined, idbKey: api.idbKey(), rsig: rsig, idbOnly: true }); } catch (e) { try { w.terminate(); } catch (e2) {} }
   }
 
   window.V2BootSync = { _fetchManifest: fetchManifest, enabled: enabled, base: base, localOnly: localOnly, saveData: saveData, tryLoad: tryLoad, bootFirst: bootFirst, arm: arm, mergeSync: mergeSync, mergeDex: mergeDex, checkText: checkText, markValue: markValue, unmarkValue: unmarkValue, sameValue: sameValue, digestOf: digestOf, sha256Text: sha256Text, mempoolOf: mempoolOf, neededBlocks: neededBlocks, hashSet: hashSet, RULE_SCRIPTS: RULE_SCRIPTS, sameInputs: sameInputs, buildId: buildId, ruleUrls: ruleUrls, ready: null };

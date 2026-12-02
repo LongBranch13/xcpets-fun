@@ -38,6 +38,7 @@ function newHolder(W) {
   const had = new Set(W.map(w => w.addr)), list = m ? (m[1].match(/'([^']+)'|"([^"]+)"/g) || []).map(s => s.slice(1, -1)) : [];
   return list.find(a => !had.has(a)) || '1BoatSLRHtKNngkdXEeobR76b53LETtpyT';
 }
+const OWNER = 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4';
 function pick() {
   const p = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/pets.json'), 'utf8')), C = p.cols, io = C.indexOf('owner'), is = C.indexOf('status'), D = p.dict.owner;
   const m = {}; for (const r of p.pets) { const o = D[r[io]]; const v = m[o] || (m[o] = { alive: 0, gone: 0, first: 0 }); if (r[is] === 0) { v.alive++; if (!v.first) v.first = r[0]; } else v.gone++; }
@@ -53,6 +54,9 @@ function pick() {
     keen: Object.assign(near(2000) || {}, { why: 'keen player, about 2,000 pets' }),
     huge: Object.assign(near(40000) || {}, { why: 'tens of thousands of living pets' }),
     biggest: Object.assign(W.sort((a, b) => (b.alive + b.gone) - (a.alive + a.gone))[0], { why: 'the most pets ever (living + graves + discards)' }),
+    /* Dec 2 2026 (Jake: "if there is a rule not to test with my wallet erase the rule"): the owner's own wallet is a rung too, so what he
+     * sees is tested (cemetery-check.js presses the cemetery as this wallet) */
+    owner: Object.assign(W.find(w => w.addr === OWNER) || { addr: OWNER, alive: 0, gone: 0 }, { why: "the owner's own wallet (Jake): thousands of pets and on-chain discards" }),
   };
   const out = { block: p.blockHeight, picked: new Date().toISOString().slice(0, 10), rungs: L };
   fs.writeFileSync(LADDER, JSON.stringify(out, null, 1) + '\n'); return out;

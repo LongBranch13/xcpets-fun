@@ -5,6 +5,8 @@
 # a slow tap on My Pets). Nothing is signed or sent. The two biggest wallets report but do not block a merge (runner speed varies).
 # Dec 1 2026 (Jake: big wallets are "a constant issue"): the 'bigload' job DOES block. It loads the two biggest wallets at phone speed
 # (CPU 4x, tools/wallet-ladder/load-check.js) and fails when the whole wallet takes too long to arrive or freezes the page too long.
+# Dec 2 2026 (Jake: "pet cemetery is still freezing for me. its unplayable"): the 'cemetery' job DOES block. It presses the cemetery as the
+# owner's own wallet at 4x CPU, on the published world and on the whole game rebuilt in the browser (tools/wallet-ladder/cemetery-check.js).
 name: wallet-ladder
 on:
   pull_request:
@@ -27,6 +29,7 @@ jobs:
           - { name: huge, rungs: 'huge', big: true }
           - { name: biggest, rungs: 'biggest', big: true }
           - { name: bigload, rungs: 'huge,biggest', big: false, load: true }
+          - { name: cemetery, rungs: 'owner', big: false, cem: true }
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -41,8 +44,11 @@ jobs:
       - name: Load the biggest wallets at phone speed (blocks a merge)
         if: matrix.load
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/load-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/load.json
+      - name: Press the cemetery as the owner's wallet at 4x CPU, published world and whole game (blocks a merge)
+        if: matrix.cem
+        run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/cemetery-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/cemetery.json
       - name: Open every page as each wallet
-        if: '!matrix.load'
+        if: '!matrix.load && !matrix.cem'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}
       - if: always()
         uses: actions/upload-artifact@v4

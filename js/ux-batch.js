@@ -250,8 +250,7 @@
   function confMap(S) { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { m[x.tx_hash] = 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
   function pendingRolls() { var S = U.S(), conf = confMap(S), out = [], seen = {};
     function add(tx, tag, at) { var m = /^pet:(roll|fr|of):(\d+)$/.exec(String(tag)), c = /^pet:c:roll/.test(String(tag)), sp = String(tag) === 'pet:spin'; if (!tx || seen[tx] || conf[tx] || !(m || c || sp)) return; seen[tx] = 1; out.push({ tx: tx, id: m ? Number(m[2]) : null, community: c, spin: sp, kind: m ? m[1] : sp ? 'spin' : 'croll', at: at }); }
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t.status !== 'confirmed') add(t.txid, t.tag, t.at); }); } catch (e) { }
-    (S.mempool || []).forEach(function (x) { if (x.source === ME) add(x.tx_hash, x.tag, x.at); }); return out; }
+    (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).forEach(function (e) { add(e.tx, e.tag, e.at); }); return out; } /* Dec 2 2026 audit (C2): the one pending list */
   function paintAeRow() { var inv = $('invPanel'); if (!inv || $('aeRow') || !U.aeToggleHtml) return; var d = document.createElement('div'); d.id = 'aeRow'; d.className = 'aerow'; d.innerHTML = U.aeToggleHtml();
     var lm = $('lairMore'), h = inv.querySelector('h2'); if (lm) lm.appendChild(d); else inv.insertBefore(d, h ? h.nextSibling : inv.firstChild); U.bindAeTogs(d); } /* rare-room-simple: inside the More fold */
   function paintCrates(w) { paintAeRow(); var box = $('crates'); if (!box) { box = document.createElement('div'); box.id = 'crates'; box.className = 'crates'; var inv = $('invPanel'); inv.insertBefore(box, inv.querySelector('.statline')); }
