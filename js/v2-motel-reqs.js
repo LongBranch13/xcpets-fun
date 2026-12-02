@@ -10,7 +10,7 @@
   function ignored() { try { return JSON.parse(localStorage.getItem(ikey())) || {}; } catch (e) { return {}; } }
   function setIgnored(o) { try { localStorage.setItem(ikey(), JSON.stringify(o)); } catch (e) { } }
   var N = 0, FLASH = null;
-  function pendingTags() { var S = V2UI.S(), conf = {}; (S.rows || []).forEach(function (r) { conf[r.tx_hash] = 1; }); var T = window.V2Wallet && V2Wallet.tracker ? V2Wallet.tracker.list() : []; var o = {}; T.forEach(function (t) { if (!conf[t.txid]) o[t.tag] = 1; }); (S.mempool || []).forEach(function (x) { if (!conf[x.tx_hash] && x.source === V2UI.ME && window.V2Rules && V2Rules.acceptRejected) o[String(x.tag || '').length % 2 === 0 && /^[0-9a-f]+$/i.test(x.tag || '') ? x.tag.replace(/../g, function (h) { return String.fromCharCode(parseInt(h, 16)); }) : x.tag] = 1; }); return o; }
+  function pendingTags() { var o = {}; (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(V2UI.ME) : []).forEach(function (e) { o[e.tag] = 1; }); return o; } /* Dec 2 2026 audit (C2): the one pending list */
   /** incoming(w) -> live breed requests asking one of my pets (newest first) */
   function incoming(w) { var V = window.V2Rules, ME = V2UI.ME, tip = (V2UI.S().tip) || w.tip, win = V.BREED_WINDOW || 144; if (!ME) return [];
     return (w.breedReqs || []).filter(function (r) { var B = w.byId[r.b]; return !r.used && !(tip && tip - r.block > win) && B && B.owner === ME && r.owner !== ME; }).sort(function (a, b) { return b.block - a.block; })
