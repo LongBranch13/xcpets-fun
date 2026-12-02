@@ -985,7 +985,57 @@
     if (art && art.hybrid && stage && !hatBusy) fr = keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo);
     if (art && art.hybrid && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'dodo' && q.part === 'beak'; })) fr = dodoBeak(fr, art, stage);
     if (art && art.hybrid && art.hybrid.shape === 'kek' && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'nakamoto' && q.part === 'glasses'; })) fr = kekGlassArms(fr, art, stage);
-    if (art && art.hybrid && art.hybrid.shape === 'kek' && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'orangedragon' && q.part === 'wings'; })) fr = kekDragonWings(fr, art, stage); return fr; }
+    if (art && art.hybrid && art.hybrid.shape === 'kek' && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'orangedragon' && q.part === 'wings'; })) fr = kekDragonWings(fr, art, stage); if (art && art.hybrid && stage && PROFILE_FACE[art.hybrid.shape] && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(isArmsPart)) fr = profileArms(fr, art, stage); return fr; }
+  /* sprite-qa 2026-12-02 (Jake: "This pet is wrong ... its sprite is terrible", Suyopip #280660, a Mythic Snibby x Dodo): an ARMS part (Snibby's claws)
+   * replaces the body's side bumps, and on a body drawn in profile those bumps are not arms: on a Dodo they are its tail and its breast. The rules erased
+   * both and pasted claws on each side, so every Dodo with Snibby claws became a thin pole (14-31% of the body gone at every stage; 11 living pets, no
+   * other body over 12% for any part). Display only, read from the pixels: when an arms part cuts 12%+ of a profile body, every pixel the part changed comes
+   * back as the body draws it without the part, and one claw (the donor's own claw pixels + their ink) is held at the front of the chest, the side the
+   * pet faces. Gear drawn over the body stays on top. */
+  var PROFILE_FACE = { dodo: 1, doge: -1 }, armsMemo = {}, ARMS_CUT = 0.12;
+  function isArmsPart(q) { var d = V.partDef && V.partDef(q.sp, q.part); return !!(d && d.kind === 'arms'); }
+  function profileArms(fr, art, stage) {
+    try { if (!fr || !fr.length || (fr[0].width || 32) !== 32 || !V._keyedRender || !V._anatomy) return fr;
+      var mk = JSON.stringify([art, stage]), plan = armsMemo[mk];
+      if (plan === undefined) plan = armsMemo[mk] = profileArmsPlan(art, stage);
+      if (!plan) return fr;
+      return fr.map(function (F, f) { var P = plan[f % plan.length]; if (!P) return F; var d = new Uint8ClampedArray(F.data), w = P.w, i, q;
+        var bare = function (j) { q = j * 4; return d[q] === w[q] && d[q + 1] === w[q + 1] && d[q + 2] === w[q + 2]; }; /* only pixels no gear or effect drew over */
+        var ok = {}; P.back.forEach(function (b) { ok[b[0]] = bare(b[0]); }); P.put.forEach(function (b) { if (!(b[0] in ok)) ok[b[0]] = bare(b[0]); });
+        P.back.forEach(function (b) { if (ok[b[0]]) { q = b[0] * 4; d[q] = b[1][0]; d[q + 1] = b[1][1]; d[q + 2] = b[1][2]; d[q + 3] = 255; } });
+        P.put.forEach(function (b) { if (ok[b[0]]) { q = b[0] * 4; d[q] = b[1][0]; d[q + 1] = b[1][1]; d[q + 2] = b[1][2]; d[q + 3] = 255; } });
+        return Object.assign({}, F, { data: d }); });
+    } catch (e) { return fr; } }
+  function profileArmsPlan(art, stage) {
+    var h = art.hybrid, face = PROFILE_FACE[h.shape], armQ = h.parts.filter(isArmsPart), noA = Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return armQ.indexOf(q) < 0; }) }) });
+    var key = function (a) { return Object.assign({}, a, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }); }, bareKey = function (a) { return Object.assign(key(a), { band: 'none', armor: 'none', cape: 'none', weapon: 'none', crown: 'none' }); };
+    var KW = framesWithB(key(art), stage, [], []), KN = framesWithB(key(noA), stage, [], []), KB = framesWithB(bareKey(noA), stage, [], []), RW = framesWithB(art, stage, [], []), RN = framesWithB(noA, stage, [], []);
+    var isK = function (D, j) { return D[j * 4] === 255 && D[j * 4 + 1] === 0 && D[j * 4 + 2] === 255; }, badge = function (j) { return (j >> 5) < 5 && (j & 31) >= 26; }, INK = [26, 16, 32], any = false;
+    var out = KW.map(function (kwF, f) { var kw = kwF.data, kn = KN[f % KN.length].data, kb = KB[f % KB.length].data, w = RW[f % RW.length].data, n = RN[f % RN.length].data, j, q, lost = 0, tot = 0;
+      for (j = 0; j < 29 * 32; j++) if (!isK(kn, j) && !badge(j)) { tot++; if (isK(kw, j)) lost++; }
+      if (!tot || lost < tot * ARMS_CUT) return null; any = true;
+      var back = [], put = [], cur = {};
+      for (j = 0; j < 1024; j++) { q = j * 4; if (w[q] === n[q] && w[q + 1] === n[q + 1] && w[q + 2] === n[q + 2]) continue; back.push([j, [n[q], n[q + 1], n[q + 2]]]); }
+      var px = function (j) { q = j * 4; return [n[q], n[q + 1], n[q + 2]]; };
+      /* the donor's claw on the side the pet faces: its non-skin, non-ink arm pixels, plus the ink touching them */
+      var kF = V._keyedRender(armQ[0].sp, art, { stage: Math.max(2, stage), frame: f }), DA = V._anatomy(kF.keys), Dl = DA.arms || [], kd = kF.data;
+      if (DA.bb.b < 0 || Dl.length < 2) return { w: w, back: back, put: put };
+      var ck = function (j) { return kd[j * 4] + ',' + kd[j * 4 + 1] + ',' + kd[j * 4 + 2]; }, cnt = {}; for (j = 0; j < 1024; j++) if (kF.keys[j] === 'body') cnt[ck(j)] = (cnt[ck(j)] || 0) + 1;
+      var skin = Object.keys(cnt).sort(function (p2, q2) { return cnt[q2] - cnt[p2]; }).slice(0, 3), cx = (DA.bb.l + DA.bb.r) / 2, isInk = function (j) { return kd[j * 4] + kd[j * 4 + 1] + kd[j * 4 + 2] < 120; };
+      var onSide = function (j) { return face > 0 ? (j & 31) > cx : (j & 31) < cx; };
+      var fill = Dl.filter(function (j) { return onSide(j) && skin.indexOf(ck(j)) < 0 && !isInk(j); }); if (fill.length < 3) fill = Dl.filter(onSide);
+      if (!fill.length) return { w: w, back: back, put: put };
+      var FS = {}, claw = fill.slice(); fill.forEach(function (j) { FS[j] = 1; });
+      fill.forEach(function (j) { [1, -1, 32, -32, 31, 33, -31, -33].forEach(function (o) { var m = j + o; if (m >= 0 && m < 1024 && !FS[m] && Math.abs((m & 31) - (j & 31)) <= 1 && isInk(m)) { FS[m] = 1; claw.push(m); } }); });
+      var l = 99, r = -1, t = 99, b = -1; fill.forEach(function (j) { l = Math.min(l, j & 31); r = Math.max(r, j & 31); t = Math.min(t, j >> 5); b = Math.max(b, j >> 5); });
+      var bt = 99, bb = -1; for (j = 0; j < 29 * 32; j++) if (!isK(kb, j) && !badge(j)) { bt = Math.min(bt, j >> 5); bb = Math.max(bb, j >> 5); }
+      var yc = Math.round(bt + (bb - bt) * 0.62), ex = -1, x; for (x = 0; x < 32; x++) if (!isK(kb, yc * 32 + x)) { if (face < 0) { ex = x; break; } ex = x; }
+      if (ex < 0) return { w: w, back: back, put: put };
+      var dx = face > 0 ? ex - l : ex - r, dy = yc - Math.round((t + b) / 2), on = {};
+      claw.forEach(function (j) { var X = (j & 31) + dx, Y = (j >> 5) + dy; if (X < 1 || X > 30 || Y < 0 || Y > 28) return; var T = Y * 32 + X; on[T] = 1; put.push([T, [kd[j * 4], kd[j * 4 + 1], kd[j * 4 + 2]]]); });
+      put.slice().forEach(function (p) { [1, -1, 32, -32].forEach(function (o) { var m = p[0] + o; if (m < 0 || m > 1023 || on[m] || Math.abs((m & 31) - (p[0] & 31)) > 1 || !isK(kn, m)) return; on[m] = 1; put.push([m, INK]); }); }); /* ink where the claw meets the background */
+      void px; return { w: w, back: back, put: put }; });
+    return any ? out : null; }
   /* sprite-qa 2026-11-24 (potential-hybrid sweep): on a Kek body the Orange Dragon wings part erased Kek's own wings on the wings-down frames and
    * drew a stub (half of it past the canvas edge), so the pet flickered between two full wings and a stub; on the other frames the part already looks
    * like Kek's wings. Display only: every frame shows the wings as the body draws them without the part, so both wings stay and flap together. */
@@ -2424,7 +2474,7 @@
   /** graveCount / graveLine (grave gear): a dead pet that kept its gear (the owner's on-chain choice). */
   function graveCount(w, p) { return p && p.dead ? V.wornOf(w, p.id).length : 0; }
   function graveLine(w, p) { var n = graveCount(w, p); return n ? '🪦 Buried with ' + n + ' gear piece' + (n === 1 ? '' : 's') : ''; }
-  window.V2Render = { lastColdName: lastColdName, communityGoal: communityGoal, communityGoalFill: communityGoalFill, eraChip: eraChip, eraChip0: eraChip0, rareInfo: rareInfo, rareChip: rareChip, RARE_LEG: RARE_LEG, RARE_WEIRD: RARE_WEIRD, anatomyFramesWith:framesWith,nativeFrame:nativeFrame,exportFrame:exportFrame,spriteCanvas:spriteCanvas,drawSprite:drawSprite,giantStrip:giantStrip, rareHatchFrames: rareHatchFrames, originOf: originOf, genOf: genOf, mutationChip: mutationChip, traitsOf: traitsOf, traitChips: traitChips, mutationTip: mutationTip, mutationOdds: mutationOdds, bornExtraRows: bornExtraRows, badgesOf: badgesOf, JACKPOT_ODDS: JACKPOT_ODDS, frKey: frKey, gearShow: { get: gsGet, set: gsSet, hidden: gsHidden, shownWorn: shownWorn, hasFeet: hasFeet, isShoe: isShoe }, wardrobe: { get: wdGet, save: wdSave, apply: wardrobe, map: wdMap, ver: function () { return wdVer; }, KEY: WD_KEY }, godBornChip: godBornChip, haloSvg: haloSvg, burnLordFx: burnLordFx, FACING: FACING, setNextNo: setNextNo, kekOn: kekOn, KEK_CARD: KEK_CARD, communityTipHtml: communityTipHtml, communityGap: communityGap, comingSoonFrames: comingSoonFrames, comingSoonText: comingSoonText, wizardTopHtml: wizardTopHtml, COMMUNITY_NEXT_NO: COMMUNITY_NEXT_NO, showEl: showEl, careTarget: careTarget, communityStats: communityStats, communityWearing: communityWearing, bindCommunityTip: bindCommunityTip, wizardGear: wizardGear, coldFrames: coldFrames, genChip: genChip, breedExtrasHtml: breedExtrasHtml, bredFrom: bredFrom, communityFrames: communityFrames, communityGearText: communityGearText, drawSnugBeanie: drawSnugBeanie, drawEyeGear: drawEyeGear, fitAnchors: fitAnchors, drawFace: drawFace, faceSpots: faceSpots, facePos: facePos, isV2Face: isV2Face, paint: paint, animate: animate, framesWith: displayFramesWith, petFrames: petFramesC, petFramesRaw: petFrames, revive: revive, mythFx: mythFx, MYTH_MODE: MYTH_MODE, MYTH_PREVIEW: MYTH_PREVIEW, hungerDays: hungerDays, worn: worn, lazy: lazy, itemIcon: itemIcon, cpLogo: cpLogo, iconCanvas: iconCanvas, gearPicker: gearPicker, starveInfo: starveInfo, starveHtml: starveHtml, bindStarve: bindStarve, starveChip: starveChip, graveCount: graveCount, graveLine: graveLine, esc: esc, TID: TID, familyHtml: familyHtml };
+  window.V2Render = { _profileArmsPlan: function (art, stage) { return art && art.hybrid && PROFILE_FACE[art.hybrid.shape] && (art.hybrid.parts || []).some(isArmsPart) ? profileArmsPlan(art, stage) : null; }, lastColdName: lastColdName, communityGoal: communityGoal, communityGoalFill: communityGoalFill, eraChip: eraChip, eraChip0: eraChip0, rareInfo: rareInfo, rareChip: rareChip, RARE_LEG: RARE_LEG, RARE_WEIRD: RARE_WEIRD, anatomyFramesWith:framesWith,nativeFrame:nativeFrame,exportFrame:exportFrame,spriteCanvas:spriteCanvas,drawSprite:drawSprite,giantStrip:giantStrip, rareHatchFrames: rareHatchFrames, originOf: originOf, genOf: genOf, mutationChip: mutationChip, traitsOf: traitsOf, traitChips: traitChips, mutationTip: mutationTip, mutationOdds: mutationOdds, bornExtraRows: bornExtraRows, badgesOf: badgesOf, JACKPOT_ODDS: JACKPOT_ODDS, frKey: frKey, gearShow: { get: gsGet, set: gsSet, hidden: gsHidden, shownWorn: shownWorn, hasFeet: hasFeet, isShoe: isShoe }, wardrobe: { get: wdGet, save: wdSave, apply: wardrobe, map: wdMap, ver: function () { return wdVer; }, KEY: WD_KEY }, godBornChip: godBornChip, haloSvg: haloSvg, burnLordFx: burnLordFx, FACING: FACING, setNextNo: setNextNo, kekOn: kekOn, KEK_CARD: KEK_CARD, communityTipHtml: communityTipHtml, communityGap: communityGap, comingSoonFrames: comingSoonFrames, comingSoonText: comingSoonText, wizardTopHtml: wizardTopHtml, COMMUNITY_NEXT_NO: COMMUNITY_NEXT_NO, showEl: showEl, careTarget: careTarget, communityStats: communityStats, communityWearing: communityWearing, bindCommunityTip: bindCommunityTip, wizardGear: wizardGear, coldFrames: coldFrames, genChip: genChip, breedExtrasHtml: breedExtrasHtml, bredFrom: bredFrom, communityFrames: communityFrames, communityGearText: communityGearText, drawSnugBeanie: drawSnugBeanie, drawEyeGear: drawEyeGear, fitAnchors: fitAnchors, drawFace: drawFace, faceSpots: faceSpots, facePos: facePos, isV2Face: isV2Face, paint: paint, animate: animate, framesWith: displayFramesWith, petFrames: petFramesC, petFramesRaw: petFrames, revive: revive, mythFx: mythFx, MYTH_MODE: MYTH_MODE, MYTH_PREVIEW: MYTH_PREVIEW, hungerDays: hungerDays, worn: worn, lazy: lazy, itemIcon: itemIcon, cpLogo: cpLogo, iconCanvas: iconCanvas, gearPicker: gearPicker, starveInfo: starveInfo, starveHtml: starveHtml, bindStarve: bindStarve, starveChip: starveChip, graveCount: graveCount, graveLine: graveLine, esc: esc, TID: TID, familyHtml: familyHtml };
 })();
 /* Launch (Jake 2026-10-14): "Share to Telegram" + branching family tree (parents + grandparents) on the pet detail dialog and pet page. Opens t.me/share with the pet's deep link (pet.html?id=N) and a short brag. */
 (function () {
