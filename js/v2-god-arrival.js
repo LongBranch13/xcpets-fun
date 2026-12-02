@@ -152,11 +152,20 @@
   function previewRequested() { try { return new URLSearchParams(root.location.search).get('preview') === 'god-arrival'; } catch (e) { return false; } }
   function onPantheon() { try { return /pantheon\.html$/.test(root.location.pathname); } catch (e) { return false; } }
   function sheetUp() { try { if (root.XcpDock && root.XcpDock.sheetUp) return root.XcpDock.sheetUp(); } catch (e) { } return !!root.document.querySelector('.reveal.on:not(.godarr)'); }
-  /* the God look (petFrames' seat crown + seat titles) lives in js/v2-mythic-god.js, which some pages (index, ranking, shop...) do not load:
-   * fetch it once before the cutscene so a God never shows up as a plain Mythic */
+  /* the God look (petFrames' seat crown + seat titles) lives in js/v2-mythic-god.js, which some pages (index, ranking, shop...) do not load.
+   * It wraps V2Render when it loads, so it must come AFTER js/v2-render.js, and a page that loads it itself (most game pages, from the
+   * boot list) must be left to do so: injecting the same src early made the boot loader skip it and broke the page (cemetery, Dec 2 2026).
+   * So: wait for the page's own copy when the page names it anywhere; fetch it only on pages that never do, and only once V2Render is up. */
   var GOD_JS = 'js/v2-mythic-god.js?v=a1126d80';
-  function needGod(cb) { if (root.V2MythicGod || !root.document) return cb(); var t = root.document.createElement('script'), fired = false;
-    function go() { if (!fired) { fired = true; cb(); } } t.src = GOD_JS; t.async = true; t.onload = go; t.onerror = go; setTimeout(go, 5000); root.document.head.appendChild(t); }
+  function pageLoadsGod(doc) { try { if (doc.querySelector('script[src*="v2-mythic-god.js"]')) return true;
+      var ss = doc.getElementsByTagName('script'); for (var i = 0; i < ss.length; i++) if (!ss[i].src && (ss[i].textContent || '').indexOf('v2-mythic-god.js') >= 0) return true; } catch (e) { } return false; }
+  function needGod(cb, o) { o = o || {}; var doc = root.document, T0 = Date.now(), fired = false, ask = false;
+    function go() { if (!fired) { fired = true; cb(); } }
+    if (!doc) return go();
+    (function wait() { if (fired) return; if (root.V2MythicGod) return go(); var waited = Date.now() - T0;
+      if (waited > (o.maxMs || 20000)) return go();                                 /* never hold the moment back for good */
+      if (!ask && root.V2Render && !pageLoadsGod(doc)) { ask = true; var t = doc.createElement('script'); t.src = GOD_JS; t.async = true; t.onload = go; t.onerror = go; doc.head.appendChild(t); }
+      setTimeout(wait, o.stepMs || 300); })(); }
   function playFree(w, ev) { if (sheetUp() || (!previewRequested() && root.XcpDock && root.XcpDock.busy && root.XcpDock.busy())) { setTimeout(function () { playFree(w, ev); }, 1500); return; } play(w, ev); }
   /** start(): wait for the page's world, then play the newest unseen moment once (all moments it covers are marked seen). */
   function start() { var T0 = Date.now(), done = false;
@@ -173,4 +182,4 @@
   var api = { W: W, H: H, S: S, FRAMES: FRAMES, SEEN_KEY: SEEN_KEY, MAX_AGE: MAX_AGE, B1: B1, B2: B2, B3: B3, B4: B4, moments: moments, pick: pick, needGod: needGod, GOD_JS: GOD_JS, draw: draw, play: play, start: start, fromImage: fromImage, homerSprite: homerSprite };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else { root.V2GodArrival = api; if (root.document) { if (root.document.readyState === 'loading') root.document.addEventListener('DOMContentLoaded', start); else start(); } }
-})(typeof window !== 'undefined' ? window : this);
+})(typeof window !== 'undefined' ? window : globalThis);

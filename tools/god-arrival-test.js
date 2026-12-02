@@ -36,5 +36,23 @@ const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && /js\/v2-chai
 const missing = pages.filter(f => !/<script src="js\/v2-god-arrival\.js\?v=[0-9a-f]+" defer><\/script>/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 ok('every game page loads js/v2-god-arrival.js (' + pages.length + ' pages)' + (missing.length ? ': missing ' + missing.join(', ') : ''), pages.length >= 15 && !missing.length);
 ok('the God look is fetched for pages without js/v2-mythic-god.js', /^js\/v2-mythic-god\.js\?v=/.test(G.GOD_JS) && typeof G.needGod === 'function');
-if (fails.length) { console.log('\n' + fails.length + ' failed'); process.exit(1); }
-console.log('\nall passed');
+/* the God look loader (cemetery went red Dec 2 2026: the cutscene fetched js/v2-mythic-god.js before js/v2-render.js, so it wrapped
+ * nothing, and the boot list then skipped the page's own copy as already there) */
+(async () => {
+  const added = [];
+  const mkDoc = (inline) => ({ querySelector: () => null, getElementsByTagName: () => inline ? [{ src: '', textContent: 'var L=["js/v2-render.js","js/v2-mythic-god.js?v=a1126d80"]' }] : [],
+    createElement: () => ({}), head: { appendChild: (t) => { added.push(t.src); setTimeout(() => t.onload && t.onload(), 5); } } });
+  const run = (doc, setup) => new Promise(res => { global.document = doc; delete global.V2MythicGod; delete global.V2Render; let done = false;
+    G.needGod(() => { done = true; res({ done, added: added.slice() }); }, { stepMs: 5, maxMs: 400 }); setup && setup(); });
+  let r = await run(mkDoc(true), () => setTimeout(() => { global.V2Render = {}; }, 20));
+  ok('a page that loads js/v2-mythic-god.js itself: never fetched again (waits for its own copy)', r.done && r.added.length === 0);
+  added.length = 0;
+  r = await run(mkDoc(true), () => setTimeout(() => { global.V2Render = {}; global.V2MythicGod = {}; }, 20));
+  ok('...and plays as soon as the page\'s copy is up', r.done && r.added.length === 0);
+  added.length = 0; let early = null;
+  r = await run(mkDoc(false), () => { setTimeout(() => { early = added.length; }, 15); setTimeout(() => { global.V2Render = {}; }, 30); });
+  ok('a page without it: fetched once, and only after js/v2-render.js is up', r.done && r.added.length === 1 && early === 0 && r.added[0] === G.GOD_JS);
+  delete global.document; delete global.V2Render; delete global.V2MythicGod;
+  if (fails.length) { console.log('\n' + fails.length + ' failed'); process.exit(1); }
+  console.log('\nall passed');
+})();
