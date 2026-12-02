@@ -44,7 +44,7 @@ function page(list) { const w = load(); w.document.querySelectorAll = () => list
 const gift = el({ m: ['.reveal.on:not(#animBox)'] }), anim = el({ id: 'animBox', m: ['#animBox'] }), cem = el({ m: ['.ca-ov'] });
 let w = page([gift, anim]); ok(w.XcpDock.sheetUp() === true, 'the Gift picker counts as a sheet');
 w = page([anim]); ok(w.XcpDock.sheetUp() === false, 'an open fight replay is not a sheet (scenes never block each other)');
-for (const s of ['.fpick', '.pn-dlg', '#petdex', '.sh-modal', '.qs-modal', '.dz-modal']) { w = page([el({ m: [s] })]); ok(w.XcpDock.sheetUp() === true, s + ' counts as a sheet'); }
+for (const s of ['.fpick', '.pn-dlg', '#petdex:not(.pdx-page)', '.sh-modal', '.qs-modal', '.dz-modal']) { w = page([el({ m: [s] })]); ok(w.XcpDock.sheetUp() === true, s + ' counts as a sheet'); }
 /* a sheet opens over a replay -> the replay closes */
 gift.show(false); let closed = 0; w = page([gift, anim]); w.XcpDock.stepAside(anim, () => closed++); w.XcpDock._watchAside(); ok(closed === 0, 'a replay with no sheet keeps playing');
 gift.show(true); w.XcpDock._watchAside(); ok(closed === 1, 'the Gift picker opened over the replay: the replay steps aside');
@@ -54,6 +54,8 @@ closed = 0; w = page([gift, anim]); w.XcpDock.stepAside(anim, () => closed++); w
 gift.show(false); w.XcpDock._watchAside(); gift.show(true); w.XcpDock._watchAside(); ok(closed === 1, 'the same sheet closed and opened again counts as a new sheet');
 /* a cemetery moment, a new sheet */
 gift.show(false); closed = 0; const pk = el({ m: ['.pk-modal'] }); pk.show(false); w = page([gift, pk, cem]); w.XcpDock.stepAside(cem, () => closed++); pk.show(true); w.XcpDock._watchAside(); ok(closed === 1, 'a cemetery moment steps aside for a new picker');
+
+ok(/el\.className = 'pdx-page'; el\.setAttribute\('role', 'region'\); el\.removeAttribute\('aria-modal'\)/.test(rd('js/v2-petdex.js')), 'on petdex.html the Petdex is the page, not a dialog (it never closes, so it must not read as a sheet)');
 
 /* 3 · callers */
 const v2 = rd('js/v2.js');
