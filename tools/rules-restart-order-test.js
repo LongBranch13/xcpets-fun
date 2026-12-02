@@ -51,6 +51,12 @@ CK.state = 'ready'; CK.loads = 1; ok(!I.ckFirst(w, false), 'check service loaded
 CK.loads = 0; CK.state = 'idle'; process.env.XP_CHECK_FIRST = '0'; ok(!I.ckFirst(w, false), 'XP_CHECK_FIRST=0 turns it off'); delete process.env.XP_CHECK_FIRST;
 CK.state = 'off'; ok(!I.ckFirst(w, false), 'check service off: build at once');
 CK.state = 'idle';
+/* 3. Dec 2 2026 restart loop: the sale base comes from the follower's saved state, not only the (stale) boot file */
+{ const boot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'api', 'boot.json'), 'utf8'));
+  const io = I.salesIo(I.PUBLIC, null);
+  ok(typeof io.setBase === 'function', 'salesIo gives setBase');
+  ok(io.setBase({ dex: boot.dex, dexTip: boot.dexTip, dexHash: boot.dexHash, dexAssets: boot.dexAssets, tip: boot.tip, rows: [] }) === true, 'a saved follower state with sale data is taken as a sale base (dexTip ' + boot.dexTip + ')');
+  ok(io.setBase({ tip: 5, rows: [] }) === false, 'a saved state without sale data is not'); }
 fs.rmSync(data, { recursive: true, force: true }); fs.rmSync(data2, { recursive: true, force: true });
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
