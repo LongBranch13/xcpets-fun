@@ -101,7 +101,7 @@ function getJson(port, p, body) {
       getJson(port, '/xp/v1/world/' + want + '/latest.json')]);
     const c = ck.j || {}, w = wl.j || {};
     const s = { at: Date.now(), phase, want, ck: !!(c.ok === true && c.rsig === want && c.tip >= need), ckWhy: c.ok ? (c.rsig !== want ? 'other rules' : c.tip < need ? 'behind' : 'ok') : (c.error || c.state || (ck.status ? 'http ' + ck.status : 'no answer')),
-      world: !!(w.rsig === want && w.tip > 0), worldTip: w.tip || 0, tip: fake.state.tip };
+      up: wl.status > 0, world: wl.status === 0 || !!(w.rsig === want && w.tip > 0), worldTip: w.tip || 0, tip: fake.state.tip };
     if (rsigB && !roll.worldBAt && roll.mergedAt) { const b = await getJson(port, '/xp/v1/world/' + rsigB + '/latest.json'); if (b.j && b.j.rsig === rsigB) { roll.worldBAt = Date.now(); roll.deployAt = roll.worldBAt + DEPLOY_S * 1000; log('world for the new rules published (tip ' + b.j.tip + '); the site deploys them in ' + DEPLOY_S + ' s'); } }
     samples.push(s);
     if (!sample.lastLog || s.at - sample.lastLog >= 30000 || (samples.length > 1 && samples[samples.length - 2].ck !== s.ck)) { sample.lastLog = s.at;
@@ -143,18 +143,22 @@ function getJson(port, p, body) {
 
   /* 2. merge the rules PR */
   roll.mergedAt = Date.now(); fake.merge(shaB); log('main moved to the new rules');
+  /* settled = the new rules are live and the burn check had no gap over SHORT_S (it is busy ~2 s per new block, which pages ride out) */
+  const SHORT_S = 10;
+  const calm = (from, ms) => Date.now() - from >= ms && longestGap('ck', Date.now() - ms, Date.now() + 1).sec <= SHORT_S && longestGap('world', Date.now() - ms, Date.now() + 1).sec === 0;
   let settledAt = 0;
   while (true) {
     const s = await sample('merge');
     const onB = s.want === rsigB && s.ck && s.world;
-    if (onB) { if (!settledAt) settledAt = s.at; if (s.at - settledAt >= SETTLE_S * 1000) break; } else settledAt = 0;
+    if (s.want === rsigB) { if (!settledAt) settledAt = s.at; if (s.ck && s.world && calm(settledAt, SETTLE_S * 1000)) break; }
     if (Date.now() - roll.mergedAt > ROLL_MAX_MIN * 60000) { fails.push('the new rules never took over within ' + ROLL_MAX_MIN + ' min (world for them ' + (roll.worldBAt ? 'published' : 'never published') + ', check ' + s.ckWhy + ')'); break; }
     await sleep(2000);
   }
   const mEnd = Date.now();
-  const mCk = longestGap('ck', roll.mergedAt, mEnd), mW = longestGap('world', roll.mergedAt, mEnd);
-  log('merge: longest time with no burn check for the live rules ' + mCk.sec + ' s (' + (mCk.why || '-') + '), with no world for them ' + mW.sec + ' s');
+  const mCk = longestGap('ck', roll.mergedAt, mEnd), mW = longestGap('world', roll.mergedAt, mEnd), mUp = longestGap('up', roll.mergedAt, mEnd);
+  log('merge: longest time with no burn check for the live rules ' + mCk.sec + ' s (' + (mCk.why || '-') + '), with no world for them ' + mW.sec + ' s, server silent ' + mUp.sec + ' s');
   if (mCk.sec > BUDGET_S) fails.push('after the rules merge, pages had no burn check for ' + mCk.sec + ' s (budget ' + BUDGET_S + ' s; ' + mCk.why + ')');
+  if (mUp.sec > 30) fails.push('after the rules merge, the server did not answer at all for ' + mUp.sec + ' s');
   if (mW.sec > 0) fails.push('after the rules merge, pages found no world for their rules for ' + mW.sec + ' s (the slow rebuild)');
   const results = module.exports.results = { boot: { sec: Math.round((roll.mergedAt - t0) / 1000) }, merge: { checkGapS: mCk.sec, worldGapS: mW.sec, worldBAfterS: roll.worldBAt ? Math.round((roll.worldBAt - roll.mergedAt) / 1000) : null } };
 
@@ -165,15 +169,16 @@ function getJson(port, p, body) {
     settledAt = 0;
     while (true) {
       const s = await sample('crash');
-      if (s.ck && s.world && Date.now() - at > 10000) { if (!settledAt) settledAt = s.at; if (s.at - settledAt >= 60000) break; } else settledAt = 0;
+      if (s.ck && s.world && Date.now() - at > 10000) { if (!settledAt) settledAt = s.at; if (calm(settledAt, 60000)) break; } else settledAt = 0;
       if (Date.now() - at > 20 * 60000) { fails.push('after a restart the burn check never came back within 20 min (' + s.ckWhy + ')'); break; }
       await sleep(2000);
     }
-    const cCk = longestGap('ck', at, Date.now()), cW = longestGap('world', at, Date.now());
+    const cCk = longestGap('ck', at, Date.now()), cW = longestGap('world', at, Date.now()), cUp = longestGap('up', at, Date.now());
+    if (cUp.sec > 30) fails.push('after a restart, the server did not answer at all for ' + cUp.sec + ' s');
     log('crash: no burn check for ' + cCk.sec + ' s (' + (cCk.why || '-') + '), no world for ' + cW.sec + ' s');
     results.crash = { checkGapS: cCk.sec, worldGapS: cW.sec };
     if (cCk.sec > BUDGET_S) fails.push('after a restart, pages had no burn check for ' + cCk.sec + ' s (budget ' + BUDGET_S + ' s; ' + cCk.why + ')');
-    if (cW.sec > 30) fails.push('after a restart, pages found no world for ' + cW.sec + ' s');
+    if (cW.sec > 0) fails.push('after a restart, pages found no world for ' + cW.sec + ' s');
   }
   finish(fails.length ? 1 : 0);
 })().catch(e => { console.log('FAIL rehearsal crashed: ' + (e && e.stack || e)); process.exit(1); });
