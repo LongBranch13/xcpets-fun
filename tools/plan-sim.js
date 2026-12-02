@@ -30,8 +30,19 @@ const ladder = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/wallet-ladder/l
 const PLANNERS = {
   chores: (me) => { const r = V.dailyChoresPlan(w, me, nb); return r ? r.plans : []; },
   feedQueue: (me) => V.feedQueue(w, me, null, nb) || [],
-  feedRuns: (me) => V.feedRunsQueue(w, me, null, nb) || []
+  feedRuns: (me) => V.feedRunsQueue(w, me, null, nb) || [],
+  /* Cemetery: feed my first living zombie N of my on-chain discards, as the meal sheet does (fewest burns of count / runs / id lists) */
+  zMeal30: (me) => zMeal(me, 30), zMeal500: (me) => zMeal(me, 500)
 };
+function zMeal(me, n) { const z = w.pets.find(p => p.owner === me && V.isZ(p) && !p.dead && !p.released); if (!z) return [];
+  const rh = V.cemRplHeld ? V.cemRplHeld(w) : {}, tierOf = p => p.tier | 0;
+  const cand = w.pets.filter(a => a.owner === me && a.hd === me && !a.dead && !a.released && !V.isZ(a) && a.id !== z.id && !rh[a.id] && !V.cemOfferWhy(w, a, me, nb))
+    .sort((a, c) => tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id).slice(0, n).map(a => a.id).sort((a, c) => a - c);
+  if (!cand.length) return []; const fits = g => { const p = V.cemPlan(w, 'zfeed', z.id, g, nb); return p && p.tag && p.tag.length <= 34 ? p : null; };
+  let list = [], cur = []; cand.forEach(id => { const g = cur.concat([id]); if (cur.length && !fits(g)) { list.push(fits(cur)); cur = [id]; } else cur = g; }); if (cur.length) list.push(fits(cur)); if (list.some(p => !p)) list = null;
+  const cn = V.cemCountPlan(w, 'zfeed', z.id, cand, me, nb); if (cn && cn.length && (!list || cn.length <= list.length)) list = cn;
+  const runs = V.cemRunsPlan(w, 'zfeed', z.id, cand, me, nb), pick = runs && runs.length && (!list || runs.length < list.length) ? runs : list;
+  return (pick || []).map(p => V.cemPetAmount(w, p, nb)); }
 const out = [];
 for (const rung of want) { const me = ladder[rung] && ladder[rung].addr; if (!me) continue;
   for (const name of Object.keys(PLANNERS)) { let plans, ms; const s0 = process.hrtime.bigint();
