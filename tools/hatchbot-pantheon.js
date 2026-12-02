@@ -78,7 +78,54 @@ async function tick(o) {
   }
   return { sent: posted.length > 0, posted: posted, skipped: skipped, baselined: [], reason: posted.length ? 'posted' : 'quiet', seen: [...seen], baseline: true };
 }
-module.exports = { DEFAULT, ENV, WIRED: true, messages, guard, send, tick, textFor, envOn, stateOf };
+/* ---------------------------------------------------------------- HatchBot's big Pantheon posts (Dec 2 2026)
+ * Jake: "Every pantheon seat is a huge deal in the game and on telegram". The first seat (block 978,357) went out as a plain one-liner on a
+ * generic banner, and seat battles (pet:throne, w.cem.mg.battles) and Gods that rise with no seat had no post at all. events(w) lists every
+ * Pantheon moment with its own key, hype text, Homer's lines and an animation (hatchbot/art.js 'ascend' / 'clash'):
+ *   - a God takes an empty seat           key pantheon-<n>-<tx>   (same key as before, so a seat already posted never posts again)
+ *   - a God rises with no seat (full)     key mgrise0-<tx>
+ *   - a seat battle (won, held, walkover) key throne-<battle n>-<tx>
+ * No wallet addresses (guardPost), meme style, every link a bare xcpets.fun path. */
+const ROMAN = 'I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI'.split(' ');
+const rn = n => ROMAN[n - 1] || String(n);
+function guardPost(t) { return typeof t === 'string' && t.length > 0 && t.length <= 1000 && !/(bc1|tb1|\b[13][a-km-zA-HJ-NP-Z1-9]{25,}|https?:|www\.|@\w|wallet)/i.test(t); }
+function petLabel(w, id, speciesOf) { const p = w && w.byId && w.byId[id]; const nm = noAddr(p && p.name, '') || 'Pet'; let sp = p && p.species; try { sp = speciesOf(p ? p.species : sp); } catch (e) {} return nm + ' #' + id + (sp ? ' the ' + noAddr(sp, 'pet') : ''); }
+function short(w, id) { const p = w && w.byId && w.byId[id]; return String(noAddr(p && p.name, '') || ('#' + id)).toUpperCase().slice(0, 16); }
+function events(w, opts) {
+  opts = opts || {};
+  const c = (!opts.verse || !opts.title || !opts.species) ? engine() : null, P = c && c.V2Pantheon;
+  const verse = opts.verse || P.verse, usurp = opts.usurp || (P && P.usurpSong), fall = opts.fall || (P && P.fallSong);
+  const titleOf = opts.title || (n => c.V2MythicGod.seatTitle(n));
+  const speciesOf = opts.species || (s => { try { return c.V2Rules.speciesLabel(s); } catch (e) { return s; } });
+  const M = (w && w.cem && w.cem.mg) || {}, seats = (opts.seats || M.seats || []).filter(s => s && s.n), out = [];
+  const filled = seats.length, url = n => 'xcpets.fun/pantheon.html#seat-' + n;
+  const two = ls => (ls && ls.length ? '\n📜 Homer Pepe sings:\n' + ls[0] + (ls.length > 1 ? '\n' + ls[ls.length - 1] : '') : '');
+  /* 1) a God took an empty seat (a seat won in a battle is posted as the battle below) */
+  seats.filter(s => !s.won).forEach(seat => {
+    let lines = []; try { lines = verse(seat, w) || []; } catch (e) {}
+    const n = seat.n, first = n === 1, left = 21 - Math.max(n, filled);
+    const text = (first ? '🌕⚡ THE FIRST GOD HAS RISEN!! ⚡🌕\n' : '🌕⚡ A NEW GOD HAS RISEN!! ⚡🌕\n') + petLabel(w, seat.petId, speciesOf) +
+      ' was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. It now sits on SEAT ' + rn(n) + ' of XXI: ' + titleOf(n) + '. 👑' +
+      (first ? '\nThe Pantheon has its first God. History, on chain, forever.' : '') + '\n' + (left > 0 ? left + ' throne' + (left === 1 ? '' : 's') + ' left. Who is next? 👀' : 'EVERY THRONE IS FULL. From now on a God must FIGHT for a seat. ⚔️') +
+      two(lines) + '\n' + url(n);
+    out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
+  });
+  /* 2) a God rose into a full Pantheon: no seat, but it can challenge one */
+  (w && w.log || []).forEach(x => { if (!x || x.kind !== 'mgrise' || x.seat !== 0 || x.petId == null) return;
+    const text = '🌕⚡ A GOD HAS RISEN... AND EVERY THRONE IS TAKEN! ⚡🌕\n' + petLabel(w, x.petId, speciesOf) + ' clawed out of a Mythic grave as a Mythic God, but all 21 seats are full. ' +
+      'Now it can challenge any seated God to a SEAT BATTLE. Somebody up there is sweating. 😰⚔️\nxcpets.fun/pantheon.html';
+    out.push({ key: 'mgrise0-' + (x.tx || x.block) + '-' + x.petId, at: x.block, text, art: { kind: 'ascend', id: x.petId, num: '?', top: 'A GOD WITH NO THRONE', bottom: short(w, x.petId) } }); });
+  /* 3) seat battles */
+  (M.battles || []).forEach(B => { if (!B || !B.seat) return; const n = B.seat, T = titleOf(n), took = B.winner === B.challenger;
+    let lines = []; try { lines = (took ? (B.walkover ? [] : fall(B, w).concat(usurp(B, w))) : []) || []; } catch (e) { lines = []; }
+    const W = petLabel(w, B.winner, speciesOf), L = petLabel(w, B.loser, speciesOf);
+    const text = B.walkover ? '👑 FREE THRONE! ' + W + ' walked into the Pantheon and sat on SEAT ' + rn(n) + ' (' + T + '): its old God had left the game. No fight needed. 😎\n' + url(n)
+      : took ? '⚔️👑 SEAT BATTLE!! THE THRONE HAS FALLEN!! 👑⚔️\n' + W + ' stormed the Pantheon and knocked ' + L + ' off SEAT ' + rn(n) + '! 💥\nAll hail the new ' + T + '. ' + short(w, B.loser) + ' is now a FALLEN GOD. 💔' + two(lines) + '\n' + url(n)
+      : '🛡️ THE THRONE HOLDS!! 🛡️\n' + L + ' climbed the Pantheon steps and challenged SEAT ' + rn(n) + '... and ' + W + ' sent it tumbling back down. The ' + T + ' is not going anywhere. 💪\n' + url(n);
+    out.push({ key: 'throne-' + (B.n || 0) + '-' + (B.tx || B.block), at: B.block, text, art: { kind: 'clash', ids: [B.challenger, B.holder], num: rn(n), won: took, top: B.walkover ? 'FREE THRONE!' : took ? 'NEW GOD ON SEAT ' + rn(n) : 'THE THRONE HOLDS!', bottom: took ? short(w, B.winner) + ' RULES' : short(w, B.holder) + ' KEEPS IT' } }); });
+  return out.filter(e => guardPost(e.text));
+}
+module.exports = { DEFAULT, ENV, WIRED: true, messages, guard, send, tick, textFor, envOn, stateOf, events, guardPost };
 if (require.main === module && process.argv.includes('--print')) {
   const c = engine();
   const seat = { n: 10, petId: 8033, name: 'Nefu', species: 'dodo', block: 983199, tx: 'example', owner: 'bc1qexampleowneraddressshouldnotappear', eatenBy: 9, eatenAt: 974000 };

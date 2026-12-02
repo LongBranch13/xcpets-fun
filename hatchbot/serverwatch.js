@@ -4,6 +4,8 @@
  *   - is its chain follower keeping up with the real chain (mempool.space, then blockstream.info)? Nov 23 2026 it sat at 977,257
  *     for hours while the chain moved on, and nothing noticed because every check compared the server with itself.
  *   - is the published world (the fast load) within 18 blocks of the chain?
+ *   - is HatchBot keeping up (Dec 2 2026)? its memory (hatchbot-state/state.json) 4+ blocks behind the feed and 45+ min old = it isn't
+ *     being started (the first Pantheon seat posted 5 hours late). The GitHub feed loop restarts it (tools/hatchbot-watchdog.js).
  *   - is the burn feed (xcpets.fun/api/meta.json, what /burns and the site's first paint read) within 12 blocks of the chain?
  *     Nov 24 2026: the feed job stopped at 977,257 for 16 hours while the server and world were fine, and only a /burns
  *     reply showed it. World watch now also starts the GitHub backup feed by itself when the feed lags.
@@ -22,6 +24,10 @@ async function timed(url, ms, as) {
 }
 export async function readHealth(get) { try { return await (get || timed)(NODE + "/xp/v1/health?cb=" + Date.now(), 15000); } catch (e) { return null; } }
 export async function readFeedTip(get) { try { const m = await (get || timed)(SITE + "/api/meta.json?cb=" + Date.now(), 15000); return Number(m && (m.blockHeight || m.tip)) || null; } catch (e) { return null; } }
+/* HatchBot's own memory (Dec 2 2026): its announcer runs on GitHub Actions, and every time it went quiet GitHub had simply not started it.
+ * state.json on branch hatchbot-state holds the block it last checked (tip) and when (at). */
+export const HB_STATE_URL = "https://raw.githubusercontent.com/LongBranch13/xcpets-fun/hatchbot-state/state.json", HB_BEHIND_MAX = 4, HB_STALE_MS = 45 * 60 * 1000;
+export async function readHatchbot(get) { try { const s = await (get || timed)(HB_STATE_URL + "?cb=" + Date.now(), 15000); return s && s.tip ? { tip: +s.tip, at: Date.parse(s.at) || 0 } : null; } catch (e) { return null; } }
 export async function realHeight(get) {
   for (const u of ["https://mempool.space/api/blocks/tip/height", "https://blockstream.info/api/blocks/tip/height"]) {
     try { const n = parseInt(String(await (get || timed)(u, 10000, "text")).trim(), 10); if (n > 0) return n; } catch (e) { }
@@ -29,7 +35,7 @@ export async function realHeight(get) {
   return null;
 }
 /* what is wrong right now: { code, text } or null */
-export function judge(h, real, feedTip) {
+export function judge(h, real, feedTip, hb, now) {
   if (!h) return { code: "down", text: "The game server is not answering." };
   const tip = h.tip || 0, loop = h.loop || null;
   if (loop && loop.stepSec >= STUCK_STEP_S) return { code: "stuck", text: "The game server's chain follower is stuck (one step running " + Math.round(loop.stepSec / 60) + " min, at block " + tip + ")." };
@@ -43,6 +49,7 @@ export function judge(h, real, feedTip) {
   const w = h.lastSnapshotTip || 0, top = Math.max(tip, real || 0);
   if (w && top - w > WORLD_BEHIND_MAX) return { code: "world", text: "The fast-load world is " + (top - w) + " blocks behind (world " + w + ", chain " + top + "). Players get the slow load." };
   if (feedTip && real && real - feedTip > FEED_BEHIND_MAX) return { code: "feed", text: "The burn feed is " + (real - feedTip) + " blocks behind (feed " + feedTip + ", chain " + real + "). /burns and the site's first load show old numbers; the game itself is fine." };
+  if (hb && feedTip && feedTip - hb.tip >= HB_BEHIND_MAX && hb.at && (now || Date.now()) - hb.at > HB_STALE_MS) return { code: "hatchbot", text: "HatchBot has not checked the game for " + mins((now || Date.now()) - hb.at) + " (it is at block " + hb.tip + ", the game is at " + feedTip + "), so big moments are not being announced. The feed loop on GitHub restarts it by itself every few minutes; if this alert stays, look at the hatchbot workflow's runs." };
   return null;
 }
 function mins(ms) { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : (Math.round(m / 6) / 10) + " h"; }
@@ -91,8 +98,8 @@ export async function serverWatch(env, tg, now, opts) {
   const lastAt = Math.max(st.at || 0, LAST.at);
   if (!opts.force && now - lastAt < EVERY_MS - 20000) return { skip: true };
   const before = JSON.stringify(Object.assign({}, st, { at: 0 }));
-  const [h, real, feed] = await Promise.all([readHealth(opts.get), realHeight(opts.get), readFeedTip(opts.get)]);
-  const bad = judge(h, real, feed), out = { bad: bad && bad.code, sent: 0 };
+  const [h, real, feed, hb] = await Promise.all([readHealth(opts.get), realHeight(opts.get), readFeedTip(opts.get), readHatchbot(opts.get)]);
+  const bad = judge(h, real, feed, hb, now), out = { bad: bad && bad.code, sent: 0 };
   st.at = now; LAST.at = now;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
   if (bad) {
@@ -105,7 +112,7 @@ export async function serverWatch(env, tg, now, opts) {
       await send("⏳ XCPETS, still happening (" + mins(now - st.since) + "): " + bad.text); st.alertedAt = now; out.remind = true;
     }
   } else {
-    if (st.alerted) { await send("✅ XCPETS: the game server is fine again (block " + ((h && h.tip) || "?") + "). The problem lasted about " + mins(now - st.since) + "."); out.clear = true; }
+    if (st.alerted) { await send(st.bad === "hatchbot" ? "✅ XCPETS: HatchBot is caught up and announcing again. The gap lasted about " + mins(now - st.since) + "." : "✅ XCPETS: the game server is fine again (block " + ((h && h.tip) || "?") + "). The problem lasted about " + mins(now - st.since) + "."); out.clear = true; }
     st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0;
   }
   if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("sw:state", JSON.stringify(st)); out.saved = true; } catch (e) { out.saveError = String(e && e.message || e); } }
