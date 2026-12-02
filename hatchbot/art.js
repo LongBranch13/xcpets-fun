@@ -143,8 +143,8 @@ function spriteSet(ctx, w, p, o) {
   o = o || {}; const R = ctx.V2Render, q = o.stage != null ? Object.assign({}, p, { stage: o.stage }) : p, ex = { noHunger: true };
   if (o.god && p.mythicGod && ctx.V2MythicGod) try { /* a God as the Pantheon shows it: its seat look is drawn by v2-mythic-god.js around the pet (wings and
       halo reach outside the body), so the mask is "not the key colour" of one keyed drawing, not the keyed body outline */
-    const G = R.petFrames(Object.assign({}, q, { art: Object.assign({}, q.art, { background: 'solid', bgColor: KEY, pattern: 'none' }) }), w, ex).map(flat), k0 = [255, 0, 254];
-    const S = G.map(f => { const m = new Uint8Array(f.w * f.h); for (let j = 0; j < m.length; j++) m[j] = Math.abs(f.d[j * 4] - k0[0]) + f.d[j * 4 + 1] + Math.abs(f.d[j * 4 + 2] - k0[2]) > 60 ? 1 : 0; return { w: f.w, h: f.h, d: f.d, m }; });
+    const G = R.petFrames(Object.assign({}, q, { art: Object.assign({}, q.art, { background: 'solid', bgColor: KEY, pattern: 'none' }) }), w, ex).map(flat);
+    const S = G.map(f => { const m = new Uint8Array(f.w * f.h); for (let j = 0; j < m.length; j++) { const r = f.d[j * 4], g = f.d[j * 4 + 1], b = f.d[j * 4 + 2]; m[j] = (r > 170 && b > 170 && g < 110 && Math.abs(r - b) < 70) ? 0 : 1; } /* the magenta key and its blended edges */ return { w: f.w, h: f.h, d: f.d, m }; });
     if (S.length && S.some(f => f.m.some(Boolean))) { S.bb = bbox(S); return S; } } catch (e) { /* fall back to the plain pet */ }
   const real = R.petFramesRaw(q, w, ex).map(flat);
   let keyed = null; try { keyed = R.petFramesRaw(Object.assign({}, q, { hatchBlock: 0, mutation: null, shows: null, art: Object.assign({}, q.art, { background: 'solid', bgColor: KEY, pattern: 'none' }) }), w, ex).map(flat); } catch (e) { keyed = null; }
