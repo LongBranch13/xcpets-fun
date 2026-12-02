@@ -392,6 +392,8 @@
     function key(e) { if (e) { e.preventDefault(); e.stopPropagation(); } end(); }
     function end() { if (ended) return; ended = true; clearInterval(tm); document.removeEventListener('keydown', key, true); ov.remove(); BUSY = null; if (o.done) try { o.done(); } catch (e) { } if (!o.noQueue && window.V2AnimDone) try { V2AnimDone(); } catch (e) { } }
     ov.addEventListener('click', function () { end(); }); document.addEventListener('keydown', key, true); BUSY = { end: end };
+    /* Dec 2 2026: a scene that opened on its own (o.aside: hatch, gear roll) steps aside when the player opens a sheet over it */
+    if (o.aside && window.XcpDock && XcpDock.stepAside) XcpDock.stepAside(ov, function () { try { o.aside(); } catch (e) { } end(); });
     if (!o.still && !o.noClip) clipLib(function () { if (!ended) V2Clip.offer(ov, c, function (d) { ov.style.visibility = 'hidden'; return play(ev, { w: w, done: d, noQueue: true, noClipQ: 1 }); }, caption(ev, w), (ev.kind || 'clip') + '-' + (ev.block || '')); });
     var draw = function (k) { try { paint(c, ev, k, w); } catch (e) { if (window.console) console.warn('life anim', e); } };
     if (reduced() || o.still) { draw(KEY_F[ev.kind] || N - 1); skip.textContent = 'Tap to close'; if (!o.still) tm = setInterval(end, 3000); return (API.last = { end: end, canvas: c, frame: draw }); }
@@ -426,17 +428,18 @@
   function hatch(w, ids, done) { done = done || function () { }; if (!ids || !ids.length || reduced() || BUSY) { done(); return; }
     var n = ids.length, best = ids.length > 400 ? rank(w, ids.slice(0, 0).concat(ids.filter(function (id) { var p = w.byId[id]; return p && tierOf(p) >= 2; }).slice(0, 400))) : rank(w, ids); if (!best.length) best = ids.slice(0, 5);
     var bev = null; try { bev = birthOf(w, ids); } catch (e) { bev = null; }
-    var then = bev ? function () { if (reduced()) return done(); play(bev, { w: w, done: done, noQueue: true }); } : done;
+    var stopped = false, aside = function () { stopped = true; }; /* stepped aside: the scenes after this one are skipped too */
+    var then = bev ? function () { if (reduced() || stopped) return done(); play(bev, { w: w, done: done, noQueue: true, aside: aside }); } : done;
     /* rare-discover-1107: a Legend / weird hatch gets its own reveal right after the hatch scene (before any special-birth scene) */
     var rp = null; try { var RR = window.V2Render; if (RR && RR.rareInfo) for (var ri = 0; ri < ids.length && ri < 5000; ri++) { var rq = w.byId[ids[ri]]; if (rq && RR.rareInfo(rq) && (!rp || RR.rareInfo(rq).legend && !RR.rareInfo(rp).legend)) rp = rq; } } catch (e) { rp = null; }
-    if (rp) { var then0 = then; then = function () { if (reduced()) return then0(); play({ kind: 'rare', ids: [rp.id], n: 1 }, { w: w, done: then0, noQueue: true }); }; if (n === 1) return then(); }
+    if (rp) { var then0 = then; then = function () { if (reduced() || stopped) return then0(); play({ kind: 'rare', ids: [rp.id], n: 1 }, { w: w, done: then0, noQueue: true, aside: aside }); }; if (n === 1) return then(); }
     if (bev && n <= 2 && (n === 1 || bev.ids.length === 2)) return then(); /* one special egg (or one twin pair): its birth scene has the cracking egg already */
-    play({ kind: n > 12 ? 'hatch-bulk' : 'hatch', ids: best.slice(0, n > 12 ? 3 : 5), n: n }, { w: w, done: then, noQueue: true }); }
+    play({ kind: n > 12 ? 'hatch-bulk' : 'hatch', ids: best.slice(0, n > 12 ? 3 : 5), n: n }, { w: w, done: then, noQueue: true, aside: aside }); }
   /* ---- batch 4: wins (js/v2.js notifyWins, V2Rules.newWins: already once per piece) -> one 'gear' event for the best piece a PAID roll (src 'roll') gave my pet, or null */
   function gearOf(w, wins, ME) { if (!w || !wins || !wins.length) return null; var by = w.byId || {}, L = wins.filter(function (x) { var p = x && x.rolledOn != null ? by[x.rolledOn] : null; return x && x.src === 'roll' && p && (!ME || p.owner === ME); }); if (!L.length) return null;
     var best = L[0]; L.forEach(function (x) { if ((x.legendary ? 4 : x.tier || 0) > (best.legendary ? 4 : best.tier || 0)) best = x; }); var it = (w.items || {})[best.gid] || {};
     return { kind: 'gear', ids: [best.rolledOn], n: L.length, item: best.item, label: best.label || best.item, tier: best.legendary ? 3 : best.tier | 0, slot: best.slotName || '', bag: it.bag != null && it.on !== best.rolledOn }; }
-  function gearRoll(w, wins, ME, done) { done = done || function () { }; var ev = null; try { ev = gearOf(w, wins, ME); } catch (e) { ev = null; } if (!ev || reduced() || BUSY) { done(); return; } play(ev, { w: w, done: done, noQueue: true }); }
+  function gearRoll(w, wins, ME, done) { done = done || function () { }; var ev = null; try { ev = gearOf(w, wins, ME); } catch (e) { ev = null; } if (!ev || reduced() || BUSY) { done(); return; } play(ev, { w: w, done: done, noQueue: true, aside: function () { } }); }
   /* ---- confirmed events for one wallet, from the replayed world ---- */
   function seenKey(ME) { return 'xcpets-life-seen-' + ME; } function stKey(ME) { return 'xcpets-life-st-' + ME; }
   function careOf(w, p, tip, careAt) { var R = window.V2Rules; if (R && R.mythicNoMeal && R.mythicNoMeal(p)) return { a: 1, b: 1, mythic: true }; /* a Mythic for good (moved Mythic) */ try { var th = R.petThresholds(w, p, tip), s = R.stageFor(careAt, th); if (s >= 5) return { a: 1, b: 1, mythic: true };
