@@ -95,7 +95,10 @@ function unpack(r) { const e = r.headers['content-encoding']; return e === 'br' 
   for (let t = 100; t < 108; t++) fs.mkdirSync(path.join(wr, A, String(t)), { recursive: true });
   const old = Date.now() / 1000 - 3600; fs.utimesSync(path.join(wr, A), old, old);
   for (let t = 200; t < 208; t++) fs.mkdirSync(path.join(wr, B, String(t)), { recursive: true });
+  fs.mkdirSync(path.join(wr, A, 'resume'), { recursive: true }); fs.mkdirSync(path.join(wr, B, 'resume'), { recursive: true });
+  fs.utimesSync(path.join(wr, A), old, old);
   SN.prune(wr, B);
+  ok('the previous rules\' saved resume world is removed, the current one kept', !fs.existsSync(path.join(wr, A, 'resume')) && fs.existsSync(path.join(wr, B, 'resume')));
   const tipsOf = s => fs.readdirSync(path.join(wr, s)).filter(x => /^\d+$/.test(x)).sort();
   ok('current rules keep their 6 newest worlds', tipsOf(B).join() === '202,203,204,205,206,207', tipsOf(B).join());
   ok('previous rules keep their 2 newest worlds', tipsOf(A).join() === '106,107', tipsOf(A).join());
