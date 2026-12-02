@@ -27,6 +27,10 @@ const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a
 const TIP = rows[rows.length - 1].block_index, NB = TIP + 1;
 const c = load(), V = c.V2Rules;
 if (!V.runTargets || !V.pickedIds) { ok(false, 'V2Rules exports runTargets and pickedIds'); process.exit(1); }
+/* Dec 1 2026: from ACTIVATE_HD_TIER_RUNS_BLOCK cemetery runs count places in the discard list, and the spread picks below are living pets, so
+ * the cemetery plans would vanish once the chain passes that gate. The places check is the same code either way; this test keeps the old list
+ * (gate off) and tools/hd-tier-runs-test.js checks the discard list (picked = named, replayed). */
+if (V._setHdTierRunsActivation) V._setHdTierRunsActivation(null);
 const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: TIP, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex });
 if (!V.feedRunsOn(NB) || !V.cemRunsOn(NB) || !V.hdOn(NB)) { console.log('skip: runs burns are not all open at block ' + NB); process.exit(0); }
 
