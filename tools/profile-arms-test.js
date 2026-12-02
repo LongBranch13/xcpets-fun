@@ -6,6 +6,7 @@
  *  2. a Dodo with claws shows a claw: pixels outside the bare body, on the side it faces, in the donor's claw colours
  *  3. front-facing bodies (Kevin, Lenny...) are drawn exactly as the rules draw them (the fix only touches profile bodies that lost 12%+)
  *  4. worn gear stays on top of the restored body
+ *  5. Orange Dragon wings (filed as a tail part) keep a Dodo's tail and show on every body; real tails and Lord Kek are untouched
  *   node tools/profile-arms-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -48,6 +49,16 @@ for (const s of [2, 3, 5]) { const W = R.framesWith(art('dodo', 'snibby', [{ sp:
 /* 3: the fix only applies to profile bodies that lost 12%+: front-facing bodies and Doge (his claws cut <12%) are drawn as the rules draw them */
 for (const b of ['kevin', 'lenny', 'pepe', 'doge', 'mumu']) { let none = true; for (let s = 1; s <= 5; s++) if (R._profileArmsPlan(art(b, 'snibby', [{ sp: 'snibby', part: 'claws' }]), s)) none = false; ok(none, b + ' with claws: the rules\' picture, unchanged'); }
 { let all = true; for (let s = 1; s <= 5; s++) if (!R._profileArmsPlan(art('dodo', 'snibby', [{ sp: 'snibby', part: 'claws' }]), s)) all = false; ok(all, 'Dodo with claws: the fix applies at every stage'); }
+/* 5: Orange Dragon wings (a TAIL part drawn from a picture) cut a Dodo's tail and drew nowhere on most bodies (Dopeegon #218476, 2 Peepos) */
+{ const wq = [{ sp: 'orangedragon', part: 'wings' }];
+  for (let s = 1; s <= 5; s++) { const W = R.framesWith(art('dodo', 'orangedragon', wq), s, [], [])[0].data, N = R.framesWith(art('dodo', 'orangedragon', []), s, [], [])[0].data; let lost = 0, tot = 0, own = 0;
+    for (let j = 0; j < 29 * 32; j++) { if (badge(j)) continue; if (!isK(N, j)) { tot++; if (isK(W, j)) lost++; } else if (!isK(W, j)) own++; }
+    ok(lost / tot <= 0.05 && own >= 8, 'stage ' + s + ': a Dodo with dragon wings keeps its body (' + Math.round(100 * lost / tot) + '% lost) and shows a wing (' + own + ' px)'); }
+  for (const b of ['pepe', 'peepo', 'mumu', 'wojak', 'snibby', 'sarutobi', 'doge']) { let shown = true;
+    for (const s of [3, 5]) { const W = R.framesWith(art(b, 'orangedragon', wq), s, [], [])[0].data, N = R.framesWith(art(b, 'orangedragon', []), s, [], [])[0].data; let own = 0; for (let j = 0; j < 29 * 32; j++) if (!badge(j) && isK(N, j) && !isK(W, j)) own++; if (own < 8) shown = false; }
+    ok(shown, b + ' with dragon wings: the wings show at stages 3 and 5'); }
+  ok(!R._profileArmsPlan(art('kek', 'orangedragon', wq), 5), 'Lord Kek keeps his own wings (kekDragonWings), not this fix');
+  ok(!R._profileArmsPlan(art('dodo', 'sarutobi', [{ sp: 'sarutobi', part: 'tail' }]), 5) && !R._profileArmsPlan(art('pepe', 'dodo', [{ sp: 'dodo', part: 'tail' }]), 5), 'real tails (Sarutobi, Dodo) stay as the rules draw them'); }
 /* 4: gear stays on top */
 { const a = art('dodo', 'snibby', [{ sp: 'snibby', part: 'claws' }]), G = V.ALL_GEAR.filter(g => g.slot === 'body')[0];
   if (G) { const w = R.framesWith(a, 5, [G.id], [])[0].data, b0 = R.framesWith(a, 5, [], [])[0].data; let d = 0; for (let j = 0; j < 4096; j += 4) if (w[j] !== b0[j] || w[j + 1] !== b0[j + 1] || w[j + 2] !== b0[j + 2]) d++;
