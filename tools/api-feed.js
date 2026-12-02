@@ -26,6 +26,7 @@ const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bo
  * then the same request is sent again (4 times) before the refusal reaches v2-sales.js's own retry logic. See tools/lib/core-limiter.js.
  * FEED_CONC / FEED_RPS env override the pace; FEED_NO_LIMIT=1 restores the old unthrottled fetch. */
 const LIM = require('./lib/core-limiter.js');
+const FOLLOW = require('./sync-server/follow.js'); /* burn-list guards shared with the server follower */
 const PetsFeed = require('../js/pets-feed.js'); /* pages-feed: columnar pets.json (same expanded objects as before) */
 const RAW = (u, o) => fetch(u, Object.assign({}, o, { headers: { 'user-agent': 'xcpets-api-feed' } }));
 const LIMITED = process.env.FEED_NO_LIMIT ? RAW : LIM.makeFetch(RAW, { conc: +process.env.FEED_CONC || 1, rps: +process.env.FEED_RPS || 2 });
@@ -47,7 +48,7 @@ function prevBootHashes() { try { const f = process.env.BOOT_CACHE || path.join(
 /* api-hardening (2026-10-27): 6-block reorg rollback in the feed. The last boot.json also ships hashes for its newest blocks (under 6 deep); those
  * are never reused as a cache (prevBootHashes above), and here they are compared with this run's fresh hashes. Any changed hash, or a tip lower
  * than the last run's, means the blocks after it were replaced: the sale base from the last run is dropped (full sale re-read) and the run says so. */
-function prevBootAll() { try { const j = JSON.parse(fs.readFileSync(process.env.BOOT_CACHE || path.join(OUT, 'boot.json'), 'utf8')); return j && j.tip ? { tip: +j.tip, hashes: j.hashes || {} } : null; } catch (e) { return null; } }
+function prevBootAll() { try { const j = JSON.parse(fs.readFileSync(process.env.BOOT_CACHE || path.join(OUT, 'boot.json'), 'utf8')); return j && j.tip ? { tip: +j.tip, hashes: j.hashes || {}, rows: Array.isArray(j.rows) ? j.rows : null } : null; } catch (e) { return null; } }
 function feedReorg(prevAll, fresh, tip) { if (!prevAll) return null; let at = null; Object.keys(prevAll.hashes).forEach(k => { const n = +k; if (n > prevAll.tip - 6 && fresh[k] && prevAll.hashes[k] !== fresh[k] && (at == null || n < at)) at = n; });
   return at != null ? { at, depth: prevAll.tip - at + 1 } : tip < prevAll.tip ? { at: tip + 1, depth: prevAll.tip - tip, back: true } : null; }
 /* firesale-hashes (Oct 25 2026): every block from each every-block gate (fire sales, Mythic quests, raids) to the tip, the same list js/v2-chain.js load() asks for */
@@ -55,8 +56,12 @@ function gateBlocks(V, tip) { const out = []; [V.ACTIVATE_FIRESALE_BLOCK, V.ques
 /* same reads as js/v2-chain.js load(): destructions, tip, block hashes (shipped seed first); refuses to build with any hash missing */
 async function liveInput(ctx) {
   const E = ctx.LiveEngine, chain = new E.Chain();
-  const [rows, tip] = await Promise.all([chain.destructions(E.CFG.asset), chain.tip()]);
+  /* Dec 2 2026 audit (B3/B1): the tip first, then the burns; burns above that tip wait for the next run (their block may have no hash
+   * yet), and every burn the last published boot.json had 6+ blocks below its tip must still be in the list (never publish a shrunk one). */
+  const tip = await chain.tip();
   if (!tip) throw new Error('tip read failed');
+  const rows = FOLLOW.upTo(await chain.destructions(E.CFG.asset), tip);
+  if (!A.includes('--full') && process.env.XP_ALLOW_SHRINK !== '1') { const pb = prevBootAll(); if (pb && Array.isArray(pb.rows)) FOLLOW.keepDeep(pb.rows, rows, +pb.tip); }
   /* feed-rate-limit: the last published boot.json is the incremental base: its sale data was complete at dexTip, so only pet tokens named in the
    * blocks since then (plus new tokens) are re-read. Its dexTip hash is fetched FRESH below and must match (a reorg there -> full re-read). --full skips it. */
   const prev = A.includes('--full') ? null : prevBoot(); if (prev && ctx.V2Sales && ctx.V2Sales.setBase) ctx.V2Sales.setBase(prev);
