@@ -22,7 +22,21 @@ function patchRules(name, text) {
   /* Each anchor must match exactly once. A silent miss (Nov 2026: a pantrySweep line moved the old ev.forEach anchor) left
    * every "forked" replay doing the full replay, and the tests that use this crept back to the 600 s limit. */
   const swap = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error('fork-replay: js/v2-rules.js anchor found ' + n + ' times (want 1): ' + from.split('\n')[0].trim().slice(0, 80)); return src.replace(from, () => to); };
-  let next = swap(text, 'function replay(rows, blockHashes, ops, opts) {', 'var FORK=null; function replay(rows, blockHashes, ops, opts) {');
+  /* Dec 2 2026 (era checkpoints, first step): the checkpoint is also kept on disk, keyed by everything that shapes it (the rules text as
+   * loaded, every ACTIVATE_* gate's current value, the burns, block hashes, tip and dex). The next test process asking for the same
+   * checkpoint (_forkSave with no ops and only tip / live / dex) reads it instead of replaying the whole chain again: on CI about 60
+   * test files each replayed the same chain under 4 parallel jobs (the tests job took 6,330 s). A hit continues exactly like _forkUse,
+   * which every forked test already proves equal to a full replay. XP_FORK_DISK=0 turns it off; XP_FORK_DISK=<dir> moves it. */
+  const gates = Array.from(new Set((text.match(/\bvar ACTIVATE_[A-Z0-9_]+|, ACTIVATE_[A-Z0-9_]+ =/g) || []).map(m => m.match(/ACTIVATE_[A-Z0-9_]+/)[0])));
+  const gateFn = 'function __forkGates() { return [' + gates.map(g => "typeof " + g + " === 'undefined' ? '-' : " + g).join(', ') + ']; } if (typeof window !== \'undefined\') window.__forkGates = __forkGates; ';
+  let next = swap(text, 'function replay(rows, blockHashes, ops, opts) {', 'var FORK=null; ' + gateFn + `function replay(rows, blockHashes, ops, opts) {
+    var __dk = null;
+    if (opts && opts._forkSave && typeof __forkDisk !== 'undefined' && __forkDisk && (!ops || !ops.length)) {
+      __dk = __forkDisk.key(rows, blockHashes, opts, __forkGates());
+      var __hit = __dk && __forkDisk.get(__dk);
+      if (__hit && __hit.tip === opts.tip) { FORK = __hit; opts = Object.assign({}, opts, { _forkUse: __hit.tip }); delete opts._forkSave; }
+      else if (__dk) opts = Object.assign({}, opts, { __forkKey: __dk });
+    }`);
   next = swap(next, '    ev.forEach(function (e) {\n',
 `    var __resume = !!(opts && opts._forkUse && FORK && opts._forkUse === FORK.tip);
     if (__resume) {
@@ -41,9 +55,41 @@ function patchRules(name, text) {
        * live world pushed seance-raises past its 5 GB heap on CI (Nov 25 2026, SIGABRT while cloning). Same V8 serializer as structuredClone. */
       var __snap = __v8 ? __v8.serialize(w) : structuredClone(w);
       FORK = { tip: tip, seen: __seen, dex: __dex, grand: __grand, w: function () { return __v8 ? __v8.deserialize(__snap) : structuredClone(__snap); } };
+      if (opts.__forkKey && __v8 && typeof __forkDisk !== 'undefined' && __forkDisk) __forkDisk.put(opts.__forkKey, { tip: tip, seen: __seen, dex: __dex, grand: __grand, snap: __snap });
     }
     cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);`);
   return next;
+}
+
+/* the on-disk checkpoint store (see patchRules) */
+function diskStore(rulesText) {
+  if (process.env.XP_FORK_DISK === '0') return null;
+  const crypto = require('crypto'), os = require('os'), v8 = require('v8');
+  const dir = process.env.XP_FORK_DISK || path.join(os.tmpdir(), 'xcp-fork-cache');
+  const base = crypto.createHash('sha256').update(rulesText).update('\0').update(SCRIPTS.filter(f => f !== '@LIVE' && f !== 'js/v2-rules.js').map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
+  const KEYS = ['tip', 'live', 'dex', '_forkSave'];
+  return {
+    key(rows, hashes, opts, gates) {
+      if (!Object.keys(opts).every(k => KEYS.indexOf(k) >= 0 || opts[k] === undefined)) return null;
+      const h = crypto.createHash('sha256').update(base).update(JSON.stringify(gates)).update(String(opts.tip) + '|' + (opts.live ? 1 : 0) + '|')
+        .update(JSON.stringify(opts.dex == null ? null : opts.dex)).update(JSON.stringify(rows));
+      const hk = Object.keys(hashes || {}).sort(); h.update(JSON.stringify(hk.map(k => [k, hashes[k]])));
+      return h.digest('hex').slice(0, 40);
+    },
+    get(k) {
+      try { const o = v8.deserialize(fs.readFileSync(path.join(dir, k + '.v8'))); if (!o || !o.snap) return null;
+        return { tip: o.tip, seen: o.seen, dex: o.dex, grand: o.grand, w: () => v8.deserialize(o.snap) }; } catch (e) { return null; }
+    },
+    put(k, o) {
+      try {
+        fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, k + '.v8'), t = f + '.' + process.pid + '.tmp';
+        fs.writeFileSync(t, v8.serialize(o)); fs.renameSync(t, f);
+        /* keep the 4 newest checkpoints (each is a few hundred MB) */
+        const all = fs.readdirSync(dir).filter(x => x.endsWith('.v8')).map(x => ({ x, t: fs.statSync(path.join(dir, x)).mtimeMs })).sort((a, b) => b.t - a.t);
+        all.slice(4).forEach(a => { try { fs.unlinkSync(path.join(dir, a.x)); } catch (e) { } });
+      } catch (e) { }
+    }
+  };
 }
 
 function load(o) {
@@ -52,6 +98,8 @@ function load(o) {
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, URL, TextEncoder, TextDecoder, structuredClone, fetch: () => Promise.reject(new Error('offline')) };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
   win.addEventListener = () => {}; win.window = win; win.self = win; win.__forkV8 = require('v8');
+  const rulesText = patchRules('js/v2-rules.js', edit(fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8')));
+  win.__forkDisk = (o && o.disk === false) ? null : diskStore(rulesText);
   const c = vm.createContext(win);
   for (const f of SCRIPTS) {
     if (f === '@LIVE') { vm.runInContext('window.LiveEngine={RealCore:window.RealCore}', c); continue; }
