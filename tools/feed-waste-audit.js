@@ -13,8 +13,8 @@ const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >
 const SCRIPTS = ['js/species-registry.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/v2-sales.js', 'js/block-hashes.js'];
 function patch(text) {
   const swap = (src, from, to) => { const n = src.split(from).length - 1; if (n !== 1) throw new Error('feed-waste-audit: anchor found ' + n + ' times (want 1): ' + from.slice(0, 80)); return src.replace(from, () => to); };
-  let t = swap(text, "w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!fed.length)", "(self.__FW || (self.__FW = [])).push({ tx: r.tx_hash, b: b, src: src, amt: amt, left: left, fed: fed.length, skip: skip.slice(0, 400), sale: !!saleAt(w, b) }); w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!fed.length)");
-  t = swap(t, "w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!afed.length)", "(self.__FW || (self.__FW = [])).push({ tx: r.tx_hash, b: b, src: src, amt: amt, left: aleft, fed: afed.length, skip: [], all: askip, sale: !!saleAt(w, b) }); w._fireFull = w._fireFullM || null; w._fireFullM = 0; if (!afed.length)");
+  let t = swap(text, "w._fireFullM = 0; if (!fed.length)", "w._fireFullM = 0; (self.__FW || (self.__FW = [])).push({ tx: r.tx_hash, b: b, src: src, amt: amt, left: left, fed: fed.length, skip: skip.slice(0, 400), sale: !!saleAt(w, b) }); if (!fed.length)");
+  t = swap(t, "w._fireFullM = 0; if (!afed.length)", "w._fireFullM = 0; (self.__FW || (self.__FW = [])).push({ tx: r.tx_hash, b: b, src: src, amt: amt, left: aleft, fed: afed.length, skip: [], all: askip, sale: !!saleAt(w, b) }); if (!afed.length)");
   return t;
 }
 const st = {}, ls = { getItem: k => st[k] || null, setItem: (k, v) => { st[k] = String(v); }, removeItem: k => { delete st[k]; } };
