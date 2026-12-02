@@ -128,36 +128,35 @@ def yeti_elder(k):
         if g.get(x, y) != '.': g.set(x, y, 'I')                                               # frost spikes in the fur
     return g.k
 
+FOOT = ['X.X.X', '.....', '.XXXX', 'XXXXX', 'XXXX.', '.XXX.', '.XXX.', '..XX.']   # a big footprint, toes up
+def foot(x0, y0): return [(x0 + i, y0 + j) for j, r in enumerate(FOOT) for i, c in enumerate(r) if c == 'X']
 def sasquatch():
-    rgb, on = down('sasquatch', H=27, maxw=31, sx=1.45, bottom=28); k, pal, lum = keyify(rgb, on, 8); g = G(k)
-    pal.update({'S': '#c88a58', 's': '#8e5832', 'W': '#f0ece4', 'w': '#b0aaa2', 'E': '#ffffff', 'P': '#1a120c', 'm': '#4a1810', 'u': '#c0485a', 'T': '#ffffff', 'K': '#3a2618', 'k': '#24170e'})
-    # a big head drawn by hand (Jake: "Sasquatch face needs work"): shaggy fur cap, tan face, heavy brow, big eyes, a wide grin, white beard (his panel)
-    top = min(y for y in range(N) for x in range(N) if k[y][x] != '.'); xs = [x for x in range(N) if k[top + 3][x] != '.']; cx = (min(xs) + max(xs) + 1) / 2
-    for y in range(0, top + 12):
+    """Jake: "For the sasquatch just use the top half of the reference picture and start over", "His head doesn't have to be tilted",
+    "Maybe he gets a big foot print". Drawn by hand: head and shoulders of his panel facing front, palms out, a footprint on the egg + Mythic"""
+    g = G()
+    pal = {'2': '#a8743e', '4': '#865428', '5': '#6a3f1e', '7': '#43260f', 'S': '#d89a68', 's': '#a06838', 'W': '#f2eee6', 'w': '#aaa49c',
+           'E': '#ffffff', 'P': '#1a120c', 'm': '#4a1810', 'u': '#c0485a', 'T': '#ffffff', 'k': '#2a180c', 'K': '#3a2618'}
+    g.poly([(7, 31.5), (8, 21), (11, 17), (21, 17), (24, 21), (25, 31.5)], '5')                                                    # chest, cut like a portrait
+    for t in range(4): g.line(9 - t * 0 + 0, 19 + t, 3, 26 + t, '5'); g.line(23, 19 + t, 28, 23 + t, '5')                        # arms out
+    g.rect(0, 25, 3, 28, 'S'); g.px([(0, 24), (2, 24), (1, 29), (3, 29)], 'S'); g.px([(2, 26), (2, 27)], 's')                       # left palm up
+    g.rect(28, 22, 31, 25, 'S'); g.px([(28, 21), (30, 21), (29, 26), (31, 26)], 'S'); g.px([(29, 23), (29, 24)], 's')              # right palm up
+    for y in range(N):
         for x in range(N):
-            if k[y][x] != '.' and abs(x + 0.5 - cx) < 8 and y < top + 6: k[y][x] = '.'
-    hy = 7.5
-    g.disc(cx, hy, 7.2, 7.0, lum[4]); g.disc(cx - 0.6, hy - 0.8, 6.0, 5.8, lum[3]); g.disc(cx - 1.4, hy - 2.2, 3.6, 2.6, lum[2])   # shaggy head, lit from the top left
-    for (dx, y) in [(-7, 4), (-8, 7), (-7, 10), (7, 4), (8, 7), (7, 10), (-3, 0), (2, 0), (5, 1), (-5, 1)]: g.set(int(cx + dx), y, lum[5])   # fur tufts
-    for (dx, y) in [(-6, 3), (-4, 1), (4, 2), (6, 5), (-6, 11), (6, 11)]: g.set(int(cx + dx), y, lum[6])
-    g.disc(cx, hy + 1.6, 5.0, 4.6, 'S'); g.disc(cx + 0.8, hy + 2.6, 4.2, 3.4, 'S', 's')                                          # tan face, shaded right
-    ix = int(cx)
-    g.px([(ix - 4, 6), (ix - 3, 6), (ix + 2, 6), (ix + 3, 6)], 'k'); g.px([(ix - 2, 6), (ix + 1, 6)], 's')                      # bushy brows, raised (happy)
-    g.rect(ix - 4, 7, ix - 2, 8, 'E'); g.rect(ix + 1, 7, ix + 3, 8, 'E'); g.px([(ix - 3, 7), (ix - 3, 8), (ix + 2, 7), (ix + 2, 8)], 'P')   # big eyes, pupils
-    g.px([(ix - 1, 9), (ix, 9)], 's'); g.px([(ix - 1, 10), (ix, 10)], 'k')                                                        # wide nose
-    g.disc(cx, hy + 5.6, 5.6, 3.4, 'W'); g.disc(cx + 1.4, hy + 6.2, 4.0, 2.4, 'W', 'w'); g.px([(ix - 1, 15), (ix, 15)], 'w')      # white beard round the jaw
-    g.px([(ix - 4, 11), (ix + 3, 11)], 'm'); g.rect(ix - 3, 11, ix + 2, 11, 'T'); g.rect(ix - 3, 12, ix + 2, 12, 'm'); g.px([(ix - 1, 12), (ix, 12)], 'u')   # the big open grin
-    # HUGE feet (Jake: "Sasquatch needs big feet")
-    bot = max(y for y in range(N) for x in range(N) if k[y][x] != '.'); legs = [x for x in range(N) if k[bot][x] != '.']
-    L = [x for x in legs if x < 16] or [12]; R = [x for x in legs if x >= 16] or [20]
-    g.poly([(min(L) - 4, 29), (max(L) + 2, 28), (max(L) + 2, 31), (min(L) - 5, 31)], 'K'); g.poly([(min(R) - 1, 28), (max(R) + 5, 29), (max(R) + 6, 31), (min(R) - 1, 31)], 'K')
-    for x in range(min(L) - 5, max(L) + 3, 2): g.set(x, 29, 'k') if g.get(x, 30) == 'K' else None
-    for x in range(min(R), max(R) + 7, 2): g.set(x, 29, 'k') if g.get(x, 30) == 'K' else None
-    return g.k, pal, 'Ss', ''.join(lum)
+            if g.get(x, y) == '5': v = (x * 5 + (y // 3) * 3 + (y % 3 == 0) * x) % 7; g.set(x, y, '4' if v == 0 else '7' if v == 4 else '5')   # shaggy streaks down
+    g.line(16, 23, 16, 31, '7')
+    # head, straight on: dark shaggy mane, tan face, brows, big eyes, nose, white beard with a big grin
+    g.disc(16, 9, 8.0, 8.4, '5'); g.disc(15.0, 5.8, 4.8, 3.8, '4'); g.px([(13, 2), (14, 2), (15, 2), (12, 3), (13, 3)], '2')
+    for (x, y) in [(8, 12), (8, 9), (24, 12), (24, 9), (12, 1), (19, 1), (10, 4), (22, 4), (9, 15), (23, 15), (16, 1)]: g.set(x, y, '7')
+    g.disc(16, 10.4, 5.2, 5.0, 'S'); g.disc(16.6, 11.6, 4.2, 3.4, 'S', 's')
+    g.px([(12, 7), (13, 7), (14, 7), (17, 7), (18, 7), (19, 7)], 'k')                                                            # heavy brows
+    g.rect(12, 8, 14, 9, 'E'); g.rect(17, 8, 19, 9, 'E'); g.px([(13, 8), (13, 9), (18, 8), (18, 9)], 'P')                        # eyes, straight ahead
+    g.px([(15, 10), (16, 10)], 's'); g.px([(15, 11), (16, 11)], 'k')                                                              # wide nose
+    g.disc(16, 15.4, 6.6, 4.2, 'W'); g.disc(17.4, 16.4, 4.8, 2.8, 'W', 'w'); g.px([(15, 19), (16, 19)], 'w')                     # white beard
+    g.px([(12, 12), (19, 12)], 'm'); g.rect(13, 12, 18, 12, 'T'); g.rect(13, 13, 18, 13, 'm'); g.px([(15, 13), (16, 13)], 'u')    # big grin
+    for (x, y) in [(11, 15), (20, 15), (13, 17), (18, 17)]: g.set(x, y, 'w')
+    return g.k, pal, 'Ss', '2457'
 def sasquatch_elder(k):
-    g = G(copy(k)); pal_add = None
-    for (x, y) in [(10, 16), (20, 15), (12, 21), (19, 22), (15, 19)]:
-        if g.get(x, y) not in '.n': g.set(x, y, 'I')                                           # glowing forest runes
+    g = G(copy(k)); g.px(foot(18, 22), 'I')                                                                                       # a glowing footprint
     return g.k
 
 def greypepe():
@@ -232,7 +231,7 @@ EXTRA = {'sasquatch': {'I': '#6dff7a'}, 'greypepe': {'S': '#c8ccd6', 'Q': '#5dff
 EGGPAL = {'z': '#e8f6ff', 'Z': '#9fd2f6', 'x': '#5a9ad8', 'W': '#ffffff', 'R': '#ffd23f', 'r': '#c98a00'}
 EGG_OWN = {'yeti': {}, 'sasquatch': {'z': '#c9b38a', 'Z': '#7a8a4a', 'x': '#4a5a2a', 'W': '#e8e0c0'}, 'greypepe': {'z': '#eef2f8', 'Z': '#a8b0c0', 'x': '#646c7c'},
            'chupacabra': {'z': '#c8d8a8', 'Z': '#7a9a5a', 'x': '#3e5a2e', 'W': '#eef6d8'}, 'starman': {'z': '#4a5aa8', 'Z': '#2a326a', 'x': '#141a3a', 'W': '#ffffff'}}
-HINT = {'yeti': ([(12, 18), (13, 18), (19, 18), (20, 18)], '#141a26'), 'sasquatch': ([(12, 22), (13, 22), (12, 23), (13, 24), (12, 25), (18, 17), (19, 17), (18, 18), (19, 19), (18, 20)], '#2a1a10'),
+HINT = {'yeti': ([(12, 18), (13, 18), (19, 18), (20, 18)], '#141a26'), 'sasquatch': (foot(17, 15), '#2a1a10'),
         'greypepe': ([(12, 22), (13, 23), (14, 23), (15, 23), (16, 23), (17, 23), (18, 23), (19, 22)], '#c0582e'), 'chupacabra': ([(11, 12), (12, 11), (20, 11), (21, 12), (12, 14), (20, 14)], '#141814'),
         'starman': ([(11, 13), (21, 15), (13, 24), (20, 22), (10, 20)], '#ffffff')}
 def egg(pid):
