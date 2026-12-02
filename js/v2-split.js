@@ -1375,8 +1375,32 @@
       try { indexedDB.deleteDatabase('xcpets-world'); } catch (e3) {}
     }
   }
+  /* one-pet-no-rebuild (Dec 2 2026, Jake: "pet cemetery is still freezing"): a grave, a zombie, a breed request's pet or a pet page's parent
+   * that is NOT this wallet's own pet used to rebuild the whole wallet's world to add one pet (publishOwner: every pet copied again, owners
+   * filled again, every page repainted). Tapping a grave froze ~1 s on the owner's wallet and opening the altar 2-2.5 s on the biggest
+   * wallets (4x CPU, tools/wallet-ladder/cemetery-check.js). Pets new to the world that belong to someone else are now added to the current
+   * world in place, copied exactly as assemble() copies a pet (worn gear opened into w.items, owners filled), and pinned like before
+   * (keepExtra), so the next owner-page batch keeps them. So are the wallet's own graves (dead, not a zombie: never in its living lists).
+   * The wallet's other own pets, and pets the world already has, still take the full path. */
+  var extraN = 0;
+  function addInPlace(cur, list) {
+    var who = me(), i, p, add = [];
+    if (!cur || !cur._view || !cur.byId || !Array.isArray(cur.pets) || !cur.items) return false;
+    for (i = 0; i < list.length; i++) { p = list[i]; if (!p || (p.id === 1765 && p.dead)) continue;
+      if (cur.byId[p.id] || typeof p.owner !== 'string' || !p.owner || (p.owner === who && !(p.dead && !p.zombie))) return false; add.push(p); }
+    keepExtra(add);
+    add.forEach(function (p) { var copy = {}; Object.keys(p).forEach(function (k) { if (k !== 'worn') copy[k] = p[k]; }); copy.worn = [];
+      (p.worn || []).forEach(function (g) { if (!g) return; if (!g.gid && !g.label && g.i && window.XcpArt && XcpArt.openGear) g = XcpArt.openGear(g, copy.owner || '', copy.id, artOpt());
+        var c = {}; Object.keys(g).forEach(function (k) { c[k] = g[k]; }); c.gid = g.gid || ('vx' + (++extraN)); c.on = copy.id; cur.items[c.gid] = c; if (Array.isArray(cur.itemList)) cur.itemList.push(c); copy.worn.push(c); });
+      if (viewOwners && window.XcpArt && XcpArt.fillOwners) { if (filledFor !== viewOwners || !filledSet) { filledFor = viewOwners; filledSet = typeof WeakSet === 'function' ? new WeakSet() : null; } XcpArt.fillOwners(copy, viewOwners, '', filledSet || undefined); }
+      cur.pets.push(copy); cur.byId[copy.id] = copy; });
+    try { if (cur.__ixDrop) cur.__ixDrop(); } catch (e) {}
+    V2Mock.setViewWorld(cur); /* same world object: the page repaints once (200 ms later), nothing is rebuilt */
+    return true;
+  }
   function mergePets(extra) {
     if (!extra || !extra.length || !window.V2Mock || !V2Mock.world || !V2Mock.setViewWorld) return;
+    if (addInPlace(V2Mock.world(), extra)) return;
     var cur = V2Mock.world(), have = {}, pets = (cur.pets || []).slice(), i, p;
     for (i = 0; i < pets.length; i++) have[pets[i].id] = 1;
     for (i = 0; i < extra.length; i++) { p = extra[i]; if (!p || (p.id === 1765 && p.dead)) continue; keepExtra([p]); if (have[p.id]) continue; pets.push(p); have[p.id] = 1; }
@@ -1714,6 +1738,9 @@
     return idShard(folder + 'view/p/' + shard + '.json').then(function (pack) { /* memoized, 30 s + 45 s retry (a ~1.5 MB shard missed the old 12 s limit on phones) */
       function use(p) {
         if (!p || (p.id === 1765 && p.dead)) return null;
+        /* two asks for the same pet (the grave detail and the altar both ask) share one shard read: the second one finds the pet already
+         * in the world and must not rebuild the world for it (Dec 2 2026) */
+        var cw = window.V2Mock && V2Mock.world && V2Mock.world(); if (cw && cw.byId && cw.byId[p.id]) return cw.byId[p.id];
         mergePets([p]);
         return p;
       }

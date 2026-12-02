@@ -30,7 +30,7 @@ store['xcpets-hidden-mainnet-r'] = '[2]'; ok(ids(O.riskList(rw, 'r')) === '1', '
 rp[0].hd = 'r'; rw.tip = 201; ok(O.riskList(rw, 'r').length === 0, 'riskList follows the block (an on-chain discard landed)');
 /* the ladder */
 const L = JSON.parse(rd('tools/wallet-ladder/ladder.json')), R = L.rungs;
-ok(['new', 'gone', 'one', 'small', 'hundred', 'keen', 'huge', 'biggest'].every(k => R[k] && R[k].addr), 'ladder.json has every rung');
+ok(['new', 'gone', 'one', 'small', 'hundred', 'keen', 'huge', 'biggest', 'owner'].every(k => R[k] && R[k].addr), 'ladder.json has every rung');
 ok(R.new.alive === 0 && R.gone.alive === 0 && R.gone.gone > 0 && R.one.alive >= 1 && R.huge.alive > R.keen.alive && R.keen.alive > R.hundred.alive, 'rungs go from no pets to tens of thousands');
 /* the page side (My Pets' no-pets card, the short-of-XCPETS note, tap speed) is checked in a browser by tools/wallet-ladder/run.js */
 console.log(`wallet-ladder: ${n - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);

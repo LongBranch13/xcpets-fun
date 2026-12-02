@@ -123,11 +123,14 @@
   css.textContent = '#petPapers{margin:14px 0}#petPapers .pp-cv{display:block;margin:8px auto;image-rendering:pixelated;image-rendering:crisp-edges;background:#1a0d1f;border-radius:0;max-width:100%;height:auto}' +
     '#petPapers .pp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}#petPapers .pp-note{text-align:center;margin:6px 0 0}';
   document.head.appendChild(css);
-  var lastKey = '', scoreW = null, scoreR = null;
+  var lastKey = '';
   function phoneMode() { return !!(root.matchMedia && root.matchMedia('(max-width:600px)').matches); }
   function frameOf(p, w) { var R = root.V2Render; if (!R) return null; try { var use = R.petFramesRaw || R.petFrames, G = root.V2MythicGod; try { var lk = G && G.lookOf && G.lookOf(p, w); if (lk && lk.z === 'fed' && R.petFrames) use = R.petFrames; } catch (e) {} var fr = use(p, w, { noHunger: true }); var f = fr && fr[0];return f&&f.data?f:null; } catch (e) { return null; } }
   function spriteOf(p, w) { var f = frameOf(p, w); return f ? (f.rareScene?f:f.data) : null; }
-  function scoreOf(w, id) { if (!root.PetScore) return null; if (scoreW !== w) { try { scoreR = root.PetScore.compute(w); } catch (e) { scoreR = null; } scoreW = w; } return scoreR && scoreR.byId ? scoreR.byId[id] || null : null; }
+  /* never-grade-in-a-tap (Dec 2 2026): PetScore.of, not compute(): compute graded every pet of the world on the page's thread each time the
+   * world changed (5 s at laptop speed when the page holds the whole game). of() grades a big world in the background; the 2 s paint picks the
+   * score up when it lands (the score is part of the paint key). */
+  function scoreOf(w, id) { if (!root.PetScore || !w || !w.byId) return null; try { return root.PetScore.of(w, w.byId[id]) || null; } catch (e) { return null; } }
   function toCanvas(r, c) { c.width = r.w; c.height = r.h; var x = c.getContext('2d'); x.putImageData(new ImageData(r.data, r.w, r.h), 0, 0); return c; }
   function cssSize(c, r, wrapW) { var k = Math.max(1, Math.min(r.w === 400 ? 2 : 3, Math.floor(wrapW / r.w))); c.style.width = (r.w * k) + 'px'; }
   /* liveTie: the replay's own binding when this page's world carries the DEX data (w.deeds); otherwise V2Rules.deedScan over the burns plus the
@@ -151,7 +154,7 @@
     var id = Number(new URLSearchParams(location.search).get('id')), p = w.byId[id], facts = document.getElementById('facts'), el = document.getElementById('petPapers');
     var t = liveTie(w, p, V, M); if (!t || !facts) { if (el) el.remove(); lastKey = ''; return; }
     var lay = phoneMode() ? 'phone' : 'desktop', worn = (V.wornOf ? V.wornOf(w, id) : []).map(function (g) { return g.item; }).join(',');
-    var key = [w.tip, id, t.asset, t.block, p.name, p.stage, JSON.stringify(p.stats), worn, lay, (p.flameLooks || []).join('+'), (p.questLooks || []).join('+')].join('|'); if (!force && key === lastKey && el) return; lastKey = key;
+    var sc0 = scoreOf(w, id), key = [w.tip, id, sc0 ? sc0.score : '', t.asset, t.block, p.name, p.stage, JSON.stringify(p.stats), worn, lay, (p.flameLooks || []).join('+'), (p.questLooks || []).join('+')].join('|'); if (!force && key === lastKey && el) return; lastKey = key;
     var I = info(w, p, V, { tie: t, score: scoreOf(w, id) }), fr0 = frameOf(p, w), spr = fr0 ? (fr0.rareScene?fr0:fr0.data) : null, r = render(I, spr, lay), hasLk = !!(fr0 && root.V2Looks && root.V2Looks.hasFx && root.V2Looks.hasFx(fr0));
     if (!el) { el = document.createElement('section'); el.id = 'petPapers'; el.setAttribute('aria-label', 'Proof of Pet');
       el.innerHTML = '<h2 class="sec" data-ico="star">Proof of Pet</h2><canvas class="pp-cv" role="img"></canvas><div class="pp-row"><button type="button" class="btn" id="ppDl">⬇ Download Proof of Pet (PNG)</button> <a class="btn" id="ppVerify" href="verify.html">🔍 Is a token real? Check it</a></div>' +
