@@ -63,8 +63,9 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
 (async () => {
   /* SOLO: tests that time the page's longest freeze run alone after the pool, one at a time. Next to three other
    * replays on CI's 4 cores, rare-unequip-perf's Rare Room open measured over 8 s while it takes 2.5 s alone
-   * (Nov 25 2026): the contention, not the page, failed it. */
-  const SOLO = new Set(['rare-unequip-perf-test.js']);
+   * (Nov 25 2026): the contention, not the page, failed it. places-perf's 5,000-id filter (~400 ms alone, 1,500 ms budget) went over
+   * on CI three times on Dec 2 2026 next to the replays, on main and on PRs that change no page code. */
+  const SOLO = new Set(['rare-unequip-perf-test.js', 'places-perf-test.js']);
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
   await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
