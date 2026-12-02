@@ -46,7 +46,10 @@ finds.forEach(p => { const q = w1.byId[p.id]; if (!q) return; const band = V.fin
   if (q.findPower && Object.keys(q.stats).some(k => q.stats[k] > Math.max(Fb.cap, was[k]))) bad.push('#' + p.id + ' a stat passed the cap ' + Fb.cap);
   if (q.findPower && (q.findPower.to !== pow(q) || q.findPower.from !== pow(p) || q.findPower.block !== nb)) bad.push('#' + p.id + ' findPower record ' + JSON.stringify(q.findPower)); });
 ok(!bad.length, 'gate on: every rare find is in its band, no stat went down, cap kept, record right' + (bad.length ? ' (' + bad.slice(0, 6).join('; ') + ')' : ''));
-w1.pets.forEach(p => { if (!V.findPowerBand(p) && !p.findPower && before[p.id] != null && before[p.id] !== JSON.stringify(p.stats)) moved.push('#' + p.id); });
+/* compare with the same block replayed with the gate off, not with the tip: other sweeps at nb (live play) can move a pet's stats too
+ * (Dec 2 2026: #174924 changed at 978,445 with no find involved) */
+V._setFindPowerActivation(null); let wOff = run([], nb); V._setFindPowerActivation(nb);
+w1.pets.forEach(p => { const o = wOff.byId[p.id]; if (!V.findPowerBand(p) && !p.findPower && o && JSON.stringify(o.stats) !== JSON.stringify(p.stats)) moved.push('#' + p.id); }); wOff = null;
 ok(!moved.length, 'gate on: no other pet\'s stats changed' + (moved.length ? ' (' + moved.slice(0, 8).join(' ') + ')' : ''));
 const s1 = stars.map(p => w1.byId[p.id]).filter(Boolean);
 ok(s1.length && s1.every(q => pow(q) >= 150 && pow(q) <= 160 + 15), 'gate on: Star-Lord Keks now ' + s1.map(q => '#' + q.id + ' ' + pow(q)).join(', '));

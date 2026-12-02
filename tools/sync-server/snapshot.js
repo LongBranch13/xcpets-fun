@@ -263,7 +263,9 @@ function prune(worldRoot, rsig) {
    * latest.json names it), so it keeps 2; the current rules keep 6 for pages still reading the last few builds. */
   for (const s of keep) { const dir = path.join(worldRoot, s); if (!fs.existsSync(dir)) continue;
     const tips = fs.readdirSync(dir).filter(n => /^\d+$/.test(n)).sort((a, b) => +b - +a);
-    tips.slice(s === rsig ? 6 : 2).forEach(t => fs.rmSync(path.join(dir, t), { recursive: true, force: true })); }
+    tips.slice(s === rsig ? 6 : 2).forEach(t => fs.rmSync(path.join(dir, t), { recursive: true, force: true }));
+    /* Dec 2 2026: the saved resume world (resumeDir) only helps the current rules' next build; the previous rules' copy is dead weight */
+    if (s !== rsig) ['resume', 'resume.next'].forEach(r => fs.rmSync(path.join(dir, r), { recursive: true, force: true })); }
 }
 function chainInSig(rows, hashes, tip, dex) {
   const src = fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8');

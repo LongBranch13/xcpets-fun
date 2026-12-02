@@ -21,12 +21,15 @@ ok(!due(), 'new rules, their world not built yet: keep running (the old check ke
 I._snap.running = true; I.writeLatest(data, { v: 1, rsig: NEW, tip: 978384, manifest: 'm' });
 ok(!due(), 'never during a build, even when the world exists');
 I._snap.running = false;
-ok(due(), 'new rules world published: restart now');
+ok(!due(), 'new rules world just published: wait a little first (the site deploys it 1-3 min later)');
+ok(!due({ now: now + 30000 }), '30 s after the world appeared: still waiting');
+ok(due({ now: now + 46000 }), '45 s after the world appeared: restart now');
 ok(I.hasRsigWorld(data, NEW) && !I.hasRsigWorld(data, OLD), 'hasRsigWorld reads world/<rsig>/latest.json');
 const data2 = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-rr2-'));
-ok(due({ dataDir: data2, state: st({ world: { ready: true, rsig: NEW, tip: 1 } }) }), 'the world already has the new rsig: restart now');
+ok(due({ dataDir: data2, from: OLD, state: st({ world: { ready: true, rsig: NEW, tip: 1 } }), now: now + 46000 }), 'the world already has the new rsig: restart after the same short wait');
 ok(due({ dataDir: data2, rsig: null, wanted: 'new files' }), 'files changed with no rsig given: restart now (old behaviour)');
 ok(due({ dataDir: data2, rsig: OLD, wanted: OLD }), 'files changed, same rules signature as the world: restart now');
+ok(due({ dataDir: data2, rsig: OLD, wanted: OLD, from: OLD }), 'files changed, same rules signature as when they changed: restart now');
 ok(due({ dataDir: data2, state: st({ ready: false }) }), 'follower not ready (cannot build): restart now');
 I._LOOP.errorRun = 3; ok(due({ dataDir: data2 }), 'follower failing 3 steps in a row: restart now'); I._LOOP.errorRun = 0;
 I._snap.failAt = now - 1000; ok(due({ dataDir: data2 }), 'a build failed after the rules changed: restart now (the new process builds)');

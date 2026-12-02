@@ -227,10 +227,10 @@
   /* offer-discards-only-1105: Discard pile = browser localStorage (same key as My Pets). Not on chain; UI enforces "only Discarded" when the gate is on. */
   /* Nov 25 2026 (G Money): the pile is the browser list AND on-chain discards (V2Own.discardSet); the rules accept only the on-chain ones. */
   function discSet() { return V2Own.discardSet(A.ctx && A.ctx.w, A.ctx && A.ctx.ME); }
-  function buildMine() { TM = null; A.mineV = (A.mineV || 0) + 1; var w = A.ctx.w, V = A.ctx.V, b = bk(), me = A.ctx.ME, discOnly = !!(V.cemTokenOfferOn && V.cemTokenOfferOn(b)), H = discOnly ? discSet() : null; A.who = me || ''; A.sample = false;
+  function buildMine() { TM = null; A.mineV = (A.mineV || 0) + 1; var w = A.ctx.w, V = A.ctx.V, b = bk(), me = A.ctx.ME, discOnly = !!(V.cemTokenOfferOn && V.cemTokenOfferOn(b)), H = discOnly ? discSet() : null, rh = V.cemRplHeld ? V.cemRplHeld(w) : {}; A.who = me || ''; A.sample = false;
     /* When the gate is on, list ONLY Discarded pets (browser Discard pile). Non-discarded never appear. Tied/tokenized still get cemOfferWhy. */
-    A.mine = me ? living(w, me).filter(function (p) { return !discOnly || H[p.id]; }).map(function (p) { var why = V.cemOfferWhy(w, p, me, b); return { id: p.id, name: p.name, tier: p.tier | 0, stage: p.stage, stageName: p.stageName, ripe: !!p.neglected, dies: p.deathBlock, myth: myth(p), why: why, worn: wornTiers(w, p), disc: !!(H && H[p.id]) }; })
-      .sort(function (a, b) { return (!!a.why - !!b.why) || (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }) : [];
+    A.mine = me ? living(w, me).filter(function (p) { return !discOnly || H[p.id]; }).map(function (p) { var why = V.cemOfferWhy(w, p, me, b) || (rh[p.id] ? 'held for a Resurrection' : null); /* never quietly take a pet from a Resurrection (and a one-burn count offering skips them too) */ return { id: p.id, name: p.name, tier: p.tier | 0, stage: p.stage, stageName: p.stageName, ripe: !!p.neglected, dies: p.deathBlock, myth: myth(p), why: why, worn: wornTiers(w, p), disc: !!(H && H[p.id]) }; })
+      .sort(function (a, b) { return (!!a.why - !!b.why) || (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }) : []; /* in each rarity: ripe, lowest stage, lowest number first = the order a one-burn count offering takes them (V2Rules.cemCountPick) */
     A.stash = [0, 0, 0, 0]; A.gearItems = [[], [], [], []]; var items = w.itemList || Object.keys(w.items || {}).map(function (k) { return w.items[k]; });
     if (me) items.forEach(function (g) { if (g && g.owner === me && g.on == null && !g.bag && /^g\d+$/.test(g.gid || '') && !V.cemGearWhy(w, g, me, b)) { var t = gTier(g); A.stash[t]++; A.gearItems[t].push(g); } }); }
   function selGear() { var L = []; (A.gearItems || []).forEach(function (arr, t) { L = L.concat(arr.slice(0, A.gear[t] || 0)); }); return L; }
@@ -445,7 +445,11 @@
     function chunks(kind, list) { var res = [], cur = []; list.forEach(function (x) { var t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind, id, t, b).ok) cur = t; else { res.push(cur); cur = [x]; } }); if (cur.length) res.push(cur); return res; }
     chunks('gear', selGear().map(function (g) { return +String(g.gid).slice(1); }).sort(num)).forEach(function (ch) { out.push(V.cemPlan(w, 'gear', id, ch, b)); });
     var pc = chunks('seance', A.offered.map(function (o) { return o.id; }).sort(num));
-    var rn = A.offered.length && V.cemRunsPlan ? V.cemRunsPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null; /* CEMETERY RUNS: fewest burns (usually 1) */
+    /* CEMETERY BY COUNT (Dec 2 2026): an offering the slider made (ripe first, then lowest number, in each rarity) is one burn, pet:sr:G:R12L40,
+     * however big the wallet and however much of it this page has loaded. Hand picks keep the exact forms below. */
+    var cn = A.offered.length && V.cemCountPlan ? V.cemCountPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null;
+    if (cn && cn.length <= pc.length) return out.concat(cn);
+    var rn = A.offered.length && V.cemRunsPlan ? V.cemRunsPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null; /* CEMETERY RUNS: fewest burns (usually 1); null on a half-loaded wallet (V.placesPartial) */
     if (rn && rn.length <= pc.length) return out.concat(rn); /* fewest burns; priced per pet either way: pets x pledge (+ the raise on the seance) */
     pc.forEach(function (ch, i) { var q = V.cemPlan(w, mode === 'seance' && i === pc.length - 1 ? 'seance' : 'pledge', id, ch, b); out.push(V.cemPetAmount ? V.cemPetAmount(w, q, b) : q); });
     return out; }
@@ -665,9 +669,9 @@
   function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? ['Commons', 'Uncommons', 'Rares', 'Legendaries'][+f] : ''; return n ? 'uses your ' + n + ' shown below' : 'sacrifices the cheapest pets that get there'; }
   function fill() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var P = project(), mi = mile(P.times), nx = MILES[Math.min(mi + 1, MILES.length - 1)], target = nx[0];
     if (P.times + 1e-9 >= CAP) { toast('Already maxed'); return; } /* Jake Nov 28 2026: "we want to use these legendaries up here to power up the zombie": Fill takes the pets the filter shows (Legendary filter = Legendaries), cheapest first only on All */
-    var pool = visible().filter(function (p) { return !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), added = [];
+    var pool = visible().filter(function (p) { return !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), added = [];
     var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } var need = v ? v.need | 0 : 0;
-    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
+    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
     function push(p) { var before = project().exact, o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; A.offered.push(o); o.add = dec(project().exact - before); added.push(o); }
     for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target && !nearCap(project()); i++) push(pool[i]);
     if (!added.length) { toast('No more pets to offer'); return; }
@@ -692,9 +696,9 @@
   function needNow() { var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } return v ? v.need | 0 : 0; }
   /* the grave's must-have pet is met without the slider's pets (by gear you picked, or pieces you already gave) */
   function needMetBase(need) { var H = heldParts(); return selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
-  function qrPool() { var pool = visible().slice().sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); }), need = needNow();
+  function qrPool() { var pool = visible().slice().sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), need = needNow();
     if (need > 0 && !needMetBase(need)) { var k = -1; for (var i = 0; i < pool.length; i++) if (pool[i].tier >= need) { k = i; break; }
-      if (k > 0) pool.unshift(pool.splice(k, 1)[0]); else if (k < 0) { var r1 = A.mine.filter(function (p) { return !p.why && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || (a.id - b.id); })[0]; if (r1) pool.unshift(r1); } }
+      if (k > 0) pool.unshift(pool.splice(k, 1)[0]); else if (k < 0) { var r1 = A.mine.filter(function (p) { return !p.why && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); })[0]; if (r1) pool.unshift(r1); } }
     return pool; }
   /* QR.pw[n] = power with the first n pets of the pool (held pieces and picked gear included), same math as V2Rules.cemPreview */
   function qrBuild() { var k = stateKey() + '|' + A.filt + '|' + A.gear.join(',') + '|' + A.mineV; if (QR.key === k) return QR;

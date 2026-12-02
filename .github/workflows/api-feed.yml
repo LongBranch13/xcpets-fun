@@ -28,8 +28,12 @@ jobs:
         id: need
         env: { GH_TOKEN: '${{ github.token }}', FRESH_MIN: '20' }
         run: |
-          J=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&path=api/meta.json&per_page=1" --jq '.[0] | {m: .commit.message, t: .commit.committer.date}' || echo '{}')
-          AT=$(printf '%s' "$J" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(Math.floor(Date.parse(JSON.parse(s).t)/1000)||0)}catch(e){console.log(0)}})")
+          # Dec 2 2026: the feed lives on the `feed` branch (one commit, replaced each run). The server's feed job may still push to
+          # main until it is switched off, so the newest of the two counts.
+          newest() { gh api "repos/$GITHUB_REPOSITORY/commits?sha=$1&path=api/meta.json&per_page=1" --jq '.[0] | {m: .commit.message, t: .commit.committer.date}' 2>/dev/null || echo '{}'; }
+          at() { printf '%s' "$1" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(Math.floor(Date.parse(JSON.parse(s).t)/1000)||0)}catch(e){console.log(0)}})"; }
+          JM=$(newest main); JF=$(newest feed); AM=$(at "$JM"); AF=$(at "$JF")
+          if [ "${AF:-0}" -ge "${AM:-0}" ]; then J=$JF; AT=$AF; else J=$JM; AT=$AM; fi
           AGE=$(( $(date +%s) - ${AT:-0} ))
           if printf '%s' "$J" | grep -q 'Feed-Source: github-backup'; then SRC=backup; else SRC=server; fi
           if [ "$SRC" = server ] && [ "$AT" -gt 0 ] && [ "$AGE" -lt $((FRESH_MIN * 60)) ]; then
@@ -39,7 +43,9 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.need.outputs.build == '1'
-        with: { ref: main, fetch-depth: 0 }
+        with: { ref: main, fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
+        if: steps.need.outputs.build == '1'
       - uses: actions/setup-node@v4
         if: steps.need.outputs.build == '1'
         with: { node-version: '20' }
@@ -53,44 +59,37 @@ jobs:
       # sale-cache-feed: optional, never fails the feed (a failed read leaves the old file; the browser then checks blocks on a :4000 node or reads in full)
       - if: steps.need.outputs.build == '1'
         run: node tools/recent-events.js --out api --blocks 60 || echo "recent-events failed, skipping"
-      - name: Commit if changed
+      # Dec 2 2026 (back-end audit, fix 2): the feed is no longer committed to main (5,300 feed commits had made the repository 1.9 GB,
+      # and every one redeployed the whole site). It is published as ONE commit with no parent on the branch `feed`, replaced each run,
+      # holding only the feed files (api/*.json written here and t/). Workflows read it with .github/actions/use-feed, pages.yml
+      # puts it on the site, local checkouts get it with `node tools/feed-pull.js`.
+      - name: Publish to the feed branch if changed
         id: commit
         if: steps.need.outputs.build == '1'
         env: { FRESH_BLOCKS: '2' }
         run: |
-          OLD=$(git show HEAD:api/boot.json 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).tip||0)}catch(e){console.log(0)}})")
-          NEW=$(node -p "require('./api/boot.json').tip||0")
-          if [ $((NEW - OLD)) -ge "$FRESH_BLOCKS" ]; then echo "tip $OLD -> $NEW: refreshing boot copy"; FRESH=1; else FRESH=; fi
-          if [ -z "$FRESH" ] && git diff --quiet -- api/pets.json api/ties.json t && [ -z "$(git ls-files --others --exclude-standard api/ties.json)" ] && [ -z "$(git ls-files --others --exclude-standard t)" ] && ! git diff -U0 -- api/meta.json | grep -E '^[+-] ' | grep -v generatedAt | grep -q .; then echo "no change"; exit 0; fi
-          # GitHub refuses any file over 100 MB, and one such file blocks the whole push (Nov 24 2026: recent-events.json at 114 MB
-          # stopped the feed for 16 hours). Keep the committed copy of an oversized file and publish the rest.
-          for f in api/*.json; do [ -f "$f" ] || continue; if [ "$(stat -c %s "$f")" -gt 95000000 ]; then echo "::warning::$f is $(stat -c %s "$f") bytes (GitHub's limit is 100 MB): keeping the committed copy"; git checkout -q HEAD -- "$f" 2>/dev/null || rm -f "$f"; fi; done
-          git config user.name "xcpets-api-bot"; git config user.email "actions@users.noreply.github.com"
-          git add api/pets.json api/meta.json api/boot.json t
-          git add api/recent-events.json 2>/dev/null || true
-          git add api/token-meta-state.json 2>/dev/null || true
-          git add api/ties.json 2>/dev/null || true
-          git commit -m "api feed: block $(node -p "require('./api/meta.json').blockHeight")" -m "Feed-Source: github-backup"
-          FEED=$(git rev-parse HEAD)
-          FILES=$(git diff --name-only --no-renames HEAD~1 HEAD -- api t)
           bh() { node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).blockHeight||0)}catch(e){console.log(0)}})"; }
+          git fetch -q --depth=1 origin +refs/heads/feed:refs/remotes/origin/feed 2>/dev/null || true
+          PREV=$(git rev-parse -q --verify refs/remotes/origin/feed || true)
+          OLDTIP=$( (git show ${PREV:-HEAD}:api/boot.json 2>/dev/null || git show HEAD:api/boot.json) | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).tip||0)}catch(e){console.log(0)}})")
+          NEW=$(node -p "require('./api/boot.json').tip||0")
+          if [ $((NEW - OLDTIP)) -ge "$FRESH_BLOCKS" ]; then echo "tip $OLDTIP -> $NEW: refreshing boot copy"; FRESH=1; else FRESH=; fi
+          # GitHub refuses any file over 100 MB: keep the published copy of an oversized file and publish the rest.
+          for f in api/*.json; do [ -f "$f" ] || continue; if [ "$(stat -c %s "$f")" -gt 95000000 ]; then echo "::warning::$f is $(stat -c %s "$f") bytes (GitHub's limit is 100 MB): keeping the published copy"; git show ${PREV:-HEAD}:"$f" > "$f" 2>/dev/null || rm -f "$f"; fi; done
+          git config user.name "xcpets-api-bot"; git config user.email "actions@users.noreply.github.com"
+          export GIT_INDEX_FILE=$RUNNER_TEMP/feed-index; rm -f "$GIT_INDEX_FILE"
+          git add -f $(node -p "require('./tools/feed-pull.js').FEED_FILES.filter(f=>require('fs').existsSync(f)).join(' ')") t
+          TREE=$(git write-tree); unset GIT_INDEX_FILE
+          if [ -z "$FRESH" ] && [ -n "$PREV" ] && [ "$(git rev-parse $PREV^{tree})" = "$TREE" ]; then echo "no change"; exit 0; fi
+          if [ -z "$FRESH" ] && [ -n "$PREV" ] && git diff --quiet $PREV $TREE -- api/pets.json api/ties.json t && ! git diff -U0 $PREV $TREE -- api/meta.json | grep -E '^[+-] ' | grep -v generatedAt | grep -q .; then echo "no change"; exit 0; fi
+          ours=$(node -p "require('./api/meta.json').blockHeight||0")
+          FEED=$(git commit-tree $TREE -m "api feed: block $ours" -m "Feed-Source: github-backup")
           for i in 1 2 3 4 5; do
-            git fetch origin main
-            ours=$(git show $FEED:api/meta.json | bh); theirs=$(git show origin/main:api/meta.json | bh)
-            # Server feed (xcpets-bot-1) is the primary writer; if it already published our block or newer, this run is redundant.
-            if [ "$theirs" -ge "$ours" ]; then echo "::notice::main already at block $theirs (ours $ours); skipping"; exit 0; fi
-            if ! git merge --no-edit --no-ff origin/main; then
-              # Our feed data is newer: keep our whole copy of every feed file this run wrote (never mix JSON hunks).
-              BAD=$(git diff --name-only --diff-filter=U | grep -vE '^(api|t)/' || true)
-              if [ -n "$BAD" ]; then echo "merge conflict outside api/ t/: $BAD"; git merge --abort; exit 1; fi
-              echo "$FILES" | xargs -r git checkout $FEED --
-              if [ -n "$(git diff --name-only --diff-filter=U)" ]; then echo "unresolved: $(git diff --name-only --diff-filter=U)"; git merge --abort; exit 1; fi
-              for f in api/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || { echo "bad json $f"; git merge --abort; exit 1; }; done
-              git commit --no-edit -q
-              echo "merge conflict on feed files resolved with our newer block $ours (main was $theirs)"
-            fi
-            if git push origin HEAD:main; then echo "pushed"; echo "pushed=1" >> "$GITHUB_OUTPUT"; exit 0; fi
-            git reset -q --hard $FEED
+            git fetch -q --depth=1 origin +refs/heads/feed:refs/remotes/origin/feed 2>/dev/null || true
+            CUR=$(git rev-parse -q --verify refs/remotes/origin/feed || true)
+            theirs=$( (git show ${CUR:-none}:api/meta.json 2>/dev/null || echo '{}') | bh); onmain=$(git show origin/main:api/meta.json 2>/dev/null | bh)
+            if [ "${theirs:-0}" -ge "$ours" ] || [ "${onmain:-0}" -ge "$ours" ]; then echo "::notice::a feed at block $theirs / $onmain (main) is already out (ours $ours); skipping"; exit 0; fi
+            if git push -q --force-with-lease=refs/heads/feed:${CUR} origin $FEED:refs/heads/feed; then echo "published block $ours to the feed branch"; echo "pushed=1" >> "$GITHUB_OUTPUT"; exit 0; fi
             sleep $((i * 10))
           done
           echo "push failed after retries"; exit 1

@@ -29,7 +29,8 @@
   function zSum(L) { return L.reduce(function (a, q) { return a + (q.amount || 0); }, 0); }
   function zParse(tag) { var t = V.parseTag ? V.parseTag(tag) : null; if (t && t.action === 'cemr' && V.cemRunsResolve) { var w = world(); t = w ? V.cemRunsResolve(w, ME, t, (S.tip || 0) + 1) : null; } return t; }
   function zFewest(a, r, w, b) { var pp = function (q) { return V.cemPetAmount ? V.cemPetAmount(w, q, b) : q; }; return (r && r.length && r.length <= a.length ? r : a).map(pp); } /* fewest burns; from the runs gate every pet burn is priced per pet (V.cemPetAmount), so the form never changes the total */
-  function zFeedPlans(w, z, ids, b) { return zFewest(zFeedPlansList(w, z, ids, b), V.cemRunsPlan ? V.cemRunsPlan(w, 'zfeed', z, ids, ME, b) : null, w, b); }
+  function zCount(w, kind, z, ids, b) { return ids && ids.length && V.cemCountPlan ? V.cemCountPlan(w, kind, z, ids, ME, b) : null; } /* CEMETERY BY COUNT (Dec 2 2026): a pick in count order = one burn */
+  function zFeedPlans(w, z, ids, b) { var c = zCount(w, 'zfeed', z, ids, b); return zFewest(zFewest(zFeedPlansList(w, z, ids, b), V.cemRunsPlan ? V.cemRunsPlan(w, 'zfeed', z, ids, ME, b) : null, w, b), c, w, b); }
   function zFeedPlansList(w, z, ids, b) { var s = ids.slice().sort(function (a, c) { return a - c; }).filter(function (x, i, A) { return !i || A[i - 1] !== x; }), out = [], i = 0, cost = V.cemCost(w, 'zmeal', b);
     while (i < s.length) {
       var lst = [], k = i; while (k < s.length) { var t = 'pet:zfeed:' + z + ':' + lst.concat([s[k]]).map(zB32).join('.'); if (t.length > 34) break; lst.push(s[k]); k++; }
@@ -156,7 +157,7 @@
    * live chance (V.cemResInfo on the zombie with the ticked pets added, read-only). Packing: the rules parse only the list form for rpl / rplg
    * (pet:rpl:Z:A.B.C, base-32, ascending, 34 bytes; there is no range form for rpl), so picks are packed greedily into as few list tags as fit,
    * one Resurrection pledge fee (V.cemCost 'rpl') per burn. Pledged pets are only used up when the Resurrection is tried. Rules unchanged. */
-  function zRplPlans(w, z, act, ids, b) { var L = zRplPlansList(w, z, act, ids, b); return act === 'rpl' && ids.length && V.cemRunsPlan ? zFewest(L, V.cemRunsPlan(w, 'rpl', z, ids, ME, b), w, b) : act === 'rpl' ? zFewest(L, null, w, b) : L; }
+  function zRplPlans(w, z, act, ids, b) { var L = zRplPlansList(w, z, act, ids, b); if (act === 'rpl') L = zFewest(L, zCount(w, 'rpl', z, ids, b), w, b); return act === 'rpl' && ids.length && V.cemRunsPlan ? zFewest(L, V.cemRunsPlan(w, 'rpl', z, ids, ME, b), w, b) : act === 'rpl' ? zFewest(L, null, w, b) : L; }
   function zRplPlansList(w, z, act, ids, b) { var s = ids.slice().sort(function (a, c) { return a - c; }).filter(function (x, i, A) { return !i || A[i - 1] !== x; }), out = [], i = 0, cost = V.cemCost(w, 'rpl', b);
     while (i < s.length) { var lst = [], k = i; while (k < s.length) { var t = 'pet:' + act + ':' + z + ':' + lst.concat([s[k]]).map(zB32).join('.'); if (t.length > 34) break; lst.push(s[k]); k++; }
       if (!lst.length) { i++; continue; } out.push({ tag: 'pet:' + act + ':' + z + ':' + lst.map(zB32).join('.'), amount: cost, petId: z, label: 'rpl', zEat: lst }); i = k; }

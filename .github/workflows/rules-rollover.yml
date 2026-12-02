@@ -50,6 +50,9 @@ jobs:
       - if: steps.pick.outputs.run == '1'
         uses: actions/checkout@v4
         with: { fetch-depth: 1, path: after }
+      - if: steps.pick.outputs.run == '1'
+        name: Newest game feed (the feed branch, Dec 2 2026)
+        run: node after/tools/feed-pull.js || echo "::warning::feed-pull failed; using the checkout's feed"
       - if: steps.pick.outputs.run == '1' && steps.pick.outputs.before != ''
         uses: actions/checkout@v4
         with: { fetch-depth: 1, ref: '${{ steps.pick.outputs.before }}', path: before }
