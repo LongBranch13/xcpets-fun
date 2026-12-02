@@ -40,7 +40,17 @@
       if (!shown(el) || scrollerX(el)) return; var r = el.getBoundingClientRect();
       if (r.right > W + 2 && r.right > wr && getComputedStyle(el).position !== 'fixed') { wr = r.right; worst = el; }
     });
-    add('page-wider-than-screen', worst || document, 'page scrolls sideways by ' + dx + 'px' + (worst ? ' (widest: ' + Math.round(wr) + 'px)' : ''));
+    /* nothing shown sticks out: name what does (hidden, fixed, inside a sideways scroller or a ::before / ::after), so a red run says
+       which element to fix instead of only "document" (Dec 2 2026: ranking.html went 3px wide on CI only) */
+    var why = '';
+    if (!worst) {
+      var hid = null, hr = 0;
+      document.querySelectorAll('body *').forEach(function (el) { var r = el.getBoundingClientRect(); if (r.right > W + 2 && r.right > hr) { hr = r.right; hid = el; } });
+      if (hid) { var cs = getComputedStyle(hid); why = ' (sticking out: ' + hid.tagName.toLowerCase() + (hid.id ? '#' + hid.id : '') + (typeof hid.className === 'string' && hid.className ? '.' + hid.className.trim().split(/\s+/).join('.') : '') +
+        ' right ' + Math.round(hr) + 'px, ' + (shown(hid) ? '' : 'not shown, ') + 'position ' + cs.position + (scrollerX(hid) ? ', in a sideways scroller' : '') + ', transform ' + cs.transform + ')'; }
+      else why = ' (no element box past the edge: a ::before/::after, an outline/shadow or a margin)';
+    }
+    add('page-wider-than-screen', worst || document, 'page scrolls sideways by ' + dx + 'px' + (worst ? ' (widest: ' + Math.round(wr) + 'px)' : why));
   }
 
   /* 1b. an open dialog that is not on screen (Nov 25 2026: the Grinder's style id clashed with the Mythic God road's, so its dialog
