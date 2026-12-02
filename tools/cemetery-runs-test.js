@@ -32,8 +32,14 @@ const GATE0 = V.cemRunsGate(); ok(GATE0 == null || Number.isInteger(GATE0), 'gat
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== 'function').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 const sig = w => canon({ pets: w.pets, items: w.items, log: w.log.map(x => [x.block, x.tx, x.kind, x.msg]) });
 V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), s0 = sig(w0); w0 = null;
-V._setCemRunsActivation(nb); const w = V.replay(rows, hashes, [], opts(tip));
-ok(sig(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): same replay with the gate null and with the gate at tip + 1');
+/* Dec 2 2026: still 420-600 s on CI with the fork (timed out on PR 420), so the gate-null = gate-at-tip+1 proof (the second full
+ * replay, about a third of the time) runs in tools/cemetery-runs-full-test.js (--full), like dip / pantry; here the gated world
+ * branches off the checkpoint. */
+const FULL = A.includes('--full');
+V._setCemRunsActivation(nb); const w = FULL ? V.replay(rows, hashes, [], opts(tip)) : V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkUse: tip }));
+if (FULL) ok(sig(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): same replay with the gate null and with the gate at tip + 1');
+if (FULL) { V._setCemRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok') + '  (full replay proof only; the scenarios run in cemetery-runs-test.js)'); process.exit(fails ? 1 : 0); }
+else ok(w.tip === tip || w.pets.length > 0, 'live world (' + rows.length + ' burns, tip ' + tip + ') with the gate at tip + 1, branched off the checkpoint (full proof: cemetery-runs-full-test.js)');
 ok(V.cemOn(nb), 'cemetery loop is on at tip + 1');
 /* 2. burns needed: list form (what the altar / zombie picker sends today) vs runs */
 function listBurns(kind, id, ids) { let n = 0, cur = []; ids.slice().sort((a, c) => a - c).forEach(x => { const t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind, id, t, nb).ok) cur = t; else { n++; cur = [x]; } }); return n + (cur.length ? 1 : 0); }
