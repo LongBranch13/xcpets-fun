@@ -31,12 +31,12 @@ export function lines(s) {
     const pct = Math.floor(cm.fed / COMMUNITY_MYTHIC * 100);
     out.push("⏳ " + C.name + " is " + pct + "% of the way to Mythic. Burn " + RAISER_MIN + "+ XCPETS before it gets there = " + C.prize + ". Top 3 raisers also get " + C.top + ".");
     out.push("⏳ " + C.name + " is " + pct + "% to Mythic. When it hits, every burn costs HALF and " + C.next);
-    if (pct >= 80) out.push("\u{1F6A8} " + C.name + " is " + pct + "% to Mythic. Last chance to get on the raiser list!");
+    if (pct >= 80) out.push("\u{1F6A8} " + C.name + " is " + pct + "% to Mythic. Last chance to get on the raiser list. The chain remembers who showed up.");
   }
   if (tip) for (const g of SOON) { const n = g.block - tip; if (n > 0 && n <= g.within) out.push(g.text.replace("{n}", fmt(n)).replace("{t}", eta(n))); }
   /* hatched = the newest pet number = every pet ever born (bought, bred, gifted; eggs not fed yet too), so "born", not "hatched".
      No "every block someone cracks an egg": on Nov 29 2026 only 85 of the last 1,008 blocks had a new pet. */
-  if (s.hatched > 0) out.push("\u{1F95A} " + fmt(s.hatched) + " pets born so far. The next Legendary could be yours.");
+  if (s.hatched > 0) out.push("\u{1F95A} " + fmt(s.hatched) + " pets born so far. The next Legendary is out there. Could be yours.");
   return out;
 }
 /** line(s, seed): one line, picked by the post's key so lines rotate between posts (and a post always gets the same line). */

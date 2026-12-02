@@ -15,12 +15,12 @@ const MYTHIC = 6906900, STEPS = [{ id: 90, at: 0.9 }, { id: 99, at: 0.99 }];
 const n = x => Number(x).toLocaleString('en-US');
 const ord = k => ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][k] || ('number ' + k);
 function halvingTexts() { return {
-  care90: (c) => '⭐🐸 HALVING WATCH 🐸⭐\nLord Kek is about 90% of the way to Mythic (' + n(Math.floor(c)) + ' of ' + n(MYTHIC) + ' care). When STAR LORD KEK takes him all the way, every burn costs half, 6 blocks later.\nxcpets.fun',
-  care99: (c) => '⭐🐸 HALVING VERY CLOSE 🐸⭐\nLord Kek is 99% of the way to Mythic (' + n(Math.floor(c)) + ' of ' + n(MYTHIC) + ' care). The next big feed could set the halving: every burn costs half 6 blocks after he reaches Mythic.\nxcpets.fun',
-  set1: (b, h) => '⭐🐸 THE HALVING IS SET 🐸⭐\nSTAR LORD KEK defeated Lord Kek at block ' + n(b) + '. Lord Kek is in Cold Storage. From block ' + n(h) + ' (6 blocks, about an hour) every burn costs half: hatching, meals, gear spins, fights, breeding, community rolls and community feeding.\nxcpets.fun',
-  setN: (k, h) => '⭐ HALVING ' + k + ' IS SET ⭐\nA community pet went to Cold Storage. From block ' + n(h) + ' every burn costs half again (the ' + ord(k) + ' halving).\nxcpets.fun',
-  dayN: (k, h) => '⭐ HALVING ' + k + ' IN ABOUT A DAY ⭐\nAt block ' + n(h) + ' every burn costs half again, for the new community pet.\nxcpets.fun',
-  soonN: (k, h) => '⭐ HALVING ' + k + ' IN 6 BLOCKS ⭐\nAbout an hour to go: from block ' + n(h) + ' every burn costs half again.\nxcpets.fun' }; }
+  care90: (c) => '⭐🐸 HALVING WATCH 🐸⭐\nLord Kek is about 90% of the way to Mythic (' + n(Math.floor(c)) + ' of ' + n(MYTHIC) + ' care). When STAR LORD KEK takes him all the way, every burn costs half, 6 blocks later. Position yourself. 🗿\nxcpets.fun',
+  care99: (c) => '⭐🐸 HALVING VERY CLOSE 🐸⭐\nLord Kek is 99% of the way to Mythic (' + n(Math.floor(c)) + ' of ' + n(MYTHIC) + ' care). The next big feed could set the halving: every burn costs half 6 blocks after he reaches Mythic. Somebody is about to make history. 👀\nxcpets.fun',
+  set1: (b, h) => '⭐🐸 THE HALVING IS SET 🐸⭐\nSTAR LORD KEK defeated Lord Kek at block ' + n(b) + '. Lord Kek is in Cold Storage. From block ' + n(h) + ' (6 blocks, about an hour) every burn costs half: hatching, meals, gear spins, fights, breeding, community rolls and community feeding. Same game. Half the burn. 🗿\nxcpets.fun',
+  setN: (k, h) => '⭐ HALVING ' + k + ' IS SET ⭐\nA community pet went to Cold Storage. From block ' + n(h) + ' every burn costs half again (the ' + ord(k) + ' halving). Same game. Half the burn. 🗿\nxcpets.fun',
+  dayN: (k, h) => '⭐ HALVING ' + k + ' IN ABOUT A DAY ⭐\nAt block ' + n(h) + ' every burn costs half again, for the new community pet. Plan accordingly. 👀\nxcpets.fun',
+  soonN: (k, h) => '⭐ HALVING ' + k + ' IN 6 BLOCKS ⭐\nAbout an hour to go: from block ' + n(h) + ' every burn costs half again. Be ready or be late. 🗿\nxcpets.fun' }; }
 /** events(w, tip, V): every warning step that is due at tip, oldest first, as { id, kind, text }. Pure, no I/O. */
 function halvingEvents(w, tip, V) { const T = halvingTexts(), out = [];
   const care = w && w.kek ? w.kek.fed : 0, km = w && w.kekMythic, mythic = (V && V.COMMUNITY_THRESHOLDS && V.COMMUNITY_THRESHOLDS[5]) || MYTHIC;

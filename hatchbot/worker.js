@@ -14,7 +14,7 @@ import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji p
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
 var SITE = "https://xcpets.fun";
-var HELP = "\u{1F438} HatchBot commands\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\nPlay at xcpets.fun";
+var HELP = "\u{1F5FF} HatchBot. Here's what I do:\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\nThe chain remembers everything. Make sure it remembers you. xcpets.fun";
 var BOT_COMMANDS = [["play", "Open the XCPETS app inside Telegram"], ["pet", "Pet card: /pet, /pet 123, /pet <name>, /pet <species>"], ["burns", "XCPETS burned all time and today"], ["whosthat", "Guess the pet from its silhouette"], ["breed", "A real breed from the chain (/breed <pet>)"], ["battle", "A real arena battle (/battle <pet>)"], ["meme", "A random XCPETS meme"], ["chainday", "Current 144-block game day and blocks left"], ["stickers", "XCPETS stickers and emoji of every pet"], ["bug", "Report a bug to the XCPETS team"], ["help", "List HatchBot commands"]];
 var RATE_ON = !!(AUTO.commands && AUTO.commands.rate === true);
 if (RATE_ON) { HELP = HELP.replace("\n/meme ", "\n/rate \xB7 HatchBot rates a pet (/rate 42, /rate <name>)\n/meme "); BOT_COMMANDS.splice(5, 0, ["rate", "HatchBot rates a pet (/rate <pet>)"]); }
@@ -39,7 +39,7 @@ function cmdRate(S, args) {
   return { text: "\u{1F4CB} #" + p.id + " " + p.name + " (" + p.tier + " " + p.speciesLabel + ", " + p.stage + ")\n" + L.join("\n") + "\nHatchBot rating: " + score + "/10\n" + link(p.id), ids: [p.id] };
 }
 var LIMITS = { userCooldownMs: 5e3, maxPerHour: 30, memeChatMs: 15e3, roundMs: 60e3, lateS: 120, lateMaxS: 24 * 3600 };
-var SORRY = "Sorry for the slow reply, I was offline for a bit.";
+var SORRY = "I was away for a bit. I'm back now.";
 async function hookSecret(token) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("hatchbot:" + token));
   return Array.from(new Uint8Array(d)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 48);
@@ -82,7 +82,7 @@ var capText = (t, n) => t.length > (n || 1e3) ? t.slice(0, (n || 1e3) - 1) + "\u
 async function cmdSeason() {
   let cfg = null;
   try { const r = await fetch(SITE + "/data/seasons.json", { cf: { cacheTtl: 300, cacheEverything: true } }); if (r.ok) cfg = await r.json(); } catch (e) { }
-  if (!cfg || !cfg.announce) return "\u{1F440} Seasons are coming to XCPETS. Stay tuned.";
+  if (!cfg || !cfg.announce) return "\u{1F440} Seasons are coming to XCPETS. That's all you get for now.";
   const b = await tipNow();
   if (!b) return "The chain is not answering right now. Try again in a minute.";
   const L = cfg.length || 4032, T = cfg.tease || 1008, S = cfg.seasons || [];
@@ -91,7 +91,7 @@ async function cmdSeason() {
   if (live) { const left = live.start + L - b; return (live.emoji || "") + " Season " + live.n + ": " + live.name + " is LIVE\nLimited " + live.egg + "s are out. Finale boss: " + live.boss + ".\nEnds in " + fmt(left) + " blocks (about " + about(left) + "), at block " + fmt(live.start + L) + ".\n\nPlay at xcpets.fun"; }
   const next = S.find((s) => b < s.start);
   if (next) { const left = next.start - b; return (next.emoji || "") + " Season " + next.n + ": " + next.name + "\n" + next.tagline + "\nStarts in " + fmt(left) + " blocks (about " + about(left) + "), at block " + fmt(next.start) + "." + (left <= T ? "\nLimited " + next.egg + "s drop at the start." : ""); }
-  return "No season is running right now. The next one will be announced here.";
+  return "No season is running right now. The next one gets announced here first. \u{1F5FF}";
 }
 // ---------- game data (read-only, public feeds) ----------
 var PETS = null, WORLD = null, ME = null;
@@ -413,17 +413,17 @@ async function cmdPet(env, S, args) {
   let row, lead = "", pool;
   const m = /^#?\s*(\d{1,12})$/.exec(q), sp = q ? speciesOf(q) : null;
   if (!q) row = pick(S.rows.filter((r) => aliveRow(S, r)));
-  else if (m) { row = S.byId.get(Number(m[1])); if (!row) return { text: "There's no pet #" + fmt0(m[1]) + " yet. Pets go up to #" + fmt0(S.rows.length ? S.rows[S.rows.length - 1][0] : 0) + ". Try /pet for a random one." }; }
+  else if (m) { row = S.byId.get(Number(m[1])); if (!row) return { text: "No pet #" + fmt0(m[1]) + " yet. Give it time. Pets go up to #" + fmt0(S.rows.length ? S.rows[S.rows.length - 1][0] : 0) + ". Try /pet for a random one." }; }
   else if (sp) {
     const si = S.d.species.indexOf(sp);
     pool = S.rows.filter((r) => r[2] === si && aliveRow(S, r)); if (!pool.length) pool = S.rows.filter((r) => r[2] === si);
-    if (!pool.length) return { text: "No " + sp + " pets have hatched yet. Try /pet for a random one." };
+    if (!pool.length) return { text: "No " + sp + " pets have hatched yet. Someone has to be first. Try /pet for a random one." };
     row = pick(pool); lead = "Random " + (S.d.speciesLabel[si] || sp) + " (1 of " + fmt0(pool.length) + "):";
   } else if (/^[\p{L}\p{N} '\-.]{1,30}$/u.test(q)) {
     pool = findRows(S, q);
     if (!pool.length) return { text: "I couldn't find a pet or species called \"" + q.slice(0, 30) + "\". Try /pet 123, /pet Pori, /pet dodo, or /pet help." };
     const live = pool.filter((r) => aliveRow(S, r)); row = pick(live.length ? live : pool);
-    if (pool.length > 1) lead = fmt0(pool.length) + " pets are named " + row[1] + ". Here's one (use /pet <number> for a specific one):";
+    if (pool.length > 1) lead = fmt0(pool.length) + " pets are named " + row[1] + ". Popular name. Here's one (use /pet <number> for a specific one):";
   } else return { text: "I didn't get that. Try /pet, /pet 123, /pet Pori or /pet dodo. /pet help lists them all." };
   const p = view(S, row);
   await withZombie(p);
@@ -436,12 +436,12 @@ async function cmdBreed(env, S, args) {
     if (!f.length) return { text: "I couldn't find that pet. Try /breed 4104 or /breed with no number." };
     const ids = new Set(f.map((r) => r[0]));
     kids = kids.filter((k) => ids.has(k[0]) || k[13].some((x) => ids.has(x)));
-    if (!kids.length) return { text: (f.length === 1 ? "#" + f[0][0] + " " + f[0][1] : "That pet") + " hasn't been in a breed yet." };
+    if (!kids.length) return { text: (f.length === 1 ? "#" + f[0][0] + " " + f[0][1] : "That pet") + " hasn't been in a breed yet. Saving itself." };
   }
   if (!kids.length) return { text: "No breeds on chain yet." };
   const k = view(S, pick(kids)), A = view(S, S.byId.get(k.parents[0])), B = view(S, S.byId.get(k.parents[1]));
   if (!A || !B) return { text: "That breed's parents are missing from the feed right now. Try again in a bit." };
-  return { text: ["\u{1F49E} Real breed, block " + fmt0(k.hatchBlock) + ":", "#" + A.id + " " + A.name + " (" + A.speciesLabel + ", " + A.tier + ") \xD7 #" + B.id + " " + B.name + " (" + B.speciesLabel + ", " + B.tier + ")", "= #" + k.id + " " + k.name + " (" + k.speciesLabel + ", " + k.tier + ", now " + k.stage + ")" + (k.hybrid ? " \u{1F9EC} hybrid!" : ""), link(k.id)].join("\n"), ids: [A.id, B.id, k.id] };
+  return { text: ["\u{1F49E} Real breed, block " + fmt0(k.hatchBlock) + ". Genes don't lie:", "#" + A.id + " " + A.name + " (" + A.speciesLabel + ", " + A.tier + ") \xD7 #" + B.id + " " + B.name + " (" + B.speciesLabel + ", " + B.tier + ")", "= #" + k.id + " " + k.name + " (" + k.speciesLabel + ", " + k.tier + ", now " + k.stage + ")" + (k.hybrid ? " \u{1F9EC} hybrid!" : ""), link(k.id)].join("\n"), ids: [A.id, B.id, k.id] };
 }
 async function cmdBattle(env, S, W, args) {
   let fs = W.fights;
@@ -450,13 +450,13 @@ async function cmdBattle(env, S, W, args) {
     if (!f.length) return { text: "I couldn't find that pet. Try /battle 42 or /battle with no number." };
     const ids = new Set(f.map((r) => r[0]));
     fs = fs.filter((x) => ids.has(x.a) || ids.has(x.b));
-    if (!fs.length) return { text: (f.length === 1 ? "#" + f[0][0] + " " + f[0][1] : "That pet") + " hasn't fought in the arena yet." };
+    if (!fs.length) return { text: (f.length === 1 ? "#" + f[0][0] + " " + f[0][1] : "That pet") + " hasn't fought in the arena yet. Nobody has dared." };
   }
   if (!fs.length) return { text: "No arena battles on chain yet." };
   const f = pick(fs), Wn = view(S, S.byId.get(f.winner)), Ls = view(S, S.byId.get(f.loser)), A = view(S, S.byId.get(f.a)), B = view(S, S.byId.get(f.b));
   if (!Wn || !Ls || !A || !B) return { text: "That battle's pets are missing from the feed right now. Try again in a bit." };
-  const intro = pick(["LADIES AND GENTLEMEN, LET'S GET READY TO RUMBLLLE!", "OH MY! WHAT A MATCH THIS WAS, FOLKS!", "BAH GAWD! LOOK AT THIS ONE FROM THE ARCHIVES!"]);
-  return { text: ["\u{1F94A} " + intro, "In this corner: #" + A.id + " " + A.name + " the " + A.speciesLabel + "! And in THAT corner: #" + B.id + " " + B.name + " the " + B.speciesLabel + "!", "Block " + fmt0(f.block) + "... and #" + Wn.id + " " + Wn.name + " WINS IT! " + Ls.name + " walks home with a black eye!", link(Wn.id)].join("\n"), ids: [f.a, f.b] };
+  const intro = pick(["LADIES AND GENTLEMEN, LET'S GET READY TO RUMBLLLE!", "BAH GAWD! LOOK AT THIS ONE FROM THE ARCHIVES!", "FROM THE CHAIN, WHERE NOTHING IS FORGOTTEN:", "ONLY ONE OF THEM WALKED OUT JACKED:"]);
+  return { text: ["\u{1F94A} " + intro, "In this corner: #" + A.id + " " + A.name + " the " + A.speciesLabel + "! And in THAT corner: #" + B.id + " " + B.name + " the " + B.speciesLabel + "!", "Block " + fmt0(f.block) + "... and #" + Wn.id + " " + Wn.name + " WINS IT! " + Ls.name + " walks home with a black eye. Written in the blocks forever.", link(Wn.id)].join("\n"), ids: [f.a, f.b] };
 }
 // /burns: plain burn totals only (Jake, Nov 24 2026: no community pet info here, and say "burners", not "wallets").
 // A burner = one address that ever destroyed XCPETS (every game action is a burn, so this is every address that ever played).
@@ -481,7 +481,7 @@ async function cmdBurns(env) {
     "\u26D3\uFE0F Today = chain day " + fmt(s.day) + ", since block " + fmt(s.dayStart) + "."
   ];
   if (chainTip - feedTip > 12) L.push("\u26A0\uFE0F The burn feed is " + fmt(chainTip - feedTip) + " blocks behind, so the newest burns may be missing.");
-  L.push("As of block " + fmt(feedTip) + ". " + SITE);
+  L.push("As of block " + fmt(feedTip) + ". Every one of them gone forever. On purpose. \u{1F5FF} " + SITE);
   return { text: L.join("\n") };
 }
 function burnStats(rows, tip) {
@@ -503,7 +503,7 @@ async function cmdWhosthat(env, S, chat, replyTo) {
   const now = Date.now();
   {
     const g = await roundGet(env, chat);
-    if (g && g.ends > now) return { text: "A round is already running! Reply to the silhouette photo with the species or name. Answer is revealed in " + Math.max(1, Math.round((g.ends - now) / 1e3)) + "s." };
+    if (g && g.ends > now) return { text: "A round is already running. Reply to the silhouette photo with the species or name. Answer is revealed in " + Math.max(1, Math.round((g.ends - now) / 1e3)) + "s." };
     if (g) await revealRound(env, g, "\u23F0 Time's up on the last round!");
   }
   const pool = TOKEN_IDS.filter((id) => { const r = S.byId.get(id); return r && aliveRow(S, r) && !/^hyb/.test(S.d.species[r[2]] || ""); });
@@ -511,7 +511,7 @@ async function cmdWhosthat(env, S, chat, replyTo) {
     const id = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
     let blob;
     try { const r = await fetch(spriteUrl(id), { cf: { cacheTtl: 3600 } }); if (!r.ok) continue; blob = await silhouettePng(await r.arrayBuffer()); } catch (e) { console.log("silhouette failed", id, e && e.message); continue; }
-    const p = view(S, S.byId.get(id)), text = "\u2753 WHO'S THAT PET? First to REPLY to this photo with its species or name wins. " + Math.round(LIMITS.roundMs / 1e3) + " seconds!";
+    const p = view(S, S.byId.get(id)), text = "\u2753 WHO'S THAT PET? First to REPLY to this photo with its species or name wins. Real keepers know. " + Math.round(LIMITS.roundMs / 1e3) + " seconds!";
     await roundPut(env, { chat_id: String(chat), pet_id: id, species: p.species, name: norm(p.name), ends: now + LIMITS.roundMs, started: now });
     const form = new FormData();
     form.append("chat_id", String(chat)); form.append("caption", text);
@@ -542,7 +542,7 @@ async function checkGuess(env, msg) {
   const who = msg.from && msg.from.username ? "@" + msg.from.username : msg.from && msg.from.first_name || "Someone";
   let p = null;
   try { const S = await loadPets(); p = view(S, S.byId.get(g.pet_id)); } catch (e) {}
-  await sendCard(env, chat, msg.message_id, "\u{1F389} " + who + " got it! It's #" + g.pet_id + (p ? " " + p.name + " the " + p.speciesLabel : "") + ". Bragging rights are yours.\n" + link(g.pet_id), [g.pet_id]);
+  await sendCard(env, chat, msg.message_id, "\u{1F389} " + who + " got it! It's #" + g.pet_id + (p ? " " + p.name + " the " + p.speciesLabel : "") + ". Bragging rights are yours. Use them loudly. \u{1F5FF}\n" + link(g.pet_id), [g.pet_id]);
   return true;
 }
 
@@ -613,7 +613,7 @@ async function command(env, msg) {
       console.log("bug save failed", e && e.message);
       return reply("Sorry, I couldn't save that report right now (the bot's storage is busy). Please post it in the chat so the team sees it, or try /bug again later.");
     }
-    return reply("\u{1F41E} Thanks, got it! Your report is logged for the XCPETS team (it shows on GitHub with your first name only).");
+    return reply("\u{1F41E} Got it. Your report is logged for the XCPETS team (it shows on GitHub with your first name only). Bugs don't last long here. \u{1F5FF}");
   }
   if (cmd === "/meme") {
     /* if Telegram can't fetch a picture (a site hiccup), try one other meme instead of failing silently */

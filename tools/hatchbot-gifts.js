@@ -10,8 +10,8 @@ function label(w, id) { const p = w.byId[id]; if (!p) return '#' + id; const m =
 function messages(w) { const out = [], swaps = {};
   (w.giftLog || []).forEach(g => { const p = w.byId[g.petId] || {}, m = !!p.mythicCare || p.stage >= 5; if (!(m || g.tier >= 3)) return;
     if (g.swap) { (swaps[g.swap] = swaps[g.swap] || []).push(g); return; }
-    out.push({ key: 'gift-' + g.tx + '-' + g.petId, at: g.block, text: '🎁 A ' + label(w, g.petId) + ' was just gifted to a new keeper' + (g.gear ? ', gear and all' : '') + '!' }); });
-  Object.keys(swaps).forEach(n => { const X = (w.swaps || [])[n - 1]; if (!X) return; out.push({ key: 'swap-' + X.doneTx, at: X.doneBlock, text: '🔁 Pet swap! ' + label(w, X.mine) + ' and ' + label(w, X.theirs) + ' traded homes.' }); });
+    out.push({ key: 'gift-' + g.tx + '-' + g.petId, at: g.block, text: '🎁 A ' + label(w, g.petId) + ' was just gifted to a new keeper' + (g.gear ? ', gear and all' : '') + '. Generosity looks good on you. 🗿' }); });
+  Object.keys(swaps).forEach(n => { const X = (w.swaps || [])[n - 1]; if (!X) return; out.push({ key: 'swap-' + X.doneTx, at: X.doneBlock, text: '🔁 PET SWAP. ' + label(w, X.mine) + ' and ' + label(w, X.theirs) + ' traded homes. Both sides think they won. 🤝' }); });
   return out; }
 function guard(t) { return !/(bc1|\b[13][a-km-zA-HJ-NP-Z1-9]{25,}|https?:|www\.|@\w|\d\s*x\b|price|sats?\b)/i.test(t); }
 async function send(text, cfg) { cfg = Object.assign({}, DEFAULT, cfg || {}); if (cfg.enabled !== true || !cfg.token || !cfg.chat) return { sent: false, reason: 'disabled' };

@@ -140,16 +140,16 @@ const nmHy = (p) => p ? (p.hy ? "#" + p.id + " " + p.name + " the " + p.label : 
 const plink = (p) => p ? "\nxcpets.fun/pet.html?id=" + p.id : "";
 const an = (s) => /^[AEIOU]/i.test(s) ? "an" : "a";
 export const T = {
-  firstPlayerMythic: [(p, x) => `\u2728 ${p} just reached Mythic, and it's their keeper's very first! What a moment \u{1F389}${x}`, (p, x) => `\u{1F31F} First Mythic for this keeper: ${p} made it all the way! Snacks well spent \u2728${x}`],
-  mythic: [(p, x) => `\u2728 ${p} just hit Mythic! Fully grown and glowing \u{1F31F}${x}`, (p, x) => `\u{1F31F} Another Mythic joins the ranks: ${p}! Well fed, well loved \u2728${x}`],
-  hybrid: [(l, n, m) => `\u{1F9EC} New hybrid${n > 1 ? "s" : ""} bred: ${l}!${m} ${n > 1 ? "Their eggs are" : "The egg is"} waiting for a first meal \u{1F95A}`, (l, n, m) => `\u{1F95A}\u{1F9EC} Breeding pen news: ${l} just arrived as ${n > 1 ? n + " brand-new hybrid eggs" : "a brand-new hybrid egg"}!${m}`, (l, n, m) => `\u{1F9EA} Breeding lab update: ${l} ${n > 1 ? "are" : "is"} here!${m} Never seen a mix like ${n > 1 ? "these" : "this one"} \u{1F9EC}`],
-  hatch: [(l) => `\u{1F95A}\u2728 Hatch highlights: ${l}! Lucky eggs today \u{1F340}`, (l) => `\u{1F389} The eggs were generous: ${l}!`, (l) => `\u2728 Shiny ones out of the shell: ${l}! Congrats, keepers \u{1F95A}`],
-  battle: [(w, l, sp) => `\u2694\uFE0F ${w} beat ${l} in the arena${sp ? " and walked off with the " + sp : ""}! GG \u{1F94A}`, (w, l, sp) => `\u{1F94A} Battle result: ${w} wins against ${l}${sp ? " and takes the " + sp : ""}. Someone get ${l.replace(/^#\d+ /, "")} an ice pack \u{1F9CA}`, (w, l, sp) => `\u{1F3C6} ${w} takes the W over ${l}${sp ? " (loot: " + sp + ")" : ""}! The arena is heating up \u2694\uFE0F`],
-  streak: [(w, n, l) => `\u{1F525} ${w} is on a ${n}-win streak! Latest victim: ${l}. Who's brave enough to try next? \u2694\uFE0F`, (w, n, l) => `\u2694\uFE0F\u{1F525} ${n} wins in a row for ${w} (just beat ${l})! Arena champion energy \u{1F3C6}`],
-  cmStage: [(c, s) => `\u{1F451}\u2728 ${c}, the community pet, just grew into ${an(s)} ${s}! Every burn feeds the community pet, so this one's on all of us \u{1F49C}`, (c, s) => `\u{1F451} Big news: ${c}, the community pet, reached the ${s} stage! Thanks to every keeper who burned along the way \u2728`],
-  cmMythic: [(c) => `\u{1F451}\u{1F31F} ${c}, the community pet, is MYTHIC! Every single burn in the game helped get here. What a team \u{1F49C}\u2728`],
-  burn: [(a) => `\u{1F525} ${fmt(a)} XCPETS burned playing the game so far! That's ${fmt(a / 1e6)}M of the 100M supply turned into hatches, meals, rolls and battles \u{1F95A}`, (a) => `\u{1F525}\u{1F525} Milestone: ${fmt(a)} XCPETS have now been burned for pets. ${fmt(a / 1e6)}M down, all of it gameplay \u{1F3AE}`],
-  count: [(m, p) => `\u{1F95A} ${fmt(m)} pets have hatched in XCPETS!${p ? " Number " + fmt(m) + " is " + p + "." : ""} Welcome to the world, little ones \u{1F389}`, (m, p) => `\u{1F389} Pet #${fmt(m)} just hatched${p ? ": say hi to " + p.replace(/^#\d+ /, "") : ""}! The XCPETS world keeps growing \u{1F95A}`],
+  firstPlayerMythic: [(p, x) => `✨ ${p} just reached Mythic, and it's their keeper's very first. Welcome to the club \u{1F5FF}${x}`, (p, x) => `\u{1F31F} First Mythic for this keeper: ${p} made it all the way. Most never do ✨${x}`],
+  mythic: [(p, x) => `✨ ${p} just hit Mythic. Fully grown, fully glowing \u{1F5FF}${x}`, (p, x) => `\u{1F31F} Another Mythic joins the ranks: ${p}. Fed right, raised right ✨${x}`],
+  hybrid: [(l, n, m) => `\u{1F9EC} New hybrid${n > 1 ? "s" : ""} bred: ${l}.${m} ${n > 1 ? "Their eggs are" : "The egg is"} waiting for a first meal. Nobody knows what hatches \u{1F95A}`, (l, n, m) => `\u{1F95A}\u{1F9EC} Breeding pen news: ${l} just arrived as ${n > 1 ? n + " brand-new hybrid eggs" : "a brand-new hybrid egg"}.${m} Built different from the shell`, (l, n, m) => `\u{1F9EA} Breeding lab: ${l} ${n > 1 ? "are" : "is"} here.${m} Never seen a mix like ${n > 1 ? "these" : "this one"}. Neither have you \u{1F9EC}`],
+  hatch: [(l) => `\u{1F95A}✨ Hatch highlights: ${l}. Some eggs just hit different \u{1F5FF}`, (l) => `\u{1F389} The eggs chose violence today: ${l}`, (l) => `✨ Out of the shell and already better than you: ${l} \u{1F95A}`],
+  battle: [(w, l, sp) => `⚔️ ${w} beat ${l} in the arena${sp ? " and walked off with the " + sp : ""}. Never in doubt \u{1F5FF}`, (w, l, sp) => `\u{1F94A} Battle result: ${w} wins against ${l}${sp ? " and takes the " + sp : ""}. Someone get ${l.replace(/^#\d+ /, "")} an ice pack \u{1F9CA}`, (w, l, sp) => `\u{1F3C6} ${w} takes the W over ${l}${sp ? " (loot: " + sp + ")" : ""}. The arena remembers ⚔️`],
+  streak: [(w, n, l) => `\u{1F525} ${w} is on a ${n}-win streak. Latest victim: ${l}. Who's brave enough to try next? ⚔️`, (w, n, l) => `⚔️\u{1F525} ${n} wins in a row for ${w} (just beat ${l}). Absolutely jacked \u{1F4AA}`],
+  cmStage: [(c, s) => `\u{1F451}✨ ${c}, the community pet, just grew into ${an(s)} ${s}. Every burn feeds the community pet, so this one's on all of us \u{1F4AA}`, (c, s) => `\u{1F451} ${c}, the community pet, reached the ${s} stage. Raised by every keeper who burned. That's a spine \u{1F5FF}`],
+  cmMythic: [(c) => `\u{1F451}\u{1F31F} ${c}, the community pet, is MYTHIC. Every single burn in the game helped get here. Other games are coping \u{1F5FF}✨`],
+  burn: [(a) => `\u{1F525} ${fmt(a)} XCPETS burned playing the game so far. That's ${fmt(a / 1e6)}M of the 100M supply turned into hatches, meals, rolls and battles. Gone forever. On purpose \u{1F5FF}`, (a) => `\u{1F525}\u{1F525} Milestone: ${fmt(a)} XCPETS have now been burned for pets. ${fmt(a / 1e6)}M down, all of it gameplay. Nobody prints more \u{1F4AA}`],
+  count: [(m, p) => `\u{1F95A} ${fmt(m)} pets have hatched in XCPETS.${p ? " Number " + fmt(m) + " is " + p + "." : ""} The chain remembers every one \u{1F5FF}`, (m, p) => `\u{1F389} Pet #${fmt(m)} just hatched${p ? ": say hi to " + p.replace(/^#\d+ /, "") : ""}. The XCPETS world keeps growing. They never stop coming \u{1F95A}`],
 };
 const parentsOf = (P, p) => { const ps = (p.parents || []).filter((x) => x != null), pn = (id) => { const r = rowById(P, id); return (r ? r[1] + " " : "") + "#" + id; }; return ps.length >= 2 ? "\nParents: " + pn(ps[0]) + " \u00D7 " + pn(ps[1]) : ""; };
 const cmName = (meta, W) => { const c = meta && meta.community && meta.community.current; if (c && c.name) return (c.the ? "The " : "") + c.name; return W && W.cm && W.cm.name ? W.cm.name : "the community pet"; };
@@ -271,7 +271,7 @@ export function tieDigest(posts, st, nowMs, hours) {
   if (!st.tieQ.length || !due) return [];
   const q = st.tieQ; st.tieQ = []; st.lastTie = nowMs;
   if (q.length === 1) return [{ type: "tie", prio: 1, keys: [q[0].k], block: q[0].block, text: q[0].text, photo: SITE + "/t/" + q[0].id + ".png" }];
-  const text = ("\u{1F517} " + q.length + " PETS TOKENIZED! " + list(q.map((x) => x.name + " #" + x.id), 8) + " just got tied to their own tokens.\n" +
+  const text = ("\u{1F517} " + q.length + " PETS TOKENIZED! " + list(q.map((x) => x.name + " #" + x.id), 8) + " just got tied to their own tokens. Permanent.\n" +
     "Whoever holds a pet's token owns the pet in the game.\nProof of Pet: https://xcpets.fun/t/" + q[0].id + ".png").slice(0, 1000);
   return [{ type: "ties", prio: 1, keys: q.map((x) => x.k), block: Math.max(...q.map((x) => x.block || 0)), text, photo: SITE + "/t/" + q[0].id + ".png" }];
 }
@@ -301,9 +301,9 @@ export function scText(ev) {
   const t = ev.pet, who = t.name + " #" + t.id, d0 = [t.rarity, t.speciesLabel || t.species].filter(Boolean).join(" "), d = d0 ? d0 + (t.stage ? " (" + t.stage + ")" : "") : "";
   const links = `\nPet page: https://xcpets.fun/pet.html?id=${t.id}\nProof of Pet: https://xcpets.fun/t/${t.id}.png`;
   let s;
-  if (ev.type === "sale") s = `\u{1F6D2} SOLD IN SPAM CITY: ${who} has a new owner!\n${d ? d + ". " : ""}Paid ${amt(ev.pay, ev.payAsset)}.\nThe token moved, so the pet moved with it. Treat ${t.name} well! \u{1F43E}`;
-  else if (ev.type === "listing") s = `\u{1F39F} NEW IN SPAM CITY: ${who} is up for grabs!\n${d ? d + ". " : ""}Asking ${amt(ev.ask, ev.payAsset)}.\nWhoever fills the order gets the token, and the pet comes with it.`;
-  else s = `\u{1F381} GIFTED IN SPAM CITY: ${who} just got wrapped up and handed to a new keeper!\n${d ? d + ". " : ""}No XCPETS changed hands, just a kind keeper.\nHolding the token = owning the pet. \u{1F49D}`;
+  if (ev.type === "sale") s = `\u{1F6D2} SOLD IN SPAM CITY: ${who} has a new owner!\n${d ? d + ". " : ""}Paid ${amt(ev.pay, ev.payAsset)}.\nThe token moved, so the pet moved with it. Treat ${t.name} right \u{1F5FF}`;
+  else if (ev.type === "listing") s = `\u{1F39F} NEW IN SPAM CITY: ${who} is up for grabs.\n${d ? d + ". " : ""}Asking ${amt(ev.ask, ev.payAsset)}.\nWhoever fills the order gets the token, and the pet comes with it. Someone will \u{1F440}`;
+  else s = `\u{1F381} GIFTED IN SPAM CITY: ${who} just got wrapped up and handed to a new keeper.\n${d ? d + ". " : ""}No XCPETS changed hands. Generosity looks good on you.\nHolding the token = owning the pet. \u{1F5FF}`;
   return (s + links).slice(0, 1000);
 }
 export async function spamCity(st, ties, all) {
@@ -338,8 +338,8 @@ export function lagPosts(meta, tip, st, C) {
   const W = C.warnings || {}, lag = tip && meta ? tip - meta.blockHeight : null, out = [];
   if (lag == null) return out;
   st.lag = st.lag || { state: "ok", n: 0 };
-  if (lag >= (W.lag_blocks || 12)) { st.lag.n++; if (st.lag.state === "ok" && st.lag.n >= 2) { st.lag.state = "behind"; st.lag.since = meta.blockHeight; out.push({ type: "warning_feed_lag", prio: 0, keys: ["lag:" + meta.blockHeight], block: meta.blockHeight, text: "Heads up, keepers: our game data is catching up, so new hatches, feeds and Spam City ties may take a while to show on the site. Your burns are safe on chain and will all count once it catches up. Please don't repeat a burn. We'll post as soon as everything is current." }); } }
-  else { st.lag.n = 0; if (st.lag.state === "behind" && lag <= (W.caught_up_blocks || 3)) { st.lag.state = "ok"; out.push({ type: "warning_caught_up", prio: 0, keys: ["caughtup:" + meta.blockHeight], block: meta.blockHeight, text: "Game data is caught up. The XCPETS feed is current again at block " + fmt(meta.blockHeight) + ", so hatches, feeds and Spam City ties from the last few hours now show on the site. Your burns were always safe on chain. Please don't repeat a burn: a second burn is a separate burn." }); } }
+  if (lag >= (W.lag_blocks || 12)) { st.lag.n++; if (st.lag.state === "ok" && st.lag.n >= 2) { st.lag.state = "behind"; st.lag.since = meta.blockHeight; out.push({ type: "warning_feed_lag", prio: 0, keys: ["lag:" + meta.blockHeight], block: meta.blockHeight, text: "\u{1F5FF} Heads up, keepers: our game data is catching up, so new hatches, feeds and Spam City ties may take a while to show on the site. Your burns are safe on chain and will all count once it catches up. The chain forgets nothing. Don't repeat a burn. We'll post the moment everything is current." }); } }
+  else { st.lag.n = 0; if (st.lag.state === "behind" && lag <= (W.caught_up_blocks || 3)) { st.lag.state = "ok"; out.push({ type: "warning_caught_up", prio: 0, keys: ["caughtup:" + meta.blockHeight], block: meta.blockHeight, text: "Game data is caught up. The XCPETS feed is current again at block " + fmt(meta.blockHeight) + ", so hatches, feeds and Spam City ties from the last few hours now show on the site. Your burns were always safe on chain. Don't repeat a burn: a second burn is a separate burn. \u{1F5FF}" }); } }
   return out;
 }
 
@@ -368,11 +368,11 @@ export function routinePosts(P, W, st, C, nowMs, force) {
   const push = (name, key, text, photoId, photoWait) => { if (st.rt.sent[key] && !force) return; out.push({ type: name, prio: 2, keys: [key], routine: name, block: P ? P.tip : 0, text, photoId, photoWait }); };
   if (P && ok("pet_of_day")) {
     const top = topPets(P, 50), recent = new Set(st.rt.potd || []), pool = top.filter((p) => !recent.has(p.id)), p = (pool.length ? pool : top)[h32(t.date) % (pool.length || top.length || 1)];
-    if (p) push("pet_of_day", "potd:" + t.date, "\u{1F31F} Pet of the Day: " + p.name + " #" + p.id + ", " + an(TIER[p.tier]) + " " + TIER[p.tier] + " " + p.label + " with a \u2B50 Pet Score of " + p.score + " (rank #" + fmt(p.rank) + "). Give it a wave!\nxcpets.fun/pet.html?id=" + p.id, p.id);
+    if (p) push("pet_of_day", "potd:" + t.date, "\u{1F31F} Pet of the Day: " + p.name + " #" + p.id + ", " + an(TIER[p.tier]) + " " + TIER[p.tier] + " " + p.label + " with a \u2B50 Pet Score of " + p.score + " (rank #" + fmt(p.rank) + "). Look upon it \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id, p.id);
   }
   if (P && W && ok("fight_night")) {
     const fs24 = W.fights.filter((x) => x.block > W.tip - 144);
-    if (fs24.length) push("fight_night", "fn:" + t.date, "\u{1F94A} Fight Night at X Circus Kekimus: " + fs24.length + " fight" + (fs24.length > 1 ? "s" : "") + " today.\n" + fs24.slice(-8).map((x) => "#" + x.winner + " beat #" + x.loser).join("\n") + "\nLosers wear a black eye for 72 blocks.", fs24[fs24.length - 1].winner);
+    if (fs24.length) push("fight_night", "fn:" + t.date, "\u{1F94A} Fight Night at X Circus Kekimus: " + fs24.length + " fight" + (fs24.length > 1 ? "s" : "") + " today.\n" + fs24.slice(-8).map((x) => "#" + x.winner + " beat #" + x.loser).join("\n") + "\nLosers wear a black eye for 72 blocks. Winners wear nothing. They don't need to \u{1F4AA}", fs24[fs24.length - 1].winner);
   }
   if (P && ok("motel_alert")) {
     const b = []; for (let i = P.rows.length - 1; i >= 0 && P.rows[i][18] > P.tip - 36; i--) { const p = petOf(P, P.rows[i]); if (p.parents && p.id > (st.rt.motelMax || 0) && !(p.hy && (C.chain || {}).hybrids === true)) b.push(p); } /* hybrid eggs already get the Breeding pen post */
@@ -385,7 +385,7 @@ export function routinePosts(P, W, st, C, nowMs, force) {
   }
   if (P && ok("leaderboard")) {
     const top = topPets(P, 5);
-    if (top.length) push("leaderboard", "lb:" + t.date, "\u{1F3C5} Weekly \u2B50 Pet Score top 5:\n" + top.map((p, i) => (i + 1) + ". " + p.name + " #" + p.id + " " + p.score).join("\n"), top[0].id);
+    if (top.length) push("leaderboard", "lb:" + t.date, "\u{1F3C5} Weekly \u2B50 Pet Score top 5. Study them:\n" + top.map((p, i) => (i + 1) + ". " + p.name + " #" + p.id + " " + p.score).join("\n"), top[0].id);
   }
   return out;
 }
@@ -433,7 +433,7 @@ export function logTally(log, lo, hi) {
   }
   return t;
 }
-const RECAP_VIBES = ["Absolute cinema \u{1F3AC}", "The chain never sleeps \u{1F440}", "Certified degen activity \u{1F9EA}", "The pets were NOT quiet \u{1F4E3}", "Another day in pet paradise \u{1F334}", "Somebody check on the cemetery \u{1F47B}", "Peak pet behavior \u{1F525}"];
+const RECAP_VIBES = ["Other games are coping. \u{1F5FF}", "The chain never sleeps. Neither do we. \u{1F440}", "Built different, every block. \u{1F4AA}", "The pets were NOT quiet. \u{1F4E3}", "Some of what happened yesterday nobody has noticed yet. \u{1F92B}", "Somebody check on the cemetery. Some come back wrong. \u{1F47B}", "The chain remembers everything. Make sure it remembers you. \u{1F5FF}"];
 /* Pet pictures (Nov 23 2026): t/<id>.png on the site exists only for tokenized pets, so most posts went out as text.
    The GitHub Actions announcer now also draws every pet the bot may post about (top pets, new eggs, Mythics, fighters)
    into the public branch hatchbot-art (p/<id>.png). picUrl returns the first picture that exists, or null. */
@@ -477,7 +477,7 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   const myPets = myIds.map((id) => petOf(P, rowById(P, id))).filter(Boolean).sort((a, b) => (b.score || 0) - (a.score || 0));
   const label = new Date(dayStartMs + 12 * 3600e3).toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long", month: "short", day: "numeric" });
   const dayName = (ms) => new Date(ms + 12 * 3600e3).toLocaleDateString("en-US", { timeZone: "America/Chicago", weekday: "long" });
-  const cm = cmName(meta, W), L = ["☀️ GM! XCPETS daily recap for " + label, ""];
+  const cm = cmName(meta, W), L = ["\u{1F5FF} gm. XCPETS daily recap for " + label, ""];
   const f8 = (v) => { const i = v / 100000000n, r = (v % 100000000n).toString().padStart(8, "0").replace(/0+$/, ""); return i.toLocaleString("en-US") + (r ? "." + r.slice(0, 2) : ""); };
   const whole = (v) => (v / 100000000n).toLocaleString("en-US");
   const pl = (n, one, many) => fmt(n) + " " + (n === 1 ? one : (many || one + "s"));
@@ -486,15 +486,15 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
     let vs = "";
     if (hPrev != null && prevSats > 0n) { const pct = Number((sats - prevSats) * 1000n / prevSats) / 10; vs = Math.abs(pct) < 1 ? " (same as " + dayName(day[0] - 864e5) + ")" : pct > 0 ? " (\u{1F53A} " + fmt(pct) + "% more than " + dayName(day[0] - 864e5) + ")" : " (\u{1F53B} " + fmt(-pct) + "% less than " + dayName(day[0] - 864e5) + ")"; }
     L.push("\u{1F525} " + whole(sats) + " XCPETS burned" + vs);
-    L.push("\u{1F9FE} " + pl(burns, "burn") + " from " + pl(wallets.size, "wallet"));
+    L.push("\u{1F9FE} " + pl(burns, "burn") + " from " + pl(wallets.size, "burner"));
     const top = [...wallets.values()].sort((a, b) => (b.sats > a.sats ? 1 : b.sats < a.sats ? -1 : 0))[0];
-    if (top && wallets.size > 1) L.push("\u{1F40B} Whale of the day burned " + whole(top.sats) + " XCPETS in " + pl(top.n, "burn") + " (" + fmt(Number(top.sats * 100n / sats)) + "% of the whole day)");
+    if (top && wallets.size > 1) L.push("\u{1F40B} Biggest burner of the day burned " + whole(top.sats) + " XCPETS in " + pl(top.n, "burn") + " (" + fmt(Number(top.sats * 100n / sats)) + "% of the whole day)");
   }
   if (hatched + bred) L.push("\u{1F95A} " + fmt(hatched + bred) + " new pets (" + fmt(hatched) + " hatched, " + fmt(bred) + " bred)" + (sats > 0n ? ", so " + fmt(Number(sats / 100000000n) / (hatched + bred)) + " XCPETS burned per new pet" : ""));
   if (best && (best[3] | 0) >= 2) { const b = petOf(P, best); L.push("\u{1F48E} Rarest newborn: " + b.name + " #" + b.id + ", " + an(TIER[b.tier]) + " " + TIER[b.tier] + " " + b.label); }
   if (mythics) L.push("✨ " + pl(mythics, "new Mythic") + (myPets[0] ? (mythics === 1 ? ": " : ", led by ") + myPets[0].name + " #" + myPets[0].id + " the " + myPets[0].label : ""));
   if (fed) L.push("\u{1F356} " + (tl ? "" : "At least ") + pl(fed, "pet") + " got a meal");
-  if (died) L.push("\u{1FAA6} " + (died === 1 ? "1 pet" : fmt(died) + " pets") + " passed on to the Pet Cemetery, so keep those bowls full");
+  if (died) L.push("\u{1FAA6} " + (died === 1 ? "1 pet" : fmt(died) + " pets") + " passed on to the Pet Cemetery. Keep those bowls full. Or don't, and meet them again later \u{1F440}");
   /* the lines below count what happened, from the game's log (logTally); without the log they are left out, never guessed */
   const t = tl || {};
   const grave = [[t.offered, "altar offering"], [t.raised, "zombie raised", "zombies raised"], [t.back, "pet back from the dead", "pets back from the dead"], [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
@@ -505,9 +505,9 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   const extra = [[t.quests, "quest"], [t.fights, "fight"], [t.hunts, "zombie hunt"], [t.wagmi, "WAGMI"], [t.tokens, "pet token"]].filter((x) => x[0]).map((x) => pl(x[0], x[1]));
   if (extra.length) L.push("\u2694\uFE0F " + extra.join(", "));
   if (big > 0n) L.push("\u{1F3C6} Biggest single burn: " + f8(big) + " XCPETS");
-  L.push("", RECAP_VIBES[h32(label) % RECAP_VIBES.length] + " Go feed your pets \u{1F49B}");
+  L.push("", RECAP_VIBES[h32(label) % RECAP_VIBES.length] + " Go feed your pets.");
   let text = noQuotes(L.join("\n"));
-  if (text.length > 999) { const tail = "\n\nGo feed your pets \u{1F49B}"; text = text.slice(0, 999 - tail.length).replace(/\n[^\n]*$/, "") + tail; }
+  if (text.length > 999) { const tail = "\n\nGo feed your pets."; text = text.slice(0, 999 - tail.length).replace(/\n[^\n]*$/, "") + tail; }
   /* picture: the day's star pet (top new Mythic, else the rarest newborn) when the site has its picture */
   let photoId = null;
   for (const id of myPets.slice(0, 3).map((p) => p.id).concat(best ? [best[0]] : [])) if (await hasThumb(id)) { photoId = id; break; }
