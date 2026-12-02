@@ -354,9 +354,28 @@
   var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now(); var base = (E.CFG && E.CFG.mempoolApi) || 'https://mempool.space/api';
     return fetch(base + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { var n = parseInt(t, 10); if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
   /* api-reduction: the mempool read, shared by load() and the quick poll */
-  function readMempool(chain) { return chain.getJson('/mempool/events/ASSET_DESTRUCTION?limit=1000').then(function (j) { return ((j && j.result) || []).map(function (e) { var x = e.params || {}, t = x.tag;
-      if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
-      return x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid' ? { tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null } : null; }).filter(Boolean); }, function () { return []; }); }
+  /* Dec 2 2026 audit (B2): the node's mempool list holds every token's burns, newest first, 1,000 a page. Spam could push this wallet's
+   * own waiting burn past page 1, and the check before signing would then not know about it (a second feed or breed). Up to MP_PAGES
+   * pages are read; only XCPETS rows are kept. Display + pending list only: never a replay input. */
+  var MP_PAGES = 5;
+  function readMempool(chain) { var out = [], seen = {}, k = 0, P = '/mempool/events/ASSET_DESTRUCTION?limit=1000';
+    function go(cur) { return chain.getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { var res = (j && j.result) || [];
+      res.forEach(function (e) { var x = e.params || {}, t = x.tag;
+        if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
+        if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { return out; }); }
+    return go(null); }
+  /* Dec 2 2026 audit (C2): THE list of this wallet's burns still on their way: this browser's sent-burn tracker (not confirmed yet)
+   * plus the node mempool rows this wallet signed, minus every burn already in the confirmed list, one entry per transaction.
+   * Every page that asks "what have I already sent?" (the check before signing, roll/spin counts, breed requests, cemetery raises)
+   * reads it here; tools/pending-one-list-test.js fails if a copy comes back. myPending(me?) -> [{ tx, tag, at, from }] */
+  var confC = { rows: null, n: -1, m: {} };
+  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
+  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {};
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || conf[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { }
+    (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
+    return out; }
   /* nav-cache-1102: the background re-read asks only for what is new. Burns come newest first, 1,000 a page (3,017 burns = 4 pages). When the
    * burns shown came from a FULL read (all pages) less than 30 min ago (S.fullAt: this tab's read, the saved copy's, or api/boot.json's CI read),
    * only page 1 is read; it is the same request the page head already started. mergeRows keeps the rows of page 1 above block baseTip - 6 (new
@@ -769,5 +788,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

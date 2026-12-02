@@ -76,7 +76,12 @@ function makeIo(bases) {
     if (c && (c === a || c === b)) return c;
     throw new Error('missing hash');
   }
-  async function mempool() { const j = await getJson('/mempool/events/ASSET_DESTRUCTION?limit=1000'); return bootSync().mempoolOf((j && j.result) || [], 'XCPETS'); }
+  /* Dec 2 2026 audit (B2): up to 5 pages of the node's mempool (every token's burns, 1,000 a page), so spam can't push a player's own
+   * waiting burn off the list the pages' check before signing reads. */
+  async function mempool() { const P = '/mempool/events/ASSET_DESTRUCTION?limit=1000'; let ev = [], cur = null; const seen = {};
+    for (let k = 0; k < 5; k++) { const j = await getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')); const res = (j && j.result) || []; ev = ev.concat(res);
+      cur = j && j.next_cursor; if (cur == null || !res.length || seen[cur]) break; seen[cur] = 1; }
+    return bootSync().mempoolOf(ev, 'XCPETS'); }
   async function mempoolHeight() { const r = await timedFetch('https://mempool.space/api/blocks/tip/height', {}, FETCH_MS); const t = await r.text(); const n = parseInt(t, 10); return n > 0 ? n : 0; }
   return { getJson, hashOf, mempool, mempoolHeight, beginStep, upstreamOf: () => lastKind };
 }

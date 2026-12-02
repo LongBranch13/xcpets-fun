@@ -104,8 +104,7 @@
   function savedPending() { try { var U = window.V2UI, V = window.V2Rules; if (!U || !V || !V.parseTag || !U.S) return 0; var st = U.S() || {}, rows = st.rows || [], conf = S.conf;
     if (!conf || conf.rows !== rows || conf.n !== rows.length) { var m = {}; rows.forEach(function (r) { if (r && r.tx_hash) m[r.tx_hash] = 1; }); conf = S.conf = { rows: rows, n: rows.length, m: m }; }
     var n = 0, seen = {}; function add(tx, tag) { if (!tag || !tx || seen[tx] || conf.m[tx]) return; var t; try { t = V.parseTag(tag); } catch (e) { return; } if (!t || (t.action !== 'usespin' && t.action !== 'usespint')) return; seen[tx] = 1; n++; }
-    if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') add(t.txid, t.tag); });
-    (st.mempool || []).forEach(function (x) { if (x && x.source === U.ME) add(x.tx_hash, x.tag); }); return n; } catch (e) { return 0; } }
+    (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(U.ME) : []).forEach(function (e) { add(e.tx, e.tag); }); return n; } /* Dec 2 2026 audit (C2): the one pending list */ catch (e) { return 0; } }
   function flightCount() { S.flight = rollPending() + savedPending(); return S.flight; }
   function tickWheel(t) { var pn = rollPending(); if (S.doorT || S.doorCT) { var dt0 = t - Math.max(S.doorT || 0, S.doorCT || 0); if (dt0 > DOOR_MS + 50) { S.doorT = S.doorT && drMode() ? S.doorT : 0; S.doorCT = 0; } }
     if (S.pend0 != null && pn > S.pend0) spinNow(2400); if (S.tot0 != null && S.total > S.tot0) spinNow(2400); S.pend0 = pn; S.tot0 = S.total; S.flight = pn + savedPending();
