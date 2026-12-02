@@ -47,9 +47,6 @@ spam-rules-test.js | FAIL rule 3: owner mint with the right description ties at 
 spam-rules-test.js | FAIL rules gate after the tip: world identical to rules off
 spam-rules-test.js | FAIL rules off: last move in a block wins (old behaviour)
 spam-rules-test.js | spam-rules-test: 17 passed, 10 failed (snapshot tip 972901)
-cemetery-runs-test.js | FAIL   96 scattered: totals are exactly per pet
-cemetery-runs-test.js | FAIL   100 in a row: totals are exactly per pet
-cemetery-runs-test.js | 14 FAILED  (gate in the code: 974003)
 # Live-feed grant check. The frozen snapshot checks still pass. On today's boot the replay flags more
 # burn-lord / 1-of-1 pets than #46067-#46073, and an ordinary pet reaches power 439 (stats in the 80s),
 # above the grant range of 142-160. Left for the owner. Rules file not changed.
