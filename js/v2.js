@@ -2211,12 +2211,17 @@
       pack: $('packBox').classList.contains('on'), other: otherUp(), busy: playerBusy(), pick: picking(), life: !!(window.V2LifeAnim && V2LifeAnim.busy && V2LifeAnim.busy()), hold: holding(), heldR: heldR,
       settled: hatchListSettled(w), defer: hDefer0 ? Date.now() - hDefer0 : 0, sessTip: hSessTip, hatchTip: hatchTip, tip: w && w.tip, pending: !!(w && w.pending), pages: pg ? pg.got + '/' + pg.pages : null, nh: { calls: hDbg.calls, ago: hDbg.at ? Date.now() - hDbg.at : -1, got: hDbg.got, why: hDbg.why } }; } };
   function queueAnim(fn, label) { if (holding()) { heldA.push({ fn: fn, label: label || '▶ Replay' }); awayPing(); return; } animQ.push(fn); if (!animM.el && animQ.length === 1) setTimeout(nextAnim, 600); }
-  function nextAnim() { if (animM.el || !animQ.length) return; if ((window.V2CemAnim && V2CemAnim.busy()) || (window.V2LifeAnim && V2LifeAnim.busy())) return; /* a cemetery animation is on screen; it calls V2AnimDone when it ends */ if ($('packBox').classList.contains('on') || sheetOpen() || playerBusy()) return setTimeout(nextAnim, 1500); animQ.shift()(); } /* Nov 26 2026: and while the player is tapping or scrolling (js/v2-dock.js busy) */
+  function nextAnim() { if (animM.el || !animQ.length) return; if ((window.V2CemAnim && V2CemAnim.busy()) || (window.V2LifeAnim && V2LifeAnim.busy())) return; /* a cemetery animation is on screen; it calls V2AnimDone when it ends */ if ($('packBox').classList.contains('on') || sheetOpen() || playerBusy()) return setTimeout(nextAnim, 1500); var fn = animQ.shift(); animM.q = { fn: fn, at: Date.now() }; fn(); } /* Nov 26 2026: and while the player is tapping or scrolling (js/v2-dock.js busy) */
   /* playtest (Nov 25 2026): a fight replay used to pop up in front of the Sign & burn sheet (or any other open sheet) a few seconds after the
    * page opened, and the player's press landed on the replay. Replays wait until no sheet is open. */
   function sheetOpen() { if (window.XcpDock && XcpDock.sheetUp) return XcpDock.sheetUp('#animBox'); /* Nov 28 2026: the one shared answer (js/v2-dock.js) */ var L = document.querySelectorAll('.reveal.on, [aria-modal="true"]'); for (var i = 0; i < L.length; i++) { var e = L[i]; if (e.id === 'animBox' || e.closest('#animBox')) continue; if (e.offsetWidth || e.offsetHeight) return true; } return false; }
   window.V2AnimDone = function () { if (!animM.el && animQ.length) setTimeout(nextAnim, 500); };
-  function animOpen(el, iv, onClose) { animClose(true); var box = $('animBox'); if (!box) { box = document.createElement('div'); box.id = 'animBox'; box.className = 'reveal anim'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
+  function animOpen(el, iv, onClose) { var q = animM.q; animM.q = null;
+    /* Dec 2 2026 (play-test robot: a fight replay covered the Gift picker's Select all / Cancel). A queued replay may load pets first, so a
+     * sheet can open between nextAnim's check and here: put it back in the queue instead of opening over the sheet. A replay the
+     * player tapped (no queue entry) still opens. An open replay steps aside the moment a sheet opens over it (XcpDock.stepAside). */
+    if (q && Date.now() - q.at < 30000 && sheetOpen()) { clearInterval(iv); animQ.unshift(q.fn); setTimeout(nextAnim, 1500); return; }
+    animClose(true); var box = $('animBox'); if (!box) { box = document.createElement('div'); box.id = 'animBox'; box.className = 'reveal anim'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true');
       box.innerHTML = '<div class="box wide"><button type="button" class="q" id="animClose" style="float:right" aria-label="Close">&times;</button><div id="animSlot"></div></div>'; document.body.appendChild(box);
       box.addEventListener('click', function (e) { if (e.target === box) animClose(); }); $('animClose').onclick = function () { animClose(); }; }
     /* smooth-perf scroll fix (owner approved 2026-10-19): the pop-up never moves the page. The arena's spot in the page is held by a placeholder of the
@@ -2225,7 +2230,7 @@
     animM.y = window.scrollY; animM.el = el; animM.home = document.createElement('div'); animM.home.className = 'animhome'; animM.home.setAttribute('aria-hidden', 'true');
     var r = el.getBoundingClientRect(), cs = window.getComputedStyle(el); animM.home.style.cssText = 'height:' + r.height + 'px;margin:' + cs.marginTop + ' ' + cs.marginRight + ' ' + cs.marginBottom + ' ' + cs.marginLeft + ';display:' + (cs.display === 'none' ? 'none' : (cs.display === 'inline' ? 'inline-block' : cs.display)) + (r.width ? ';width:' + r.width + 'px;max-width:100%' : '') + ';visibility:hidden;pointer-events:none';
     el.parentNode.insertBefore(animM.home, el); $('animSlot').appendChild(el); animM.onClose = onClose || null;
-    box.classList.add('on'); }
+    box.classList.add('on'); if (window.XcpDock && XcpDock.stepAside) XcpDock.stepAside(box, function () { animClose(); }); }
   function animClose(silent) { var box = $('animBox'); if (!animM.el) return; var y = animM.y, cb = animM.onClose; animM.home.parentNode.insertBefore(animM.el, animM.home); animM.home.remove(); animM.el = null; animM.onClose = null;
     if (box) box.classList.remove('on'); if (!silent && cb) cb(); if (animQ.length) setTimeout(nextAnim, 500); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && animM.el) animClose(); });
