@@ -16,6 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
       - name: Off unless args.txt has arguments
         id: on
         run: if grep -q '[^[:space:]]' tools/sceneshot/args.txt 2>/dev/null; then echo go=1 >> "$GITHUB_OUTPUT"; fi

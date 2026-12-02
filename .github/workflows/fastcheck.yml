@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm install --no-save --no-package-lock playwright-core@1
