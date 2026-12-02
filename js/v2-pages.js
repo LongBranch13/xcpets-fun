@@ -67,7 +67,7 @@
     if (hc) hc.textContent = hyb.length ? fmt(hyb.length) + ' so far →' : 'none yet →';
     if (card) card.setAttribute('aria-label', 'Hybrids: ' + (hyb.length ? hyb.length + ' so far' : 'none yet') + ', browse them all');
     if (ico) { if (hyb.length) { var s0 = hyb[0].builds ? hyb[0].builds[0] : hyb[0].plan, art0 = (window.GenPetCore || PetCore).characterPet(s0.shape, { tier: 'legendary' }); art0.hybrid = s0;
-      R.paint(ico, R.framesWith ? R.framesWith(art0, 5, [], [])[0] : V.hybridRender(art0, { stage: 5, frame: 0 })); /* the display fixes (Dodo beak, profile arms...) live in framesWith */ ico.title = hyb[0].name; } else ico.style.display = 'none'; }
+      R.paint(ico, V.hybridRender(art0, { stage: 5, frame: 0 })); ico.title = hyb[0].name; } else ico.style.display = 'none'; }
     document.body.setAttribute('data-cast-hybrids', hyb.length ? 'yes' : 'no');
     document.body.setAttribute('data-cast-nakamoto', show ? 'yes' : 'no');
     return show;
@@ -831,7 +831,7 @@
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
           (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
       Array.prototype.forEach.call(grid.querySelectorAll('canvas[data-i]'), function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
-        R.paint(c, stage && R.framesWith ? R.framesWith(art, stage, [], [])[0] : V.hybridRender(art, { stage: stage, frame: 0 })); }); /* same picture as the pet's own page: framesWith carries the display fixes */
+        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); });
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }
