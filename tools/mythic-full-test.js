@@ -38,7 +38,8 @@ ok(fqIds.indexOf(P.id) < 0, 'Feed All plan for its owner leaves #' + P.id + ' ou
 ok(/Mythic \(does not eat\)/.test(V.feedSendWhy(w0, { action: 'feed', petId: P.id }, me, nb, meal, []) || ''), 'check before signing refuses pet:feed:' + P.id);
 ok(/Mythic \(does not eat\)/.test(V.feedSendWhy(w0, { action: 'feedm', ids: [P.id] }, me, nb, meal, []) || ''), 'check before signing refuses pet:fm naming #' + P.id);
 /* gate off: the rules still take the meal (old behaviour, replay SAME) */
-const r1 = row(me, 'pet:feed:' + P.id, nb, meal); let w1 = run([r1], nb), l1 = logOf(w1, r1);
+/* the meal's own log line: a lucky drop (token: '... found a lucky drop') can follow it for the same burn, depending on the block hash (Dec 2 2026, #2480) */
+const r1 = row(me, 'pet:feed:' + P.id, nb, meal); let w1 = run([r1], nb), l1 = w1.log.filter(l => l.tx === r1.tx_hash && l.kind !== 'token').pop() || logOf(w1, r1);
 ok(l1.kind === 'feed', 'gate off: pet:feed is still accepted by the rules (' + l1.kind + ': ' + l1.msg + ')'); w1 = null;
 /* 3. gate on at nb */
 V._setMythicFullActivation(nb);
