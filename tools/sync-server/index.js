@@ -149,10 +149,22 @@ function writeLatest(dataDir, latest) {
 }
 /* see main(): restart for new rules only once their world is built (or it can't be: no rsig change, follower not ready or failing,
  * a build failed since, or waited too long) and never during a build */
+const RSIG_SEEN = new Map();
 function rulesRestartDue(o) {
   if (!o.wanted || startSnapshot.running) return false;
   const st = o.state || {}, now = o.now || Date.now();
-  if (!o.rsig || (st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) return true;
+  if (!o.rsig) return true;
+  /* the rules signature did not change (only other builder files did): nothing for the site to deploy, restart now */
+  if (o.from ? o.from === o.rsig : (st.world && st.world.rsig === o.rsig)) return true;
+  if ((st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) {
+    /* Dec 2 2026 (rules-merge rehearsal: 112-124 s with no burn check, budget 120): the site deploys the new rules 1-3 min AFTER their
+     * world is published, and the new process needs ~1-1.5 min to load its check. Restarting the moment the world appeared left the
+     * pages still on the old rules with no check for the whole deploy wait. Waiting XP_RULES_RESTART_LEAD_S (45 s) first lets the new
+     * check come up about when the site switches, so the gap is about one check load, not a deploy plus a load. */
+    const lead = Math.max(0, +(process.env.XP_RULES_RESTART_LEAD_S || 45)) * 1000;
+    if (!RSIG_SEEN.has(o.rsig)) RSIG_SEEN.set(o.rsig, now);
+    return now - RSIG_SEEN.get(o.rsig) >= lead;
+  }
   if (!st.ready || LOOP.errorRun >= 3 || (startSnapshot.failAt && startSnapshot.failAt > o.at)) return true;
   return now - o.at > Math.max(5, +(process.env.XP_RULES_RESTART_WAIT_MIN || 40)) * 60000;
 }
@@ -508,8 +520,8 @@ function main() {
   /* After the builder's files changed on main: the gates and the chain merge must come from the new copy too. Nov 22 2026: loading
    * a second rules context in this process (and its sales data) ran the service out of heap within minutes, every time main moved.
    * Now the service restarts itself instead (systemd starts it again and it loads the new copy once), but never during a build. */
-  let restartWanted = null, restartRsig = null, restartAt = 0;
-  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) restartAt = Date.now(); restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
+  let restartWanted = null, restartRsig = null, restartAt = 0, restartFrom = null;
+  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) { restartAt = Date.now(); restartFrom = state.world && state.world.rsig || null; } restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
     console.log('rules: builder files changed (' + restartWanted + '); restarting the service once the world for them is built and no build runs'); }
   /* Dec 1 2026 (HatchBot: "the burn check is down", ~15 min after every rules merge): the service used to restart as soon as main's
    * rules changed. The new process then had no check service until its first follow step (minutes) AND a full world build for the new
@@ -518,7 +530,7 @@ function main() {
    * its check service keeps answering for the pages on the previous rules; it restarts only once that world is published, so the new
    * process finds a current world for its rules and its check service loads within a minute. It restarts anyway when the rules
    * signature did not change, when the follower can't build (not ready / failing), after a failed build, or after XP_RULES_RESTART_WAIT_MIN. */
-  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, at: restartAt, state: state, dataDir: dataDir }); }
+  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, from: restartFrom, at: restartAt, state: state, dataDir: dataDir }); }
   let timer = null, held = false;
   const every = Math.max(1, +(process.env.XP_SNAPSHOT_EVERY || 6));
   /* Nov 24 2026: a failed step used to be retried every 10 s from scratch, the whole sales read included, which can keep a public
