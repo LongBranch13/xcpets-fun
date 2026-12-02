@@ -29,7 +29,8 @@ function main() {
   const file = (p, ref) => JSON.parse(Buffer.from(JSON.parse(sh('gh', ['api', 'repos/' + repo + '/contents/' + p + '?ref=' + ref])).content, 'base64').toString('utf8'));
   let hb = null, feedTip = 0;
   try { hb = file('state.json', 'hatchbot-state'); } catch (e) { console.log('watchdog: no HatchBot memory (' + String(e.message || e).split('\n')[0] + ')'); }
-  try { feedTip = Number(file('api/meta.json', 'main').blockHeight) || 0; } catch (e) { console.log('watchdog: no feed block'); }
+  /* Dec 2 2026: the feed lives on the `feed` branch (tools/feed-pull.js); main's copy only until the server stops pushing there. The newer wins. */
+  ['feed', 'main'].forEach(ref => { try { feedTip = Math.max(feedTip, Number(file('api/meta.json', ref).blockHeight) || 0); } catch (e) { console.log('watchdog: no feed block on ' + ref); } });
   let runs = [];
   try { runs = JSON.parse(sh('gh', ['api', 'repos/' + repo + '/actions/workflows/hatchbot.yml/runs?per_page=10'])).workflow_runs || []; } catch (e) { console.log('watchdog: could not list HatchBot runs: ' + (e.message || e).split('\n')[0]); return; }
   const busy = runs.some(r => r.status !== 'completed'), last = runs.map(r => Date.parse(r.created_at)).filter(Boolean).sort((a, b) => b - a)[0] || 0;

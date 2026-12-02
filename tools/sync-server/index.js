@@ -108,7 +108,7 @@ function salesIo(bases, boot, root) {
     removeItem: k => { if (k in store) { storeChars -= store[k].length; delete store[k]; } } };
   const win = { console, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'xcpets-sync' },
     setTimeout, clearTimeout, URLSearchParams: global.URLSearchParams, URL: global.URL, TextEncoder, TextDecoder, AbortController: global.AbortController, fetch: wrapped,
-    addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: function CustomEvent(type, o) { this.type = type; this.detail = o && o.detail; }, XCPETS_PATIENT: 1, XCPETS_TOUCH_MAX: 400, XCPETS_MINT_SCAN: 1, XCPETS_DEX_MS: 15 * 60 * 1000 };
+    addEventListener() {}, dispatchEvent() { return true; }, CustomEvent: function CustomEvent(type, o) { this.type = type; this.detail = o && o.detail; }, XCPETS_PATIENT: 1, XCPETS_TOUCH_MAX: 400, XCPETS_DEX_MS: 15 * 60 * 1000 };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
   win.window = win; win.self = win; win.globalThis = win;
   const ctx = vm.createContext(win);
@@ -126,6 +126,9 @@ function salesIo(bases, boot, root) {
   return { getJson, hashOf, mempool, mempoolHeight, beginStep, gates, seed: ctx.XCPETS_BLOCK_HASHES || seedHashes(), mergeRows: (j, rows, tip) => chain.mergeRows(j, rows, tip),
     normalize: d => ctx.V2Sales && ctx.V2Sales.normalizeDex ? ctx.V2Sales.normalizeDex(d) : d,
     /* the sales read's last token scan, kept in follow-state.json across restarts (js/v2-sales.js mintScanState) */
+    /* Dec 2 2026: a verified sale base (the follower's own saved state) so the first step after a restart re-reads only the tokens the
+     * newest blocks touched, not every pet token (js/v2-sales.js pickBase: used only when its block hash matches the chain) */
+    setBase: b => { try { if (b && b.dex && b.dexTip && b.dexHash && b.dexAssets && ctx.V2Sales && ctx.V2Sales.setBase) { ctx.V2Sales.setBase(b); return true; } } catch (e) { } return false; },
     mintScan: v => { try { return ctx.V2Sales && ctx.V2Sales.mintScanState ? JSON.parse(JSON.stringify(ctx.V2Sales.mintScanState(v)) || 'null') : null; } catch (e) { return null; } },
     loadDex: async (rows, cx) => { if (!V.salesGate || V.salesGate() == null) return null; if (!ctx.V2Sales) throw new Error('sales');
       const d = await ctx.V2Sales.loadDex(rows, { tip: cx.tip, hashes: cx.hashes });
@@ -149,10 +152,22 @@ function writeLatest(dataDir, latest) {
 }
 /* see main(): restart for new rules only once their world is built (or it can't be: no rsig change, follower not ready or failing,
  * a build failed since, or waited too long) and never during a build */
+const RSIG_SEEN = new Map();
 function rulesRestartDue(o) {
   if (!o.wanted || startSnapshot.running) return false;
   const st = o.state || {}, now = o.now || Date.now();
-  if (!o.rsig || (st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) return true;
+  if (!o.rsig) return true;
+  /* the rules signature did not change (only other builder files did): nothing for the site to deploy, restart now */
+  if (o.from ? o.from === o.rsig : (st.world && st.world.rsig === o.rsig)) return true;
+  if ((st.world && st.world.rsig === o.rsig) || hasRsigWorld(o.dataDir, o.rsig)) {
+    /* Dec 2 2026 (rules-merge rehearsal: 112-124 s with no burn check, budget 120): the site deploys the new rules 1-3 min AFTER their
+     * world is published, and the new process needs ~1-1.5 min to load its check. Restarting the moment the world appeared left the
+     * pages still on the old rules with no check for the whole deploy wait. Waiting XP_RULES_RESTART_LEAD_S (45 s) first lets the new
+     * check come up about when the site switches, so the gap is about one check load, not a deploy plus a load. */
+    const lead = Math.max(0, +(process.env.XP_RULES_RESTART_LEAD_S || 45)) * 1000;
+    if (!RSIG_SEEN.has(o.rsig)) RSIG_SEEN.set(o.rsig, now);
+    return now - RSIG_SEEN.get(o.rsig) >= lead;
+  }
   if (!st.ready || LOOP.errorRun >= 3 || (startSnapshot.failAt && startSnapshot.failAt > o.at)) return true;
   return now - o.at > Math.max(5, +(process.env.XP_RULES_RESTART_WAIT_MIN || 40)) * 60000;
 }
@@ -495,6 +510,10 @@ function main() {
   try { io0 = rules.dir() ? salesIo(bases, boot, rules.dir()) : null; } catch (e) { console.error('rules: main copy did not load, using the installed files'); io0 = null; }
   if (!io0) io0 = salesIo(bases, boot);
   state.gates = io0.gates;
+  /* Dec 2 2026 (burn check down ~25 min, restart loop at 978,503): the sale base came only from the boot file, which is no longer kept
+   * fresh on the server, so the first step after every restart re-read every pet token, hit the public nodes' rate limit (429), ran past
+   * the 10-minute stall limit and restarted, again and again. The follower's saved state carries the last verified sale data: use it. */
+  if (saved && io0.setBase && io0.setBase(saved)) LOOP.saleBase = saved.dexTip || 0;
   if (saved && saved.mscan && io0.mintScan) { io0.mintScan(saved.mscan); LOOP.mscanTop = saved.mscan.top || 0; }
   const io = Object.assign({}, io0, { upstream: 'public', seed: io0.seed });
   /* Nov 24 2026: after the second never-freeze repair every step failed on the server while the same code followed the chain from the
@@ -502,14 +521,14 @@ function main() {
    * public nodes instead (the same chain and the same checks) and stays there, trying its own nodes again every 30th step. XP_PUBLIC_FALLBACK=0 turns this off. */
   const pubOn = process.env.XP_PUBLIC_FALLBACK !== '0' && bases.join(',') !== PUBLIC.join(',');
   let ioPub = null;
-  function pubIo() { if (!ioPub) { let p0 = null; try { p0 = rules.dir() ? salesIo(PUBLIC, boot, rules.dir()) : null; } catch (e) { p0 = null; } if (!p0) p0 = salesIo(PUBLIC, boot); ioPub = Object.assign({}, p0, { upstream: 'public', seed: p0.seed }); } return ioPub; }
+  function pubIo() { if (!ioPub) { let p0 = null; try { p0 = rules.dir() ? salesIo(PUBLIC, boot, rules.dir()) : null; } catch (e) { p0 = null; } if (!p0) p0 = salesIo(PUBLIC, boot); if (saved && p0.setBase) p0.setBase(saved); ioPub = Object.assign({}, p0, { upstream: 'public', seed: p0.seed }); } return ioPub; }
   state.rules = rules.info;
   backfillRsigLatest(dataDir);
   /* After the builder's files changed on main: the gates and the chain merge must come from the new copy too. Nov 22 2026: loading
    * a second rules context in this process (and its sales data) ran the service out of heap within minutes, every time main moved.
    * Now the service restarts itself instead (systemd starts it again and it loads the new copy once), but never during a build. */
-  let restartWanted = null, restartRsig = null, restartAt = 0;
-  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) restartAt = Date.now(); restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
+  let restartWanted = null, restartRsig = null, restartAt = 0, restartFrom = null;
+  function adopt(r) { if (!r || !r.changed) return; if (!restartWanted) { restartAt = Date.now(); restartFrom = state.world && state.world.rsig || null; } restartWanted = r.rsig || 'new files'; restartRsig = r.rsig || null;
     console.log('rules: builder files changed (' + restartWanted + '); restarting the service once the world for them is built and no build runs'); }
   /* Dec 1 2026 (HatchBot: "the burn check is down", ~15 min after every rules merge): the service used to restart as soon as main's
    * rules changed. The new process then had no check service until its first follow step (minutes) AND a full world build for the new
@@ -518,7 +537,7 @@ function main() {
    * its check service keeps answering for the pages on the previous rules; it restarts only once that world is published, so the new
    * process finds a current world for its rules and its check service loads within a minute. It restarts anyway when the rules
    * signature did not change, when the follower can't build (not ready / failing), after a failed build, or after XP_RULES_RESTART_WAIT_MIN. */
-  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, at: restartAt, state: state, dataDir: dataDir }); }
+  function restartDue() { return rulesRestartDue({ wanted: restartWanted, rsig: restartRsig, from: restartFrom, at: restartAt, state: state, dataDir: dataDir }); }
   let timer = null, held = false;
   const every = Math.max(1, +(process.env.XP_SNAPSHOT_EVERY || 6));
   /* Nov 24 2026: a failed step used to be retried every 10 s from scratch, the whole sales read included, which can keep a public
@@ -548,4 +567,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, makeIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, makeIo, salesIo, rulesRestartDue, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };

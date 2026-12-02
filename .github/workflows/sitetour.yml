@@ -40,6 +40,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 2, ref: "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}" }
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - name: Tour or not, and wait for the deploy
@@ -64,7 +65,7 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 3   # runner budget (Dec 2 2026; was 8): see tools/runner-budget-test.js
       matrix:
         size: [phone, desktop]
         player: ${{ fromJSON(needs.gate.outputs.players) }}
@@ -72,6 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm install --no-save --no-package-lock playwright-core@1
@@ -100,6 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - uses: actions/download-artifact@v4

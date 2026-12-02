@@ -17,10 +17,12 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      max-parallel: 2   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
       matrix: { size: [phone, tablet, laptop, desktop] }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
+      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm install --no-save --no-package-lock playwright-core@1
