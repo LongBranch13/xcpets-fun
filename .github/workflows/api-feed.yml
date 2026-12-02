@@ -100,10 +100,30 @@ jobs:
         if: steps.commit.outputs.pushed == '1'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main && echo "Started a Pages deploy for the new feed."
+      # Dec 2 2026: the same GITHUB_TOKEN rule kept HatchBot asleep. hatchbot.yml and world-copy.yml start on a push of api/boot.json, but this
+      # backup now writes nearly every feed, so HatchBot ran 4 times on Dec 1 (GitHub cron is best effort) and the first Pantheon seat
+      # (block 978,357) was posted 5 hours late. Every workflow that starts on a feed push is started here by hand too
+      # (tools/feed-dispatch-test.js fails if a new one is missed). A failed start never fails the feed.
+      - name: Wake the workflows that follow the feed
+        if: steps.commit.outputs.pushed == '1'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for wf in hatchbot.yml world-copy.yml; do
+            gh workflow run "$wf" -R "$GITHUB_REPOSITORY" --ref main && echo "Started $wf for the new feed." || echo "::warning::could not start $wf"
+          done
       # Nov 24 2026: after the backup caught up at 13:10 UTC the feed fell behind again within the hour: the server's feed job was
       # still not publishing, and world watch's 15-minute schedule (GitHub cron) did not run for hours, so nothing started the next
       # backup. While the server's feed is down the backup now keeps itself going: about every 20 minutes it starts the next run.
       # It stops by itself once the server publishes again (a feed commit without the github-backup line from the last 45 minutes).
+      # Dec 2 2026: HatchBot watchdog. Every HatchBot quiet spell was GitHub not STARTING it, with nothing checking. This loop runs every
+      # ~5 min by itself, so each run checks HatchBot's memory against the feed and starts HatchBot when it is behind (tools/hatchbot-watchdog.js).
+      - uses: actions/checkout@v4
+        if: always() && steps.need.outputs.build != '1'
+        with: { ref: main, sparse-checkout: tools/hatchbot-watchdog.js, sparse-checkout-cone-mode: false }
+      - name: HatchBot watchdog
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node tools/hatchbot-watchdog.js || true
       - name: Keep the backup going while the server's feed is down
         # (Nov 24 2026: the switch is read in the shell. In a GitHub `if:` an unset variable is '' and '' != '0' is false, because
         # both turn into the number 0, so the step was always skipped and the loop never ran.)

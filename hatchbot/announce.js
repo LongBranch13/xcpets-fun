@@ -196,12 +196,16 @@ function collect(V, w, tip, from) {
   const chipLine = V2 => { const pct = (V2.RAID && V2.RAID.CHIP_PCT) || 2; return 'Feeds, breeds and hatches of ' + Math.ceil(100 / pct) + '+ XCPETS chip it too (' + pct + '% of the burn).'; };
   /* 2b) raids: boss appears, HP milestones (50%, 25%, 10%), defeated or escaped */
   (w.raids || []).forEach(R => { const B = V.raidBossById ? V.raidBossById(R.boss) : null, nm = B ? B.name : 'The boss', url = '\nxcpets.fun/raid.html', f = n => Number(n).toLocaleString('en-US'), art = B && B.art, ra = o => Object.assign({ kind: 'raid', art, bottom: nm }, o);
-    if (R.open > from && R.open <= tip) add('raid-open-' + R.n, R.open, '👹 RAID BOSS INCOMING! ' + nm + ' has appeared with ' + f(R.hp) + ' HP! You have 3 days to take it down.' + (R.v2 ? ' ' + chipLine(V) : '') + ' ALL HANDS! ⚔️' + url, 4, ra({ phase: 'open', bottom: nm + ': ' + f(R.hp) + ' HP' }));
+    const kx = R.boss === 'krampus'; /* Kekmas boss (Dec 1 2026): his own lines, and his loot is named so players know what they're fighting for */
+    if (kx && R.open > from && R.open <= tip) add('raid-open-' + R.n, R.open, '🎅🔥 KRAMPUS IS HERE!! 🔥🎅 The Kekmas boss crawled out of the chimney with ' + f(R.hp) + ' HP. Hit him and you get a SANTA HAT. The top 10 hitters get a LUMP OF COAL. "coal for your booty hole. it\'s over." 3 days. ALL HANDS! ⚔️' + url, 5, ra({ phase: 'open', bottom: 'KRAMPUS: ' + f(R.hp) + ' HP' }));
+    else if (R.open > from && R.open <= tip) add('raid-open-' + R.n, R.open, '👹 RAID BOSS INCOMING! ' + nm + ' has appeared with ' + f(R.hp) + ' HP! You have 3 days to take it down.' + (R.v2 ? ' ' + chipLine(V) : '') + ' ALL HANDS! ⚔️' + url, 4, ra({ phase: 'open', bottom: nm + ': ' + f(R.hp) + ' HP' }));
     const live = R.killBlock == null && tip <= R.end, pct = R.hp ? R.left / R.hp * 100 : 100;
     if (live) [50, 25, 10].forEach(m => { if (pct <= m) add('raid-hp-' + R.n + '-' + m, tip, (m === 10 ? '🩸 FINISH HIM! ' : m === 25 ? '🔥 IT\'S BLEEDING! ' : '⚔️ HALFWAY THERE! ') + nm + ' is down to ' + Math.max(1, Math.ceil(pct)) + '% HP (' + f(R.left) + ' left). ' + f(R.end - tip + 1) + ' blocks to finish it!' + url, m === 10 ? 4 : 3, ra({ phase: 'hit', pct: pct / 100, bottom: Math.max(1, Math.ceil(pct)) + '% HP LEFT' })); });
-    if (R.killBlock != null && R.killBlock > from) { const who = R.killPet != null ? petName(w, R.killPet, V) : 'a community burn'; add('raid-kill-' + R.n, R.killBlock, '💥💥 ' + nm + ' IS DEFEATED!! The killing blow came from ' + who + '! GG swamp. 🏆 Rewards count in 6 blocks.' + url, 5, ra({ phase: 'kill' })); }
+    if (R.killBlock != null && R.killBlock > from) { const who = R.killPet != null ? petName(w, R.killPet, V) : 'a community burn'; add('raid-kill-' + R.n, R.killBlock, (kx ? '🎅💥 KRAMPUS IS DEFEATED!! The killing blow came from ' + who + '! Every hitter gets a SANTA HAT, the top 10 get a LUMP OF COAL (Naughty List set). Merry Kekmas, swamp. 🎄 Loot lands in 6 blocks.' : '💥💥 ' + nm + ' IS DEFEATED!! The killing blow came from ' + who + '! GG swamp. 🏆 Rewards count in 6 blocks.') + url, kx ? TOP : 5, ra({ phase: 'kill' })); }
     if (R.result === 'escaped' && R.decided != null && R.decided > from && (R.order.length || R.chipTotal)) add('raid-esc-' + R.n, R.decided, '💨 NOOO! ' + nm + ' escaped with ' + f(R.left) + ' HP left. It will be back... Next boss in a few days. 👀' + url, 2, ra({ phase: 'escape', pct: R.hp ? R.left / R.hp : 0.2 })); });
   /* 2c) seasons: legend pulls, egg supply milestones, the season result */
+  /* season opening (Dec 2 2026: a new season started with no post at all; Season 1 opens at block 979,058) */
+  try { const S0 = V.seasonAt && V.seasonAt(tip); if (S0 && S0.start > from && S0.start <= tip) add('season-open-' + S0.n, S0.start, (S0.id === 'kekmas' ? '🎄❄️ KEKMAS IS HERE!! SEASON 1 HAS BEGUN! ❄️🎄\n690 Frozen Eggs. Hidden inside: ONE Santa Claus (1 of 1), 5 Snowmen, 5 Softwar Reindeer and 5 Mine Rats. When the eggs are gone, they are gone. 🥚🔒\nGo find Santa. 🎅' : '🏁 SEASON ' + S0.n + ' HAS BEGUN! ' + (V.SEASON ? V.SEASON.SUPPLY : 690) + ' season eggs, a new trait, new rewards. Go go go! 🥚🔥') + '\nxcpets.fun', TOP, { kind: 'banner', top: S0.id === 'kekmas' ? 'KEKMAS IS HERE!' : 'SEASON ' + S0.n + '!', bottom: 'SEASON ' + S0.n + ' HAS BEGUN', color: S0.id === 'kekmas' ? 'red' : 'gold' }); } catch (e) { console.log('season open skipped: ' + e.message); }
   Object.values(w.seasons || {}).forEach(Z => { const sup = V.SEASON ? V.SEASON.SUPPLY : 690, url = '\nxcpets.fun';
     /* Kekmas finds (Season 1, Jake Dec 1 2026): every one of the 16 posts (prio 4-5, BIG, so caps never drop them) with how many of its kind are still frozen */
     const KP = V.KX_PETS || {}, seen = {};
@@ -217,12 +221,18 @@ function collect(V, w, tip, from) {
   /* 3) the existing HatchBot hooks: halvings + fire sales, Legendary/Mythic gifts and swaps, Pantheon seats */
   try { require(path.join(ROOT, 'tools/hatchbot-warnings.js')).events(w, tip, V).forEach(e => add(e.id, tip, e.text, 5, /fire/.test(e.kind || '') ? { kind: 'banner', top: 'FIRE SALE!', bottom: 'XCPETS.FUN', color: 'orange' } : { kind: 'banner', top: 'HALVING!', bottom: 'EVERY BURN COSTS HALF', color: 'gold' })); } catch (e) { console.log('warnings hook skipped: ' + e.message); }
   try { require(path.join(ROOT, 'tools/hatchbot-gifts.js')).messages(w).forEach(e => { if (e.at > from) add(e.key, e.at, e.text, 2, /^swap/.test(e.key) ? { kind: 'banner', top: 'PET SWAP!', bottom: 'A DEAL WAS STRUCK', color: 'cyan' } : { kind: 'banner', top: 'GIFTED!', bottom: 'A PET FOUND A NEW KEEPER', color: 'pink' }); }); } catch (e) { console.log('gifts hook skipped: ' + e.message); }
-  try { require(path.join(ROOT, 'tools/hatchbot-pantheon.js')).messages(w).forEach(e => add(e.key, e.at, e.text, 5, { kind: 'banner', top: 'PANTHEON!', bottom: 'A NEW GOD TAKES A SEAT', color: 'purple' })); } catch (e) { console.log('pantheon hook skipped: ' + e.message); }
+  /* Pantheon (Dec 2 2026, Jake: "Every pantheon seat is a huge deal"): new seats, Gods with no seat and seat battles, each with its own
+     animation, at TOP priority so a busy run never folds them into the roundup. */
+  try { require(path.join(ROOT, 'tools/hatchbot-pantheon.js')).events(w).forEach(e => { if (e.at > from) add(e.key, e.at, e.text, TOP, e.art); }); } catch (e) { console.log('pantheon hook skipped: ' + e.message); }
   return out;
 }
 /* Mythics are found by comparing the list with the last run (a pet can reach Mythic without a log line). */
-function newMythics(V, w, st) { const now = w.pets.filter(p => p && isMythic(p) && !p.dead && !p.community).map(p => p.id);
-  const old = new Set(st.mythics || []), fresh = st.mythics ? now.filter(id => !old.has(id)) : [];
+function newMythics(V, w, st, from) { const now = w.pets.filter(p => p && isMythic(p) && !p.dead && !p.community).map(p => p.id);
+  /* "new" = reached Mythic for the FIRST time since the last run (w.everMythic[id] = that block). Dec 1 2026 (Jake: "double post on some
+     mythics"): a Mythic that left the list and came back (eaten and risen as a God, revived, moved) was posted again as new. A Mythic God
+     is never "a new Mythic": its Pantheon post says it. */
+  const EM = w.everMythic || null, firstNow = id => !EM || EM[id] == null || from == null || +EM[id] > from;
+  const old = new Set(st.mythics || []), fresh = st.mythics ? now.filter(id => !old.has(id) && firstNow(id) && !(w.byId[id] && w.byId[id].mythicGod)) : [];
   st.mythics = now; return fresh.map(id => ({ key: 'mythic-' + id, at: w.tip, prio: 5, text: '👑 A NEW MYTHIC HAS RISEN! ' + petName(w, id, V) + ' just hit Mythic. Bow down. 🙇\n' + link(id), art: { kind: 'shine', id, halo: false } })); }
 
 
@@ -261,7 +271,7 @@ function drawPics(w, ctx, tip, dir) {
  *  - small news (prio below BIG): at most CAP_DAY a day and CAP_HOUR an hour; the rest is skipped (never posted later);
  *  - big moments (prio BIG and up: Mythics, Cold Storage, halvings, Fire Sales, raid boss in/killed, season legends, Pantheon,
  *    miracles, unleashed zombies, Mythics devoured) always post right away. */
-const MOTEL_BLOCKS = 36, CAP_DAY = 8, CAP_HOUR = 3, BIG = 4;
+const MOTEL_BLOCKS = 36, CAP_DAY = 8, CAP_HOUR = 3, BIG = 4, TOP = 6; /* TOP: history moments (Pantheon) always get their own post, never the roundup */
 const isHybrid = p => !!p && /^hyb/.test(String(p.species || ''));
 function motelRoundup(ev, S, w, V, tip, seen) {
   const mo = ev.filter(e => e.motel), rest = ev.filter(e => !e.motel);
@@ -293,6 +303,18 @@ function capSmall(ev, S, seen, nowMs) {
   if (skipped.length) console.log('quiet limits: skipped ' + skipped.length + ' small posts (' + skipped.slice(0, 5).join(', ') + ')');
   return out;
 }
+/* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) always
+   get their own post, however many there are. */
+function pickPosts(ev, tip) {
+  if (ev.length <= MAX_POSTS) return ev;
+  const keep = ev.slice().sort((a, b) => b.prio - a.prio).filter((e, i) => i < MAX_POSTS - 1 || e.prio >= TOP), rest = ev.filter(e => keep.indexOf(e) < 0);
+  return rest.length ? keep.sort((a, b) => a.at - b.at).concat([{ key: 'roundup-' + tip, at: tip, text: '📜 Also in the last few blocks: ' + rest.length + ' more cool moments. See them all at xcpets.fun/live.html', keys: rest.reduce((a, e) => a.concat([e.key], e.keys || []), []) }]) : keep.sort((a, b) => a.at - b.at);
+}
+/* a kind of game moment nobody planned a post for (hatchbot/event-plan.js) shows as a warning on the run, so it gets noticed the day it ships */
+function unplanned(w, from, tip) { const plan = require('./event-plan.js'), odd = {};
+  (w.log || []).forEach(x => { if (x && x.block > from && x.block <= tip && x.kind && !plan.planOf(x.kind)) odd[x.kind] = (odd[x.kind] || 0) + 1; });
+  Object.keys(odd).forEach(k => console.log('::warning::new kind of game moment "' + k + '" (' + odd[k] + 'x) has no HatchBot plan: add it to hatchbot/event-plan.js (post it, or say why it stays quiet)'));
+  return Object.keys(odd); }
 /* ---------------------------------------------------------------- main */
 async function main() {
   await loadEmoji();
@@ -312,16 +334,17 @@ async function main() {
   const PICS = opt('--pics'), pics = () => { if (PICS) try { drawPics(w, ctx, tip, PICS); } catch (e) { console.log('pics failed: ' + (e && e.message)); } };
   if (S.tip && tip <= S.tip) { console.log('no new blocks since ' + S.tip); pics(); return; }
   const from = S.tip || tip, seen = new Set(S.posted || []);
-  let ev = collect(V, w, tip, first ? tip : from).concat(newMythics(V, w, S)).filter(e => !seen.has(e.key));
+  /* no "A NEW MYTHIC HAS RISEN" posts since Dec 2 2026 (Jake: "Dont even announce new mythics. Its common"): Mythic Gods, community pets'
+     Cold Storage and the rest of the big moments still post. newMythics() is kept for tools and tests. */
+  let ev = collect(V, w, tip, first ? tip : from).filter(e => !seen.has(e.key));
   if (first) { /* baseline: remember what already happened, post nothing */
     collect(V, w, tip, 0).forEach(e => seen.add(e.key)); ev = [];
     console.log('first run: baseline recorded, nothing posted');
   }
   ev.sort((a, b) => a.at - b.at || b.prio - a.prio);
   if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
-  let posts = ev;
-  if (ev.length > MAX_POSTS) { const keep = ev.slice().sort((a, b) => b.prio - a.prio).slice(0, MAX_POSTS - 1), rest = ev.filter(e => keep.indexOf(e) < 0);
-    posts = keep.sort((a, b) => a.at - b.at).concat([{ key: 'roundup-' + tip, at: tip, text: '📜 Also in the last few blocks: ' + rest.length + ' more cool moments. See them all at xcpets.fun/live.html', keys: rest.map(e => e.key) }]); }
+  const posts = pickPosts(ev, tip);
+  unplanned(w, from, tip);
   /* Each event posts at most once (Nov 23 2026 double posts): it is written to memory BEFORE it is sent, and memory is
      saved after every post, so a run that crashes, hangs or is cancelled halfway never posts the same thing again. */
   const save = () => { S.posted = Array.from(seen).slice(-5000); S.at = new Date().toISOString(); if (!DRY) fs.writeFileSync(STATE, JSON.stringify(S)); };
@@ -342,4 +365,4 @@ async function main() {
   console.log('posted ' + posts.length + ' (block ' + from + ' -> ' + tip + ')');
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { collect, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

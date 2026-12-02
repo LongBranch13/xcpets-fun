@@ -1,0 +1,75 @@
+# Rules-merge rehearsal (Dec 2 2026, Jake: "We still had another issue today with the game rebuilding itself. Why can't we find all
+# these bugs"). On Dec 1 2026 every rules merge took the burn check down for ~15 min and pages rebuilt the game themselves; no test
+# ran the real sync service through a rules change. This job does, on the runner, at full size (tools/rules-rollover/run.js):
+#   merge   today's server code (main) running main's rules, then this PR's rules merged (or a made-up rules change when the PR
+#           doesn't change them): the burn check and the world a live page needs must never be gone longer than the budget
+#   next    this PR's own server code (what a server repair installs) through a rules change and a crash
+#   old     self-check: the server code from before the Dec 1 fix (PR 413) must FAIL the rehearsal, so we know it can see the outage.
+#           Runs on PRs that change the rehearsal itself and once a week.
+# merge and next block a merge. Daily on main too (next), so a server-side break shows up without a rules PR.
+# Nothing leaves the runner: GitHub, the Counterparty nodes and mempool.space are fakes (tools/rules-rollover/fake.js).
+name: rules-rollover
+on:
+  pull_request:
+    paths: ['rjs/**', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/v2-replay-worker.js',
+      'js/v2-sales.js', 'js/v2-chain.js', 'js/v2-boot-sync.js', 'js/v2-resume.js', 'js/v2-art.js', 'js/v2-grave-index.js', 'js/block-hashes.js',
+      'tools/sync-server/**', 'tools/lib/core-limiter.js', 'tools/rules-rollover/**', '.github/workflows/rules-rollover.yml']
+  schedule:
+    - cron: '40 9 * * *'
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'rules-rollover-${{ github.ref }}', cancel-in-progress: true }
+env:
+  OLD_SERVER: bb6fd545d39816bc9cf3a3d76dbbc00f1fa49ca6 # main just before PR 413 (Dec 1 2026)
+jobs:
+  rehearse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [merge, next, old]
+    name: rehearse (${{ matrix.name }})
+    steps:
+      - name: Pick what this job rehearses
+        id: pick
+        env: { EV: '${{ github.event_name }}', JOB: '${{ matrix.name }}', BASE: '${{ github.base_ref }}' }
+        run: |
+          run=0; before=''
+          case "$JOB" in
+            merge) [ "$EV" = pull_request ] && { run=1; before="$BASE"; } ;;
+            next) run=1 ;;
+            old) before="$OLD_SERVER"
+                 if [ "$EV" = workflow_dispatch ] || { [ "$EV" = schedule ] && [ "$(date -u +%u)" = 1 ]; }; then run=1; fi
+                 if [ "$EV" = pull_request ]; then
+                   files=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" "https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" | grep -o '"filename": *"[^"]*"' || true)
+                   echo "$files" | grep -q 'tools/rules-rollover/\|workflows/rules-rollover.yml' && run=1
+                 fi ;;
+          esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"; echo "before=$before" >> "$GITHUB_OUTPUT"; echo "job $JOB: run=$run before=${before:-this commit}"
+      - if: steps.pick.outputs.run == '1'
+        uses: actions/checkout@v4
+        with: { fetch-depth: 1, path: after }
+      - if: steps.pick.outputs.run == '1' && steps.pick.outputs.before != ''
+        uses: actions/checkout@v4
+        with: { fetch-depth: 1, ref: '${{ steps.pick.outputs.before }}', path: before }
+      - if: steps.pick.outputs.run == '1'
+        uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Rehearse a rules merge and a restart
+        if: steps.pick.outputs.run == '1'
+        run: |
+          set -o pipefail
+          ARGS="--boot after/api/boot.json --report rollover-${{ matrix.name }}.json"
+          case "${{ matrix.name }}" in
+            merge)
+              # the PR's rules when they differ from main's, else a made-up rules change on main's files
+              if node -e "const s=require('./before/tools/sync-server/snapshot.js'),t=require('./after/tools/sync-server/snapshot.js');process.exit(s.rulesSig(s.loadBytes('before'))===t.rulesSig(t.loadBytes('after'))?1:0)"; then
+                ARGS="$ARGS --before before --after after"; else ARGS="$ARGS --before before"; fi ;;
+            next) ARGS="$ARGS --before after" ;;
+            old) ARGS="$ARGS --before before --expect-fail" ;;
+          esac
+          node --max-old-space-size=4096 after/tools/rules-rollover/run.js $ARGS 2>&1 | tee rollover-${{ matrix.name }}.log
+      - if: always() && steps.pick.outputs.run == '1'
+        uses: actions/upload-artifact@v4
+        with: { name: 'rollover-${{ matrix.name }}', path: 'rollover-*', retention-days: 14 }
