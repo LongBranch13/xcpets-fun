@@ -485,7 +485,12 @@
       el.innerHTML = bt('first', '⏮ First', !st.page) + bt('prev', '◀ Prev', !st.page) + '<label class="small">Page <input type="number" min="1" max="' + pages + '" value="' + (st.page + 1) + '" data-pgin aria-label="Page number"> of ' + fmt(pages) + '</label>' + bt('next', 'Next ▶', st.page >= pages - 1) + bt('last', 'Last ⏭', st.page >= pages - 1); }
     function paint() { var pages = Math.max(1, Math.ceil((st.matched || 0) / PER)); st.page = Math.max(0, Math.min(st.page, pages - 1)); var L = st.list || [];
       st.best = myBest(); tombs.innerHTML = L.length ? L.map(tomb).join('') : '<p class="muted small">No grave matches. Try a pet number, a name, a species or a full owner address, or clear a filter.</p>';
-      stoneJs(function () { L.forEach(function (p) { var wp = w.byId && w.byId[p.id], c = tombs.querySelector('canvas[data-id="' + p.id + '"]'); if (c && c.isConnected) window.V2Gravestone.draw(c, { id: p.id, art: (wp && wp.art) || (p.species ? { species: p.species } : null), stage: wp ? wp.stage : p.stage, tier: p.tier, state: p.state, crumbles: p.crumbles, open: !!p.open, mythic: !!p.mythic, engrave: true, days: p.days, ghost: true, ready: ready(p) }); }); });
+      /* stones-in-slices (Dec 2 2026): the 60 stones of a page were drawn in one task (~0.2-0.6 s at laptop speed, on every sort, filter, page
+       * and world update). They are drawn top first in ~10 ms slices now; a newer paint stops an older one. */
+      var tok = st.paintTok = (st.paintTok || 0) + 1;
+      stoneJs(function () { var i = 0; (function slice() { if (tok !== st.paintTok) return; var t0 = Date.now();
+        while (i < L.length && Date.now() - t0 < 10) { var p = L[i++], wp = w.byId && w.byId[p.id], c = tombs.querySelector('canvas[data-id="' + p.id + '"]'); if (c && c.isConnected) window.V2Gravestone.draw(c, { id: p.id, art: (wp && wp.art) || (p.species ? { species: p.species } : null), stage: wp ? wp.stage : p.stage, tier: p.tier, state: p.state, crumbles: p.crumbles, open: !!p.open, mythic: !!p.mythic, engrave: true, days: p.days, ghost: true, ready: ready(p) }); }
+        if (i < L.length) setTimeout(slice, 0); })(); });
       pager(pTop, pages); pager(pBot, pages); }
     function ask() { var dd = st.days ? st.days.split('-') : null, q = { page: st.page, per: PER, sort: st.sort, tier: st.tier, stage: st.stage, diff: st.diff, raisable: !!st.raisable, open: !!st.open, mine: !!st.mine, owner: ME || '', sp: st.sp, meals: st.q.trim() ? '' : st.meals, text: st.q };
       if (dd) { q.minDays = +dd[0]; if (dd[1] !== '') q.maxDays = +dd[1]; } return q; }
@@ -515,7 +520,10 @@
     /* "Raise at the altar": load the altar module on first use, then open the seance panel for that grave (hidden until the gate; owner test: grave #2, owner wallet) */
     /* owner's raise flow (Oct 29 2026 8:35 PM CT), step 1: click a gravestone to begin raising that dead pet (the whole stone, not only the button) */
     function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; return p && p.dead ? { id: p.id, raisable: 1, owner: p.owner, name: p.name } : null; }
-    function showDetail(id, again) { var box = $('cemDetail'); if (!box) { box = document.createElement('div'); box.id = 'cemDetail'; box.className = 'small cv2-detail'; tombs.parentNode.insertBefore(box, tombs); }
+    /* never-grade-in-a-tap (Dec 2 2026): the 💎 rarity of a grave comes from PetScore, which grades a big world in the background now; the
+     * open grave's line is drawn again when that grading lands (it froze 5.4 s per tap at laptop speed when the page held the whole game) */
+    document.addEventListener('xcpets-score-ready', function () { var bx = $('cemDetail'); if (bx && bx.isConnected && st.detailId) showDetail(st.detailId, 1); });
+    function showDetail(id, again) { var box = $('cemDetail'); st.detailId = id; if (!box) { box = document.createElement('div'); box.id = 'cemDetail'; box.className = 'small cv2-detail'; tombs.parentNode.insertBefore(box, tombs); }
       var p = w.byId && w.byId[id]; if (!p && !again && id !== 1765 && window.V2Split && V2Split.ensurePet) { V2Split.ensurePet(id).then(function () { w = ctx.M && ctx.M.world ? ctx.M.world() : w; ctx.w = w; showDetail(id, 1); }); return; }
       if (!p || p.id === 1765 || !V.cemView) { box.innerHTML = '<p>Grave #' + fmt(id) + '</p>'; return; }
       var v = V.cemView(w, p, b), bits = '';

@@ -15,16 +15,24 @@
   function isComm(p) { return !!(p.community || (p.art && p.art.community)); }
   function total(p) { var s = p.stats || {}, t = 0; for (var k in s) t += +s[k] || 0; return t; }
   /* mid-rank percentile of each value inside its own list (ties share), 0..1; a list of one is 0.5 */
-  function pctMap(vals) { var n = vals.length, idx = vals.map(function (v, i) { return i; }).sort(function (a, b) { return vals[a] - vals[b]; }), out = new Array(n), i = 0;
-    while (i < n) { var j = i; while (j + 1 < n && vals[idx[j + 1]] === vals[idx[i]]) j++; var pc = n === 1 ? 0.5 : ((i + j) / 2) / (n - 1); for (var k = i; k <= j; k++) out[idx[k]] = pc; i = j + 1; }
+  /* counted (Dec 2 2026): pets with the same value share one place, so the places come from how many pets hold each value (one pass and a
+   * sort of the distinct values) instead of sorting every pet: same mid-rank numbers, ((first + last) / 2) / (n - 1) of each tie group */
+  function pctMap(vals) { var n = vals.length, cnt = new Map(), i, out = new Array(n);
+    for (i = 0; i < n; i++) cnt.set(vals[i], (cnt.get(vals[i]) || 0) + 1);
+    var ks = Array.from(cnt.keys()).sort(function (a, b) { return a - b; }), at = new Map(), below = 0;
+    for (i = 0; i < ks.length; i++) { var m = cnt.get(ks[i]), j = below + m - 1; at.set(ks[i], n === 1 ? 0.5 : ((below + j) / 2) / (n - 1)); below += m; }
+    for (i = 0; i < n; i++) out[i] = at.get(vals[i]);
     return out; }
   function streak(p, tip) { var fd = p.feedDays || {}, d = Math.floor(tip / BPD); if (!fd[d]) d--; var n = 0; while (fd[d]) { n++; d--; } return n; }
   /* trait-rank-1101 (display only): the trait rarity part of compute() on its own, so the 💎 Trait rarity board (js/v2-trait-rank.js) can rank
    * every pet without the full score. Same population, same keys, same numbers as compute(). */
   function population(w) { return (w.pets || []).filter(function (p) { return !isComm(p) && !p.released; }); }
-  function traitBits(pets) { var N = pets.length, RF = {}, rk = pets.map(function (p) { var a = p.art || {}, v = [isHyb(p) ? 'hybrid' : String(p.species), a.eyes, a.pattern, a.background, cheekKey(a.cheeks), p.mutation ? 'mut-' + (p.mutation.kind || 'odd') : 'none', p.shows ? 'tb-' + p.shows : 'none']; /* glitch-display-1102: a mutation and a showing throwback trait are traits too (display only) */
-      for (var t = 0; t < v.length; t++) { var key = t + ':' + v[t]; RF[key] = (RF[key] || 0) + 1; v[t] = key; } return v; });
-    return { RF: RF, rk: rk, bits: rk.map(function (v) { var b = 0; for (var t = 0; t < v.length; t++) b -= Math.log2(RF[v[t]] / N); return b; }) }; }
+  /* the 7 trait keys of a pet ('0:pepe', '1:<eyes>', ...): glitch-display-1102: a mutation and a showing throwback trait are traits too (display only) */
+  function tkeys(p) { var a = p.art || {}, v = [isHyb(p) ? 'hybrid' : String(p.species), a.eyes, a.pattern, a.background, cheekKey(a.cheeks), p.mutation ? 'mut-' + (p.mutation.kind || 'odd') : 'none', p.shows ? 'tb-' + p.shows : 'none'];
+    for (var t = 0; t < v.length; t++) v[t] = t + ':' + v[t]; return v; }
+  function bitsOfKeys(v, RF, N) { var b = 0; for (var t = 0; t < v.length; t++) b -= Math.log2(RF[v[t]] / N); return b; }
+  function traitBits(pets) { var N = pets.length, RF = {}, rk = pets.map(function (p) { var v = tkeys(p); for (var t = 0; t < v.length; t++) RF[v[t]] = (RF[v[t]] || 0) + 1; return v; });
+    return { RF: RF, rk: rk, bits: rk.map(function (v) { return bitsOfKeys(v, RF, N); }) }; }
   /* SCORE BASE (Nov 28 2026, Jake: "pet scores dont seem to match between my pets and the pet card"). Every number here is graded on a
    * curve against a population of pets: Stats against the same species, Looks and the 💎 trait rarity against every pet, the final ⭐
    * rank against every score. A full replay holds every pet in the game, but a fast page holds only the pets it has loaded: your own
@@ -35,10 +43,10 @@
    * world never uses a base, so its numbers are exactly what they always were. tools/pet-score-base-test.js checks both. */
   function grpOf(p) { return isHyb(p) ? 'hybrid' : String(p.species); }
   function comboOf(p) { var a = p.art || {}; return [a.eyes, a.pattern, a.crown, a.cape, a.armor].join('|'); }
-  function gearVals(w, V) { var gv = {}; (w.itemList || Object.keys(w.items || {}).map(function (k) { return w.items[k]; })).forEach(function (it) {
-      if (!it) return; var pid = it.wonBy != null ? it.wonBy : it.rolledOn; if (pid == null) return; var v = V && V.itemView ? V.itemView(it.item) || {} : {}, t = +it.tier || 0;
-      var val = t + 1 + (t >= 3 ? 3 : 0) + (it.legendary || v.exclusive ? 4 : 0) + (v.sig ? 2 : 0); gv[pid] = (gv[pid] || 0) + val; });
-    return gv; }
+  function gearList(w) { return w.itemList || Object.keys(w.items || {}).map(function (k) { return w.items[k]; }); }
+  function gearAdd(gv, it, V) { if (!it) return; var pid = it.wonBy != null ? it.wonBy : it.rolledOn; if (pid == null) return; var v = V && V.itemView ? V.itemView(it.item) || {} : {}, t = +it.tier || 0;
+    var val = t + 1 + (t >= 3 ? 3 : 0) + (it.legendary || v.exclusive ? 4 : 0) + (v.sig ? 2 : 0); gv[pid] = (gv[pid] || 0) + val; }
+  function gearVals(w, V) { var gv = {}; gearList(w).forEach(function (it) { gearAdd(gv, it, V); }); return gv; }
   /** basis(w, opt) -> the population tables of a FULL world (server side), for summary.psBase:
    *  { v: 1, tip, n, stat: { group: [total, count, total, count, ...] }, combo: { d: [part, ...], k: [5 part indexes, count, ...] } (the Looks
    *    combos eyes|pattern|crown|cape|armor and how many pets share each, the parts written once: 155 KB as plain keys, 40 KB like this), rf: { traitKey: count },
@@ -73,10 +81,9 @@
     var below = 0; for (var i = 0; i < s.a.length && s.a[i] < t; i += 2) below += s.a[i + 1]; return midPc(below, 0, s.n); }
   function looksPc(x, c, n) { var e = x.looks[c]; if (e) return midPc(e[0], e[1], n); var less = 0; x.looksCs.forEach(function (k) { if (k > c) less += x.looks[k][1]; }); return midPc(less, 0, n); }
   function aboveOf(x, s) { if (x.above[s] != null) return x.above[s]; var a = 0, h = x.hist; for (var i = 0; i < h.length; i += 2) if (h[i] > s) a += h[i + 1]; return a; }
-  function baseBits(b, pets) { var RF = b.rf, N = b.n, rk = pets.map(function (p) { var a = p.art || {}, v = [isHyb(p) ? 'hybrid' : String(p.species), a.eyes, a.pattern, a.background, cheekKey(a.cheeks), p.mutation ? 'mut-' + (p.mutation.kind || 'odd') : 'none', p.shows ? 'tb-' + p.shows : 'none'];
-      for (var t = 0; t < v.length; t++) v[t] = t + ':' + v[t]; return v; });
+  function baseBits(b, pets) { var RF = b.rf, N = b.n, rk = pets.map(tkeys);
     var rf = {}; rk.forEach(function (v) { v.forEach(function (k) { if (!rf[k]) rf[k] = RF[k] || 1; }); });
-    return { RF: rf, rk: rk, bits: rk.map(function (v) { var bb = 0; for (var t = 0; t < v.length; t++) bb -= Math.log2(rf[v[t]] / N); return bb; }) }; }
+    return { RF: rf, rk: rk, bits: rk.map(function (v) { return bitsOfKeys(v, rf, N); }) }; }
   /** rarityAll(w) -> [{ id, bits, oneIn }] for every ranked pet (community and released pets left out), in world order. Cached per world. */
   var rcache = typeof WeakMap === 'function' ? new WeakMap() : null;
   function rarityAll(w) { if (!w) return []; var c0 = cache && cache.get(w), n = (w.pets || []).length; if (c0 && c0.tip === w.tip && c0.len === n) return c0.r.ranked.map(function (r) { return { id: r.id, bits: r.rarityBits, oneIn: r.rarityOneIn }; });
@@ -86,38 +93,44 @@
   /* freeze-hunt (Nov 22 2026): compute() is split into prep -> one pet at a time -> finish, so computeAsync() can do the same work in short
    * slices. Over a full world (about 160,000 pets) the score took 1.2 s on a fast PC and about 3 s on a laptop in one go: the page froze
    * ('Page Unresponsive') whenever the server's ready-made world was missing. Same numbers either way. */
+  /* slices (Dec 2 2026): every step over the whole population is a loop the async grader can stop and pick up (~12 ms at a time). Over
+   * a world of every pet (~242,000) single steps took 0.3-1.2 s at laptop speed, so even the "background" grading froze a tap.
+   * loop(len, body) runs straight in prep()/compute(); same steps, same order, same numbers. */
+  function loop(len, body) { return { len: len, body: body }; }
+  function runAll(stages) { for (var k = 0; k < stages.length; k++) { var s = stages[k]; if (typeof s === 'function') s(); else for (var i = 0, n = s.len(); i < n; i++) s.body(i); } }
   function prep(w, opt, staged) {
     opt = opt || {}; var V = opt.rules || root.V2Rules, tip = w.tip || 0, B = baseOf(w, opt), X = B ? baseIx(B) : null;
-    var pets, N, byId = {}, grp, sStats, ck, cf, sLooks, gv, TR, RF, rk, rBits, sc, minC, maxL;
-    var stages = [function () {
-    pets = (w.pets || []).filter(function (p) { return !isComm(p) && !p.released; }); N = B ? B.n : pets.length;
-    }, function () {
-    if (X) { sStats = pets.map(function (p) { return statPc(X, grpOf(p), total(p)); }); return; }
+    var pets, N, byId = {}, grp, sStats, ck, cf, sLooks, gv, TR, RF, rk, rBits, sc, minC, maxL, src, tots, gk, lv, its;
+    var stages = [function () { src = w.pets || []; pets = []; },
+    loop(function () { return src.length; }, function (i) { var p = src[i]; if (!isComm(p) && !p.released) pets.push(p); }),
+    function () { N = B ? B.n : pets.length; sStats = new Array(pets.length); tots = new Array(pets.length); grp = {}; },
     /* Stats: total percentile within species (hybrids vs hybrids) */
-    grp = {}; pets.forEach(function (p, i) { var g = isHyb(p) ? 'hybrid' : String(p.species); (grp[g] = grp[g] || []).push(i); });
-    sStats = new Array(N); Object.keys(grp).forEach(function (g) { var ix = grp[g], pc = pctMap(ix.map(function (i) { return total(pets[i]); })); ix.forEach(function (i, k) { sStats[i] = pc[k]; }); });
-    }, function () {
+    loop(function () { return pets.length; }, function (i) { var p = pets[i], t = total(p); if (X) { sStats[i] = statPc(X, grpOf(p), t); return; } tots[i] = t; var g = isHyb(p) ? 'hybrid' : String(p.species); (grp[g] = grp[g] || []).push(i); }),
+    function () { gk = X ? [] : Object.keys(grp); },
+    loop(function () { return gk.length; }, function (k) { var ix = grp[gk[k]], pc = pctMap(ix.map(function (i) { return tots[i]; })); ix.forEach(function (i, j) { sStats[i] = pc[j]; }); }),
     /* Looks: inverse frequency of the exact eyes+pattern+crown+cape+armor combo, log-scaled, as a percentile across all pets */
-    ck = pets.map(comboOf); cf = {};
-    if (X) { ck.forEach(function (k) { cf[k] = X.combo[k] || 1; }); sLooks = ck.map(function (k) { return looksPc(X, cf[k], N); }); return; }
-    ck.forEach(function (k) { cf[k] = (cf[k] || 0) + 1; }); sLooks = pctMap(ck.map(function (k) { return Math.log(N / cf[k]); }));
-    }, function () {
+    function () { tots = null; ck = new Array(pets.length); cf = {}; sLooks = new Array(pets.length); },
+    loop(function () { return pets.length; }, function (i) { var k = ck[i] = comboOf(pets[i]); if (X) { cf[k] = X.combo[k] || 1; sLooks[i] = looksPc(X, cf[k], N); } else cf[k] = (cf[k] || 0) + 1; }),
+    function () { lv = X ? null : new Array(pets.length); },
+    loop(function () { return lv ? pets.length : 0; }, function (i) { lv[i] = Math.log(N / cf[ck[i]]); }),
+    function () { if (lv) sLooks = pctMap(lv); lv = null; },
     /* Gear: pieces won from on-chain rolls (and battle spoils) credited to the pet that won them; equip state is browser-only and ignored */
     /* a fast world holds only its own wallet's pieces, so a piece the pet won that now sits in another wallet was missed: the base has every pet's value */
-    gv = B && B.gv ? B.gv : gearVals(w, V);
-    }, function () {
+    function () { if (B && B.gv) { gv = B.gv; its = []; } else { gv = {}; its = gearList(w); } },
+    loop(function () { return its.length; }, function (i) { gearAdd(gv, its[i], V); }),
     /* Trait rarity (rarity-sort 2026-10-20, owner approved 8:58 PM CT; display only): bits = sum of -log2(freq / N) over species (hybrids one bucket,
      * player Wizards / Lord Kek their own species), eyes, pattern, background and cheeks, from the global frequencies of this same population. */
-    TR = B ? baseBits(B, pets) : traitBits(pets); RF = TR.RF; rk = TR.rk; rBits = TR.bits;
-    }, function () {
+    function () { its = null; TR = { RF: {}, rk: new Array(pets.length), bits: new Array(pets.length) }; RF = TR.RF; rk = TR.rk; rBits = TR.bits; },
+    loop(function () { return pets.length; }, function (i) { var v = rk[i] = tkeys(pets[i]); for (var t = 0; t < v.length; t++) { if (B) { if (!RF[v[t]]) RF[v[t]] = B.rf[v[t]] || 1; } else RF[v[t]] = (RF[v[t]] || 0) + 1; } }),
+    loop(function () { return pets.length; }, function (i) { rBits[i] = bitsOfKeys(rk[i], RF, B ? B.n : pets.length); }),
     /* Scarcity: inverse species count */
-    if (X) { sc = {}; Object.keys(X.size).forEach(function (g) { sc[g] = X.size[g]; }); pets.forEach(function (p) { var g = grpOf(p); if (!sc[g]) sc[g] = 1; }); }
-    else { sc = {}; pets.forEach(function (p) { var g = isHyb(p) ? 'hybrid' : String(p.species); sc[g] = (sc[g] || 0) + 1; }); }
-    minC = Math.min.apply(null, Object.keys(sc).map(function (k) { return sc[k]; })); maxL = Math.log(N / minC) || 1;
-    }];
+    function () { sc = {}; if (X) { Object.keys(X.size).forEach(function (g) { sc[g] = X.size[g]; }); } },
+    loop(function () { return pets.length; }, function (i) { var p = pets[i]; if (X) { var g = grpOf(p); if (!sc[g]) sc[g] = 1; } else { var g2 = isHyb(p) ? 'hybrid' : String(p.species); sc[g2] = (sc[g2] || 0) + 1; } }),
+    function () { minC = Math.min.apply(null, Object.keys(sc).map(function (k) { return sc[k]; })); maxL = Math.log(N / minC) || 1; }];
     function ready() { return N ? { tip: tip, N: N, byId: byId, pets: pets, one: one, X: X } : { tip: tip, N: 0, byId: byId }; }
-    if (staged) return { stages: stages, ready: ready, empty: function () { return !N; } };
-    stages[0](); if (!N) return ready(); for (var si = 1; si < stages.length; si++) stages[si]();
+    var POP = 3; /* N is known after stages[0..2]: an empty population stops there */
+    if (staged) return { stages: stages, pop: POP, ready: ready, empty: function () { return !N; } };
+    runAll(stages.slice(0, POP)); if (!N) return ready(); runAll(stages.slice(POP));
     function one(p, i) {
       var th = null; try { th = V && V.petThresholds ? V.petThresholds(w, p, tip) : null; } catch (e) { th = null; }
       var my = th && th[5] ? th[5] : 69069, prog = p.ascended || p.mythicCare ? 1 : Math.min(1, (p.care || 0) / my), st = streak(p, tip);
@@ -132,27 +145,47 @@
       return { id: p.id, score: Math.round(s * 1000), dead: !!p.dead, breakdown: bd, rarityBits: rBits[i], rarityOneIn: Math.pow(2, rBits[i]), traitOneIn: rk[i].map(function (k) { return N / RF[k]; }) }; }
     return ready();
   }
-  function finish(st, res) { var N = st.N, byId = st.byId, tip = st.tip, X = st.X;
-    res.sort(function (a, b) { return b.score - a.score || a.id - b.id; });
-    /* with a base the rank is the pet's place among every scored pet in the game: 1 + the pets scored higher */
-    res.forEach(function (r, i) { r.rank = X ? Math.min(N, 1 + aboveOf(X, r.score)) : i > 0 && res[i - 1].score === r.score ? res[i - 1].rank : i + 1; r.percentile = Math.round(1000 * (1 - (r.rank - 1) / N)) / 10;
-      r.top = Math.max(1, Math.ceil(100 * r.rank / N)); byId[r.id] = r; });
-    return { tip: tip, n: N, byId: byId, ranked: res };
-  }
+  /* finish: rank every score, highest first (ties by id). Scores are whole numbers 0-1000, so the order is built by score buckets (same order
+   * as sorting by score then id, without one big sort), and the ranks are a loop the async grader can slice. */
+  function finishStages(st, res) { var N = st.N, byId = st.byId, X = st.X, bk = {}, keys, out = [];
+    return [loop(function () { return res.length; }, function (i) { var r = res[i]; (bk[r.score] = bk[r.score] || []).push(r); }),
+      function () { keys = Object.keys(bk).map(Number).sort(function (a, b) { return b - a; }); },
+      loop(function () { return keys.length; }, function (k) { var L = bk[keys[k]]; L.sort(function (a, b) { return a.id - b.id; }); for (var j = 0; j < L.length; j++) out.push(L[j]); }),
+      /* with a base the rank is the pet's place among every scored pet in the game: 1 + the pets scored higher */
+      loop(function () { return out.length; }, function (i) { var r = out[i]; r.rank = X ? Math.min(N, 1 + aboveOf(X, r.score)) : i > 0 && out[i - 1].score === r.score ? out[i - 1].rank : i + 1; r.percentile = Math.round(1000 * (1 - (r.rank - 1) / N)) / 10;
+        r.top = Math.max(1, Math.ceil(100 * r.rank / N)); byId[r.id] = r; })].concat([function () { st.done = { tip: st.tip, n: N, byId: byId, ranked: out }; }]); }
+  function finish(st, res) { runAll(finishStages(st, res)); return st.done; }
   function compute(w, opt) { var st = prep(w, opt); if (!st.N) return { tip: st.tip, n: 0, byId: st.byId, ranked: [] }; return finish(st, st.pets.map(st.one)); }
   /** computeAsync(w, opt, done): compute() in slices of about 12 ms with a break between them (setTimeout), then done(result). Same result. */
-  function computeAsync(w, opt, done) { var pr = null, k = 0, st, res, i = 0, n;
+  function computeAsync(w, opt, done) { var Q = null, k = 0, i = 0, n = -1, pr = null, st = null, res = null, phase = 0;
     function step() { var t0 = Date.now(); try {
-        if (!pr) pr = prep(w, opt, true);
-        if (!st) { pr.stages[k++](); if (k === 1 && pr.empty()) { st = pr.ready(); return done({ tip: st.tip, n: 0, byId: st.byId, ranked: [] }); }
-          if (k < pr.stages.length) return setTimeout(step, 0); st = pr.ready(); n = st.pets.length; res = new Array(n); /* with a base N is the whole game, the list is the loaded pets */ return setTimeout(step, 0); }
-        while (i < n && Date.now() - t0 < 12) { res[i] = st.one(st.pets[i], i); i++; }
-        if (i < n) return setTimeout(step, 0);
-        done(finish(st, res)); } catch (e) { done(null); } }
+        if (!pr) { pr = prep(w, opt, true); Q = pr.stages; }
+        while (Date.now() - t0 < 12) {
+          if (k < Q.length) { var s = Q[k];
+            if (typeof s === 'function') { s(); k++; }
+            else { if (n < 0) { n = s.len(); i = 0; } while (i < n && Date.now() - t0 < 12) s.body(i++); if (i < n) break; k++; n = -1; }
+            if (phase === 0 && k === pr.pop && pr.empty()) { st = pr.ready(); return done({ tip: st.tip, n: 0, byId: st.byId, ranked: [] }); }
+            continue; }
+          if (phase === 0) { st = pr.ready(); res = new Array(st.pets.length); phase = 1; Q = [loop(function () { return st.pets.length; }, function (j) { res[j] = st.one(st.pets[j], j); })]; k = 0; n = -1; continue; } /* with a base N is the whole game, the list is the loaded pets */
+          if (phase === 1) { phase = 2; Q = finishStages(st, res); k = 0; n = -1; continue; }
+          return done(st.done); }
+        setTimeout(step, 0); } catch (e) { done(null); } }
     setTimeout(step, 0); }
   var cache = typeof WeakMap === 'function' ? new WeakMap() : null;
-  function get(w) { if (!w) return null; var c = cache && cache.get(w); if (c && c.tip === w.tip && c.len === (w.pets || []).length) return c.r;
-    var r = compute(w); if (cache) cache.set(w, { tip: w.tip, len: (w.pets || []).length, r: r }); return r; }
+  /* never-grade-in-a-tap (Dec 2 2026, Jake: "pet cemetery is still freezing ... it's unplayable"). get()/of()/rarity()/bitsOf()/discardInfo()
+   * graded every pet in the world in one go. On a page that holds the whole game (no published world: server down or behind, or the cemetery
+   * digging up every grave) that is ~242,000 pets: tapping a grave froze 5.4 s at laptop speed (CPU 4x), and every new block (a new world
+   * object) paid it again. ~20 places call these from taps, sorts and repaints (cemetery grave detail, My Pets sort and discard review, arena,
+   * pickers, papers...), so the fix is here, once: on a page's own thread a big world is graded in the background in short slices (peekAll),
+   * and until it is done the answer is the newest finished grading of a big world (one block older at most: display only, same pets by id) or
+   * null the very first time. 'xcpets-score-ready' (and V2UI.render) repaint when it lands. Node (server, tests) and workers are unchanged:
+   * they grade at once, as before. get(w, { now: true }) still grades at once anywhere. Test: tools/score-no-freeze-test.js. */
+  function inPage() { return typeof document !== 'undefined' && !!(document && document.createElement) && typeof setTimeout === 'function'; }
+  var lastBig = null;
+  function noteBig(w, r) { if (r && (w.pets || []).length >= SOFT_MIN) lastBig = { tip: w.tip, based: !!baseOf(w), r: r }; }
+  function get(w, opt) { if (!w) return null; var n = (w.pets || []).length, c = cache && cache.get(w); if (c && c.tip === w.tip && c.len === n) return c.r;
+    if (n >= SOFT_MIN && inPage() && busy && !(opt && opt.now)) { var r0 = peekAll(w); if (r0) return r0; return lastBig && lastBig.based === !!baseOf(w) ? lastBig.r : null; }
+    var r = compute(w); if (cache) cache.set(w, { tip: w.tip, len: n, r: r }); noteBig(w, r); return r; }
   function of(w, p) { var r = get(w); return r && p ? r.byId[p.id] || null : null; }
   /* freeze-hunt (Nov 22 2026): card chips use peek(). A big world (a full rebuild in the browser holds every pet in the game) is scored in
    * the background in short slices; until then the chips are left out, and the page repaints once the scores are ready. Small worlds (the
@@ -163,7 +196,7 @@
     var b = busy.get(w); if (b && b.tip === w.tip && b.len === n) return null;
     busy.set(w, { tip: w.tip, len: n });
     computeAsync(w, null, function (r) { if (!r) return; var c2 = cache && cache.get(w); if (c2 && c2.tip === w.tip && c2.len === (w.pets || []).length) return; /* a sort already scored it */
-      if (w.tip !== busy.get(w).tip || (w.pets || []).length !== n) return; if (cache) cache.set(w, { tip: w.tip, len: n, r: r });
+      if (w.tip !== busy.get(w).tip || (w.pets || []).length !== n) return; if (cache) cache.set(w, { tip: w.tip, len: n, r: r }); noteBig(w, r);
       try { if (root.V2UI && root.V2UI.render && root.V2UI.world && root.V2UI.world() === w) root.V2UI.render(); } catch (e) {}
       try { if (root.document && root.CustomEvent) root.document.dispatchEvent(new root.CustomEvent('xcpets-score-ready')); } catch (e2) {} });
     return null; }

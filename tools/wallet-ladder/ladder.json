@@ -56,6 +56,13 @@
    "gone": 51628,
    "first": 1111,
    "why": "the most pets ever (living + graves + discards)"
+  },
+  "owner": {
+   "addr": "bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4",
+   "alive": 4772,
+   "gone": 17118,
+   "first": 1,
+   "why": "the owner's own wallet (Jake): thousands of pets and on-chain discards"
   }
  }
 }
