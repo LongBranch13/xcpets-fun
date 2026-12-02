@@ -2064,6 +2064,18 @@
   var ACTIVATE_GRACE_KEEP_BLOCK = 978230, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1 },
     GRACE_KEEP_FIXED = { hatch: 1, pack: 1, zap: 1, roll: 1, spin: 1, fight: 1, accept: 1, breed: 1 };
   function graceKeepOn(b) { return ACTIVATE_GRACE_KEEP_BLOCK != null && b != null && b >= ACTIVATE_GRACE_KEEP_BLOCK && fireGraceOn(b); }
+  /* HALVING KEEP (pet-path audit, Dec 2 2026; the White Rabbit is ~5 days from Cold Storage, halving 4 six blocks later). A burn is judged at
+   * the block it lands in, so a burn signed at the old price just before a halving, or from a page that had not heard of the Cold Storage yet,
+   * paid twice the new price and the rest was lost (most of the ~110k XCPETS 'paid above the price' in the Nov 25 2026 wasted-burns audit came
+   * from Homer's halving at 974,847). From ACTIVATE_HALVING_KEEP_BLOCK, a burn that lands in the HALVING_KEEP_BLOCKS blocks from a halving
+   * block, was taken, and paid more than the new price keeps the difference, up to the old price (2x), in the signer's Pantry (w.pantry[a].bal,
+   * .halv; log kind pantry with halvingKeep): fixed-price burns (OVERPAY_FIXED: hatch, packs, cases, rolls, spins, breed; Rug Me) and every feed (the fed pets' full meals). Not while
+   * a Fire Sale or its grace is on (GRACE KEEP already covers those). The check before signing also refuses a fixed-price burn that pays more
+   * than the price (overpaySendWhy, no gate: planner only). Below the gate nothing changes. */
+  var ACTIVATE_HALVING_KEEP_BLOCK = 978545, HALVING_KEEP_BLOCKS = 6; // Dec 2 2026: tip ~978,522 + ~23 (a few hours; owner rule: switch-ons a few hours out)
+  function halvingKeepOn(b) { return ACTIVATE_HALVING_KEEP_BLOCK != null && b != null && b >= ACTIVATE_HALVING_KEEP_BLOCK; }
+  /** halvingKeepAt(w, b): the halving block whose keep window holds block b (b in [g, g + HALVING_KEEP_BLOCKS), g at or after the gate), or null. */
+  function halvingKeepAt(w, b) { if (!halvingKeepOn(b) || !w) return null; var hs = halvingBlocks(w); for (var i = hs.length - 1; i >= 0; i--) { var g = hs[i]; if (g <= b && b < g + HALVING_KEEP_BLOCKS && halvingKeepOn(g) && !(g >= PAUSE_FROM && inPause(b))) return g; } return null; }
   /** prizeMeal(w, b): the XCPETS one Daily Loot / welcome-gift meal is worth (full meal price from the grace-keep gate). */
   function prizeMeal(w, b) { return graceKeepOn(b) ? fullAt(w, COSTS.feedMin, b) : costAt(w, COSTS.feedMin, b); }
   function fireFactor(w, b, feed) { return priceSale(w, b) ? (feed ? FIRE_FEED_PAY : FIRE_PAY) : 1; }
@@ -3223,7 +3235,7 @@
       wizTrack(w, r, amt); kekTrack(w, r, amt); ftTrack(w, r, amt); homerTrack(w, r, amt); rabbitTrack(w, r, amt); groyperTrack(w, r, amt); /* GROYPER care (PREVIEW, inert: ACTIVATE_GROYPER_BLOCK null) */ /* THE WHITE RABBIT care (PREVIEW, inert: ACTIVATE_RABBIT_BLOCK null) */ /* HOMER PEPE care (inert: ACTIVATE_HOMER_BLOCK null) */ /* FUNTRUMP care (live from 972,880) */ /* Lord Kek care + Cold Storage (live from 972,396) */ /* Wizard Cold Storage trigger (display record, see ACTIVATE_WIZ_COLD_BLOCK) */
       if (!v2 && (t.action === 'fight' || t.action === 'accept' || t.action === 'rumble' || t.action === 'breed')) { L(r, 'plain', 'before v2 cutoff block ' + V2_FROM_BLOCK + ': plain burn (community food)'); return; }
       if (fireOn(r.block_index)) fireExtend(w, r.block_index - 1); /* fire sale arms are decided for blocks before this burn */
-      var np0 = w.nextPet, res = handle(w, r, t, amt, bh, L); if (fireOn(r.block_index)) { graceKeep(w, r, t, amt, res, L); fireCredit(w, r, t, amt, res); } if (ACTIVATE_RAID_V2_BLOCK != null) raidChip(w, r, res, amt); if (ACTIVATE_SEASONS_BLOCK != null) seasonPoints(w, r, res, w.nextPet - np0); if (earnOn(r.block_index) && res && res.kind !== 'rejected' && res.kind !== 'plain' && res.petId != null) earnBurn(w, w.byId[res.petId], amt, r.block_index);
+      var np0 = w.nextPet, res = handle(w, r, t, amt, bh, L); if (fireOn(r.block_index)) { graceKeep(w, r, t, amt, res, L); halvingKeep(w, r, t, amt, res, L); fireCredit(w, r, t, amt, res); } if (ACTIVATE_RAID_V2_BLOCK != null) raidChip(w, r, res, amt); if (ACTIVATE_SEASONS_BLOCK != null) seasonPoints(w, r, res, w.nextPet - np0); if (earnOn(r.block_index) && res && res.kind !== 'rejected' && res.kind !== 'plain' && res.petId != null) earnBurn(w, w.byId[res.petId], amt, r.block_index);
     });
     pantrySweep(w, tip);
     cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);
@@ -3262,6 +3274,29 @@
   /** graceKeep: GRACE KEEP (see ACTIVATE_GRACE_KEEP_BLOCK). A burn landing in a sale's grace blocks that paid more than the sale price keeps
    * the difference (up to the full price) in the signer's Pantry. Feeds: full and sale = the sums over the pets it fed (w._fireFull, w._graceSale);
    * the chores burn's WAGMI dander is not a meal. Fixed-price burns: full = fullOf, sale = full x FIRE_PAY. */
+  /** halvingKeep: HALVING KEEP (see ACTIVATE_HALVING_KEEP_BLOCK). Runs before fireCredit, which clears w._fireFull. */
+  function halvingKeep(w, r, t, amt, res, L) { var b = r.block_index, g = halvingKeepAt(w, b);
+    if (g == null || !pantryOn(b) || !res || res.kind === 'rejected' || res.kind === 'plain' || saleAt(w, b) || graceSale(w, b)) return;
+    var rugF = (t.action === 'ad' || t.action === 'rug') && rugOn(b), full, pay = amt;
+    if (GRACE_KEEP_FEEDS[t.action]) { if (t.action === 'chores' && !(res.parts && res.parts.some(function (q) { return q.part === 'feed' && q.done; }))) return; /* chores with no meal: w._fireFull is not this burn's */
+      full = w._fireFull; if (t.action === 'chores' && res.parts.some(function (q) { return q.part === 'wagmi' && q.done; })) pay = amt - COSTS.wagmi; }
+    else if (OVERPAY_FIXED[t.action] || rugF) full = fullOf(w, t, b, rugF); /* fights / accepts left out: a hunt or team fight costs more than COSTS.fight */
+    else return;
+    if (!(full > 0)) return;
+    var keep = r8(Math.min(pay, 2 * full) - full); if (!(keep >= 1e-8)) return;
+    var KP = pantryRec(w, r.source); if (w.pantryDay == null) w.pantryDay = day(b); KP.bal = r8(KP.bal + keep); KP.halv = r8((KP.halv || 0) + keep);
+    L(r, 'pantry', 'Halving: ' + keep + ' XCPETS of this burn (paid at the price before the halving at block ' + g + ') went into the Pantry (balance ' + KP.bal + ')', { src: r.source, halvingKeep: keep, halving: g, pantry: { op: 'halving', n: 0, bal: KP.bal, list: KP.ids.length } }); }
+  /** overpaySendWhy(w, t, amt, b): planner only. A fixed-price burn (hatch, egg packs, Electric Egg cases, gear rolls / spins, breed, Rug Me) must
+   * pay its price at block b, no more and no less. Above it the rest is wasted (a page whose world had not heard of a Cold Storage still asked
+   * the old price after the halving); below it the replay rejects the burn (a page that still thought a Fire Sale was on). The check before
+   * signing had no price check for these at all. The full price (no sale) stays allowed during a sale: the 'Pay full cost' choice pays that. */
+  var OVERPAY_FIXED = { hatch: 1, pack: 1, zap: 1, roll: 1, spin: 1, breed: 1 };
+  function fixedBase(t, b, rugF) { return rugF ? (t.action === 'ad' ? RUG_AD_COST * ((t.ids && t.ids.length) || 1) : rugCost(b)) : t.action === 'hatch' ? COSTS.hatch : t.action === 'pack' || t.action === 'zap' ? t.cost : t.action === 'roll' || t.action === 'spin' ? COSTS.roll : t.action === 'breed' ? breedCost(b) : null; }
+  function overpaySendWhy(w, t, amt, b) { if (amt == null || !w || !t) return null; var a = Number(amt), rugF = (t.action === 'ad' || t.action === 'rug') && rugOn(b); if (!(a > 0) || !(OVERPAY_FIXED[t.action] || rugF)) return null;
+    var base = fixedBase(t, b, rugF), full = fullOf(w, t, b, rugF); if (!(base > 0) || !(full > 0)) return null;
+    if (below(w, a, base, b)) return 'this burn pays ' + r8(a) + ' XCPETS, below the price at block ' + b + ' (' + costAt(w, base, b) + '): the rules would reject it. Reload the page to get the price';
+    if (a <= full + 1e-6) return null; var hs = halvingBlocks(w).filter(function (g) { return g <= b; }), g = hs[hs.length - 1];
+    return 'this burn pays ' + r8(a) + ' XCPETS but the price at block ' + b + ' is ' + full + (g != null && b - g < 144 ? ' (prices halved at block ' + g + ')' : '') + ': reload the page to get the new price'; }
   function graceKeep(w, r, t, amt, res, L) { var b = r.block_index, gs = w._graceSale || 0; if ('_graceSale' in w) delete w._graceSale;
     if (!graceKeepOn(b) || !pantryOn(b) || !res || res.kind === 'rejected' || res.kind === 'plain' || saleAt(w, b) || !graceSale(w, b)) return;
     var feedK = !!GRACE_KEEP_FEEDS[t.action], rugF = (t.action === 'ad' || t.action === 'rug') && rugOn(b), full, sale, pay = amt;
@@ -3462,7 +3497,7 @@
     return 'this burn would land on different pets than the ones you picked (this page\'s list of your pets is out of step with the game). Nothing was sent. Reload the page and pick again.'; }
   /* sendBlock = every action's own check first (its reason is the one to show), then: does a pet it names starve before the burn can land? */
   function sendBlock(w, plan, tip, o) { var why = sendBlock0(w, plan, tip, o); if (why) return why; o = o || {}; var t = parseTag(typeof plan === 'string' ? plan : plan && plan.tag); if (!t || !w || !w.byId) return null;
-    return starveSendWhy(w, t, o.me, (tip || w.tip || 0) + 1, (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean)); }
+    return starveSendWhy(w, t, o.me, (tip || w.tip || 0) + 1, (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean)) || overpaySendWhy(w, t, plan && plan.amount, (tip || w.tip || 0) + 1); } /* price last: an action's own reason wins */
   function sendBlock0(w, plan, tip, o) { o = o || {}; var tag = typeof plan === 'string' ? plan : plan && plan.tag, t = parseTag(tag); if (!t || !w || !w.byId) return null;
     var b = (tip || w.tip || 0) + 1, me = o.me, P = function (id) { return w.byId[id]; }, pend = (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean), amt = plan && plan.amount;
     var rdWhy = retireDeadSendWhy(w, t, b); if (rdWhy) return rdWhy; /* UI only: block a burn at a pet that has left, before anything is signed */
@@ -6884,7 +6919,7 @@
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
-    graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, graceKeepOn: graceKeepOn, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
+    graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
     pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
     dailyChoresGate: function () { return ACTIVATE_DAILY_CHORES_BLOCK; }, choresOn: choresOn, dailyChoresPlan: dailyChoresPlan, DC_PREFIX: DC_PREFIX, DC_BODY: DC_BODY, _setDailyChoresActivation: function (b) { ACTIVATE_DAILY_CHORES_BLOCK = b == null ? null : Number(b); },
     seanceRaisesGate: function () { return ACTIVATE_SEANCE_RAISES_BLOCK; }, seanceOn: seanceOn, _setSeanceRaisesActivation: function (b) { ACTIVATE_SEANCE_RAISES_BLOCK = b; }, cemHeld: cemHeld,
