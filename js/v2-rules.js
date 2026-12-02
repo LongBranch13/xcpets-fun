@@ -3008,6 +3008,44 @@
    * that pet as dead. Who else stays is retireSpareWhy(), one function, so the list can be trimmed. */
   var ACTIVATE_RETIRE_DEAD_BLOCK = 977026, RETIRE_DEAD_DAYS = 14;
   function retireDeadOn(b) { return ACTIVATE_RETIRE_DEAD_BLOCK != null && b != null && Number(b) >= Number(ACTIVATE_RETIRE_DEAD_BLOCK); }
+  /* DEAD PETS LEAVE BY TIER (Jake, Dec 2 2026: "delete by tier", "people want powerful zombies", Meat Grinder pets "can definitely go").
+   * From ACTIVATE_RETIRE_TIER_BLOCK the 14-day wait above depends on the pet:
+   *   Common and Uncommon: 7 game days dead (RETIRE_TIER_DAYS), Rare: 14 game days (unchanged).
+   *   Legendary (no other reason to stay): by power, petPower = the five stats: under 100 after 30 game days, 100-119 after 60,
+   *   120-134 after 120, 135 and up never (RETIRE_LEG_POWER). Before the gate every Legendary stayed.
+   *   Used up (p.released = block: ground in the Meat Grinder, offered at a seance, eaten by a zombie, used in a Resurrection)
+   *   leaves RETIRE_MIN_BLOCKS after it was used, whatever its tier, unless retireUsedKeep() names a reason (rare species,
+   *   grants, pet tokens, Mythics, weird and legend hatches...). Hybrids and Legendaries that were used up go.
+   * Every wait is at least RETIRE_MIN_BLOCKS chain blocks after the death (or use): the runs lists (refList, hdPlaceList,
+   * spinList) read the pets as they were at an anchor up to FR_ANCHOR_MOD - 1 blocks back, and a pet that was alive (or not yet
+   * used) at a tag's anchor must still be there, or every later place in that tag would shift. 7 game days (1,008 blocks) is
+   * under that, so Common and Uncommon wait 1,025 blocks (7.1 days). Mythics, Gods, the community pet, Sabo and every
+   * retireSpareWhy reason other than 'legendary' stay as before. At the gate the whole world is stamped again (old stamps used
+   * 14 days and spared every Legendary), and pets already past their new wait leave in that block. */
+  var ACTIVATE_RETIRE_TIER_BLOCK = 978546, RETIRE_TIER_DAYS = [7, 7, 14], RETIRE_MIN_BLOCKS = FR_ANCHOR_MOD + 1;
+  var RETIRE_LEG_POWER = [[100, 30], [120, 60], [135, 120]];
+  function retireTierOn(b) { return ACTIVATE_RETIRE_TIER_BLOCK != null && b != null && Number(b) >= Number(ACTIVATE_RETIRE_TIER_BLOCK); }
+  /* Game days a dead pet waits before it leaves, by tier and power. 0 = never (a Legendary of power 135+). */
+  function retireTierDays(p) {
+    var t = p ? (p.tier | 0) : 0, pw, i;
+    if (t < 3) return RETIRE_TIER_DAYS[t] || RETIRE_DEAD_DAYS;
+    pw = petPower(p);
+    for (i = 0; i < RETIRE_LEG_POWER.length; i++) if (pw < RETIRE_LEG_POWER[i][0]) return RETIRE_LEG_POWER[i][1];
+    return 0;
+  }
+  /* Game-clock blocks between death and leaving at block b. 0 = never. */
+  function retireWaitBlocks(p, b) {
+    if (!retireTierOn(b)) return RETIRE_DEAD_DAYS * BLOCKS_PER_DAY;
+    var d = retireTierDays(p);
+    return d ? Math.max(d * BLOCKS_PER_DAY, RETIRE_MIN_BLOCKS) : 0;
+  }
+  /* A used-up pet stays only for these reasons (the rest of retireSpareWhy: 'legendary' and 'hybrid' go). */
+  var RETIRE_USED_KEEP = { sabo: 1, community: 1, mythic: 1, 'rare-species': 1, grant: 1, deed: 1, event: 1, 'legend-hatch': 1, weird: 1 };
+  function retireUsedKeep(p) { var f = retireSpareFlags(p), i; for (i = 0; i < f.length; i++) if (RETIRE_USED_KEEP[f[i]]) return f[i]; return null; }
+  function retireUsedStamp(p, b) {
+    if (!retireTierOn(b) || !p || typeof p.released !== 'number' || retireUsedKeep(p)) return 0;
+    return clock(p.released) + RETIRE_MIN_BLOCKS;
+  }
   /* Limited species, read from the rules' own species tables: community species, the hand-drawn
    * community and 1-of-1 species objects, contest species, and the extra ids isContestSp names.
    * Ordinary hatch species (SPECIES12 and Chad) are removed. */
@@ -3026,11 +3064,11 @@
   function retireWeird(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); return !!(r && r.version === 1 && WEIRD_KINDS.indexOf(r.kind) >= 0); }
   function retireLegendHatch(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); return !!(r && r.version === 1 && (r.kind === 'djpepe' || r.kind === 'wizard' || r.kind === 'kek' || r.kind === 'god')); }
   /* First match wins. Trim or add a line here. Era badges are not a flag: every pet is born in some era. */
-  function retireSpareWhy(p) {
+  function retireSpareWhy(p, b) {
     if (!p) return null;
     if (p.id === MZ_FULL_ID) return 'sabo';
     if (p.community) return 'community';
-    if ((p.tier | 0) === 3) return 'legendary';
+    if ((p.tier | 0) === 3 && !(retireTierOn(b) && retireTierDays(p))) return 'legendary'; /* from the tier gate only power 135+ */
     if (p.stage === 5 || p.mythicCare || p.ascended || p.mythicGod || (p.mgDead && !p.mgDead.over)) return 'mythic';
     if (retireRareMap()[p.species]) return 'rare-species';
     if (isHybrid(p.species) || isHybrid3(p.species) || p.hybrid || (p.art && p.art.hybrid)) return 'hybrid';
@@ -3076,10 +3114,9 @@
     return (day(last) + NEGLECT_DAYS + 1) * BLOCKS_PER_DAY;
   }
   function retireDeadDue(w, p, b) {
-    if (!retireDeadOn(b) || !p || retireSpareWhy(p)) return false;
-    var dc = retireDeathClock(w, p, b);
-    if (dc == null) return false;
-    return clock(b) >= dc + RETIRE_DEAD_DAYS * BLOCKS_PER_DAY;
+    if (!retireDeadOn(b) || !p) return false;
+    var at = retireStamp(w, p, b);
+    return at > 0 && clock(b) >= at;
   }
   function retireDeadTargets(t) {
     if (!t) return [];
@@ -3098,21 +3135,26 @@
       id = ids[i]; if (id === MZ_FULL_ID) continue;
       p = w.byId[id];
       if (!p && w.crumbledGone && w.crumbledGone[id] != null) return 'Pet #' + id + ' crumbled to dust at block ' + w.crumbledGone[id] + ' and is gone forever. This burn would only feed the community pet.';
-      if (!p) return 'No such pet #' + id + '. Pets that have been dead for ' + RETIRE_DEAD_DAYS + ' game days have left the game, and this burn would only feed the community pet.';
-      if (retireDeadDue(w, p, b)) return 'Pet #' + id + ' has left the game after ' + RETIRE_DEAD_DAYS + ' days dead. This burn would only feed the community pet.';
+      if (!p) return 'No such pet #' + id + '. ' + (retireTierOn(b) ? 'Dead and used-up pets leave the game after a while' : 'Pets that have been dead for ' + RETIRE_DEAD_DAYS + ' game days have left the game') + ', and this burn would only feed the community pet.';
+      if (retireDeadDue(w, p, b)) return 'Pet #' + id + ' has left the game' + (retireTierOn(b) ? '' : ' after ' + RETIRE_DEAD_DAYS + ' days dead') + '. This burn would only feed the community pet.';
     }
     return null;
   }
-  function retireDeadBanner() {
+  function retireDeadBanner(b) {
     if (ACTIVATE_RETIRE_DEAD_BLOCK == null) return '';
+    if (ACTIVATE_RETIRE_TIER_BLOCK != null) return (retireTierOn(b) ? 'Dead pets leave the game by tier: ' : 'From block ' + Number(ACTIVATE_RETIRE_TIER_BLOCK).toLocaleString('en-US') + ', dead pets leave the game by tier: ') +
+      'Common and Uncommon after 7 game days, Rare after 14, Legendary by power (under 100 after 30 days, 100-119 after 60, 120-134 after 120, 135 and up stay). Pets used up in the Meat Grinder, at a seance or by a zombie leave about 7 days later. Mythics, Gods, rare species, special pets and weird hatches stay. A burn aimed at a pet that has left only feeds the community pet. This page will not ask you to sign one.';
     return 'From block ' + Number(ACTIVATE_RETIRE_DEAD_BLOCK).toLocaleString('en-US') + ', a pet that has been dead for ' + RETIRE_DEAD_DAYS + ' game days leaves the game. Legendary and Mythic pets, rare species, special pets, and weird hatches stay. A burn aimed at a pet that has left only feeds the community pet. This page will not ask you to sign one.';
   }
   /* Game-clock value at which p leaves, or 0 if this pet never leaves. Recomputed when liveAt marks the pet dirty. */
   function retireStamp(w, p, b) {
-    if (!p || retireSpareWhy(p)) return 0;
-    var dc = retireDeathClock(w, p, b);
+    if (!p) return 0;
+    if (p.released && retireTierOn(b)) return retireUsedStamp(p, b);
+    if (retireSpareWhy(p, b)) return 0;
+    var dc = retireDeathClock(w, p, b), wait;
     if (dc == null) return 0;
-    return dc + RETIRE_DEAD_DAYS * BLOCKS_PER_DAY;
+    wait = retireWaitBlocks(p, b);
+    return wait ? dc + wait : 0;
   }
   function retireMemo(w) {
     if (w._retireMemo) return w._retireMemo;
@@ -3127,7 +3169,8 @@
     if (!retireDeadOn(b) || !w || !w.pets) return 0;
     if (!force && w._retireDeadBlock === b) return 0;
     hide(w, '_retireDeadBlock', b);
-    var M = retireMemo(w), ck = clock(b), i, p, id, at, soon, dirty, seen, gone, n, C;
+    var M = retireMemo(w), ck = clock(b), i, p, id, at, soon, dirty, seen, gone, n, C, tier = retireTierOn(b);
+    if (tier && !w._retireTier) { hide(w, '_retireTier', 1); hide(w, '_retireReady', 0); hide(w, '_retireDirty', []); } /* stamp everyone again at the tier gate */
     if (!w._retireReady) {
       soon = [];
       for (i = 0; i < w.pets.length; i++) { p = w.pets[i]; at = retireStamp(w, p, b); M.set(p.id, at); if (at) soon.push({ id: p.id, at: at }); }
@@ -3149,6 +3192,7 @@
     while (w._retireCursor < soon.length && soon[w._retireCursor].at <= ck) {
       id = soon[w._retireCursor].id; w._retireCursor++;
       if (!w.byId[id] || gone[id]) continue;
+      if (tier) { at = retireStamp(w, w.byId[id], b); if (!at || at > ck) { M.set(id, at); w._retireDirty.push(id); continue; } } /* a stale stamp never drops a pet early */
       gone[id] = 1; n++;
     }
     if (!n) return 0;
@@ -4424,7 +4468,7 @@
   function mythicHeadStartWhy(hs) { return 'Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's'); }
   /** graveWhy: can grave G be raised at block b (by src)? null = yes. */
   function cemGraveWhy(w, G, src, b) { if (!G) return 'no such grave'; liveAt(w, G, b);
-    if (G.id !== MZ_FULL_ID && retireDeadDue(w, G, b)) return 'left the game after ' + RETIRE_DEAD_DAYS + ' days dead';
+    if (G.id !== MZ_FULL_ID && retireDeadDue(w, G, b)) return retireTierOn(b) ? 'left the game (dead too long)' : 'left the game after ' + RETIRE_DEAD_DAYS + ' days dead';
     if (!cemPublic(b) && (G.id !== CEM_OWNER_GRAVE || src !== CEM_OWNER_ADDR)) return 'owner test: only grave #' + CEM_OWNER_GRAVE + ' by the owner wallet for now';
     if (G.community) return 'community pets never die'; if (isZ(G)) return 'already risen'; if (G.released || !G.dead) return 'not a grave (the pet is not dead)';
     var rest = huntRulesOn(b) && huntRest(G); if (rest) { if (src !== rest.owner) return 'only its owner can raise this rested zombie'; if (b < rest.until) return 'seance opens at block ' + rest.until; }
@@ -4446,7 +4490,7 @@
   function cemGraveGear(w, G) { var ok = G.graveGear != null && cemOn(G.graveGear); /* only grave flags set at or after the gate are offered */
     var worn = chainGear(w, 'cemgrave', G.id, function () { return wornOf(w, G.id); }); return { offer: ok ? worn : [], back: ok ? [] : worn }; }
   function cemSpend(w, g, why, b) { g.on = null; g.pledge = null; g.spent = { block: b, why: why, from: g.owner }; g.owner = null; }
-  function cemUse(w, p, why, b) { p.released = b; p.usedUp = why; p.pledge = null; wornOf(w, p.id).forEach(function (g) { g.on = null; }); }
+  function cemUse(w, p, why, b) { p.released = b; p.usedUp = why; p.pledge = null; wornOf(w, p.id).forEach(function (g) { g.on = null; }); if (retireTierOn(b) && w._retireDirty) w._retireDirty.push(p.id); /* used up: leaves RETIRE_MIN_BLOCKS later */ }
   /** altar points (top giver): Common 1, Uncommon 3, Rare 10, Legendary 33 per pet or gear piece (ripe / Halloween do not change points) */
   function cemPts(x) { return CEM_POINTS[cemTier(x.tier)]; }
   /** cemCheck(w, A, b): re-check every pledge at close (owner and life checked again); returns the valid items + the top giver. */
@@ -6877,7 +6921,7 @@
     ACTIVATE_TWIN_ALIKE_BLOCK: ACTIVATE_TWIN_ALIKE_BLOCK, twinAlikeGate: function () { return ACTIVATE_TWIN_ALIKE_BLOCK; }, twinAlikeOn: twinAlikeOn, twinAlike: twinAlike, _setTwinAlike: function (b) { ACTIVATE_TWIN_ALIKE_BLOCK = b == null ? null : Number(b); },
     ACTIVATE_ONEOFONE_CROSS_BLOCK: ACTIVATE_ONEOFONE_CROSS_BLOCK, crossGate: function () { return ACTIVATE_ONEOFONE_CROSS_BLOCK; }, crossOn: crossOn, crossOf: crossOf, crossLabel: crossLabel, petSpeciesLabel: petSpeciesLabel, ACTIVATE_SPECIAL_PAIR_BLOCK: ACTIVATE_SPECIAL_PAIR_BLOCK, specialPairOn: specialPairOn, specialPairOf: specialPairOf, _setSpecialPair: function (b) { ACTIVATE_SPECIAL_PAIR_BLOCK = b; }, ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK: ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK, ACTIVATE_WAGMI_DAYS_FIX_BLOCK: ACTIVATE_WAGMI_DAYS_FIX_BLOCK, wagmiFixOn: wagmiFixOn, SP_PAIR_RETRO: SP_PAIR_RETRO, spPairRetro: spPairRetro, ACTIVATE_RAGNAR_GIFT_BLOCK: ACTIVATE_RAGNAR_GIFT_BLOCK, RAGNAR_GIFT: RAGNAR_GIFT, ragnarGift: ragnarGift, _setRagnarGift: function (b) { ACTIVATE_RAGNAR_GIFT_BLOCK = b; }, _setSpecialPairRetro: function (b) { ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK = b; }, CROSS_PLANS: CROSS_PLANS, _jackpotEgg: jackpotEgg, _setOneOfOneCross: function (b) { ACTIVATE_ONEOFONE_CROSS_BLOCK = b == null ? null : Number(b); },
     retireGate: function () { return ACTIVATE_RETIRE_TAGS_BLOCK; }, retireOn: retireOn, retiredAt: retiredAt, retiredUI: function (w) { return retireOn(((w && w.tip) || 0) + 1); }, RETIRED_ACTIONS: RETIRED_ACTIONS, _setRetireActivation: function (b) { ACTIVATE_RETIRE_TAGS_BLOCK = b == null ? null : Number(b); },
-    crumbleGoneGate: function () { return ACTIVATE_CRUMBLE_GONE_BLOCK; }, crumbleGoneOn: crumbleGoneOn, crumbleKeeps: crumbleKeeps, _setCrumbleGoneActivation: function (b) { ACTIVATE_CRUMBLE_GONE_BLOCK = b == null ? null : Number(b); }, retireDeadGate: function () { return ACTIVATE_RETIRE_DEAD_BLOCK; }, retireDeadOn: retireDeadOn, RETIRE_DEAD_DAYS: RETIRE_DEAD_DAYS, retireSpareWhy: retireSpareWhy, retireSpareFlags: retireSpareFlags, retireRareSpecies: retireRareSpecies, retireDeadDue: retireDeadDue, retireDeathClock: retireDeathClock, retireDeadBanner: retireDeadBanner, _retireDeadSweep: retireDeadSweep, _setRetireDeadActivation: function (b) { ACTIVATE_RETIRE_DEAD_BLOCK = b == null ? null : Number(b); RETIRE_RARE_SPECIES = null; },
+    crumbleGoneGate: function () { return ACTIVATE_CRUMBLE_GONE_BLOCK; }, crumbleGoneOn: crumbleGoneOn, crumbleKeeps: crumbleKeeps, _setCrumbleGoneActivation: function (b) { ACTIVATE_CRUMBLE_GONE_BLOCK = b == null ? null : Number(b); }, retireDeadGate: function () { return ACTIVATE_RETIRE_DEAD_BLOCK; }, retireDeadOn: retireDeadOn, retireTierGate: function () { return ACTIVATE_RETIRE_TIER_BLOCK; }, retireTierOn: retireTierOn, retireTierDays: retireTierDays, retireWaitBlocks: retireWaitBlocks, retireStamp: retireStamp, retireUsedKeep: retireUsedKeep, RETIRE_MIN_BLOCKS: RETIRE_MIN_BLOCKS, _setRetireTierActivation: function (b) { ACTIVATE_RETIRE_TIER_BLOCK = b == null ? null : Number(b); }, RETIRE_DEAD_DAYS: RETIRE_DEAD_DAYS, retireSpareWhy: retireSpareWhy, retireSpareFlags: retireSpareFlags, retireRareSpecies: retireRareSpecies, retireDeadDue: retireDeadDue, retireDeathClock: retireDeathClock, retireDeadBanner: retireDeadBanner, _retireDeadSweep: retireDeadSweep, _setRetireDeadActivation: function (b) { ACTIVATE_RETIRE_DEAD_BLOCK = b == null ? null : Number(b); RETIRE_RARE_SPECIES = null; },
     grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
