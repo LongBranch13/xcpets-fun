@@ -1,4 +1,4 @@
-"""Kekmas pet sprites: Santa Claus, Snowman, Softwar Reindeer, Mine Rat, and the top burner 1 of 1s (Abominable Snowman, Sasquatch, Grey Pepe). 6 stages (Egg .. Mythic) of 32x32 key grids,
+"""Kekmas pet sprites: Santa Claus, Snowman, Softwar Reindeer, Mine Rat. 6 stages (Egg .. Mythic) of 32x32 key grids,
 drawn with shapes in an adult coordinate frame and scaled down for Hatchling / Juvenile. Writes js/kekmas-sprites.js and a preview sheet."""
 import sys, json, numpy as np
 from matplotlib.path import Path
@@ -147,124 +147,6 @@ def minerat(g, elder=False):
         g.line(3, 29, 6, 13, 'T'); g.line(4, 29, 7, 13, 'T'); g.poly([(1, 13), (6, 11), (11, 13), (6, 14)], 'S')   # pickaxe
         g.px([(13, 24), (19, 23)], 'F')
 
-# ---------------------------------------------------------------- top burner 1 of 1s (adult frame)
-def shag(g, cx, y0, y1, w0, w1, key, step=2):
-    """jagged fur edge: a body polygon whose sides zig-zag"""
-    L=[];R=[]
-    n=int((y1-y0)/step)
-    for i in range(n+1):
-        y=y0+i*step; t=i/max(1,n); w=w0+(w1-w0)*t; j=(1.2 if i%2 else 0)
-        L.append((cx-w-j,y)); R.append((cx+w+j,y))
-    g.poly(L+R[::-1], key)
-def hh(x, y, salt):
-    v = (x * 374761393 + y * 668265263 + salt * 2246822519) & 0xffffffff; v = ((v ^ (v >> 13)) * 1274126177) & 0xffffffff; return v ^ (v >> 16)
-def fur(g, base, dark, light=None, salt=0):
-    """fur texture on every pixel of key `base` (grid space, so it works at every stage size): short 2-px strands in `dark`
-    on a scattered pattern, and a `light` highlight on the top edge of each clump"""
-    k = g.k; o = [r[:] for r in k]
-    for y in range(N - 1):
-        for x in range(N):
-            if o[y][x] != base: continue
-            h = hh(x, y, salt) % 100
-            if h < 9 and o[y + 1][x] == base and (y < 2 or o[y - 2][x] == base): k[y][x] = dark; k[y + 1][x] = dark   # short hanging strand
-            elif h < 13: k[y][x] = dark
-            elif light and y > 0 and o[y - 1][x] in ('.', 'n') and h < 60: k[y][x] = light
-def fringe(g, key, salt=0):
-    """shaggy hair tips: grow single fur pixels out of the body edge on a scattered pattern"""
-    k = g.k; o = [r[:] for r in k]
-    for y in range(1, N - 2):
-        for x in range(1, N - 1):
-            if o[y][x] != '.': continue
-            if hh(x, y, salt + 99) % 100 > 22: continue
-            if o[y][x - 1] == key or o[y][x + 1] == key or o[y - 1][x] == key: k[y][x] = key
-
-def yeti(g, elder=False):
-    """TOP BURNER 1 OF 1 (Jake Dec 2 2026: "3 one of one pets. An abominable snowman, a sasquatch and a pepe Grey alien"; "They need more detail").
-    Abominable Snowman: a huge white shaggy yeti roaring with both arms up, black claws, pale-blue face and chest skin, red eyes under an angry brow,
-    fangs, icicle horns, frosty breath. Elder (= Mythic pose): frost spikes on the fur, a glowing ice crystal on the brow."""
-    for sx in (-1,1):   # arms raised, big shaggy
-        g.poly([(16+sx*8,14),(16+sx*12,13),(16+sx*15,6),(16+sx*13,4),(16+sx*10,9),(16+sx*7,11)],'W')
-        g.poly([(16+sx*12,13),(16+sx*15,6),(16+sx*14,5),(16+sx*11,11)],'w')
-        g.disc(16+sx*14,4.5,2,1.6,'C','c')                                        # palm skin
-    shag(g,16,11,27,7,9,'W')                                                      # body
-    g.poly([(19,12),(25,13),(25,27),(19,27)],'w')
-    for x in (10,22): g.rect(x-2,27,x+2,29,'W'); g.rect(x-3,29,x+3,30,'C')        # legs + big blue feet
-    g.disc(16,9,6.5,5.5,'W','w')                                                  # head fur
-    fringe(g,'W',1); fringe(g,'w',2); fur(g,'W','v','W',3); fur(g,'w','v',None,4)   # shaggy texture
-    g.disc(16,20.5,4.6,4.8,'C','c')                                               # pale blue chest skin
-    g.px([(14,18),(15,18),(17,18),(18,18),(16,19),(16,21)],'c')                  # chest muscle lines
-    for sx in (-1,1):
-        g.px([(16+sx*12,2),(16+sx*14,1),(16+sx*16,2)],'K'); g.px([(16+sx*12,3),(16+sx*16,3)],'K')   # three black claws on each hand
-    for x in (10,22): g.px([(x-3,30),(x-1,30),(x+1,30),(x+3,30)],'K')             # toe claws
-    for sx in (-1,1): g.line(16+sx*5,5,16+sx*7,1,'I'); g.line(16+sx*6,5,16+sx*8,2,'i'); g.px([(16+sx*7,0)],'T')   # icicle horns with bright tips
-    g.disc(16,10,4.6,3.8,'C','c')                                                 # blue face
-    g.px([(12,8),(20,8)],'c'); g.px([(13,12),(19,12)],'c')                        # face creases
-    g.line(11,7,14,8,'K'); g.line(21,7,18,8,'K')                                  # angry brow
-    g.px([(12,9),(13,9),(19,9),(20,9)],'E'); g.px([(13,9),(19,9)],'P')            # glowing red eyes
-    g.px([(15,10),(17,10)],'k')                                                   # nostrils
-    g.rect(13,11,19,13,'M'); g.px([(14,12),(15,12),(16,12),(17,12),(18,12)],'m')  # roaring mouth + tongue
-    g.px([(13,11),(14,11),(18,11),(19,11),(14,13),(18,13),(16,11)],'T')           # fangs
-    g.px([(10,13),(9,14),(22,13),(23,14)],'I')                                    # frosty breath puffs
-    if elder:
-        g.px([(9,16),(23,16),(8,20),(24,20),(10,24),(22,24),(7,13),(25,13)],'I'); g.px([(9,15),(23,15),(8,19),(24,19)],'i')   # frost spikes on the fur
-        g.px([(15,3),(16,2),(17,3),(16,4)],'I'); g.px([(16,3)],'T')               # glowing ice crystal on the brow
-        g.px([(12,26),(20,26),(14,28),(18,28)],'i')                               # frozen shards round the feet
-def sasquatch(g, elder=False):
-    """Sasquatch (TOP BURNER 1 OF 1): a tall shaggy red-brown ape caught mid-stride like the famous blurry photo, one arm swinging forward and one back,
-    glancing at you under a heavy brow, leathery face and chest, big hands, huge bare feet, a twig and leaf stuck in his fur.
-    Elder (= Mythic pose): a glowing green forest crystal on a cord and glowing runes in the fur."""
-    shag(g,16,11,25,6.5,8,'B')                                                    # torso
-    g.poly([(17,12),(23.5,13),(23.5,25),(17,25)],'b')
-    g.poly([(9,13),(6,15),(4,22),(6,23),(8,18),(10,16)],'B')                      # left arm swinging forward
-    g.poly([(23,13),(26,15),(28,21),(26,22),(24,18),(22,16)],'b')                 # right arm swinging back
-    g.poly([(10,24),(15,24),(12,28),(8,28)],'B'); g.poly([(17,24),(22,24),(23,28),(19,28)],'b')   # striding legs
-    g.disc(16,8.8,5.6,5.2,'B','b'); g.px([(14,3),(16,3),(18,3),(15,3)],'B')        # big shaggy head
-    fringe(g,'B',5); fringe(g,'b',6); fur(g,'B','b','H',7); fur(g,'b','D',None,8)  # shaggy texture
-    g.disc(5,23.5,1.9,1.7,'F','f'); g.px([(4,25),(5,25),(6,25)],'f')              # big hand + fingers
-    g.disc(27,22.5,1.9,1.7,'F','f'); g.px([(26,24),(27,24),(28,24)],'f')
-    g.poly([(7,27),(13,27),(14,29),(13,31),(1,31),(1,29.5),(4,28.5)],'F'); g.poly([(18,27),(24,27),(28,28.5),(31,29.5),(31,31),(19,31),(18,29)],'F')   # HUGE bare feet (Jake: "Sasquatch needs big feet")
-    g.px([(1,29),(3,29),(5,29),(28,29),(30,29),(26,28)],'F'); g.line(2,30,12,30,'f'); g.line(19,30,30,30,'f'); g.px([(2,29),(4,29),(29,29),(31,29)],'f')   # big toes + sole shadow
-    g.disc(16,18.5,2.8,2.4,'F','f')                                               # leathery chest
-    g.disc(16.5,10.4,4.2,3.2,'F','f')                                             # face
-    g.rect(12,7,21,8,'b'); g.px([(13,7),(16,7),(19,7)],'k')                       # heavy brow
-    g.px([(13,9),(14,9),(18,9),(19,9)],'E'); g.px([(14,9),(19,9)],'P')            # side glance
-    g.px([(16,11),(17,11)],'k'); g.px([(13,11),(20,11)],'f')                      # nostrils + cheek folds
-    g.line(14,13,19,13,'m'); g.px([(15,12),(18,12)],'f')                          # flat mouth
-    g.line(20,3,23,1,'T'); g.px([(23,0),(24,1)],'L'); g.px([(22,2)],'L')           # twig with a leaf stuck in his hair
-    g.px([(10,17),(11,18)],'L')                                                   # a leaf on his shoulder
-    if elder:
-        g.px([(15,16),(16,15),(17,16),(16,17)],'G'); g.line(12,14,16,15,'g'); g.line(16,15,20,14,'g')   # glowing green crystal on a cord
-        for (x,y) in [(10,14),(22,15),(11,21),(21,22),(9,19),(23,19)]: g.px([(x,y)],'G')                  # glowing forest runes in the fur
-        g.px([(5,21),(27,20)],'G')
-def greypepe(g, elder=False):
-    """Grey Pepe (TOP BURNER 1 OF 1): Pepe's wide head with the two eye bulges on top and his big red lips, but grey alien skin, huge black almond eyes
-    with two shines, forehead wrinkles and cheek lines; a skinny body in a silver flight suit (collar, chest badge, belt with a glowing gem, gloves, boots)
-    holding a ray gun. Elder (= Mythic pose): his flying saucer hovers over his head."""
-    g.rect(13,21,19,26,'S'); g.rect(17,21,19,26,'s')                              # thin silver suit
-    g.px([(13,21),(19,21),(14,21),(18,21)],'s')                                   # collar
-    g.px([(15,22),(15,23)],'Q'); g.px([(14,22)],'q')                              # chest badge (a tiny green saucer)
-    g.rect(13,24,19,24,'k'); g.px([(16,24)],'Q')                                  # belt + glowing gem
-    g.px([(16,25),(16,26)],'s')                                                   # suit seam
-    g.rect(13,27,14,29,'S'); g.rect(18,27,19,29,'S'); g.px([(14,27),(19,27)],'s') # legs
-    g.rect(12,30,15,30,'K'); g.rect(17,30,20,30,'K'); g.px([(12,29),(20,29)],'K') # boots
-    g.line(12,22,9,26,'A'); g.px([(9,27),(8,27),(10,27)],'K')                     # skinny arm + glove
-    g.line(20,22,22,24,'A'); g.px([(22,25)],'K')                                  # gun arm + glove
-    g.rect(22,23,27,24,'S'); g.rect(23,22,25,22,'s'); g.px([(27,23),(28,23)],'Q'); g.px([(23,25),(24,25)],'K'); g.px([(25,24)],'Q')   # ray gun
-    g.disc(16,13,9.5,6.5,'A','a')                                                 # wide pepe head
-    for sx in (-1,1): g.disc(16+sx*5,7.5,4.6,4,'A','a')                           # the two eye bulges on top
-    g.px([(14,9),(15,9),(17,9),(18,9)],'a'); g.px([(13,4),(19,4)],'a')            # forehead wrinkles
-    for sx in (-1,1):                                                             # huge black almond eyes in the bulges, two shines each
-        g.poly([(16+sx*1.5,8),(16+sx*7,5.5),(16+sx*8.8,8),(16+sx*5.5,11.5)],'E'); g.px([(16+sx*6,7)],'P'); g.px([(16+sx*3,9)],'W')
-    g.px([(8,13),(24,13),(9,14),(23,14)],'a')                                     # cheek lines
-    g.px([(15,12),(17,12)],'k')                                                   # nose slits
-    g.poly([(7,15),(25,15),(23,18),(16,19),(9,18)],'L'); g.line(8,16,24,16,'l'); g.px([(10,15),(13,15),(19,15),(22,15)],'h')   # big red pepe lips + shine
-    g.px([(16,18),(15,18),(17,18)],'l')
-    g.rect(14,19,18,20,'A'); g.px([(14,20),(18,20)],'a')                          # neck
-    if elder:
-        g.poly([(6,2),(26,2),(23,4.5),(9,4.5)],'S'); g.line(7,3,25,3,'s'); g.disc(16,1.6,4,1.6,'Q'); g.px([(15,0),(16,0)],'P')   # saucer hovering above
-        g.px([(9,3),(13,3),(16,3),(19,3),(23,3)],'Y')
-        g.px([(12,5),(20,5),(16,5)],'Q')                                          # tractor beam sparks
-
 # shared Frozen Egg with a hint of what is inside
 def egg(g, hint):
     for y in range(N):
@@ -281,9 +163,6 @@ def egg(g, hint):
     if hint == 'santa': g.px([(12, 18), (13, 18), (12, 19), (13, 19), (19, 18), (20, 18), (19, 19), (20, 19)], 'R')       # red mittens pressed to the ice
     if hint == 'snowman': g.px([(18, 19), (19, 19), (20, 19), (21, 20)], 'O')                                                     # a carrot nose
     if hint == 'reindeer': g.px([(11, 17), (12, 16), (12, 15), (20, 17), (19, 16), (19, 15)], 'A'); g.px([(16, 21)], 'R')    # antlers + red nose
-    if hint == 'yeti': g.px([(12, 18), (13, 18), (19, 18), (20, 18)], 'E'); g.px([(11, 15), (12, 14), (21, 15), (20, 14)], 'I')   # red eyes + ice horns in the ice
-    if hint == 'sasquatch': g.px([(12, 22), (13, 22), (12, 23), (13, 24), (12, 25), (18, 17), (19, 17), (18, 18), (19, 19), (18, 20)], 'K')   # two big footprints
-    if hint == 'greypepe': g.px([(12, 18), (13, 18), (13, 19), (19, 18), (20, 18), (19, 19)], 'Q'); g.px([(12, 22), (13, 23), (14, 23), (15, 23), (16, 23), (17, 23), (18, 23), (19, 22)], 'L')   # glowing eyes + red lips
     if hint == 'minerat': g.px([(13, 17), (14, 17), (15, 17), (16, 17), (17, 17), (18, 17)], 'Y'); g.px([(15, 16), (16, 16)], 'Y'); g.px([(19, 20), (20, 20)], 'K'); g.px([(20, 21)], 'F')   # helmet + a coal bit
 
 PETS = {
@@ -296,19 +175,9 @@ PETS = {
     'minerat': (minerat, {'n': '#1c1220', 'G': '#8a8790', 'g': '#5f5c68', 'B': '#c9c3cc', 'p': '#f2a0b4', 'H': '#f2c230', 'h': '#b88a14', 'L': '#fff6b0', 'Y': '#fff2a0', 'W': '#ffffff',
                          'E': '#ffffff', 'P': '#1c1220', 'm': '#5a1e2a', 'k': '#3a3640', 'w': '#d8d4dc', 'K': '#2a262e', 'F': '#ff7a1a', 'f': '#ffd23f', 'T': '#7a4e2a', 'S': '#a8b0bc'},
                 {'skin': 'Gg', 'suit': 'Hh'}),
-    'yeti': (yeti, {'n':'#141a26','W':'#f2f6ff','w':'#a9bfdc','v':'#c9d8ee','k':'#22344e','C':'#7fb2e5','c':'#4f86c0','K':'#141a26','E':'#ff3a3a','P':'#ffe6a0','M':'#3a0f1c','m':'#a3243a','T':'#ffffff','I':'#bff0ff','i':'#58b8f0'},
-             {'skin': 'Cc', 'suit': 'Ww'}),
-    'sasquatch': (sasquatch, {'n':'#1a120c','D':'#3e2212','B':'#8a4f2a','b':'#5a3018','H':'#a86a3a','T':'#6b4628','L':'#5fae3a','F':'#3a2618','f':'#24170e','E':'#ffffff','P':'#1a120c','k':'#120c08','m':'#120c08','G':'#6dff7a','g':'#c9b38a'},
-                  {'skin': 'Ff', 'suit': 'Bb'}),
-    'greypepe': (greypepe, {'n':'#121418','A':'#a3b3a0','a':'#6f8270','q':'#3aa860','h':'#ff7a7a','k':'#3a3e4a','K':'#0b0c10','E':'#0b0c10','P':'#e8ffef','W':'#e8ffef','L':'#d83a3a','l':'#8f1e26','S':'#c8ccd6','s':'#868c9a','Q':'#5dff8a','Y':'#ffd23f'},
-                 {'skin': 'Aa', 'suit': 'Ss'}),
 }
 EGGPAL = {'Y': '#f2c230', 'z': '#e8f6ff', 'Z': '#9fd2f6', 'x': '#5a9ad8', 'W': '#ffffff', 'R': '#e22238', 'r': '#a8142a', 'A': '#9a6232', 'O': '#ff8a1c', 'K': '#2a262e', 'F': '#ff7a1a'}
 SCALE = {1: 0.58, 2: 0.78, 3: 1.0}
-# the top burner 1 of 1 eggs: gold ribbon (a gift, not a Frozen Egg), each its own shell
-EGG_OWN = {'yeti': {'R': '#ffd23f', 'r': '#c98a00', 'E': '#ff3a3a', 'I': '#ffffff'},
-           'sasquatch': {'z': '#c9b38a', 'Z': '#7a8a4a', 'x': '#4a5a2a', 'R': '#ffd23f', 'r': '#c98a00', 'K': '#2a1a10', 'W': '#e8e0c0'},
-           'greypepe': {'z': '#eef2f8', 'Z': '#a8b0c0', 'x': '#646c7c', 'R': '#ffd23f', 'r': '#c98a00', 'Q': '#5dff8a', 'L': '#d83a3a', 'W': '#ffffff'}}
 
 out = {}
 for pid, (fn, pal, sets) in PETS.items():
@@ -318,9 +187,7 @@ for pid, (fn, pal, sets) in PETS.items():
         g = G(SCALE[s]); fn(g); st[s] = g.outline().rows()
     g = G(); fn(g, elder=True); st[4] = g.outline().rows()
     pal2 = dict(pal); pal2.update({k: v for k, v in EGGPAL.items() if k not in pal2 or k in 'zZx'})
-    eg = {k: EGGPAL[k] for k in EGGPAL}; eg.update(EGG_OWN.get(pid, {}))
-    if pid in EGG_OWN: pal2.update({k: v for k, v in eg.items() if k in 'zZx'})
-    out[pid] = {'grids': st, 'pal': pal2, 'egg': eg, 'skin': sets['skin'], 'suit': sets['suit']}
+    out[pid] = {'grids': st, 'pal': pal2, 'egg': {k: EGGPAL[k] for k in EGGPAL}, 'skin': sets['skin'], 'suit': sets['suit']}
     if pid == 'softreindeer': out[pid]['glow'] = {'h': '#ff5a4a', 'Q': '#ffffff', 'R': '#ff4a3a'}   # frames 1 and 3: the nose glow pulses brighter
 
 # preview sheet (stages 0..5; the Mythic is the Elder pose, its aura comes from js/mythic-sig.js)
@@ -334,7 +201,7 @@ def paint(rows, pal, rim=False):
                 continue
             h = pal.get(k, '#ff00ff'); a[y, x, :3] = tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
     return a
-K = 6; sheet = Image.new('RGBA', (6 * (N * K + 6) + 6, len(out) * (N * K + 6) + 6), (34, 34, 46, 255))
+K = 6; sheet = Image.new('RGBA', (6 * (N * K + 6) + 6, 4 * (N * K + 6) + 6), (34, 34, 46, 255))
 for i, (pid, d) in enumerate(out.items()):
     for s in range(6):
         rows = d['grids'][min(s, 4)]; pal = dict(d['pal']); pal.update(d['egg'] if s == 0 else {})

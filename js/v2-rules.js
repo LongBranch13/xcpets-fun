@@ -470,8 +470,9 @@
     softreindeer: { label: 'Softwar Reindeer', n: 5, end: 'deer', pre: 'Skull', h3: ['Skul', 'ul', 'deer'] }, minerat: { label: 'Mine Rat', n: 5, end: 'rat', pre: 'Rat', h3: ['Ra', 'at', 'rat'] } };
   var KX_ORDER = ['santa', 'snowman', 'softreindeer', 'minerat'];
   /* ===== TOP BURNER 1 OF 1s (Jake Dec 2 2026: the #1 burner had burned 13.87M XCPETS, 3.5x anyone else; "3 one of one pets. An abominable snowman,
-   * a sasquatch and a pepe Grey alien"; their babies "breed hybrids like Santa"). At ACTIVATE_JX_BLOCK the #1 all-time burner wallet JX_TO (fixed: the
-   * replay ranks burns the same way, but a fixed address keeps the grant from moving if the board changes later) gets three Legendary EGGS, one of
+   * a sasquatch and a pepe Grey alien"; their babies "breed hybrids like Santa"; then his own concept art for all five: "make the other 2", a
+   * Chupacabra and a Starman). At ACTIVATE_JX_BLOCK the #1 all-time burner wallet JX_TO (fixed: the
+   * replay ranks burns the same way, but a fixed address keeps the grant from moving if the board changes later) gets five Legendary EGGS, one of
    * each species, the same way as the Viking / Dragon grants (pure replay rule: no burn, no issuance, no signature; one meal hatches each).
    * They are KX_PETS species (drawn by js/kekmas-sprites.js, KekmasSprites, with KX_ART / HYBRID_PARTS_FIX / names) but NEVER in the Season 1 find
    * pool (kxFind reads KX_ORDER only). p.supreme of 1 (1 of 1: never ground, eaten or sacrificed), power raised once to the Santa band (FIND_POWER.santa
@@ -481,7 +482,9 @@
   KX_PETS.yeti = { label: 'Abominable Snowman', n: 1, end: 'yeti', pre: 'Yeti', h3: ['Ye', 'et', 'ti'], grant: true };
   KX_PETS.sasquatch = { label: 'Sasquatch', n: 1, end: 'squatch', pre: 'Squatch', h3: ['Sas', 'qua', 'tch'], grant: true };
   KX_PETS.greypepe = { label: 'Grey Pepe', n: 1, end: 'lmao', pre: 'Ayy', h3: ['Ay', 'yy', 'lmao'], grant: true };
-  var JX_ORDER = ['yeti', 'sasquatch', 'greypepe'];
+  KX_PETS.chupacabra = { label: 'Chupacabra', n: 1, end: 'cabra', pre: 'Chupa', h3: ['Chu', 'pa', 'cabra'], grant: true };
+  KX_PETS.starman = { label: 'Starman', n: 1, end: 'naut', pre: 'Star', h3: ['Sta', 'ar', 'man'], grant: true };
+  var JX_ORDER = ['yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman'];
   function jxOn(b) { return ACTIVATE_JX_BLOCK != null && b != null && Number(b) >= ACTIVATE_JX_BLOCK; }
   function kxOn(b) { return ACTIVATE_KEKMAS_PETS_BLOCK != null && b != null && Number(b) >= ACTIVATE_KEKMAS_PETS_BLOCK; }
   function isKx(sp) { return !!KX_PETS[sp]; }
@@ -499,7 +502,7 @@
     if (isHybrid3(c.species)) { var i = R() % 3; r[i] = sp; c.species = hybrid3Key(r[0], r[1], r[2]); }
     else { var o = pool[R() % pool.length]; c.species = R() % 2 ? hybridKey(sp, o) : hybridKey(o, sp); }
     c.hybrid = true; }
-  /* grantJx(w, b, hashes): the three TOP BURNER 1 OF 1 eggs, once, at the first processed block >= ACTIVATE_JX_BLOCK whose hash is known */
+  /* grantJx(w, b, hashes): the five TOP BURNER 1 OF 1 eggs, once, at the first processed block >= ACTIVATE_JX_BLOCK whose hash is known */
   function grantJx(w, b, hashes) { var G = ACTIVATE_JX_BLOCK; if (G == null || w.jxGranted || b == null || b < G) return; var gh = hashes && hashes[G]; if (!gh) return; w.jxGranted = G;
     JX_ORDER.forEach(function (sp) { var seed = 'XCPETS:supreme:' + sp, art = PetCore.generate({ blockHash: gh, petId: seed, blockHeight: G }), L0 = PetCore.TIERS[art.tierIndex], L1 = PetCore.TIERS[3], d = L1.statBonus - L0.statBonus;
       Object.keys(art.baseStats).forEach(function (k) { art.baseStats[k] = Math.max(1, art.baseStats[k] + d); }); art.tierIndex = 3; art.tier = L1.id; art.species = sp; art.defaultName = KX_PETS[sp].label;
@@ -5683,8 +5686,9 @@
     snowman: [{ id: 'tophat', label: 'top hat', kind: 'top', keep: true }, { id: 'eyes', label: 'coal eyes', kind: 'eyes' }],
     softreindeer: [{ id: 'antlers', label: 'skull antlers', kind: 'top', keep: true }, { id: 'eyes', label: 'ember eyes', kind: 'eyes' }],
     minerat: [{ id: 'helmet', label: "miner's helmet", kind: 'top', keep: true }, { id: 'eyes', label: 'smug side-eye', kind: 'eyes' }],
-    yeti: [{ id: 'horns', label: 'ice horns', kind: 'top', keep: true }, { id: 'eyes', label: 'red glare', kind: 'eyes' }], sasquatch: [{ id: 'fur', label: 'shaggy head', kind: 'top', keep: true }, { id: 'eyes', label: 'side glance', kind: 'eyes' }],
-    greypepe: [{ id: 'eyes', label: 'alien eyes', kind: 'eyes' }] /* no lips part: the 18-px pepe lips land across a small partner's body */, /* TOP BURNER 1 OF 1s */ djpepe: [{id:'cap',label:'flat brim',kind:'top',keep:true},{id:'shades',label:'deal-with-it shades',kind:'eyes'}], homer: [{ id: 'hair', label: 'two hairs', kind: 'top', keep: true }, { id: 'eyes', label: 'big eyes', kind: 'eyes' }], rabbit: [{ id: 'ears', label: 'long ears', kind: 'top', keep: true }, { id: 'eyes', label: 'ruby eyes', kind: 'eyes' }], groyper: [{ id: 'lips', label: 'smug lips', kind: 'mouth' }, { id: 'eyes', label: 'smug eyes', kind: 'eyes' }], aspie: [{ id: 'hair', label: 'messy hair', kind: 'top', keep: true }, { id: 'eyes', label: 'sleepy eyes', kind: 'eyes' }] }; /* rabbit = THE WHITE RABBIT (PREVIEW); groyper = GROYPER (PREVIEW) */
+    yeti: [{ id: 'grin', label: 'toothy grin', kind: 'mouth' }, { id: 'eyes', label: 'googly eyes', kind: 'eyes' }], sasquatch: [{ id: 'fur', label: 'shaggy head', kind: 'top', keep: true }, { id: 'eyes', label: 'side glance', kind: 'eyes' }],
+    greypepe: [{ id: 'eyes', label: 'alien eyes', kind: 'eyes' }] /* no lips part: the 22-px pepe lips land across a small partner's body */, chupacabra: [{ id: 'spines', label: 'spines', kind: 'top', keep: true }, { id: 'eyes', label: 'black eyes', kind: 'eyes' }],
+    starman: [{ id: 'helmet', label: 'space helmet', kind: 'top', keep: true }, { id: 'eyes', label: 'gold visor', kind: 'eyes' }], /* TOP BURNER 1 OF 1s */ djpepe: [{id:'cap',label:'flat brim',kind:'top',keep:true},{id:'shades',label:'deal-with-it shades',kind:'eyes'}], homer: [{ id: 'hair', label: 'two hairs', kind: 'top', keep: true }, { id: 'eyes', label: 'big eyes', kind: 'eyes' }], rabbit: [{ id: 'ears', label: 'long ears', kind: 'top', keep: true }, { id: 'eyes', label: 'ruby eyes', kind: 'eyes' }], groyper: [{ id: 'lips', label: 'smug lips', kind: 'mouth' }, { id: 'eyes', label: 'smug eyes', kind: 'eyes' }], aspie: [{ id: 'hair', label: 'messy hair', kind: 'top', keep: true }, { id: 'eyes', label: 'sleepy eyes', kind: 'eyes' }] }; /* rabbit = THE WHITE RABBIT (PREVIEW); groyper = GROYPER (PREVIEW) */
   var PART_EXCLUDE_FIX = { 'mumu:horns': { peepo: 1 }, 'doge:ears': { peepo: 1 }, 'kevin:hair': { sarutobi: 1 } }, BEARD_PART_EXCLUDE_FIX = { peepo: 1, homer: 1 };
   function partOk(body, sp, d, fix) { if (fix) { if ((sp === 'chud' || sp === 'chad') && d.id === 'beard' && BEARD_PART_EXCLUDE_FIX[body]) return false; var ex2 = PART_EXCLUDE_FIX[sp + ':' + d.id]; if (ex2 && ex2[body]) return false; } if (ONE_EYED[body] && d.kind === 'eyes') return false; if ((sp === 'chud' || sp === 'chad') && d.id === 'beard' && (BEARD_EXCLUDE[body] || BEARD_PART_EXCLUDE[body])) return false; var ex = PART_EXCLUDE[sp + ':' + d.id]; return !(ex && ex[body]); }
   var CHUD_BEARD_PART = { id: 'beard', label: 'beard', kind: 'face' };
@@ -6176,10 +6180,12 @@
     snowman: { canon: { body: '#f4f8ff', accent: '#d8202f', belly: '#b9c9e2' }, top: 'KkR', mouth: 'Oo', pal: function (c, shade) { return { W: shade(c.body, 1.2), w: shade(c.body, 0.85), D: c.accent, d: shade(c.accent, 0.72) }; } },
     softreindeer: { canon: { body: '#e2d8c0', accent: '#f7931a', belly: '#9a6232' }, top: 'Aa', mouth: 'R', pal: function (c, shade) { return { B: c.body, b: shade(c.body, 0.75), O: c.accent, o: shade(c.accent, 0.72), A: c.belly, a: shade(c.belly, 0.7) }; } },
     minerat: { canon: { body: '#8a8790', accent: '#f2c230', belly: '#c9c3cc' }, top: 'HhLW', mouth: 'mW', pal: function (c, shade) { return { G: c.body, g: shade(c.body, 0.7), B: c.belly, H: c.accent, h: shade(c.accent, 0.72) }; } },
-    /* TOP BURNER 1 OF 1s (gated by ACTIVATE_JX_BLOCK; no such root before it) */
-    yeti: { canon: { body: '#f2f6ff', accent: '#7fb2e5', belly: '#7fb2e5' }, top: 'IiT', mouth: 'MmT', pal: function (c, shade) { return { W: shade(c.body, 1.15), w: shade(c.body, 0.8), v: shade(c.body, 0.95), C: c.accent, c: shade(c.accent, 0.72) }; } },
-    sasquatch: { canon: { body: '#8a4f2a', accent: '#3a2618', belly: '#3a2618' }, top: 'BbHDTL', mouth: 'm', pal: function (c, shade) { return { B: c.body, b: shade(c.body, 0.68), H: shade(c.body, 1.25), D: shade(c.body, 0.45), F: c.accent, f: shade(c.accent, 0.7) }; } },
-    greypepe: { canon: { body: '#a3b3a0', accent: '#d83a3a', belly: '#c8ccd6' }, top: '', mouth: 'Llh', pal: function (c, shade) { return { A: c.body, a: shade(c.body, 0.7), S: c.belly, s: shade(c.belly, 0.7), L: c.accent, l: shade(c.accent, 0.66), h: shade(c.accent, 1.3) }; } } };
+    /* TOP BURNER 1 OF 1s (gated by ACTIVATE_JX_BLOCK; no such root before it). Yeti / Sasquatch fur = digit keys 0-9 lightest first (picked from Jake's art) */
+    yeti: { canon: { body: '#e7e7ea', accent: '#4a587a', belly: '#a8b2cc' }, top: '', mouth: 'MmT', pal: function (c, shade) { var o = { w: shade(c.body, 0.72), F: c.accent, f: shade(c.accent, 0.7) }; [1.08, 1.06, 1, 0.96, 0.92, 0.88, 0.82, 0.68, 0.3].forEach(function (k, i) { o[i] = shade(c.body, k); }); return o; } },
+    sasquatch: { canon: { body: '#5d3c27', accent: '#c08a5a', belly: '#e8e4dc' }, top: '0123456789', mouth: 'mT', pal: function (c, shade) { var o = {}; [1.5, 1.24, 1.14, 1, 0.87, 0.72, 0.56, 0.36].forEach(function (k, i) { o[i] = shade(c.body, k); }); o.K = shade(c.body, 0.62); o.k = shade(c.body, 0.4); return o; } },
+    greypepe: { canon: { body: '#9a9a9a', accent: '#c0582e', belly: '#b8b8b8' }, top: '', mouth: 'Llh', pal: function (c, shade) { return { A: c.body, a: shade(c.body, 0.72), B: shade(c.body, 1.2), L: c.accent, l: shade(c.accent, 0.7), h: shade(c.accent, 1.25) }; } },
+    chupacabra: { canon: { body: '#8a9a72', accent: '#3e4636', belly: '#a8b88e' }, top: 'GK', mouth: 'MmT', pal: function (c, shade) { return { C: c.body, c: shade(c.body, 0.68), B: shade(c.body, 1.2), D: shade(c.body, 0.42), G: c.accent }; } },
+    starman: { canon: { body: '#f2f0ea', accent: '#7a4a1a', belly: '#c8c4bc' }, top: 'Ww', mouth: '', pal: function (c, shade) { return { W: c.body, w: shade(c.body, 0.82), V: c.accent, v: shade(c.accent, 0.5) }; } } };
   var KX_SP = {}; Object.keys(KX_ART).forEach(function (k) { KX_SP[k] = { id: k, label: KX_PETS[k].label, canon: KX_ART[k].canon }; });
   function kxSprite(sp) { var K = typeof KekmasSprites !== 'undefined' ? KekmasSprites : (typeof window !== 'undefined' ? window.KekmasSprites : (typeof self !== 'undefined' ? self.KekmasSprites : null)); return K && K[sp] && K[sp].draw ? K[sp] : null; }
   function kxPal(S, C, shade) { if (!C || C.id === S.id || !KX_ART[S.id]) return null; return KX_ART[S.id].pal(C.canon, shade); }

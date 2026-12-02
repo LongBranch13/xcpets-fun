@@ -102,6 +102,12 @@
   FX.abduct = function (o, M, f) { glow(o, M, '#5dff8a', pul(f, 0.3, 0.6), 0.16); var cx = (M.bb.x0 + M.bb.x1) >> 1, w = (M.bb.x1 - M.bb.x0) >> 1;
     for (var y = 0; y < 32; y++) { if ((y + f) % 4 !== 0) continue; var hw = 2 + ((w + 2) * y / 31 | 0); put(o, M, cx - hw, y, '#5dff8a'); put(o, M, cx + hw, y, '#5dff8a'); }
     for (var i = 0; i < 6; i++) { var x = hsh(i, 67) % 32, y2 = hsh(i, 68) % 32; if ((f + i) % 4 < 2) put(o, M, x, y2, i % 2 ? '#ffffff' : '#c8ffd8'); } };
+  /* Chupacabra: a red night glow, dust kicked up at his feet and red eyes blinking in the dark around him */
+  FX.cryptid = function (o, M, f) { glow(o, M, '#ff3a3a', pul(f, 0.2, 0.45), 0.1); for (var i = 0; i < 6; i++) { var x = 1 + hsh(i, 69) % 30, y = 31 - ((f + hsh(i, 70)) % 6); put(o, M, x, y, i % 2 ? '#8a7a5a' : '#5a4e3a'); }
+    spots(M, 3, 71).forEach(function (s, i) { if ((f + i * 3) % NF < 3) { put(o, M, s[0], s[1], '#ff3a3a'); put(o, M, s[0] + 2, s[1], '#ff3a3a'); } }); };
+  /* Starman: deep space, stars drifting past and the blue Earth curving under his boots */
+  FX.orbit = function (o, M, f) { glow(o, M, '#9fd2ff', pul(f, 0.25, 0.5), 0.12); for (var i = 0; i < 9; i++) { var x = (hsh(i, 72) % 32 + 34 - f) % 34 - 1, y = hsh(i, 73) % 26; put(o, M, x, y, i % 3 ? '#ffffff' : '#ffe27a', i % 4 === 0 && f % 2 === 0, 1); }
+    for (var x2 = 0; x2 < 32; x2++) { var y3 = 31 - Math.round(2.2 - Math.pow((x2 - 15.5) / 15.5, 2) * 2.2); for (var y4 = y3; y4 < 32; y4++) put(o, M, x2, y4, (x2 + y4 + (f >> 1)) % 7 < 2 ? '#3f9a3a' : '#2a6ad8'); } };
   /* Bo Jackson: speed lines streaking past and a baseball orbiting (Bo Knows) */
   FX.bo = function (o, M, f) { glow(o, M, '#ff8a1f', pul(f, 0.25, 0.5), 0.1); for (var i = 0; i < 5; i++) { var y = 3 + hsh(i, 2) % 26, x0 = 31 - ((f * 6 + hsh(i, 4)) % 44); for (var k = 0; k < 4; k++) put(o, M, x0 + k, y, k ? '#ffe0b0' : '#ffffff'); }
     var cx = (M.bb.x0 + M.bb.x1) / 2, cy = (M.bb.y0 + M.bb.y1) / 2, a = f / NF * 6.283, x = Math.round(cx + Math.cos(a) * ((M.bb.x1 - M.bb.x0) / 2 + 3)), y2 = Math.round(cy + Math.sin(a) * ((M.bb.y1 - M.bb.y0) / 2 + 2));
