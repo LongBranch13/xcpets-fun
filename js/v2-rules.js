@@ -4584,10 +4584,16 @@
       var got = [], back = 0, pts = 0;
       if (!z.mfed) { var I = cemResOld(w, Z, b), L = I.pets.map(function (p) { return { p: p, t: cemTier(p.tier) }; }).concat(I.gear.map(function (g) { return { g: g, t: cemTier(g.tier) }; }));
         L.sort(function (x, y) { return y.t - x.t || (x.p ? x.p.id : 1e9) - (y.p ? y.p.id : 1e9); });
+        /* LOST WHILE HELD (flow audit Dec 3 2026: 273 pledged pets starved in the 978,617 death sweep, 13 were taken by another zombie's
+         * Resurrection after being pledged to two): those pets were paid for and lost through no choice of the owner, so their points
+         * count first, without touching them (a starved pet stays a grave). Pets the owner put into a seance or elsewhere do not count. */
+        var lost = 0; z.rpl.forEach(function (e) { if (e.id == null) return; var q = w.byId[e.id]; if (!q || q.community || q.owner !== Z.owner) return;
+          if ((q.dead && !q.released) || (q.usedUp && /^Resurrection of #\d+$/.test(q.usedUp) && q.usedUp !== 'Resurrection of #' + Z.id)) lost += CEM_POINTS[cemTier(q.tier)]; });
+        pts = Math.min(ONE_SAC_FULL, lost);
         L.forEach(function (e) { if (pts >= ONE_SAC_FULL) { back++; return; } pts += CEM_POINTS[e.t]; got.push(e); if (e.p) cemUse(w, e.p, 'halo of #' + Z.id, b); else cemSpend(w, e.g, 'halo of #' + Z.id, b); });
-        z.halo = Math.min(ONE_SAC_FULL, pts); }
+        z.halo = Math.min(ONE_SAC_FULL, pts); z.haloLost = lost; }
       var n = z.rpl.length; z.rpl = [];
-      w.log.push({ block: b, tx: null, kind: 'halo', petId: Z.id, msg: z.mfed ? '#' + Z.id + ' is cured for good: its ' + n + ' halo pledge' + (n === 1 ? '' : 's') + ' went back to its owner' : '#' + Z.id + ' halo bar: ' + z.halo + ' of ' + ONE_SAC_FULL + ' points from ' + got.length + ' pledged piece' + (got.length === 1 ? '' : 's') + (n - got.length ? ' (' + (n - got.length) + ' not needed went back to its owner)' : '') }); }); }
+      w.log.push({ block: b, tx: null, kind: 'halo', petId: Z.id, msg: z.mfed ? '#' + Z.id + ' is cured for good: its ' + n + ' halo pledge' + (n === 1 ? '' : 's') + ' went back to its owner' : '#' + Z.id + ' halo bar: ' + z.halo + ' of ' + ONE_SAC_FULL + ' points from ' + got.length + ' pledged piece' + (got.length === 1 ? '' : 's') + (z.haloLost ? ' and ' + z.haloLost + ' points of pledged pets lost while held' : '') + (back ? ' (' + back + ' not needed went back to its owner)' : '') }); }); }
   /** oneSacUseless(Z, p, b): the pet p would add nothing to zombie Z (bar full and under 1 power). */
   function oneSacGain(Z, p) { var z = Z.zombie, s = Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * CEM_GRAVE_FACTOR[cemTier(Z.tier)]), k0 = z.keep, a = cemPower(z); z.keep = cemR6(k0 * (1 - s)); var c = cemPower(z); z.keep = k0; return c - a; }
   /** oneSacWasteWhy(w, Z, ids, b): the burn check's copy of oneSacFeed's "adds nothing" rule (read-only). */

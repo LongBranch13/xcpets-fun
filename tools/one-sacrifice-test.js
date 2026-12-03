@@ -53,7 +53,8 @@ ok(ev.length >= 2 && ev.every(e => e.kind === 'zfeed'), 'zr and rr by count are 
 ok(Z.zombie.halo === 99, 'halo bar = 3 Legendaries = 99 points (' + Z.zombie.halo + ')');
 ok(Z.zombie.fedAt === nb + 1, 'the halo sacrifice refilled hunger too');
 ok(V.cemResInfo(w, Z, nb + 2).points === 99 && Math.abs(V.cemResInfo(w, Z, nb + 2).chance - (0.05 + 0.6 * 0.99)) < 1e-4, 'odds in a straight line: 99 points = ' + V.cemResInfo(w, Z, nb + 2).chance);
-if (held) { const h = w.byId[held.id]; ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts), 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
+if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === 'halo' && e.petId === held.id).map(e => e.msg).join(' | '); console.log('     ' + hl);
+  ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts + (h.zombie.haloLost || 0)) && (h.zombie.haloLost || 0) > 0, 'pets lost while held (starved, taken by another Resurrection) count: ' + (h.zombie.haloLost || 0) + ' points; ' + 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
   const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
 if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back'); }
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
