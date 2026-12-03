@@ -7,6 +7,7 @@
  *  5. dustroll spends 100 Gear Dust for one roll; the pre-sign check refuses forge burns that would do nothing.
  *   node tools/gear-forge-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -66,7 +67,7 @@ wF = null;
 /* 4 */
 /* the whole-wallet gear up (preview, burn, a second burn, its pre-sign checks) is tools/gear-forge-gearup-test.js: on this 10k-piece
  * wallet each whole-wallet preview or replay takes 30-70 s, and with them this file reached the 600 s limit on CI (Nov 29 2026). Here one pet. */
-const one = (() => { const ids = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community).map(p => p.id).sort((a, b) => a - b);
+const one = (() => { const ids = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb)) && !p.released && !p.community).map(p => p.id).sort((a, b) => a - b);
   for (let i = 0; i < ids.length && i < 400; i++) { const pv1 = V.forgePreview(w0, me, 'gearup', [ids[i]], nb); if (pv1.ok && pv1.moves.some(m => m.petId === ids[i])) return ids[i]; } return null; })();
 ok(one != null, 'a pet that a one-pet gear up improves: #' + one);
 let w1 = run([row(me, 'pet:gearup:' + one, nb)], nb);

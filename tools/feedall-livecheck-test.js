@@ -33,7 +33,7 @@ ok(fA && !fA.petIds.some(id => KNOWN_DEAD.includes(id)), 'after the gate: none o
 const ref = (() => { const c = L.load(); c.V2Rules._setFeedAllLiveCheckActivation(GATE); return L.run(c, { rows: prior, hashes: B.hashes }, [], GATE); })();
 const deadAtGate = new Set(ref.pets.filter(p => p.owner === ME && p.dead).map(p => p.id));
 ok(fA && fA.petIds.every(id => !deadAtGate.has(id)), 'after the gate: every fed pet is alive at block ' + GATE + ' (' + (fA && fA.petIds.length) + ' fed, ' + deadAtGate.size + ' dead skipped)');
-const liveHungry = ref.pets.filter(p => p.owner === ME && p.hungry && !p.dead && !p.released).map(p => p.id).sort((a, b) => a - b);
+const liveHungry = ref.pets.filter(p => p.owner === ME && p.hungry && !p.dead && !p.released).map(p => p.id).sort((a, b) => a - b); /* fixture-ok: the set the rule must feed at this one block */
 const plan = after.c.V2Rules.feedQueue(ref, ME, null, GATE), feeds = plan.filter(q => !q.setOnly), planned = [].concat(...feeds.map(q => q.petIds || [q.petId])).sort((a, b) => a - b);
 ok(feeds.length >= 1 && !planned.some(id => deadAtGate.has(id)), 'planner: Feed all plans only live hungry pets (' + plan.length + ' burn(s): ' + plan.map(q => q.tag.split(':').slice(0, 2).join(':')).join(', ') + '; ' + planned.length + ' pets, 0 dead)');
 const rows2 = plan.map(q => L.row(GATE, ME, q.amount, q.tag)), w2 = (() => { const c = L.load(); c.V2Rules._setFeedAllLiveCheckActivation(GATE); return L.run(c, { rows: prior, hashes: B.hashes }, rows2, GATE + 1); })();

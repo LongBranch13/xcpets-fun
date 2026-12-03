@@ -8,6 +8,7 @@
  *   node tools/mythic-headstart-test.js
  */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const L = require('./lib/load-rules');
 const ROOT = path.resolve(__dirname, '..');
@@ -85,7 +86,7 @@ const gid = gPiece ? +String(gPiece.gid).slice(1) : 0;
   ok(V.mythicHeadStart(w, G, after) == null && G.zombie && G.zombie.by === OW && G.owner === OW && w.byId[otherLeg.id].released, 'at death + ' + V.MYTHIC_HEADSTART_BLOCKS + ' anyone can raise the Mythic, as today'); }
 
 /* ---------- a non-Mythic grave is not in a head-start window ---------- */
-{ const g = pre.w.pets.find(p => p.dead && !p.mgDead && !p.zombie && !p.released && !p.community && !p.resurrected && p.graveState !== 'dust' && p.graveState !== 'hunted' && (p.tier | 0) === 0);
+{ const g = pre.w.pets.find(p => p.dead && LP.graveLasts(pre.V, pre.w, p, LP.until(death)) && !p.mgDead && !p.zombie && !p.released && !p.community && !p.resurrected && p.graveState !== 'dust' && p.graveState !== 'hunted' && (p.tier | 0) === 0);
   const offer = pre.w.pets.find(p => p.owner === OW && !p.dead && !p.released && !pre.V.isMythic(p) && (p.tier | 0) === 0 && p.id !== (g && g.id) && (p.deathBlock == null || p.deathBlock > death + 20));
   ok(!!g && !!offer, 'a Common grave (#' + (g && g.id) + ') and a Common offering (#' + (offer && offer.id) + ')');
   if (g && offer) {
@@ -118,7 +119,7 @@ const gid = gPiece ? +String(gPiece.gid).slice(1) : 0;
   function play(hs) { const c = L.load(), V = c.V2Rules; if (hs !== undefined) V._setMythicHeadstartActivation(hs);
     const Hsh = Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
     return V.replay(boot.rows, Hsh, [], { tip: boot.tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex || undefined }); }
-  const on = play(), off = play(null), pOn = on.byId[1765], pOff = off.byId[1765];
+  const on = play(), off = play(null), pOn = on.byId[1765], pOff = off.byId[1765]; /* fixture-ok: Sabo #1765 is history at block 975,499 and the dead-pet rule spares it */
   const line = w => saboTx ? w.log.find(e => e.tx === saboTx.tx_hash) : null;
   ok(sig(on) === sig(off), 'full history to tip ' + boot.tip + ' (' + boot.rows.length + ' burns) is byte-identical with the placeholder gate and with the rule off');
   ok(line(on) && line(on).kind === 'raise' && line(on).block === 975499 && JSON.stringify(line(on)) === JSON.stringify(line(off)), 'Sabo #1765 seance at 975499 still raises, same log line (' + (line(on) && line(on).msg) + ')');
