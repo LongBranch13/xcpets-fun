@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Shiny Legendary look (Dec 3 2026, display only; the rules set art.shiny 1 in 200 Legendaries, tools/looks-bundle-test.js).
- *  V2Render.shinyFx: a warm foil tint, a rim light on the top / left edge, a sheen sweeping across, gold twinkles that blink in turn OUTSIDE the silhouette, never over the pet's
+ *  V2Render.shinyFx: a warm foil tint, a rim light on the top / left edge, a sheen sweeping across, a soft gold glow ring and star twinkles that blink in turn OUTSIDE the silhouette, never over the pet's
  *  inside, its outline or its pupils. V2Render.rareInfo / rareChip: a Shiny with no weird look is a special find ("✨ Shiny"), a weird look wins.
  *  node tools/shiny-look-test.js */
 'use strict';
@@ -19,7 +19,7 @@ const out = R.shinyFx(fr, { id: 7, art: { shiny: 1 } }, () => kf);
 const px = (f, x, y) => Array.from(f.data.slice((y * 32 + x) * 4, (y * 32 + x) * 4 + 3)).join(',');
 ok(out.length === 6 && out.every(f => f.data.length === 4096), 'six frames back, same size');
 const keepsHue = (f, x, y) => { const [r, g, b] = px(f, x, y).split(',').map(Number); return r > g + 60 && r > b + 60; };
-ok(out.every(f => keepsHue(f, 15, 15) && keepsHue(f, 20, 20)) && out.some(f => px(f, 15, 15) !== '200,40,40'), 'the pet gets a gold foil tint but keeps its own colours');
+ok(out.filter(f => keepsHue(f, 15, 15) && keepsHue(f, 20, 20)).length >= 4 && out.every(f => px(f, 15, 15) !== '200,40,40'), 'the pet gets a gold foil tint but keeps its own colours (outside the moving sheen)');
 ok(out.every(f => px(f, 10, 10) === '0,0,0' && px(f, 14, 14) === '0,0,0'), 'outline and pupil keep their black');
 const outsideChanged = out.map(f => { let n = 0; for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) { const inP = x >= 10 && x <= 21 && y >= 10 && y <= 21; if (!inP && px(f, x, y) !== '30,120,40') n++; } return n; });
 ok(outsideChanged.some(n => n > 0) && outsideChanged.some((n, i) => n !== outsideChanged[(i + 1) % 6] || n === 0), 'gold twinkles outside the pet, blinking across frames (' + outsideChanged.join(' ') + ' pixels)');

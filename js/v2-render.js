@@ -1752,27 +1752,35 @@
     var lk = looksOf(p, w, extra); /* looks-draw REAL (display only): realistic look overlays on top of the pixel sprite, see js/v2-looks.js */
     if (lk.length) try { var lkKey = function (bg) { var kf = keyed0(bg); return fr.map(function (_, i) { return kf[i % kf.length]; }); };
       var A0 = lkKey('#ff00fe'), B0 = lkKey('#00ff01');if(p.art.rareHatch){A0=rareHatchFrames(A0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#ff00fe'})}),w,extra);B0=rareHatchFrames(B0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#00ff01'})}),w,extra);} window.V2Looks.attachInfo(fr, A0, B0, lk, p.id); } catch (e) { if (window.console) console.warn('looks failed #' + (p && p.id), e); }
-    if (p.art && p.art.shiny && !p.dead) try { fr = shinyFx(fr, p, keyed0); } catch (e) { } /* SHINY (Dec 3 2026): rim light + twinkles, never over the pet */
+    if (p.art && p.art.shiny && !p.dead) try { fr = shinyFx(fr, p, keyed0); } catch (e) { } /* SHINY (Dec 3 2026): gold foil, rim light, sheen, glow ring + star twinkles */
     if (window.V2Weird) try { V2Weird.tag(fr, p, w); } catch (e) {} /* weird-looks-1128: card overlays for weird hatches, mutations and throwbacks (js/weird-looks.js) */
     return fr; }
-  /* SHINY LEGENDARIES (Jake Dec 3 2026, "1 in 200 hatch Shiny"; the rules set art.shiny, looks only). Display only: a warm rim light on the
-   * pet's top and left edges and three gold twinkles OUTSIDE the silhouette that blink in turn across the frames (they never cover the pet).
+  /* SHINY LEGENDARY look (Dec 3 2026, display only; rules set art.shiny 1 in 200 Legendaries). Jake: "needs to be way shinier" (v2):
+   * a gold foil over the body (the pet keeps its own colours, eye whites stay white), a bright rim light on the top / left edges, a wide sheen that
+   * sweeps across frame by frame with a thin second streak behind it, a pulsing gold glow ring just OUTSIDE the silhouette, and five four-point
+   * star twinkles around the pet that blink in turn (diagonal glints at their peak). Outline and pupils keep their black.
    * Silhouette = pixels that are not the magenta key in the keyed render. */
-  var SHINY_RIM = [255, 244, 186], SHINY_GOLD = [255, 209, 102];
-  function shinyFx(fr, p, keyed0) { var kf = keyed0('#ff00fe'); if (!kf || !kf.length) return fr; var hsh = (p.id * 2654435761) >>> 0;
+  var SHINY_RIM = [255, 250, 215], SHINY_GOLD = [255, 209, 102], SHINY_HOT = [255, 236, 140];
+  function shinyFx(fr, p, keyed0) { var kf = keyed0('#ff00fe'); if (!kf || !kf.length) return fr; var hsh = (p.id * 2654435761) >>> 0, nF = fr.length || 1;
     return fr.map(function (f, fi) { var m = (kf[fi % kf.length] || kf[0]).data, d = Array.isArray(f.data) ? f.data.slice() : new f.data.constructor(f.data), sil = [], t = 32, b = -1, l = 32, r = -1, j, x, y;
       for (j = 0; j < 1024; j++) { sil[j] = !(m[j * 4] === 255 && m[j * 4 + 1] === 0 && m[j * 4 + 2] === 254); if (sil[j]) { x = j & 31; y = j >> 5; if (y < t) t = y; if (y > b) b = y; if (x < l) l = x; if (x > r) r = x; } }
       if (b < 0) return f;
-      var mix = function (j2, c, a) { d[j2 * 4] = Math.round(d[j2 * 4] + (c[0] - d[j2 * 4]) * a); d[j2 * 4 + 1] = Math.round(d[j2 * 4 + 1] + (c[1] - d[j2 * 4 + 1]) * a); d[j2 * 4 + 2] = Math.round(d[j2 * 4 + 2] + (c[2] - d[j2 * 4 + 2]) * a); };
-      var inkAt = function (q) { return d[q * 4] + d[q * 4 + 1] + d[q * 4 + 2] < 110; }, out = function (q) { return q < 0 || !sil[q]; }, edgeQ = function (q, st) { return out(q) || (inkAt(q) && out(q - st >= 0 && (st === 32 || (q & 31) > 0) ? q - st : -1)); }, band = (fi * 5 + hsh % 24) % 30;
+      var mix = function (j2, c, a) { d[j2 * 4] = Math.round(d[j2 * 4] + (c[0] - d[j2 * 4]) * a); d[j2 * 4 + 1] = Math.round(d[j2 * 4 + 1] + (c[1] - d[j2 * 4 + 1]) * a); d[j2 * 4 + 2] = Math.round(d[j2 * 4 + 2] + (c[2] - d[j2 * 4 + 2]) * a); d[j2 * 4 + 3] = 255; };
+      var inkAt = function (q) { return d[q * 4] + d[q * 4 + 1] + d[q * 4 + 2] < 110; }, out = function (q) { return q < 0 || !sil[q]; }, edgeQ = function (q, st) { return out(q) || (inkAt(q) && out(q - st >= 0 && (st === 32 || (q & 31) > 0) ? q - st : -1)); };
+      var span = (r - l) + (b - t) + 12, band = Math.round(((fi / nF) + (hsh % 7) / 7) * span) % span, pulse = [0.4, 0.6, 0.8, 0.6][fi % 4];
       for (j = 0; j < 1024; j++) { if (!sil[j]) continue; x = j & 31; y = j >> 5; if (inkAt(j)) continue; /* outline and pupils stay */
-        var pale = Math.min(d[j * 4], d[j * 4 + 1], d[j * 4 + 2]) > 205; if (!pale) mix(j, SHINY_GOLD, 0.14); /* warm foil tint (eye whites stay white) */
-        if (edgeQ(y ? j - 32 : -1, 32) || edgeQ(x ? j - 1 : -1, 1)) mix(j, SHINY_RIM, 0.6); /* rim light, top and left */
-        var dg = (x + y - band + 64) % 30; if (dg < 2) mix(j, [255, 255, 255], dg ? 0.3 : 0.5); } /* a sheen sweeping across, frame by frame */
-      var spots = [[l - 2, t + 1], [r + 2, t + 3 + (hsh % 3)], [l - 1 + (hsh % 2), Math.min(30, b - 3)]];
-      spots.forEach(function (s0, k) { var ph = (fi + k * 3 + (hsh >> 4) % 4) % 6; if (ph > 2) return; var cx = Math.max(1, Math.min(30, s0[0])), cy = Math.max(1, Math.min(30, s0[1])), big = ph === 1;
+        var pale = Math.min(d[j * 4], d[j * 4 + 1], d[j * 4 + 2]) > 205; if (!pale) mix(j, SHINY_GOLD, 0.3); /* gold foil (eye whites stay white) */
+        if (edgeQ(y ? j - 32 : -1, 32) || edgeQ(x ? j - 1 : -1, 1)) mix(j, SHINY_RIM, 0.75); /* rim light, top and left */
+        var dg = ((x - l) + (y - t) - band + 2 * span) % span; if (dg < 4) mix(j, [255, 255, 255], [0.35, 0.7, 0.7, 0.35][dg]); else if (dg === 6) mix(j, SHINY_HOT, 0.4); } /* wide sheen + a thin streak behind */
+      /* a gold glow ring just outside the pet, pulsing */
+      var near = function (q, set) { var qx = q & 31, qy = q >> 5; return (qx > 0 && set[q - 1]) || (qx < 31 && set[q + 1]) || (qy > 0 && set[q - 32]) || (qy < 31 && set[q + 32]); }, ring1 = [];
+      for (j = 0; j < 1024; j++) if (!sil[j] && near(j, sil)) ring1[j] = 1;
+      for (j = 0; j < 1024; j++) { if (sil[j]) continue; if (ring1[j]) mix(j, SHINY_GOLD, pulse); else if (near(j, ring1)) mix(j, SHINY_GOLD, pulse * 0.35); } /* soft two-pixel glow, not a hard outline */
+      var spots = [[l - 2, t + 1], [r + 2, t + 3 + (hsh % 3)], [l - 1 + (hsh % 2), Math.min(30, b - 3)], [r + 1, Math.min(30, b - 1)], [((l + r) >> 1) + (hsh % 3) - 1, t - 2]];
+      spots.forEach(function (s0, k) { var ph = (fi + k * 2 + (hsh >> 4) % 4) % 5; if (ph > 2) return; var cx = Math.max(1, Math.min(30, s0[0])), cy = Math.max(1, Math.min(30, s0[1])), big = ph === 1;
         var put = function (px, py, c, a) { if (px < 0 || px > 31 || py < 0 || py > 31) return; var q = py * 32 + px; if (sil[q]) return; mix(q, c, a); };
-        put(cx, cy, [255, 255, 255], 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], SHINY_GOLD, big ? 1 : 0.6); if (big) put(cx + 2 * o[0], cy + 2 * o[1], SHINY_GOLD, 0.45); }); });
+        put(cx, cy, [255, 255, 255], 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], big ? [255, 255, 255] : SHINY_HOT, 1); put(cx + 2 * o[0], cy + 2 * o[1], SHINY_GOLD, big ? 1 : 0.5); if (big) put(cx + 3 * o[0], cy + 3 * o[1], SHINY_GOLD, 0.5); });
+        if (big) [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], SHINY_GOLD, 0.6); }); });
       return Object.assign({}, f, { data: d }); }); }
   /* GEAR SETS glow (Jake Nov 28 2026, display only): a pet that shows all 3 pieces of a set (V2Rules.GEAR_SETS) gets a 1-pixel rim in the set's colour
    * just OUTSIDE its silhouette, blended into the background like the old Mythic rim, so it never covers the pet. Silhouette = pixels that are the same
