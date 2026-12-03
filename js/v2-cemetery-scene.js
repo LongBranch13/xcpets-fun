@@ -221,7 +221,9 @@
    * zombie feed sheet were busy, so their taps froze ~1 s): the pixel scene draws at most ~24 frames a second (FRAME_MS; its motion is slow sine
    * bobbing, so nobody sees the difference), and not at all while a full-screen sheet (#cemSac) covers it: it looks again twice a second. */
   var FRAME_MS = 40;
-  function covered() { var e = document.getElementById('cemSac'); return !!(e && e.isConnected); }
+  /* also while the altar is open (Dec 3 2026, Jake's cemetery freeze report): with a big Discard pile the scene behind the altar took ~25% of the
+   * main thread at 4x CPU while the altar's own canvas, tiles and slider were working. */
+  function covered() { var e = document.getElementById('cemSac'), a = document.getElementById('cemAltar'); return !!(e && e.isConnected) || !!(a && !a.hidden && a.firstChild); }
   function draw(t) { var x = S.x; if (!x) return;
     if (S.drawn && t - S.drawn < FRAME_MS && S.raf) { S.raf = !reduced() && !S.off && !S.hid ? requestAnimationFrame(draw) : 0; return; }
     if (covered()) { S.raf = 0; if (!S.cw) S.cw = setTimeout(function () { S.cw = 0; kick(); }, 500); return; } S.drawn = t;
