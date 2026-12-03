@@ -46,7 +46,11 @@
    * A discarded pet becomes a 0 (must not eat) place in the runs, so it is never in the burn. The sheet shows the pets it will really feed
    * (every burn, not only the first) and how many discarded pets were left out. Rule files untouched. */
   function hiddenSet() { var u = U(); try { return new Set(((u && u.hiddenIds && u.hiddenIds()) || []).map(Number)); } catch (e) { return new Set(); } }
-  function plan() { var u = U(), v = V(), w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!w || !u.ME || !v.dailyChoresPlan) return null;
+  /* chores-loading (Dec 3 2026, My Pets audit): a big wallet loads page by page, and the rules' runs number places over the pets loaded so far,
+   * so a chores burn planned on a half-loaded list named other pets (the check before signing then refused it, and the card's "feeds N" counted
+   * only loaded pets). Same rule as Feed all hungry (hatchListSettled in js/v2.js): wait for every page, say so meanwhile. */
+  function loading(w) { if (!w || w.pending) return true; var pg = w._pages; return !!(pg && !w._full && (pg.got || 1) < (pg.pages || 1) && (pg.n || 0) <= ((window.V2Split && V2Split.AUTO_CAP) || 5000)); }
+  function plan() { var u = U(), v = V(), w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!w || !u.ME || !v.dailyChoresPlan) return null; if (loading(w)) return null;
     var nb = (tip || w.tip) + 1, h = hiddenSet(), eats = v.frEats || function (p) { return p && p.hungry; }, ids = [], gone = 0, late = 0;
     /* Nov 25 2026 (play-test robot): pets discarded ON CHAIN (pet:hd) were still in this list. The rules refuse their meals, so a big wallet's
      * chores burn was charged for every discarded hungry pet (294,249 XCPETS for 146 real meals). Both kinds of discard are left out now. */
@@ -82,7 +86,7 @@
     bits.push(p.spins ? '✓ use all saved spins' : '– no saved spins');
     var dan = P.plans.reduce(function (s, q) { return s + dander(q.amount || 0); }, 0);
     return '🧹 Daily chores · ' + bits.join(' · ') + ' · ' + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + ' · ' + (dan < 1e8 ? fmt(dan) + ' dander' : fmt(dan / 1e8) + ' XCPETS'); }
-  function go() { var u = U(), M = ready(u), P = M || plan(); if (!P) return u.toast('🧹 Nothing to do today: WAGMI said, pets fed, no saved spins.');
+  function go() { var u = U(), M = ready(u), P = M || plan(); if (!P && loading(u.world())) return u.toast('🧹 Still loading your pets. Try again in a moment.'); if (!P) return u.toast('🧹 Nothing to do today: WAGMI said, pets fed, no saved spins.');
     var why = M && M._why !== undefined ? M._why : u.sendWhy(P.plans[0]); if (why) return u.toast('⚠️ ' + why);
     u.confirmPlans('🧹 Daily chores', P.plans.map(function (q) { return Object.assign({}, q); }), function () { u.toast('🧹 Sent. Your chores run when the burn confirms.'); u.render(); });
     var b = $('cfBody'); if (b && !b.querySelector('.dc-parts')) b.insertAdjacentHTML('afterbegin', sheetParts(P)); }
@@ -91,7 +95,7 @@
     if (!on || !u.ME || bar.style.display === 'none') { if (row) row.style.display = 'none'; return; }
     css(); if (!row) { row = document.createElement('div'); row.id = 'dcRow'; row.className = 'dc-row'; bar.parentNode.insertBefore(row, bar.nextSibling); }
     row.style.display = ''; var tip = (u.S && u.S().tip) || 0, live = gate != null && tip + 1 >= gate, P = live ? planMemo(u, tip) : null;
-    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
+    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : !P && loading(u.world()) ? 'loading your pets…' : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
     var html = '<button class="dc-btn" id="dcBtn" type="button"' + (live && P ? '' : ' disabled') + '>🧹 Daily chores</button><span class="dc-note">WAGMI + feed + spins in one burn · ' + note + '</span>';
     if (row._dcHtml !== html || !$('dcBtn')) { row.innerHTML = html; row._dcHtml = html; }
     var b = $('dcBtn'); if (b && !b.disabled) b.onclick = go; }

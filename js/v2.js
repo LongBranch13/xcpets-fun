@@ -1195,7 +1195,7 @@
     if (X && X.flip) list.reverse();
     /* eggs-first-1128 (Jake Nov 28 2026): Eggs head My Pets in every order, so you see all your eggs first, then the order you picked inside
      * the eggs and inside the rest. Not for '🌱 Biggest stage' (that order is about stage) or '☑️ Selected first' (your picks on top). */
-    if (!cem && window.PetSort && PetSort.eggsFirst && !{ stage: 1, sel: 1, weird: 1, starred: 1, tok: 1 }[fS]) list = PetSort.eggsFirst(list); /* eggs first, except in sorts that put something else first (Biggest stage, Selected / Weird / Starred / Tokenized first) */
+    if (!cem && window.PetSort && PetSort.eggsFirst && !{ stage: 1, sel: 1, weird: 1, starred: 1, tok: 1, urgent: 1, ztime: 1 }[fS]) list = PetSort.eggsFirst(list); /* eggs first, except in sorts that put something else first (Biggest stage, Selected / Weird / Starred / Tokenized first, and Dec 3 2026: 🪦 Most urgent and 🧟 Zombie time left, where 3,000 eggs sat above a pet dying within the hour) */
     return list; }
   /* hotfix 3: a sort change only reorders the existing cards (same set, new order); anything else falls back to a full render */
   function resort() { var w = world(), all = mine(w), list = petList(all.filter(function (p) { return !p.dead; }), all.filter(function (p) { return p.dead; })), box = $('pets'), m = {};
@@ -1205,7 +1205,7 @@
   var PG = { n: 150, key: '' }, NF = {}, ZFK = window.V2ZombieFilter ? V2ZombieFilter.load() : ''; /* mypets-zombie-filter: '' (off) | all | hungry | feral | soon, this browser session */ /* habits-ux: never-fed group open state per tab (a = alive, c = cemetery), this visit only */
   /* WAGMI bar: streak alive = WAGMI + day count; a missed chain day = NGMI with a joke (never shaming); 'new' = how to start. Only pet:wagmi counts (not feeding). */
   var NGMI_JOKES = ['Your streak took a nap. One WAGMI wakes it up.', 'Streak got rugged (by a good night\u2019s sleep). Day 1 is one tap away.', 'Just a vibe check. Say WAGMI and you\u2019re so back.', 'Even Satoshi took days off. Probably. Tap WAGMI to restart.', 'Ser, the streak fell in the mempool. Fish it out with a WAGMI.'];
-  function wagmiBar(stk, w) { var tip = w.tip || S.tip || 0, game = V.clock ? V.clock(tip) : tip, left = 144 - (game % 144), hrs = left * 10 / 60, lt = hrs >= 1 ? '~' + Math.round(hrs) + 'h' : '~' + Math.max(1, Math.round(left * 10)) + ' min';
+  function wagmiBar(stk, w) { var tip = w.tip || S.tip || 0, game = V.clock ? V.clock(tip + 1) : tip + 1, left = 144 - (game % 144), /* wagmi-landing (Dec 3 2026): a WAGMI lands at tip+1 at the earliest, so the countdown and 'today' read that block's day (on a day's last block the bar promised ~10 min that no burn could make) */ hrs = left * 10 / 60, lt = hrs >= 1 ? '~' + Math.round(hrs) + 'h' : '~' + Math.max(1, Math.round(left * 10)) + ' min';
     var on = V.wagmiOn && V.wagmiOn(tip + 1), ro = viewOnly() || !ME, why = !on ? 'WAGMI check-ins open soon' : stk.today ? 'Already said WAGMI today' : ro ? 'View only: connect your wallet to say WAGMI' : '';
     var btn = '<button type="button" class="btn sk-btn" id="wagmiBtn"' + (why ? ' disabled title="' + esc(why) + '"' : ' title="Burns 1 dander of XCPETS with the tag pet:wagmi"') + '>' + (stk.today ? '✓ WAGMI\u2019d today' : '🚀 Say WAGMI') + ' <span class="cost">' + (on ? '1 dander' : 'soon') + '</span></button>';
     var msg = stk.state === 'wagmi' ? '<span class="sk-tag sk-w">WAGMI</span> <b>🔥 ' + stk.current + '-day streak</b> <span class="sk-best">best ' + stk.best + '</span> ' + (stk.today ? '<span class="sk-ok">see you next chain day</span>' : '<span class="sk-warn">say WAGMI in the next ' + lt + ' to make it ' + (stk.current + 1) + '</span>')
@@ -1230,10 +1230,18 @@
       '<div class="row">' + (gift ? '<button type="button" class="btn" data-mpe="gift">🎁 Open your free starter pack</button>' : '') + '<button type="button" class="btn' + (gift ? ' ghost' : '') + '" data-mpe="hatch">🥚 Hatch an egg</button><a class="btn ghost" href="practice.html">🎮 Practice free first</a></div></div>';
     setTimeout(function () { document.querySelectorAll('.mp-empty [data-mpe]').forEach(function (b) { b.onclick = function () { var t = b.getAttribute('data-mpe') === 'gift' ? document.getElementById('welcomeGift') : $('hatchBtn'); if (!t) return; t.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (t.focus) try { t.focus({ preventScroll: true }); } catch (e) {} }; }); }, 0);
     return h; }
+  /* one-shown-list (Dec 3 2026, My Pets audit): the cards showed petList + the 'Never fed only' cut + just-restored pets first, while
+   * V2UI.petList (Select all, the selected count, shift-range ticks, the One-at-a-time view) used petList alone. With 🥚 Never fed only on,
+   * Select all ticked every pet of the other filters, and Discard selected then discarded fed pets the player never saw. Both now read this. */
+  function shownCut(list, alive, dead) { var nfK = cem ? 'c' : 'a', listAll = ZFK && !cem ? petList(alive, dead, true) : list, nfs = V2Habits.splitNeverFed(listAll) /* mypets-zombie-filter: the Never fed chip counts without the zombie filter, so it stays there */, nfN = nfs.nf.length;
+    /* mypets-show-all (owner Oct 28 2026): every pet is in the main list by default; 'Never fed only' is an optional filter, off by default (NF[tab] = on) */
+    var nfOnly = !!NF[nfK] && nfN > 0; if (nfOnly) list = nfs.nf;
+    if (!cem && JUST_BACK.length) { var JB = new Set(JUST_BACK), jb = petList(alive, dead).filter(function (p) { return JB.has(p.id); }); if (jb.length) { list = jb.concat(list.filter(function (p) { return !JB.has(p.id); })); } } /* restore-fix: just restored first (still counted in the Never fed chip) */
+    return { list: list, nfK: nfK, nfs: nfs, nfN: nfN, nfOnly: nfOnly }; }
   function renderPets(w) {
     if (CARDC.size > 4000) CARDC.clear();
     var all = mine(w), alive = all.filter(function (p) { return !p.dead; }), dead = all.filter(function (p) { return p.dead; });
-    if (V.streakOf && $('streakBar')) { var stk = ME ? V.streakOf(w, ME, w.tip) : null; /* WAGMI / NGMI daily check-in (login-streak rework, Oct 21 2026) */
+    if (V.streakOf && $('streakBar')) { var stk = ME ? V.streakOf(w, ME, (w.tip || S.tip || 0) + 1) : null; /* WAGMI / NGMI daily check-in (login-streak rework, Oct 21 2026) */
       $('streakBar').style.display = stk ? '' : 'none'; if (stk) $('streakBar').innerHTML = wagmiBar(stk, w); }
     var rost = w._roster, partial = !!(rost && !w._full);
     $('nAlive').textContent = partial ? rost.alive : alive.length; $('nDead').textContent = partial ? rost.dead : dead.length; $('petBadge').textContent = partial ? rost.alive : alive.length;
@@ -1243,11 +1251,8 @@
     var list = petList(alive, dead);
     /* habits-ux (Oct 27 2026) folded never-fed pets into one collapsed group; mypets-show-all (owner, Oct 28 2026) lists every pet again and the
      * fold becomes an opt-in 'Never fed only' filter (My Pets and Cemetery tab). Discarded pets are already out (mine). One O(n) pass, so 9k-pet wallets stay fast. */
-    var nfK = cem ? 'c' : 'a', listAll = ZFK && !cem ? petList(alive, dead, true) : list, nfs = V2Habits.splitNeverFed(listAll) /* mypets-zombie-filter: the Never fed chip counts without the zombie filter, so it stays there */ /* mypets-show-all: count every never-fed pet for the optional filter */, nfN = nfs.nf.length;
-    /* mypets-show-all (owner Oct 28 2026): every pet is in the main list by default; 'Never fed only' is an optional filter, off by default (NF[tab] = on) */
-    var nfOnly = !!NF[nfK] && nfN > 0; if (nfOnly) list = nfs.nf;
-    if (!cem && JUST_BACK.length) { var JB = new Set(JUST_BACK), jb = petList(alive, dead).filter(function (p) { return JB.has(p.id); }); if (jb.length) { list = jb.concat(list.filter(function (p) { return !JB.has(p.id); })); } } /* restore-fix: just restored first (still counted in the Never fed chip) */ /* nf-fold fix (Oct 27 2026): opened never-fed pets go first, right under the fold. They used to go last, past the 150-card page, so the fold opened onto nothing. */
-    var aliveS = new Set(alive.map(function (p) { return p.id; })); S.sel = S.sel.filter(function (id) { return aliveS.has(id); }); var selS = new Set(S.sel); /* bigfix: Sets, not nested scans */
+    var SH = shownCut(list, alive, dead), nfK = SH.nfK, nfs = SH.nfs, nfN = SH.nfN, nfOnly = SH.nfOnly; list = SH.list; /* one-shown-list (Dec 3 2026): the Never fed cut and the just-restored pets come from shownCut, which V2UI.petList uses too */
+    var aliveS = new Set(alive.map(function (p) { return p.id; })); S.sel = S.sel.filter(function (id) { return aliveS.has(id) || (partial && !w.byId[id]); }); /* sel-partial (Dec 3 2026): while a big wallet's pages still arrive, a tick on a pet not loaded yet is kept (it was dropped on the first paint, and the next save made it permanent) */ var selS = new Set(S.sel); /* bigfix: Sets, not nested scans */
     $('selAll').checked = list.length > 0 && list.every(function (p) { return selS.has(p.id); });
     $('selCount').textContent = S.sel.length + ' selected · ' + alive.filter(function (p) { return p.hungry; }).length + ' hungry';
     $('bulkRow').style.display = cem ? 'none' : '';
@@ -1315,19 +1320,24 @@
     var key = [cem ? 'c' : 'a'].concat(['fTier', 'fHide', 'fSort', 'fMin', 'fOrigin', 'fSearch', 'fSpecies', 'fDir'].map(function (k) { var e = $(k); return e ? (e.value != null && e.tagName !== 'BUTTON' ? e.value : e.textContent) : ''; })).join('|') + '|' + (S.ui_starOnly ? 's' : '') + '|' + (NF[cem ? 'c' : 'a'] ? 'n' : '') + '|z' + ZFK + '|t' + tokKind() + '|' + (window.UXB && UXB.spsKey ? UXB.spsKey() : ''); if (PG.key !== key) { PG.key = key; PG.n = CH; }
     var upto = Math.min(list.length, Math.max(CH, PG.n));
     put(list.slice(0, Math.min(CH, upto))); box.appendChild(tail);
-    (function more(i) { if (i >= upto) return; setTimeout(function () { if (renderPets.tok !== tok || !tail.parentNode) return; put(list.slice(i, Math.min(upto, i + CH)), tail); more(i + CH); }, 0); })(CH);
+    /* pager-race (Dec 3 2026, My Pets audit): the build loop below read the shared 'upto', which Show more (and the scroll observer, that fires at
+     * once when the player is scrolled deep, e.g. after a block lands at 450 cards) raises. Both then put the same cards: a run of 150 duplicates,
+     * out of order. The loop now builds to its own end, and Show more waits until it has finished (the observer looks again then). */
+    var builtEnd = upto, built = Math.min(CH, upto), mbIo = null, mbEl = null;
+    (function more(i) { if (i >= builtEnd) { built = builtEnd; if (mbIo && mbEl && mbEl.parentNode) { mbIo.unobserve(mbEl); mbIo.observe(mbEl); } return; } setTimeout(function () { if (renderPets.tok !== tok || !tail.parentNode) return; put(list.slice(i, Math.min(builtEnd, i + CH)), tail); more(i + CH); }, 0); })(CH);
     var autoLoad = !!(w._pages && (w._pages.n || 0) <= (window.V2Split && V2Split.AUTO_CAP || 5000));
     var morePages = !autoLoad && !!(w._pages && !w._full && (w._pages.got || 1) < w._pages.pages);
     if (list.length > upto || morePages) { var mb = document.createElement('div'); mb.className = 'row petmore'; mb.style.cssText = 'justify-content:center;margin:10px 0;width:100%;grid-column:1/-1';
       var leftMem = Math.max(0, list.length - upto);
       mb.innerHTML = '<button type="button" class="q" id="petMore">' + (leftMem ? 'Show more (' + fmt(leftMem) + ' left)' : 'Show more living pets') + '</button>';
-      box.appendChild(mb); mb.querySelector('button').onclick = function (e) { e.stopPropagation();
+      box.appendChild(mb); mbEl = mb; mb.querySelector('button').onclick = function (e) { e.stopPropagation();
+        if (built < builtEnd) return; /* pager-race: the first cards are still being built */
         if (upto >= list.length && morePages && window.V2Split && V2Split.more) { PG.n = upto + CH; this.disabled = true; this.textContent = 'Loading more pets…'; V2Split.more(V2Split.SCREEN_PAGES || 7); return; }
         var i0 = upto; PG.n = upto + CH; upto = Math.min(list.length, PG.n); mb.remove();
         put(list.slice(i0, upto), tail); if (list.length > upto || morePages) { mb.querySelector('button').textContent = list.length > upto ? 'Show more (' + fmt(list.length - upto) + ' left)' : 'Show more living pets'; box.insertBefore(mb, tail.nextSibling); } else mb.remove();
         $('petPager').textContent = 'Showing ' + fmt(upto) + ' of ' + fmt(list.length) + ' pets'; if (window.UXB && UXB.sel) UXB.sel(); };
       /* Nov 22 2026: scrolling near the end shows the next batch by itself (players had to press Show more again and again). The button stays for keyboards. */
-      if (window.IntersectionObserver) { var mbIo = new IntersectionObserver(function (es) { if (renderPets.tok !== tok || !mb.parentNode) { if (renderPets.tok !== tok) mbIo.disconnect(); return; }
+      if (window.IntersectionObserver) { mbIo = new IntersectionObserver(function (es) { if (renderPets.tok !== tok || !mb.parentNode) { if (renderPets.tok !== tok) mbIo.disconnect(); return; }
         var bt = mb.querySelector('button'); if (es[0] && es[0].isIntersecting && bt && !bt.disabled) bt.click(); }, { rootMargin: '800px 0px' }); mbIo.observe(mb); } }
     /* Nov 25 2026 (Evan: "pets I can't feed because they are said to be in discard pile but they aren't"): the pile listed only THIS browser's
      * list, while My Pets also hides every pet discarded ON CHAIN (inPile). Pets discarded from another device, before a cache clear or by a burn
@@ -1581,13 +1591,16 @@
   function tree(t, kids) { if (!t) return ''; var w0 = kids && world(), ch = kids && w0 ? (t.children || []).map(function (id) { return w0.byId[id]; }).filter(Boolean) : [];
     return '<ul class="tree"><li>#' + t.id + ' ' + esc(t.name) + ' <span class="muted">' + spLabel(t) + ' · ' + (t && t.resurrected ? 'God' : TL[t.tier]) + '</span>' + t.parents.map(function (x) { return tree(x); }).join('') +
       (ch.length ? '<ul class="treekids">' + ch.map(function (c) { return '<li>child #' + c.id + ' ' + esc(c.name) + '</li>'; }).join('') + '</ul>' : '') + '</li></ul>'; }
-  function goPet(id, e) { var u = 'pet.html?id=' + id; if (e && (e.ctrlKey || e.metaKey || e.button === 1)) window.open(u, '_blank'); else { try { sessionStorage.setItem('xcpets-v2-petret', JSON.stringify({ y: Math.round(window.scrollY), id: id, at: Date.now(), path: location.pathname + location.search })); } catch (x) { } location.href = u; } }
+  function goPet(id, e) { var u = 'pet.html?id=' + id; if (e && (e.ctrlKey || e.metaKey || e.button === 1)) window.open(u, '_blank'); else { try { sessionStorage.setItem('xcpets-v2-petret', JSON.stringify({ y: Math.round(window.scrollY), id: id, at: Date.now(), path: location.pathname + location.search, n: PG.n })); } catch (x) { } location.href = u; } }
   /* flow-fixes (2026-10-22): coming back from a pet page (Back, or its back link) puts My Pets where you left it and flashes that card. UI only. */
   function petReturn() { var r = null; try { r = JSON.parse(sessionStorage.getItem('xcpets-v2-petret')); } catch (e) { } if (!r || Date.now() - r.at > 1800000 || r.path !== location.pathname + location.search) return;
     var nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {}; if (nav.type !== 'back_forward' && !/pet\.html/.test(document.referrer)) return;
     try { sessionStorage.removeItem('xcpets-v2-petret'); } catch (e) { } window.__ipNoPin = true; var n = 0, user = false; ['wheel', 'touchstart', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { user = true; }, { once: true, passive: true }); });
     (function aim() { if (user) return; var c = document.querySelector('#pets .pet.card[data-pid="' + r.id + '"]');
       if (c) { c.scrollIntoView({ block: 'center', behavior: 'instant' }); c.classList.add('flash'); setTimeout(function () { c.classList.remove('flash'); if (!user) c.scrollIntoView({ block: 'center', behavior: 'instant' }); }, 2400); return; }
+      /* return-page (Dec 3 2026, My Pets audit): a pet past 'Show more' was never built again after the reload, so Back landed on the first 150
+       * cards and kept hunting for 30 s. Build as many cards as were shown when the pet was opened (once), then aim again. */
+      if (r.n > PG.n && !r.grew && $('pets') && $('pets').querySelector('.pet.card')) { r.grew = 1; PG.n = Math.min(r.n, 3000); try { renderList(); } catch (e) { } }
       window.scrollTo({ top: r.y, behavior: 'instant' }); if (++n < 75) setTimeout(aim, 400); })(); }
   petReturn();
   /* P10: pet-page actions that need this page's burn flow (confirmPlans + wasted-burn guard) arrive as play.html#act-<feed|roll|froll|oroll>-ID;
@@ -1686,7 +1699,7 @@
     if (ZB(p)) h += (window.V2Zombies && V2Zombies.hungerBar ? V2Zombies.hungerBar(p, world()) : '') + zZoneHtml(p, world());
     /* mg-road: a violet grave and a Mythic God are not zombies, so their step panel is added here. */
     else if (window.V2MgRoad && (p.mgDead || p.mythicGod)) { try { h += V2MgRoad.html(w, p, ME); } catch (e) {} }
-    if (!p.dead && !p.released && ME && p.owner === ME) h += '<div class="row">' + (ZB(p) ? '' : '<button class="btn ico-flame" data-a="feed"' + (p.hungry ? '' : ' disabled') + '>Feed (' + fmt(p.nextMeal) + ')</button>') + /* zombie-feed-pets: a zombie never takes a normal meal, so no Feed button on its panel */ (V.wheelOn && V.wheelOn((S.tip || 0) + 1) ? '<a class="btn ghost" href="#rare-room" title="Gear rolls are Pepe Wheel spins: the piece goes to a random pet of yours">🎡 Spin the Pepe Wheel</a>' : '<button class="btn ghost ico-flame" data-a="roll" title="Burn ' + fmt(V.COSTS.roll) + ' XCPETS for one random gear piece for this pet">🎲 Roll for gear (' + fmt(V.COSTS.roll) + ')</button>') + frBtn(w) + ofBtn(w, p) + '<button class="act ghost" id="dDiscard" title="Moves it to the Discard pile (only hidden in this browser). Free, no burn; restore any time.">🗑️ Discard pet</button></div>' +
+    if (!p.dead && !p.released && ME && p.owner === ME) h += '<div class="row">' + (ZB(p) || p.mythicCare || p.stage >= 5 /* Dec 3 2026: a Mythic never eats (the pet page hides Feed too); it showed a greyed 'Feed (0)' */ ? '' : '<button class="btn ico-flame" data-a="feed"' + (p.hungry ? '' : ' disabled') + '>Feed (' + fmt(p.nextMeal) + ')</button>') + /* zombie-feed-pets: a zombie never takes a normal meal, so no Feed button on its panel */ (V.wheelOn && V.wheelOn((S.tip || 0) + 1) ? '<a class="btn ghost" href="#rare-room" title="Gear rolls are Pepe Wheel spins: the piece goes to a random pet of yours">🎡 Spin the Pepe Wheel</a>' : '<button class="btn ghost ico-flame" data-a="roll" title="Burn ' + fmt(V.COSTS.roll) + ' XCPETS for one random gear piece for this pet">🎲 Roll for gear (' + fmt(V.COSTS.roll) + ')</button>') + frBtn(w) + ofBtn(w, p) + '<button class="act ghost" id="dDiscard" title="' + esc(window.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : 'Moves it to the Discard pile.') + '">🗑️ Discard pet</button></div>' +
       (p.owner === ME ? rollHelp(p) : '');
     h += R.starveHtml ? R.starveHtml(w, p, ME) : ''; /* starve-warning (2026-10-19): neglected + gear worn -> countdown, worn pieces, Feed (display only) */
     h += '<h3 class="sec" data-ico="gear">Gear <span class="small muted gcount">' + V.wornOf(w, p.id).length + '/' + p.capacity + '</span></h3><div class="gpicker" id="gPicker"></div>' + (window.UXB && !p.dead ? UXB.petOdds(p, w) : ''); // pop-up cleanup 2026-10-14: no long capacity/signature/how-to text
@@ -2499,9 +2512,9 @@
    * Select all), so redraw just those. A full render() redrew the Motel, breed desk, discard bar and more: ~0.8 s per search on a big wallet. */
   /* V2UI.petList(w): the shown list (filters + sort) is asked 3-5 times by one sort change or Select all (Select bar, controls, count line).
    * Kept for the rest of the current task while every input is the same (wallet-ladder, Nov 28 2026: each pass sorted 40,000 pets). */
-  function shownList(w) { var key; try { key = [cem, $('fTier').value, $('fSort').value, $('fHide').value, !!S.ui_starOnly, ZFK, tokKind(), window.UXB && UXB.filterKey ? UXB.filterKey() : Math.random(), $('fSort').value === 'sel' ? S.sel.join(',') : '', S.ui_starOnly || $('fSort').value === 'starred' || /\b(starred|kept|favorite)\b/i.test(($('fSearch') || {}).value || '') ? keptIds().join(',') : '', JUST_BACK.length].join('|'); } catch (e) { key = Math.random(); }
+  function shownList(w) { var key; try { key = [cem, $('fTier').value, $('fSort').value, $('fHide').value, !!S.ui_starOnly, ZFK, tokKind(), window.UXB && UXB.filterKey ? UXB.filterKey() : Math.random(), $('fSort').value === 'sel' ? S.sel.join(',') : '', S.ui_starOnly || $('fSort').value === 'starred' || /\b(starred|kept|favorite)\b/i.test(($('fSearch') || {}).value || '') ? keptIds().join(',') : '', JUST_BACK.join(','), !!NF.a, !!NF.c].join('|'); } catch (e) { key = Math.random(); }
     var M = shownList.M, P = w && w.pets; if (M && M.w === w && M.P === P && M.n === P.length && M.tip === w.tip && M.key === key && M.h === hiddenSet()) return M.out.slice();
-    var all = mine(w), out = petList(all.filter(function (p) { return !p.dead; }), all.filter(function (p) { return p.dead; }));
+    var all = mine(w), al = all.filter(function (p) { return !p.dead; }), de = all.filter(function (p) { return p.dead; }), out = shownCut(petList(al, de), al, de).list; /* one-shown-list: the same list the cards show */
     M = shownList.M = { w: w, P: P, n: P && P.length, tip: w && w.tip, key: key, h: hiddenSet(), out: out }; Promise.resolve().then(function () { if (shownList.M === M) shownList.M = null; }); return out.slice(); }
   function renderList() { var w = world(); renderPets(w); if (window.UXB) { try { UXB.after(w); } catch (e) { if (window.console) console.error(e); } } }
   window.V2UI = { emptyMine: function () { return document.body.classList.contains('mp-none') ? emptyMine(emptyMine.nDead || 0) : ''; }, renderList: renderList, hiddenIds: hiddenIds, pickIds: pickIds, starIds: starIds, keptIds: keptIds, isKept: isKept, toggleKeep: toggleKeep, feedAllPaused: FEED_ALL_PAUSED, feedQueue: feedQ, feedSelQueue: feedSelQ, lairOn: function () { var on = lairOn(); if (!on) lairStale = true; return on; }, sendWhy: sendWhy, myPendingTags: myPendingTags, pendingFeedIds: pendingFeedIds, pendingBreedIds: pendingBreedIds, viewOnly: viewOnly, viewBlock: viewBlock, autoEquip: autoEquipIsOn, aeToggleHtml: aeToggleHtml, bindAeTogs: bindAeTogs, S: function () { return S; }, ME: ME, world: world, render: render, refreshGear: refreshGear, toast: toast, confirmPlans: confirmPlans, resumeGo: resumeGo, resumeDrop: resumeDrop, resumePending: resumePending, resumeReoffer: resumeReoffer, replayFight: replayFight, replayBreed: replayBreed, replayCem: replayCem, breedSum: breedSum, breedReview: breedReview, breedFlip: breedFlip, breedFlipText: breedFlipText, breedFlipNote: breedFlipNote, save: save, selUi: selUi, mine: mine, fighters: fighters, afterAccept: afterAccept, detail: function (id) { detailId = id; detail(world().byId[id]); }, petList: shownList, cem: function () { return cem; }, playFight: playFight, cardFor: function (p, w) { if (!renderPets.mk) return null; var d = renderPets.mk(p); R.lazy(d.querySelector('canvas'), function () { return petFrames(p, w || world()); }); return d; }, statBars: statBars, goPet: goPet, feed: function (id) { if (viewBlock()) return; var p = world().byId[id]; if (!ME || !p || p.owner !== ME || p.dead || p.released) return toast('Only the owner of a living pet can do that. Connect the wallet that owns #' + id + '.'); confirmPlans('Feed #' + id, V.feedQueue(world(), ME, [id])); } };
