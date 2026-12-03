@@ -33,7 +33,7 @@ function rig(o) { o = o || {}; const S = { calls: [], posts: [], status: 0, sign
       if (m === 'refuse') return Promise.reject({ code: -32603, message: 'bad-txns-inputs-missingorspent' });
       return Promise.reject({ code: 4001, message: 'User rejected' }); }
     return Promise.reject(new Error('refused ' + a.method)); } };
-  const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, Event: function () {}, setTimeout, clearTimeout, location: { search: '', reload() {} }, xcpwallet: xc };
+  const win = { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, Event: function () {}, setTimeout, clearTimeout, location: { search: '', reload() {}, href: 'https://xcpets.fun/play.html' }, xcpwallet: o.nowallet ? undefined : xc, innerWidth: o.phone ? 412 : 1280, matchMedia: q => ({ matches: !!o.phone && /coarse/.test(q) }) };
   let txid = null; const txP = WL._txidOf(fakeSign(TXF.result('destroy', ME, { asset: 'XCPETS', quantity: 69e8, tag: 'pet:hatch' }, { type: 110, bodyHex: TXF.destroyBody('XCPETS', 69e8, 'pet:hatch') }).rawtransaction)).then(x => { txid = x; });
   const fetch = (u, init) => {
     if (/fees\//.test(u)) return Promise.resolve({ status: 200, ok: true, json: () => Promise.resolve({ economyFee: 2, hourFee: 2, minimumFee: 1 }) });
@@ -92,6 +92,14 @@ async function walletPart() {
     r.W.sweepPending(now);
     chk('sweep: an unseen maybe line goes after 30 min; a new one and a normal one stay', JSON.stringify(tracked(r).map(t => t.txid[0])) === '["b","c"]', JSON.stringify(tracked(r).map(t => t.txid[0])));
   } finally { global.setTimeout = realST; }
+  /* 5. Jake's phone (Dec 3 2026): with no wallet in the page, prompts never name a wallet the device can't run */
+  { const ph = rig({ nowallet: true, phone: true }).W, wy = ph.ways();
+    chk('phone, no wallet: ways() says phone (Casa Tookan link), label() says "wallet", not "XCP Wallet"', !wy.here && wy.phone && /^casatookan:\/\/browse\/https%3A/.test(wy.casa) && ph.label() === 'wallet', JSON.stringify(wy));
+    const x = await rig({ nowallet: true, phone: true }).burn();
+    chk('phone, no wallet: the burn stops with the phone advice (Casa Tookan + plan on a computer)', x.s === 'err' && x.e.notFound && /Casa Tookan/.test(x.e.message) && /computer/.test(x.e.message) && /casatookan:/.test(x.e.html), x.e && x.e.message);
+    const dk = rig({ nowallet: true }).W, wd = dk.ways();
+    chk('computer, no wallet: not phone; the error still names XCP Wallet and Wonder Wallet (not rewritten to "wallet")', !wd.here && !wd.phone && /XCP Wallet or Wonder Wallet/.test(dk.errText(new Error('No wallet found. Use the XCP Wallet or Wonder Wallet Chrome extension'))), JSON.stringify(wd));
+    const xw = rig({}).W.ways(); chk('wallet in the page: ways().here, label XCP Wallet', xw.here && !xw.phone && xw.label === 'XCP Wallet', JSON.stringify(xw)); }
   chk('netFail: network trouble yes, refusals / cancels no', WL._netFail({ code: -32603, message: 'Failed to fetch' }) && WL._netFail({ message: 'Request timed out' }) && !WL._netFail({ code: 4001, message: 'timeout' }) && !WL._netFail({ code: -32603, message: 'bad-txns-inputs-missingorspent' }) && !WL._netFail({ message: 'min relay fee not met' }) && !WL._netFail(null));
 }
 
