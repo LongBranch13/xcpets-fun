@@ -21,7 +21,7 @@ const Hs = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t;
 const run = (extra, t) => V.replay(rows.concat(extra), Hs(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const mine = l => l.filter(e => e.tx && /^0*d/.test(e.tx));
 V._setGrindRipActivation(tip + 1);
-const w0 = run([], tip), b1 = tip + 1, starved = {};
+const w0 = V.replay(rows, Hs(tip), [], Object.assign(opts(tip), { _forkSave: true })), b1 = tip + 1, starved = {}; /* the one full replay: every run() below forks from it (CI timed out at 600 s when each run replayed the chain) */
 w0.pets.forEach(p => { if (p.dead && !p.released && !V.grindRipWhy(w0, p, p.owner, b1)) starved[p.owner] = (starved[p.owner] || 0) + 1; });
 const who = Object.keys(starved).sort((a, b) => starved[b] - starved[a] || (a < b ? -1 : 1))[0];
 const pv = V.grindPreview(w0, who, b1, 0, null, 1), pvLive = V.grindPreview(w0, who, b1, 0, null, 0);
