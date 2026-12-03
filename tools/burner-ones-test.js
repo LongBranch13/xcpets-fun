@@ -36,8 +36,8 @@ ok(J.every(p => pw(p) >= 160 && pw(p) <= 170 && PC.STAT_KEYS.every(k => p.stats[
 ok(J.every(p => !p.grantPower && !p.findPower), 'left out of the grant and find power sweeps');
 ok(J.every(p => /one of a kind/.test(V.grindWhy(w, Object.assign({}, p, { hd: p.owner }), p.owner, G + 1) || '')), 'never go in the Grinder');
 ok(w.log.filter(l => l.block === G && /Top Burner (1 of 1|Original)/.test(l.msg)).length === 5, 'five log lines');
-const posts = require('../hatchbot/announce.js').collect(V, w, G + 10, G - 1).filter(e => /^jx-grant-/.test(e.key));
-ok(posts.length === 1 && /FIVE LEGENDS/.test(posts[0].text) && (posts[0].text.match(/pet\.html\?id=/g) || []).length === 5 && posts[0].prio >= 6 && !/bc1q/.test(posts[0].text), 'one TOP HatchBot post, no wallet in it');
+const posts = require('../hatchbot/announce.js').collect(V, w, G + 10, G - 1), ids = new Set(J.map(p => String(p.id)));
+ok(!posts.some(e => /^jx-grant-/.test(e.key) || (e.text.match(/pet\.html\?id=(\d+)/g) || []).some(m => ids.has(m.split('=')[1]))), 'no HatchBot post of their own (Jake: one big post by hand when it is all done)');
 const w1 = play(true); ok(JSON.stringify(w1.pets.filter(p => JX.indexOf(p.species) >= 0).map(p => [p.id, p.stats])) === JSON.stringify(J.map(p => [p.id, p.stats])), 'same pets on a second replay');
 w = null;
 const w0 = play(false); ok(!w0.pets.some(p => JX.indexOf(p.species) >= 0) && !w0.jxGranted, 'gate off: nothing granted');
