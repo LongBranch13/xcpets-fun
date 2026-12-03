@@ -109,8 +109,8 @@ function rig(o) { o = o || {}; const S = { calls: [], args: [], on: {}, mode: o.
   a = await r.W.useWallet('wonder'); chk('useWallet(wonder): connects Wonder, remembered', a === ME && r.W.label() === 'Wonder Wallet' && r.mem['xcpets-v2-wallet-provider'] === 'wonder');
   x = await r.burn(); chk('after the switch the burn goes through Wonder', x.s === 'ok' && r.S.calls.includes('ww_signPsbt'), x.e && x.e.message);
   a = await r.W.useWallet('xcpwallet'); chk('useWallet(xcpwallet): back to XCP Wallet', /^bc1qxcp/.test(a) && r.W.label() === 'XCP Wallet');
-  // not found copy names Wonder Wallet
+  // Dec 3 2026 (Jake: "Wonder wallet could be malicious"): the not-found copy never recommends Wonder Wallet
   r = rig({ wonder: false }); x = await r.W.connect().then(() => ({ s: 'ok' }), e => ({ s: 'err', e }));
-  chk('no wallet -> copy names XCP Wallet and Wonder Wallet', x.s === 'err' && /Wonder Wallet/.test(x.e.message) && /wonder-wallet\.com/.test(x.e.html), x.e && x.e.message);
+  chk('no wallet -> copy names XCP Wallet, never recommends Wonder Wallet', x.s === 'err' && /XCP Wallet/.test(x.e.message) && !/Wonder/i.test(x.e.message + x.e.html), x.e && x.e.message);
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
