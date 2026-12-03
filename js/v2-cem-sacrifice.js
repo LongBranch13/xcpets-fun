@@ -22,14 +22,26 @@
   function tierOf(p) { return Math.max(0, Math.min(3, (p && p.tier) | 0)); }
   function myth(p) { return !!(p && (p.mythicCare || p.stage >= 5)); }
   /** candidates(o): living Discarded pets of o.ME the rules accept for this zombie, weakest first. */
-  function candidates(o) { var w = o.w, V = o.V, me = o.ME, b = o.b, hid = {}, kept = {}, n = net();
+  /* ONE WALK PER BLOCK (Dec 3 2026, Evan: "your server is sifting through 39000 pets i discarded ... rather than just knowing I have 70,000 meat"):
+   * the list was rebuilt from every pet in the page (the whole game on a full page) on each open and each pick. It now reads only the wallet's
+   * own pets (V2Own.ownerPets, one index per world) and keeps the answer for the same world, tip, pet count, wallet, zombie, kind and block. */
+  var CAND = null;
+  function candidates(o) { var w = o.w, k = [o.ME, o.z, o.kind, o.b, w && w.tip, w && w.pets ? w.pets.length : 0, (function () { try { return localStorage.getItem('xcpets-keep-' + net() + '-' + o.ME) || ''; } catch (e) { return ''; } })().length].join('|');
+    if (CAND && CAND.w === w && CAND.k === k) return CAND.L.slice(); var L = candidates0(o); CAND = { w: w, k: k, L: L }; return L.slice(); }
+  function candidates0(o) { var w = o.w, V = o.V, me = o.ME, b = o.b, hid = {}, kept = {}, n = net();
+    /* the rules' own count pick (memoized per world, block and wallet; the same walk a count burn's plan already made) is the list: one walk
+     * of the Discard pile per block for the sheet, its slider and its burn plan together, instead of three */
+    if (V.cemCountPickUI) { ls('xcpets-keep-' + n + '-' + me).forEach(function (id) { kept[id] = 1; }); var by = V.cemCountPickUI(w, me, o.z, b, o.kind === 'rpl' ? 'rpl' : 'zfeed'), out = [];
+      by.forEach(function (L) { L.forEach(function (a) { if (!kept[a.id] && !(V.isZ && V.isZ(a))) out.push(a); }); });
+      return out.sort(function (a, c) { return tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }); }
+    var mine = V2Own.ownerPets ? V2Own.ownerPets(w, me) : (w.pets || []);
     ls('xcpets-keep-' + n + '-' + me).forEach(function (id) { kept[id] = 1; });
     /* Nov 25 2026 (G Money discarded ~17,000 pets on chain and this sheet said "No pets in your Discard pile"): pets discarded ON CHAIN are in the
      * pile on every device. The rules accept only those (cemOfferWhy 'only a discarded pet can be offered'); the browser list alone was never enough.
      * Nov 26 2026: the pile is V2Own.discardSet (browser list + on-chain), the one answer every screen uses. */
     hid = V2Own.discardSet(w, me); var rh = V.cemRplHeld ? V.cemRplHeld(w) : {}; /* never quietly take a pet from a Resurrection */
-    if (!(V.retiredUI && V.retiredUI(w))) (w.pets || []).forEach(function (a) { if (a.skipBy === me) hid[a.id] = 1; });
-    return (w.pets || []).filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !rh[a.id] && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
+    if (!(V.retiredUI && V.retiredUI(w))) mine.forEach(function (a) { if (a.skipBy === me) hid[a.id] = 1; });
+    return mine.filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !rh[a.id] && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
       .sort(function (a, c) { return tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }); }
   /** browserOnly(o): pets only in this browser's Discard pile (not discarded on chain). The rules refuse them, so the sheet says how to fix it. */
   function browserOnly(o) { var w = o.w, me = o.ME, n = 0, set = V2Own.pileIds(me); Object.keys(set).forEach(function (id) { var a = w.byId && w.byId[id]; if (a && V2Own.isLiving(a, me, { zombies: false }) && V2Own.discarded(a, me, { set: set, pend: null }) === 'browser') n++; }); return n; }
