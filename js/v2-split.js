@@ -1123,11 +1123,12 @@
         if (old && old.worn && !(p.worn && p.worn.length)) p.worn = old.worn;
         map[p.id] = p;
       }
-      diffBuf = [];
+      var dl = diffBuf; diffBuf = [];
       var pets = [];
       Object.keys(map).forEach(function (id) { pets.push(map[id]); });
       if (pageJob) pageJob.pets = pets;
       var pg = pageJob && pageJob.pages;
+      if (diffInPlace(shown, dl, m)) return;
       publishOwner(pets, pg, (m.fights || (pageJob && pageJob.fights) || []), !!(pg && nextPage >= pg.pages));
       return;
     }
@@ -1417,6 +1418,32 @@
    * (keepExtra), so the next owner-page batch keeps them. So are the wallet's own graves (dead, not a zombie: never in its living lists).
    * The wallet's other own pets, and pets the world already has, still take the full path. */
   var extraN = 0;
+  /* BIG WALLETS, EVERY BLOCK (Dec 3 2026, G Money, 30,271 pets: "the page keeps hanging ... wait or leave"): every new block's changed pets
+   * (the live diff, /xp/v1/mine) re-assembled the WHOLE owner world (30k pet copies, owner tables, the merge step, a new world object) and every
+   * open page then redrew for that new world: 1.7 s of main thread per block at 4x CPU on the rig, every ~10 minutes, forever. When the
+   * changed pets are already in the shown world and their worn gear is the same pieces, they are now updated in place (same pet objects,
+   * same world object, like addInPlace), so a block costs the changed pets only. Anything else (a new pet, gear that moved) still takes the
+   * full rebuild. Display only: the rules and the check before signing never read this world. */
+  function diffInPlace(cur, list, m) {
+    var i, p, old, gw = function (L) { return (L || []).map(function (g) { return g && g.gid; }).join(); };
+    if (!cur || !cur._view || !cur.byId || !Array.isArray(cur.pets) || !cur.items || !list || !list.length || cur !== (window.V2Mock && V2Mock.world && V2Mock.world())) return false;
+    for (i = 0; i < list.length; i++) { p = list[i]; if (!p) continue; old = cur.byId[p.id];
+      if (!old || typeof p.owner !== 'string' || !p.owner) return false;
+      if (p.worn && p.worn.length && gw(p.worn) !== gw(old.worn)) return false; }
+    for (i = 0; i < list.length; i++) { p = list[i]; if (!p) continue; old = cur.byId[p.id]; var art = p.art || old.art, worn = old.worn;
+      Object.keys(old).forEach(function (k) { if (!(k in p) && k !== 'art' && k !== 'worn') delete old[k]; });
+      Object.keys(p).forEach(function (k) { if (k !== 'worn' && k !== 'art') old[k] = p[k]; });
+      if (art) old.art = art; old.worn = worn;
+      if (filledSet && filledSet.delete) filledSet.delete(old);
+      if (viewOwners && window.XcpArt && XcpArt.fillOwners) { if (filledFor !== viewOwners || !filledSet) { filledFor = viewOwners; filledSet = typeof WeakSet === 'function' ? new WeakSet() : null; } XcpArt.fillOwners(old, viewOwners, '', filledSet || undefined); } }
+    if (m) { if (m.fights && m.fights.length) cur.fights = m.fights; if (viewHold.deeds) { var d = {}; Object.keys(cur.deeds || {}).forEach(function (k) { d[k] = cur.deeds[k]; }); Object.keys(viewHold.deeds).forEach(function (k) { d[k] = viewHold.deeds[k]; }); cur.deeds = d; }
+      if (viewHold.mythicOwners) { var mo = {}; Object.keys(cur.mythicOwners || {}).forEach(function (k) { mo[k] = cur.mythicOwners[k]; }); Object.keys(viewHold.mythicOwners).forEach(function (k) { if (viewHold.mythicOwners[k] != null) mo[k] = viewHold.mythicOwners[k]; }); cur.mythicOwners = mo; }
+      if (m.breedReqs) cur.breedReqs = m.breedReqs.map(function (r) { return { a: r.a, b: r.b, block: r.block, tx: r.tx, owner: r.owner }; }); }
+    try { if (cur.__ixDrop) cur.__ixDrop(); } catch (e) {}
+    inPlaceN++; V2Mock.setViewWorld(cur); /* same world object: the page repaints once (200 ms later), nothing is rebuilt */
+    return true;
+  }
+  var inPlaceN = 0;
   function addInPlace(cur, list) {
     var who = me(), i, p, add = [];
     if (!cur || !cur._view || !cur.byId || !Array.isArray(cur.pets) || !cur.items) return false;
@@ -1837,5 +1864,5 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { _takeMine: takeMine, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();

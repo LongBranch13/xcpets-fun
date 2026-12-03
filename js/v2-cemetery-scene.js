@@ -159,19 +159,36 @@
     for (var r = 0; r < 2; r++) { var ry = 140 + r * 22; px(x, '#000', 16, ry, 22, 2); px(x, '#000', W - 38, ry, 22, 2); }
     for (var s = 0; s < 3; s++) { px(x, '#000', 20 + s * 7, 132, 2, 48); px(x, '#000', W - 34 + s * 7, 132, 2, 48); px(x, '#000', 19 + s * 7, 130, 4, 2); px(x, '#000', W - 35 + s * 7, 130, 4, 2); } }
   /* cem-raise-easy (Nov 24 2026): the REST sign hangs over the right gate post (it sat on the fence rails and looked cut off at the edge) */
-  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); px(x, '#000', bx - 1, by - 1, 26, 15); px(x, '#6b4a2a', bx, by, 24, 13); x.font = '4px "Press Start 2P", monospace'; x.textAlign = 'center'; x.fillStyle = '#f3e2b8';
-    x.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), bx + 12, by + 6); x.fillText('REST', bx + 12, by + 11); x.textAlign = 'left'; }
+  /* the sign is drawn once into its own small canvas and copied each frame (Dec 3 2026, G Money's 30k-pet wallet: drawing its two lines of
+   * text every frame was the scene's biggest cost, ~16% of the main thread at 4x CPU, the whole time the page was open) */
+  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); var k = S.k || 1, key = S.total + '|' + k, B = S.board;
+    if (!B || B._key !== key) { B = S.board = document.createElement('canvas'); B._key = key; B.width = Math.ceil(26 * k); B.height = Math.ceil(15 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(0, 0, 26, 15); y.fillStyle = '#6b4a2a'; y.fillRect(1, 1, 24, 13); y.font = '4px "Press Start 2P", monospace'; y.textAlign = 'center'; y.fillStyle = '#f3e2b8';
+      y.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), 13, 7); y.fillText('REST', 13, 12);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.boardWait) { S.boardWait = 1; document.fonts.ready.then(function () { S.board = null; }); } }
+    x.drawImage(B, 0, 0, B.width, B.height, bx - 1, by - 1, 26, 15); }
   /* tap tags: a small pixel label that bobs under the altar and the candle circle, so both read as things to press */
-  function tag(x, s, cx, y, t, hv, col) { x.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 6, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
-    px(x, '#000', a - 1, b - 1, w + 2, 9); px(x, hv ? '#ffc93c' : col, a, b, w, 7); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, hv ? '#ffc93c' : col, Math.round(cx), b - 2, 1, 2);
-    x.fillStyle = '#140f24'; x.textAlign = 'center'; x.fillText(s, Math.round(cx), b + 5.5); x.textAlign = 'left'; }
+  /* the label is drawn once per text, colour and scale into a small canvas and copied each frame (Dec 3 2026: text every frame was the scene's
+   * biggest cost on G Money's page, see board) */
+  function tagImg(s, bg) { var k = S.k || 1, key = s + '|' + bg + '|' + k, T = S.tags || (S.tags = {}), C = T[key]; if (C) return C;
+    var m = document.createElement('canvas').getContext('2d'); m.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(m.measureText(s).width) + 6;
+    C = document.createElement('canvas'); C.w = w; C.width = Math.ceil((w + 2) * k); C.height = Math.ceil(9 * k); var y = C.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+    y.fillStyle = '#000'; y.fillRect(0, 0, w + 2, 9); y.fillStyle = bg; y.fillRect(1, 1, w, 7); y.font = '4px "Press Start 2P", monospace'; y.fillStyle = '#140f24'; y.textAlign = 'center'; y.fillText(s, 1 + w / 2, 6.5);
+    T[key] = C; if (document.fonts && document.fonts.status !== 'loaded' && !S.tagWait) { S.tagWait = 1; document.fonts.ready.then(function () { S.tags = {}; S.board = null; }); } return C; }
+  function tag(x, s, cx, y, t, hv, col) { var bg = hv ? '#ffc93c' : col, C = tagImg(s, bg), w = C.w, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
+    x.drawImage(C, 0, 0, C.width, C.height, a - 1, b - 1, w + 2, 9); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, bg, Math.round(cx), b - 2, 1, 2); }
   function outline(x, a, b, w, h) { x.strokeStyle = '#ffc93c'; x.lineWidth = 1; x.strokeRect(a + 0.5, b + 0.5, w - 1, h - 1); }
   function mort(x, t) { var m = MORT, sw = reduced() ? 0 : Math.round(Math.sin(t / 500)), hv = S.hov === 'mort' || S.sel === 'mort';
     px(x, '#000', m.x - 5, m.y - 26, 12, 27); px(x, '#3a3046', m.x - 4, m.y - 16, 10, 15); px(x, '#c9a27a', m.x - 3, m.y - 23, 8, 7); px(x, '#000', m.x - 1, m.y - 20, 1, 1); px(x, '#000', m.x + 3, m.y - 20, 1, 1); px(x, '#8c8c96', m.x - 3, m.y - 17, 8, 2);
     px(x, '#1c1824', m.x - 5, m.y - 26, 12, 3); px(x, '#1c1824', m.x - 3, m.y - 29, 8, 3); px(x, '#2a2232', m.x - 4, m.y - 1, 4, 2); px(x, '#2a2232', m.x + 2, m.y - 1, 4, 2);
     var lx = m.x + 9, ly = m.y - 12 + sw; px(x, '#000', lx - 1, ly - 1, 6, 8); px(x, '#ffd166', lx, ly + 1, 4, 5); px(x, '#fff3b0', lx + 1, ly + 2, 2, 2); x.save(); x.globalAlpha = 0.1; px(x, '#ffd166', lx - 4, ly - 4, 12, 14); x.restore();
     if (hv) outline(x, m.x - 7, m.y - 31, 22, 33); S.hits.push({ x: m.x - 7, y: m.y - 31, w: 22, h: 33, k: 'mort' }); }
-  function bubble(x, s, bx, by) { x.font = '5px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 8; bx = Math.max(2, Math.min(W - w - 2, bx)); px(x, '#000', bx + 1, by + 1, w, 11); px(x, '#fff8e1', bx, by, w, 11); px(x, '#fff8e1', bx + 4, by + 11, 3, 3); x.fillStyle = '#1b1b1b'; x.fillText(s, bx + 4, by + 8); return { x: bx, y: by, w: w + 1, h: 14 }; }
+  function bubble(x, s, bx, by) { var k = S.k || 1, B = S.bub; /* drawn once per line and scale, copied each frame (see tagImg) */
+    if (!B || B._key !== s + '|' + k) { var m = document.createElement('canvas').getContext('2d'); m.font = '5px "Press Start 2P", monospace'; var w0 = Math.ceil(m.measureText(s).width) + 8;
+      B = S.bub = document.createElement('canvas'); B._key = s + '|' + k; B.w = w0; B.width = Math.ceil((w0 + 1) * k); B.height = Math.ceil(14 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(1, 1, w0, 11); y.fillStyle = '#fff8e1'; y.fillRect(0, 0, w0, 11); y.fillRect(4, 11, 3, 3); y.font = '5px "Press Start 2P", monospace'; y.fillStyle = '#1b1b1b'; y.fillText(s, 4, 8);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.bubWait) { S.bubWait = 1; document.fonts.ready.then(function () { S.bub = null; }); } }
+    var w = B.w; bx = Math.max(2, Math.min(W - w - 2, bx)); x.drawImage(B, 0, 0, B.width, B.height, bx, by, w + 1, 14); return { x: bx, y: by, w: w + 1, h: 14 }; }
   /* the seance circle (restored Oct 29 2026 from the earlier scene art, drawing unchanged; moved right of the path so the REST sign stays clear): six candles round a moon stone, lit while a seance panel is open */
   /* shared 8-bit candle bits: a flickering flame (3 shapes), a stepped glow and a smoke thread that drifts up and fades */
   function flame(x, cx, top, t, i, col, core, big) { var rm = reduced(), k = rm ? 0 : Math.floor(t / 110 + rnd(i) * 7 + Math.sin(t / 370 + i) * 1.5) % 3, sw = rm ? 0 : [0, -1, 1][Math.floor(t / 190 + i * 3) % 3], fh = 3 + (k === 1 ? 1 : 0) + (big || 0);
