@@ -19,7 +19,7 @@ ok(anim.includes('tap to skip') && /prefers-reduced-motion/.test(anim) && anim.i
 const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
 ok(require('crypto').createHash('md5').update(fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'))).digest('hex') === RULES_MD5, 'js/v2-rules.js MD5 is ' + RULES_MD5);
 const changed = cp.execSync('git diff --name-only origin/main', { cwd: ROOT, encoding: 'utf8' });
-ok(!/pet-core\.js|burn-core\.js|real-core\.js|game-core\.js|v2-wheel-anim\.js/.test(changed), 'other rule files and the landing animation are not in the diff');
+ok(!/pet-core\.js|real-core\.js|game-core\.js|v2-wheel-anim\.js/.test(changed), 'other rule files and the landing animation are not in the diff'); /* Dec 3 2026: burn-core.js (pre-sign checker, not a rule file) left this list */
 
 function dom() {
   const byId = {};
