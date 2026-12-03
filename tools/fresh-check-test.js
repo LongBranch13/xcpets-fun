@@ -25,15 +25,17 @@ function rig(o) {
   const storage = { getItem: k => mem[k] == null ? null : mem[k], setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
   const state = o.state || { prod: true, verified: false, stale: true, provisional: false, balance: 1e12 };
   if (state.prod == null) state.prod = true; if (state.balance == null) state.balance = 1e12;
+  if (state.tip == null) state.tip = 978650; /* sign gate (Dec 3 2026): a real page always knows its block */
   let updating = o.updating != null ? o.updating : true;
   const mock = {
     prod: true,
     state: () => state,
     updating: () => updating,
-    whenFresh: o.whenFresh || (() => new Promise(() => {}))
+    whenFresh: o.whenFresh || (() => new Promise(() => {})),
+    world: () => ({ byId: {}, tip: state.tip }), myPending: () => [] /* sign gate: the full page's own rules check (pageJudge) */
   };
   const win = {
-    V2Mock: mock,
+    V2Mock: mock, V2Rules: { sendBlock: () => null },
     xcpwallet: { on() {}, request(a) { calls.push(a.method);
       if (a.method === 'xcp_requestAccounts') return Promise.resolve({ accounts: [ME] });
       if (a.method === 'xcp_getNetwork') return Promise.resolve('mainnet');
