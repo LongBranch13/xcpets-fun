@@ -106,11 +106,16 @@
     if (!go) { if (box) box.scrollIntoView({ behavior: 'smooth', block: 'start' }); else say('Connect your wallet to attack with your pets.'); return; }
     if (!selPet) { var pk = $('rdPick') || box; if (pk) pk.scrollIntoView({ behavior: 'smooth', block: 'start' }); say('First tap the pet that should hit the boss, then press Attack.'); return; }
     go.click(); }
+  /* raid-overkill (Dec 3 2026 flow audit): the rules count a hit only up to the HP the boss has left (raidAttack: hit = min(dmg, R.left)), so XCPETS above
+   * what a plain hit needs to finish the boss buy nothing. need() is that amount (never below the raid minimum); the field is trimmed to it and says why. */
+  function need(w, b, R, p) { var V = window.V2Rules; if (!p || !R || !(R.left > 0)) return null; var m = V.raidMult(p); if (!(m > 0)) return null;
+    return Math.max(V.raidPlan(0, w, b, 0).amount, Math.ceil(R.left * 100 / m)); }
   function bind(el, w, b, R) { var V = window.V2Rules, go = $('rdGo'), amt = $('rdAmt'), est = $('rdEst'); if (!go) return; pick(w, b, me(), R);
     function upd() { var p = selPet && w.byId[selPet], a = Number(amt.value) || 0; PS.amt = amt.value; if (said && Date.now() - said.at < 10000) { est.textContent = said.msg; est.classList.add('rd-say'); } else est.textContent = p ? 'Hit for about ' + fmt(Math.floor(a * V.raidMult(p) / 100)) + ' damage, ' + fmt(Math.floor(a * V.raidMult(p) / 100) * 2) + ' on a crit, ' + fmt(Math.floor(a * V.raidMult(p) / 100) * 3) + ' on a mega crit.' : 'Pick a pet.';
       var vb = el.querySelector('#rdPick .pk2-v b'), vs = el.querySelector('#rdPick .pk2-v span'); if (p && vb) { vb.textContent = 'HITS FOR ABOUT ' + fmt(dmg(p, a)); if (vs) vs.textContent = fmt(dmg(p, a) * 2) + ' on a crit, ' + fmt(dmg(p, a) * 3) + ' on a mega crit. Older and rarer pets hit harder.'; } }
-    amt.oninput = upd; upd();
-    go.onclick = function () { var p = selPet && w.byId[selPet]; if (!p) { say('First tap the pet that should hit the boss, then press Attack.'); return; } var pl = V.raidPlan(p.id, w, b, amt.value), why = V.raidWhy(w, p, me(), pl.amount, b);
+    function over() { var nd = selPet && need(w, b, R, w.byId[selPet]); if (nd && (Number(amt.value) || 0) > nd && est && !(said && Date.now() - said.at < 10000)) est.textContent += ' Only ' + fmt(nd) + ' XCPETS can still hit: ' + R.boss.name + ' has ' + fmt(R.left) + ' HP left, so Attack burns ' + fmt(nd) + ', not ' + fmt(Number(amt.value)) + '.'; }
+    amt.oninput = function () { upd(); over(); }; upd(); over();
+    go.onclick = function () { var p = selPet && w.byId[selPet]; if (!p) { say('First tap the pet that should hit the boss, then press Attack.'); return; } var nd = need(w, b, R, p), a = Number(amt.value) || 0; if (nd && a > nd) { a = nd; amt.value = nd; PS.amt = String(nd); } var pl = V.raidPlan(p.id, w, b, a), why = V.raidWhy(w, p, me(), pl.amount, b);
       if (why) { say('#' + p.id + ' can\u2019t attack now: ' + why + '.'); return; }
       if (!window.V2UI || !V2UI.confirmPlans) { say('The game is still loading. Try again in a moment.'); return; }
       said = null;
@@ -121,7 +126,7 @@
   (function () { if (document.getElementById('rdAtkCss')) return; var st = document.createElement('style'); st.id = 'rdAtkCss';
     st.textContent = '#raidBox .rd-atk .rd-bar{position:sticky;bottom:0;z-index:7;background:#fff4d6;margin:8px -12px -12px;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:3px solid #1a0d1f}#raidBox .rd-atk .rd-bar p{margin:4px 0}#raidBox .rd-atk .rd-bar p:has(#rdGo){position:static;margin:0;border:0;padding:0}#raidBox .rd-atk #rdGo{font-size:1.05em}#raidBox #rdEst.rd-say{color:#8a1f12;font-weight:bold;opacity:1}';
     (document.head || document.documentElement).appendChild(st); })();
-  window.V2Raid = { attack: attack, draw: function () { last = ''; draw(); },
+  window.V2Raid = { attack: attack, need: need, draw: function () { last = ''; draw(); },
     /* preview / recording helper: play one effect on the current stage. kind = hit | crit2 | crit3 | defeat | escape */
     play: function (kind) { var A = window.V2RaidAnim, wrap = document.querySelector('#raidBox .ra-wrap'); if (!A || !wrap) return;
       if (kind === 'defeat') return A.defeat(wrap); if (kind === 'escape') return A.escape(wrap);
