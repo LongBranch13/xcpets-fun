@@ -18,7 +18,8 @@
  * Links to other pages are never followed (a page that navigates anyway is reopened).
  *
  *   node tools/layout-check/rig.js --giant 100000 --data /tmp/xcpets-giant &   (prints "ready")
- *   node tools/wallet-ladder/tap-check.js --rungs giant,biggest --cpu 4 --returning [--pages play.html,cemetery.html] [--json out.json]
+ *   node tools/wallet-ladder/tap-check.js --rungs giant,biggest --cpu 4 --returning [--pages play.html,cemetery.html] [--json out.json] [--why]
+ * --why samples the CPU during each press and names the busiest functions of every slow one (file:line, self time).
  * Known findings: tools/wallet-ladder/allow.txt (any part of "rung | page | tap-freeze | <button>"), each with an owner. */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -26,7 +27,7 @@ const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); retur
 const ROOT = path.resolve(__dirname, '../..');
 const BASE = opt('--base', 'http://127.0.0.1:8090'), SYNC = opt('--sync', 'http://127.0.0.1:8135');
 const CPU = +opt('--cpu', 4), BUDGET = +opt('--budget', 1000), JUDGE_MS = +opt('--judge-ms', 90000), MAX_TAPS = +opt('--max-taps', 60), PAGE_S = +opt('--page-secs', 300);
-const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', '');
+const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', ''), WHY = A.includes('--why');
 const GIANT = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
 const PAGES = opt('--pages', 'play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,rare-room.html,pantheon.html,pet.html?id=MINE,index.html').split(',');
 const GAME = /^(play|fight|breed|rare-room|raid|cemetery|shop|pantheon|petdex|pet)\.html/;
@@ -121,6 +122,9 @@ async function settle(pg, t) {
   return pg.evaluate((t) => Math.max(0, ...window.__longAt.filter(x => x[0] + x[1] >= t).map(x => x[1])), t).catch(() => -1);
 }
 
+function topSelf(profile, n) { const dt = {}, self = {}; profile.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (profile.timeDeltas[i] || 0); });
+  profile.nodes.forEach(nd => { const f = nd.callFrame, k = (f.functionName || '(anon)') + ' ' + (f.url.split('/').pop().split('?')[0] || '-') + ':' + (f.lineNumber + 1); if (/^\((idle|program|garbage collector|root)\)/.test(k)) return; self[k] = (self[k] || 0) + (dt[nd.id] || 0); });
+  return Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => Math.round(v / 1000) + ' ms ' + k); }
 (async () => {
   const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'ladder.json'), 'utf8'));
   L.rungs.giant = { addr: GIANT, alive: 100000, gone: 0, first: 0, why: 'made-up: 100,000 pets (rig.js --giant)' };
@@ -136,7 +140,7 @@ async function settle(pg, t) {
     for (const page0 of PAGES) {
       const page = page0.replace('MINE', String(R.first || 42)), url = BASE + '/' + page, add = (kind, detail, btn) => report.push({ rung, page, kind, btn: btn || '', detail });
       const pg = await cx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e.message || e).split('\n')[0].slice(0, 160))); pg.on('dialog', d => d.dismiss().catch(() => {}));
-      if (CPU > 1) { try { const s = await cx.newCDPSession(pg); await s.send('Emulation.setCPUThrottlingRate', { rate: CPU }); } catch (e) {} }
+      let cdp = null; try { cdp = await cx.newCDPSession(pg); if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); if (WHY) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); } } catch (e) {}
       const open = async () => { await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 }); return steady(pg, page); };
       try { if (!(await open())) { add('never-loaded', 'the world never arrived (180 s)'); await pg.close(); continue; } } catch (e) { add('load-failed', String(e.message || e).slice(0, 160)); await pg.close(); continue; }
       const done = new Set(), t0 = Date.now(); let n = 0, worst = { ms: 0 }, escapes = 0;
@@ -147,6 +151,7 @@ async function settle(pg, t) {
         if (!next) { if (list.some(c => c.dlg) && escapes < 3) { escapes++; await pg.keyboard.press('Escape').catch(() => {}); await pg.waitForTimeout(500); continue; } break; }
         done.add(next.sig); n++;
         const b0 = await pg.evaluate(() => window.__tap.burns.length).catch(() => 0);
+        if (WHY && cdp) await cdp.send('Profiler.start').catch(() => {});
         const t = await pg.evaluate(() => performance.now()).catch(() => 0), w0 = Date.now();
         try {
           const loc = pg.locator('[data-tapi="' + next.i + '"]').first();
@@ -161,10 +166,11 @@ async function settle(pg, t) {
           const got = await pg.evaluate((b0) => window.__tap.burns.slice(b0), b0).catch(() => []);
           got.forEach(b => { burns.push(Object.assign({ rung, page, btn: next.text }, b)); console.log('      burn ' + String(b.tag).slice(0, 48) + ' -> ' + (b.err ? 'CHECK FAILED: ' + b.err : b.why ? 'refused by the rules: ' + b.why : 'approved by ' + b.by + (b.gate ? ', gate ' + b.gate : '')) + ' (' + b.ms + ' ms)');
             if (b.err) add('dry-run', 'the pre-sign check failed on ' + b.tag + ': ' + b.err, next.text); }); }
-        taps.push({ rung, page, btn: next.text, sig: next.sig, ms, wall: Date.now() - w0 });
+        let why = null; if (WHY && cdp) { try { const pr = (await cdp.send('Profiler.stop')).profile; if (ms > BUDGET / 2) why = topSelf(pr, 6); } catch (e) {} }
+        taps.push({ rung, page, btn: next.text, sig: next.sig, ms, wall: Date.now() - w0, why });
         if (ms > worst.ms) worst = { ms, btn: next.text };
-        if (ms > BUDGET) add('tap-freeze', 'pressing "' + next.text + '" froze the page ' + ms + ' ms (budget ' + BUDGET + ' ms at ' + CPU + 'x CPU)', next.text);
-        if (ms > BUDGET / 2) console.log('    ' + String(ms).padStart(5) + ' ms  ' + next.text);
+        if (ms > BUDGET) add('tap-freeze', 'pressing "' + next.text + '" froze the page ' + ms + ' ms (budget ' + BUDGET + ' ms at ' + CPU + 'x CPU)' + (why ? '; busiest: ' + why.slice(0, 3).join(', ') : ''), next.text);
+        if (ms > BUDGET / 2) console.log('    ' + String(ms).padStart(5) + ' ms  ' + next.text + (why ? '\n             ' + why.join('\n             ') : ''));
         if (pg.url().split('#')[0] !== url.split('#')[0]) { try { await open(); } catch (e) { break; } }
       }
       errs.slice(0, 4).forEach(e => add('script-error', e));

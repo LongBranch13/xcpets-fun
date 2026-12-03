@@ -43,7 +43,7 @@
     var L = zFeedPlans(w, z, ids, b), n = L.length, pp = !!(V.cemRunsOn && V.cemRunsOn(b)), one = ids.length === 1 ? '1 discarded pet' : fmt(ids.length) + ' pets';
     var mult = pp && ids.length > 1 ? fmt(ids.length) + ' times ' + fmt(cost) + ' = ' + fmt(zSum(L)) : fmt(zSum(L));
     return '🍖 Feed ' + one + ' · ' + n + ' burn' + (n > 1 ? 's' : '') + ' · ' + mult + ' XCPETS'; }
-  function zDiscarded(w) { var h = {}; hiddenIds().forEach(function (id) { h[+id] = 1; }); /* Nov 25 2026: on-chain discards are in the pile too (the rules feed zombies ONLY those) */ (w.pets || []).forEach(function (a) { if (ME && a.owner === ME && V2Own.onChain(a, ME)) h[a.id] = 1; }); if (!(V.retiredUI && V.retiredUI(w))) (w.pets || []).forEach(function (a) { if (ME && a.skipBy === ME) h[a.id] = 1; }); /* skip lists stop mattering once pet:sk / su are retired */ return h; }
+  function zDiscarded(w) { var h = {}; hidRO().forEach(function (id) { h[+id] = 1; }); /* Nov 25 2026: on-chain discards are in the pile too (the rules feed zombies ONLY those) */ (w.pets || []).forEach(function (a) { if (ME && a.owner === ME && V2Own.onChain(a, ME)) h[a.id] = 1; }); if (!(V.retiredUI && V.retiredUI(w))) (w.pets || []).forEach(function (a) { if (ME && a.skipBy === ME) h[a.id] = 1; }); /* skip lists stop mattering once pet:sk / su are retired */ return h; }
   function zQ(html) { return '<button type="button" class="ip-q zb-qbtn" aria-expanded="false" aria-label="What is this?">?</button><div class="zb-help" hidden>' + html + '</div>'; }
   /* least rare Discarded pet, not ripe, lowest id. One meal refills hunger, so the default is a single cheap Discarded pet, named on the button. */
   function zDefaultMeal(L, H) { var best = null, bk = Infinity, any = false; L.forEach(function (a) { if (H[a.id]) any = true; }); if (!any) return null;
@@ -477,9 +477,12 @@
   /* Nov 28 2026 (robot, Evan's 40,000 pets: a discard froze the page ~3 s, 2.2 s of it here): one redraw asks for this list hundreds of times
    * and each call parsed the whole stored list again. The parse is kept while the stored text is unchanged (another tab's write changes it). */
   var hidC = { k: null, raw: null, a: [] };
-  function hiddenIds() { try { var k = hidKey(), raw = localStorage.getItem(k) || '[]'; if (hidC.k !== k || hidC.raw !== raw) hidC = { k: k, raw: raw, a: JSON.parse(raw) }; return hidC.a.slice(); } catch (e) { return []; } }
+  function hidRO() { try { var k = hidKey(), raw = localStorage.getItem(k) || '[]'; if (hidC.k !== k || hidC.raw !== raw) hidC = { k: k, raw: raw, a: JSON.parse(raw) }; return hidC.a; } catch (e) { return []; } }
+  /* giant wallets (Dec 3 2026, tap robot): a 90,000-pet pile was copied on every one of the hundreds of reads in a repaint. Readers in this file
+   * that never change the list use hidRO() (shared, read only); hiddenIds() (and V2UI.hiddenIds) still hand out a copy. */
+  function hiddenIds() { return hidRO().slice(); }
   function setHidden(l) { zHidRev++; var seen = new Set(), out = [], i, x; for (i = 0; i < l.length; i++) { x = l[i]; if (seen.has(x)) continue; seen.add(x); out.push(x); } localStorage.setItem(hidKey(), JSON.stringify(out)); }
-  function hideLocal(ids) { setHidden(hiddenIds().concat(ids)); var drop = new Set(); for (var i = 0; i < ids.length; i++) { drop.add(ids[i]); drop.add(Number(ids[i])); } S.sel = S.sel.filter(function (x) { return !drop.has(x) && !drop.has(Number(x)); }); save(); render();
+  function hideLocal(ids) { setHidden(hidRO().concat(ids)); var drop = new Set(); for (var i = 0; i < ids.length; i++) { drop.add(ids[i]); drop.add(Number(ids[i])); } S.sel = S.sel.filter(function (x) { return !drop.has(x) && !drop.has(Number(x)); }); save(); render();
     toast('🗑️ Moved ' + ids.length + ' pet' + (ids.length > 1 ? 's' : '') + ' to the Discard pile. ' + (hdLive() ? 'Sign the tiny burn to make it permanent on every device. ' : '') + '<a href="#" class="undo">Undo</a>', 9000);
     var u = $('toasts').lastChild.querySelector('.undo'); if (u) u.onclick = function (e) { e.preventDefault(); hdQueue = hdQueue.filter(function (x) { return ids.indexOf(x) < 0; }); restoreLocal(ids); this.parentNode.remove(); };
     hdLater(ids); }
@@ -495,7 +498,7 @@
     if (ids.length) chainDiscardIds(ids, false); }
   function idList(ids) { return '#' + ids.slice(0, 5).join(', #') + (ids.length > 5 ? ' +' + (ids.length - 5) + ' more' : ''); }
   var JUST_BACK = []; /* restore-fix (owner Oct 27 2026, "I can't find my never fed pets I took out of the discard pile"): pets restored this visit go to the top of My Pets, outside the Never fed fold, so they show right away (they used to land folded inside Never fed, often past the first 150 cards) */
-  function restoreLocal(ids) { setHidden(hiddenIds().filter(function (x) { return ids.indexOf(x) < 0; })); JUST_BACK = ids.map(Number).concat(JUST_BACK.filter(function (x) { return ids.indexOf(x) < 0; })); render(); toast('↩️ Restored ' + idList(ids) + ' to My Pets. They are at the top of the list.'); }
+  function restoreLocal(ids) { setHidden(hidRO().filter(function (x) { return ids.indexOf(x) < 0; })); JUST_BACK = ids.map(Number).concat(JUST_BACK.filter(function (x) { return ids.indexOf(x) < 0; })); render(); toast('↩️ Restored ' + idList(ids) + ' to My Pets. They are at the top of the list.'); }
   /* mypets-checkbox (owner Oct 28 2026 10:21 AM CT: "No stars bring back check box"): stars are retired. The ☑ checkbox on each card (S.sel) is the
    * one mark. The old browser-only star list (localStorage xcpets-keep-<network>-<address>) is left untouched: never read, never written, so no
    * hidden star protects or picks anything. keptIds / isKept / toggleKeep / keepFed / keepBtn stay as no-ops for older callers. Nothing on chain. */
@@ -518,7 +521,7 @@
     if (S.ui_starOnly || $('fSort').value === 'starred' || /\b(starred|kept|favorite)\b/i.test(($('fSearch') || {}).value || '')) setTimeout(render, 0); return on; }
   /* pickIds() = the CHECKED pets you own that are alive, not released and not discarded in this browser. The Rare Room multi-pet roll, Auto-equip,
    * Outfit, the lair 'Acts on' chip and the swipe view act on them (as before starred-acts). starIds stays as an alias for older callers. */
-  function pickIds(w) { w = w || world(); if (!ME || !w) return []; var hs = new Set(hiddenIds()); return S.sel.map(Number).filter(function (id) { var p = w.byId[id]; return p && V2Own.isLiving(p, ME) && !hs.has(id); }); }
+  function pickIds(w) { w = w || world(); if (!ME || !w) return []; var hs = new Set(hidRO()); return S.sel.map(Number).filter(function (id) { var p = w.byId[id]; return p && V2Own.isLiving(p, ME) && !hs.has(id); }); }
   var starIds = pickIds;
   /* owner add-on 2026-10-21 (restored Oct 29 2026): a feed burn sent from this browser stars the fed pets (never un-stars), so a later bulk discard can't take them. UI/localStorage only. */
   function keepFed(tag, plan) { var t = V.parseTag(tag), ids = !t ? [] : t.action === 'feed' ? [t.petId] : (t.action === 'feedm' || t.action === 'feedl') ? t.ids : [];
@@ -537,7 +540,8 @@
   /* gmoney-god-1102 (display/localStorage only): a pet in this browser's Discard pile that is now a God (resurrected) comes back to My Pets once.
    * Risen zombies eat zombie meals, so 'Discard unfed' used to sweep them; after a Resurrection the God stayed hidden. Once per pet (godBackSeen),
    * so a God the player discards on purpose later stays in the pile. */
-  function godUnhide(w) { if (!ME || !w || !w.pets) return; var hid = hiddenIds(); if (!hid.length) return; var sk = 'xcpets-v2-godBackSeen-' + NET + '-' + ME, seen; try { seen = JSON.parse(localStorage.getItem(sk) || '[]'); } catch (e) { seen = []; }
+  /* giant wallets (Dec 3 2026): the pile is only walked again when the world, block, wallet or pile changed (godUnhide.c) */
+  function godUnhide(w) { if (!ME || !w || !w.pets) return; var gk = V2Own.stamp(w, ME), GUH = godUnhide.c; if (GUH && GUH.w === w && GUH.k === gk) return; godUnhide.c = { w: w, k: gk }; var hid = hidRO(); if (!hid.length) return; var sk = 'xcpets-v2-godBackSeen-' + NET + '-' + ME, seen; try { seen = JSON.parse(localStorage.getItem(sk) || '[]'); } catch (e) { seen = []; }
     /* ROOT FIX (Nov 24 2026): risen zombies come back too, every time (discardIds no longer lets one in, so any zombie in the pile was swept
      * there by a bulk discard or discarded in an earlier life). Gods still come back once per pet, so a God discarded on purpose stays. */
     var back = [], zb = []; hid.forEach(function (id) { var p = w.byId[id]; if (!p || p.owner !== ME || p.released) return; if (ZB(p)) zb.push(p.id); else if (p.resurrected && seen.indexOf(p.id) < 0) back.push(p.id); });
@@ -557,7 +561,7 @@
     if (zz.length) toast('🧟 Skipped ' + idList(zz) + ': zombies are never discarded. Feed ' + (zz.length > 1 ? 'them' : 'it') + ' zombie meals, or leave ' + (zz.length > 1 ? 'them' : 'it') + ' hungry and ' + (zz.length > 1 ? 'they turn' : 'it turns') + ' to dust on ' + (zz.length > 1 ? 'their' : 'its') + ' own.', 8000);
     if (kk.length) toast('★ Skipped ' + idList(kk) + ': starred pets are never discarded. Unstar ' + (kk.length > 1 ? 'them' : 'it') + ' first.', 7000); if (ids.length) hideLocal(ids); }
   var hidS = { raw: null, s: null };
-  function hiddenSet() { hiddenIds(); if (hidS.raw === hidC.raw && hidS.k === hidC.k && hidS.s) return hidS.s; var a = hidC.a || [], s = new Set(); for (var i = 0; i < a.length; i++) s.add(a[i]); hidS = { raw: hidC.raw, k: hidC.k, s: s }; return s; } /* kept while the stored list is the same text (G Money: 17,000 ids); treat as read-only */
+  function hiddenSet() { hidRO(); if (hidS.raw === hidC.raw && hidS.k === hidC.k && hidS.s) return hidS.s; var a = hidC.a || [], s = new Set(); for (var i = 0; i < a.length; i++) s.add(a[i]); hidS = { raw: hidC.raw, k: hidC.k, s: s }; return s; } /* kept while the stored list is the same text (G Money: 17,000 ids); treat as read-only */
   /* On-chain discard (pet:hd) is this owner's flag on the pet. It survives a cache clear.
    * Browser Discard is a separate list. The main profile hides both. */
   /* ROOT FIX (Nov 24 2026, Jake: "why do zombies keep disappearing"): a discard belongs to one life of a pet. A risen zombie can never be
@@ -661,7 +665,7 @@
    * played over and over. Now: (1) saved compact as {v:2, t:{tx:'1-1000,1003'}} (same keys, ranges per hatch tx, ~1/20 the size; old saves
    * still read); (2) the last seen set is also kept in memory, so a failed save can never re-queue a hatch in the same page. Display only:
    * V.newHatches gets exactly the same key object it always did. */
-  var hMem = null, hMemN = 0, hRawW = null, hTipW = null; /* hRawW: the exact seen-list text this page last saved (see notifyHatch) */
+  var hMem = null, hMemN = 0, hLast = null, hRawW = null, hTipW = null; /* hRawW: the exact seen-list text this page last saved (see notifyHatch) */
   /* hatch-replay-1114: the published world paints one owner page, then the rest.
    * A missing seen-list (a cache clear) used to baseline only that first page and then
    * open a sort screen for every older hatch. Pets already in this published tip are
@@ -721,7 +725,10 @@
     /* box-reveal-1124: past the cap (HDEFER_MS) the list counts as settled for 'live vs away' too. Before, a wallet whose pages were still loading
      * never set hSessTip, so every hatch (even one you watched land) went quietly into the tray. */
     var counted = settled || !!hDefer0;
-    var r = V.newHatches(w, ME, seen); hMem = r.seen; hMemN = Object.keys(r.seen).length;
+    /* giant wallets (Dec 3 2026, tap robot): newHatches copies the seen list and walks the wallet (~0.2 s a repaint at phone speed on 100,000 pets).
+     * Same world, same pets, same block and nothing new in seen since the last look = the same answer: no new eggs. */
+    var sN = seen ? Object.keys(seen).length : -1, r = hLast && hLast.w === w && hLast.P === w.pets && hLast.n === w.pets.length && hLast.tip === w.tip && hLast.me === ME && sN === hLast.outN ? { groups: [], seen: hLast.seen, first: false } : V.newHatches(w, ME, seen);
+    hMem = r.seen; hMemN = Object.keys(r.seen).length; hLast = { w: w, P: w.pets, n: w.pets.length, tip: w.tip, me: ME, seen: r.seen, outN: hMemN };
     if ((hasKeys || settled) && (!mine0 || hMemN !== seenN || (hatchTip != null && hatchTip !== hTipW))) { try { var packed = JSON.stringify(hPack(r.seen)); localStorage.setItem(HKEY, packed); hRawW = packed; hTipW = hatchTip; } catch (e) { hRawW = null; } }
     var groups = hatchKeepGroups(r.groups, hatchTip, hasKeys);
     if (hSessTip == null && counted) hSessTip = w.tip || 0;
@@ -1377,7 +1384,7 @@
     var hb = document.createElement('div'); hb.className = 'hiddenbox dpile'; hb.id = 'discardPile';
     /* Closed pile: title, count, and tap-to-open only. Filters, sort, cards, and sprites wait until it is opened. */
     if (!DS.open) { hb.innerHTML = pileSummary(gone.length, false); pileToggle(hb.querySelector('details')); return hb; }
-    var order = hiddenIds(), pos = {}; order.forEach(function (id, i) { pos[id] = i; });
+    var order = hidRO(), pos = {}; order.forEach(function (id, i) { pos[id] = i; });
     var spOf = function (p) { return spLabel(p); }, spList = gone.map(spOf).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort();
     if (DS.sp !== 'all' && spList.indexOf(DS.sp) < 0) DS.sp = 'all';
     var q = DS.q.trim().toLowerCase(), iq = window.V2PetSearch && V2PetSearch.idQuery && V2PetSearch.idQuery(DS.q), idSet = iq && iq.mode === 'ids' ? {} : null; if (idSet) iq.ids.forEach(function (id) { idSet[id] = 1; });
@@ -1455,7 +1462,7 @@
   function noteHuSent(ids) { try { var cur = JSON.parse(sessionStorage.getItem(huKey()) || '[]'); sessionStorage.setItem(huKey(), JSON.stringify(cur.concat(ids))); } catch (e) {} }
   function sweepHu(w) { if (!ME || !w || !V.hdOn || !V.hdOn((S.tip || 0) + 1)) return; var cur; try { cur = JSON.parse(sessionStorage.getItem(huKey()) || '[]'); } catch (e) { return; }
     if (!cur || !cur.length) return; var drop = {}; cur.forEach(function (id) { var p = w.byId[id]; if (p && p.owner === ME && !V2Own.onChain(p, ME)) drop[id] = 1; });
-    var hid = hiddenIds(), next = hid.filter(function (id) { return !drop[Number(id)]; }); if (next.length !== hid.length) setHidden(next);
+    var hid = hidRO(), next = hid.filter(function (id) { return !drop[Number(id)]; }); if (next.length !== hid.length) setHidden(next);
     try { sessionStorage.setItem(huKey(), JSON.stringify(cur.filter(function (id) { return !drop[id]; }))); } catch (e) {} }
   /* clear-pile (Nov 23 2026): a discard tag names pets by their place in the owner's WHOLE living list (class filters and runs).
    * While the pet list is still arriving in pages that list is short here, so a run would point at different pets on chain.
@@ -1503,9 +1510,13 @@
     var wk = Object.keys(why); if (wk.length) title += ' · left out: ' + wk.map(function (k) { return fmt(why[k]) + ' ' + k; }).join(', ');
     /* burn-click-menu: the cost (1 burn, 1 dander + Bitcoin fee) is already in the sheet's amount line, not repeated in the title */
     confirmPlans(title, plan.plans, restore ? function () { noteHuSent(plan.plans.reduce(function (a, q) { return a.concat(q.petIds || []); }, [])); } : null); }
-  function chainDiscardBar(w) { if (!ME || !V.hdPlan || !V.hdOn) return null; var b = (S.tip || 0) + 1, on = V.hdOn(b);
-    var hid = hiddenIds().map(Number).filter(function (id) { var p = w.byId[id]; return p && V2Own.isLiving(p, ME, { zombies: false }) && !isKept(id) && !V2Own.discarded(p, ME, { set: null }); }); /* browser-only: not already on chain or confirming (Nov 26 2026) */
-    var chain = (w.pets || []).filter(function (p) { return p.owner === ME && onChainDiscarded(p) && !p.dead && !p.released; }); /* inPile rule: an old flag on a risen zombie does not count */
+  /* giant wallets (Dec 3 2026, tap robot): both lists walk the whole pile / game on every repaint; kept while the world, block, wallet, pile,
+   * waiting discards and stars are the same (V2Own.stamp + the star list) */
+  function chainDiscardBar(w) { var CDB = chainDiscardBar.c; if (!ME || !V.hdPlan || !V.hdOn) return null; var b = (S.tip || 0) + 1, on = V.hdOn(b), ck = V2Own.stamp(w, ME), kr = keptRead(), hid, chain;
+    if (CDB && CDB.w === w && CDB.k === ck && CDB.kr === kr) { hid = CDB.hid; chain = CDB.chain; } else {
+    hid = hidRO().map(Number).filter(function (id) { var p = w.byId[id]; return p && V2Own.isLiving(p, ME, { zombies: false }) && !isKept(id) && !V2Own.discarded(p, ME, { set: null }); }); /* browser-only: not already on chain or confirming (Nov 26 2026) */
+    chain = V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && onChainDiscarded(p) && !p.dead && !p.released; }); /* inPile rule: an old flag on a risen zombie does not count */
+    chainDiscardBar.c = { w: w, k: ck, kr: kr, hid: hid, chain: chain }; }
     if (!hid.length && !chain.length) return null;
     var el = document.createElement('div'); el.className = 'small hdbar'; el.id = 'hdBar';
     el.innerHTML = '<p class="muted">' + (on ? 'On-chain discard is 1 dander for the burn, however many pets it names. If they do not fit one tag, you will see the smallest number of exact burns before anything is sent. The game does not sign the burn.' : 'On-chain discard opens at block ' + fmt(V.ACTIVATE_ONCHAIN_DISCARD_BLOCK) + '. Until then, Discard only hides pets in this browser.') + '</p>' +
