@@ -294,15 +294,18 @@
   /* zombie-audit (Dec 3 2026): the Resurrect button signs at once, so its sheet title carries the stakes (as My Pets' confirm does): the chance,
    * the halo pieces used up win or lose, and that a miss turns the zombie to dust. Evan lost #214378 and 1,070 pets on one 64% roll. */
   function resTitle(w, V, z, b) { var Z = w.byId[z], r = Z && V.cemResInfo ? V.cemResInfo(w, Z, b) : null, n = r ? r.pets.length + r.gear.length : 0, nm = Z && Z.name ? Z.name + ' #' + z : '#' + z;
-    if (!r) return '😇 Resurrection of ' + nm; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n.toLocaleString('en-US') + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
+    if (!r) return '😇 Resurrection of ' + nm; if (V.oneSacOn && V.oneSacOn(b)) return '😇 Resurrection of ' + nm + ' · ' + (r.points | 0) + ' halo points · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever'; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n.toLocaleString('en-US') + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
   function zstate(v) { return v.mfed ? ['cured', 'CURED'] : v.feral ? ['feral', 'FERAL'] : v.hungerLeft <= 144 ? ['hungry', 'HUNGRY'] : ['fed', 'FED']; }
   function zcardHtml(o, p) { var w = o.w, b = o.b, V = o.V, R = o.R, ME = o.ME, on = o.on, fmt = o.fmt, sa = o.sa, CE = V.CEM || {};
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
     var FER = CE.FERAL || 432, CRU = CE.CRUMBLE || 432, food = v.mfed ? 100 : v.feral ? Math.round(100 * Math.max(0, v.crumbleIn) / CRU) : Math.round(100 * Math.max(0, v.hungerLeft) / FER);
     var foodTxt = v.mfed ? 'Never hungry' : v.feral ? 'Starving · dust (gone forever) in ' + tm(v.crumbleIn) : 'Feral in ' + tm(v.hungerLeft);
     var pts = res.points + (res.bonus || 0), ready = res.points >= min, haloPct = Math.min(100, Math.round(100 * res.points / min));
+    /* ONE SACRIFICE (rules gate V.oneSacOn): one button feeds, powers and fills the halo bar (0 to 100); the bar shows 100, not the minimum */
+    var one = !!(V.oneSacOn && V.oneSacOn(b)), FULL = res.full || 100; if (one) haloPct = Math.min(100, Math.round(100 * res.points / FULL));
     var feed = function (main) { return '<button type="button" class="btn' + (main ? '' : ' ghost cv2-small') + '" data-zsac="zfeed" data-z="' + p.id + '" title="Sacrifice pets from your Discard pile to it, gone for good">🍖 Feed it' + (main ? ' <small>' + fmt(V.cemCost(w, 'zmeal', b)) + '</small>' : '') + '</button>'; };
     var halo = function (main) { return '<button type="button" class="btn' + (main ? '' : ' ghost cv2-small') + '" data-zsac="rpl" data-z="' + p.id + '" title="Sacrifice pets: Common ' + PTS[0] + ', Uncommon ' + PTS[1] + ', Rare ' + PTS[2] + ', Legendary ' + PTS[3] + ' halo points (gear: on its card in My Pets)">' + art('halo', 12) + ' Add halo points' + (main ? ' <small>' + fmt(V.cemCost(w, 'rpl', b)) + '</small>' : '') + '</button>'; };
+    if (one) { feed = function (main) { var hf = res.points >= FULL; return '<button type="button" class="btn' + (main ? '' : ' ghost cv2-small') + '" data-zsac="' + (hf ? 'zfeed' : 'rpl') + '" data-z="' + p.id + '" title="Each pet is eaten now: hunger full, more power, and halo points (Common ' + PTS[0] + ', Uncommon ' + PTS[1] + ', Rare ' + PTS[2] + ', Legendary ' + PTS[3] + ', the bar stops at ' + FULL + ')">🔪 Sacrifice' + (main ? ' <small>' + fmt(V.cemCost(w, 'zmeal', b)) + ' a pet</small>' : '') + '</button>'; }; halo = function () { return ''; }; }
     var resB = function (main) { return '<button type="button" class="btn' + (main ? ' cv2-gold' : ' ghost cv2-small') + '" data-res="' + p.id + '"' + (ready ? '' : ' disabled title="Needs ' + min + ' halo points"') + '>😇 Resurrect · ' + Math.round(res.chance * 100) + '%' + (main ? ' <small>' + fmt(V.cemCost(w, 'resurrect', b)) + '</small>' : '') + '</button>'; };
     var acts = '', why = '';
     if (on && mine) {
@@ -311,7 +314,7 @@
         /* honest-mg-copy + mg-odds-ceiling: on a violet (Mythic) grave the roll is one try and the odds stop at the rules' ceiling. */
         var cl = p.mgDead && window.V2MgRoad ? V2MgRoad.capLine(w, p, b) : '';
         why = '<b>' + Math.round(res.chance * 100) + '% chance.</b> Win: it lives again as a God, for good. Miss: it turns to dust. ' + (cl || 'More halo points, better odds.') + (p.mgDead && window.V2MgRoad ? '<br>⚠️ ' + V2MgRoad.riskLine(p) : ''); }
-      else { acts = halo(true) + (v.mfed ? '' : feed(false)); why = (min - res.points) + ' more halo point' + (min - res.points === 1 ? '' : 's') + ' to try a Resurrection: a Rare gives ' + PTS[2] + ', a Legendary ' + PTS[3] + '.'; } }
+      else { acts = one ? (v.mfed ? '' : feed(true)) : halo(true) + (v.mfed ? '' : feed(false)); why = (min - res.points) + ' more halo point' + (min - res.points === 1 ? '' : 's') + ' to try a Resurrection: a Rare gives ' + PTS[2] + ', a Legendary ' + PTS[3] + '.'; } }
     /* cem-unleash: the Mythic God path on the card. The burn itself stays on the zombie's My Pets card, which holds the live-tip safety checks. */
     if (on && mine && V.mgView && !v.mfed) { var mv = null; try { mv = V.mgView(w, p, b); } catch (e) { mv = null; }
       if (mv && mv.unleash) why += '<br>💜 <b>Unleashed:</b> it eats one of your Mythics in ' + tm(mv.unleash.left) + '.';
@@ -327,7 +330,7 @@
       '<div class="small muted" title="Power compared with when it died; it can grow to ' + v.cap + ' times">' + v.times.toFixed(2) + '× its death power (max ' + v.cap + '×)</div>' +
       (R.eraChip ? R.eraChip(w, p) : '') +
       '<div class="cv2-bar cv2-food' + (v.feral ? ' bad' : st0[0] === 'hungry' ? ' warn' : '') + '" role="img" aria-label="' + esc(foodTxt) + '" title="' + esc(foodTxt) + (v.mfed ? '' : ' (' + fmt(v.feral ? v.crumbleIn : v.hungerLeft) + ' blocks)') + '"><i style="width:' + food + '%"></i><em>' + esc(foodTxt) + '</em></div>' +
-      (v.mfed && !res.min ? '' : '<div class="cv2-bar cv2-halobar" role="img" aria-label="Halo points ' + res.points + ' of ' + min + '"><i style="width:' + haloPct + '%"></i><em>Halo ' + res.points + (res.bonus ? ' + ' + res.bonus : '') + ' / ' + min + (ready ? ' · ready' : '') + '</em></div>') +
+      (v.mfed && !res.min ? '' : '<div class="cv2-bar cv2-halobar" role="img" aria-label="Halo points ' + res.points + ' of ' + min + '"><i style="width:' + haloPct + '%"></i><em>Halo ' + res.points + (res.bonus ? ' + ' + res.bonus : '') + ' / ' + (one ? FULL + (res.points >= FULL ? ' · full' : ready ? ' · can try' : ' · try from ' + min) : min + (ready ? ' · ready' : '')) + '</em></div>') +
       (why ? '<p class="small cv2-why">' + why + '</p>' : '') + (acts ? '<div class="cv2-zact">' + acts + '</div>' : '') +
       '<div class="small muted cv2-zown">owner ' + esc(sa(p.owner)) + (mine ? ' (you)' : '') + (v.by && v.by !== p.owner ? ' · raised by ' + esc(sa(v.by)) : '') + (v.meals ? ' · ' + v.meals + ' meal' + (v.meals === 1 ? '' : 's') : '') + '</div></div>'; }
   /** page(ctx): the whole cemetery page body (called by js/v2-pages.js cemetery()). ctx = { w, M, R, V, ME, fmt, shortAddr } */

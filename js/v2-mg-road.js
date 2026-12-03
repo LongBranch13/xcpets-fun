@@ -43,7 +43,7 @@
     var M = MG(), base = M.RES_BASE, span = M.RES_SPAN, k = M.RES_K, hw = !!I.bonus;
     var top = hw ? M.RES_HW_TOP : M.RES_TOP;
     if (base == null || span == null || !k || top == null) return null;
-    var room = top - base, capPts = room > 0 && span > room ? Math.ceil(k * room / (span - room)) : null;
+    var room = top - base, capPts = I.full ? I.full : room > 0 && span > room ? Math.ceil(k * room / (span - room)) : null; /* ONE SACRIFICE: the bar is full at I.full (100) */
     var P = (I.points || 0) + (I.bonus || 0);
     return { points: I.points || 0, bonus: I.bonus || 0, total: P, chance: I.chance, min: I.min || M.RES_MIN,
       top: top, capPts: capPts, atCap: capPts != null && P >= capPts, more: capPts == null ? null : Math.max(0, capPts - P), hw: hw };
@@ -66,7 +66,7 @@
     { k: 'unleash', t: 'Unleash', d: 'Six blocks later it eats one of your own Mythics, picked by that block\'s hash.' },
     { k: 'fed', t: 'Mythic-fed', d: 'The zombie is cured forever. The eaten Mythic leaves a violet grave.' },
     { k: 'raise', t: 'Raise the grave', d: 'One Legendary offering raises the violet grave as a Mythic zombie.' },
-    { k: 'pledge', t: 'Pledge halo', d: 'Pledge pets and gear until it has enough halo points to try.' },
+    { k: 'pledge', t: 'Sacrifice for halo', d: 'Sacrifice pets and gear to fill its halo bar (it stops at 100, the best odds) until it has enough points to try.' },
     { k: 'roll', t: 'The roll', d: 'One Resurrection roll. Win and it rises as a Mythic God with a Pantheon seat.' }
   ];
   function at(k) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].k === k) return i; return -1; }
