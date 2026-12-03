@@ -410,14 +410,14 @@
    * deeds under the book's, and rebuild W from the current world before the Token Press or Sell list is drawn. Display only. */
   var LAST_BOOK = null;
   function freshW() { var M = window.V2Mock, v = M && M.world && M.world(); if (!LAST_BOOK || !v || !v._view) return; W = v; applyBook(LAST_BOOK); }
-  function applyBook(pack) { LAST_BOOK = pack; var view = W && W._view ? W : null, byId = {}, id, deeds = {}, pw = view || (window.V2Mock && V2Mock.world ? V2Mock.world() : null);
+  function applyBook(pack) { LAST_BOOK = pack; var view = W && W._view ? W : null, byId = {}, id, deeds = {};
     if (view && view.deeds) Object.keys(view.deeds).forEach(function (k) { deeds[k] = view.deeds[k]; });
     if (pack.deeds) Object.keys(pack.deeds).forEach(function (k) { deeds[k] = pack.deeds[k]; });
     (pack.pets || []).forEach(function (p) { if (p && p.id != null) byId[p.id] = p; });
     if (view && view.byId) Object.keys(view.byId).forEach(function (k) { if (!byId[k]) byId[k] = view.byId[k]; });
     var pets = []; Object.keys(byId).forEach(function (k) { pets.push(byId[k]); });
     W = { tip: pack.tip || TIP, pets: pets, byId: byId, listings: pack.listings || [], deeds: deeds, items: (view && view.items) || {}, itemList: (view && view.itemList) || [],
-      fights: (view && view.fights) || [], log: [], community: (view && view.community) || { burned: 0 }, rug: (pw && pw.rug) || { ads: [] }, ads: (pw && pw.ads) || [], breedReqs: (pw && pw.breedReqs) || [], swaps: (pw && pw.swaps) || [], gifts: (pw && pw.gifts) || [], /* motel+spam audit (Dec 3 2026): the shop's world had no breed requests or Rug Me ads, so List / Gift offered pets the rules lock (the order was signed, then ignored, the token stuck in it ~2 days). They come from the page's world now. */ players: (view && view.players) || {}, playerAddr: (view && view.playerAddr) || {} };
+      fights: (view && view.fights) || [], log: [], community: (view && view.community) || { burned: 0 }, rug: { ads: [] }, breedReqs: [], swaps: [], gifts: [], players: (view && view.players) || {}, playerAddr: (view && view.playerAddr) || {} };
     TIP = W.tip || TIP; BOOK = pack.orders || []; }
   function load() { if (PREVIEW) return Promise.resolve();
     var M = window.V2Mock, S = M.state(); ME = M.ME; W = M.world(); TIP = (W && W.tip) || S.tip || 0;
@@ -497,7 +497,7 @@
   function giftHtml(b) { var all = V2Own.living(W, ME), mine = all.filter(function (p) { return V.sellStep(W, p, ME) === 'list'; }), untied = all.length - mine.length, canPress = all.filter(pressable).length, locked = untied - canPress, G = !!window.V2Gift, got = V.giftsTo ? V.giftsTo(W, ME).slice(-6).reverse() : [];
     return '<div class="sh-bar"><button class="sh-btn" id="shGiftMany"' + (G ? '' : ' disabled') + '>🎁 Gift several pets</button><span class="sh-hint">A gift is a pet token send: only the Bitcoin fee. Only tokenized (tied) pets can be gifted. Pets move for good, with their worn and bag gear.</span></div>' + (untied ? '<p class="sh-note">🏭 ' + (canPress ? canPress + ' of your pets ' + (canPress === 1 ? 'has' : 'have') + ' no token yet. Take ' + (canPress === 1 ? 'it' : 'them') + ' to the <button class="sh-link" data-tpopen>Token Press</button> first: making the token is free (only the Bitcoin fee) and the tie is 1 dander.' : (mine.length ? '' : 'None of your pets has a token yet, so there is nothing to wrap.')) + (locked ? ' ' + locked + (canPress ? ' more ' : ' of your pets without a token ') + (locked === 1 ? 'is' : 'are') + ' locked right now (listed on the DEX, in a fight, a breed request, a Rug Me ad or a pending gift/swap), so the press can\'t take ' + (locked === 1 ? 'it' : 'them') + ' until that ends.' : '') + '</p>' : '') +
       (got.length ? '<h2 class="sec">Gifts you got</h2><div class="sh-grid">' + got.filter(function (g) { return W.byId[g.petId]; }).map(function (g) { return card(W.byId[g.petId]); }).join('') + '</div>' : '') +
-      '<h2 class="sec">Gift one pet</h2><div class="sh-grid">' + (mine.slice(0, 24).map(function (p) { var why = (V.giveLocks ? V.giveLocks(W, p, b) : null) || dexLock(p);
+      '<h2 class="sec">Gift one pet</h2><div class="sh-grid">' + (mine.slice(0, 24).map(function (p) { var why = V.giveLocks ? V.giveLocks(W, p, b) : null;
         return card(p, null, '<button class="sh-btn sh-buy' + (why ? ' sh-later' : '') + '" data-gift="' + p.id + '"' + (why ? ' title="' + esc(why) + '" disabled' : '') + '>🎁 Gift</button>'); }).join('') || '<p class="sh-hint">' + (untied ? 'No tokenized pets to gift yet.' : 'You have no pets to gift.') + '</p>') + '</div>' +
       (mine.length > 24 ? '<p class="sh-hint">Showing 24 of ' + mine.length + '. Use “Gift several pets” to filter and pick from all of them.</p>' : ''); }
   var PAGE = 0, PER = 9, ST = { open: 'Active', expired: 'Expired', sold: 'Sold', 'void': 'Ended', ended: 'Ended' };
@@ -520,7 +520,7 @@
       if (/^(buy|sell|trade|gift)$/.test(k)) { if (TAB === k) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
       if (c) { if (!b) { b = document.createElement('b'); b.className = 'sh-cnt'; a.appendChild(b); } b.textContent = c; } else if (b) b.remove(); }); }
   function render() { var root = $('shop'); if (!on()) { root.innerHTML = '<p class="sh-soon">The shop opens soon. Until then the cases hold card backs.</p><div class="sh-grid">' + '<div class="sh-card sh-back"></div>'.repeat(6) + '</div>'; return; }
-    var b = TIP + 1, all = V.openListings(W, b).map(function (S) { var own = !!ME && S.seller === ME; return { p: W.byId[S.petId], S: S, mine: own, buy: !own && !buyWhy(S, b) }; }), /* listings-fix: own listings stay in the binder, marked Yours */
+    var b = TIP + 1, all = V.openListings(W, b).map(function (S) { var own = !!ME && S.seller === ME; return { p: W.byId[S.petId], S: S, mine: own, buy: !own && !V.buyGuard(W, S, BOOK, b, ME) }; }), /* listings-fix: own listings stay in the binder, marked Yours */
       fB = PF.load('binder'), fM = PF.load('mine'), xs = V.petFilter(W, all, fB, b), others = xs.map(function (x) { return x.S; }),
       mineAll = (W.listings || []).filter(function (S) { return S.seller === ME || S.buyer === ME; }).map(function (S) { return { p: W.byId[S.petId], S: S }; }), mine = V.petFilter(W, mineAll, fM, b).map(function (x) { return x.S; }),
       pgs = Math.max(1, Math.ceil(others.length / PER));
@@ -558,16 +558,7 @@
     window.V2Wallet.send(plan, ME).then(function (r) { toast('Sent: ' + esc(plan.label)); if (then) then(r); }, function (e) { toast('Not sent: ' + esc(e.message || e)); }); }
   /* pend(): the pending-token store, defined above (shared with the pet card) */
 
-  /* motel+spam audit (Dec 3 2026): the rules' buyGuard let a buyer pay for a pet that dies of hunger before the trade lands (applyMatch then voids the
-   * listing: the XCPETS are paid, the token's pet is dead and stays with the seller). Refuse it here, with the feed margin the other checks use. */
-  function buyWhy(S, b) { var why = V.buyGuard(W, S, BOOK, b, ME); if (why) return why; var p = S && W.byId[S.petId], land = b + (V.FEED_LAND_BLOCKS || 3);
-    if (p && V.starvesBy && V.starvesBy(p, land)) return 'this pet starves before a buy could land: the seller has to feed it first'; return null; }
-  /* motel+spam audit (Dec 3 2026): a pet whose token sits in a DEX order that is NOT a shop listing (made outside the shop, or longer than the shop's
-   * expiry, so the rules skip it) still showed List / Gift, and the wallet then failed with 'does not hold enough to pay'. Say why instead. */
-  function dexLock(p) { if (!p || !p.deed || !BOOK || !BOOK.length || (V.saleListing && V.saleListing(W, p.id, TIP + 1))) return null;
-    var o = BOOK.filter(function (x) { return x && x.status === 'open' && x.give_asset === p.deed && x.source === ME && (x.give_remaining == null || x.give_remaining > 0) && !(x.expire_index != null && x.expire_index <= TIP); })[0];
-    return o ? 'its 🎟 token is in a DEX order that is not a shop listing' + (o.expire_index ? ' (open until block ' + o.expire_index + ')' : '') + ': cancel that order in your wallet first' : null; }
-  function sellable(p) { return (V.sellStep(W, p, ME) === 'list' ? !V.petFree(W, p, ME, TIP + 1) && !V.saleListing(W, p.id, TIP + 1) : !V.deedWhy(W, { petId: p.id }, ME, TIP + 1)) && !(V.giveLocks && V.giveLocks(W, p, TIP + 1)) && !dexLock(p); }
+  function sellable(p) { return (V.sellStep(W, p, ME) === 'list' ? !V.petFree(W, p, ME, TIP + 1) && !V.saleListing(W, p.id, TIP + 1) : !V.deedWhy(W, { petId: p.id }, ME, TIP + 1)) && !(V.giveLocks && V.giveLocks(W, p, TIP + 1)); }
   /* token-press-freeze-1103 (owner 10:47 PM CT Nov 3 2026 'opening token press froze the site'): the Token Press and List pickers drew a card
    * plus an animated sprite canvas for EVERY free pet at once (7,242 cards / 4.7 MB of HTML / 86k nodes for a 7,365-pet wallet = ~20 s frozen
    * main thread, then animation long tasks). Now the first PICK_PER cards are drawn and 'Show more' appends the next page in place.
@@ -591,7 +582,7 @@
     absorbViewPets();
     var live = (window.V2Mock && V2Mock.world && V2Mock.world()) || W;
     var wait = window.xcpLivingFill && (!(window.xcpRestDone && xcpRestDone(live)) || (window.xcpDiscardMiss && xcpDiscardMiss(ME).length));
-    var nFree = (W && ME && window.V2Own ? V2Own.ownerPets(W, ME) : (W && W.pets || [])).filter(function (p) { return p.owner === ME && sellable(p); }).length; /* the wallet's pets, not every pet (big worlds) */
+    var nFree = (W && W.pets || []).filter(function (p) { return p.owner === ME && sellable(p); }).length;
     if (wait && !sellPick.skip) {
       if (!nFree) modal('<h3>List my pet</h3><p class="small" data-petload role="status">Loading your pets…</p>');
       window.xcpLivingFill(ME).then(function () {
@@ -603,7 +594,7 @@
       }, function () { sellPick.skip = 0; });
       if (!nFree) return;
     }
-    var free = (window.V2Own ? V2Own.ownerPets(W, ME) : W.pets).filter(function (p) { return p.owner === ME && sellable(p); }), fS = PF.load('sell'),
+    var free = W.pets.filter(function (p) { return p.owner === ME && sellable(p); }), fS = PF.load('sell'),
       mine = V.petFilter(W, free.map(function (p) { return { p: p }; }), fS, TIP + 1).map(function (x) { return x.p; });
     modal('<h3>List my pet</h3><p class="sh-hint">Pick a pet. Pets in a fight, a breed request, a Rug Me ad or a pending gift/swap are locked and are not shown. Pets with a 🎟 token you hold list in one wallet window.</p>' + PF.html(fS, PICK_F, { species: PF.species(free), count: mine.length, total: free.length }) + '<div class="sh-pick">' +
       (mine.length ? '' : '<p>No free pets right now.</p>') + '</div><button class="sh-btn" data-close>Close</button>');
@@ -621,8 +612,6 @@
   function isLow(asset, ask) { return ask >= V.SALE_MIN[asset] && ask < LOW_FLOOR[asset]; }
   function lowWarn(asset) { return '<p class="sh-warn">⚠️ That is under ' + (asset === 'XCP' ? '0.01 XCP' : '10 XCPETS') + '. Low amounts sell fast and a filled order can\'t be undone.</p>'; }
   /** confirmList(p, asset, ask, go): the last screen before the wallet opens on a listing (coin in bold next to the amount; under the floor needs an extra tap). */
-  var PRESS = null; /* the window button a finger / mouse is pressing right now (see sellPrice re) */
-  if (typeof document !== 'undefined') document.addEventListener('pointerdown', function (e) { var b = e.target && e.target.closest && e.target.closest('#shGo,#shMint,#shTie'); PRESS = b ? { id: b.id, at: Date.now() } : null; }, true);
   function confirmList(p, asset, ask, go) { var low = isLow(asset, ask);
     modal('<h3>Check before you list</h3>' + coinLine(p, asset, ask) + '<p class="sh-hint">The DEX order gives the 🎟 token and gets exactly this amount. It lasts ' + V.SALE_EXPIRY + ' blocks unless you cancel it.</p>' +
       (low ? lowWarn(asset) + '<label class="sh-lowok"><input type="checkbox" id="shLowOk"> Yes, list #' + p.id + ' for ' + esc(V.saleAmountText(asset, ask)) + '</label><br>' : '') +
@@ -652,10 +641,7 @@
       : pd && pd.tieTx ? '' : pd ? '<button class="sh-btn" id="shTie"' + (f.low ? ' disabled' : '') + '>Token sent: open window 2 of 3</button>' : '<button class="sh-btn" id="shMint">Open window 1 of 3</button>';
     modal('<h3>List #' + p.id + '</h3><div class="sh-sellrow">' + card(p, { asset: asset, price: f.ask }) + '<div class="sh-form">' + tok + f.html + omLine(p) +
       '<p class="sh-hint">The token travels with the pet: the buyer gets both and can relist in one window. A partial fill is no sale.</p>' + steps + btn + ' <button class="sh-btn sh-ghost" data-close>Back</button><p class="sh-hint" id="shMsg"></p></div></div>');
-    /* motel+spam audit (Dec 3 2026): typing a price and then tapping the window button fired the field's change first, which redrew the pop-up, so the tap
-     * landed on a button that no longer existed (players had to tap twice). Now the redraw presses the same button again, on the new form with the new price
-     * (the next screen shows that price before anything is signed). */
-    var re = function () { var hit = PRESS && Date.now() - PRESS.at < 800 ? PRESS.id : null; PRESS = null; sellPrice(p, $('shAsset').value, $('shSticker').value); var nb = hit && $(hit); if (nb && !nb.disabled) nb.click(); };
+    var re = function () { sellPrice(p, $('shAsset').value, $('shSticker').value); };
     $('shAsset').onchange = re; $('shSticker').onchange = re;
     if ($('shGo')) $('shGo').onclick = function () { confirmList(p, asset, f.ask, function () { walletDex(V.listPlan(p.id, d.asset, asset, f.ask), close); }); };
     if ($('shMint')) $('shMint').onclick = function () { $('shMsg').textContent = 'Finding a free token name…';
@@ -709,7 +695,7 @@
   function pressDone(p, A) { modal('<h3>🏭 Pressed!</h3><canvas class="tp-anim tp-big" id="tpAnim" width="160" height="112" aria-label="The Token Press pressing #' + p.id + ' into a token card"></canvas><p class="sh-ok">The tie burn for #' + p.id + ' was sent. Token ' + esc(A) + ' is tied once the burn confirms.</p><p class="sh-hint">Then gift it at the 🎁 Gift Wrap counter or list it at the register in one wallet window.</p><button class="sh-btn" data-close>Done</button>');
     if (window.V2PressAnim) V2PressAnim.play($('tpAnim'), p, { asset: A }); }
   function buy(n) { fresh(buyNow, [n]); }
-  function buyNow(n) { var S = W.listings.filter(function (x) { return x.n === n; })[0], p = S && W.byId[S.petId]; if (!S || !p) { toast('That listing just ended.'); return; } var why = buyWhy(S, TIP + 1), gear = (p.gear || []).length;
+  function buyNow(n) { var S = W.listings.filter(function (x) { return x.n === n; })[0], p = S && W.byId[S.petId]; if (!S || !p) { toast('That listing just ended.'); return; } var why = V.buyGuard(W, S, BOOK, TIP + 1, ME), gear = (p.gear || []).length;
     modal('<h3>Buy #' + p.id + '?</h3><div class="sh-sellrow">' + card(p, S) + '<div class="sh-form">' + omLine(p) + '<p>You pay exactly <b>' + esc(V.saleAmountText(S.asset, S.price)) + '</b> and get #' + p.id + (gear ? ' with its ' + gear + ' worn and bag gear' : ' and any worn and bag gear') + ', plus its 🎟 pet token ' + esc(short(S.give)) + '.</p>' +
       '<p class="sh-hint">One wallet window: a DEX order that gives this amount and gets the token. It expires after 1 block. The pet moves to you when the match completes on chain. Keep the token to relist the pet in one window.</p>' +
       (why ? '<p class="sh-warn">' + esc(why) + '</p>' : '<p class="sh-ok">Checked against this pet\'s own order book: the listing is open.</p>') +
@@ -748,7 +734,7 @@
     else if (t.closest('[data-unsell]')) unsell(Number(t.closest('[data-unsell]').getAttribute('data-unsell'))); });
   /* card-shop-scene: read-only hooks for js/v2-shop-scene.js. The scene only opens these existing flows; it never composes or signs. */
   window.V2Sales.scene = { ready: false, data: function () { var b = TIP + 1, open = on() && W ? V.openListings(W, b) : [];
-      return { W: W, ME: ME, TIP: TIP, on: on(), preview: PREVIEW, listings: open.map(function (S) { var own = !!ME && S.seller === ME; return { p: W.byId[S.petId], S: S, mine: own, buy: !own && !buyWhy(S, b) }; }).filter(function (x) { return x.p; }), /* listings-fix (owner 9:42 PM CT Oct 30): the seller's own open listings show too, marked as theirs */
+      return { W: W, ME: ME, TIP: TIP, on: on(), preview: PREVIEW, listings: open.map(function (S) { var own = !!ME && S.seller === ME; return { p: W.byId[S.petId], S: S, mine: own, buy: !own && !V.buyGuard(W, S, BOOK, b, ME) }; }).filter(function (x) { return x.p; }), /* listings-fix (owner 9:42 PM CT Oct 30): the seller's own open listings show too, marked as theirs */
         mine: V2Own.living(W, ME), sellable: function (p) { return sellable(p); } }; },
     card: card, paint: function () { paint(); }, buy: function (n) { buy(n); }, cancel: function (n) { cancel(n); }, sellPick: function () { sellPick(); }, pressPick: function () { pressPick(); }, press: function (id) { fresh(function () { var p = W && W.byId[id]; if (p) viaChain(p, function () { press(p); }); }); }, pressable: function (p) { return pressable(p); }, sell: function (id) { fresh(function () { var p = W && W.byId[id]; if (p) viaChain(p, function () { sellPrice(p, 'XCPETS', 100); }); }); },
     tab: function (t) { TAB = t; try { history.replaceState(null, '', '#' + t); } catch (x) { } render(); var r = $('shop'); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, toast: toast, lines: LINES };
