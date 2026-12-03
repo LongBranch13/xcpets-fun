@@ -23,21 +23,16 @@ function rig(o) { const asked = [], mem = {}, storage = { getItem: k => mem[k] =
   return { W, asked, send: p => W.send(p, ME).then(v => ({ s: 'ok', v }), e => ({ s: 'err', e })) };
 }
 (async function main() {
+  /* Part 1 now runs through main's sign gate (pageJudge, Dec 3 2026), which took over this check: same promise, one place. */
   const QUEST = { tag: 'pet:quest:5:spam', amount: 690 };
   const twice = (plan, op) => op.pending.indexOf(plan.tag) >= 0 ? 'already on a quest (second quest burn is community food)' : null;
   let r = rig({ pending: ['pet:quest:5:spam'], refuse: twice }), x = await r.send(QUEST);
-  chk('full world: a second quest while the first is on its way is refused before any wallet', x.s === 'err' && x.e.refused && /already on a quest/.test(x.e.message) && /Nothing was signed or sent/.test(x.e.message), x.e && x.e.message);
+  chk('full world: a second quest while the first is on its way is refused before any wallet', x.s === 'err' && /already on a quest/.test(x.e.message) && /Nothing was signed/.test(x.e.message), x.e && x.e.message);
   chk('full world: the check got the waiting burns and the page wallet, at the page tip', r.asked.length === 1 && r.asked[0].op.me === ME && r.asked[0].op.pending[0] === 'pet:quest:5:spam' && r.asked[0].tip === 978600);
   r = rig({ pending: [], refuse: twice }); x = await r.send(QUEST);
-  chk('full world: an allowed burn goes on to the wallet (no refusal)', r.asked.length === 1 && !(x.e && x.e.refused), x.e && x.e.message);
-  r = rig({ pending: ['7065743a71756573743a353a7370616d'], refuse: twice }); x = await r.send(QUEST);
-  chk('full world: a mempool tag in hex is read as text', x.s === 'err' && x.e.refused, x.e && x.e.message);
-  r = rig({ state: { view: true, verified: true }, refuse: () => 'no' }); await r.send(QUEST);
-  chk('published view: this check stays out (checkPlans is the gate there)', r.asked.length === 0);
-  r = rig({ state: { prod: false }, refuse: () => 'no' }); await r.send(QUEST);
-  chk('practice (not prod): no check here', r.asked.length === 0);
-  r = rig({ world: { pending: true, byId: {} }, refuse: () => 'no' }); await r.send(QUEST);
-  chk('full world still building: no check on an empty world', r.asked.length === 0);
+  chk('full world: an allowed burn goes on to the wallet (no refusal)', r.asked.length === 1 && !(x.e && /already on a quest/.test(x.e.message)), x.e && x.e.message);
+  r = rig({ world: { pending: true, byId: {} }, refuse: () => 'no' }); x = await r.send(QUEST);
+  chk('full world still building: nothing is signed, Retry later', x.s === 'err' && x.e.retry && r.asked.length === 0, x.e && x.e.message);
   // fightsById
   const sx = { console, setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')), document: { scripts: [], getElementById: () => null, body: { insertBefore: () => {} } }, location: { search: '', href: 'https://xcpets.fun/play.html' }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } };
   sx.window = sx; sx.self = sx; vm.createContext(sx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-split.js'), 'utf8'), sx);
