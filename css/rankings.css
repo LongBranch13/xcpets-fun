@@ -56,3 +56,6 @@ body.rkc #rkTabsHost:empty{min-height:40px;margin:4px 0 8px}
   html body #board .tw{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
   html body #board .board td.num b{white-space:normal}
 }
+
+/* THE FURNACE (Jake Dec 2 2026, display only): the Hall of Fame statue and the burn board's title */
+.rk-statue{display:flex;gap:12px;align-items:center;margin:8px 0 12px;padding:10px 12px;border:3px solid #000;background:linear-gradient(135deg,#2a1608,#14101f 70%);box-shadow:3px 3px 0 #000,0 0 18px rgba(255,122,26,.35)}.rk-statue img{width:96px;height:96px;image-rendering:pixelated;flex:none}.rk-statue-t{font-family:"Press Start 2P",monospace;font-size:12px;color:#ffc93c;margin-bottom:6px}.rk-statue b{overflow-wrap:anywhere}.rk-furnace{color:#ff9a3c}@media (max-width:600px){.rk-statue{gap:8px;padding:8px}.rk-statue img{width:64px;height:64px}}

@@ -43,8 +43,21 @@
     ['day-one-degen', 'DAY ONE DEGEN', 'First five through the door. WAGMI.', 'One of the first five wallets to say WAGMI on a chain day', 'uncommon'],
     /* OG BACKER (owner Nov 24 2026; art = a mini replica of the XCPETS.FUN.D token (img/xcpets_fun_d_token.png), no flavour quote): wallets holding the owner's XCPETS.FUN.D sub-asset (sold from its dispenser) = early backers of the game.
      * Read from Counterparty balances (not the burns), so it is passed in as extra.backers; display only, lost if the asset is sent away. */
-    ['og-backer', 'OG BACKER', '', 'Holds ' + 'XCPETS.FUN.D' + ' (bought from the dispenser)', 'legendary']
+    ['og-backer', 'OG BACKER', '', 'Holds ' + 'XCPETS.FUN.D' + ' (bought from the dispenser)', 'legendary'],
+    /* THE FURNACE + the burn ladder (Jake Dec 2 2026, "I want to do a, b, and d from the furnace rewards", a thank-you to the biggest burners):
+     * display only, from all-time XCPETS burned; THE FURNACE is the #1 all-time burner and moves when someone passes them; a wallet shows its highest rung */
+    ['the-furnace', 'THE FURNACE', 'The hottest wallet in the game.', '#1 all-time XCPETS burner (moves if someone burns more)', 'legendary'],
+    ['burn-sun-eater', 'SUN EATER', 'Ate the sun. Still hungry.', 'Burned 10,000,000+ XCPETS, all time', 'legendary'],
+    ['burn-wildfire', 'WILDFIRE', 'Out of control. In a good way.', 'Burned 5,000,000+ XCPETS, all time', 'rare'],
+    ['burn-torch', 'TORCH', 'Now you can see in the dark.', 'Burned 1,000,000+ XCPETS, all time', 'uncommon'],
+    ['burn-kindling', 'KINDLING', 'Every fire starts small.', 'Burned 100,000+ XCPETS, all time', 'common']
   ];
+  /* the burn ladder, highest first: [badge id, XCPETS burned all time] */
+  var LADDER = [['burn-sun-eater', 1e7], ['burn-wildfire', 5e6], ['burn-torch', 1e6], ['burn-kindling', 1e5]];
+  function ladderOf(amount) { for (var i = 0; i < LADDER.length; i++) if ((amount || 0) >= LADDER[i][1]) return LADDER[i][0]; return null; }
+  /** furnaceOf(totals { address: XCPETS burned all time }) -> { address, amount, next, times, second } for THE FURNACE, or null */
+  function furnaceOf(totals) { var L = Object.keys(totals || {}).filter(function (a) { return totals[a] > 0; }).sort(function (a, b) { return totals[b] - totals[a] || (a < b ? -1 : 1); });
+    if (!L.length) return null; var a = L[0], n = totals[a], s = L[1] ? totals[L[1]] : 0; return { address: a, amount: n, second: L[1] || null, next: s, times: s ? n / s : null }; }
   var BACKER_ASSET = 'XCPETS.FUN.D';
   var DEF = {}; DEFS.forEach(function (d, i) { DEF[d[0]] = { id: d[0], name: d[1], flavour: d[2], rule: d[3], kind: d[4], pet: !!d[5], order: i }; });
   function bestRun(nums) { nums = nums.slice().sort(function (a, b) { return a - b; }); var best = 0, run = 0, prev = null, at = null, bestAt = null;
@@ -73,6 +86,10 @@
         if (c) { c.count++; c.weeks.push(k + 1); } else L[z[0]] = { id: z[0], rarity: 'rare', block: end, count: 1, weeks: [k + 1] }; }); });
     var tb = {}, tf = {}; Object.keys(A).forEach(function (k) { tb[k] = A[k].burn; tf[k] = A[k].feed; });
     [['top-burner-all', top(tb)], ['top-feeder-all', top(tf)]].forEach(function (z) { z[1].slice(0, 3).forEach(function (addr, i) { add(out, addr, z[0], { tier: 2 - i, rank: i + 1, block: tip }); }); });
+    /* THE FURNACE + the burn ladder: from the burn rows, or (a fast page with no rows) the published totals w._burnBy { address: [all time, week] } */
+    var tot = tb; if (!Object.keys(tb).length && w._burnBy) { tot = {}; Object.keys(w._burnBy).forEach(function (a) { var v = w._burnBy[a]; tot[a] = (v && v[0]) || 0; }); }
+    Object.keys(tot).forEach(function (a) { var r = ladderOf(tot[a]); if (r) add(out, a, r, { n: tot[a], block: tip }); });
+    var F = furnaceOf(tot); if (F) add(out, F.address, 'the-furnace', { n: F.amount, block: tip });
     /* pet-scoped: only pets the address still owns (released = lost) */
     var owned = function (p) { return p && p.owner && !p.released && !(p.art && p.art.community); };
     function petBadge(p, id, o) { add(out, p.owner, id, Object.assign({ petId: p.id }, o)); var L = byPet[p.id] || (byPet[p.id] = {}), d = DEF[id], b = Object.assign({ id: id, petId: p.id }, o);
@@ -128,7 +145,7 @@
   /** recapLine(res) -> one line for the daily recap data (HatchBot does NOT post badges) */
   function recapLine(res, sinceBlock) { var tot = 0, wallets = 0, fresh = 0; Object.keys(res.byAddr).forEach(function (a) { var L = res.byAddr[a]; if (L.length) wallets++; tot += L.length; L.forEach(function (b) { if (sinceBlock != null && b.block > sinceBlock) fresh++; }); });
     return 'Badges: ' + tot + ' held by ' + wallets + ' wallets' + (sinceBlock != null ? ' (' + fresh + ' new since block ' + sinceBlock + ')' : ''); }
-  var API = { DEFS: DEF, LIST: DEFS.map(function (d) { return d[0]; }), WEEK: WEEK, WEEK_ANCHOR: WEEK_ANCHOR, DEX: DEX, compute: compute, score: score, img: img, label: label, ruleText: ruleText, recapLine: recapLine, OLD_MONEY_NAME: OLD_MONEY_NAME, oldMoney: oldMoney, oldMoneyMark: oldMoneyMark, TIER_NAMES: TIER_NAMES, ACTIVATE_BADGES_BLOCK: ACTIVATE_BADGES_BLOCK, BACKER_ASSET: BACKER_ASSET, backersFrom: backersFrom };
+  var API = { LADDER: LADDER, ladderOf: ladderOf, furnaceOf: furnaceOf, DEFS: DEF, LIST: DEFS.map(function (d) { return d[0]; }), WEEK: WEEK, WEEK_ANCHOR: WEEK_ANCHOR, DEX: DEX, compute: compute, score: score, img: img, label: label, ruleText: ruleText, recapLine: recapLine, OLD_MONEY_NAME: OLD_MONEY_NAME, oldMoney: oldMoney, oldMoneyMark: oldMoneyMark, TIER_NAMES: TIER_NAMES, ACTIVATE_BADGES_BLOCK: ACTIVATE_BADGES_BLOCK, BACKER_ASSET: BACKER_ASSET, backersFrom: backersFrom };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.V2Badges = API;
   if (typeof document === 'undefined' || !document.getElementById) return;

@@ -26,7 +26,7 @@ ok(sp.every(p => p.species && !p.community && p.stage >= 0), 'season pets are no
 ok(Z && Z.sold === 13 && Z.bought[A] === 3 && Z.bought[B] === 10, 'supply counted (sold ' + (Z && Z.sold) + ')');
 ok(Z.pts[B] === 50, 'B: 10 + 10 x 5 capped at 50 a day (' + Z.pts[B] + ')');
 ok(Z.pts[A] === 1225, 'A: 25 + 24 days x 50 = 1,225 (' + Z.pts[A] + ')');
-const late = w.log.filter(l => l.tx === rows[rows.length - 1].tx_hash).pop(); ok(late && late.kind === 'rejected', 'after the season: rejected');
+const late = w.log.filter(l => l.tx === rows[rows.length - 1].tx_hash && !l.rejectBack).pop(); /* from the safety-net gate a refused burn also writes a Pantry row */ ok(late && late.kind === 'rejected', 'after the season: rejected');
 ok(Z.settled && Z.decided === G + L - 1 + 6, 'settled at end + 6');
 ok(Z.tiers[A] === 4 && !Z.tiers[B], 'tiers: A Diamond Hands, B none');
 ok(Z.freeEggs.length === 1 && w.byId[Z.freeEggs[0]].owner === A && w.byId[Z.freeEggs[0]].season === 1, 'Diamond Hands free season egg');

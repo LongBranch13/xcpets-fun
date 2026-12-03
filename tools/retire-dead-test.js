@@ -100,8 +100,11 @@ try {
 }
 
 ok(V.retireDeadGate() === GATE, 'the activation block is restored');
+const TIER = V.retireTierGate ? V.retireTierGate() : null;
+if (V._setRetireTierActivation) V._setRetireTierActivation(null);
 const note = V.retireDeadBanner();
-ok(note.indexOf('977,026') >= 0 && note.indexOf('14 game days') >= 0, 'the player note names block 977,026 and the 14 game days');
+if (V._setRetireTierActivation) V._setRetireTierActivation(TIER);
+ok(note.indexOf('977,026') >= 0 && note.indexOf('14 game days') >= 0, 'the player note names block 977,026 and the 14 game days (before the tier rule, tools/retire-tier-test.js)');
 ok(V._retireDeadSweep(world([pet(60, LAST)], 977025), 977025) === 0, 'the block before activation does not retire a pet that has been dead much longer than 14 days');
 ok(V._retireDeadSweep(world([pet(61, LAST)], 977026), 977026) === 1, 'at activation that pet retires');
 ok(V._retireDeadSweep(world([pet(62, 976600)], 977026), 977026) === 0, 'a pet fed after the pause does not retire at activation');

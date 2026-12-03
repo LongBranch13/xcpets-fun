@@ -57,7 +57,8 @@ ok(V.sendBlock(w, { tag: 'pet:raid:' + mine[2], amount: raidAmt / 10 }, tip, { m
 /* 3) hatches and packs priced */
 const h1 = V.sendBlock(w, { tag: 'pet:hatch', amount: 1 }, tip, { me: A, pending: [] });
 ok(/below hatch cost/.test(h1 || ''), 'an underpaid hatch is refused (' + h1 + ')');
-ok(V.sendBlock(w, { tag: 'pet:hatch', amount: BIG }, tip, { me: A, pending: [] }) === null, 'a paid hatch passes');
+ok(V.sendBlock(w, { tag: 'pet:hatch', amount: V.costAt(w, 69, tip + 1) }, tip, { me: A, pending: [] }) === null, 'a hatch paid at its price passes');
+ok(/but the price at block/.test(V.sendBlock(w, { tag: 'pet:hatch', amount: BIG }, tip, { me: A, pending: [] }) || ''), 'a hatch paid far above its price is refused (halving keep audit: overpaySendWhy)');
 
 /* 4) season eggs */
 const sp = n => V.seasonPlan(w, tip + 1, n);
