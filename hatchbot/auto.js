@@ -6,6 +6,7 @@
  * Not ported (owner turned them off): HatchBot's own meme posts, Q&A/mention answers, the box video clip handoff.
  * Already posted by the GitHub Actions announcer (.github/workflows/hatchbot.yml + hatchbot/announce.js), so not
  * repeated here: halving and Fire Sale warnings, Pantheon seats, Legendary/Mythic gifts and swaps, raids, seasons, zombies. */
+import * as FAST from "./fast.mjs"; /* fast lane for the biggest moments (Dec 3 2026) */
 import * as FOMO from "./fomo.mjs"; /* one true urgency line under posts (Nov 24 2026, Jake: "have hatchbot create fomo") */
 const SITE = "https://xcpets.fun", NODE = "https://node.xcpets.fun";
 const TIER = ["Common", "Uncommon", "Rare", "Legendary"], STAGE = ["Egg", "Hatchling", "Juvenile", "Adult", "Elder", "Mythic"];
@@ -344,7 +345,7 @@ export function lagPosts(meta, tip, st, C) {
 }
 
 /* ---------------------------------------------------------------- routines (pet of the day, fight night, motel, leaderboard) */
-const ROUTINES = { pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 } };
+const ROUTINES = { keeper: { weekday: 0, hour_ct: 17, max_per_day: 1 }, pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 } };
 const QUIET = { start: 10, end: 21 };
 function topPets(P, n) { /* the ⭐ Pet Score from api/pets.json (its rarityScore column is PetScore.compute on the full replay, the number the site's ⭐ chip shows; Nov 28 2026: posts said "Rarity Score", which on the site is the 💎 trait rarity, a different number) */
   const out = [];
@@ -352,7 +353,27 @@ function topPets(P, n) { /* the ⭐ Pet Score from api/pets.json (its rarityScor
   out.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
   return out.slice(0, n).map((r) => petOf(P, r));
 }
-export function routinePosts(P, W, st, C, nowMs, force) {
+/* Keeper of the Week (Dec 3 2026 audit, Jake: "I like all the suggestions"): every Sunday at 5 PM CT the biggest burner of the last 1,008
+   blocks (about a week) gets the crown, named by their best pet, never by wallet. The game's own wallet never wins (its launch burns are
+   not a player's). A wallet with no living pet passes the crown to the next burner. */
+const GAME_WALLETS = new Set(["bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4"]); /* CEM_OWNER_ADDR in js/v2-rules.js */
+export const KEEPER_BLOCKS = 1008;
+export function keeperOfWeek(rows, P, tip) {
+  const by = new Map(), lo = tip - KEEPER_BLOCKS;
+  for (const r of rows || []) { if (r.status !== "valid" || !(r.block_index > lo && r.block_index <= tip) || GAME_WALLETS.has(r.source)) continue; const w = by.get(r.source) || { sats: 0n, n: 0 }; w.sats += BigInt(r.quantity); w.n++; by.set(r.source, w); }
+  if (!by.size) return null;
+  const idx = new Map(); P.d.owner.forEach((a, i) => idx.set(a, i));
+  const best = new Map(); for (const r of P.rows) { if (r[10] || !(r[8] === 0 || r[0] === 1765)) continue; const b = best.get(r[11]); if (!b || (r[4] || 0) > (b[4] || 0)) best.set(r[11], r); }
+  const ranked = [...by.entries()].sort((a, b) => (b[1].sats > a[1].sats ? 1 : b[1].sats < a[1].sats ? -1 : 0));
+  for (const [addr, w] of ranked) { const r = best.get(idx.get(addr)); if (r) return { pet: petOf(P, r), sats: w.sats, burns: w.n, burners: by.size }; }
+  return null;
+}
+export function keeperText(k) {
+  const p = k.pet, whole = (k.sats / 100000000n).toLocaleString("en-US");
+  return "\u{1F451} KEEPER OF THE WEEK \u{1F451}\nThe keeper of " + p.name + " #" + p.id + " the " + p.label + " burned " + whole + " XCPETS this week in " + fmt(k.burns) + " burn" + (k.burns === 1 ? "" : "s") +
+    ", more than any of the other " + fmt(k.burners - 1) + " burners. \u{1F525}\nThe crown is theirs until next Sunday. Come and take it. \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id;
+}
+export function routinePosts(P, W, st, C, nowMs, force, boot) {
   const R = C.routines || {}, t = ctParts(nowMs), out = [];
   st.rt = st.rt || { sent: {}, perDay: {}, last: {} };
   const ok = (name) => {
@@ -366,6 +387,7 @@ export function routinePosts(P, W, st, C, nowMs, force) {
     return true;
   };
   const push = (name, key, text, photoId, photoWait) => { if (st.rt.sent[key] && !force) return; out.push({ type: name, prio: 2, keys: [key], routine: name, block: P ? P.tip : 0, text, photoId, photoWait }); };
+  if (P && boot && ok("keeper")) { const k = keeperOfWeek(boot.rows, P, Math.min(P.tip, +boot.tip || P.tip)); if (k) push("keeper", "keeper:" + t.date, keeperText(k), k.pet.id); }
   if (P && ok("pet_of_day")) {
     const top = topPets(P, 50), recent = new Set(st.rt.potd || []), pool = top.filter((p) => !recent.has(p.id)), p = (pool.length ? pool : top)[h32(t.date) % (pool.length || top.length || 1)];
     if (p) push("pet_of_day", "potd:" + t.date, "\u{1F31F} Pet of the Day: " + p.name + " #" + p.id + ", " + an(TIER[p.tier]) + " " + TIER[p.tier] + " " + p.label + " with a \u2B50 Pet Score of " + p.score + " (rank #" + fmt(p.rank) + "). Look upon it \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id, p.id);
@@ -585,7 +607,7 @@ async function drain(env, st, C, nowMs, tg) {
   try { const r = await sendOne(env, it, tg); if (!r.ok) console.log("auto post failed", it.type, r.status); } catch (e) { console.log("auto post error", it.type, e && e.message); }
   return 1;
 }
-const anyOn = (C) => Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
+const anyOn = (C) => C.fast === true || Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
 
 /* One cron run. Posts at most one queued item per run (cron is every 2 minutes); looks at the chain every watch_every_min. */
 export async function autoTick(env, C, tg, nowMs, opt) {
@@ -604,15 +626,41 @@ export async function autoTick(env, C, tg, nowMs, opt) {
     enqueue(st, res.posts || [], nowMs); res.queued = (res.posts || []).length; delete res.posts;
     if (stateSig(st) !== before) { await saveState(env, st); res.saved = true; }
   }
+  if (res.fastDue && res.fastDue.length) { res.fast = await fastPost(env, st, res.fastDue, res.fastTip, nowMs, tg); delete res.fastDue; await saveState(env, st); }
+  delete res.fastDue; delete res.fastTip;
   res.sent = await drain(env, st, C, nowMs, tg);
   return res;
+}
+/* ---------------------------------------------------------------- fast lane (hatchbot/fast.mjs)
+   The Worker's own claims live in ONE KV key (hb:fast), written only when a big moment is claimed: a few writes a week. */
+const FAST_KV = "hb:fast";
+async function fastClaims(env) { const K = kv(env); if (!K) return undefined; try { return JSON.parse(await K.get(FAST_KV) || "null") || {}; } catch (e) { return undefined; } }
+/** claimKeys(env, keys, by, nowMs): POST /claim (the announcer, by 'gh') and the Worker's own posts (by 'cf'). Returns the keys the other side has,
+    or null when the store could not be read (then the Worker posts nothing: the announcer will). */
+export async function claimKeys(env, keys, by, nowMs) {
+  const all = await fastClaims(env); if (all === undefined) return null;
+  const before = JSON.stringify(all), taken = FAST.claim(all, keys, by, nowMs);
+  if (JSON.stringify(all) !== before && !env.__dry) await kv(env).put(FAST_KV, JSON.stringify(all));
+  return taken;
+}
+async function fastPost(env, st, due, tip, nowMs, tg) {
+  let sent = 0;
+  for (const e of due) {
+    const taken = await claimKeys(env, [e.key], "cf", nowMs);
+    if (taken === null) { console.log("fast lane: claims unreadable, leaving " + e.key + " to the announcer"); continue; }
+    FAST.done(st.fast, e.key); /* posted, or the announcer has it: never again */
+    if (taken.length) continue;
+    try { const r = await sendOne(env, { text: e.text + FAST.lateLine(e.block, tip), photoId: e.petId || null }, tg); if (r && r.ok) sent++; else console.log("fast lane post failed", e.key, r && r.status); }
+    catch (err) { console.log("fast lane post error", e.key, err && err.message); }
+  }
+  return sent;
 }
 /* Look at the feeds once and return new posts. First look for each part records the state and posts nothing. */
 export async function watch(st, C, nowMs, opt) {
   opt = opt || {};
   const ch = C.chain || {}, wantChain = C.__all || Object.values(ch).some((v) => v === true), wantRt = C.__all || Object.values(C.routines || {}).some((v) => v === true);
   const out = { posts: [] }, meta = await loadMeta();
-  const needP = wantChain || wantRt || C.recap === true, needW = wantChain || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
+  const needP = wantChain || wantRt || C.recap === true || C.fast === true, needW = wantChain || C.fast === true || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
   let P = null, W = null;
   if (needW) W = await loadWorld(); /* world first: its big root.json is dropped before pets.json is parsed (Worker memory is 128 MB) */
   if (needP) P = await (opt.pets || loadPets)(); /* opt.pets lets worker.js share its cached pet list instead of holding two copies */
@@ -635,7 +683,9 @@ export async function watch(st, C, nowMs, opt) {
   }
   if ((C.warnings || {}).feed_lag === true || C.__all) out.posts.push(...lagPosts(meta, await chainTip(), st, C));
   if (wantRt) {
-    const rp = routinePosts(P, W, st, C, nowMs, opt.forceRoutines);
+    const t0 = ctParts(nowMs), wantKeeper = (C.routines || {}).keeper === true && (opt.forceRoutines || (t0.wd === ROUTINES.keeper.weekday && t0.h === ROUTINES.keeper.hour_ct && !((st.rt || {}).sent || {})["keeper:" + t0.date]));
+    let boot = null; if (wantKeeper && P) try { boot = await getJson(SITE + "/api/boot.json", 60); } catch (e) { out.keeperError = e.message; } /* boot.json only on the one Sunday hour */
+    const rp = routinePosts(P, W, st, C, nowMs, opt.forceRoutines, boot);
     if (!st.rtInit && !opt.forceRoutines) { st.rtInit = nowMs; rp.forEach((x) => { st.rt.sent[x.keys[0]] = nowMs; }); out.routinesBaseline = rp.length; } /* first look: posts nothing */
     else out.posts.push(...rp);
   }
@@ -650,6 +700,16 @@ export async function watch(st, C, nowMs, opt) {
     }
   }
   if (C.fomo !== false) withFomo(out.posts, fomoState(W, P, st));
+  /* fast lane: the biggest moments in the published world, posted by the Worker when the GitHub announcer has not claimed them in time */
+  if (C.fast === true && W && W.folder && P) {
+    try {
+      st.fast = st.fast || {};
+      const summary = await getJson(W.folder + "view/summary.json", 60), rlog = await loadRecentLog(W);
+      const evs = FAST.events({ summary, log: rlog ? rlog.log : [], pet: (id) => petOf(P, rowById(P, +id)), names: opt.fastNames || {} });
+      const r = FAST.step(st.fast, evs, Math.max(W.tip, +summary.tip || 0), nowMs, C.limits.fast_wait_min);
+      if (r.first) out.fastBaseline = evs.length; else if (r.due.length) { out.fastDue = r.due; out.fastTip = Math.max(W.tip, P.tip); }
+    } catch (e) { out.fastError = String(e && e.message || e); }
+  }
   return out;
 }
 

@@ -1,8 +1,10 @@
 {
   "_note": "HatchBot automatic posts (Cloudflare Worker cron). Every switch is OFF. Nothing posts unless announce is true AND that post type is true. Change a switch here in the repo (never only in Cloudflare): the next deploy picks it up. Owner approval needed before any switch goes true.",
   "announce": true,
+  "_fast": "Dec 3 2026 (Jake approved the audit's fast lane): Pantheon seats, Gods with no seat, seat battles, Cold Storage and raid kills post from this Worker when the GitHub announcer has not claimed them within fast_wait_min minutes (hatchbot/fast.mjs). Never more than one post per moment.",
+  "fast": true,
   "_quiet": "Nov 25 2026 (Jake: HatchBot posts too much, about 90 a day). This Worker now posts at most 8 a day, 3 an hour, 10 min apart; tokenized pets go out as one roundup every 6 h. Breeding news moved into the announcer's 6-hourly Motel roundup (hatchbot/announce.js), so hybrids and motel_alert are off here.",
-  "limits": { "max_per_day": 8, "max_per_hour": 3, "min_gap_s": 600, "expire_hours": 6, "stale_blocks": 36, "watch_every_min": 10, "legendary_digest_hours": 3, "burn_step": 1000000, "pet_count_step": 10000, "ties_digest_hours": 6 },
+  "limits": { "max_per_day": 8, "max_per_hour": 3, "min_gap_s": 600, "expire_hours": 6, "stale_blocks": 36, "watch_every_min": 10, "legendary_digest_hours": 3, "burn_step": 1000000, "pet_count_step": 10000, "ties_digest_hours": 6, "fast_wait_min": 15 },
   "chain": {
     "hatch_highlights": false,
     "hybrids": false,
@@ -16,6 +18,8 @@
   "spamcity": true,
   "warnings": { "feed_lag": true, "lag_blocks": 12, "caught_up_blocks": 3 },
   "routines": {
+    "_keeper": "Dec 3 2026 (Jake liked the audit idea): Sunday 5 PM CT, the week's biggest burner gets the crown, named by their best pet, never by wallet.",
+    "keeper": true,
     "pet_of_day": true,
     "fight_night": true,
     "motel_alert": false,
