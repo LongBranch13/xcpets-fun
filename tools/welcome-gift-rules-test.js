@@ -18,7 +18,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const logs = (w, n) => w.log.slice(w.log.length - n);
+const logs = (w, n) => { const L0 = w.log.filter(l => !l.rejectBack); return L0.slice(L0.length - n); }; /* from the safety-net gate a refused burn's amount goes to the Pantry in a row of its own */
 
 /* 1. parse, list, gate off */
 ok(V.parseTag('pet:welcome').action === 'welcome' && V.parseTag('pet:welcome:1').action !== 'welcome', 'parseTag reads pet:welcome (and nothing longer)');
@@ -66,6 +66,7 @@ ok(!L.includes(player) && l3.kind === 'rejected' && /not on the holder welcome l
 ok(/not on the holder welcome list/.test(V.sendBlock(w0, V.welcomePlan(), tip, { me: player }) || ''), 'pre-sign: a wallet not on the list is refused');
 const lateB = (() => { let b = nb; while (V.welcomeOpen(b)) b += 144; return b; })();
 const w3 = run([row(me, 'pet:welcome', lateB)], lateB), l4 = logs(w3, 1)[0];
+if (V.safetyNetOn && V.safetyNetOn(lateB)) ok(w3.log.some(l => l.rejectBack && l.src === me && l.block === lateB), 'the late claim\'s dander goes back into the Pantry (safety net)');
 ok(l4.kind === 'rejected' && /ended/.test(l4.msg) && !(w3.welcome && w3.welcome[me]), 'a claim after ' + V.WELCOME_DAYS + ' game days is rejected (block ' + lateB + '): ' + l4.msg);
 ok(/ended/.test(V.sendBlock(w0, V.welcomePlan(), lateB - 1, { me }) || ''), 'pre-sign: a late claim is refused');
 const w4 = run([row(me, 'pet:welcome', nb, 0)], nb), l5 = logs(w4, 1)[0];
