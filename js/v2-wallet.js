@@ -100,7 +100,7 @@
       var ch = -1; d.outs.forEach(function (x, i) { if (!x.opReturn && (res.btc_change == null || x.value === Number(res.btc_change))) ch = i; });
       lastChange = ch >= 0 && txid ? { u: txid + ':' + ch, at: t } : null; } catch (e) { /* undecodable: keep going, node view only */ } saveSpent();
   }
-  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } }
+  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } try { if (a) document.documentElement.classList.remove('no-me', 'fv-new'); } catch (e) { } } /* boot-look no-me: a wallet now = its pet bars show */
   /* wallet-one-window (2026-10-22): XCP Wallet opens a NEW extension window (chrome.windows.create) for every connect/sign request the page makes;
    * the page cannot name, focus or reuse that window. So never have two wallet requests open at once: concurrent connects share one promise,
    * and a second burn while one is waiting for approval is refused with a hint instead of opening another window. */

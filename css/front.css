@@ -71,3 +71,4 @@ html.fv3-quiet .fv3-dot{background:#9aa0a6;animation:none}html.fv3-quiet .fv3-ti
 @keyframes fv3New{0%{background:#ffd23f33}100%{background:transparent}}.fv3-tick.fv3-new{animation:fv3New 2s ease-out}
 /* first-home (Dec 3 2026): a brand-new visitor sees the game and its button first (js/boot-look.js sets html.fv-new) */
 html.fv-new #statusLine,html.fv-new #mainTop{display:none}
+html.fv-new #halvingRibbon{display:none}
