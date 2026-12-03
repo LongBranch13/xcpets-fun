@@ -698,7 +698,11 @@
   function needNow() { var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } return v ? v.need | 0 : 0; }
   /* the grave's must-have pet is met without the slider's pets (by gear you picked, or pieces you already gave) */
   function needMetBase(need) { var H = heldParts(); return selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
-  function qrPool() { var pool = visible().slice().sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), need = needNow();
+  /* VALUE FIRST (Dec 3 2026, after Evan's 1,000-pet halo pledge): every offered pet costs the same XCPETS, so the slider takes the pets that
+   * add the most power per pet first (the engine's own share per kind: rarity, ripe 1.5 times), not the lowest rarity. Inside one rarity the
+   * order is the rules' count-burn order (ripe first, lowest stage, lowest number), so one count burn still carries the pick. */
+  function qrPool() { var E = eng(), kv = {}; function val(p) { var k = (p.tier | 0) + (p.ripe ? 'r' : ''); if (kv[k] == null) { var wp = E.w.byId[p.id]; kv[k] = wp ? shareOf(wp) : 0; } return kv[k]; }
+    var pool = visible().slice().sort(function (a, b) { return (val(b) - val(a)) || (b.tier - a.tier) || (b.ripe - a.ripe) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), need = needNow();
     if (need > 0 && !needMetBase(need)) { var k = -1; for (var i = 0; i < pool.length; i++) if (pool[i].tier >= need) { k = i; break; }
       if (k > 0) pool.unshift(pool.splice(k, 1)[0]); else if (k < 0) { var r1 = A.mine.filter(function (p) { return !p.why && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); })[0]; if (r1) pool.unshift(r1); } }
     return pool; }
@@ -716,6 +720,8 @@
       var k2 = keep * (1 - sh[kd]), p = dp * Math.min(capT, 1 + 2 * (1 - k2));
       if (p - pw[pw.length - 1] < 1 && !(i === 0 && first && q.tier >= need)) { dead[kd] = 1; continue; } keep = k2; list.push(q); pw.push(p); }
     QR = { key: k, list: list, pw: pw, base: dp, n: Math.min(QR.n, list.length), pool: pool.length, full: full }; return QR; }
+  /* the XCPETS n slider pets cost at the price per pet (V2Rules.cemRunsCost for a seance of n); on every chip, so the price of the last levels is in sight */
+  function qrX(n) { var c = A.ctx, V = c.V; if (!(n > 0) || !V.cemRunsCost) return 0; try { return V.cemRunsCost(c.w, A.grave && A.grave.open ? 'alt' : 'seance', n, bk()) || 0; } catch (e) { return 0; } }
   function qrLevel(t) { var mi = mile(t); return mi < 0 ? 'Zombie' : mi === MILES.length - 1 ? 'Maxed' : MILES[mi][1]; }
   /* one chip per level the slider can reach (the fewest pets that get there), and Max */
   function qrChips(Q) { var out = [], t0 = Q.base ? Q.pw[0] / Q.base : 1, seen = {};
@@ -723,7 +729,7 @@
     var mx = Q.list.length; if (mx && !seen[mx]) out.push([mx, 'All']); return out; }
   function qrPaint(n) { var Q = qrBuild(), mx = Q.list.length, rng = document.getElementById('altQN'); if (!rng) return; n = Math.max(0, Math.min(mx, n | 0)); Q.n = n;
     rng.max = Math.max(1, mx); rng.disabled = !mx; if (+rng.value !== n) rng.value = n; document.getElementById('altQOut').textContent = fmt(n);
-    var ch = qrChips(Q); document.getElementById('altQChips').innerHTML = ch.map(function (c) { return '<button type="button" class="q" data-qn="' + c[0] + '" aria-pressed="' + (c[0] === n) + '">' + esc(c[1]) + ' <small>' + fmt(c[0]) + '</small></button>'; }).join('');
+    var ch = qrChips(Q); document.getElementById('altQChips').innerHTML = ch.map(function (c) { var x = qrX(c[0]); return '<button type="button" class="q" data-qn="' + c[0] + '" aria-pressed="' + (c[0] === n) + '">' + esc(c[1]) + ' <small>' + fmt(c[0]) + (x ? ' · ' + (x >= 100 ? fmt(Math.round(x)) : Math.round(x * 100) / 100) + ' XCPETS' : '') + '</small></button>'; }).join('');
     var by = [0, 0, 0, 0], rp = 0; Q.list.slice(0, n).forEach(function (p) { by[Math.max(0, Math.min(3, p.tier | 0))]++; if (p.ripe) rp++; });
     document.getElementById('altQTiers').innerHTML = by.map(function (c, i) { return c ? '<span class="alt-qt' + i + '">' + fmt(c) + ' ' + TL[i] + '</span>' : ''; }).join('') + (rp ? '<span>🍂 ' + fmt(rp) + ' ripe</span>' : '');
     var pw = Q.pw[n] || 0, t = Q.base ? pw / Q.base : 1; document.getElementById('altQPow').textContent = fmt(Math.round(pw)); document.getElementById('altQLv').textContent = n || heldParts().n ? qrLevel(t) : '-';
@@ -731,7 +737,7 @@
     var hs = headStartNow(), locked = !!(hs && A.ctx.ME && A.ctx.ME !== hs.owner), go = document.getElementById('altQGo'), on = A.offered.length;
     go.disabled = locked || !on || !!(A.run && A.run.busy); go.textContent = '🔪 SACRIFICE ' + fmt(on) + ' PET' + (on === 1 ? '' : 'S');
     var all = visible().length, why = !Q.base ? '' : !mx ? (all ? 'Maxed out: more pets would add under 1 power each. Keep them for your next zombie.' : (A.loading ? 'Loading your pets…' : 'No pets in this filter can go in.')) :
-      'Ripe 🍂 pets go in first, then the lowest rarity' + (A.filt === 'all' ? '' : ' in this filter') + '. ' + (Q.full ? 'Up to ' + fmt(QMAX) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would add under 1 power each, so they stay out (no pets burned for nothing).' : '');
+      'The pets that add the most power per XCPETS go in first' + (A.filt === 'all' ? '' : ' in this filter') + ' (every pet costs the same). ' + (Q.full ? 'Up to ' + fmt(QMAX) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would add under 1 power each, so they stay out (no pets burned for nothing).' : '');
     document.getElementById('altQOrder').textContent = locked ? 'Owner\'s head start: only the last owner can raise this Mythic for ' + hs.left + ' more block' + (hs.left === 1 ? '' : 's') + '.' : why; }
   /* the slider's pick becomes the offering (pets picked by hand are replaced); gear and pieces already given stay */
   function qrSet(n) { var Q = qrBuild(); n = Math.max(0, Math.min(Q.list.length, n | 0)); if (A.run && A.run.busy) return; var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; }
