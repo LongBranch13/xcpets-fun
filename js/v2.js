@@ -1320,8 +1320,9 @@
       var kb = d.querySelector('.keepbtn'); if (kb) kb.onclick = function (e) { e.stopPropagation(); e.preventDefault(); toggleKeep(p.id); }; /* favorite-star-restore */
       var cb = d.querySelector('.pick-cb'); if (cb) cb.onclick = function (e) { e.stopPropagation(); if (window.UXB) UXB.cardTap(p.id, e); else toggle(p.id); };
       if (!p.dead && window.UXB) { d.insertAdjacentHTML('beforeend', '<button type="button" class="q openbtn" aria-label="Open #' + p.id + '">Open ▸</button>');
-        d.onclick = function (e) { if (e.target.closest('a')) return; /* build fix: card opens detail again; shift-click or Select mode selects (mypets-checkbox: restored) */ if (!e.target.closest('.openbtn') && (e.shiftKey || document.body.classList.contains('selmode'))) return UXB.cardTap(p.id, e); goPet(p.id, e); }; }
-      else d.onclick = function (e) { goPet(p.id, e); }; /* P10 (owner 2026-10-21): a card opens the pet page directly (Ctrl/Cmd-click: new tab) */
+        d.onclick = function (e) { if (e.target.closest('a')) return; /* build fix: card opens detail again; shift-click or Select mode selects (mypets-checkbox: restored) */ if (!e.target.closest('.openbtn') && (e.shiftKey || document.body.classList.contains('selmode'))) return UXB.cardTap(p.id, e); if (window.V2PetSheet && V2PetSheet.open(p.id, e)) return; goPet(p.id, e); }; } /* pet-sheet (Dec 3 2026, Jake: redesign 1): a tap opens the quick sheet over My Pets (js/v2-pet-sheet.js); Ctrl/Cmd-click or ?sheet=0 = the pet page */
+      else d.onclick = function (e) { if (!p.dead && window.V2PetSheet && V2PetSheet.open(p.id, e)) return; goPet(p.id, e); }; /* P10 (owner 2026-10-21): a card opens the pet page directly (Ctrl/Cmd-click: new tab) */
+      d.onkeydown = function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === d) { e.preventDefault(); d.click(); } }; /* keyboard: a focused card opens like a tap (it had tabIndex 0 and no key handler) */
       return d; }
     renderPets.mk = mk; /* mypets-swipe: the One at a time view reuses the exact grid card (display only) */
     function put(ps, before) { var f = document.createDocumentFragment(); mk.reuse = true; var ds; try { ds = ps.map(function (p) { var d = mk(p); f.appendChild(d); return [d, p]; }); } finally { mk.reuse = false; } if (before) box.insertBefore(f, before); else box.appendChild(f);
