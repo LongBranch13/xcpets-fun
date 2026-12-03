@@ -10,26 +10,33 @@
 name: wallet-ladder
 on:
   pull_request:
+    # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
+    types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: 'wallet-ladder-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   ladder:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
+    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "ci-lane-${{ matrix.lane }}", queue: max }
     continue-on-error: ${{ matrix.big }}
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
       matrix:
         include:
-          - { name: small, rungs: 'new,gone,one,small', big: false }
-          - { name: middle, rungs: 'hundred,keen', big: false }
-          - { name: huge, rungs: 'huge', big: true }
-          - { name: biggest, rungs: 'biggest', big: true }
-          - { name: bigload, rungs: 'huge,biggest', big: false, load: true }
-          - { name: cemetery, rungs: 'owner', big: false, cem: true }
+          - { name: small, lane: 4, rungs: 'new,gone,one,small', big: false }
+          - { name: middle, lane: 5, rungs: 'hundred,keen', big: false }
+          - { name: huge, lane: 6, rungs: 'huge', big: true }
+          - { name: biggest, lane: 4, rungs: 'biggest', big: true }
+          - { name: bigload, lane: 5, rungs: 'huge,biggest', big: false, load: true }
+          - { name: cemetery, lane: 6, rungs: 'owner', big: false, cem: true }
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

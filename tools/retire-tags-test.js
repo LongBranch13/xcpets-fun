@@ -7,6 +7,7 @@
  *   4. open Rug Me ads close at the gate; the send guard blocks retired tags; the feed planner stops offering pet:fl / fa / fx / fy.
  *   5. pet:dc (daily chores) works after its gate while retired tags are rejected.   node tools/retire-tags-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { ROOT } = require('./lib/load-rules');
 const { load } = require('./lib/fork-replay'); /* one full replay, then scenarios continue from that checkpoint */
@@ -40,7 +41,7 @@ ok(strip(w0) === strip(w1) && stripLog(w0) === stripLog(w1), 'full replay of ' +
 const idsOf = t => [t.petId, t.a, t.b, t.mine, t.theirs, t.grave, t.zombie, t.target].concat(t.ids || []).filter(x => typeof x === 'number' && x > 0);
 const sample = {}; rows.forEach(r => { let s; try { s = unhex(r.tag); } catch (e) { return; } const t = V.parseTag(s); if (t && V.RETIRED_ACTIONS[t.action] && idsOf(t).every(id => w0.byId[id])) sample[t.action] = { tag: s, src: r.source, amt: r.quantity / 1e8 }; });
 const owner = Object.keys(w0.pets.reduce((m, p) => { if (p.owner && !p.dead && !p.released && !p.community) m[p.owner] = 1; return m; }, {}))[0];
-const mine = w0.pets.filter(p => p.owner === owner && !p.dead && !p.released), pa = mine[0] ? mine[0].id : 1, pb = mine[1] ? mine[1].id : 2;
+const mine = w0.pets.filter(p => p.owner === owner && !p.dead && !p.released && LP.lasts(V, p, LP.until(w0.tip))), pa = mine[0] ? mine[0].id : 1, pb = mine[1] ? mine[1].id : 2;
 [['sd', 'pet:sd:' + pa + ':' + pb], ['tt', 'pet:tt:' + pa + '.' + pb + ':' + pa + '.' + pb], ['join', 'pet:join:1:' + pa], ['unad', 'pet:unad:1'], ['release', 'pet:rel:' + pa], ['rug', 'pet:rug:' + pa + ':1'], ['wsign', 'pet:sign']]
   .forEach(([k, tag]) => { if (!sample[k]) sample[k] = { tag, src: owner, amt: 1 }; });
 ok(Object.keys(V.RETIRED_ACTIONS).every(k => sample[k] && V.parseTag(sample[k].tag).action === k), 'a sample burn for every retired action (' + Object.keys(V.RETIRED_ACTIONS).length + ': ' + Object.keys(sample).map(k => sample[k].tag.split(':').slice(0, 2).join(':')).join(', ') + ')');

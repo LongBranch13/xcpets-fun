@@ -7,6 +7,7 @@
  *  3. gate on: finish() gives them no meal (not hungry) and pet:feed / pet:fm refuse them ('Mythic (does not eat)').
  *   node tools/mythic-full-test.js [--boot FILE]   (one live replay, then forks) */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -25,7 +26,7 @@ const G0 = V.ACTIVATE_MYTHIC_FULL_BLOCK; ok(G0 === 978100, 'ACTIVATE_MYTHIC_FULL
 V._setMythicFullActivation(null); /* fixtures age past the real gate: the "before" checks run with the gate cleared */
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 /* 1. moved Mythics below their owner's line: Mythic (stage 5, ascended), but a meal on the owner's ladder */
-const moved = w0.pets.filter(p => !p.dead && !p.released && !p.community && p.ascended && p.stage === 5 && p.nextMeal > 0);
+const moved = w0.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(nb)) && !p.released && !p.community && p.ascended && p.stage === 5 && p.nextMeal > 0);
 console.log('     moved Mythics below their owner\'s Mythic line at ' + tip + ': ' + moved.length + ' (' + moved.slice(0, 8).map(p => '#' + p.id).join(' ') + ')');
 if (!moved.length) { console.log('     none left on the live chain: the live checks are skipped'); process.exit(fails ? 1 : 0); }
 const home = moved.filter(p => !V.questAway(p, nb)); /* a pet away on a quest is refused for that reason first */
