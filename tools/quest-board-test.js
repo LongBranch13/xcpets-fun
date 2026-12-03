@@ -39,4 +39,15 @@ clicks.send();
 chk('Send: one confirm sheet with 20 quest burns, best odds first, the rules\' own plans', sent.length === 1 && sent[0].plans.length === 20 && sent[0].plans[0].tag === 'pet:quest:40:kek' && sent[0].plans.every(p => /^pet:quest:\d+:kek$/.test(p.tag)) && /20 Mythics to Lord Kek/.test(sent[0].t), JSON.stringify(sent[0] && sent[0].plans.slice(0, 2)));
 chk('after sending, the picks clear', !/<b>\d+<\/b> Mythics? ·/.test(host.innerHTML));
 chk('the pet with a quest burn on its way is never offered', !/data-qbx="5"/.test(host.innerHTML));
+// party quests (rules gate on): one pet:qp burn per 50 Mythics, a burn on its way counts its pets as away
+let asked = null; V.qpOn = () => true; V.QP_MAX = 50; V.parseTag = t => /^pet:qp:/.test(t) ? { action: 'qparty' } : null; V.qpIds = () => [7, 8];
+V.questPartyPlans = (w, a, c, ids) => { asked = { a, c, ids }; const out = []; for (let i = 0; i < ids.length; i += 50) out.push({ tag: 'pet:qp:K' + i, amount: 1, petIds: ids.slice(i, i + 50) }); return out; };
+sx.V2UI.myPendingTags = () => ['pet:quest:5:spam', 'pet:qp:SV:K0:2C'];
+QB.draw(true); clicks['d:kek'](); clicks['p:max']();
+chk('party: a party burn on its way counts its Mythics as away', !/data-qbx="7"/.test(host.innerHTML) && !/data-qbx="8"/.test(host.innerHTML) && /<b>4<\/b> away/.test(host.innerHTML), host.innerHTML.slice(0, 200));
+chk('party: Pick takes every ready Mythic (37), more than 20 per round', /<b>37<\/b> Mythics/.test(host.innerHTML) && /One burn takes up to 50 Mythics/.test(host.innerHTML));
+sent.length = 0; clicks.send();
+chk('party: Send asks the rules for party burns with the picked Mythics (by number) and sends those plans', asked && asked.a === ME && asked.c === 'kek' && asked.ids.length === 37 && asked.ids.every((x, i, A) => !i || A[i - 1] < x) && sent.length === 1 && sent[0].plans.length === 1 && sent[0].plans[0].petIds.length === 37, JSON.stringify(asked && asked.ids.slice(0, 5)));
+V.questPartyPlans = () => null; QB.draw(true); clicks['d:kek'](); clicks['p:max'](); sent.length = 0; clicks.send();
+chk('party: no party plan (list moved) = one burn per Mythic, at most 20', sent.length === 1 && sent[0].plans.length === 20 && sent[0].plans.every(p => /^pet:quest:\d+:kek$/.test(p.tag)));
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

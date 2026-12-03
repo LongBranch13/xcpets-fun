@@ -18,10 +18,15 @@
   function tip() { var S = window.V2Mock && V2Mock.state && V2Mock.state(); return (S && S.tip) || 0; }
   function me() { return (window.V2Mock && V2Mock.ME) || (window.V2UI && V2UI.ME) || ''; }
   function viewOnly() { try { return !!(window.V2View && V2View.viewOnly && V2View.viewOnly()); } catch (e) { return false; } }
-  function pendQuest() { var out = {}; try { (window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) out[m[1]] = 1; }); } catch (e) { } return out; }
+  /* party quests (rules gate ACTIVATE_PARTY_QUEST_BLOCK): one pet:qp burn sends up to QP_MAX Mythics, so a round can hold PARTY_ROUND */
+  var PARTY_ROUND = 200;
+  function party(b) { var V = R(); return !!(V && V.qpOn && V.questPartyPlans && V.qpOn(b)); }
+  function batch(b) { return party(b) ? PARTY_ROUND : BATCH; }
+  function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
+      if (/^pet:qp:/i.test(String(t)) && V && V.parseTag && V.qpIds && w) { var pt = V.parseTag(String(t)), ids = pt && pt.action === 'qparty' ? V.qpIds(w, me(), pt, b) : null; (ids || []).forEach(function (id) { out[id] = 1; }); } }); } catch (e) { } return out; }
   function badge(c) { return window.V2Quests && V2Quests.badgeImg ? V2Quests.badgeImg(c, 2) : ''; }
   /* my Mythics in three groups, once per block (+ pending burns) */
-  function sort(w, b, a) { var V = R(), pend = pendQuest(), key = [w.tip, b, a, Object.keys(pend).join(','), (w.pets || []).length].join('|');
+  function sort(w, b, a) { var V = R(), pend = pendQuest(w, b), key = [w.tip, b, a, Object.keys(pend).join(','), (w.pets || []).length].join('|');
     if (st.cache && st.key === key && st.cache.w === w) return st.cache; var ready = [], away = [], nap = [], other = 0;
     (window.V2Own ? V2Own.ownerPets(w, a) : (w.pets || []).filter(function (p) { return p.owner === a; })).forEach(function (p) {
       if (!p || p.dead || p.released || p.community || (V.isZ && V.isZ(p)) || !V.isMythic(p)) return;
@@ -51,14 +56,14 @@
       picked.forEach(function (r) { cost += V.questPlan(r.p.id, code, w, b).amount; });
       h += '<h3 class="qb-h">2 · Pick who goes to ' + esc(Q.name) + '</h3>';
       if (!L.length) h += '<p class="small">No Mythic is ready right now. ' + (C.away.length ? 'The next one is home ' + (C.away[0].A ? hrs(Math.max(0, C.away[0].A.end - b + 1)) : 'soon') + '.' : '') + '</p>';
-      else { h += '<p class="small muted">Best odds first (stats and ' + esc(Q.slot) + ' gear raise a pet’s chance of a Legendary Haul). Bar: 🏆 haul · 🎒 loot · 🕳️ empty.</p><div class="row qb-tools"><button type="button" class="q" data-qbp="best">⭐ Best ' + Math.min(10, L.length) + '</button><button type="button" class="q" data-qbp="max">Pick ' + Math.min(BATCH, L.length) + '</button><button type="button" class="q" data-qbp="none">Clear</button></div>';
+      else { h += '<p class="small muted">Best odds first (stats and ' + esc(Q.slot) + ' gear raise a pet’s chance of a Legendary Haul). Bar: 🏆 haul · 🎒 loot · 🕳️ empty.</p><div class="row qb-tools"><button type="button" class="q" data-qbp="best">⭐ Best ' + Math.min(10, L.length) + '</button><button type="button" class="q" data-qbp="max">Pick ' + Math.min(batch(b), L.length) + '</button><button type="button" class="q" data-qbp="none">Clear</button></div>';
         var shown = st.all ? L : L.slice(0, SHOW);
         h += '<div class="qb-list">' + shown.map(function (r) { var p = r.p, on = !!st.pick[p.id];
           return '<label class="qb-pet' + (on ? ' on' : '') + '"><input type="checkbox" data-qbx="' + p.id + '"' + (on ? ' checked' : '') + '><span class="qb-pn"><b>#' + p.id + '</b> ' + esc(p.name || '') + (r.free ? ' <em class="qb-free">🎟️ free</em>' : '') + '</span>' + bar(r.o) + '<span class="qb-pc">🏆 ' + Math.round(r.o.haul / 100) + '%</span></label>'; }).join('') + '</div>' +
           (L.length > shown.length ? '<button type="button" class="q" id="qbMore">Show all ' + fmt(L.length) + '</button>' : '');
         h += '<div class="qb-go"><span>' + (picked.length ? '<b>' + picked.length + '</b> Mythic' + (picked.length === 1 ? '' : 's') + ' · <b>' + (cost >= 1 ? Number(cost).toLocaleString('en-US', { maximumFractionDigits: 2 }) : fmt(cost)) + '</b> XCPETS · back ' + hrs(Q.len) + ' after they confirm' : 'Tick the Mythics to send') + '</span><button type="button" class="btn" id="qbSend"' + (!picked.length || viewOnly() ? ' disabled title="' + (viewOnly() ? 'View only: connect the owner wallet' : 'Tick at least one Mythic') + '"' : '') + '>🗺️ Send ' + (picked.length || '') + '</button></div>' +
-          (picked.length > BATCH ? '<p class="small warn">Up to ' + BATCH + ' per round (Bitcoin takes about 20 unconfirmed burns in a row): the first ' + BATCH + ' go now, send the rest after the next block.</p>' : '') +
-          '<p class="small muted">One burn per Mythic, each checked by the rules before you sign. While away: no battles, breeding, feeding, gifts or sales until Homecoming, then Nap Time for half the trip.</p>'; } }
+          (picked.length > batch(b) ? '<p class="small warn">Up to ' + batch(b) + ' per round (Bitcoin takes about 20 unconfirmed burns in a row): the first ' + batch(b) + ' go now, send the rest after the next block.</p>' : '') +
+          '<p class="small muted">' + (party(b) ? 'One burn takes up to ' + (V.QP_MAX || 50) + ' Mythics (a party), checked by the rules before you sign: if one of them can’t go, that burn is refused before you sign.' : 'One burn per Mythic, each checked by the rules before you sign.') + ' While away: no battles, breeding, feeding, gifts or sales until Homecoming, then Nap Time for half the trip.</p>'; } }
     if (C.away.length) h += '<details class="qb-fold"' + (code ? '' : ' open') + '><summary>🗺️ Away (' + fmt(C.away.length) + ')</summary><div class="qb-away">' + C.away.slice(0, 40).map(function (r) { var A = r.A, Q = A && V.QUESTS[A.code], done = A ? Math.max(0, Math.min(1, (b - A.start) / ((A.end - A.start) || 1))) : 0;
       return '<a class="qb-aw" href="pet.html?id=' + r.p.id + '"><span class="qb-dart sm">' + (A ? badge(A.code) : '') + '</span><span><b>#' + r.p.id + '</b> ' + esc(r.p.name || '') + '<small>' + (A ? esc(Q ? Q.name : A.name) + ' · home ' + hrs(Math.max(0, A.end - b + 1)) : 'quest burn on its way') + '</small><span class="qb-prog"><i style="width:' + (done * 100).toFixed(1) + '%"></i></span></span></a>'; }).join('') + (C.away.length > 40 ? '<p class="small muted">+' + fmt(C.away.length - 40) + ' more</p>' : '') + '</div></details>';
     if (C.nap.length) h += '<details class="qb-fold"><summary>💤 Napping (' + fmt(C.nap.length) + ')</summary><p class="small">' + C.nap.slice(0, 40).map(function (r) { return '<a href="pet.html?id=' + r.p.id + '">#' + r.p.id + '</a> until ' + hrs(Math.max(0, r.until - b + 1)); }).join(' · ') + '</p></details>';
@@ -67,10 +72,11 @@
     host.querySelectorAll('[data-qbd]').forEach(function (x) { x.onclick = function () { st.code = x.getAttribute('data-qbd'); st.pick = {}; st.all = false; try { localStorage.setItem('xcpets-qb-code', st.code); } catch (e) { } draw(true); }; });
     host.querySelectorAll('[data-qbx]').forEach(function (x) { x.onchange = function () { var id = x.getAttribute('data-qbx'); if (x.checked) st.pick[id] = 1; else delete st.pick[id]; draw(true); }; });
     host.querySelectorAll('[data-qbp]').forEach(function (x) { x.onclick = function () { var L = code ? oddsFor(C, w, code, b) : [], m = x.getAttribute('data-qbp'); st.pick = {};
-      if (m !== 'none') L.slice(0, m === 'best' ? 10 : BATCH).forEach(function (r) { st.pick[r.p.id] = 1; }); draw(true); }; });
+      if (m !== 'none') L.slice(0, m === 'best' ? 10 : batch(b)).forEach(function (r) { st.pick[r.p.id] = 1; }); draw(true); }; });
     var more = $('qbMore'); if (more) more.onclick = function () { st.all = true; draw(true); };
-    var go = $('qbSend'); if (go) go.onclick = function () { if (!code || !window.V2UI || !V2UI.confirmPlans) return; var L = oddsFor(C, w, code, b).filter(function (r) { return st.pick[r.p.id]; }).slice(0, BATCH);
-      if (!L.length) return; var plans = L.map(function (r) { return V.questPlan(r.p.id, code, w, b); });
+    var go = $('qbSend'); if (go) go.onclick = function () { if (!code || !window.V2UI || !V2UI.confirmPlans) return; var L = oddsFor(C, w, code, b).filter(function (r) { return st.pick[r.p.id]; }).slice(0, batch(b));
+      if (!L.length) return; var plans = party(b) ? V.questPartyPlans(w, me(), code, L.map(function (r) { return r.p.id; }).sort(function (x, y) { return x - y; }), b) : null;
+      if (!plans) plans = L.slice(0, BATCH).map(function (r) { return V.questPlan(r.p.id, code, w, b); }), L = L.slice(0, BATCH);
       V2UI.confirmPlans('Quest Board: ' + L.length + ' Mythic' + (L.length === 1 ? '' : 's') + ' to ' + V.QUESTS[code].name, plans, function () { L.forEach(function (r) { delete st.pick[r.p.id]; }); st.cache = null; draw(true); }); }; }
   function css() { if ($('qbCss')) return; var s = document.createElement('style'); s.id = 'qbCss'; s.textContent =
     '.qb-sum{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}.qb-chip{padding:5px 9px;border:3px solid #000;background:#1d2029;box-shadow:2px 2px 0 #000;font-size:13px}.qb-r b{color:#3ddc84}.qb-a b{color:#ffd166}.qb-n b{color:#9aa4ff}' +
@@ -89,5 +95,5 @@
     document.head.appendChild(s); }
   function start() { if (!$('questBoard')) return; css(); draw(); setInterval(function () { var p = $('questPanel'); if (p && !p.hidden && p.offsetParent !== null) draw(); }, 3000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.V2QuestBoard = { draw: draw, BATCH: BATCH };
+  window.V2QuestBoard = { draw: draw, BATCH: BATCH, PARTY_ROUND: PARTY_ROUND };
 })();
