@@ -34,6 +34,20 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   H = health(real); await SW.serverWatch({ TELEGRAM_ALERT_CHAT_ID: '1' }, tg, now + 15 * min, { store, get, force: true });
   ok('fixed -> all clear', sent.length === 3 && /fine again/.test(sent[2]));
   ok('all clear names the feed / world / HatchBot when that was the problem', /burn feed/.test(SW.clearText('feed', null, 600e3)) && /fast load/.test(SW.clearText('world', null, 600e3)) && /HatchBot/.test(SW.clearText('hatchbot', null, 600e3)));
+  /* 2b (Dec 3 2026 truth audit): a failed read is never "fine" */
+  { const mem2 = {}, st2 = { get: async k => mem2[k] || null, put: async (k, v) => { mem2[k] = v; } }, out2 = [], tg2 = async (e, m, b) => { out2.push(b.text); return { ok: true }; };
+    let H2 = health(978500), real2 = 978510; const get2 = async (u) => { if (/health/.test(u)) { if (!H2) throw new Error('down'); return H2; } if (/tip\/height/.test(u)) { if (!real2) throw new Error('x'); return String(real2); } if (/meta\.json/.test(u)) return { blockHeight: 978510 }; if (/state\.json/.test(u)) return { tip: 978510, at: new Date(now).toISOString() }; throw new Error('?'); };
+    SW._resetMemory(); for (let i = 0; i < 2; i++) await SW.serverWatch({ TELEGRAM_ALERT_CHAT_ID: '1' }, tg2, now + i * 5 * min, { store: st2, get: get2, force: true });
+    real2 = null; H2 = health(978500); const r2 = await SW.serverWatch({ TELEGRAM_ALERT_CHAT_ID: '1' }, tg2, now + 10 * min, { store: st2, get: get2, force: true });
+    ok('server behind, then the chain height can\'t be read -> no all clear, problem kept open', out2.length === 1 && r2.unsure === true && JSON.parse(mem2['sw:state']).alerted === true);
+    ok('/status without a chain height does not say "following the chain"', !/following the chain/.test(await SW.statusText(get2)));
+    const mem3 = {}, st3 = { get: async k => mem3[k] || null, put: async (k, v) => { mem3[k] = v; } }; real2 = 978510;
+    SW._resetMemory(); let r3; for (let i = 0; i < 2; i++) r3 = await SW.serverWatch({}, tg2, now + i * 5 * min, { store: st3, get: get2, force: true });
+    ok('nobody to tell -> not marked as alerted (it tells the first /alerts chat later)', r3.noRecipients === true && !JSON.parse(mem3['sw:state']).alerted);
+    ok('only server problems promise an automatic reboot', /rebooted/.test(SW.nextText('down')) && !/reboot/.test(SW.nextText('nocheck')) && /won't fix/.test(SW.nextText('crashloop'))); }
+  /* main-red: "all N pass" only when nothing was known-failing or skipped */
+  { const MR = require('./main-red-alert.js'), open = { number: 1 };
+    ok('main-red all clear names known failures and skips', /known failure/.test(MR.plan({ bad: 0, failing: [], tests: 300, known: 2, skips: 1 }, open).body) && /all 300 test files pass/.test(MR.plan({ bad: 0, failing: [], tests: 300 }, open).body)); }
   /* 3 */
   const PA = await import(path.join(ROOT, 'hatchbot', 'page-alert.js'));
   ok('page error: 24 -> 25 reports today -> one alert', PA.due({ k: 'error', n: 24 }, { k: 'error', n: 25 }) === true);

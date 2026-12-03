@@ -11,7 +11,7 @@ import FAST_NAMES from './fast-names.json'; /* raid boss names + Pantheon seat t
 import { autoTick, claimKeys, preview as autoPreview } from './auto.js';
 import { statusLines } from './fast.mjs';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
-import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeOf } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeOf, realHeight } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
 import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */
 import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
@@ -495,7 +495,7 @@ async function cmdBurns(env) {
   let boot = null;
   try { const r = await fetch(SITE + "/api/boot.json", { cf: { cacheTtl: 120 } }); if (r.ok) boot = await r.json(); } catch (e) { console.log("boot load failed", e && e.message); }
   if (!boot || !Array.isArray(boot.rows)) return { text: "I could not load the burn numbers right now. Please try again shortly. " + SITE };
-  const feedTip = Number(boot.tip) || 0, chainTip = Math.max(feedTip, Number(await tipNow()) || 0);
+  const feedTip = Number(boot.tip) || 0, nowTip = Number(await realHeight()) || 0, /* the outside chain (tipNow falls back to the feed itself, which hides the lag) */ chainTip = Math.max(feedTip, nowTip);
   const s = burnStats(boot.rows, chainTip);
   let supplySats = 0n;
   try { const m = await (await fetch(SITE + "/api/meta.json", { cf: { cacheTtl: 120 } })).json(); if (m && m.supplyXCPETS != null) supplySats = BigInt(Math.round(Number(m.supplyXCPETS) * 1e8)) + s.allSats; } catch (e) {}
@@ -509,6 +509,8 @@ async function cmdBurns(env) {
     "\u26D3\uFE0F Today = chain day " + fmt(s.day) + ", since block " + fmt(s.dayStart) + "."
   ];
   if (chainTip - feedTip > 12) L.push("\u26A0\uFE0F The burn feed is " + fmt(chainTip - feedTip) + " blocks behind, so the newest burns may be missing.");
+  /* Dec 3 2026 (truth audit): with no chain height the lag can't be checked; say so instead of implying the feed is current */
+  else if (!nowTip) L.push("\u2754 I couldn't read the chain height just now, so I can't tell whether the newest burns are in yet.");
   L.push("As of block " + fmt(feedTip) + ". Every one of them gone forever. On purpose. \u{1F5FF} " + SITE);
   return { text: L.join("\n") };
 }

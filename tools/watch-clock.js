@@ -36,7 +36,7 @@ function main() {
   for (const c of CLOCK) {
     let runs;
     try { runs = JSON.parse(sh('gh', ['api', 'repos/' + repo + '/actions/workflows/' + c.wf + '/runs?branch=main&per_page=10'])).workflow_runs || []; }
-    catch (e) { console.log('watch clock: could not list ' + c.wf + ' runs: ' + String(e.message || e).split('\n')[0]); continue; }
+    catch (e) { console.log('::warning::watch clock could not list ' + c.wf + ' runs: ' + String(e.message || e).split('\n')[0]); continue; }
     const d = due(runs, c.every, now);
     console.log('watch clock: ' + c.wf + ': ' + d.why + (d.start ? ': starting it' : ''));
     if (d.start && !dry) {

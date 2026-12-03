@@ -99,6 +99,10 @@ async function check() {
   if (out.nodeCache !== 'ok') out.problems.push('The node cache (node.xcpets.fun/v2) is ' + out.nodeCache + (phone('The game\'s chain cache is not answering, so pages load slower and the burn feed can\'t update. World watch keeps checking; if it lasts an hour, run Actions > server-restart.'), '') + '. Pages fall back to the slower public Counterparty nodes and the feed and recap cannot be built. Last time the node cache had hung: Actions > server-restart (type RESTART) fixed it.');
   if (h.__err) out.problems.push('The game server (node.xcpets.fun) health check is ' + h.__err + '. Pages fall back to the slow load.');
   out.serverTip = h.tip || null; out.realTip = await realHeight();
+  /* Dec 3 2026 (truth audit): with no outside chain height, the server's own tip is not proof of anything (Nov 23 it was frozen). The
+   * check is then "unsure": worldwatch-alert.js keeps an open issue open and closes nothing. */
+  if (!out.realTip) out.unsure = 'could not read the chain height from mempool.space or blockstream.info';
+  if (out.unsure) out.notes.push('Unsure: ' + out.unsure + ', so "behind the chain" could not be checked.');
   out.chainTip = Math.max(h.tip || 0, out.realTip || 0) || null; out.builder = h.builder || null; out.follow = h.rules || null; out.loop = h.loop || null;
   const fp = followProblems(h, out.realTip); fp.forEach(p => out.problems.push(p));
   /* what worldwatch-alert.js may heal by itself when it lasts (a reboot through server-restart): the server not answering at all, or
@@ -116,6 +120,12 @@ async function check() {
     else out.notes.push('latest.json has other rules; pages use the world kept for the live rules (tip ' + world.tip + ').');
   } else if (latest && latest.__err) out.problems.push('The published world (latest.json) is ' + latest.__err + '.');
   out.worldTip = world && world.tip || null;
+  /* Dec 3 2026 (truth audit): pages don't stop at latest.json; they load the world's view/summary.json next. Check that file too. */
+  if (world && (world.manifest || world.url)) {
+    const p = world.manifest || world.url, abs = /^https?:/.test(p) ? p : NODE + (p[0] === '/' ? '' : '/') + p, folder = abs.replace(/[^/]*$/, '');
+    const sum = await tryGet(folder + 'view/summary.json'); out.viewOk = !!(sum && !sum.__err);
+    if (!out.viewOk) { out.problems.push('The published world\'s view/summary.json is ' + ((sum && sum.__err) || 'unreadable') + ' (world tip ' + world.tip + '). Pages fall back to the slow load.'); phone('Every player gets the slow load: the fast-load world\'s files don\'t open. If it lasts, send this to Claude.'); }
+  }
   if (world && out.chainTip) {
     out.behind = out.chainTip - world.tip;
     if (out.behind > BEHIND_MAX) out.problems.push('The published world is ' + out.behind + ' blocks behind the chain (tip ' + world.tip + ', chain ' + out.chainTip + '). At 48 blocks pages stop using it.');
@@ -185,5 +195,8 @@ if (require.main === module) (async () => {
   report(r);
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(r, null, 1));
   process.exit(r.problems.length ? 1 : 0);
-})().catch(e => { console.error('worldwatch failed: ' + (e && e.message || e)); if (!A.includes('--wait-for-rsig')) process.exit(1); });
+})().catch(e => { console.error('worldwatch failed: ' + (e && e.message || e));
+  /* Dec 3 2026 (truth audit): a crash while waiting for the new rules' world used to exit 0, and pages.yml then deployed rules with no world.
+   * Now it exits 2 (held): the site stays on the old rules and world watch re-runs the deploy once the world exists. */
+  process.exit(A.includes('--wait-for-rsig') ? 2 : 1); });
 module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN, deployLag, DEPLOY_LAG_MIN };
