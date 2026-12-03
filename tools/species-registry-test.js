@@ -124,7 +124,11 @@ Object.keys(PLACES).forEach(k => { const P = PLACES[k];
 /* ---------------------------------------------------------------- every page loads the registry + every sprite */
 const CONSUMERS = /js\/(?:[a-z0-9-]+-sprite|v2-render|v2-zombie-look|mythic-sig|v2-pet-tap|v2-grinder|v2-pages)\.js/;
 const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f)).concat(['templates/game.html']);
-pages.forEach(f => { const h = rd(f), tags = [...h.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].split('?')[0]);
+/* grok-audit (Dec 3 2026): pages also load scripts from a loader list (s.src='js/v2-render.js?v=..', ['js/a.js', ...]). Only reading <script src>
+ * tags meant this check never saw v2-render on any page, so shop.html and pets.html drew Aspie and the Kekmas pets as plain Pepes. */
+const loaded = h => [...h.matchAll(/<script[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].split('?')[0])
+  .concat([...h.replace(/<script[^>]*\bsrc="[^"]+"/g, '').matchAll(/['"](js\/[a-z0-9-]+\.js)(?:\?[^'"]*)?['"]/g)].map(m => m[1]));
+pages.forEach(f => { const h = rd(f), tags = loaded(h);
   const first = tags.findIndex(t => CONSUMERS.test(t)); if (first < 0) return;
   const at = tags.indexOf('js/species-registry.js');
   ok(at >= 0 && at < first, f + ': load js/species-registry.js before ' + tags[first]);

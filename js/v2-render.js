@@ -1387,7 +1387,10 @@
    * for the next painted frame, when the layout is already done, and skips cards the browser is not laying out (far off screen), so the reads
    * are cheap. Same canvases, same queue. */
   function lazySweep() { if (document.hidden || !lazyQ.size) return; var H = window.innerHeight || 800, add = 0, inRun = new Set(lazyRun);
-    lazyQ.forEach(function (j, c) { if (!c.isConnected || inRun.has(c)) return; if (c.checkVisibility && !c.checkVisibility({ contentVisibilityAuto: true })) return; /* a card the browser skips (content-visibility:auto, far off screen): asking for its box would lay it out */ var r = c.getBoundingClientRect(); if (r.width > 0 && r.bottom > -300 && r.top < H + 300) { lazyObs.unobserve(c); lazyRun.push(c); add++; } });
+    /* grok-audit (Dec 3 2026): a canvas that left the page (a list rebuilt, a search keystroke) stayed queued forever with its closure, which
+     * holds the world it was drawn from (~570 MB for a full world), and this timer walked the growing queue every 1.5 s. Off the page for two
+     * sweeps in a row = gone: it leaves the queue. A reused card that comes back is queued again by revive() from c._lazyMake. */
+    lazyQ.forEach(function (j, c) { if (!c.isConnected) { if ((c._lzOff = (c._lzOff || 0) + 1) >= 2 && !inRun.has(c)) { lazyQ.delete(c); lazyObs.unobserve(c); } return; } c._lzOff = 0; if (inRun.has(c)) return; if (c.checkVisibility && !c.checkVisibility({ contentVisibilityAuto: true })) return; /* a card the browser skips (content-visibility:auto, far off screen): asking for its box would lay it out */ var r = c.getBoundingClientRect(); if (r.width > 0 && r.bottom > -300 && r.top < H + 300) { lazyObs.unobserve(c); lazyRun.push(c); add++; } });
     if (add && !lazyT) lazyDrain(); }
   if (lazyObs) setInterval(function () { if (document.hidden || !lazyQ.size) return; if (window.requestAnimationFrame) requestAnimationFrame(function () { setTimeout(lazySweep, 0); }); else lazySweep(); }, 1500);
   /* mypets-first3-1103 (owner Nov 3 2026 [pt2760u] 'the first 3 here are buggy', display only): a grid card reused by the speed2 card cache (js/v2.js
