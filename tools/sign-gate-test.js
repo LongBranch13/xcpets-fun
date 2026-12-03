@@ -57,6 +57,10 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   const oldPick = f => Math.max(0.1, Math.min(f.economyFee, f.hourFee)); /* the pre-PR-482 default: min(economy, hour) */
   chk('stuck-burns class: the old default (0.2 sat/vB while the hour rate was 3) is refused', code({ rate: oldPick(BUSY) }) === 'fee-low', code({ rate: oldPick(BUSY) }));
   chk('a little under the hour rate (mempool moved during a batch) still goes', code({ rate: 2.5 }) === null);
+  /* Dec 3 2026 replay audit (truth check B2): fees unreadable used to skip the whole fee check */
+  chk('fees unreadable, nothing remembered: a saved 0.1 sat/vB Custom fee is refused', code({ rate: 0.1, tier: 'custom', raw: { unread: true, none: true } }) === 'fee-unread');
+  chk('fees unreadable, nothing remembered: the 2 sat/vB fallback still goes', code({ rate: 2, raw: { unread: true, none: true } }) === null);
+  chk('fees unreadable: the last market seen still stops a far-too-low Custom fee', code({ rate: 0.2, tier: 'custom', raw: Object.assign({ unread: true }, BUSY) }) === 'fee-custom');
   chk('a quiet mempool (hour 0.12) lets 0.12 go', code({ rate: 0.12, raw: { fastestFee: 1, halfHourFee: 0.5, hourFee: 0.12, economyFee: 0.1, minimumFee: 0.1 } }) === null);
   chk('below the network minimum is refused', code({ rate: 0.1, raw: { fastestFee: 3, halfHourFee: 2, hourFee: 0.1, economyFee: 0.1, minimumFee: 1 } }) === 'fee-low');
   chk('a saved Custom fee far below the hour rate is stopped with a way out', code({ tier: 'custom', rate: 0.2 }) === 'fee-custom' && /Economy/.test(G(at({ tier: 'custom', rate: 0.2 })).text));

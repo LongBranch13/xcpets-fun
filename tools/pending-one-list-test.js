@@ -52,5 +52,14 @@ ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from an
   const cap = { getJson: p => { const c = /cursor=(\d+)/.exec(p); return Promise.resolve({ result: spam, next_cursor: (c ? +c[1] : 0) + 1 }); } }; const n2 = [];
   await M.readMempool({ getJson: p => { n2.push(p); return cap.getJson(p); } });
   ok(n2.length === 5, 'readMempool: at most 5 pages');
+  /* Dec 3 2026 replay audit (truth check A3): a failed mempool read is not "nothing waiting" */
+  const down = await M.readMempool({ getJson: () => Promise.reject(new Error('node down')) });
+  ok(down.unread === true && down.length === 0, 'readMempool: a failed read is marked unread, not an empty mempool');
+  S.mempool = [{ tx_hash: 'd', source: ME, tag: 'pet:breed:4:5' }]; M.takeMempool(down);
+  ok(M.myPending().some(e => e.tx === 'd') && S.mempoolUnread === true, 'a failed read keeps the waiting burns already known (the check before signing still sees them)');
+  const half = await M.readMempool({ getJson: p => /cursor/.test(p) ? Promise.reject(new Error('page 2 failed')) : Promise.resolve({ result: [mine], next_cursor: 2 }) });
+  M.takeMempool(half); ok(S.mempool.some(x => x.tx_hash === 'd') && S.mempool.some(x => x.tx_hash === 'm1'), 'a half-read keeps the known rows and adds the new ones');
+  M.takeMempool(await M.readMempool({ getJson: () => Promise.resolve({ result: [], next_cursor: null }) }));
+  ok(S.mempool.length === 0 && S.mempoolUnread === false, 'a full read that finds nothing really clears the list');
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();

@@ -337,9 +337,16 @@
    * refusal that many players hit reaches Jake as a page alert. Other checks belong here, in signGate, never in a second gate.
    * Test: node tools/sign-gate-test.js (each of today's three bugs is replayed against it). */
   var GATE_MIN_TIP = 970000, GATE_LAG = 1, GATE_LOW = 0.8, GATE_CUSTOM_LOW = 1 / 3, GATE_HIGH = 2, GATE_RAW_MS = 60000, gateRaw = null;
+  /* Dec 3 2026 replay audit (truth check B2): when mempool.space could not be read, gateMarket answered null and the gate skipped the whole
+   * fee check, so a saved 0.1 sat/vB Custom fee (the Dec 3 stuck-burns fee) went through. A failed read is never "all clear": the gate uses the
+   * last market it saw in this browser (up to GATE_KEEP_MS old), and with none at all it still stops a fee below the automatic fallback. */
+  var GATE_KEEP_MS = 6 * 3600e3, GATE_MKT_KEY = 'xcpets-v2-fee-market';
+  function gateKeep(raw) { try { if (store) store.setItem(GATE_MKT_KEY, JSON.stringify({ at: Date.now(), raw: raw })); } catch (e) { } }
+  function gateKept() { try { var j = store && JSON.parse(store.getItem(GATE_MKT_KEY) || 'null'); if (j && j.raw && Date.now() - j.at < GATE_KEEP_MS) return j.raw; } catch (e) { } return null; }
   function gateMarket() { var now = Date.now(); if (gateRaw && now - gateRaw.at < GATE_RAW_MS) return Promise.resolve(gateRaw.raw);
     if (feeCache && feeCache.raw && now - feeCache.at < GATE_RAW_MS) return Promise.resolve(feeCache.raw);
-    return getFees('/v1/fees/precise').catch(function () { return getFees('/v1/fees/recommended'); }).then(function (g) { gateRaw = { at: Date.now(), raw: g.raw }; return g.raw; }, function () { return null; }); }
+    return getFees('/v1/fees/precise').catch(function () { return getFees('/v1/fees/recommended'); }).then(function (g) { gateRaw = { at: Date.now(), raw: g.raw }; gateKeep(g.raw); return g.raw; },
+      function () { var k = gateKept(); return k ? Object.assign({ unread: true }, k) : { unread: true, none: true }; }); }
   function gateNo(code, text) { return { code: code, text: text }; }
   function fmtN(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   /** signGate(c) -> null (go) or {code, text} (refuse). Pure. c: { prod, kind 'burn'|'dex', tip, chainTip, judge {tip, by}, rate, tier, raw } */
@@ -351,8 +358,9 @@
       if (!(jt >= GATE_MIN_TIP)) return gateNo('judge', 'The safety check did not say which block it checked this burn at, so the price could be wrong. Nothing was signed. Press Retry.');
       if (top - jt > GATE_LAG) return gateNo('behind', 'The safety check on this burn is ' + (top - jt) + ' blocks behind Bitcoin (checked at block ' + fmtN(jt) + ', the chain is at ' + fmtN(top) + '), so prices or pets may have changed. Nothing was signed. Press Retry in a moment.');
     }
-    var rate = Number(c.rate), raw = c.raw, hr = raw && feeNum(raw.hourFee), fast = raw && feeNum(raw.fastestFee), min = raw && feeNum(raw.minimumFee);
+    var rate = Number(c.rate), raw = c.raw && !c.raw.none ? c.raw : null, hr = raw && feeNum(raw.hourFee), fast = raw && feeNum(raw.fastestFee), min = raw && feeNum(raw.minimumFee);
     if (!(rate > 0) || !isFinite(rate)) return gateNo('fee', 'The network fee for this could not be worked out. Nothing was signed. Press Retry.');
+    if (c.raw && c.raw.none && rate < FEE_FALLBACK - 1e-9) return gateNo('fee-unread', 'The network fee rate could not be read right now, and the fee picked for this (' + rateText(rate) + ') is low enough that it could sit unconfirmed for hours. Nothing was signed. Pick Economy in the fee picker or press Retry in a minute.');
     if (raw && isFinite(hr)) { var need = Math.max(hr, isFinite(min) ? min : 0);
       if (c.tier === 'custom') { if (need >= 1 && rate < need * GATE_CUSTOM_LOW) return gateNo('fee-custom', 'Your saved Custom network fee (' + rateText(rate) + ') is far below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so this could sit unconfirmed for hours or days. Nothing was signed. Pick Economy in the fee picker (or a higher Custom fee) and press Retry.'); }
       else if (rate < need * GATE_LOW - 1e-9) { batchPin = null; feeCache = null; return gateNo('fee-low', 'The network fee picked for this (' + rateText(rate) + ') is below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so it could sit unconfirmed for hours. Nothing was signed. Press Retry to use the current rate.'); }
