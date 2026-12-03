@@ -1876,7 +1876,7 @@
   /* priceTip(): the block burns are priced after. A fast (view) page keeps S.tip at its published world's block while the chain moves on
    * (health / live tips), so a page open across a halving or a Fire Sale's end priced at the old block: twice the price after a halving, or a
    * sale price after the sale (the replay rejects that burn). The newest block the game server reported wins (pet-path audit, Dec 2 2026). */
-  function priceTip() { var M = window.V2Mock; if (M && M.priceTip) { try { return M.priceTip() || 0; } catch (e) {} } var t = S.tip || 0; if (S.view) t = Math.max(t, S.healthTip || 0, S.liveTip || 0); return t; } /* price-block (Dec 3 2026): one answer for every page, js/v2-chain.js priceTip; 0 = not known yet */
+  function priceTip() { var M = typeof window !== 'undefined' ? window.V2Mock : null; if (M && M.priceTip) { try { return M.priceTip() || 0; } catch (e) {} } var t = S.tip || 0; if (S.view) t = Math.max(t, S.healthTip || 0, S.liveTip || 0); return t; } /* price-block (Dec 3 2026): one answer for every page, js/v2-chain.js priceTip; 0 = not known yet */
   function halvingSoonNote(w, plans) { if (!V.halvingInfo || !plans || !plans.some(function (p) { return Number(p && p.amount) >= 0.001; })) return '';
     var h, nb = priceTip() + 1; try { h = V.halvingInfo(w, nb - 1); } catch (e) { return ''; } var g = h && h.next; if (!(g > nb) || g - nb > HALVING_WARN) return '';
     var left = g - nb, keep = V.halvingKeepOn && V.halvingKeepOn(g);
