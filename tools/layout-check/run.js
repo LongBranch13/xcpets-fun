@@ -71,8 +71,15 @@ async function responsive(pg) { const t0 = Date.now(); try { await Promise.race(
     const origins = [BASE, SYNC].filter(Boolean).map(u => new URL(u).origin);
     await cx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('data:') || origins.some(o => u.startsWith(o))) return r.continue(); return r.abort(); });
     for (const page of pages) {
-      const pg = await cx.newPage(), errs = [], t0 = Date.now();
-      pg.on('pageerror', e => errs.push(String(e.message || e).slice(0, 160)));
+      const pg = await cx.newPage(), t0 = Date.now(), lost = [];
+      /* script-heal-1203 (Dec 3 2026): Chrome now and then cancels a page's core script downloads (rjs/config.js onward, ~1 in 1,000
+       * loads, only with the site's service worker on), which used to show here as "reading 'read'" / "reading 'network'". Pages now
+       * stop and reload themselves once (tools/build-script-heal.js), so only the errors of the page as it ended up count, and a
+       * script that still did not load is named instead of its follow-on errors. */
+      let errs = []; const allErrs = [];
+      pg.on('pageerror', e => { const m = String(e.message || e).slice(0, 160); errs.push(m); allErrs.push(m); });
+      pg.on('request', q => { if (q.isNavigationRequest() && q.frame() === pg.mainFrame()) errs = []; }); /* a new document (not a hash or history change) */
+      pg.on('requestfailed', q => { if (q.resourceType() === 'script' && q.url().startsWith(BASE)) lost.push(q.url().slice(BASE.length + 1).split('?')[0] + ' ' + ((q.failure() && q.failure().errorText) || '')); });
       const tag = (page.replace(/[^a-z0-9]+/gi, '-').replace(/-html/, '').replace(/^-|-$/g, '') || 'home') + '-' + sz;
       const game = GAME.test(page) || /^pet\.html/.test(page);
       let probs = [];
@@ -96,7 +103,11 @@ async function responsive(pg) { const t0 = Date.now(); try { await Promise.race(
         const long = await pg.evaluate(() => window.__long || []);
         const worst = Math.max(0, ...long); if (worst > 3000) probs.push({ kind: 'freeze', where: page, detail: 'longest main-thread task ' + worst + ' ms' });
       } catch (e) { probs.push({ kind: 'load-failed', where: page, detail: String(e.message || e).slice(0, 160) }); }
+      const heal = await pg.evaluate(() => ({ healed: window.__xcpHealed || '', failed: window.__xcpScriptFail || '' })).catch(() => ({ healed: '', failed: '' }));
+      if (heal.failed && !heal.healed) probs.push({ kind: 'script-did-not-load', where: page, detail: heal.failed + ' (' + lost.join(', ') + ')' });
+      else if (heal.failed) probs.push({ kind: 'script-did-not-load', where: page, detail: heal.failed + ' failed again after the reload (' + lost.join(', ') + ')' });
       errs.slice(0, 3).forEach(e => probs.push({ kind: 'script-error', where: page, detail: e }));
+      if (heal.healed) console.log('  ' + page + ': ' + heal.healed + ' did not download; the page reloaded itself once (' + lost.join(', ') + '; errors before: ' + (allErrs.length - errs.length) + ')');
       probs.forEach(p => report.push(Object.assign({ page, size: sz }, p)));
       console.log(sz.padEnd(8), page.padEnd(22), ((Date.now() - t0) / 1000).toFixed(0) + 's', probs.length ? probs.length + ' problem(s)' : 'ok');
       await pg.close();
