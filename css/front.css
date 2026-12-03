@@ -69,3 +69,5 @@ html body .fv3-go.fv3-back{font-size:24px;padding:10px 22px;gap:10px;width:auto;
 html body .fv3-go.fv3-back .fv3-egg{width:20px;height:24px}
 html.fv3-quiet .fv3-dot{background:#9aa0a6;animation:none}html.fv3-quiet .fv3-tick b{color:#9aa0a6}
 @keyframes fv3New{0%{background:#ffd23f33}100%{background:transparent}}.fv3-tick.fv3-new{animation:fv3New 2s ease-out}
+/* first-home (Dec 3 2026): a brand-new visitor sees the game and its button first (js/boot-look.js sets html.fv-new) */
+html.fv-new #statusLine,html.fv-new #mainTop{display:none}

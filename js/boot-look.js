@@ -28,5 +28,11 @@
     /* the Doom script (candles, signs, showcase art): fetched now, runs as soon as the page is parsed */
     var s = d.createElement('script'); s.src = DW_JS; s.async = true; (d.head || root).appendChild(s);
   }
-  window.XcpBootLook = { doom: doom, DOOM: DOOM, practice: practice };
+  /* first-home (Dec 3 2026, new-player audit; Jake liked it): a brand-new visitor's Home (no wallet ever used here, first 3 visits) shows the
+   * game and its button first. The chain status line and the Doom banner wait (css/front.css html.fv-new); they come back after 3 visits
+   * or once a wallet is connected. Display only. */
+  var fresh = false;
+  try { var pth = location.pathname; if (/(^|\/)(index\.html)?$/.test(pth) && !localStorage.getItem('xcpets-v2-me')) { var hn = (+localStorage.getItem('xcpets-home-n') || 0) + 1; localStorage.setItem('xcpets-home-n', String(hn)); fresh = hn <= 3; } } catch (e) { }
+  if (fresh) root.classList.add('fv-new');
+  window.XcpBootLook = { doom: doom, DOOM: DOOM, practice: practice, fresh: fresh };
 })();
