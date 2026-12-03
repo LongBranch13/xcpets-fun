@@ -522,9 +522,14 @@
   function c0(a) { return A.ctx.shortAddr ? A.ctx.shortAddr(a) : a; }
   function setMsg(h, html) { if (A.run) A.run.msg = h; var p = document.getElementById('altPg'); if (!p) return; if (html) p.innerHTML = h; else p.textContent = h; }
   /* the run: same order and checks as play.html confirmPlans (planAmount, cemPetAmount, send guard), one XCP Wallet window per burn */
+  var BIG_X = 1000; /* XCPETS: at or above this a run asks once more before the first wallet window */
   function startRun(title, L, mode, opts) { var c = A.ctx, V = c.V, w = c.w, b = (w.tip || 0) + 1, me = c.ME; opts = opts || {};
     if (!me) { connect(); return; } if (!window.V2Wallet || !V2Wallet.send) { toast(WL() + ' support did not load. Reload the page; your offering is saved.'); return; }
     if (V.planAmount) L = L.map(function (p) { return V.planAmount(w, p, b); }); if (V.cemPetAmount) L = L.map(function (p) { return V.cemPetAmount(w, p, b); });
+    /* a big burn asks once more with its price (Dec 3 2026, after a 1,000-pet pledge went out at 8,625 XCPETS). Every altar / seance / zombie
+     * sheet burn signs through this run, never play.html's confirm sheet, so the check lives here. A sheet that already asked marks its plans bigOk. */
+    var tot = L.reduce(function (a, p) { return a + Number(p && p.amount || 0); }, 0), nPets = L.reduce(function (a, p) { var t = V.parseTag && p && p.tag ? V.parseTag(p.tag) : null; return a + (t && t.ids ? t.ids.length : 0); }, 0);
+    if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; }) && !window.confirm('This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.\n\nSign it?')) return;
     A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); }
   function step() { var c = A.ctx, V = c.V, R = A.run; if (!R || R.busy) return; var me = c.ME;
     if (V2Wallet.current && V2Wallet.current() !== me) { connect(step); return; }
@@ -660,7 +665,7 @@
     if (nd) { if (need <= 0) { nd.hidden = true; } else { var ok = needMet(need);
       nd.hidden = false; nd.className = 'small alt-need ' + (ok ? 'ok' : 'no'); nd.textContent = (ok ? '✓ ' : '✗ ') + 'A ' + TL[A.grave.tier] + ' grave needs at least 1 ' + needTxt(need) + ' pet or gear'; } } }
   function needMet(need) { var H = heldParts(); return A.offered.some(function (o) { return o.tier >= need; }) || selGear().some(function (g) { return gTier(g) >= need; }) || H.pets.some(function (p) { return (p.tier | 0) >= need; }) || H.gear.some(function (g) { return gTier(g) >= need; }); }
-  /* Fill to next level: ripe pets first, then the lowest tier, until the next level; adds the 1 pet the grave needs (lowest tier that counts) if none is on yet */
+  /* Fill to next level: the most power per XCPETS first (byValue), until the next level; adds the 1 pet the grave needs (lowest tier that counts) if none is on yet */
   /* every wallet size (Jake Nov 28 2026): a wallet with no pets yet gets a way to start, not 'discard first' */
   function emptyMsg() { var n = 0; try { n = A.ctx.ME ? living(A.ctx.w, A.ctx.ME).length : 0; } catch (e) { n = 1; }
     return !A.ctx.ME ? 'Connect your wallet to offer your pets.' : !n ? 'You have no pets to offer yet. <a href="play.html">Get eggs in Play</a>, then discard (🗑️) the ones you want to sacrifice.' : 'No Discarded pets to offer. Discard pets in <a href="play.html#petsPanel">My Pets</a> (🗑️) first. Tokenized pets can\'t be offered.'; }
@@ -668,19 +673,19 @@
     return 'None of your ' + M.length + ' discarded pet' + (M.length === 1 ? '' : 's') + ' can be offered: ' + esc(Object.keys(why).sort(function (a, b) { return why[b] - why[a]; })[0]) + '. Discard other pets in <a href="play.html#petsPanel">My Pets</a> (🗑️).'; }
   /* under 1 power left to the ceiling: more pets only add fractions, so Fill / Offer all stop there (no pets burned for nothing) */
   function nearCap(P) { return !!(P && P.base && P.base * CAP - P.exact < 1); }
-  function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? ['Commons', 'Uncommons', 'Rares', 'Legendaries'][+f] : ''; return n ? 'uses your ' + n + ' shown below' : 'sacrifices the cheapest pets that get there'; }
+  function fillSub() { var f = A.filt, n = f === 'ripe' ? 'ripe pets' : (f === '0' || f === '1' || f === '2' || f === '3') ? ['Commons', 'Uncommons', 'Rares', 'Legendaries'][+f] : ''; return n ? 'uses your ' + n + ' shown below' : 'uses the pets that add the most per XCPETS'; }
   function fill() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var P = project(), mi = mile(P.times), nx = MILES[Math.min(mi + 1, MILES.length - 1)], target = nx[0];
     if (P.times + 1e-9 >= CAP) { toast('Already maxed'); return; } /* Jake Nov 28 2026: "we want to use these legendaries up here to power up the zombie": Fill takes the pets the filter shows (Legendary filter = Legendaries), cheapest first only on All */
-    var pool = visible().filter(function (p) { return !isOn(p.id); }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), added = [];
+    var VS = byValue(), pool = visible().filter(function (p) { return !isOn(p.id); }).sort(VS), added = []; /* value first (Dec 3 2026): the most power per XCPETS, see qrPool */
     var c = A.ctx, v = null; try { v = c.V.cemView(c.w, c.w.byId[A.grave.id], bk()); } catch (e) { v = null; } var need = v ? v.need | 0 : 0;
-    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); })[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
+    if (need > 0 && !needMet(need)) { var r1 = pool.filter(function (p) { return p.tier >= need; })[0] || A.mine.filter(function (p) { return !p.why && !isOn(p.id) && p.tier >= need; }).sort(VS)[0]; if (r1) { push(r1); pool = pool.filter(function (p) { return p !== r1; }); } }
     function push(p) { var before = project().exact, o = { kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }; A.offered.push(o); o.add = dec(project().exact - before); added.push(o); }
     for (var i = 0; i < pool.length && added.length < 500 && project().times + 1e-9 < target && !nearCap(project()); i++) push(pool[i]);
     if (!added.length) { toast('No more pets to offer'); return; }
     added.slice(0, 10).forEach(function (o, k) { setTimeout(function () { if (A.grave) { SFX.offer(o.tier); fly(o); } }, reduced() ? 0 : k * 140); }); if (added.length > 10) A.tally += added.length - 10;
     renderAll(); toast('+' + added.length + ' pet' + (added.length === 1 ? '' : 's')); }
   /* Offer all (owner Nov 22 2026: clear out unwanted pets in one go): every pet in the current filter goes on the altar at once; the review step shows the burns and cost before anything is signed */
-  function offerAll() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var L = visible().filter(function (p) { return !isOn(p.id); }); if (!L.length) { toast('Nothing left to offer here'); return; }
+  function offerAll() { var hs = headStartNow(); if (hs && A.ctx.ME && A.ctx.ME !== hs.owner) { toast('Owner\'s head start'); return; } var L = visible().filter(function (p) { return !isOn(p.id); }).sort(byValue()); /* value first (Dec 3 2026), see qrPool */ if (!L.length) { toast('Nothing left to offer here'); return; }
     /* Jake Nov 28 2026 ("use these legendaries to power up the zombie, we have a lot of them"): Offer all stops when the zombie is maxed, so pets past the ceiling stay
      * for the next grave instead of being burned for nothing (267 ripe Legendaries on one grave used to throw ~250 away). */
     var last = MILES.length - 1, took = [], n0 = L.length; for (var i = 0; i < L.length; i++) { var P0 = project(); if (P0.base && (mile(P0.times) >= last || P0.times + 1e-9 >= CAP || nearCap(P0))) break; var p = L[i], b0 = P0.exact;
@@ -701,8 +706,9 @@
   /* VALUE FIRST (Dec 3 2026, after Evan's 1,000-pet halo pledge): every offered pet costs the same XCPETS, so the slider takes the pets that
    * add the most power per pet first (the engine's own share per kind: rarity, ripe 1.5 times), not the lowest rarity. Inside one rarity the
    * order is the rules' count-burn order (ripe first, lowest stage, lowest number), so one count burn still carries the pick. */
-  function qrPool() { var E = eng(), kv = {}; function val(p) { var k = (p.tier | 0) + (p.ripe ? 'r' : ''); if (kv[k] == null) { var wp = E.w.byId[p.id]; kv[k] = wp ? shareOf(wp) : 0; } return kv[k]; }
-    var pool = visible().slice().sort(function (a, b) { return (val(b) - val(a)) || (b.tier - a.tier) || (b.ripe - a.ripe) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }), need = needNow();
+  function byValue() { var E = eng(), kv = {}; function val(p) { var k = (p.tier | 0) + (p.ripe ? 'r' : ''); if (kv[k] == null) { var wp = E.w.byId[p.id]; kv[k] = wp ? shareOf(wp) : 0; } return kv[k]; }
+    return function (a, b) { return (val(b) - val(a)) || (b.tier - a.tier) || (b.ripe - a.ripe) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); }; }
+  function qrPool() { var pool = visible().slice().sort(byValue()), need = needNow();
     if (need > 0 && !needMetBase(need)) { var k = -1; for (var i = 0; i < pool.length; i++) if (pool[i].tier >= need) { k = i; break; }
       if (k > 0) pool.unshift(pool.splice(k, 1)[0]); else if (k < 0) { var r1 = A.mine.filter(function (p) { return !p.why && p.tier >= need; }).sort(function (a, b) { return (b.ripe - a.ripe) || (a.tier - b.tier) || ((a.stage | 0) - (b.stage | 0)) || (a.id - b.id); })[0]; if (r1) pool.unshift(r1); } }
     return pool; }

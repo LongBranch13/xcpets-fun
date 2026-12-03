@@ -219,7 +219,7 @@
       if (qn) { setN(+qn.getAttribute('data-qn')); return; }
       if (t) { var id = +t.getAttribute('data-id'); if (sel[id]) delete sel[id]; else sel[id] = 1; sum(); paint(isPrefix() ? tickedIds().length : +bg.querySelector('#csacN').value); return; }
       if (q) { if (q.getAttribute('data-q') === 'none') setN(0); return; } });
-    function sendIds(I) { var PL = plans(o, I); if (!PL.length) return; close(); o.send(PL, (halo ? '😇 Halo points for ' : '🍖 Zombie meal for ') + (Z.name || '') + ' #' + Z.id + ' (' + I.length + ' pet' + (I.length === 1 ? '' : 's') + ')'); }
+    function sendIds(I) { var PL = plans(o, I); if (!PL.length) return; if (bigOk) PL = PL.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* the sheet already asked 'Yes, burn N XCPETS' */ close(); o.send(PL, (halo ? '😇 Halo points for ' : '🍖 Zombie meal for ') + (Z.name || '') + ' #' + Z.id + ' (' + I.length + ' pet' + (I.length === 1 ? '' : 's') + ')'); }
     bg.querySelector('#csacGo').addEventListener('click', function () { var I = ids(); if (!I.length) return;
       /* a big burn asks once more, with the price on the button (Dec 3 2026: a 1,000-pet pledge went out at 8,625 XCPETS in one tap) */
       if (!bigOk) { var PX = plans(o, I), ax = PX.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0); if (ax >= BIG_X) { bigOk = true; this.classList.add('warn'); this.textContent = '⚠ Yes, burn ' + fmtX(ax) + ' XCPETS for ' + fmt(I.length) + ' pet' + (I.length === 1 ? '' : 's'); return; } }
