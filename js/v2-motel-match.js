@@ -127,5 +127,5 @@
     el.querySelectorAll('canvas[data-pd]').forEach(function (c) { var r = show[+c.getAttribute('data-pd')]; if (r) sprite(c, r.p, w); });
     if (el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     return go.length ? go.length + (go.length === 1 ? ' guest' : ' guests') + ' can dip. Look below.' : 'No dips left this cooldown. Gooby checked.'; }
-  window.V2Matchmaker = { open: open, close: close, suggest: suggest, dip: dip, dipRows: dipRows, dipClose: dipClose };
+  window.V2Matchmaker = { open: open, close: close, suggest: suggest, use: use, GOAL: GOAL, sprite: sprite, dip: dip, dipRows: dipRows, dipClose: dipClose };
 })();
