@@ -29,7 +29,7 @@ if (A && Bp) {
   const pre = R.carryOf(A, bAcc);
   const rq = row(bReq, O1, cost(bReq), 'pet:breed:' + A.id + ':' + Bp.id), ac = row(bAcc, O2, cost(bAcc), 'pet:breed:' + Bp.id + ':' + A.id);
   const c2 = load(); const w = run(c2, s, [rq, ac], bAcc + 3);
-  const log = w.log.filter(x => x.tx === ac.tx_hash || x.tx_hash === ac.tx_hash).pop();
+  const log = w.log.filter(x => (x.tx === ac.tx_hash || x.tx_hash === ac.tx_hash) && !x.rejectBack).pop();
   ok(log && /bred/.test(log.msg || ''), 'two-owner request + accept breeds [' + (log ? log.kind + ': ' + log.msg : 'no log') + ']');
   const kid = w.byId[Math.max.apply(null, w.pets.map(p => p.id))], B2 = w.byId[Bp.id], A2 = w.byId[A.id];
   ok(kid && kid.owner === O1, 'the egg goes to the asker (first burn), as the box says');
