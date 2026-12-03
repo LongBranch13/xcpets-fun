@@ -499,7 +499,9 @@
       if (/^#\d+$/.test(st.q.trim())) { q.tier = q.stage = q.diff = q.sp = q.meals = ''; q.raisable = q.open = q.mine = false; delete q.minDays; delete q.maxDays; }
       return q; }
     function showPage(out) { st.list = out.rows || []; st.matched = out.matched || 0; if (out.page != null) st.page = out.page; if (out.total != null) st.total = out.total; S.total = st.total || st.matched;
-      var q = st.q.trim(); $('cemMsg').innerHTML = fmt(st.matched) + ' grave' + (st.matched === 1 ? '' : 's') + (q ? ' for "' + esc(q) + '"' : '') + ' · sorted ' + esc((SORTS.filter(function (s) { return s[0] === st.sort; })[0] || SORTS[0])[1].replace(/^[^A-Za-z]+/, '').toLowerCase()) + (st.matched > PER ? ' · page ' + fmt(st.page + 1) + ' of ' + fmt(Math.ceil(st.matched / PER)) : '');
+      var q = st.q.trim(); $('cemMsg').innerHTML = fmt(st.matched) + ' grave' + (st.matched === 1 ? '' : 's') + (q ? ' for "' + esc(q) + '"' : '') + ' · sorted ' + esc((SORTS.filter(function (s) { return s[0] === st.sort; })[0] || SORTS[0])[1].replace(/^[^A-Za-z]+/, '').toLowerCase()) + (st.matched > PER ? ' · page ' + fmt(st.page + 1) + ' of ' + fmt(Math.ceil(st.matched / PER)) : '') +
+        /* the door counts every grave; the list says which filters make its number smaller (gmoney: door 166,457, list 80,275) */
+        (function () { var on = onFilters(); return on.length && st.total && st.matched < st.total ? ' · of ' + fmt(st.total) + ', filtered: ' + esc(on.join(' + ')) : ''; })();
       quick(); paint(); }
     function apply(keepPage, done) { if (!keepPage) st.page = 0; var q = ask();
       function finish(out) { showPage(out); if (done) done(); }
