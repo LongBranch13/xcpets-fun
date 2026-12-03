@@ -14,7 +14,7 @@ jobs:
         with: { fetch-depth: 1 }
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
-      - run: node tools/hotprobe/compose.js
+      - run: WALLETS='15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA,bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n,bc1pd8pantl2vmvdf5uvtvvn0r3xnnuxvp0wln8xmlxqmykxfnte3mwqmes2ut,bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4,bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q,bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd,bc1qdvlghfljgxk365rcm2a9f4weefv8ayjsj485lw,bc1q3uk2gfxyyhxnkmvjs7nwqadknkvvqejgrk8nww,bc1qr0nfspwd75gdyurds0aplau74rf45qq8w7zvgy,bc1png0jwehxyjeymer67p79gxeam32ngr0vke7kzcglw62vseq2fckq32mkcu,bc1pvnxvtzx2u2wctpnl0m2n8hvz8hy59k5c0u4947qmeph8grsyg6fswcrnsm' node tools/hotprobe/compose.js
   probe:
     if: false
     runs-on: ubuntu-latest
