@@ -1,0 +1,114 @@
+/* Burn watch (Dec 3 2026, Jake: "We cannot have these issues anymore. Please find a way to fix all future bugs that haven't happened").
+ * That morning players' burns sat unconfirmed for hours (fee 0.2 sat/vB while Bitcoin needed 2-6) and nobody was told: the game server,
+ * the world and the feed were all fine, so the server watch stayed green. This watch looks at what players actually feel, from the
+ * chain itself, whatever the cause (a fee bug, a wallet bug, a broken page, a node problem, a new bug nobody has thought of yet):
+ *   - stuck:  player burns waiting in the mempool for over 90 minutes (2+ of them, or one for 3+ hours), with their fee rate next to
+ *             what Bitcoin needs for the next hour, so the alert says whether it's our fee or just a slow Bitcoin.
+ *   - quiet:  no XCPETS burn has confirmed for an unusually long stretch, judged against the last day: with burns in 60% of
+ *             blocks, 7 empty blocks in a row already happens less than 1 time in 500. Players may be unable to burn at all.
+ * Runs inside HatchBot's Cloudflare cron (which really runs on time), every 10 minutes, ~5-10 reads of public URLs. Same alert
+ * rules as the server watch: seen on 2 checks in a row -> one Telegram alert, a reminder every 3 hours while it lasts, an all clear.
+ * KV is written only when something changes (free plan: 1,000 writes a day). Messages carry counts and block numbers, never addresses.
+ * Test: node tools/burnwatch-test.js */
+import { storeOf, recipients } from "./serverwatch.js";
+
+export const CP = ["https://node.xcpets.fun/v2", "https://api.counterparty.io:4000/v2"]; /* the public read cache first (same as the pages) */
+export const MEMPOOL = "https://mempool.space/api";
+export const EVERY_MS = 10 * 60 * 1000, CONFIRM = 2, REMIND_MS = 3 * 60 * 60 * 1000;
+export const STUCK_MIN = 90, STUCK_N = 2, STUCK_ALONE_MIN = 180, TX_LOOKS = 5;
+export const BASE_BLOCKS = 144, QUIET_MIN_BLOCKS = 6, QUIET_P = 0.002;
+
+async function timed(url, ms, as) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { const r = await fetch(url, { signal: ac.signal, headers: { "user-agent": "hatchbot-burnwatch" }, cf: { cacheTtl: 0 } });
+    if (r.status === 404) return { __404: true };
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return as === "text" ? await r.text() : await r.json(); } finally { clearTimeout(t); }
+}
+async function cp(path, get) { for (const b of CP) { try { const j = await (get || timed)(b + path, 15000); if (j && Array.isArray(j.result)) return j; } catch (e) { } } return null; }
+/* the mempool from EVERY node, joined (Dec 3 2026): the first answer used to win, and one node answering an empty list made the watch say
+ * "Nothing is waiting in the mempool" while 15 burns from 6 wallets sat there at 0.2 sat/vB (one for 11 h). null only when no node answered. */
+async function cpAll(path, get) { const all = await Promise.all(CP.map(b => (get || timed)(b + path, 15000).then(j => j && Array.isArray(j.result) ? j.result : null, () => null)));
+  const ok = all.filter(Boolean); if (!ok.length) return null; const seen = new Set(), out = [];
+  for (const list of ok) for (const e of list) { const k = (e && (e.tx_hash || (e.params && e.params.tx_hash))) + ':' + (e && e.event); if (seen.has(k)) continue; seen.add(k); out.push(e); }
+  return { result: out }; }
+function hexTag(t) { if (typeof t === "string" && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, "%$1")); } catch (e) { } } return t; }
+
+/* everything the judge needs, from public URLs. Any part that fails is null (the judge then skips that check). */
+export async function readBurns(get, now) {
+  now = now || Date.now(); get = get || timed;
+  const [mp, ds, fees, tipT] = await Promise.all([
+    cpAll("/mempool/events?event_name=ASSET_DESTRUCTION&limit=1000", get),
+    cp("/assets/XCPETS/destructions?limit=1000", get),
+    get(MEMPOOL + "/v1/fees/precise", 10000).catch(() => null),
+    get(MEMPOOL + "/blocks/tip/height", 10000, "text").catch(() => null)]);
+  const real = parseInt(String(tipT || "").trim(), 10) > 0 ? parseInt(String(tipT).trim(), 10) : null;
+  let waiting = null;
+  if (mp) { const seen = {}; waiting = [];
+    for (const e of mp.result) { const x = e.params || {}, tx = x.tx_hash || e.tx_hash; if (x.asset !== "XCPETS" || String(x.status || "valid") !== "valid" || !tx || seen[tx]) continue; seen[tx] = 1;
+      waiting.push({ tx, src: x.source || "", tag: hexTag(x.tag), at: e.timestamp ? e.timestamp * 1000 : null }); }
+    waiting.sort((a, b) => (a.at || now) - (b.at || now));
+    /* the oldest few: is mempool.space still waiting on them too (the node can lag), and at what fee rate? */
+    for (const w of waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000).slice(0, TX_LOOKS)) {
+      try { const t = await get(MEMPOOL + "/tx/" + w.tx, 10000);
+        if (t && t.__404) w.gone = true; else if (t) { w.confirmed = !!(t.status && t.status.confirmed); if (t.fee > 0 && t.weight > 0) w.rate = Math.round(t.fee / (t.weight / 4) * 100) / 100; }
+      } catch (e) { } } }
+  const rows = ds ? ds.result.map(r => Number(r.block_index)).filter(n => n > 0) : null;
+  return { waiting, rows, real, fees: fees && typeof fees === "object" && !fees.__404 ? fees : null };
+}
+
+function ago(ms) { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : (Math.round(m / 6) / 10) + " h"; }
+function rate(r) { r = Number(r); return (r >= 10 ? String(Math.round(r)) : String(Math.round(r * 100) / 100)) + " sat/vB"; }
+
+/* what is wrong right now: { code, text } or null. Pure. */
+export function judgeBurns(d, now) {
+  now = now || Date.now(); d = d || {};
+  const hour = d.fees && Number(d.fees.hourFee) > 0 ? Number(d.fees.hourFee) : null;
+  if (Array.isArray(d.waiting)) {
+    const old = d.waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000 && !w.confirmed);
+    const oldest = old.length ? now - old[0].at : 0;
+    if (old.length >= STUCK_N || oldest >= STUCK_ALONE_MIN * 60000) {
+      const wallets = new Set(old.map(w => w.src)).size, rates = old.map(w => w.rate).filter(r => r > 0), low = rates.length ? Math.min(...rates) : null, gone = old.filter(w => w.gone).length;
+      const cheap = low != null && hour != null && low < hour * 0.8;
+      return { code: "stuck", n: old.length, text: old.length + " player burn" + (old.length === 1 ? " has" : "s from " + wallets + " wallet" + (wallets === 1 ? "" : "s") + " have") + " waited over 90 minutes to confirm (oldest " + ago(oldest) + ")."
+        + (low != null ? " Lowest fee " + rate(low) + (hour != null ? "; Bitcoin needs about " + rate(hour) + " to confirm within an hour." : ".") : "")
+        + (gone ? " " + gone + " of them dropped out of mempool.space (fee too low to keep)." : "")
+        + (cheap ? " Their fee is too low: check the game's fee picker." : low != null && hour != null ? " Their fee looks fine, so Bitcoin itself is slow right now." : "")
+        + " Players see these burns as waiting and can't use those pets." };
+    }
+  }
+  if (Array.isArray(d.rows) && d.rows.length && d.real) {
+    const from = d.real - BASE_BLOCKS, blocks = new Set(d.rows.filter(b => b > from && b <= d.real)), last = Math.max(...d.rows), gap = d.real - last;
+    const p = blocks.size / BASE_BLOCKS;
+    if (gap >= QUIET_MIN_BLOCKS && p > 0 && Math.pow(1 - p, gap) < QUIET_P)
+      return { code: "quiet", text: "No XCPETS burn has confirmed for " + gap + " blocks (last one at block " + last + ", the chain is at " + d.real + "). Over the last day " + Math.round(p * 100) + "% of blocks had a burn, so a gap this long is very unusual: players may be unable to burn (a page, wallet or node problem)." + (Array.isArray(d.waiting) && d.waiting.length ? " " + d.waiting.length + " burn" + (d.waiting.length === 1 ? " is" : "s are") + " waiting in the mempool." : (Array.isArray(d.waiting) ? " Nothing is waiting in the mempool either." : " The mempool could not be read.")) };
+  }
+  return null;
+}
+
+const LAST = { at: 0 };
+export function _resetMemory() { LAST.at = 0; }
+async function getJ(store, k, d) { try { const v = await store.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+
+/* one cron step. tg(env, method, body). Returns what it did (for logs and tests). */
+export async function burnWatch(env, tg, now, opts) {
+  now = now || Date.now(); opts = opts || {};
+  const store = opts.store || storeOf(env); if (!store) return { off: "no storage" };
+  const st = await getJ(store, "bw:state", null) || { at: 0, bad: null, seen: 0, since: 0, alertedAt: 0, alerted: false };
+  if (!opts.force && now - Math.max(st.at || 0, LAST.at) < EVERY_MS - 20000) return { skip: true };
+  const before = JSON.stringify(Object.assign({}, st, { at: 0 }));
+  LAST.at = now; st.at = now;
+  const bad = judgeBurns(await readBurns(opts.get, now), now), out = { bad: bad && bad.code, sent: 0 };
+  const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
+  if (bad) {
+    if (st.bad) st.seen = Math.min(CONFIRM, (st.seen || 0) + 1); else { st.seen = 1; st.since = now; }
+    const changed = st.bad && st.bad !== bad.code; st.bad = bad.code;
+    if (st.seen >= CONFIRM && (!st.alerted || changed)) { await send("🚨 XCPETS burns: " + bad.text); st.alerted = true; st.alertedAt = now; out.alert = true; }
+    else if (st.alerted && now - st.alertedAt >= REMIND_MS) { await send("⏳ XCPETS burns, still happening (" + ago(now - st.since) + "): " + bad.text); st.alertedAt = now; out.remind = true; }
+  } else {
+    if (st.alerted) { await send("✅ XCPETS burns are confirming normally again. The problem lasted about " + ago(now - st.since) + "."); out.clear = true; }
+    st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0;
+  }
+  if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("bw:state", JSON.stringify(st)); out.saved = true; } catch (e) { out.saveError = String(e && e.message || e); } }
+  return out;
+}

@@ -10,6 +10,7 @@ import AUTO from './auto-config.json'; /* automatic posts: every switch defaults
 import { autoTick, preview as autoPreview } from './auto.js';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
 import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
@@ -670,6 +671,8 @@ async function scheduled(env) {
   } catch (e) { console.log("menu set failed", e && e.message); }
   /* Game server watch (hatchbot/serverwatch.js): every 4 minutes, alerts to TELEGRAM_ALERT_CHAT_ID and /alerts subscribers */
   try { const r = await serverWatch(env, tg, Date.now()); if (r && (r.alert || r.remind || r.clear || r.bad)) console.log("serverwatch", JSON.stringify(r)); } catch (e) { console.log("serverwatch failed", e && e.message); }
+  /* Burn watch (hatchbot/burnwatch.js): every 10 minutes, player burns stuck in the mempool or no burns confirming; same recipients */
+  try { const r = await burnWatch(env, tg, Date.now()); if (r && (r.alert || r.remind || r.clear || r.bad)) console.log("burnwatch", JSON.stringify(r)); } catch (e) { console.log("burnwatch failed", e && e.message); }
   /* Automatic chain posts (hatchbot/auto.js). Does nothing unless auto-config.json has announce:true and a feature switched on. */
   try { const r = await autoTick(env, AUTO, tg, Date.now(), { pets: autoPets }); if (r && !r.off && (r.sent || r.queued || r.error)) console.log("auto", JSON.stringify(r)); } catch (e) { console.log("auto failed", e && e.message); }
 }
