@@ -265,9 +265,10 @@
     var s = wp ? (wp.zDeath || wp.stats) : null, base = {};
     STATS.forEach(function (k) { base[k] = s ? (s[k] || 0) : 0; });
     A.grave = grave; A.base = base; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.fire = 0; A.fx = []; A.rise = null; A.dc = null; A.drips = []; A.topL = []; A.glow = 0; A.lvT = 0; A.combo = 0; A.shown = PAGE; A.lastMile = -1; A.seq = 0; buildMine(); primeOffers(); A.ctxW = w; var CE = A.ctx.V.CEM; if (CE) { CAP = CE.CAP; MILES = CE.MILESTONES.map(function (m) { return [m.at, m.name]; }).concat([[CAP, 'Ceiling']]); }
-    A.run = null; A.sentLog = []; A.step = 1; A.dig = 0; var rs = A.ctx.ME ? restore() : 0;
+    A.run = null; A.sentLog = []; A.step = 1; A.dig = 0; A.wayNote = false; var rs = A.ctx.ME ? restore() : 0;
     var el = host(); el.hidden = false; el.innerHTML = shell(); htmlCls('add'); A.cv = el.querySelector('#altCv'); A.zc = el.querySelector('#altZc'); bind(el); [0, 1, 2, 3].forEach(function (i) { var e = document.getElementById('altG' + i); if (e) e.textContent = A.gear[i]; }); renderAll(true);
-    if (A.restored) toast(rs ? '↩ Restored your unsent offering: ' + rs + ' pet' + (rs === 1 ? '' : 's') : '↩ Restored your unfinished seance');
+    if (A.wayNote) toast(A.wayNote === 'tab' ? 'This grave\'s burns are being sent in another tab. Finish there; nothing here is sent twice.' : 'A burn for this grave is still on its way. Your saved offering stays off the altar until it confirms, so nothing is sent twice.', 7000);
+    else if (A.restored) toast(rs ? '↩ Restored your unsent offering: ' + rs + ' pet' + (rs === 1 ? '' : 's') : '↩ Restored your unfinished seance');
     if (!A.hooked && A.ctx.M && A.ctx.M.onFresh) { A.hooked = true; A.ctx.M.onFresh(function () { if (A.grave || (A.run && A.run.zombie)) refreshWorld(false); else saveBuild(); /* the cemetery list repaints itself (v2-cemetery-scene.js); no page reload */ }); } poll();
     topGap(); if (!A.rz) { A.rz = true; window.addEventListener('resize', function () { topGap(); dockCheck(); }); } A.dockOn = false; if (window.IntersectionObserver && !A.io) { A.io = new IntersectionObserver(function (es) { A.off = !es[0].isIntersecting; dockCheck(); if (!A.off) kick(); }); } if (A.io) { A.io.disconnect(); A.io.observe(A.cv); }
     if (window.V2CemeteryScene && V2CemeteryScene.hooks) V2CemeteryScene.hooks('lit'); kick(); dockCheck(); el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
@@ -473,13 +474,25 @@
   function sentIds() { var o = {}; pendParts().pets.forEach(function (id) { o[id] = 1; }); return o; }
   function saveBuild() { if (!A.ctx || !A.ctx.ME || !A.grave) return; var o = store(), r = A.run && !A.run.done ? { title: A.run.title, mode: A.run.mode, left: A.run.plans.slice(A.run.i).map(function (p) { return p.tag; }) } : null;
     if (!A.offered.length && !selGear().length && !sentLog().length && !r) delete o[A.grave.id];
-    else o[A.grave.id] = { name: A.grave.name, offered: A.offered.map(function (q) { return q.id; }), gear: A.gear.slice(), sent: sentLog(), run: r, at: Date.now() };
+    else o[A.grave.id] = { name: A.grave.name, offered: A.offered.map(function (q) { return q.id; }), gear: A.gear.slice(), sent: sentLog(), run: r, tab: r ? TAB_ID : '', at: Date.now() };
     storeSet(o); }
   /* restore the saved build of this grave (pets still offerable only; pets already sent stay out) */
-  function restore() { var b = store()[A.grave.id]; if (!b) return 0; A.sentLog = b.sent || []; var pend = sentIds(), n = 0;
-    (b.offered || []).forEach(function (id) { var p = A.mine.filter(function (q) { return q.id === id; })[0]; if (!p || p.why || pend[id] || isOn(id)) return; A.offered.push({ kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }); n++; });
+  /* never offer a burn twice (Dec 3 2026, play-replay audit): a burn approved in the wallet after Cancel, in a tab that closed while the wallet
+   * window was open, or in another tab never reached this tab's sent log. Every burn of mine still on its way (V2Mock.myPending, the one list)
+   * that names this grave counts too: its named pets stay out, and a burn by count or runs (no names) keeps the whole saved offering out. */
+  var TAB_ID = (function () { var k = 'xcpets-altar-tab', v = ''; try { v = sessionStorage.getItem(k) || ''; if (!v) { v = Math.random().toString(36).slice(2, 10); sessionStorage.setItem(k, v); } } catch (e) { v = v || Math.random().toString(36).slice(2, 10); } return v; })(); /* kept through a reload of this tab */
+  function wayParts(gid) { var o = { ids: {}, blind: false }, V = A.ctx.V, mine = {}; sentLog().forEach(function (x) { mine[x.tag] = 1; });
+    pendingTags().forEach(function (tag) { if (mine[tag]) return; var t = V.parseTag ? V.parseTag(tag || '') : null; if (!t) return;
+      var g = t.action === 'cemr' ? (t.kind === 'zfeed' || t.kind === 'rpl' ? null : t.target) : t.grave; if (g == null || +g !== +gid) return;
+      if (t.ids && t.ids.length && t.action !== 'cemr' && !/^(altg|rplg)$/.test(t.action)) t.ids.forEach(function (id) { o.ids[id] = 1; }); else if (!/^(altg|rplg)$/.test(t.action)) o.blind = true; });
+    return o; }
+  function restore() { var b = store()[A.grave.id]; if (!b) return 0; A.sentLog = b.sent || []; var pend = sentIds(), n = 0, way = wayParts(A.grave.id);
+    if (b.run && b.tab && b.tab !== TAB_ID && Date.now() - (b.at || 0) < 5 * 60000) { A.restored = null; A.wayNote = 'tab'; return 0; } /* a run live in another tab is never offered here */
+    if (way.blind) { A.restored = null; A.wayNote = true; return 0; }
+    (b.offered || []).forEach(function (id) { var p = A.mine.filter(function (q) { return q.id === id; })[0]; if (!p || p.why || pend[id] || way.ids[id] || isOn(id)) return; A.offered.push({ kind: 'pet', id: p.id, name: p.name, tier: p.tier, ripe: p.ripe, dies: p.dies, worn: p.worn, seq: ++A.seq }); n++; });
     (b.gear || []).forEach(function (k, t) { A.gear[t] = Math.max(0, Math.min(A.stash[t] || 0, k | 0)); });
-    A.tally = n; A.restored = n + (b.run && b.run.left && b.run.left.length ? 1 : 0) ? { n: n, run: b.run } : null; return n; }
+    var left = b.run && b.run.left ? b.run.left.filter(function (tag) { return pendingTags().indexOf(tag) < 0; }) : [];
+    A.tally = n; A.restored = n + (left.length ? 1 : 0) ? { n: n, run: left.length ? b.run : null } : null; return n; }
   function idsOf(p) { if (p.ids && p.ids.length) return p.ids.slice(); if (p.petIds) return p.petIds.slice(); var t = A.ctx.V.parseTag(p.tag || ''); return t && t.ids && !/^(altg|rplg)$/.test(t.action) ? t.ids.slice() : []; }
   function gidsOf(p) { var t = A.ctx.V.parseTag(p.tag || ''); return t && /^(altg|rplg)$/.test(t.action) && t.ids ? t.ids.map(function (n) { return 'g' + n; }) : []; }
   function petName(id) { var p = A.ctx.w.byId[id]; return '#' + id + (p ? ' ' + p.name + ' (' + ((p && p.resurrected) ? 'God' : TL[Math.max(0, Math.min(3, p.tier | 0))]) + ')' : ''); }
