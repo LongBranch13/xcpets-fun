@@ -18,27 +18,31 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   /* casatookan-wallet (Nov 1 2026): a wallet is XCP Wallet (window.xcpwallet, always first) or Casa Tookan's in-app browser (window.webXCP /
    * window.web3xcp, see rjs/wallet.js). find() -> {kind, label, p} or null. Casa injects a few ms after load, so we keep polling for it too. */
-  function find() { var w = Wallet.detect(win); return w && (w.kind === 'xcpwallet' || w.kind === 'webxcp') ? w : null; }
+  /* wonder-wallet (Dec 3 2026): Wonder Wallet (window.wonderWallet) too. It comes after XCP Wallet and Casa Tookan unless this browser picked
+   * it (PROV_KEY 'wonder', see useWallet), so nothing changes for a player who has only XCP Wallet. */
+  function find() { var w = Wallet.detect(win, get(PROV_KEY)); return w && (w.kind === 'xcpwallet' || w.kind === 'webxcp' || w.kind === 'wonder') ? w : null; }
+  function wonderHere() { try { return !!(win.wonderWallet && typeof win.wonderWallet.request === 'function'); } catch (e) { return false; } }
   function casa() { return !win.xcpwallet && !!(win.webXCP || win.web3xcp || inCasa()); }
   /* casa-connect (Nov 1 2026, owner [pt2571u]): inside Casa Tookan's browser (window.casaTookan) the Counterparty provider can attach a moment late,
    * so connect waits up to 6 s for it there (2 s elsewhere), and a miss says how to get it attached instead of 'install XCP Wallet'. */
   function inCasa() { try { return !!(win.casaTookan && win.casaTookan.isCasaTookan); } catch (e) { return false; } }
   var CASA_MISS = 'Casa Tookan did not give this page its wallet yet. Unlock your casa, fully close and reopen Casa Tookan, then open XCPETS from Browse \u203a Apps (or type xcpets.fun/play.html) and tap Connect Casa Tookan again.';
   /** label(): the wallet name for page copy: 'Casa Tookan' inside Casa Tookan, else 'XCP Wallet' (all XCP Wallet copy unchanged) */
-  function label() { if (wallet && wallet.w && wallet.w.label) return wallet.w.label; /* wallet-name (Nov 1 2026): the connected wallet's own name (XCP Wallet / Casa Tookan / Horizon Wallet) */ var k = win.xcpwallet ? 'xcpwallet' : casa() ? 'webxcp' : get(PROV_KEY); return k === 'webxcp' ? 'Casa Tookan' : k === 'horizon' ? 'Horizon Wallet' : 'XCP Wallet'; }
+  function label() { if (wallet && wallet.w && wallet.w.label) return wallet.w.label; /* wallet-name (Nov 1 2026): the connected wallet's own name (XCP Wallet / Casa Tookan / Horizon Wallet) */ var k = get(PROV_KEY) === 'wonder' && wonderHere() ? 'wonder' : win.xcpwallet ? 'xcpwallet' : casa() ? 'webxcp' : wonderHere() ? 'wonder' : get(PROV_KEY); return k === 'webxcp' ? 'Casa Tookan' : k === 'horizon' ? 'Horizon Wallet' : k === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet'; }
   function isCasa() { return label() === 'Casa Tookan'; }
   function waitForXcp(ms) {
     return new Promise(function (resolve) {
       if (find()) return resolve(find());
       var t0 = Date.now(), done = false;
       function fin() { if (done) return; var w = find(); if (w || Date.now() - t0 >= ms) { done = true; resolve(w); } }
-      if (win.addEventListener) win.addEventListener('xcp-wallet#initialized', fin);
-      try { win.dispatchEvent(new win.Event('xcp-wallet#discover')); } catch (e) { /* ignore */ }
+      if (win.addEventListener) { win.addEventListener('xcp-wallet#initialized', fin); win.addEventListener('wonder-wallet#initialized', fin); }
+      try { win.dispatchEvent(new win.Event('xcp-wallet#discover')); win.dispatchEvent(new win.Event('wonder-wallet#discover')); } catch (e) { /* ignore */ }
       (function poll() { fin(); if (!done) setTimeout(poll, 150); })();
     });
   }
-  var NOT_FOUND = 'No wallet found. Use the XCP Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.';
-  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet Chrome extension</a> (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
+  var WONDER = 'https://wonder-wallet.com';
+  var NOT_FOUND = 'No wallet found. Use the XCP Wallet or Wonder Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.';
+  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet</a> or <a href="' + WONDER + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
   /* hotfix-chain (2026-10-14): keep the wallet's real reason. Wallet.errMsg maps -32603 to a bare 'Wallet error.' and drops e.message
    * (e.g. 'txn-mempool-conflict' / 'bad-txns-inputs-missingorspent'); show both. */
   /* wallet-unlock (2026-10-22): XCP Wallet answers 4100 when it is locked (or this site is not connected). Say plainly what to do. */
@@ -129,7 +133,9 @@
       if (!r.ok) throw new Error('The network refused the signed transaction (' + (t || 'HTTP ' + r.status) + '). Nothing was sent.'); return t; }); }),
       30000, 'Broadcasting did not answer in 30 s. The transaction may still have been sent: check your address on mempool.space before trying again.');
   }
-  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : { kind: f.kind, label: f.label, p: f.p }); }
+  /* wonder-wallet: the previous tx of each input (Wonder Wallet needs it in the PSBT); rjs/wallet.js checks its txid. 20 s limit. */
+  function getTx(id) { return withTimeout(F(CFG.mempoolApi + '/tx/' + id + '/hex').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }), 20000, 'reading the previous transaction timed out'); }
+  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : f.kind === 'wonder' ? { kind: 'wonder', label: f.label, p: f.p, broadcast: broadcast, getTx: getTx } : { kind: f.kind, label: f.label, p: f.p }); }
   /** the event source for accountsChanged/disconnect: XCP Wallet itself; in Casa Tookan its window.unisat emitter (casa switch) */
   function evp(f) { return f.kind === 'webxcp' ? (win.casaTookan && win.unisat && win.unisat.on ? win.unisat : null) : f.p; }
   function getWallet() {
@@ -530,7 +536,7 @@
       if (f && f.kind === 'webxcp') return casaSilent(f);
       var p = f && f.p;
       if (!p || !p.request) return { retry: !!get(PROV_KEY) }; hook(p);
-      return withTimeout(Promise.resolve().then(function () { return p.request({ method: 'xcp_accounts' }); }), ACC_MS, 'xcp_accounts timed out').then(function (r) { return use(f, r).then(function (a) { return { a: a }; }); }, function () { return { retry: true }; }); }); }
+      return withTimeout(Promise.resolve().then(function () { return p.request({ method: f.kind === 'wonder' ? 'ww_accounts' : 'xcp_accounts' }); }), ACC_MS, 'accounts timed out').then(function (r) { return use(f, r).then(function (a) { return { a: a }; }); }, function () { return { retry: true }; }); }); }
     function run(n) { return attempt().then(function (o) { if (!o.retry || n >= RETRY.length) return o; if (hidden()) return { defer: true }; return sleep(RETRY[n]).then(function () { return run(n + 1); }); }); }
     /* casatookan-wallet: never open Casa's connect sheet unasked. Casa's window.unisat.getAccounts answers silently ([] when this site is not
      * connected); without it, only a browser that connected before (PROV_KEY 'webxcp') asks webXCP.getAccounts, once per page load
@@ -630,13 +636,26 @@
   function toggleFeePop() { var doc = win.document; if (!doc || !doc.body || !feeUiOn()) return; injectFeeCss(); var pop = doc.getElementById('nfeePop');
     if (!pop) { pop = doc.createElement('div'); pop.id = 'nfeePop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Network fee'); pop.hidden = true; doc.body.appendChild(pop); mountFeePicker(pop, { burns: 1, setting: true }); }
     pop.hidden = !pop.hidden; }
+  /* wonder-wallet: XCP Wallet and Wonder Wallet both installed -> the player picks one. useWallet(kind) remembers it in this browser
+   * (PROV_KEY, provider name only), drops the current connection and connects the picked wallet. */
+  function bothHere() { return !!win.xcpwallet && wonderHere(); }
+  function useWallet(kind) { if (kind !== 'wonder' && kind !== 'xcpwallet') return Promise.reject(new Error('unknown wallet ' + kind));
+    if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
+    remember(kind); if (wallet && wallet.w.kind !== kind) { wallet = null; locked = false; hooked = null; } return connect(); }
+  function switchLink(c) { var doc = win.document; if (!doc || !c || !c.parentNode) return; var a = doc.getElementById('wwSwitch');
+    if (!bothHere()) { if (a) a.hidden = true; return; }
+    var cur = wallet ? wallet.w.kind : get(PROV_KEY) === 'wonder' ? 'wonder' : 'xcpwallet', other = cur === 'wonder' ? 'xcpwallet' : 'wonder';
+    if (!a) { a = doc.createElement('a'); a.id = 'wwSwitch'; a.href = '#'; a.className = 'small'; a.style.marginLeft = '6px'; c.parentNode.insertBefore(a, c.nextSibling); }
+    a.hidden = false; a.textContent = 'Use ' + (other === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet') + ' instead';
+    a.onclick = function (ev) { if (ev) ev.preventDefault(); var m = doc.getElementById('wMsg'), me0 = get(ME_KEY); if (m) m.textContent = 'Looking for ' + (other === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet') + '…';
+      useWallet(other).then(function (addr) { if (addr !== me0 && win.location) return win.location.reload(); if (m) m.textContent = 'Connected.'; if (lastPaint) paint(lastPaint[0], lastPaint[1]); }, function (e) { if (m) m.innerHTML = errHtml(e); }); }; }
   function connect() { return getWallet().then(function (w) { remember(); emit();
     try { if (win.dispatchEvent && win.CustomEvent) win.dispatchEvent(new win.CustomEvent('xcpets:connected', { detail: { address: w.address } })); } catch (e) { } return w.address; }); }
   /** paint the play.html top bar: viewed address + connect / connected state. */
   function paint(ME, $) {
     lastPaint = [ME, $]; relabel(); var c = $('wconnect'); if (!c) return; var L = label();
     $('me').textContent = ME ? ME + (wallet && wallet.address === ME ? ' (' + L + ')' : (function () { try { return store.getItem(ADDR_KEY) === ME; } catch (e) { return false; } })() ? (locked && wallet ? ' (' + L + ' locked: tap Unlock)' : ' (' + L + ': not attached, tap Reconnect)') : (win.XcpHandoff && win.XcpHandoff.on() ? ' (\ud83d\udcf2 sign on your computer)' : ' (view only: connect to burn)')) : 'not connected';
-    c.textContent = wallet && wallet.address === ME ? '✓ ' + L + ' connected' : (function () { try { return store.getItem(ADDR_KEY) === ME; } catch (e) { return false; } })() ? '↻ Reconnect ' + L : 'Connect ' + L; c.disabled = false;
+    c.textContent = wallet && wallet.address === ME ? '✓ ' + L + ' connected' : (function () { try { return store.getItem(ADDR_KEY) === ME; } catch (e) { return false; } })() ? '↻ Reconnect ' + L : 'Connect ' + L; c.disabled = false; switchLink(c);
     if (!c._v2) { c._v2 = 1; c.onclick = function () { var m = $('wMsg'); if (m) m.textContent = 'Looking for ' + label() + '…';
       connect().then(function (a) { if (a !== ME && win.location) return win.location.reload(); if (m) m.textContent = 'Connected.'; paint(ME, $); }, function (e) { if (m) m.innerHTML = (win.V2Wallet && win.V2Wallet.errHtml || errHtml)(e); }); }; }
   }
@@ -660,6 +679,6 @@
       if (win.addEventListener) win.addEventListener('xcpets:connected', lockHatch);
     }
   } catch (e) {}
-  return { cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
+  return { cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });

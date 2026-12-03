@@ -18,9 +18,9 @@
     'body.cc-has #wconnect:not(.cc-keep),body.cc-has #topBar .uxp-note,body.cc-has .uxp-quick a[href="#topBar"]{display:none!important}';
   function inCasa() { try { return !!(w.casaTookan && w.casaTookan.isCasaTookan); } catch (e) { return false; } }
   function casaProv() { return !!(w.webXCP || w.web3xcp); }
-  function anyProv() { return !!(w.xcpwallet || casaProv()); }
+  function anyProv() { return !!(w.xcpwallet || w.wonderWallet || casaProv()); }
   function phone() { return (w.innerWidth || 1000) <= 600; }
-  function label() { if (w.V2Wallet && w.V2Wallet.label && (anyProv() || inCasa())) return w.V2Wallet.label(); return w.xcpwallet ? 'XCP Wallet' : casaProv() || inCasa() ? 'Casa Tookan' : 'wallet'; }
+  function label() { if (w.V2Wallet && w.V2Wallet.label && (anyProv() || inCasa())) return w.V2Wallet.label(); return w.xcpwallet ? 'XCP Wallet' : w.wonderWallet ? 'Wonder Wallet' : casaProv() || inCasa() ? 'Casa Tookan' : 'wallet'; }
   function me() { try { return (w.V2Wallet && w.V2Wallet.current && w.V2Wallet.current()) || null; } catch (e) { return null; } }
   function short(a) { a = String(a || ''); return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a; }
   var bar = null, btn = null, msg = null, busy = false, t0 = Date.now(), timer = null;

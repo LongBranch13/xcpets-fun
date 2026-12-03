@@ -93,7 +93,7 @@ async function node() {
   chk('silent in Casa: connected casa attaches with no webXCP prompt', a === ME && !r.S.calls.length && r.W.status() === 'on');
   // not found
   r = rig({ webXCP: false }); x = await r.W.connect().then(v => ({ s: 'ok' }), e => ({ s: 'err', e }));
-  chk('no wallet -> new not-found copy', x.s === 'err' && x.e.message === 'No wallet found. Use the XCP Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.' && /Casa Tookan/.test(x.e.html), x.e && x.e.message);
+  chk('no wallet -> new not-found copy', x.s === 'err' && x.e.message === 'No wallet found. Use the XCP Wallet or Wonder Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.' && /Casa Tookan/.test(x.e.html), x.e && x.e.message);
   // casa-connect (Nov 1 2026): inside Casa Tookan with no provider yet -> waits for a late webXCP (up to 6 s), and a miss explains how to attach it
   r = rig({ webXCP: false }); r.win.casaTookan = { isCasaTookan: true }; chk('casa-connect: in Casa, no provider yet -> label Casa Tookan', r.W.label() === 'Casa Tookan' && r.W.inCasa() === true);
   setTimeout(() => { r.win.webXCP = casaStub(r.S, ME); }, 2600); let t0 = Date.now(); a = await r.W.connect();
