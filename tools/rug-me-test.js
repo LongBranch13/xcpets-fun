@@ -9,7 +9,7 @@ const good = base.pets.filter(p => !p.community && !p.dead && !p.released && p.s
 const by = {}; good.forEach(p => (by[p.owner] = by[p.owner] || []).push(p)); const owners = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
 const O1 = owners[0], O2 = owners[1], O3 = owners[2]; let A = by[O1][0], A2 = by[O1][1], Bp = by[O2].find(q => !V.kinWhy(A, q)) || by[O2][0], Bp2 = by[O2].find(q => q !== Bp && !V.kinWhy(A2, q)), C = by[O3][0];
 console.log(`snapshot tip ${tip}; poster ${O1.slice(0, 8)} #${A.id}/#${A2.id}, accepter ${O2.slice(0, 8)} #${Bp.id}/#${Bp2 && Bp2.id}, third ${O3.slice(0, 8)} #${C.id}`);
-const msgs = (w, rows) => rows.map(r => { const e = w.log.filter(x => x.tx === r.tx_hash || x.tx_hash === r.tx_hash).pop(); return e ? e.kind + ': ' + e.msg : '(no log)'; });
+const msgs = (w, rows) => rows.map(r => { const e = w.log.filter(x => (x.tx === r.tx_hash || x.tx_hash === r.tx_hash) && !x.rejectBack).pop(); return e ? e.kind + ': ' + e.msg : '(no log)'; });
 const req = 'T' + Math.max(1, Bp.tier) + '.S3';
 const tags = (b0) => [row(b0, O1, 690, 'pet:ad:' + A.id + ':ANY'), row(b0, O1, 138, 'pet:ad:' + A.id + '.' + A2.id + ':ANY:B3'), row(b0, O2, 690, 'pet:rug:' + Bp.id + ':1'), row(b0, O1, 1e-8, 'pet:unad:1')];
 // 1) gate OFF (placeholder null): every new tag = exactly today's outcome, world unchanged
@@ -82,7 +82,7 @@ ok(w.pets.filter(p => !p.burnLord && !p.supreme).length === n0 + 1 + (kid && kid
 { const long = 'pet:ad:' + A2.id + ':T2.S4.PHYB.GGOLDEN-CAPE-X', why = V.reqWhy('T2.S4.PHYB.GGOLDEN-CAPE-X', A2.id);
   ok(why && /too long/.test(why), 'overlong standards rejected with a reason [' + why + ']');
   ok(/twice/.test(V.reqWhy('T1.T2', 5)) && /bad standards/.test(V.reqWhy('T1..S3', 5)) && /bad standards/.test(V.reqWhy('ANY.T1', 5)) && /letters/.test(V.reqWhy('T1_S3', 5)) && /at most/.test(V.reqWhy('T1.S3.W5.PHYB.GA', 5)) && V.reqWhy('T1.S3', 5) === null, 'malformed standards: duplicate / empty / ANY-mix / bad chars / too many codes all give reasons');
-  const Rl = R.concat([row(G + 40, O1, 690, long)]), wl = run(c, s, Rl, G + 50), el = wl.log.filter(x => x.tx === Rl[Rl.length - 1].tx_hash).pop();
+  const Rl = R.concat([row(G + 40, O1, 690, long)]), wl = run(c, s, Rl, G + 50), el = wl.log.filter(x => x.tx === Rl[Rl.length - 1].tx_hash && !x.rejectBack).pop();
   ok(el && el.kind === 'rejected' && /too long/.test(el.msg), 'replay rejects an overlong ad with the reason [' + (el && el.msg) + ']'); }
 { V._setHalvingActivation(100); V._setCommunityTriggerActivation && V._setCommunityTriggerActivation(0); const fw = { kekMythic: { block: 200, tx: 'x' }, byId: {}, ads: [] };
   ok(V.costAt(fw, 690, 206) === 345 && V.planAmount(fw, { tag: 'pet:ad:5:ANY', amount: 69 }, 206).amount === 34.5 && V.planAmount(fw, { tag: 'pet:rug:5:1', amount: 690 }, 206).amount === 345 && V.planAmount(fw, { tag: 'pet:ad:5.6.7:ANY', amount: 207 }, 206).amount === 103.5, 'halving 1: UI plans: post 34.5 per pet, rug 345 (same costAt)');
