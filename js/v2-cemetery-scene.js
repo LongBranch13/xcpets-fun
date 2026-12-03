@@ -494,7 +494,10 @@
         if (i < L.length) setTimeout(slice, 0); })(); });
       pager(pTop, pages); pager(pBot, pages); }
     function ask() { var dd = st.days ? st.days.split('-') : null, q = { page: st.page, per: PER, sort: st.sort, tier: st.tier, stage: st.stage, diff: st.diff, raisable: !!st.raisable, open: !!st.open, mine: !!st.mine, owner: ME || '', sp: st.sp, meals: st.q.trim() ? '' : st.meals, text: st.q };
-      if (dd) { q.minDays = +dd[0]; if (dd[1] !== '') q.maxDays = +dd[1]; } return q; }
+      if (dd) { q.minDays = +dd[0]; if (dd[1] !== '') q.maxDays = +dd[1]; }
+      /* a grave asked for by its number (#127721, a link to a tomb) is found whatever the filters say (Easy hid a Legendary grave's own link) */
+      if (/^#\d+$/.test(st.q.trim())) { q.tier = q.stage = q.diff = q.sp = q.meals = ''; q.raisable = q.open = q.mine = false; delete q.minDays; delete q.maxDays; }
+      return q; }
     function showPage(out) { st.list = out.rows || []; st.matched = out.matched || 0; if (out.page != null) st.page = out.page; if (out.total != null) st.total = out.total; S.total = st.total || st.matched;
       var q = st.q.trim(); $('cemMsg').innerHTML = fmt(st.matched) + ' grave' + (st.matched === 1 ? '' : 's') + (q ? ' for "' + esc(q) + '"' : '') + ' · sorted ' + esc((SORTS.filter(function (s) { return s[0] === st.sort; })[0] || SORTS[0])[1].replace(/^[^A-Za-z]+/, '').toLowerCase()) + (st.matched > PER ? ' · page ' + fmt(st.page + 1) + ' of ' + fmt(Math.ceil(st.matched / PER)) : '');
       quick(); paint(); }
