@@ -127,15 +127,39 @@
     x.signAndBroadcast = retry(sb); x.signMessage = retry(sm); return x;
   }
   /* casatookan-wallet: Casa Tookan signs, the site broadcasts (POST mempool /tx, like the inscribe flow). 30 s limit; a timeout may still have sent it. */
+  /* lost-broadcast (Dec 3 2026, wallet audit): a send that timed out or got no answer may still have reached the network, and a Retry then built
+   * and signed a SECOND burn. The page holds the very tx the player approved, so it works out that tx's id, asks mempool.space for it, and sends
+   * the same signed tx once more (the same tx twice is harmless: the network keeps one; "already in the mempool / chain" counts as sent).
+   * Only when that still can't be settled does it stop with e.maybeSent = txid: send0 puts that tx on the waiting list (maybe), so the check
+   * before signing counts it and the player sees it, and pollPending drops it once it never showed up. A plain refusal stays "Nothing was sent". */
+  var MAYBE_MSG = 'Broadcasting did not answer, so this burn may still have been sent. It is on your waiting list: check your address on mempool.space before trying again.';
+  function postTx(hex) { return F(CFG.mempoolApi + '/tx', { method: 'POST', body: hex }).then(function (r) { return r.text().then(function (t) { t = String(t || '').trim();
+      if (!r.ok) { var e = new Error('The network refused the signed transaction (' + (t || 'HTTP ' + r.status) + '). Nothing was sent.'); e.refused = true; throw e; } return t; }); }); }
+  function alreadyThere(m) { return /already in (the )?(block ?chain|mempool)|txn-already-(known|in-mempool)|transaction already exists/i.test(String(m || '')); }
+  function txSeen(id) { return withTimeout(F(CFG.mempoolApi + '/tx/' + id + '/status').then(function (r) { return !!(r && r.ok); }), 10000, 'status timed out').catch(function () { return false; }); }
+  function maybeErr(id) { var e = new Error(MAYBE_MSG); e.maybeSent = id || true; e.timeout = true; return e; }
   function broadcast(hex) {
     if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
-    return withTimeout(F(CFG.mempoolApi + '/tx', { method: 'POST', body: hex }).then(function (r) { return r.text().then(function (t) { t = String(t || '').trim();
-      if (!r.ok) throw new Error('The network refused the signed transaction (' + (t || 'HTTP ' + r.status) + '). Nothing was sent.'); return t; }); }),
-      30000, 'Broadcasting did not answer in 30 s. The transaction may still have been sent: check your address on mempool.space before trying again.');
+    var idP = Wallet._txidOf ? Promise.resolve().then(function () { return Wallet._txidOf(hex); }).catch(function () { return null; }) : Promise.resolve(null);
+    function once() { return withTimeout(postTx(hex), 30000, 'Broadcasting did not answer in 30 s.'); }
+    return once().catch(function (e) {
+      if (e && e.refused && !alreadyThere(e.message)) throw e; /* a real refusal: nothing was sent */
+      return idP.then(function (id) {
+        if (e && e.refused) { if (id) return id; throw e; } /* "already in the mempool": it went out */
+        if (!id) throw maybeErr(null);
+        return txSeen(id).then(function (seen) { if (seen) return id;
+          return once().then(function (t) { return /^[0-9a-f]{64}$/i.test(String(t || '')) ? t : id; }, function (e2) {
+            if (e2 && e2.refused) { if (alreadyThere(e2.message)) return id; throw e2; }
+            return txSeen(id).then(function (s2) { if (s2) return id; throw maybeErr(id); }); }); });
+      });
+    });
   }
+  /** a broadcast that may have gone out: put it on this wallet's waiting list (display + the check before signing); its coins are NOT marked
+   *  spent, so a retry that picks the same coin is refused by the network or replaces it instead of becoming a second burn */
+  function noteMaybe(we, entry) { if (!we || !we.maybeSent || typeof we.maybeSent !== 'string') return; try { entry.txid = we.maybeSent; entry.maybe = true; entry.at = Date.now(); entry.status = 'sent'; tracker.add(entry); } catch (e) { } }
   /* wonder-wallet: the previous tx of each input (Wonder Wallet needs it in the PSBT); rjs/wallet.js checks its txid. 20 s limit. */
   function getTx(id) { return withTimeout(F(CFG.mempoolApi + '/tx/' + id + '/hex').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }), 20000, 'reading the previous transaction timed out'); }
-  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : f.kind === 'wonder' ? { kind: 'wonder', label: f.label, p: f.p, broadcast: broadcast, getTx: getTx } : { kind: f.kind, label: f.label, p: f.p }); }
+  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : f.kind === 'wonder' ? { kind: 'wonder', label: f.label, p: f.p, broadcast: broadcast, getTx: getTx } : f.kind === 'xcpwallet' ? { kind: 'xcpwallet', label: f.label, p: f.p, broadcast: broadcast } : { kind: f.kind, label: f.label, p: f.p }); } /* xcpwallet: broadcast = the fallback when XCP Wallet's own send fails on its network (rjs/wallet.js) */
   /** the event source for accountsChanged/disconnect: XCP Wallet itself; in Casa Tookan its window.unisat emitter (casa switch) */
   function evp(f) { return f.kind === 'webxcp' ? (win.casaTookan && win.unisat && win.unisat.on ? win.unisat : null) : f.p; }
   function getWallet() {
@@ -393,9 +417,10 @@
         if (g0 !== cancelGen) throw cancelErr(); /* burn-stuck-1101: Cancel pressed while building: the wallet window never opens */
         return w.signAndBroadcast(res).catch(function (we) {
           /* burn-wait-confirm: XCP Wallet refused/failed a burn built on unconfirmed change -> same wait note (a plain user Cancel stays a cancel) */
+          if (we && we.maybeSent) { noteMaybe(we, { tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, from: w.address }); throw we; }
           if (res && res._unconf && !(we && (we.code === 4001 || we.code === -32005 || we.code === 4100))) throw confirmErr(we && (we.message || String(we)));
           throw we; }).then(function (r) {
-          noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent' });
+          noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent', from: w.address });
           return { txid: r.txid, composed: res };
         });
       });
@@ -443,10 +468,10 @@
     return { txid: txid, tag: plan.kind, kind: 'dex', act: act, amount: give && give.asset === 'XCPETS' ? give.qty : null, give: give, label: plan.label || plan.kind, at: Date.now(), status: 'sent' }; }
   /* post-buy-fixes: orders and token issues never show up in the burn rows, so their pending lines used to wait forever. Ask mempool.space
    * whether each unconfirmed tracked tx has a block (at most once a minute); confirmed lines drop off the pending list. Read only. */
-  var pollAt = 0, pollP = null, GONE_MS = 24 * 3600 * 1000, OLD_MS = 3 * 24 * 3600 * 1000;
+  var pollAt = 0, pollP = null, GONE_MS = 24 * 3600 * 1000, OLD_MS = 3 * 24 * 3600 * 1000, MAYBE_MS = 30 * 60e3; /* lost-broadcast: a 'maybe sent' tx mempool.space still doesn't know after 30 min never went out */
   /* A replaced burn is a 404 on mempool.space. Drop it once it has been gone for a day, and drop anything still pending after 3 days. Display only. */
   function sweepPending(now) { now = now || Date.now(); var l = tracker.list(), next = [], i, t, changed = false;
-    for (i = 0; i < l.length; i++) { t = l[i]; if (t.status !== 'confirmed' && ((t.at && now - t.at > OLD_MS) || (t.goneAt && now - t.goneAt > GONE_MS))) { changed = true; continue; } next.push(t); }
+    for (i = 0; i < l.length; i++) { t = l[i]; if (t.status !== 'confirmed' && ((t.at && now - t.at > OLD_MS) || (t.goneAt && now - t.goneAt > GONE_MS) || (t.maybe && t.status === 'sent' && t.goneAt && t.at && now - t.at > MAYBE_MS))) { changed = true; continue; } next.push(t); }
     if (changed) tracker.save(next); return changed; }
   function dismissPending(txid) { var l = tracker.list().filter(function (t) { return t.txid !== txid; }); tracker.save(l); return l; }
   function pollPending() { if (pollP || Date.now() - pollAt < 60000) return pollP || Promise.resolve(0); pollAt = Date.now(); sweepPending();
@@ -500,7 +525,7 @@
           return dexFetch(dexUrl(urls[i], w.address, plan, fee) + extra).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.result) throw new Error((j && j.error) || 'empty response');
             var bad = dexCheck(j.result, w.address, plan, fee); if (bad.length) throw new Error('Safety check stopped this before signing (nothing was signed or sent): ' + bad.join(', ')); return j.result; })
             .catch(function (e) { errs.push(String(urls[i]).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ': ' + (e.message || e)); return go(i + 1); }); }
-        return go(0).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).then(function (r) { noteSent(res, r.txid); tracker.add(dexEntry(plan, r.txid)); return { txid: r.txid, composed: res }; }); });
+        return go(0).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).catch(function (we) { if (we && we.maybeSent) { var me0 = dexEntry(plan, 'x'); me0.from = w.address; noteMaybe(we, me0); } throw we; }).then(function (r) { noteSent(res, r.txid); var de = dexEntry(plan, r.txid); de.from = w.address; tracker.add(de); return { txid: r.txid, composed: res }; }); });
     }).then(function (x) { release(); return x; }, function (e) { release(); throw e; }); }
   /* player-qol 2026-10-24 (owner relaying a player: "my page will often disconnect from wallet, I'm always checking/reconnecting").
    * Root cause: the connected wallet lived only in this page's memory (var wallet). XCPETS is a multi-page site, so every page load, reload

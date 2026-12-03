@@ -54,9 +54,11 @@
     if (r.kind === 'egg') return (r.ambush ? 'FUNTRUMP Ambush ' : '') + 'Jackpot Egg → <a href="pet.html?id=' + r.petId + '">#' + r.petId + '</a>' + (r.twin ? ' (twins!)' : ''); return esc(r.kind); }
   function modal(h) { var m = document.createElement('div'); m.className = 'qs-modal'; m.innerHTML = '<div role="dialog" aria-modal="true">' + h + '</div>'; document.body.appendChild(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; return m; }
   function toast(t) { var T = $('toasts'); if (!T) { alert(t); return; } var d = document.createElement('div'); d.className = 'toast'; d.textContent = t; T.appendChild(d); setTimeout(function () { d.remove(); }, 6000); }
+  /* wallet audit (Dec 3 2026): from the safety-net block a refused game burn is Pantry credit, not community food: say which one applies */
+  function netOn() { try { var R = window.V2Rules, S = window.V2Mock && V2Mock.state && V2Mock.state(); return !!(R && R.safetyNetOn && R.safetyNetOn(((S && S.tip) || 0) + 1)); } catch (e) { return false; } }
   function confirmSend(plan, what) { var V = window.V2Rules, ME = window.V2Mock && V2Mock.ME;
     var m = modal('<h3>' + esc(what.title) + '</h3>' + what.body + '<p class="small">Burn <b>' + fmt(plan.amount) + ' XCPETS</b> with the memo<br><code>' + esc(plan.tag) + '</code></p>' +
-      '<p class="small muted">The game reads this burn from the chain. If a check fails when it confirms, the burn becomes community food.</p><p><button class="q" data-x>Cancel</button> <button class="btn" data-go>' + esc(what.go) + '</button></p>');
+      '<p class="small muted">The game reads this burn from the chain. If a check fails when it confirms, ' + (netOn() ? 'its XCPETS go into your Pantry to feed your pets.' : 'the burn becomes community food.') + '</p><p><button class="q" data-x>Cancel</button> <button class="btn" data-go>' + esc(what.go) + '</button></p>');
     m.querySelector('[data-x]').onclick = function () { m.remove(); };
     m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { toast('Connect the owner wallet first.'); return; }
       window.V2Wallet.send(plan, ME).then(function () { toast('Sent: ' + plan.label); if (what.onSent) try { what.onSent(); } catch (e) {} }, function (e) { toast('Not sent: ' + (e && e.message || e)); }); };
