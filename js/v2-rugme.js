@@ -20,7 +20,7 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
   function U() { return window.V2UI; }
-  function tip() { var u = U(); return (u && u.S && u.S().tip) || 0; }
+  function tip() { var M = window.V2Mock; try { if (M && M.priceTip) return M.priceTip() || 0; } catch (e) {} var u = U(); return (u && u.S && u.S().tip) || 0; } /* price-block (Dec 3 2026): the block every page prices at (js/v2-chain.js) */
   function postCost() { var u = U(); try { return V.costAt(u.world(), V.RUG_AD_COST || 69, tip() + 1); } catch (e) { return 69; } } /* posting: 69 per pet (halving-aware) */
   function cost() { var u = U(); try { var b = tip() + 1; return V.costAt(u.world(), V.rugCost ? V.rugCost(b) : 690, b); } catch (e) { return V.rugCost ? V.rugCost(tip() + 1) : 690; } } /* halving / fire sale: the price at the next block, same costAt the replay checks */
   function NET() { return (window.XCPETS_CONFIG && XCPETS_CONFIG.network) || 'main'; }

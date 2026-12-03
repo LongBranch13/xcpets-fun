@@ -280,11 +280,20 @@
   /* the background rebuild for world() above: one at a time (workerReplay joins a running job with the same inputs), then the page's repaint hooks */
   var behindP = null;
   function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } freshHooks.forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } }); } }, function () { behindP = null; }); }
+  /* price-block (Dec 3 2026, G Money's screenshot: "🔊 Stentorian Shriek Ark · 1,000 eggs (500,000)", the price before any halving; the real
+   * price was 62,500). Prices were worked out at S.tip + 1, and S.tip is 0 until this page has read the chain: a saved world shown while a big
+   * wallet loads (or any world before the first read) was priced at block 1, where no halving has happened, so every box, egg and meal showed
+   * its launch price, and a burn sheet opened then would have asked for it. The same cause made the Shock Box show 100,000 (Nov 23 2026).
+   * priceTip(w) = the newest block this page knows from a source it trusts (the world's own block, the chain read, the saved copy's block, the
+   * game server's health / live tips); 0 = not known yet, and then nothing is priced (labels stay (…), burns wait). One place for every page. */
+  function priceTip(w) { w = w || cache || lastW; var t = Math.max((w && !w.pending && w.tip) | 0, S.tip | 0, S.provisionalTip | 0, S.healthTip | 0, S.liveTip | 0);
+    try { if (window.V2Split && V2Split.healthTip) t = Math.max(t, V2Split.healthTip() | 0); } catch (e) {} return t; }
+  function price(w) { var t = priceTip(w); if (V.syncCosts && w && !w.pending && t > 0) V.syncCosts(w, t + 1); }
   function world() {
-    if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, Math.max(lastW.tip || 0, S.tip || 0, S.healthTip || 0, S.liveTip || 0) + 1); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
+    if (S.view && lastW && lastW._view && !S.viewVerify) { price(lastW); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
       if (lastW && lastOps !== oj && !lastW.pending && applyAppended(lastW, lastOps, S.ops)) lastOps = oj; /* gear saved meanwhile (this tab or another): worn on the shown world */
-      if (lastW && lastOps === oj) { if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
+      if (lastW && lastOps === oj) { price(lastW); return lastW; }
       if (!emptyW) { emptyW = V.replay([], {}, [], { tip: S.tip, live: E.RealCore }); emptyW.pending = true; } return emptyW; }
     /* no-main-replay (Nov 30 2026, Jake: the Cemetery raise screen froze, "Page Unresponsive", right after tapping 3 pets). Rebuilding every pet
      * from every burn here, on the page's own thread, took 52 s for 246,000 pets on a fast machine (longer on a laptop). It ran whenever the replay
@@ -294,9 +303,9 @@
      * boot. Only a page with no world yet, or with no worker (an old browser, a worker error), still replays here. */
     if (!cache && lastW && !lastW.pending && canWorker()) { var oj2 = JSON.stringify(S.ops || []);
       if (lastOps !== oj2) applyAppended(lastW, lastOps, S.ops); /* appended gear is worn at once; anything else shows when the worker's world lands */
-      lastOps = oj2; behind(); if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
+      lastOps = oj2; behind(); price(lastW); return lastW; }
     if (!cache) { cache = V.replay(S.rows, S.hashes, S.ops, { tip: S.tip, live: E.RealCore, dex: S.dex || undefined }); opsSig = JSON.stringify(S.ops || []); cacheSig = inSig(); S.fromCache = false; }
-    if (V.syncCosts) V.syncCosts(cache, (S.tip || 0) + 1); /* halving: UI prices at the next block */ return keep(cache); }
+    price(cache); /* halving: UI prices at the next block */ return keep(cache); }
   function burn() { var m = 'Burns from the v2 pages are not wired to a wallet in this build. Nothing was burned.'; try { var t = document.getElementById('toasts'); if (t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = m; t.appendChild(d); setTimeout(function () { d.remove(); }, 5000); } else alert(m); } catch (e) {} }
   /* hotfix 3: a short-TTL (60 s) sessionStorage copy of the burns + tip, so moving between pages doesn't re-read the whole chain;
    * refresh() always goes to the network. Block hashes were already cached in localStorage (HKEY). */
@@ -788,5 +797,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, priceTip: priceTip, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

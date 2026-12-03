@@ -21,7 +21,7 @@
   function pub(p, extra) { return p ? Object.assign({ id: p.id, no: p.no, name: p.name, short: p.short, plural: p.plural, the: p.the || '' }, extra || {}) : null; }
   /** state(w): plain JSON (safe for api/meta.json). */
   function state(w) {
-    if (!w || !w.community) return null; var c = w.community, V = window.V2Rules, tip = w.tip || 0, cold = [];
+    if (!w || !w.community || w.pending) return null; var c = w.community, V = window.V2Rules, tip = w.tip || 0, cold = [];
     PETS.forEach(function (p) { var r = p.rec ? w[p.rec] : (c.returned ? { block: c.returnBlock } : null); if (r && r.block != null) cold.push(pub(p, { block: r.block })); });
     var isCold = function (id) { return cold.some(function (x) { return x.id === id; }); };
     var cur = c.current && !isCold(c.current) ? byId(c.current) : null;
