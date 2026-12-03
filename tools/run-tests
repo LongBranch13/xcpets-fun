@@ -6,6 +6,8 @@
  *                            Memory gate: a test starts only if free RAM (MemAvailable) still covers its peak from the last run (2.5 GB
  *                            if unknown) plus the growth left in the running ones and $XCPETS_TEST_RESERVE_MB (default 1500) to spare;
  *                            the box is shared and has no swap, so more jobs never OOM-kill other agents. One test always may run.
+ *   --shard K/N              run part K of N (balanced by tools/fixtures/test-times.json); the replay checks run in part 1
+ *   --list                   print the test files this run would start (with --shard / --only) and exit
  *   --only a,b               run only the named test files (e.g. --only feed-all-test.js,raids-test.js)
  *   --report FILE            write {bad, failing: [{test, lines}], at} as JSON (the main-red alert reads it, Nov 29 2026)
  *   --keep-tmp               keep each test's temp dir (printed at the end) instead of deleting it
@@ -24,7 +26,20 @@ const T0 = Date.now();
 const made = require('./lib/fixtures').ensure(); if (made.length) console.log('fixtures: built ' + made.join(', '));
 const KNOWN = new Set(fs.readFileSync(path.join(T, 'fixtures', 'known-failures.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')));
 const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean) : null;
-const tests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
+const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
+/* --shard K/N (Dec 2 2026: the whole suite took ~90 min on one machine, near its 2 h limit, and every rules PR waited behind it): run only
+ * this machine's part. Parts are balanced by each test's time on CI (tools/fixtures/test-times.json, refresh with --times-from LOG);
+ * a test not in that file counts as the median. Same split for any K, so the N parts together run every test exactly once. */
+const shardArg = opt('--shard'), shard = shardArg ? shardArg.split('/').map(Number) : null;
+if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { console.log('bad --shard ' + shardArg + ' (want K/N, 1 <= K <= N)'); process.exit(2); }
+function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
+  const v = Object.values(ct).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 30, load = Array(n).fill(0), out = {}; if (opt('--replay-base')) load[0] = 900; /* part 1 also runs the 3 replay checks */
+  list.slice().sort((a, b) => (ct[b] || med) - (ct[a] || med) || (a < b ? -1 : 1)).forEach(f => { let k = 0; for (let i = 1; i < n; i++) if (load[i] < load[k]) k = i; load[k] += ct[f] || med; out[f] = k + 1; });
+  return out; }
+const SHARD_OF = shard ? shardOf(allTests, shard[1]) : null;
+const tests = shard ? allTests.filter(f => SHARD_OF[f] === shard[0]) : allTests;
+if (A.includes('--list')) { tests.forEach(f => console.log(f)); process.exit(0); }
+if (shard) console.log('shard ' + shard[0] + '/' + shard[1] + ': ' + tests.length + ' of ' + allTests.length + ' test files' + (shard[0] === 1 ? ' + the replay checks' : ''));
 const jobs = Math.max(1, +(opt('--jobs') || Math.min(4, os.cpus().length || 2)) | 0), keepTmp = A.includes('--keep-tmp');
 const failLine = l => !/^\s*PASS\b/.test(l) && (/^\s*(FAIL|not ok)\b/.test(l) || /\b[1-9]\d* (FAILED|failed)\b/.test(l) || /^\s*(AssertionError|Error:|TypeError|ReferenceError)/.test(l));
 /* Chrome's singleton socket must fit in 108 bytes. A long test name under os.tmpdir() overflows it
@@ -57,7 +72,7 @@ function child(args, tag) { return new Promise(async res => { const port = await
 const killMs = 600000; /* one limit for every test: a slow test is a bug to fix (seance-raises had 35 min until its replay shortcut was fixed, Nov 25 2026) */
   const kill = setTimeout(() => { out += '\nFAIL timeout after ' + (killMs / 1000) + ' s'; note('timeout ' + tag + ' after ' + (killMs / 1000) + ' s'); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) { try { p.kill('SIGKILL'); } catch (e2) {} } }, killMs);
   p.on('close', (code, sig) => { clearTimeout(kill); running.delete(p.pid); if (me.peak) mem[tag] = me.peak; if (sig) out += '\nkilled by ' + sig + (sig === 'SIGKILL' ? ' (out of memory? see dmesg)' : ''); note('done ' + tag + ' exit ' + code + (sig ? ' ' + sig : '') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); if (!keepTmp) fs.rmSync(tmp, { recursive: true, force: true }); res({ code, out, ms: Date.now() - t0, port, tmp }); }); }); }
-const base = opt('--replay-base'), SNAPS = ['snap-971786.json', 'snap-972883.json', 'snap-972901.json'];
+const base = shard && shard[0] !== 1 ? null : opt('--replay-base'), SNAPS = ['snap-971786.json', 'snap-972883.json', 'snap-972901.json'];
 const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   .concat(base ? SNAPS.map(s => ({ kind: 'replay', f: 'replay ' + s, s, args: [path.join(T, 'replay-check.js'), '--compare', base, '--snap', path.join(T, 'snapshots', s)] })) : []);
 (async () => {
@@ -79,7 +94,7 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
     if (!ok) failing.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code + (/timeout after/.test(r.out) ? ' (timeout)' : '')] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) });
     fresh.forEach(l => console.log('       new: ' + l)); if (exitBad) console.log('       exit code ' + r.code + '\n' + r.out.split('\n').slice(-15).join('\n'));
   }
-  const gone = only ? [] : [...KNOWN].filter(l => !seenKnown.has(l)); if (gone.length) console.log('\nknown failures that no longer show (remove from tools/fixtures/known-failures.txt):\n  ' + gone.join('\n  '));
+  const gone = only || shard ? [] : [...KNOWN].filter(l => !seenKnown.has(l)); if (gone.length) console.log('\nknown failures that no longer show (remove from tools/fixtures/known-failures.txt):\n  ' + gone.join('\n  '));
   for (const s of base ? SNAPS : []) { const r = done.find(x => x.s === s), o = r.out;
     /* exact: replay-check prints exactly 'SAME' only when the overall hash (pets, items, community, fights, breed requests) matches */
     const same = r.code === 0 && o.split('\n').some(l => l.trim() === 'SAME') && !/\bDIFF\b|names aside/.test(o); if (!same) { bad++; failing.push({ test: 'replay ' + s, lines: ['not SAME vs ' + base] }); }

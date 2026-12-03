@@ -10,7 +10,7 @@
  * are small and written the same way). */
 'use strict';
 const fs = require('fs'), path = require('path'), DIR = path.join(__dirname, '..', '.github', 'workflows');
-const PER_WF = 3, PER_PR = 8, SCHED = 3;
+const PER_WF = 3, PER_PR = 10, SCHED = 3; /* PER_PR 8 -> 10 (Dec 2 2026): tests runs in 3 parts (~35 min) instead of 1 machine for ~90 min: the same machine-minutes, held a third as long */
 const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
 /* jobs a workflow can run at once: per job, max-parallel if set, else the matrix size (combinations + include rows), else 1 */
 function width(s) {
