@@ -39,7 +39,7 @@
     return out.length ? '<div class="sl-badges">' + out.join('') + '</div>' : ''; }
 
   function frontHtml(d) { var can = !!d.ME && !d.preview;
-    return '<div class="sl-front"><div class="sl-sign">🪟 FRONT WINDOW</div><p><b>Nothing in the window yet.</b> The first pet listed sits right here where every shopper walks past.</p>' +
+    return '<div class="sl-front"><div class="sl-sign">🪟 FRONT WINDOW</div><p><b>The binder is empty.</b> The first pet listed sits right here in the front window, where every shopper walks past.</p>' +
       (can ? '<button type="button" class="sh-btn" data-slsell>List my pet</button>' : '<p class="sh-hint">Connect a wallet to list a pet.</p>') + '</div>'; }
 
   var busy = false;
