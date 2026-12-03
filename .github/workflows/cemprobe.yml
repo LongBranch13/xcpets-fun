@@ -16,10 +16,10 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
-    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "ci-lane-10", queue: max }
+    # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "lane-12", queue: max }
     strategy: { fail-fast: false, matrix: { run: ['early', 'full', 'full-cpu4'] } }
     steps:
       - uses: actions/checkout@v4
