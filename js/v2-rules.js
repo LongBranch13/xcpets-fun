@@ -3683,6 +3683,10 @@
     var rdWhy = retireDeadSendWhy(w, t, b); if (rdWhy) return rdWhy; /* UI only: block a burn at a pet that has left, before anything is signed */
     if (retiredAt(t, b)) return RETIRED_ACTIONS[t.action] + ' was retired at block ' + ACTIVATE_RETIRE_TAGS_BLOCK + ': this burn would only be community food';
     if (t.slot && (t.action === 'spin' || t.action === 'dustroll') && !dropsOn(b)) return 'picking the roll slot opens at a later block'; /* GEAR DROPS gate */
+    /* grok-audit (Dec 3 2026, A4): every place-list tag (feed runs, chores, pantry, discards, cemetery runs, picked spins / rewear) names pets by
+     * their place in the list at its anchor block. The age limit was only checked for three actions, and only from the page's plan object;
+     * read it from the tag itself for all of them. Pre-sign only: the rules' replay is unchanged. */
+    if (t.runs && typeof t.a === 'number' && t.a >= 0 && b - frAnchor(b, t.a) > 900) return 'this burn was planned too long ago (its pet list is ' + (b - frAnchor(b, t.a)) + ' blocks old): press the button again';
     if (t.action === 'invalid') return 'this tag is not a game action, so the burn would only be community food (' + String(tag).slice(0, 40) + ')'; /* GEAR STASH audit: a malformed pet: tag (e.g. a wear with no gear numbers) used to pass this check */
     if (t.action === 'zap' && t.stentor && !stentorOn(b)) return ACTIVATE_STENTOR_BLOCK != null ? 'the Stentorian Shriek Ark opens at block ' + ACTIVATE_STENTOR_BLOCK : 'the Stentorian Shriek Ark is not open yet'; /* STENTORIAN SHRIEK ARK gate (its price floor is the EGG SHOP check below) */
     if (t.runs && (t.action === 'feedr' || t.action === 'chores' || t.action === 'pantry' || t.action === 'cemr')) { var rpw = pickSendWhy(w, t, plan, me, b, pend); if (rpw) return rpw; } /* first: a shifted list is the real reason, whatever else it breaks. Every runs burn: picked pets = named pets (hd/hu, ut/rw below) */

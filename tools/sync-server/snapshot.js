@@ -37,6 +37,7 @@ function loadRules(ctx) {
     vm.runInContext(src, ctx, { filename: f });
   }
   vm.runInContext('self.LiveEngine={RealCore:self.RealCore,Chain:self.Chain&&self.Chain.Chain,CFG:self.XCPETS_CONFIG};', ctx);
+  require('../lib/native-sha').install(ctx); /* same digests; full replay 114 s -> 99 s at 978,633 (rebuild-bench --compare proves SAME) */
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-sales.js'), 'utf8'), ctx, { filename: 'js/v2-sales.js' });
   ctx.__rulesIn = true;
 }
