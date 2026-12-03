@@ -42,9 +42,9 @@ ok(R.raiseToday('wr', 'bc1qother', 5, 52500).mine === 0 && R.raiseToday('wr', ME
 
 /* 2. the card in a real browser */
 (async () => {
-  let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ok(false, 'playwright missing: ' + e.message); return done(); }
+  let chromium; for (const p of [process.env.PW, 'playwright-core', 'playwright']) { if (!p || chromium) continue; try { chromium = require(p).chromium; } catch (e) { } } if (!chromium) { ok(false, 'playwright not found'); return done(); }
   const serveRepo = require('./lib/serve-repo'), origin = 'http://localhost:' + (process.env.XCPETS_TEST_PORT || 8099);
-  const br = await chromium.launch(), pg = await br.newPage(); await serveRepo(pg, { '/pc.html': '<!doctype html><body><script src="/js/v2-pull-card.js"></script></body>' }, origin);
+  const br = await chromium.launch(require('./lib/chrome').launchOpts()), pg = await br.newPage(); await serveRepo(pg, { '/pc.html': '<!doctype html><body><script src="/js/v2-pull-card.js"></script></body>' }, origin);
   await pg.goto(origin + '/pc.html');
   const out = await pg.evaluate(async () => {
     const pet = document.createElement('canvas'); pet.width = pet.height = 32; const x = pet.getContext('2d'); x.fillStyle = '#ff0000'; x.fillRect(0, 0, 32, 32);

@@ -3,7 +3,8 @@ const assert=require('assert'),fs=require('fs'),vm=require('vm'),path=require('p
 const {load,row}=require('./lib/load-rules');const c=load(),V=c.V2Rules,P=c.PetCore,G=1000000,bh='a'.repeat(64),H=s=>crypto.createHash('sha256').update(String(s)).digest('hex');
 c.document.readyState='loading';c.document.head={appendChild(){}};c.setInterval=()=>0;c.clearInterval=()=>{};
 vm.runInContext(fs.readFileSync(path.join(__dirname,'../js/v2-render.js'),'utf8'),c);const R=c.V2Render;
-P.sha256Hex=H;V._setRareEggsActivation(G);V._setEligB(G);
+P.sha256Hex=H;V._setRareEggsActivation(G);V._setLooksBundleGate(null); /* breed mutants + Shiny (978,720) roll their own looks; tools/looks-bundle-test.js covers them */
+V._setEligB(G);
 let n=0;const ok=f=>{f();n++;},same=(a,b)=>assert.strictEqual(JSON.stringify(a),JSON.stringify(b));
 const sp=P.SPECIES.find(s=>s.id==='chad');ok(()=>assert(sp&&!sp.glasses&&sp.w===8));ok(()=>assert.strictEqual(sp.small[1].length,14));
 let chad=0,chud=0,sample;

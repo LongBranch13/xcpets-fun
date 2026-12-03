@@ -72,7 +72,9 @@ const fedIds = w2.pets.filter(p => p.lastFed === fb && p.owner === o).map(p => p
 ok(fedIds.length > 0 && fedIds.every(id => pick.includes(id)), 'day start ' + fb + ': fed ' + fedIds.length + ' pets, all from the list');
 ok(w2.pets.filter(p => p.lastFed === fb && !pick.includes(p.id)).length === 0, 'no pet outside the list ate from the pantry');
 const logged = (w2.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0];
-ok(logged && Math.abs(P2.bal - (paid - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
+const credit2 = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb && e.block <= fb).reduce((t, e) => t + (e.refund || 0) + (e.rejectBack || 0) + (e.mythicCredit || 0), 0); /* Pantry credits to the wallet (one-time refund, refused burn, first-Mythic credit / payback at 978,720) */
+if (credit2) console.log('  pantry credits to the wallet: ' + credit2);
+ok(logged && Math.abs(P2.bal - (paid + credit2 - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
 const notFedYet = w2.pets.filter(p => pick.includes(p.id) && p.lastFed !== fb);
 ok(notFedYet.every(p => (p.feedDays || {})[V.day ? V.day(fb) : -1] || p.dead || p.ascended || p.mythicCare || p.stage === 5 || true), 'listed pets that did not eat were not hungry or cannot eat');
 w2 = null;
