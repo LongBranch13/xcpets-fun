@@ -27,7 +27,7 @@ function art(body, parts) { const a = P.generate({ blockHash: '11'.repeat(32), p
   ['band', 'armor', 'cape', 'weapon', 'crown', 'hat', 'eyewear', 'held', 'neck', 'face'].forEach(k => { if (k in a) a[k] = 'none'; });
   a.hybrid = { key: V.hybridKey(body, 'viking'), a: body, b: 'viking', roots: [body, 'viking'], name: 'x', shape: body, color: body, feature: 'head', eyes: 'classic', fix: 1, parts }; return a; }
 const rgb = (d, j) => d[j * 4] + ',' + d[j * 4 + 1] + ',' + d[j * 4 + 2];
-const BEARD = new Set(['204,90,30', '138,52,16', '238,138,58', '176,122,58', '90,32,8']); /* Ragnar's ginger, dark, highlight, bronze bead; auburn dark on orange faces */
+const BEARD = new Set(['204,90,30', '138,52,16', '238,138,58', '176,122,58', '90,32,8', '74,22,4']); /* Ragnar's ginger, dark, highlight, bronze bead; auburn dark on orange faces; deep auburn edge over an orange shirt */
 const FIT = ['pepe', 'wojak', 'chud', 'bobo', 'kevin', 'peepo', 'doge', 'lenny', 'nakamoto', 'chad'];
 for (const b of FIT) { let worst = 1e9, stray = 0, eyeHit = 0;
   for (let s = 1; s <= 5; s++) { const W = R.framesWith(art(b, VB), s, [], []), N = V.hybridFrames(art(b, []), { stage: s });
