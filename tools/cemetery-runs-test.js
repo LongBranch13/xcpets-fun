@@ -3,6 +3,7 @@
  * priced PER PET (owner Oct 31 2026: each pet costs its one-by-one fee, a seance = raise + pets x pledge; underpaid run burns are rejected).
  *   node tools/cemetery-runs-test.js [--boot FILE]   Dev tooling only. */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
@@ -47,7 +48,7 @@ function zfeedListBurns(z, ids) { /* list or mask per burn, same as js/v2.js zFe
   while (i < s.length) { let lst = [], k = i; while (k < s.length) { const t = 'pet:zfeed:' + z + ':' + lst.concat([s[k]]).map(b32).join('.'); if (t.length > 34) break; lst.push(s[k]); k++; }
     const st = s[i], room = 34 - ('pet:zfm:' + z + ':' + st + ':').length, span = Math.max(0, room) * 5; let m = i; while (m < s.length && s[m] < st + span) m++; i = Math.max(k, m); n++; } return n; }
 const owners = {}; w.pets.forEach(p => { if (p.owner && !p.community && !V.cemOfferWhy(w, p, p.owner, nb)) (owners[p.owner] = owners[p.owner] || []).push(p.id); });
-const grave = w.pets.find(p => p.dead && !p.released && !p.community) || { id: 30000 };
+const grave = w.pets.find(p => p.dead && !p.released && !p.community && LP.graveLasts(V, w, p, LP.until(nb))) || { id: 30000 };
 const G = grave.id; let rng = 7; const rnd = () => (rng = (rng * 1103515245 + 12345) % 2147483648) / 2147483648;
 console.log('\nper owner: offerable living pets, burns to offer them at an altar (grave #' + G + '), list form vs runs (all / random half / random 120)');
 const res = []; Object.keys(owners).forEach(o => { const ids = owners[o]; if (ids.length < 6) return;

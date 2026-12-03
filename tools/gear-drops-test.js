@@ -6,6 +6,7 @@
  * Each replayed world is ~570 MB at 215k pets: a world is set to null once its checks are done.
  *   node tools/gear-drops-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -25,7 +26,7 @@ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }
 /* the wallet with the most living pets it has not discarded (pet:hd) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community && !p.hd) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb), dust0 = (w0.dust && w0.dust[me]) || 0;
-const earned = w => (w.spins && w.spins[me] ? w.spins[me].earned - w.spins[me].used : 0), spins0 = earned(w0), pet0 = w0.pets.find(p => p.owner === me && !p.dead && !p.released && !p.community && !p.hd && p.stage < 5);
+const earned = w => (w.spins && w.spins[me] ? w.spins[me].earned - w.spins[me].used : 0), spins0 = earned(w0), pet0 = w0.pets.find(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb, 20)) && !p.released && !p.community && !p.hd && p.stage < 5);
 ok(!!me && cnt[me] > 50 && !!pet0, 'test wallet ' + me.slice(0, 10) + '… has ' + cnt[me] + ' living pets');
 
 /* 1 + 2: parse and the gate */
@@ -38,7 +39,7 @@ ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:dustroll:' + pet0.id + ':GRIP'
 
 /* gate off: a lucky drop still gives a saved spin (replay SAME); gate on: Dust instead */
 /* not discarded (pet:hd): a discarded pet is refused a meal, and the biggest wallets discard thousands (Evan 977,999+) */
-const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.stage < 5 && !p.hd && !p.feedDays[dayNb] && V.burnMeal(p, nb)).slice(0, 400);
+const dayNb = V.day(nb), hungry = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !p.community && p.stage < 5 && !p.hd && !p.feedDays[dayNb] && V.burnMeal(p, nb)).slice(0, 400);
 /* each meal at its real price: a 100,000 XCPETS overpay per meal (40M in all) finished the White Rabbit and the raid boss in the test block (Nov 29 2026),
  * and their prizes moved the wallet's spin total. Saved spins are counted as the rule writes them (w.spins[me].earned / .used), not spinsLeft,
  * which also counts raid / community prizes (fireSpins) and Mythic overflow. isZombie was never exported (isZ is): zombies used to be picked and refused. */
@@ -65,10 +66,7 @@ ok(!V.sendBlock(w0, { tag: 'pet:spin:RIDE', amount: rollAmt }, nb, { me: me }), 
 
 /* 3: lucky meters. Smash spare pieces into Dust, then dust-roll a Common pet again and again (its rolls are Common, so the Rare meter must come due);
  * the meter is replayed by hand from each piece's tier and every promised roll is checked */
-{ const P = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5
-    /* Dec 3 2026: the fixture aged: the most recently fed Common pet starved inside the test's blocks, so the page's starve guard (starveSendWhy)
-     * rightly refused the last dust roll. Pick a pet still fed past the last roll + the landing window. */
-    && !V.starvesBy(p, nb + 20 + V.FEED_LAND_BLOCKS)).sort((a, b) => b.lastFed - a.lastFed)[0];
+{ const P = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb, 20)) && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5).sort((a, b) => b.lastFed - a.lastFed)[0];
   let ws = run([row(me, 'pet:smash:L', nb)], nb); const dust = (ws.dust && ws.dust[me]) || 0, smsg = last(ws).msg; ws = null;
   const N = Math.min(45, Math.floor(dust / 100)), ex = [row(me, 'pet:smash:L', nb)]; for (let i = 0; i < N; i++) ex.push(row(me, 'pet:dustroll:' + P.id, nb + 1 + Math.floor(i / 5), 0.00000001));
   ok(!!P && N >= V.LUCKY_RARE_AT + 1, 'Common pet #' + (P && P.id) + '; ' + smsg + ' -> ' + N + ' dust rolls');
