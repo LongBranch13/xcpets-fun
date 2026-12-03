@@ -13,6 +13,7 @@
  *     never more burns than before, and replaying the burns at the next block discards (adds back) exactly the picked pets, nothing else.
  *   node --max-old-space-size=9000 tools/hd-tier-runs-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -113,15 +114,15 @@ ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commo
 /* 4. cemetery runs name discarded pets: before the gate no offering of discarded pets can be named by runs (the list form, 3-4 pets a burn);
  *    from the gate a big offering is a few run burns, passes the pre-sign check and is used up exactly as picked when replayed. */
 const hdN = {}; w0.pets.forEach(p => { if (p.hd && p.hd === p.owner && !p.dead && !p.released && !V.isZ(p)) hdN[p.owner] = (hdN[p.owner] || 0) + 1; });
-const zOf = o => w0.pets.find(p => p.owner === o && V.isZ(p) && !p.dead && !(p.zombie && p.zombie.end) && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
+const zOf = o => w0.pets.find(p => p.owner === o && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !(p.zombie && p.zombie.end) && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
 /* the pre-sign check used to let a meal for a Mythic-fed (cured) zombie through; the rules reject it and the XCPETS are lost */
-const cured = w0.pets.find(p => V.isZ(p) && !p.dead && p.zombie && !p.zombie.end && p.zombie.mfed && p.owner);
-if (cured) { const food = w0.pets.find(p => p.owner === cured.owner && p.hd === cured.owner && !p.dead && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, cured.owner, nb));
+const cured = w0.pets.find(p => V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && p.zombie && !p.zombie.end && p.zombie.mfed && p.owner);
+if (cured) { const food = w0.pets.find(p => p.owner === cured.owner && p.hd === cured.owner && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, cured.owner, nb));
   if (food) { const q = V.cemPlan(w0, 'zfeed', cured.id, [food.id], nb); ok(/cured forever/.test(V.sendBlock(w0, q, tip, { me: cured.owner }) || ''), 'a meal for Mythic-fed zombie #' + cured.id + ' is refused before signing'); } }
 const cw = Object.keys(hdN).filter(o => hdN[o] >= 600 && zOf(o)).sort((x, y) => hdN[y] - hdN[x])[0];
 if (!cw) console.log('skip cemetery: no wallet with 600+ discarded pets and a living zombie');
 else { const z = zOf(cw), tier = p => p.tier | 0;
-  const offer = w0.pets.filter(p => p.owner === cw && p.hd === cw && !p.dead && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, cw, nb))
+  const offer = w0.pets.filter(p => p.owner === cw && p.hd === cw && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, cw, nb))
     .sort((x, y) => tier(x) - tier(y) || (x.stage | 0) - (y.stage | 0) || x.id - y.id); /* the sacrifice sheet's order (js/v2-cem-sacrifice.js) */
   const pick = offer.slice(0, 500).map(p => p.id).sort((x, y) => x - y);
   console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the 500 lowest-rarity discards)');

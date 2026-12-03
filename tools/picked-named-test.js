@@ -18,6 +18,7 @@
  * The server form (only want text travels, tools/sync-server/checker.js) is checked too.
  *   node --max-old-space-size=9000 tools/picked-named-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const { load, ROOT } = require('./lib/load-rules');
 const ARGV = process.argv.slice(2), opt = k => { const i = ARGV.indexOf(k); return i >= 0 ? ARGV[i + 1] : null; };
@@ -42,7 +43,7 @@ const ME = Object.keys(eat).filter(o => eat[o] >= 50 && eat[o] <= 5000).map(o =>
 if (!ME) { console.log('skip: no wallet with 50-5,000 hungry pets in its feed list'); process.exit(0); }
 const me = ME[0];
 console.log('wallet ' + me.slice(0, 10) + '... at block ' + TIP + ': ' + ME[1] + ' pets in its feed list, ' + eat[me] + ' hungry');
-const zombie = w.pets.find(p => p.zombie && !p.zombie.end), grave = w.pets.find(p => p.dead && !p.zombie);
+const zombie = w.pets.find(p => p.zombie && !p.zombie.end), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
 
 const same = (a, b) => V.pickWant(a) === V.pickWant(b);
 const live = x => V.refList(x, me, x.tip, NB);
