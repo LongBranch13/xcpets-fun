@@ -5969,6 +5969,12 @@
     if (roots.indexOf('rabbit') < 0 || h.shape === 'rabbit' || !wrSprite()) return h; if (roots.some(function (r) { return WR_EARED[r]; })) return h;
     var parts = (h.parts || []).filter(function (q) { var d = partDef(q.sp, q.part) || {}; return !(q.sp === 'rabbit' && q.part === 'ears') && !(d.kind === 'top' && !d.hat); });
     return Object.assign({}, h, { parts: parts.concat([{ sp: 'rabbit', part: 'ears' }]), wrEars: true }); }
+  /* VIKING HORNS (Jake Dec 2 2026, Pehubook #317725: "Horns works", every Viking hybrid incl. the living ones; display only, never in the plan/replay, like
+   * the White Rabbit ears above): a hybrid with a Viking root on another body wears his horned helmet (the HYBRID_PARTS.viking 'horns' top part) even when
+   * the breed gave it only the beard. A body that already wears a top part (a hat, Kek's nemes, his own horns) keeps it. */
+  function vikHornsFor(h) { if (!h || h.shape === 'viking') return h; var roots = (h.roots && h.roots.length ? h.roots : [h.shape, h.color, h.featSp]).filter(Boolean);
+    if (roots.indexOf('viking') < 0 || !vikSprite()) return h; var P = h.parts || []; if (P.some(function (q) { var d = partDef(q.sp, q.part) || {}; return d.kind === 'top'; })) return h;
+    return Object.assign({}, h, { parts: P.concat([{ sp: 'viking', part: 'horns' }]), vikHorns: true }); }
   function partDef(sp, id) { if (sp === 'chud' && id === 'beard') return CHUD_BEARD_PART; return (HYBRID_PARTS[sp] || HYBRID_PARTS_FIX[sp] || []).filter(function (d) { return d.id === id; })[0] || null; }
   function partLabel(q) { var d = partDef(q.sp, q.part); return speciesLabel(q.sp) + '\u2019s ' + (d ? d.label : q.part); }
   var GROUND_ROW = 29;
@@ -6556,6 +6562,7 @@
       /* a worn core crown/headband (drawn inside the body render) replaces a traded Wizard hat part, otherwise the hat covered it (Oct 22 2026, display only) */
       var hp = h; if (h.parts && h.parts.length && o.gearOverride && (o.gearOverride.crown || o.gearOverride.band) && h.parts.some(function (q) { return q.sp === 'wizard' && q.part === 'hat'; })) hp = Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'wizard' && q.part === 'hat'); }) });
       hp = wrEarsFor(hp); /* WHITE RABBIT ears for earless partners (owner Nov 4 2026, display only) */
+      hp = vikHornsFor(hp); /* VIKING horns on every Viking hybrid (Jake Dec 2 2026, display only) */
       if (hp.parts && hp.parts.length) px = px.concat(applyParts(img, kS, hp, o, art, px)); /* breeding v2: traded body parts (only plans bred at/after the gate have parts) */
       if (wgPx) for (var gk = 0; gk < wgPx.length; gk += 5) { var gj = wgPx[gk] * 4; img.data[gj] = wgPx[gk + 1]; img.data[gj + 1] = wgPx[gk + 2]; img.data[gj + 2] = wgPx[gk + 3]; img.data[gj + 3] = wgPx[gk + 4]; }
       var fitMoved = false; (function frameFit() { /* hybrid fit (owner Oct 25 12:46 AM CT 'everything in all hybrids must fit'): a sprite touching the top edge (FunTrump hair at Elder/Mythic) moves down so it sits inside the frame. Display only. */
