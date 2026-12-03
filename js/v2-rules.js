@@ -1718,7 +1718,7 @@
    *  Shiny: from ACTIVATE_SHINY_BLOCK a pet made as a Legendary (tier 3 at birth: box eggs, packs, Arks, breeds, grants) is Shiny 1 time in
    *    SHINY_ODDS (200): art.shiny = 1 (drawn with a sparkle look by the pages). Roll: sha('XCPETS:shiny:' + the burn's block hash + tx + id); a
    *    pet made outside a burn (a sweep) rolls without the hash. Nothing else reads it. OFF while null; nothing fires below the gates. */
-  var ACTIVATE_BREED_MUTANT_BLOCK = 978690, BREED_MUTANT_ODDS = 25, ACTIVATE_SHINY_BLOCK = 978690, SHINY_ODDS = 200, ROLL_BH = null; /* same block as the first-Mythic credit (one bundle) */
+  var ACTIVATE_BREED_MUTANT_BLOCK = 978720, BREED_MUTANT_ODDS = 25, ACTIVATE_SHINY_BLOCK = 978720, SHINY_ODDS = 200, ROLL_BH = null; /* same block as the first-Mythic credit (one bundle) */
   function breedMutantOn(b) { return ACTIVATE_BREED_MUTANT_BLOCK != null && b != null && b >= ACTIVATE_BREED_MUTANT_BLOCK && rareEggsOn(b); }
   function shinyOn(b) { return ACTIVATE_SHINY_BLOCK != null && b != null && b >= ACTIVATE_SHINY_BLOCK; }
   function breedMutant(art,actual,bh,tx,b) { if(!breedMutantOn(b)||art.rareHatch)return; var seed=rareSeed(bh,sha(String(tx).toLowerCase()));
@@ -1841,7 +1841,7 @@
    * kind pantry with mythicCredit). MYTHIC_PAYBACK = the same loss before the gate, worked out from every past meal's XCPETS (only the v2-era meals that
    * pushed a pet past 21,000; the pet that made the first Mythic is never counted), paid once into each wallet's Pantry at the gate (mythicPaybackGrant).
    * The owner's own wallet is left out of the payback (Jake, Dec 3 2026: 78,387 XCPETS); 16 wallets, 2,047,011.7 XCPETS. */
-  var ACTIVATE_MYTHIC_CREDIT_BLOCK = 978690; /* tip 978,637 at commit (Dec 3 2026 ~16:05 UTC) + ~53 blocks; move a few hours past the real merge */
+  var ACTIVATE_MYTHIC_CREDIT_BLOCK = 978720; /* feed tip 978,662 at PR time (Dec 3 2026 ~21:35 UTC) + ~58 blocks (~9 h); move if the merge comes late */
   function mythicCreditOn(b) { return ACTIVATE_MYTHIC_CREDIT_BLOCK != null && b != null && b >= ACTIVATE_MYTHIC_CREDIT_BLOCK && pantryOn(b); }
   function mythicCredit(w, p, list, b) { var a = p.owner, tot = 0, ids = [];
     list.forEach(function (o) { if (!o.mythicCare || o.dead) return; var x = mealCost(w, o, o.care - MYTHIC_DISCOUNT_CARE, b, true); if (!(x >= 1e-8)) return; tot = r8(tot + x); ids.push(o.id); });
