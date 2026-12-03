@@ -34,7 +34,7 @@ const PLANNERS = {
   /* Cemetery: feed my first living zombie N of my on-chain discards, as the meal sheet does (fewest burns of count / runs / id lists) */
   zMeal30: (me) => zMeal(me, 30), zMeal500: (me) => zMeal(me, 500)
 };
-function zMeal(me, n) { const z = w.pets.find(p => p.owner === me && V.isZ(p) && !p.dead && !p.released); if (!z) return [];
+function zMeal(me, n) { const z = w.pets.find(p => p.owner === me && V.isZ(p) && !p.dead && !p.released && !(V.isMythicFed && V.isMythicFed(p))); if (!z) return [];
   const rh = V.cemRplHeld ? V.cemRplHeld(w) : {}, tierOf = p => p.tier | 0;
   const cand = w.pets.filter(a => a.owner === me && a.hd === me && !a.dead && !a.released && !V.isZ(a) && a.id !== z.id && !rh[a.id] && !V.cemOfferWhy(w, a, me, nb))
     .sort((a, c) => tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id).slice(0, n).map(a => a.id).sort((a, c) => a - c);

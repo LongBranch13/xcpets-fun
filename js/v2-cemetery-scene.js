@@ -370,7 +370,7 @@
       var t = $('cemStage'), c2 = t.value; t.innerHTML = '<option value="">All stages</option>' + Object.keys(sg).sort(function (a, c) { return a - c; }).map(function (k) { return '<option value="' + k + '">' + esc(sg[k]) + '</option>'; }).join(''); t.value = c2; if (t.value !== c2) t.value = ''; }
     function gateLine() { return on ? (pub ? '' : ' 🧪 Owner test: until launch only grave #' + CE.OWNER_GRAVE + ' can be raised, by the owner wallet.') : ' 🕯️ Raising the dead opens at block ' + (gate == null ? '(set at launch)' : fmt(gate)) + '; until then the finder is read-only.'; }
     function graveCount() { return st.total || (st.index ? st.index.length : 0); }
-    function status() { $('status').textContent = fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.' + gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner() : ''); }
+    function status() { $('status').textContent = fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.' + gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : ''); }
     function canRaise(p) { if (!on || !p || !p.raisable) return false; var wp = w.byId && w.byId[p.id]; if (p.restOwner) return !!(ME === p.restOwner && wp && !V.cemGraveWhy(w, wp, ME, b)); if (!pub) return p.id === CE.OWNER_GRAVE && ME === CE.OWNER; if (wp && V.cemGraveWhy && V.cemGraveWhy(w, wp, ME, b)) return false; return true; }
     /* grave-engrave: "you can afford it" = you can raise this grave and your Discard pile holds a living pet of the rarity it needs.
      * The pile's best rarity is worked out once per page paint (myBest), never per card. */

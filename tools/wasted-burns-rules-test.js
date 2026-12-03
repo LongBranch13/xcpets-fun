@@ -26,7 +26,7 @@ const { load, row, run, fakeHash } = require('./lib/load-rules');
   ok(/already fed this chain day/.test(S(w, B0 + 2, 'pet:feed:' + ids[0], 1e4) || ''), 'feeding the same pet again the same chain day is blocked');
   ok(/#\d+ already fed this chain day/.test(S(w, B0 + 2, fm, 1e5) || ''), 'a list with one pet already fed today is blocked');
   w.byId[ids[1]].hd = 'A'; ok(/discarded/.test(S(w, B0 + 2, 'pet:feed:' + ids[1], 1e4) || ''), 'a discarded pet is blocked');
-  ok(V.sendBlock(w, { tag: 'pet:hatch', amount: 690 }, B0 + 2, { me: 'A' }) === null, 'other burns are untouched'); }
+  ok(V.sendBlock(w, { tag: 'pet:hatch', amount: V.costsAt(w, B0 + 3).hatch }, B0 + 2, { me: 'A' }) === null, 'other burns are untouched (a hatch at its price; above it is refused since the halving-keep audit)'); }
 
 /* 1b. Feed runs (pet:fr, the feed part of pet:dc): the planner bridges gaps between hungry pets with places that don't eat (already fed today,
  *     away on a quest, dead) because those cost nothing. Play-test robot, Nov 25 2026: the check above flagged those free places as waste, so

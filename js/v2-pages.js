@@ -20,7 +20,7 @@
   function burnAmt(r) { return r.amount != null ? Number(r.amount) || 0 : (Number(r.quantity) || 0) / 1e8; }
   /* intuitive-pass item 12 (display only): plain-language burn-history rows; the raw tag stays one tap away */
   function plainRes(res, tag) { var t = String(tag || ''), m = String(res || ''), body = m.replace(/^[a-zA-Z]+: /, ''), k = (/^pet:([a-z0-9]+)/i.exec(t) || [])[1] || '';
-    var L = { feed: 'Fed', fm: 'Fed (bundle)', hatch: 'Hatched', hatch12: 'Hatched (Crack Pack)', hatch144: 'Hatched (Yolk Booster Box)', hatchzap: 'Hatched (Electric Shock Box)', roll: 'Gear roll', fight: 'Fight challenge', accept: 'Fight accepted', breed: 'Breed', rumble: 'Royal Rumble (retired)', rel: 'Released', fr: 'Free roll', of: 'Overflow roll', grave: 'Grave gear' }[k.toLowerCase()];
+    var L = { feed: 'Fed', fm: 'Fed (bundle)', hatch: 'Hatched', hatch12: 'Hatched (Crack Pack)', hatch144: 'Hatched (Yolk Booster Box)', hatchzap: 'Hatched (Electric Shock Box)', hatchstentor: 'Hatched (Stentorian Shriek Ark)', roll: 'Gear roll', fight: 'Fight challenge', accept: 'Fight accepted', breed: 'Breed', rumble: 'Royal Rumble (retired)', rel: 'Released', fr: 'Free roll', of: 'Overflow roll', grave: 'Grave gear' }[k.toLowerCase()];
     if (/^before v2: /.test(m)) return (L ? L : 'Burn') + ' (before v2)'; if (/^born: /.test(m)) return 'Born: ' + m.slice(6); if (/^hatch: /.test(m)) return 'Hatched · ' + body;
     return L ? L + ' · ' + body : m; }
   var page = document.body.getAttribute('data-v2page');
@@ -524,7 +524,17 @@
         if (B.id === 'burn' && m[p.owner] && (!best[p.owner] || p.tier > best[p.owner].tier)) best[p.owner] = p; });
       if (B.id === 'burn' && quick() && !st.sp) Object.keys(m).forEach(function (o) { var b = Q.best[o], p = b && w.byId[b[1]]; if (p) best[o] = p; });
       var unit = { pets: ' pets', rare: ' pts', leg: ' Legendary', wins: ' wins', power: ' power', burn: ' XCPETS' }[B.id];
-      return Object.keys(m).filter(function (o) { return m[o] > 0; }).sort(function (a, b) { return m[b] - m[a] || (a < b ? -1 : 1); }).map(function (o) { return { owner: o, p: best[o] || null, score: B.id === 'power' && best[o] ? '<span' + ptA(best[o]) + '>' + fmt(m[o]) + unit + '</span>' : fmt(Math.round(m[o] * 1e8) / 1e8) + unit, sub: B.id === 'power' && best[o] ? shardSub(best[o]) : undefined }; }); }
+      return Object.keys(m).filter(function (o) { return m[o] > 0; }).sort(function (a, b) { return m[b] - m[a] || (a < b ? -1 : 1); }).map(function (o, i) { return { owner: o, p: best[o] || null, score: B.id === 'power' && best[o] ? '<span' + ptA(best[o]) + '>' + fmt(m[o]) + unit + '</span>' : fmt(Math.round(m[o] * 1e8) / 1e8) + unit, sub: B.id === 'power' && best[o] ? shardSub(best[o]) : B.id === 'burn' ? burnSub(o, i, wk) : undefined }; }); }
+    /* THE FURNACE + the burn ladder (Jake Dec 2 2026, display only): the all-time #1 burner carries THE FURNACE, everyone else their rung (KINDLING 100K, TORCH 1M, WILDFIRE 5M, SUN EATER 10M), always from all-time totals */
+    function burnSub(o, i, wk) { var BG = window.V2Badges; if (!BG || !BG.ladderOf || st.sp) return undefined; var r = BG.ladderOf(burned[o] || 0), F = BG.furnaceOf(burned), t = [];
+      if (F && F.address === o) t.push('🔥 THE FURNACE'); if (r) t.push(BG.DEFS[r].name); return t.length ? t.join(' · ') : undefined; } /* sub is plain text: the row escapes it */
+    /* the Hall of Fame statue: THE FURNACE, the #1 all-time burner (short wallet, no name), moves when someone burns more */
+    function furnaceStatue() { var BG = window.V2Badges, F = BG && BG.furnaceOf && BG.furnaceOf(burned); if (!F) return '';
+      var r = BG.ladderOf(F.amount), me = F.address === ME;
+      return '<div class="rk-statue" role="group" aria-label="THE FURNACE statue"><img src="img/furnace-statue.png" alt="" width="96" height="96"><div><div class="rk-statue-t">🏛️ THE FURNACE</div>' +
+        '<div><b title="' + esc(F.address) + '">' + esc(short(F.address)) + '</b>' + (me ? ' <span class="chip">you</span>' : '') + (r ? ' · ' + esc(BG.DEFS[r].name) : '') + '</div>' +
+        '<div class="small">' + fmt(Math.floor(F.amount)) + ' XCPETS burned, more than anyone in history' + (F.times && F.times >= 1.5 ? ' (' + (Math.floor(F.times * 10) / 10) + '× the next burner)' : '') + '.</div>' +
+        '<div class="small muted">The statue moves to whoever burns the most. Hottest wallet in the game.</div></div></div>'; }
     var MED = ['🥇', '🥈', '🥉'], TCOL = ['#9aa3b5', '#4fd18b', '#4f9dff', '#ffc93c'];
     function short(a) { return a ? a.slice(0, 6) + '…' + a.slice(-4) : ''; }
     /* rank-speed-1123 (Jake: 'rankings page went unresponsive'): the rows of a board are built once per world copy and reused by every
@@ -589,7 +599,7 @@
         $('status').textContent = '';
         $('board').innerHTML = tabsHtml('finds') + '<div id="rkFinds"></div>'; $('boardAll').style.display = 'none'; wireBoards(); V2RareHall.mount($('rkFinds')); return; }
       if (board().hof) { var groups = hofRank(w), order = hofOrder(groups); if (order.indexOf(st.sp) < 0) { st.sp = order[0] || ''; st.hofAuto = true; }
-        syncUrl(); paintBar(); hallOfFame({ top: tabsHtml('hof'), wire: wireBoards, noTabs: true, sp: st.sp }); return; }
+        syncUrl(); paintBar(); hallOfFame({ top: tabsHtml('hof') + furnaceStatue(), wire: wireBoards, noTabs: true, sp: st.sp }); return; }
       if (board().trait) { syncUrl(); paintBar();
         V2TraitRank.page({ top: tabsHtml('trait'), wire: wireBoards, w: w, ME: ME, esc: esc, fmt: fmt, spLabel: spLabel, TL: TL, R: R, V: V, status: function (t) { $('status').textContent = t; } }); return; }
       var c0 = cur(), B = c0.B, md = c0.md, wk = c0.wk, rows = c0.rows;
