@@ -7,6 +7,7 @@
  *  5. Gear sets: 12 sets of 3 shared pieces in 3 slots; a complete set adds SET_BONUS damage per hit in fights, nothing before the gate.
  *   node tools/gear-stash-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -19,7 +20,7 @@ let tx = rows.reduce((m, r) => Math.max(m, r.tx_index), 0) + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const last = w => w.log[w.log.length - 1];
+const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
 const items = w => Object.keys(w.items).map(k => w.items[k]);
 const wornBy = (w, a) => items(w).filter(g => g.owner === a && g.on != null && w.byId[g.on] && w.byId[g.on].owner === a);
 const gate0 = V.stashGate();
@@ -29,7 +30,7 @@ const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true
 const cnt = {}; items(w0).forEach(g => { const p = g.on != null && w0.byId[g.on]; if (p && !p.dead && !p.released && !p.community && p.owner === g.owner) cnt[g.owner] = (cnt[g.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
 ok(!!me && cnt[me] > 10, 'test wallet ' + (me || '').slice(0, 10) + '… has ' + cnt[me] + ' worn pieces');
-const myPets = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community);
+const myPets = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb)) && !p.released && !p.community);
 const dressed = myPets.filter(p => V.wornOf(w0, p.id).length).map(p => p.id);
 
 /* 1 */

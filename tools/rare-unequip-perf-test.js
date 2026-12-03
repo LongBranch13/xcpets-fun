@@ -97,7 +97,7 @@ const INIT = `(() => {
       V2LookPicker.tick();
       const ms = Math.round(performance.now() - t0);
       const w = V2UI.world(), me = V2UI.ME;
-      const live = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community);
+      const live = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community); /* fixture-ok: a page timing over the wallet */
       const counts = V2LookPicker.looksOn(w, live);
       const sample = [];
       for (let i = 0; i < 12; i++) sample.push(live[(i * 997) % live.length]);
