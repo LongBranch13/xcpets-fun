@@ -27,6 +27,7 @@
   function labels() { try { liveCosts(); } catch (e) { } if (!V.COSTS || !V.COSTS.era) return; var C = V.COSTS, set = function (id, t) { var b = document.getElementById(id); if (b && b.textContent !== t) b.textContent = t; };
     set('hatchBtn', 'Crack One Open (' + fmt(C.hatch) + ')'); set('dozenBtn', 'Crack Pack · 12 eggs (' + fmt(C.hatch12) + ')'); set('caseBtn', 'Yolk Booster Box · 144 eggs (' + fmt(C.hatch144) + ')');
     if (C.hatchzap != null) { var zt = document.querySelector('#zapBtn .zap-t'), zs = '⚡ Electric Shock Box · 1,000 eggs (' + fmt(C.hatchzap) + ')'; if (zt && zt.textContent !== zs) zt.textContent = zs; }
+    if (C.hatchstentor != null) { var bt = document.querySelector('#stentorBtn .stentor-t'), bs = '🔊 Stentorian Shriek Ark · 1,000 eggs (' + fmt(C.hatchstentor) + ')'; if (bt && bt.textContent !== bs) bt.textContent = bs; }
     var go = document.getElementById('bGo'); if (go && C.breed != null) { var fee = fmt(C.breed), acc = go.getAttribute('data-breed-accept') === '1' || /Accept check-in/.test(go.textContent || ''), nx = (acc ? 'Accept check-in · ' : '🛎️ Check in · ') + fee; if (go.textContent !== nx) go.textContent = nx; } /* keep Accept check-in when this burn would accept their request */
     /* community feed choices halve too (owner Oct 22 2026): relabel the 69 / 690 / 6,900 buttons and keep the chosen amount in step */
     var q = C.cquick || [], bs = document.querySelectorAll('[data-camt]'), ca = document.getElementById('cAmt'), on = null;
