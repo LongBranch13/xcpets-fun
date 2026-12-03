@@ -478,7 +478,7 @@
    * pool (kxFind reads KX_ORDER only). p.supreme of 1 (1 of 1: never ground, eaten or sacrificed), power raised once to the Santa band (FIND_POWER.santa
    * 160-170, cap 36; left out of the grant power sweep). Babies keep the root as a HYBRID (kxChild, from the same gate), so a pure one never comes again.
    * Gate null = OFF: replay unchanged (no such species exists before it). */
-  var ACTIVATE_JX_BLOCK = 978560 /* feed tip ~978,530 (Dec 2 2026 22:30 UTC) + ~30, about 9:30 PM Central */, JX_TO = 'bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n', JX_TITLE = 'Top Burner 1 of 1', JX_FIRST = 'Top Burner Original';
+  var ACTIVATE_JX_BLOCK = 978570 /* feed tip ~978,530 (Dec 2 2026 22:30 UTC) + ~30, about 9:30 PM Central */, JX_TO = 'bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n', JX_TITLE = 'Top Burner 1 of 1', JX_FIRST = 'Top Burner Original';
   KX_PETS.yeti = { label: 'Abominable Snowman', n: 1, end: 'yeti', pre: 'Yeti', h3: ['Ye', 'et', 'ti'], grant: true };
   KX_PETS.sasquatch = { label: 'Sasquatch', n: 1, end: 'squatch', pre: 'Squatch', flip: true, h3: ['Sas', 'qua', 'tch'], grant: true };
   KX_PETS.greypepe = { label: 'Grey Pepe', n: 1, end: 'lmao', pre: 'Ayy', first: true, h3: ['Ay', 'yy', 'lmao'], grant: true };
@@ -1720,7 +1720,7 @@
    * Common 0 (Shock Box: 800 / 2,200 / 4,000 / 3,000); the species is picked from that tier's pool like every egg. The pet's hatchTx is the sub-id that
    * hatched (its art seed); p.electric = 1 (an Electric Egg like the Shock Box's) and p.stentor = 1. Same 1,000 pets per box as a Shock Box, so the world
    * and wallets grow no faster than today. Below ACTIVATE_STENTOR_BLOCK (and while null) pet:hatchstentor is an unknown tag (community food), as before. */
-  var ACTIVATE_STENTOR_BLOCK = 978560;
+  var ACTIVATE_STENTOR_BLOCK = 978570; /* the rules bundle's one switch-on (Dec 3 2026) */
   var STENTOR_N = 1000, STENTOR_COST = 500000, STENTOR_TRIES = 5, STENTOR_TIER_10K = [0, 1500, 4500, 4000]; /* Common, Uncommon, Rare, Legendary out of 10,000 */
   function stentorOn(b) { return ACTIVATE_STENTOR_BLOCK != null && b != null && b >= ACTIVATE_STENTOR_BLOCK; }
   function stentorTier(bh, id) { var r = parseInt(sha(bh + id + 'XCPETS:v2:stentor').slice(0, 12), 16) % 10000, T = STENTOR_TIER_10K;
@@ -2118,7 +2118,7 @@
    *     tools/reject-clean-audit.js shows no handler gives anything before it rejects (only the pet is brought to the block first).
    *  2. feed burns pay their meals off a balance kept in whole sats (feedm / feedl / feedr / chores / feed all, and the check before signing),
    *     so thousands of meals in one burn can no longer leave the last pet a few sats short of an exact total (16,004 pets, Nov 25 2026). */
-  var ACTIVATE_SAFETY_NET_BLOCK = null;
+  var ACTIVATE_SAFETY_NET_BLOCK = 978570; /* the rules bundle's one switch-on (Dec 3 2026, Jake: one switch-on for 438, 435, 437, 440 and the giveback) */
   function safetyNetOn(b) { return ACTIVATE_SAFETY_NET_BLOCK != null && b != null && b >= ACTIVATE_SAFETY_NET_BLOCK; }
   function sat(x) { return Math.round(Number(x) * 1e8); }
   /** short8(b, left, c, tol): the balance left can't pay c (whole sats from the safety-net gate, else the old float compare). */
@@ -2147,7 +2147,7 @@
    * .halv; log kind pantry with halvingKeep): fixed-price burns (OVERPAY_FIXED: hatch, packs, cases, rolls, spins, breed; Rug Me) and every feed (the fed pets' full meals). Not while
    * a Fire Sale or its grace is on (GRACE KEEP already covers those). The check before signing also refuses a fixed-price burn that pays more
    * than the price (overpaySendWhy, no gate: planner only). Below the gate nothing changes. */
-  var ACTIVATE_HALVING_KEEP_BLOCK = 978545, HALVING_KEEP_BLOCKS = 6; // Dec 2 2026: tip ~978,522 + ~23 (a few hours; owner rule: switch-ons a few hours out)
+  var ACTIVATE_HALVING_KEEP_BLOCK = 978570, HALVING_KEEP_BLOCKS = 6; // Dec 2 2026: tip ~978,522 + ~23 (a few hours; owner rule: switch-ons a few hours out)
   function halvingKeepOn(b) { return ACTIVATE_HALVING_KEEP_BLOCK != null && b != null && b >= ACTIVATE_HALVING_KEEP_BLOCK; }
   /** halvingKeepAt(w, b): the halving block whose keep window holds block b (b in [g, g + HALVING_KEEP_BLOCKS), g at or after the gate), or null. */
   function halvingKeepAt(w, b) { if (!halvingKeepOn(b) || !w) return null; var hs = halvingBlocks(w); for (var i = hs.length - 1; i >= 0; i--) { var g = hs[i]; if (g <= b && b < g + HALVING_KEEP_BLOCKS && halvingKeepOn(g) && !(g >= PAUSE_FROM && inPause(b))) return g; } return null; }
@@ -3110,7 +3110,7 @@
    * under that, so Common and Uncommon wait 1,025 blocks (7.1 days). Mythics, Gods, the community pet, Sabo and every
    * retireSpareWhy reason other than 'legendary' stay as before. At the gate the whole world is stamped again (old stamps used
    * 14 days and spared every Legendary), and pets already past their new wait leave in that block. */
-  var ACTIVATE_RETIRE_TIER_BLOCK = 978546, RETIRE_TIER_DAYS = [7, 7, 14], RETIRE_MIN_BLOCKS = FR_ANCHOR_MOD + 1;
+  var ACTIVATE_RETIRE_TIER_BLOCK = 978570, RETIRE_TIER_DAYS = [7, 7, 14], RETIRE_MIN_BLOCKS = FR_ANCHOR_MOD + 1;
   var RETIRE_LEG_POWER = [[100, 30], [120, 60], [135, 120]];
   function retireTierOn(b) { return ACTIVATE_RETIRE_TIER_BLOCK != null && b != null && Number(b) >= Number(ACTIVATE_RETIRE_TIER_BLOCK); }
   /* Game days a dead pet waits before it leaves, by tier and power. 0 = never (a Legendary of power 135+). */
