@@ -7,6 +7,7 @@
  *  5. Gear sets: 12 sets of 3 shared pieces in 3 slots; a complete set adds SET_BONUS damage per hit in fights, nothing before the gate.
  *   node tools/gear-stash-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -29,7 +30,7 @@ const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true
 const cnt = {}; items(w0).forEach(g => { const p = g.on != null && w0.byId[g.on]; if (p && !p.dead && !p.released && !p.community && p.owner === g.owner) cnt[g.owner] = (cnt[g.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
 ok(!!me && cnt[me] > 10, 'test wallet ' + (me || '').slice(0, 10) + '… has ' + cnt[me] + ' worn pieces');
-const myPets = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community);
+const myPets = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb)) && !p.released && !p.community);
 const dressed = myPets.filter(p => V.wornOf(w0, p.id).length).map(p => p.id);
 
 /* 1 */

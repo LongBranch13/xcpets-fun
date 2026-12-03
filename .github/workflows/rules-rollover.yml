@@ -11,6 +11,8 @@
 name: rules-rollover
 on:
   pull_request:
+    # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
+    types: [opened, synchronize, reopened, closed]
     paths: ['rjs/**', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/v2-replay-worker.js',
       'js/v2-sales.js', 'js/v2-chain.js', 'js/v2-boot-sync.js', 'js/v2-resume.js', 'js/v2-art.js', 'js/v2-grave-index.js', 'js/block-hashes.js',
       'tools/sync-server/**', 'tools/lib/core-limiter.js', 'tools/rules-rollover/**', '.github/workflows/rules-rollover.yml']
@@ -23,8 +25,13 @@ env:
   OLD_SERVER: bb6fd545d39816bc9cf3a3d76dbbc00f1fa49ca6 # main just before PR 413 (Dec 1 2026)
 jobs:
   rehearse:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
+    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "ci-lane-${{ matrix.name == 'merge' && '4' || matrix.name == 'next' && '5' || '6' }}", queue: max }
     strategy:
       fail-fast: false
       matrix:
