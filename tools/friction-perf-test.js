@@ -63,7 +63,7 @@ for (let i = 0; i < 220; i++) {
 }
 const w = { pets: pets, byId: byId, items: items, itemList: itemList, tip: 975315, lookCopies: lookCopies };
 V.reindex(w);
-const live = pets.filter(p => p.owner === ME && !p.dead);
+const live = pets.filter(p => p.owner === ME && !p.dead); /* fixture-ok: timing a page over whatever the wallet holds */
 
 const shownN = {};
 live.forEach(p => { shownN[p.id] = V.shownLooks(w, p).length; });
@@ -120,7 +120,7 @@ if (FEED) {
   own.forEach((src, i) => { const it = { gid: 'f' + i, item: src.item, slot: src.slot, tier: src.tier, owner: OWNER, on: null }; its[it.gid] = it; il.push(it); });
   const fw = { pets: wp, byId: by, items: its, itemList: il, tip: doc.blockHeight, lookCopies: {} };
   V.reindex(fw);
-  const flive = wp.filter(p => p.owner === OWNER && !p.dead && !p.released);
+  const flive = wp.filter(p => p.owner === OWNER && !p.dead && !p.released); /* fixture-ok: timing a page over whatever the wallet holds */
   for (let i = 0; i < 582; i++) { const p = flive[i % flive.length]; const key = (i % 2 ? 'quest' : 'earn') + ':' + kinds[i % kinds.length][1] + ':' + (50000 + i); fw.lookCopies[key] = { key: key, kind: i % 2 ? 'quest' : 'earn', id: kinds[i % kinds.length][1], src: p.id, holder: OWNER, at: p.id }; }
   const ids = flive.map(p => p.id);
   const a = ms(() => V.autoEquipOps(fw, OWNER, ids, fw.tip));

@@ -46,6 +46,6 @@ ok(notRisen.length === 0, 'every changed pet rose or was Resurrected after the e
 if (mined) { V._setNewLifeActivation(tip + 1); ok(notRisen.length === 0 && !V.newLifeOn(tip), 'so with the switch just past the feed tip no pet can differ (no block of history is past it)'); V._setNewLifeActivation(GATE); }
 const stillHidden = fixed.filter(id => { const q = on.byId[id]; return (q.hd && q.hd === q.owner) || (q.skipBy && q.skipBy === q.owner); });
 ok(stillHidden.length === 0, fixed.length + ' pets in history kept their own owner\'s old discard/skip flag after rising (e.g. #' + fixed.slice(0, 6).join(', #') + '); with the rule none do');
-const alive = fixed.map(id => on.byId[id]).filter(q => !q.dead && !q.released && !V.isZ(q));
+const alive = fixed.map(id => on.byId[id]).filter(q => !q.dead && !q.released && !V.isZ(q)); /* fixture-ok: checks what the rule wrote on these pets */
 ok(alive.every(q => V.breedable(q, tip) !== 'discarded'), alive.length + ' of them are living (Resurrected) pets: none is treated as discarded any more');
 console.log(`new-life: ${n - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);
