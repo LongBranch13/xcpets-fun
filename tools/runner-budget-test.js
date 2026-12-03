@@ -59,6 +59,16 @@ wfs.forEach(({ f, s }) => {
   const pr = /\n  pull_request:([\s\S]*?)\n  [a-z_]+:/.exec(s.slice(0, s.search(/^jobs:/m)) + '\n  end:');
   if (pr && /cancel-in-progress:\s*true/.test(s)) ok(f + ': a merged or closed PR cancels its running check', /types:\s*\[[^\]]*closed/.test(pr[1]) && /github\.event\.action != 'closed'/.test(s));
 });
+/* Dec 3 2026: right after the lanes merged, every branch that merged main had touched cemprobe.yml, loadprobe.yml and sitetour.yml,
+ * whose push triggers listed their own file: 28 probe runs (loadprobe up to 2 h each) sat in lanes 1-3 and PR 445's tests did not
+ * start for 3+ hours. A push trigger runs on main only (a branch merging main must start nothing extra); the tests' lanes are theirs. */
+const PUSH_OK = { 'world-copy.yml': 'its branch runs end in seconds since PR 455 (no world built unless the copy code changed)' };
+wfs.forEach(({ f, s }) => { const head = s.slice(0, s.search(/^jobs:/m)), m = /\n  push:([\s\S]*?)(?=\n  [a-z_]+:|\n[a-z]|$)/.exec(head);
+  if (m && !PUSH_OK[f]) ok(f + ': a push trigger runs on main only', /branches:\s*\[\s*main\s*\]/.test(m[1])); });
+const TEST_LANES = [1, 2, 3];
+wfs.forEach(({ f, s }) => { if (f === 'tests.yml') return; const used = [];
+  s.replace(/group:\s*(?:"ci-lane-([^"]*)"|'ci-lane-([^']*)')/g, (a, x, y) => { ((x || y).match(/\d+/g) || []).forEach(n => used.push(+n)); });
+  if (used.length) ok(f + ': stays off the tests lanes 1-3 (uses ' + [...new Set(used)].join(',') + ')', !used.some(n => TEST_LANES.includes(n))); });
 ok('heavy checks share at most ' + LANES + ' lanes, numbered 1..' + LANES + ' (now ' + [...lanesUsed].sort((a, b) => a - b).join(',') + ')', lanesUsed.size > 0 && [...lanesUsed].every(n => n >= 1 && n <= LANES));
 ok('one PR that touches the pages starts at most ' + PER_PR + ' jobs at once (now ' + pr + ')', pr <= PER_PR);
 ok('a rules-only check is not counted against page PRs', !onPagePR("on:\n  pull_request:\n    paths: ['js/v2-rules.js']\n  schedule:\n") && onPagePR("on:\n  pull_request:\n    paths: ['**.html', 'js/**']\n") && onPagePR("on:\n  pull_request:\n  push:\n"));
