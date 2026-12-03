@@ -176,7 +176,7 @@
     var day = Math.floor((w.tip || 0) / BPD), L = w.pets.filter(function (p) { return V2Own.isLiving(p, m); });
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; return true; } return false; }).length; /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
@@ -191,7 +191,7 @@
       nextBtn(w, L, danger, soon, fight, LT) +
       '<div class="td-grid">' +
       (danger.length && SB ? tile('urgent', '⭐', fmt(SB.worth), 'worth saving', SB.worth ? 'favourites, gear, Legendary, weird, grown-up and about-to-level pets' : 'the pets in danger are all plain ones', SB.worth ? 'td-star' : 'td-ok')
-        : hungry ? tile('feed', '🍖', fmt(hungry), 'hungry', pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
+        : hungry ? tile('feed', '🍖', fmt(hungry), bonus === hungry ? 'bonus meals' : 'hungry', bonus === hungry ? 'just hatched today: the hatching meal didn’t use up today’s meal, so they can eat once more' : bonus ? fmt(bonus) + ' of them just hatched and can have a bonus meal today' : pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
       (danger.length ? tile('urgent', '🪦', fmt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
       (fight ? tile('fight', '⚔️', fmt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
       '</div>' + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
