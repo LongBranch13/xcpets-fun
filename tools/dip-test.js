@@ -30,7 +30,7 @@ const row = (src, tag, amount, b) => ({ tx_index: tx++, tx_hash: ('p' + tx).padS
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const sig = w => JSON.stringify(w.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0]));
 
-const last = w => w.log[w.log.length - 1];
+const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
 
 /* pick two adult pets of one owner that can breed each other now, breed them at nb, then dip at nb + 100 */
 /* Each world is ~570 MB at 215k pets (Nov 28 2026): a world is dropped (set to null) once its checks are done, or the
