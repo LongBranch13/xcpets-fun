@@ -1,0 +1,22 @@
+# Temporary (Dec 3 2026): live-site probe for "can't even play". Runs on pushes to this thread's branch only. Remove before merge.
+name: hotprobe
+on:
+  push:
+    branches: ['claude/project-thread-me63sw']
+    paths: ['tools/hotprobe/**', '.github/workflows/hotprobe.yml']
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { part: ['index.html,play.html,cemetery.html', 'breed.html,fight.html,shop.html'] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: PAGES='${{ matrix.part }}' OUT=probe-out node tools/hotprobe/live.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'shots-${{ strategy.job-index }}', path: probe-out }
