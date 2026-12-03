@@ -16,13 +16,13 @@ const ctx = S.workerFns(), w0tip = Math.min(boot.tip, 977519), w = S.replayWorld
 ok(G0 === 977520 && V.RAGNAR_GIFT.pet === 73324 && V.RAGNAR_GIFT.value === 33, 'gate 977,520, Ragnar #73324, Vigor 33');
 ok(w0tip < G0 && !w.ragnarGift, 'replayed to ' + w0tip + ', before the gate: the gift has not fired');
 const sig = p => JSON.stringify({ stats: p.stats, carried: p.carried || [], owner: p.owner, species: p.species, dead: !!p.dead, stage: p.stage, tier: p.tier });
-const before = {}; w.pets.forEach(p => { before[p.id] = sig(p); }); const nV = w.byId[205411].stats.vigor, nOther = Object.assign({}, w.byId[205411].stats), logN = w.log.length;
+const before = {}; w.pets.forEach(p => { before[p.id] = sig(p); }); const nV = /* fixture-ok: replay stops at 977,519 (history) */ w.byId[205411].stats.vigor, nOther = Object.assign({}, w.byId[205411].stats), logN = w.log.length;
 V.ragnarGift(w, G0 - 1); ok(!w.ragnarGift, 'one block before the gate: nothing happens');
 V.ragnarGift(w, G0); ok(w.ragnarGift === G0, 'at the gate: the gift fires once');
 const changed = w.pets.filter(p => before[p.id] !== sig(p)).map(p => p.id).sort((a, b) => a - b);
 console.log('     pets that change: ' + JSON.stringify(changed));
 ok(JSON.stringify(changed) === '[73324,205411]', 'only Ragnar #73324 and Naking #205411 change');
-const after = sig(w.byId[73324]); V.ragnarGift(w, G0 + 10); ok(sig(w.byId[73324]) === after, 'never fires twice');
+const after = /* fixture-ok: history replay */ sig(w.byId[73324]); V.ragnarGift(w, G0 + 10); ok(sig(w.byId[73324]) === after, 'never fires twice');
 const byOn = w.byId, byOff = { 205411: { stats: nOther } };
 const R = byOn[73324], N = byOn[205411];
 ok(R && (R.carried || []).some(c => c.stat === 'vigor' && c.value === 33 && c.from === 93702 && c.gift), 'Ragnar carries Vigor 33 from Ladoyupip #93702 ' + JSON.stringify(R && R.carried));
@@ -30,7 +30,7 @@ ok(N && N.stats.vigor === 33 && nV === 25, 'Naking Vigor 25 -> 33');
 ['spark', 'grit', 'zoom', 'luck'].forEach(k => ok(N.stats[k] === byOff[205411].stats[k], 'Naking ' + k + ' unchanged (' + N.stats[k] + ')'));
 ok(w.log.length === logN, 'adds no log entries');
 if (mined) {
-  const live = S.replayWorld(S.workerFns(), boot.rows, H, boot.tip, boot.dex || null), LR = live.byId[73324], LN = live.byId[205411];
+  const live = S.replayWorld(S.workerFns(), boot.rows, H, boot.tip, boot.dex || null), LR = live.byId[73324], LN = live.byId[205411]; /* fixture-ok: a retired pet is reported and skipped below */
   ok(live.ragnarGift === G0, 'boot tip ' + boot.tip + ' is past the gate: the live replay fired the gift');
   /* Only what the gift itself writes is checked on the live world. Naking's own stats keep moving with normal play after the gate (a Cold Storage
    * quest shard gave +1 Vigor at 977,920; quest boosts, power grants or a zombie turn can follow), so an exact live Vigor goes red as the chain
