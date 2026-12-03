@@ -198,14 +198,17 @@ function check(m) {
 }
 function check0(m) {
   if (!world || !self.V2Rules || !self.V2Rules.sendBlock) { self.postMessage({ id: m.id, cmd: 'check', ok: false, error: 'not ready' }); return; }
+  /* sign gate (Dec 3 2026): judge at this world's own block. The page used to pass its published tip, which can trail this followed world,
+   * so prices were worked out blocks too early for the pets they judged. The answer says which block it checked (the gate needs it). */
+  var tip = Math.max(Number(m.tip) || 0, Number(world.tip) || 0);
   var plans = m.plans || [], pending = (m.pending || []).slice(), kept = [], skip = [], i, why;
   for (i = 0; i < plans.length; i++) {
     resolveChecked(plans[i]);
-    why = self.V2Rules.sendBlock(world, plans[i], m.tip || world.tip, { me: m.me || '', pending: pending });
+    why = self.V2Rules.sendBlock(world, plans[i], tip, { me: m.me || '', pending: pending });
     if (why) skip.push(why);
     else { kept.push(plans[i]); if (plans[i] && plans[i].tag) pending.push(plans[i].tag); }
   }
-  self.postMessage({ id: m.id, cmd: 'check', ok: true, plans: kept, skip: skip });
+  self.postMessage({ id: m.id, cmd: 'check', ok: true, plans: kept, skip: skip, tip: Number(world.tip) || tip });
 }
 var lastStart = null, following = false;
 self.onmessage = function (ev) {
