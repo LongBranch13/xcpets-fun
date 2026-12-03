@@ -58,6 +58,8 @@ jobs:
           - { name: giant, lane: 17, rungs: 'giant,biggest', big: false, giant: true }
           - { name: bigload, lane: 17, rungs: 'huge,biggest', big: false, load: true }
           - { name: cemetery, lane: 18, rungs: 'owner', big: false, cem: true }
+          - { name: taps-giant, lane: 18, rungs: 'giant', big: false, giant: true, taps: true }
+          - { name: taps-gmoney, lane: 16, rungs: 'biggest', big: false, giant: true, taps: true }
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -84,8 +86,14 @@ jobs:
         if: matrix.cem
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/cemetery-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/cemetery.json
       - name: Giant wallets at phone speed, a returning player's Discard pile, idle time; no page may get slower (blocks a merge)
-        if: matrix.giant
+        if: matrix.giant && !matrix.taps
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --pages play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,index.html,pet.html?id=MINE --sizes phone --cpu 4 --idle 15 --returning --baseline tools/wallet-ladder/giant-baseline.json --out ladder-${{ matrix.name }}
+      # Dec 3 2026 (Jake: freezes on taps, "all the audits we did would have covered stuff like this"): press every chip, filter, picker and
+      # button on each page as the 100,000-pet wallet / gmoney, dialogs first and on to Sign (burns run the sign gate's dry run, never signed).
+      # A press that freezes the page over 1 s at 4x CPU fails; the log names the busiest code and its caller (tools/wallet-ladder/tap-check.js).
+      - name: Press every control as a giant wallet at phone speed (blocks a merge)
+        if: matrix.taps
+        run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/tap-check.js --rungs ${{ matrix.rungs }} --cpu 4 --returning --why --page-secs 150 --max-taps 45 --json ladder-${{ matrix.name }}/taps.json
       - name: Open every page as each wallet
         if: '!matrix.load && !matrix.cem && !matrix.giant'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}

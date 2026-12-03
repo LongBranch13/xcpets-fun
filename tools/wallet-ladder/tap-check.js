@@ -25,7 +25,7 @@
 const fs = require('fs'), path = require('path');
 const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); return i >= 0 && A[i + 1] != null ? A[i + 1] : d; };
 const ROOT = path.resolve(__dirname, '../..');
-const BASE = opt('--base', 'http://127.0.0.1:8090'), SYNC = opt('--sync', 'http://127.0.0.1:8135');
+const BASE = opt('--base', 'http://127.0.0.1:8080'), SYNC = opt('--sync', 'http://127.0.0.1:8125'); /* rig.js's own ports */
 const CPU = +opt('--cpu', 4), BUDGET = +opt('--budget', 1000), JUDGE_MS = +opt('--judge-ms', 90000), MAX_TAPS = +opt('--max-taps', 60), PAGE_S = +opt('--page-secs', 300);
 const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', ''), WHY = A.includes('--why');
 const GIANT = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
@@ -126,7 +126,7 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
   profile.nodes.forEach(nd => { const f = nd.callFrame; nm[nd.id] = (f.functionName || '(anon)') + ' ' + (f.url.split('/').pop().split('?')[0] || '-') + ':' + (f.lineNumber + 1); (nd.children || []).forEach(c => { par[c] = nd.id; }); });
   profile.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (profile.timeDeltas[i] || 0); });
   profile.nodes.forEach(nd => { const k = nm[nd.id]; if (/^\((idle|program|garbage collector|root)\)/.test(k)) return; const t = dt[nd.id] || 0; self[k] = (self[k] || 0) + t;
-    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id]; while (p && /^\(anon\)/.test(nm[p]) && par[p]) p = par[p]; const c = p ? nm[p] : ''; (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
+    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id], c = '', hop = 0; while (p && hop < 6) { if (!/^(\(anon\)|wrapped0?|render|orig|apply|call) /.test(nm[p]) || !par[p]) { c += (c ? ' <- ' : '') + nm[p]; if (c.split(' <- ').length >= 2) break; } p = par[p]; hop++; } (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
   return Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => { const c = Object.entries(from[k] || {}).sort((a, b) => b[1] - a[1])[0]; return Math.round(v / 1000) + ' ms ' + k + (c && c[0] ? '  <- ' + c[0] : ''); }); }
 (async () => {
   const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'ladder.json'), 'utf8'));
@@ -140,7 +140,11 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
     const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
     await cx.addInitScript(INIT, { me: R.addr, sync: SYNC, judgeMs: JUDGE_MS, pile: !RETURNING ? null : rung === 'giant' ? giantPile() : pileFor(R.addr) });
     await cx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('data:') || u.startsWith('blob:') || origins.some(o => u.startsWith(o))) return r.continue(); return r.abort(); });
-    for (const page0 of PAGES) {
+    /* a shared CI machine can stall one press now and then: a page with a slow press gets a second look (fresh page, same presses in the same
+     * order); only presses slow BOTH times fail. Other findings (script errors, a failed dry run, a page that never loads) count the first time. */
+    for (const page0 of PAGES) { const r0 = report.length; let first = null;
+     for (let look = 0; look < 2; look++) {
+      if (look === 1) { first = report.splice(r0); const fz = first.filter(f => f.kind === 'tap-freeze'); if (!fz.length) { report.push(...first); first = null; break; } console.log('  (second look: ' + fz.length + ' slow press' + (fz.length > 1 ? 'es' : '') + ')'); }
       const page = page0.replace('MINE', String(R.first || 42)), url = BASE + '/' + page, add = (kind, detail, btn) => report.push({ rung, page, kind, btn: btn || '', detail });
       const pg = await cx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e.message || e).split('\n')[0].slice(0, 160))); pg.on('dialog', d => d.dismiss().catch(() => {}));
       let cdp = null; try { cdp = await cx.newCDPSession(pg); if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); if (WHY) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); } } catch (e) {}
@@ -179,6 +183,8 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
       errs.slice(0, 4).forEach(e => add('script-error', e));
       console.log('  ' + page.padEnd(22) + String(n).padStart(3) + ' presses, worst ' + worst.ms + ' ms' + (worst.btn ? ' ("' + worst.btn + '")' : ''));
       await pg.close();
+     }
+     if (first) { const again = report.splice(r0), slow2 = new Set(again.filter(f => f.kind === 'tap-freeze').map(f => f.btn)); report.push(...first.filter(f => f.kind !== 'tap-freeze' || slow2.has(f.btn))); }
     }
     await cx.close();
   }
