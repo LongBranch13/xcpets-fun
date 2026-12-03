@@ -1554,9 +1554,12 @@
   var feedTok = 0;
   function feedAsync(title, ids, list) { if (viewBlock()) return; if (!ME) return confirmPlans(title, []);
     var w = world(), dz = { set: hiddenSet(), pend: V2Own.pendingHd() }, hungry = ids.filter(function (id) { var p = w.byId[id]; return p && p.owner === ME && p.hungry && !V2Own.discarded(p, ME, dz); });
-    if (runsOn(w) != null) { var gr = guardIds(w, hungry); if (!gr.ok.length) return feedBlocked(title, gr.text); return confirmPlans(title, noDiscarded(feedQ(w, ME, gr.ok, undefined, list)), null, gr); } /* feed-all-one-burn: runs plan, no slow planner */
-    if (hungry.length < 300 || !V.feedQueueAsync) return confirmPlans(title, noDiscarded(feedQ(w, ME, hungry, undefined, list)));
-    var g = guardIds(w, hungry), tok = ++feedTok; if (!g.ok.length) return feedBlocked(title, g.text); /* habits-ux: block, never the unguarded queue */
+    /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js): Feed all hungry leaves out pets at 21,000+ care while the wallet has no Mythic yet (they turn Mythic free with the first one) */
+    var mh = !list && window.V2MythHold ? V2MythHold.split(w, ME, hungry, (S.tip || w.tip || 0) + 1) : null; if (mh) hungry = mh.keep;
+    function withHold(g) { if (!mh) return g; return { ok: g.ok, skipped: g.skipped.concat(mh.held), text: (g.text ? g.text + ' · ' : '') + mh.text }; }
+    if (runsOn(w) != null) { var gr = withHold(guardIds(w, hungry)); if (!gr.ok.length) return feedBlocked(title, gr.text); return confirmPlans(title, noDiscarded(feedQ(w, ME, gr.ok, undefined, list)), null, gr); } /* feed-all-one-burn: runs plan, no slow planner */
+    if (hungry.length < 300 || !V.feedQueueAsync) return confirmPlans(title, noDiscarded(feedQ(w, ME, hungry, undefined, list)), null, mh ? withHold({ ok: hungry, skipped: [], text: '' }) : undefined);
+    var g = withHold(guardIds(w, hungry)), tok = ++feedTok; if (!g.ok.length) return feedBlocked(title, g.text); /* habits-ux: block, never the unguarded queue */
     pendingPlans = null; $('cfTitle').textContent = title;
     $('cfBody').innerHTML = '<p class="small">🍖 Getting your meals ready for <b>' + fmt(g.ok.length) + '</b> hungry pets…</p><div class="bar"><i id="pg" style="width:0"></i></div><div class="small" id="pgt">0 of ' + fmt(g.ok.length) + ' pets</div>';
     $('cfYes').textContent = window.XcpHandoff && XcpHandoff.on() ? '\ud83d\udcf2 Add to my computer list' : 'Sign & burn in ' + (V2Wallet.label ? V2Wallet.label() : 'XCP Wallet'); $('cfNo').textContent = 'Cancel'; $('cfYes').disabled = true; $('cfNo').disabled = false; open('confirmBox');
