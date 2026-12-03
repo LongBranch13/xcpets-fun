@@ -4013,7 +4013,11 @@
   function questSettle(w, b, hashes, L) { if (!questOn(b) || !w.questsOut || !w.questsOut.length) return;
     var due = w.questsOut.filter(function (q) { return q.end <= b && hashes[q.end]; }); if (!due.length) return;
     due.sort(function (x, y) { return x.end - y.end || x.petId - y.petId; });
-    due.forEach(function (q) { w.questsOut.splice(w.questsOut.indexOf(q), 1); questHome(w, q, hashes[q.end], L); }); }
+    /* QUEST GEAR AT ITS OWN BLOCK (Dec 3 2026, main red on snapshot-resume): quest loot reads the gear pools (view / eligible) through ELIG_B,
+     * which was whatever block the last burn left there. A server build resumed from its saved world starts with ELIG_B unset, so two quests
+     * coming home before the first new burn rolled different gear than a full replay (Lily-pad cape vs "Number go up" sign). Every gear read
+     * of a quest now happens at the quest's own return block, as forge / wear / gear up already do. */
+    due.forEach(function (q) { w.questsOut.splice(w.questsOut.indexOf(q), 1); var ke = ELIG_B; ELIG_B = q.end; try { questHome(w, q, hashes[q.end], L); } finally { ELIG_B = ke; } }); }
   function questHome(w, q, bh, L) { var P = w.byId[q.petId], Q = QUESTS[q.code], b = q.end; w._b = b; if (!P) return; liveAt(w, P, b);
     var h = questHex(bh, q.tx, P.id), od = questOdds(w, P, q.code, b), r = parseInt(h.slice(0, 8), 16) % 10000;
     var tier = r < od.haul ? 'haul' : r < od.haul + od.loot ? 'loot' : 'empty', owner = P.owner, got = [], n = tier === 'haul' ? 2 : tier === 'loot' ? 1 : 0;
