@@ -161,9 +161,13 @@
         modal('<h2>🎁 Check before sending</h2>' + warn + '<div class="gf-bar"><button class="q" id="gfBack">Back</button><button class="btn" id="gfAny">' + (busy.length ? 'Send anyway' : 'Yes, send to the burn address') + '</button></div>');
         $('gfBack').onclick = function () { giftFlow(ids, to); }; $('gfAny').onclick = function () { run(job); }; }); }; }
   /** pendingMoves(assets) -> the assets with an unconfirmed debit (send, MPMA, order) in the node mempool; [] when the mempool can't be read. */
-  function pendingMoves(assets) { if (!assets.length) return Promise.resolve([]);
-    return core('/mempool/events/DEBIT?limit=1000').then(function (r) { return r.ok ? r.json() : { result: [] }; }).then(function (j) { var seen = {};
-      ((j && j.result) || []).forEach(function (e) { var x = e.params || {}; if (assets.indexOf(x.asset) >= 0) seen[x.asset] = 1; }); return Object.keys(seen); }, function () { return []; }); }
+  /* grok-audit (Dec 3 2026): the node's mempool DEBIT list holds every token's moves, newest first, 1,000 a page. Spam pushed this wallet's
+   * own waiting token send past page 1 and the '⏳ already moving' warning never showed. Up to 5 pages are read, like readMempool in js/v2-chain.js. */
+  function pendingMoves(assets) { if (!assets.length) return Promise.resolve([]); var seen = {}, cur = {}, k = 0, P = '/mempool/events/DEBIT?limit=1000';
+    function go(c) { return core(P + (c != null ? '&cursor=' + encodeURIComponent(c) : '')).then(function (r) { return r.ok ? r.json() : { result: [] }; }).then(function (j) { var res = (j && j.result) || [];
+      res.forEach(function (e) { var x = e.params || {}; if (assets.indexOf(x.asset) >= 0) seen[x.asset] = 1; });
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !cur[nc] && k < 5) { cur[nc] = 1; return go(nc); } return Object.keys(seen); }, function () { return Object.keys(seen); }); }
+    return go(null); }
   /* run(job): resumable; job.mint[id] = asset (window sent), job.tied[id] = 1 */
   var giftFee = false;
   function endGiftFee() { if (!giftFee) return; giftFee = false; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } }
