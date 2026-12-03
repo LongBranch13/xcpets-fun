@@ -9,7 +9,7 @@ function chromium() {
   for (const p of tries) { if (!p) continue; try { return require(p).chromium; } catch (e) {} }
   throw new Error('playwright-core not found');
 }
-const OLD = cp.execFileSync('git', ['show', 'origin/main:js/v2-rare-hall.js'], { encoding: 'utf8', cwd: path.join(__dirname, '..') });
+const OLD = cp.execFileSync('git', ['show', 'origin/main:js/v2-rare-hall.js'], { encoding: 'utf8', maxBuffer: 64e6, cwd: path.join(__dirname, '..') });
 const NEW = fs.readFileSync(path.join(__dirname, '../js/v2-rare-hall.js'), 'utf8');
 const HTML = '<!doctype html><html><head><meta charset="utf-8"></head><body><section id="rareHall"></section></body></html>';
 function pets(nRare) {
