@@ -62,7 +62,7 @@ const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'recap-l
   const rlog = { from: FIX.from, tip: FIX.tip, log: FIX.log };
   const r = await A.recapFor(DAY, P, W, {}, boot, rlog);
   ok('recap says 2,000 pets thrown in the Meat Grinder', /2,000 pets thrown in the Meat Grinder/.test(r.text || ''));
-  ok('recap says 3 dead pets rose as zombies and 162 pets and gear offered at seances', /162 pets and gear offered at seances/.test(r.text || '') && /3 dead pets rose as zombies/.test(r.text || ''));
+  ok('recap says 3 dead pets rose as zombies and 162 pets and gear sacrificed', /162 pets and gear sacrificed/.test(r.text || '') && /3 dead pets rose as zombies/.test(r.text || ''));
   ok('recap never calls a challenge a fight', !/\bfights?\b/.test(r.text || ''));
   ok('recap passes the post guard', r.text && A.violations(r.text).length === 0);
   const w1 = await A.recapFor(DAY, P, W, {}, boot, null);

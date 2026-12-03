@@ -500,9 +500,9 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   /* Graveyard (Dec 3 2026, Jake: "Graveyard shift seems wrong ... whats the difference between zombies and pet back from dead? Why 1500
      offerings?"). The counts were right but the words were not: "altar offerings" added seance pieces to the pets thrown in for
      Resurrections (one burn threw in 1,000), and "zombies raised" vs "back from the dead" never said what each one is. One line per step. */
-  const grave = [[t.raised, "dead pet rose as a zombie", "dead pets rose as zombies"], [t.offered, "pet or gear offered at seances", "pets and gear offered at seances"],
+  const grave = [[t.raised, "dead pet rose as a zombie", "dead pets rose as zombies"], [t.offered + t.resPets, "pet or gear sacrificed", "pets and gear sacrificed"], /* Jake Dec 3: seance offerings and Resurrection sacrifices are the same thing to players: one count */
     [t.back, "zombie Resurrected back to life", "zombies Resurrected back to life"], [t.dust, "Resurrection failed (dust forever)", "Resurrections failed (dust forever)"], [t.gods, "zombie rose as a Mythic God", "zombies rose as Mythic Gods"],
-    [t.resPets, "pet sacrificed for Resurrections", "pets sacrificed for Resurrections"], [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+    [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const action = [[t.raids, "raid hit"], [t.grind, "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [t.dips, "pool dip"], [t.spins, "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (action.length) L.push("\u{1F4A5} " + action.join(", "));
