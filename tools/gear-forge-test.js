@@ -56,7 +56,7 @@ wS = null;
 
 /* 3 */
 const fp = V.forgePreview(w0, me, 'fuse', null, nb);
-let wF = run([row(me, 'pet:fuse', nb)], nb), fused = Object.keys(wF.items).map(k => wF.items[k]).filter(g => g.src === 'fuse');
+let wF = run([row(me, 'pet:fuse', nb)], nb), fused = Object.keys(wF.items).filter(k => !w0.items[k]).map(k => wF.items[k]).filter(g => g.src === 'fuse'); /* only the pieces THIS burn made: players fuse on chain too (Dec 3 2026: 300 pieces -> 100 fused, but older fuses were counted) */
 if (fp.ok) { ok(last(wF).kind === 'fuse' && fused.length === fp.n, 'fuse: ' + last(wF).msg);
   ok(fused.every(g => { const from = ctx.V2Gear && null; const src = Object.keys(wF.items).map(k => wF.items[k]).filter(x => x.spent && x.spent.why === 'fuse' && x.item === g.fusedFrom)[0]; return src && src.slot === g.slot && (g.tier | 0) === (src.tier | 0) + 1; }), 'each fused piece is the same slot, one rarity higher');
   ok(Object.keys(k0).every(id => kinds(wF, me)[id] >= 1), 'fuse also keeps one copy of every piece'); }

@@ -152,7 +152,7 @@ code.addr { cursor: pointer; text-decoration: underline dotted; } code.addr.open
 @media (max-width: 640px) { .addrview .av-lbl { font-size: 8px; line-height: 16px; } .addrview .btn { padding: 8px 12px; } }
 
 /* view only (address-lookup, owner 2026-10-19): a viewed address hides every owner, burn and equip control; display stays */
-html.viewonly #hatchBtn, html.viewonly #dozenBtn, html.viewonly #caseBtn, html.viewonly #zapBtn, html.viewonly #cfeedBtn, html.viewonly #crollBtn, html.viewonly [data-camt],
+html.viewonly #hatchBtn, html.viewonly #dozenBtn, html.viewonly #caseBtn, html.viewonly #zapBtn, html.viewonly #stentorBtn, html.viewonly #cfeedBtn, html.viewonly #crollBtn, html.viewonly [data-camt],
 html.viewonly #bFeedHungry, html.viewonly #bDiscSel, html.viewonly #bDelCom, html.viewonly #bDelUnc, html.viewonly #selMode, html.viewonly #selNone,
 html.viewonly #bGo, html.viewonly #bSkip, html.viewonly #foGo, html.viewonly #dDiscard, html.viewonly #bAuto, html.viewonly #bOutfit, html.viewonly #oGo, html.viewonly #aeRow,
 html.viewonly [data-a], html.viewonly [data-discard], html.viewonly [data-release], html.viewonly [data-keep], html.viewonly [data-aetog],
@@ -226,6 +226,19 @@ html.viewonly .gp-item { pointer-events: none; cursor: default; }
 .zap-fence { position: relative; display: inline-block; padding: 14px 10px; margin: 2px 0; }
 .zap-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; z-index: 1; }
 .zap-fence .zap-btn { z-index: 0; }
+/* STENTORIAN SHRIEK ARK stage (Dec 2 2026): two pixel speaker stacks, sound waves and an equalizer on a canvas around the button (js/v2-stentor.js) */
+.stentor-stage { position: relative; display: inline-block; padding: 10px 46px 14px; margin: 2px 0; max-width: 100%; box-sizing: border-box; }
+.stentor-stage[hidden], .stentor-odds[hidden] { display: none !important; }
+.stentor-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; z-index: 0; }
+.stentor-btn{position:relative;z-index:1;overflow:visible;background:#1b1024;color:#ff4fd8;border:3px solid #ff4fd8;box-shadow:0 0 0 3px #1b1024,4px 4px 0 3px #000;image-rendering:pixelated;animation:stentorPulse .6s steps(2) infinite}
+.stentor-btn:disabled{opacity:.55;animation:none;cursor:not-allowed}
+.stentor-btn:not(:disabled):hover{background:#2c1638}
+#stentorBtn::after { content: ""; position: absolute; left: 10px; right: 10px; top: 3px; height: 4px; pointer-events: none; image-rendering: pixelated; background: repeating-linear-gradient(90deg, #ff4fd8 0 4px, transparent 4px 8px, #4ff0ff 8px 12px, transparent 12px 16px); }
+@keyframes stentorPulse{50%{box-shadow:0 0 0 3px #4ff0ff,4px 4px 0 3px #000}}
+@media (prefers-reduced-motion:reduce){.stentor-btn{animation:none}}
+.stentor-odds{margin:.35em 0 0;color:#ff4fd8}
+.pkimelt{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 6px;color:#ff4fd8}
+.pkimelt canvas{width:64px;height:92px;image-rendering:pixelated}
 /* tear lines easier to see on the green / cyan packs: dark pixel zigzag + white highlight */
 #hatchBtn::after, #dozenBtn::after, #caseBtn::after { top: 2px; height: 6px;
   background: linear-gradient(135deg, rgba(0,0,0,.7) 33%, transparent 33%) 0 0 / 8px 6px repeat-x, linear-gradient(225deg, rgba(0,0,0,.7) 33%, transparent 33%) 0 0 / 8px 6px repeat-x,

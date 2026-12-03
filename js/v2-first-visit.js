@@ -13,7 +13,7 @@
   if (!(onPlay || onHome) || /practice/.test(path)) return;
   var qs = new URLSearchParams(location.search);
   if (get(KEY) || get('xcpets-v2-me') || qs.has('addr') || qs.has('coach') || qs.has('cc') || qs.has('fresh')) return;
-  function walletIn() { return !!(w.xcpwallet || w.webXCP || w.web3xcp || w.casaTookan); }
+  function walletIn() { return !!(w.xcpwallet || w.wonderWallet || w.webXCP || w.web3xcp || w.casaTookan); }
 
   var CSS = 'html.fv-on #tutEntry,html.fv-on .tut-entry-row,html.fv-on #uxpStart,html.fv-on .uxp-quick,html.fv-on .tut-tip:not(.tut-coach){display:none!important}' +
     'html.fv-on.fv-nowal #ccBar{display:none!important}' +

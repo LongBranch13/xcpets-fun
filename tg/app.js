@@ -150,6 +150,7 @@
     var t = String(tag || ''), p = t.split(':'), v = p[1] || '', a = p[2], b = p[3], m;
     if (!/^pet:/.test(t)) return null;
     if (v === 'hatchzap') return ['⚡', 'ripped an <b>Electric Shock Box</b> (1,000 eggs)'];
+    if (v === 'hatchstentor') return ['🔊', 'dropped a <b>Stentorian Shriek Ark</b> (1,000 eggs)'];
     if (v === 'hatchwiz') return ['🧙', 'cracked a <b>Wizard egg</b>'];
     if ((m = /^hatch(\d*)$/.exec(v))) { var n = +(m[1] || 1); return ['🥚', 'hatched <b>' + fmt(n) + ' egg' + (n === 1 ? '' : 's') + '</b>']; }
     if (v === 'feed' && a) return ['🍖', 'fed ' + pid(a)];

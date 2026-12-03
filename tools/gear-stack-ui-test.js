@@ -15,7 +15,7 @@ function chromium() {
 }
 function md5(p) { return crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex'); }
 function gitFile(f) { return cp.execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32e6 }); }
-const RULES = ['js/v2-rules.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/bonus-gear.js', 'rjs/chain.js', 'rjs/wallet.js'];
+const RULES = ['js/v2-rules.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/bonus-gear.js', 'rjs/chain.js']; /* rjs/wallet.js left out (Dec 3 2026): it is the wallet connector, not a rules file (not in the rsig), so a wallet PR (Wonder Wallet) must not turn this gear test red */
 const fail = [];
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail.push(m); console.log('FAIL', m); } };
 function serve() {

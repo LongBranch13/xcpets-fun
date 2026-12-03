@@ -281,7 +281,7 @@
   var behindP = null;
   function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } freshHooks.forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } }); } }, function () { behindP = null; }); }
   function world() {
-    if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, (lastW.tip || 0) + 1); return lastW; }
+    if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, Math.max(lastW.tip || 0, S.tip || 0, S.healthTip || 0, S.liveTip || 0) + 1); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
       if (lastW && lastOps !== oj && !lastW.pending && applyAppended(lastW, lastOps, S.ops)) lastOps = oj; /* gear saved meanwhile (this tab or another): worn on the shown world */
       if (lastW && lastOps === oj) { if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }

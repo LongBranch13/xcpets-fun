@@ -19,7 +19,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const logOf = (w, r) => w.log.filter(l => l.tx === r.tx_hash).pop() || { kind: 'none', msg: 'no log for the burn' };
+const logOf = (w, r) => w.log.filter(l => l.tx === r.tx_hash && !l.rejectBack).pop() || { kind: 'none', msg: 'no log for the burn' };
 
 const G0 = V.ACTIVATE_MYTHIC_FULL_BLOCK; ok(G0 === 978100, 'ACTIVATE_MYTHIC_FULL_BLOCK is 978100');
 V._setMythicFullActivation(null); /* fixtures age past the real gate: the "before" checks run with the gate cleared */
