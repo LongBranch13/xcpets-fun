@@ -51,7 +51,7 @@ if (P) { const all = P.plans.map(q => mk(nb, who, q.amount, q.tag)), w2 = V.repl
   ok(fed.length === want.length && want.every(id => fed.indexOf(id) >= 0), 'engine: fed exactly the ' + want.length + ' not-discarded hungry eaters (fed ' + fed.length + ')');
   /* 4. counts in the sheet */
   ok(P.feedTotal === fed.length, 'sheet count: feedTotal ' + P.feedTotal + ' = pets really fed ' + fed.length);
-  const onChain = w.pets.filter(p => p.owner === who && p.hd === who && p.hungry && !p.dead && !p.released && V.frEats(p, nb)).length; /* the sheet counts both kinds of discard */
+  const onChain = w.pets.filter(p => p.owner === who && p.hd === who && p.hungry && !p.dead && !p.released && V.frEats(p, nb)).length; /* fixture-ok: a count the sheet must match at this block. */ /* the sheet counts both kinds of discard */
   ok(P.discardedSkipped === hidden.length + onChain, 'sheet count: ' + P.discardedSkipped + ' discarded pets left out (' + hidden.length + ' in this browser + ' + onChain + ' on chain)');
   const html = C.sheetTitle(P); ok(html.indexOf('feed ' + P.feedTotal.toLocaleString('en-US') + ' pet') >= 0 && /discarded pets? left out/.test(html), 'sheet title: "' + html + '"'); }
 /* everything discarded: no feed part, WAGMI/spins only (or nothing) */
