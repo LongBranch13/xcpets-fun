@@ -100,7 +100,7 @@
   }
 
   /* ---- plan mode (phone) */
-  function hasWallet() { try { return !!(w.xcpwallet || w.webXCP || w.web3xcp || (w.casaTookan && w.casaTookan.isCasaTookan)); } catch (e) { return false; } }
+  function hasWallet() { try { return !!(w.xcpwallet || w.wonderWallet || w.webXCP || w.web3xcp || (w.casaTookan && w.casaTookan.isCasaTookan)); } catch (e) { return false; } }
   function touch() { try { return !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches); } catch (e) { return false; } }
   function shown() { var q = ''; try { q = new URLSearchParams(loc.search).get('addr') || ''; } catch (e) { } return (w.V2Mock && w.V2Mock.ME) || q || ls.get(ME_KEY); }
   /** can(): this device could use plan mode (a touch device without a wallet in the page) */

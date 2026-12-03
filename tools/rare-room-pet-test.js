@@ -13,7 +13,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (c) pass++; else fail++; };
 function rd(rel) { return fs.readFileSync(path.join(ROOT, rel), 'utf8'); }
 function md5(buf) { return crypto.createHash('md5').update(buf).digest('hex'); }
-function git(rel) { return cp.execSync('git show origin/main:' + rel, { cwd: ROOT }); }
+function git(rel) { return cp.execSync('git show origin/main:' + rel, { cwd: ROOT, maxBuffer: 64e6 }); }
 
 (function source() {
   { const RP = require('./lib/rules-pin'); ok(RP.md5('js/v2-rules.js') === RP.pin('js/v2-rules.js'), 'js/v2-rules.js is the reviewed, pinned rules file (' + RP.md5('js/v2-rules.js') + ')'); } /* was: matches origin/main (red on every rules PR) */
