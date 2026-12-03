@@ -354,6 +354,11 @@
       var VB0 = mockState();
       if (VB0 && !VB0.balanceAt && Number(plan && plan.amount) > 0 && window.V2Mock && window.V2Mock.readBalance) return window.V2Mock.readBalance({ force: true }).then(goBal, goBal);
       return goBal(); }, function (e) { cancelWait = []; throw e; }); }
+  function pendTag(t) { t = String(t || ''); if (/^7065743a([0-9a-f]{2})+$/i.test(t)) { var o = ''; for (var i = 0; i < t.length; i += 2) o += String.fromCharCode(parseInt(t.slice(i, i + 2), 16)); try { return decodeURIComponent(escape(o)); } catch (e) { return o; } } return t; }
+  function fullCheck(plan) { var VS = mockState(), M = window.V2Mock, R = window.V2Rules; if (!VS || !VS.prod || VS.view || !M || !M.world || !R || !R.sendBlock || !plan || !plan.tag) return null;
+    var w; try { w = M.world(); } catch (e) { return null; } if (!w || w.pending || w._view || !w.byId) return null;
+    var me = (M.ME || VS.me || ''), pend = []; try { pend = (M.myPending ? M.myPending(me) : []).map(function (e) { return pendTag(e.tag); }).filter(Boolean); } catch (e) { pend = []; }
+    try { var why = R.sendBlock(w, plan, VS.tip || w.tip, { me: me, pending: pend }); return why ? String(why) : null; } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.fullCheck', e); return null; } }
   function send0(plan, viewed, onTry, g0, freshSame, checked) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); if (g0 == null) g0 = cancelGen; if (g0 !== cancelGen) return Promise.reject(cancelErr());
     /* family-tree-fix (2026-10-19): no burn tag may be built from an incomplete replay. js/v2-chain.js only sets verified after every block hash
      * checked out; until then refuse before connecting/composing (nothing is signed or sent). */
@@ -379,6 +384,11 @@
       if (g0 !== cancelGen) throw cancelErr();
       return send0(plan, viewed, onTry, g0, freshSame, true);
     }); }
+    /* full-page-check (Dec 3 2026, place audit: quests, Pantheon): a page holding the whole game (server down or behind, ?split=0) had no check
+     * here. Buttons that send straight through V2Wallet.send (Quest Start, seat Challenge) skipped the rules' own check and the burns still on
+     * their way, so a second tap paid for a quest or a seat battle the rules then refused. Every burn on a full world now meets the same check
+     * as on the published view: V2Rules.sendBlock at the next block with this wallet's waiting burns. */
+    if (!checked) { var fw = fullCheck(plan); if (fw) { var ek = new Error(fw + '. Nothing was signed or sent.'); ek.retry = false; ek.refused = true; return Promise.reject(ek); } }
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now();
     function release() { if (signing === mine) signing = 0; }

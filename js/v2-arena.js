@@ -18,7 +18,9 @@
     return '<div class="ar-pet' + (FT && FT.mine(p) ? ' fme' : '') + '">' + (FT ? FT.html(p, o) + '<br>' : '') + '<b>' + lbl(w, p.id) + '</b><div class="ar-sub">' + esc(V.petSpeciesLabel ? V.petSpeciesLabel(p) : p.species) + ' · ' + esc(p.stageName || '') + (p.blackEye ? ' · 🤕' : '') + '</div>' +
       '<div class="ar-st"><span' + ptA(p) + '>⚡' + pow(p) + '</span> <span' + (window.V2PowerTip ? V2PowerTip.attr(V2PowerTip.stats(p)) : ' title="Vigor/Spark/Grit/Zoom/Luck"') + '>V' + (s.vigor | 0) + ' S' + (s.spark | 0) + ' G' + (s.grit | 0) + ' Z' + (s.zoom | 0) + ' L' + (s.luck | 0) + '</span>' + (sc != null ? ' · ⭐' + sc : '') + '</div></div>'; }
   /** pure data, testable in Node: open challenges, recent results, leaderboard */
-  function data(w, tip) { tip = tip || w.tip || 0;
+  var DC = { w: null, tip: -1, n: -1, r: null }; /* place audit Dec 3 2026: the leaderboard walks every pet; once per world and block, not per render */
+  function data(w, tip) { tip = tip || w.tip || 0; var nf = (w.fights || []).length + ':' + (w.fights || []).filter(function (f) { return f.status !== 'open'; }).length; if (DC.w === w && DC.tip === tip && DC.n === nf && DC.r) return DC.r; var r = data0(w, tip); DC = { w: w, tip: tip, n: nf, r: r }; return r; }
+  function data0(w, tip) {
     var open = w.fights.filter(function (f) { return f.status === 'open' && tip - f.block <= V.FIGHT_WINDOW; }).map(function (f) { return { f: f, left: f.expires - tip }; }).sort(function (a, b) { return a.left - b.left; });
     var done = w.fights.filter(function (f) { return f.status === 'done'; }).sort(function (a, b) { return b.acceptBlock - a.acceptBlock || b.id - a.id; });
     var lb = w.pets.filter(function (p) { return (p.wins || 0) + (p.losses || 0) > 0 && !p.released; }).map(function (p) { var f = p.wins + p.losses, s = window.PetScore && PetScore.of(w, p);

@@ -21,7 +21,9 @@
       '<div class="rm-combo" aria-hidden="true"></div>' + (tick ? '<div class="rm-tick"><p class="rm-th">Last hits</p><ol aria-live="polite">' + tick + '</ol></div>' : '') + '</div>'; }
   function shown() { var p = $('raidPanel'); return !!(p && !p.hidden && p.getAttribute('aria-hidden') !== 'true' && !p.classList.contains('split-off')); }
   function draw() { var el = $('raidBox'), V = window.V2Rules; if (!el || !V || !V.raidInfo || !shown()) return; var w = world(), T = tip(); if (!w || !T) return;
-    var b = T + 1, I = window.XCPETS_RAID_DEMO || V.raidInfo(w, b), R = I.raid, ME = me(), key = JSON.stringify([T, ME, R && R.left, R && R.board.length, R && R.settled, selPet]); if (key === last) return; last = key;
+    /* place audit Dec 3 2026: the key is read from the raw raid first; raidInfo (a board of pets x hits) ran every 3 s before this check */
+    var b = T + 1, RR = w.raids || [], LR = RR[RR.length - 1], ME = me(), key = JSON.stringify([T, ME, RR.length, LR && LR.n, LR && LR.left, LR && LR.hits && LR.hits.length, LR && LR.settled, LR && LR.result, selPet, !!window.XCPETS_RAID_DEMO]); if (key === last) return; last = key;
+    var I = window.XCPETS_RAID_DEMO || V.raidInfo(w, b), R = I.raid;
     scene(w, I, R, b);
     var h = '';
     if (!I.on && !R) { h = '<div class="rd-wait"><h3>Raids start at block ' + fmt(I.gate) + '</h3><p>' + (I.gate > b ? 'In ' + fmt(I.gate - b) + ' blocks (' + hrs(I.gate - b) + ').' : 'Waiting for the opening block hash.') + ' A boss appears, everyone burns to hit it, and if it falls every attacker gets a badge.</p></div>'; }
@@ -42,7 +44,8 @@
       if (R.hits.length) h += '<details class="rd-log"><summary>Hit log (' + R.hits.length + ')</summary><ol>' + R.hits.slice(-30).reverse().map(function (x) { return '<li>Block ' + fmt(x.block) + ': #' + x.petId + (R.boss.champion ? ' helped Lord Kek hit for ' : ' hit for ') + fmt(x.hit) + ' (burn ' + fmt(x.amount) + ' times ' + (x.mult / 100).toFixed(2) + (x.crit > 1 ? ' times ' + x.crit + (x.crit === 3 ? ' MEGA CRIT' : ' CRIT') : '') + ')</li>'; }).join('') + '</ol></details>'; }
     if (I.past && I.past.length) h += '<h3 class="rd-h">Past raids</h3><ul class="rd-past">' + I.past.map(function (x) { return '<li>Raid ' + x.n + ': ' + esc(x.boss.name) + ' · ' + (x.result === 'won' ? 'defeated (killing blow ' + (x.killPet != null ? '#' + x.killPet : 'by the community') + ')' : x.result === 'escaped' ? 'escaped' : 'counting') + '</li>'; }).join('') + '</ul>';
     h += '<details class="rd-how"><summary>How raids work</summary><ul><li>A new boss every ' + fmt(V.RAID.EVERY) + ' blocks (about a week). Each raid lasts ' + fmt(V.RAID.LEN) + ' blocks (about 3 days).</li>' +
-      '<li>Attack = burn XCPETS with the memo <code>pet:raid:ID</code> (at least ' + V.RAID.MIN + '). One attack per pet per chain day (144 blocks).</li>' +
+      '<li>Attack = burn XCPETS with the memo <code>pet:raid:ID</code> (at least ' + fmt(V.raidPlan(0, w, b, 0).amount) + ' now; halvings and Fire Sales lower it). One attack per pet per chain day (144 blocks). The last ' + (V.RAID_SEND_MARGIN || 3) + ' blocks of a raid take no new attacks: a burn sent then could confirm after the boss has gone.</li>' +
+      (V.RAID_KRAMPUS ? '<li>Krampus (the last raid of a Kekmas season): if he falls, every wallet that hit him gets a Santa hat, and the top ' + (V.KRAMPUS_COAL_TOP || 10) + ' wallets by damage, the lucky drop and the killing blow each get a Lump of Coal. Get both for the Naughty List set.</li>' : '') +
       '<li>Damage = burn amount times your pet multiplier (1.00 for a Hatchling up to 1.50 for a Legendary Mythic) times the crit roll (1 time, 2 times at 20%, 3 times at 5%).</li>' +
       '<li>If the boss falls: every attacker gets a raid badge, the top 3 by damage and the killing blow get trophies, and one lucky drop goes to an attacker (more damage = better odds). If it escapes, nobody gets anything.</li>' +
       (V.raidV2Gate && V.raidV2Gate() != null ? '<li>From block ' + fmt(V.raidV2Gate()) + ': bosses have 1/' + V.RAID.V2_DIV + ' of their old HP, every feed, breed and hatch of ' + Math.ceil(100 / V.RAID.CHIP_PCT) + '+ XCPETS during a raid chips ' + V.RAID.CHIP_PCT + '% of its burn (rounded down) into the boss, and every wallet that hits a fallen boss gets ' + V.RAID.V2_SPINS + ' saved spin.</li>' : '') +
@@ -68,8 +71,11 @@
   /* pet-picker (owner Jake Nov 22 2026: one fun, easy pet picker everywhere): the old radio list of every pet is replaced by the shared picker
    * (js/v2-pick.js): YOUR HITTER vs THE BOSS on top, "hits for about N" under it, then shelves of big sprite cards. Same raidPlan / raidWhy / confirm. */
   var PS = { shelf: 'best', st: {} }, PC = { k: '', all: null };
+  /* raid-close margin (place audit Dec 3 2026): a hit is checked at the next block, but a slow block can land it after the raid's last block,
+   * where the rules reject it and the XCPETS are gone. Same 2-block slack the fight accept keeps (V2Rules SEND_MARGIN). */
+  function closeWhy(R, b) { var M = (window.V2Rules && V2Rules.RAID_SEND_MARGIN) || 3; return R && R.end != null && R.killBlock == null && R.end - b < M - 1 ? 'the raid closes at block ' + fmt(R.end) + ', so a burn sent now may confirm after the boss has gone' : null; }
   function hitters(w, b, ME) { var V = window.V2Rules, k = [b, ME, w.pets.length, tip()].join('|'); if (PC.k === k && PC.w === w) return PC.all;
-    var min = V.raidPlan(0, w, b, 0).amount, all = []; for (var i = 0; i < w.pets.length; i++) { var p = w.pets[i]; if (p.owner !== ME || p.dead || p.released) continue; all.push({ p: p, why: V.raidWhy(w, p, ME, min, b) || null, m: V.raidMult(p) }); }
+    var min = V.raidPlan(0, w, b, 0).amount, all = [], OWNP = window.V2Own ? V2Own.ownerPets(w, ME) : w.pets; for (var i = 0; i < OWNP.length; i++) { var p = OWNP[i]; if (p.owner !== ME || p.dead || p.released) continue; all.push({ p: p, why: V.raidWhy(w, p, ME, min, b) || null, m: V.raidMult(p) }); }
     all.sort(function (x, y) { return (!!x.why - !!y.why) || y.m - x.m || x.p.id - y.p.id; }); PC = { k: k, w: w, all: all }; return all; }
   function dmg(p, a) { var V = window.V2Rules; return Math.floor((Number(a) || 0) * V.raidMult(p) / 100); }
   function attackBox(w, b, ME, R) { var V = window.V2Rules;
@@ -111,6 +117,7 @@
       var vb = el.querySelector('#rdPick .pk2-v b'), vs = el.querySelector('#rdPick .pk2-v span'); if (p && vb) { vb.textContent = 'HITS FOR ABOUT ' + fmt(dmg(p, a)); if (vs) vs.textContent = fmt(dmg(p, a) * 2) + ' on a crit, ' + fmt(dmg(p, a) * 3) + ' on a mega crit. Older and rarer pets hit harder.'; } }
     amt.oninput = upd; upd();
     go.onclick = function () { var p = selPet && w.byId[selPet]; if (!p) { say('First tap the pet that should hit the boss, then press Attack.'); return; } var pl = V.raidPlan(p.id, w, b, amt.value), why = V.raidWhy(w, p, me(), pl.amount, b);
+      if (!why) why = closeWhy(R, b);
       if (why) { say('#' + p.id + ' can\u2019t attack now: ' + why + '.'); return; }
       if (!window.V2UI || !V2UI.confirmPlans) { say('The game is still loading. Try again in a moment.'); return; }
       said = null;
