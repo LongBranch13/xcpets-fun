@@ -1,0 +1,19 @@
+# Temporary (Dec 3 2026): live burn probe (burn-watch alert). Runs on pushes to this thread's branch only. Removed before merge.
+name: hotprobe
+on:
+  push:
+    branches: ['claude/project-thread-me63sw']
+    paths: ['tools/hotprobe/**', '.github/workflows/hotprobe.yml']
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { me: ['bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4', '15e15ua6A3FJqjMevtrWcFSzKn9k6bMQeA'] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
+      - run: ME=${{ matrix.me }} node tools/hotprobe/burn.js
