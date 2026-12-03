@@ -1401,7 +1401,13 @@
     var behind = last && last.tip && view && view.tip ? last.tip - view.tip : 0;
     var lag = behind > 0 ? ' <span class="muted">(' + behind + ' block' + (behind === 1 ? '' : 's') + ' behind the tip)</span>' : '';
     var newRules = last && last.man && last.man.other ? ' <span class="muted">(built just before the latest rules update; the new world is on its way)</span>' : '';
-    bar.innerHTML = 'Published world at block <b id="splitViewTip"></b>' + lag + newRules + '. <button type="button" class="q" id="splitVerify">Verify</button>';
+    /* quiet-status (Dec 3 2026 flow audit, phone play-through): on every page this was a full-width line of server words above the game
+     * ('Published world at block 978632. Verify') under the 'Up to date · block' line that already says the same to a player. When the
+     * world is current it shrinks to one small Verify link; behind or built before a rules update, it says so in full as before. */
+    var quiet = !lag && !newRules; bar.classList.toggle('sv-quiet', quiet);
+    bar.style.padding = quiet ? '0 10px' : '6px 10px'; bar.style.textAlign = quiet ? 'right' : 'center'; bar.style.background = quiet ? 'transparent' : '#1d1b2e';
+    bar.innerHTML = quiet ? '<span class="sv-pub" style="font-size:11px;opacity:.8" title="This page shows the published world at this block. Verify replays the newest burns in your browser to check it.">world <b id="splitViewTip"></b> · <button type="button" class="q" id="splitVerify" style="font-size:11px;padding:0 6px;min-height:0">Verify</button></span>'
+      : 'Published world at block <b id="splitViewTip"></b>' + lag + newRules + '. <button type="button" class="q" id="splitVerify">Verify</button>';
     var t = document.getElementById('splitViewTip');
     if (t) t.textContent = String(view && view.tip || '');
     document.getElementById('splitVerify').onclick = function () { var b = document.getElementById('splitVerify'); if (b) b.disabled = true; startVerify(); };
