@@ -45,13 +45,13 @@
   function mirrorPet(w) { var id = ST.pet; if (id == null) { try { var s = window.V2Shop && V2Shop._state && V2Shop._state(); id = s && (s.pet != null ? s.pet : s.rollPet); } catch (e) { } }
     var p = id != null && w.byId[id]; if (p && !p.dead && p.owner === U().ME) return p; if (ST.ups && ST.ups.length) return ST.ups[0].p; var L = mine(w); L.sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || (b.tier || 0) - (a.tier || 0) || a.id - b.id; }); return L[0] || null; }
   /* best upgrades across all your pets: V2Dress.plan per pet, worked out 400 pets per slice so a 9k-pet wallet never freezes the page */
-  function ups(w, then) { var ix = D().index(w); if (ST.upsKey === ix && ST.ups) return then(ST.ups); if (ST.upsBusy) return; var L = mine(w), out = [], i = 0, tok = ST.upsBusy = (ST.upsBusy || 0) + 1;
+  function ups(w, then) { var ix = D().index(w), pn = w.pets.length; if (ST.upsKey === ix && ST.upsN === pn && ST.ups) return then(ST.ups); if (ST.upsBusy) return; var L = mine(w), out = [], i = 0, tok = ST.upsBusy = (ST.upsBusy || 0) + 1;
     (function step() { if (ST.upsBusy !== tok) return; var end = Math.min(L.length, i + 400); for (; i < end; i++) { var pl = D().plan(w, L[i]); if (pl.gain > 0) out.push({ p: L[i], gain: pl.gain, n: pl.n, now: pl.now, by: pl.by }); }
-      if (i < L.length) return setTimeout(step, 0); out.sort(function (a, b) { return b.gain - a.gain || (b.p.stage || 0) - (a.p.stage || 0) || a.p.id - b.p.id; }); ST.ups = out; ST.upsKey = ix; ST.upsBusy = 0; then(out); })(); }
+      if (i < L.length) return setTimeout(step, 0); out.sort(function (a, b) { return b.gain - a.gain || (b.p.stage || 0) - (a.p.stage || 0) || a.p.id - b.p.id; }); ST.ups = out; ST.upsKey = ix; ST.upsN = pn; ST.upsBusy = 0; then(out); })(); }
   function sprite(cv, p, w) { try { var R = window.V2Render; R.lazy(cv, function () { return R.petFrames(p, w); }); } catch (e) { } }
   function closet() { var el = $('rrCloset'); if (!el || !on() || ST.door !== 'closet') return; if (!ok()) { el.innerHTML = '<p class="small muted">Reading your gear from the chain…</p>'; return; }
     var u = U(), w = u.world(); if (U().viewOnly && U().viewOnly()) { el.innerHTML = '<p class="small muted">View only: connect the wallet that owns these pets to dress them. Your gear is listed below.</p>' + gearHtml(w, null); bindSprites(el, w); return; }
-    ups(w, function () { draw(w); }); if (!ST.ups || ST.upsKey !== D().index(w)) draw(w); }
+    ups(w, function () { draw(w); }); if (!ST.ups || ST.upsKey !== D().index(w) || ST.upsN !== w.pets.length) draw(w); }
   function draw(w) { var el = $('rrCloset'); if (!el) return; var P = mirrorPet(w), X = D(), h = '';
     if (!P) { el.innerHTML = '<p class="small">Hatch a pet first, then come back to dress it.</p>' + gearHtml(w, null); return; }
     var pl = X.plan(w, P), total = (ST.ups || []).reduce(function (s, x) { return s + x.gain; }, 0), nUp = (ST.ups || []).length;
@@ -71,7 +71,7 @@
    * hands it to the normal confirm sheet (pre-sign checks, wallet approval). Nothing here signs. Before the gate the box is hidden. */
   function forgeLive() { var V = window.V2Rules, u = U(); return !!(V && V.forgeOn && u && u.world && V.forgeOn(((u.world() || {}).tip || 0) + 1)); }
   var FG = { key: null, v: null };
-  function forgeView(w) { var V = window.V2Rules, ME = U().ME, b = (w.tip || 0) + 1, k = D().index(w) + '|' + b; if (FG.key === k) return FG.v;
+  function forgeView(w) { var V = window.V2Rules, ME = U().ME, b = (w.tip || 0) + 1, k = D().index(w) + '|' + b + '|' + w.pets.length; if (FG.key === k) return FG.v; /* pets count: a big wallet's pets arrive after the first draw (Evan: 95 pieces shown, 2,155 real) */
     var v = { up: V.forgePreview(w, ME, 'gearup', [], b), sm: [0, 1, 2, 3].map(function (t) { return V.forgePreview(w, ME, 'smash', t, b); }), fu: V.forgePreview(w, ME, 'fuse', null, b), dust: V.dustOf(w, ME) };
     if (V.stashOn && V.stashOn(b)) { v.off = V.stashPreview(w, ME, 'gearoff', null, b); var mp = mirrorPet(w); if (mp) v.offP = V.stashPreview(w, ME, 'gearoff', [mp.id], b); } /* GEAR STASH (from ACTIVATE_GEAR_STASH_BLOCK) */
     FG.key = k; FG.v = v; return v; }
@@ -84,14 +84,16 @@
       '<div class="rrc-fg-row"><b>Fuse</b> <span class="small">3 spare copies → 1 piece one rarity higher</span> <button type="button" class="q" data-fg="fu"' + (f.fu.ok ? '' : ' disabled') + '>' + (f.fu.ok ? '✨ Fuse ' + fmt(f.fu.used) + ' into ' + fmt(f.fu.n) : 'Nothing to fuse yet') + '</button></div>' +
       (f.off ? '<div class="rrc-fg-row"><b>Take gear off</b> <span class="small">pieces go back to your stash, nothing is lost</span> <button type="button" class="q" data-fg="off"' + (f.off.ok ? '' : ' disabled') + '>' + (f.off.ok ? '🧺 All pets: ' + fmt(f.off.n) + ' piece' + (f.off.n === 1 ? '' : 's') : 'Nothing worn') + '</button>' +
         (P && f.offP ? ' <button type="button" class="q" data-fg="offp" data-pid="' + P.id + '"' + (f.offP.ok ? '' : ' disabled') + '>' + (f.offP.ok ? '🧺 Only #' + P.id + ': ' + fmt(f.offP.n) : '#' + P.id + ' wears nothing') + '</button>' : '') + '</div>' : '') +
-      (P ? '<div class="rrc-fg-row"><b>Dust roll</b> <span class="small">' + V.DUST_ROLL + ' Gear Dust = one gear roll for #' + P.id + '</span> <button type="button" class="q" data-fg="dr" data-pid="' + P.id + '"' + (f.dust >= V.DUST_ROLL ? '' : ' disabled') + '>🎲 Roll for #' + P.id + '</button>' + dropPick(w) + '</div>' : '') + '</section>'; }
+      (P ? '<div class="rrc-fg-row"><b>Dust roll</b> <span class="small">' + V.DUST_ROLL + ' Gear Dust = one gear roll for #' + P.id + '</span> <button type="button" class="q" data-fg="dr" data-pid="' + P.id + '"' + (f.dust >= V.DUST_ROLL ? '' : ' disabled') + '>🎲 Roll for #' + P.id + '</button>' + dropPick(w, P) + '</div>' : '') + '</section>'; }
   /* GEAR DROPS (from V2Rules.ACTIVATE_GEAR_DROPS_BLOCK): the dust roll can pick its slot (same choice as the Pepe Wheel, kept in xcpets-roll-slot),
    * and the lucky meters show here too. Lucky drops from meals and stage-ups now land as Gear Dust. */
   var DSLOT = [['', 'Any slot'], ['head', 'Headwear'], ['hand', 'Grip'], ['body', 'Armor'], ['back', 'Drip'], ['face', 'Guise'], ['feet', 'Ride']];
   function dropsLive(w) { var V = window.V2Rules; return !!(V && V.dropsOn && V.dropsOn(((w && w.tip) || 0) + 1)); }
   function rollSlot() { try { var v = localStorage.getItem('xcpets-roll-slot') || ''; return DSLOT.some(function (x) { return x[0] === v; }) ? v : ''; } catch (e) { return ''; } }
-  function dropPick(w) { var V = window.V2Rules; if (!dropsLive(w)) return ''; var cur = rollSlot(), L = V.luckInfo(w, U().ME);
-    return ' <label class="small">in <select data-fg="slot">' + DSLOT.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></label>' +
+  /* place audit 6: a slot the pet can't roll in (e.g. no Ride fits its species) is greyed out; the rules would roll another slot (sendBlock refuses it too) */
+  function slotNo(w, P, s) { var V = window.V2Rules; return !!(s && P && V.slotRollable && !V.slotRollable(P, s, ((w && w.tip) || 0) + 1)); }
+  function dropPick(w, P) { var V = window.V2Rules; if (!dropsLive(w)) return ''; var cur = rollSlot(), L = V.luckInfo(w, U().ME); if (slotNo(w, P, cur)) cur = '';
+    return ' <label class="small">in <select data-fg="slot">' + DSLOT.map(function (x) { var no = slotNo(w, P, x[0]); return '<option value="' + x[0] + '"' + (x[0] === cur ? ' selected' : '') + (no ? ' disabled' : '') + '>' + x[1] + (no ? ' (none fit #' + P.id + ')' : '') + '</option>'; }).join('') + '</select></label>' +
       '<div class="small">🍀 Lucky meter: ' + (L.nextLeg ? '<b>next roll is Legendary!</b>' : L.nextRare ? '<b>next roll is Rare or better!</b>' : 'Rare+ in ' + (L.rareAt - L.r) + ' · Legendary in ' + (L.legAt - L.l)) + ' · lucky drops from meals now give ' + V.LUCKY_DUST + ' Gear Dust</div>'; }
   function forgeGo(kind, arg) { var V = window.V2Rules, u = U(), w = u.world(), pl = kind === 'gearoff' ? V.stashPlan(w, u.ME, kind, arg, (w.tip || 0) + 1) : V.forgePlan(w, u.ME, kind, arg, (w.tip || 0) + 1);
     if (!pl.ok) return u.toast ? u.toast(pl.why) : null; FG.key = null;
@@ -126,7 +128,7 @@
     if (ds.rc === 'more') { ST.more = !ST.more; return draw(w); }
     if (ds.rc === 'allgear') { ST.allGear = true; return draw(w); }
     if (ds.rc === 'all') { X.dressAll(); ST.ups = null; setTimeout(closet, 600); }
-    if (ds.fg === 'up') return forgeGo('gearup', []); if (ds.fg === 'sm') return forgeGo('smash', +ds.t); if (ds.fg === 'fu') return forgeGo('fuse', null); if (ds.fg === 'dr') { var dsl = dropsLive(U().world()) ? rollSlot() : ''; return forgeGo('dustroll', dsl ? { petId: +ds.pid, slot: dsl } : +ds.pid); } if (ds.fg === 'off') return forgeGo('gearoff', null); if (ds.fg === 'offp') return forgeGo('gearoff', [+ds.pid]); }
+    if (ds.fg === 'up') return forgeGo('gearup', []); if (ds.fg === 'sm') return forgeGo('smash', +ds.t); if (ds.fg === 'fu') return forgeGo('fuse', null); if (ds.fg === 'dr') { var dsl = dropsLive(U().world()) ? rollSlot() : ''; if (slotNo(U().world(), U().world().byId[+ds.pid], dsl)) dsl = ''; return forgeGo('dustroll', dsl ? { petId: +ds.pid, slot: dsl } : +ds.pid); } if (ds.fg === 'off') return forgeGo('gearoff', null); if (ds.fg === 'offp') return forgeGo('gearoff', [+ds.pid]); }
 
   /* ---- the room's mirror and door open the drawer here (they used to switch the page into #dressing-room) */
   function onHash() { var h = location.hash; if (h === '#dressing-room') { var pid = null; try { var s = V2Shop._state(); pid = s.pet != null ? s.pet : s.mpId; } catch (e) { }
@@ -153,9 +155,13 @@
     '.rrc-pc .dz-ic{grid-row:1/3}.rrc-pn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}.rrc-ps{color:#ffd166;font-size:11px}.rrc-pc em{font-style:normal;font-family:Bangers,cursive;font-size:17px;grid-column:3;grid-row:2;justify-self:end}.rrc-pc small{grid-column:2;opacity:.8;font-size:11px}.rrc-pc.up{border-color:#3ddc84}.rrc-pc.worn{border-color:#ffd166}.rrc-pc:disabled{cursor:default}' +
     '.rrc-more{align-self:flex-start;min-height:40px}@media (max-width:520px){.rrc-glass{width:100px;height:116px}.rrc-glass canvas{width:88px;height:88px}.rrc-pow{font-size:24px}.rrd-sub{font-size:11px}}';
   function css() { if ($('rrdCss')) return; var s = d.createElement('style'); s.id = 'rrdCss'; s.textContent = CSS; (d.head || d.documentElement).appendChild(s); }
-  var lastW = null, lastIx = null;
+  var lastW = null, lastIx = null, lastN = -1, drawnN = -1;
+  /* place audit 6 (Dec 3 2026): a big wallet's pets fill the same world after the first draw (Evan: 33 pets, then 39,125). The closet used to redraw only
+   * on a new world or gear list, so Best upgrades and the Gear Forge kept the first batch's numbers. Now it redraws once the pet count has stopped growing
+   * for one tick (not on every batch: Gear up over a whole wallet is real work). */
   function tick() { if (!on()) return; css(); if (!build()) return; if (!ST.door) { var k = fromHash() || lsGet() || 'closet'; if (location.hash === '#dressing-room') return onHash(); setDoor(k, false); }
-    counts(); if (ST.door === 'closet' && ok()) { var w = U().world(), ix = D().index(w); if (w !== lastW || ix !== lastIx) { lastW = w; lastIx = ix; closet(); } } }
+    counts(); if (ST.door === 'closet' && ok()) { var w = U().world(), ix = D().index(w), n = w.pets.length, grew = n !== lastN; lastN = n;
+      if (w !== lastW || ix !== lastIx) { lastW = w; lastIx = ix; drawnN = n; closet(); } else if (!grew && n !== drawnN) { drawnN = n; closet(); } } }
   window.addEventListener('hashchange', function () { if (on()) onHash(); });
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', tick); else tick();
   setInterval(tick, 1500);
