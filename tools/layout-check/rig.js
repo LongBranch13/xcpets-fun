@@ -1,7 +1,7 @@
 /* Local rig for tools/layout-check (Nov 25 2026): builds the fast world from api/boot.json the same way the game server does
  * (tools/sync-server/snapshot.js, ~2.5 min, cached in --data until boot.json or the rules change), then serves it like
  * node.xcpets.fun on 127.0.0.1:<--sync-port> and this checkout like xcpets.fun on 127.0.0.1:<--port>. Nothing reaches the internet.
- *   node tools/layout-check/rig.js [--port 8080] [--sync-port 8125] [--data /tmp/xcpets-layout-rig]
+ *   node tools/layout-check/rig.js [--port 8080] [--sync-port 8125] [--data /tmp/xcpets-layout-rig] [--build-only]
  * Prints "ready" when both are up. */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), http = require('http'), os = require('os');
@@ -27,6 +27,9 @@ process.on('uncaughtException', e => console.error('rig: ' + String(e && e.messa
     latest = { v: 1, rsig: b.rsig, tip, manifest: '/xp/v1/world/' + b.rsig + '/' + tip + '/manifest.json' };
     I.writeLatest(DATA, latest);
   }
+  /* --build-only (Dec 3 2026): build (or find) the world in --data and stop. CI builds it once per run in a 'world' job and caches it
+   * (.github/actions/test-world); every layout / ladder / playtest job then starts its own rig on that copy instead of building again. */
+  if (A.includes('--build-only')) { console.log('built: world at block ' + tip + ' in ' + DATA); process.exit(0); }
   /* Nov 30 2026: the real server answers /xp/v1/sync with the block hashes of every burn block PLUS every block from the Fire Sale, quest and
    * raid gates on (answer.js neededMap, state.gates from the rules). The rig left gates out, so its pages got burn blocks only: a quest that
    * came home in a block with no burns (a Jackpot Egg at 978,153) never settled in the page's check world, the next hatch took that egg's

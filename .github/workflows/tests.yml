@@ -43,9 +43,16 @@ jobs:
       max-parallel: 3
       matrix: { shard: [1, 2, 3] }
     steps:
+      # Dec 3 2026: fetch-depth 0 pulled every branch and all history (~3 min of each part's ~35). The tests only read two commits:
+      # this one and the base (git show / git diff origin/main, replay-check --compare BASE), so fetch just the base, one commit deep.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch the base commit only (origin/main, the PR's base branch, or the push's previous commit)
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" != "main" ]; then git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"; fi
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ]; then git fetch --no-tags --depth=1 origin "${{ github.event.before }}" || echo "previous commit not fetchable; part 1 compares with origin/main"; fi
       - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with:
