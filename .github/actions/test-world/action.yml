@@ -1,0 +1,53 @@
+# The browser checks' test world, built once per run (Dec 3 2026). Every layout-check, wallet-ladder and playtest job used to build
+# the same ~900 MB world from api/boot.json itself (~3.5 min each, ~14 builds per page PR push, ~13% of all check machine time).
+# Now each workflow's 'world' job builds it once (mode build) and saves it with the feed it came from in the Actions cache; the
+# check jobs restore that exact copy (mode use). Nothing is skipped: a check job whose copy is missing pulls the newest feed and
+# builds the world itself, exactly as before. Key: tools/layout-check/world-key.js (rule files + feed), so a PR's own rules always
+# get their own world. Run after actions/checkout and actions/setup-node.
+name: test-world
+description: Build or restore the browser checks' world (rig data in /tmp/xcpets-world, plus the api/ and t/ feed it was built from)
+inputs:
+  key:
+    description: "mode use: the key from the run's world job"
+    required: false
+    default: ''
+  build:
+    description: "'true' = the world job: pull the feed, then restore or build and save"
+    required: false
+    default: 'false'
+outputs:
+  key:
+    description: the world's cache key
+    value: ${{ steps.key.outputs.key }}
+runs:
+  using: composite
+  steps:
+    - if: inputs.build == 'true'
+      uses: ./.github/actions/use-feed
+    - id: key
+      shell: bash
+      run: |
+        if [ -n "${{ inputs.key }}" ]; then echo "key=${{ inputs.key }}" >> "$GITHUB_OUTPUT"; else echo "key=$(node tools/layout-check/world-key.js)" >> "$GITHUB_OUTPUT"; fi
+    - id: restore
+      if: steps.key.outputs.key != ''
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          /tmp/xcpets-world
+          api
+          t
+        key: test-world-v1-${{ steps.key.outputs.key }}
+    - if: inputs.build == 'true' && steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      run: node --max-old-space-size=6000 tools/layout-check/rig.js --data /tmp/xcpets-world --build-only
+    - if: inputs.build == 'true' && steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          /tmp/xcpets-world
+          api
+          t
+        key: test-world-v1-${{ steps.key.outputs.key }}
+    # mode use, copy missing (evicted, or the world job failed): the newest feed, and the rig builds the world itself as before
+    - if: inputs.build != 'true' && steps.restore.outputs.cache-hit != 'true'
+      uses: ./.github/actions/use-feed
