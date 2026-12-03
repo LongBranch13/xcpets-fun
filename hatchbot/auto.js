@@ -373,6 +373,41 @@ export function keeperText(k) {
   return "\u{1F451} KEEPER OF THE WEEK \u{1F451}\nThe keeper of " + p.name + " #" + p.id + " the " + p.label + " burned " + whole + " XCPETS this week in " + fmt(k.burns) + " burn" + (k.burns === 1 ? "" : "s") +
     ", more than any of the other " + fmt(k.burners - 1) + " burners. \u{1F525}\nThe crown is theirs until next Sunday. Come and take it. \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id;
 }
+/* SWAMP REPORT (Dec 3 2026, Jake: "hatch bot doesnt post enough", he picked one roundup an hour, 8 AM to 11 PM CT). In the last day the
+   announcer posted 7 times: hatches, Mythics, Legendaries, fights and raid hits post nothing on their own (Nov 25 and Dec 2 2026 choices),
+   so the group never saw the game breathe. One post an hour adds them up instead. Its own lane (not the 8-a-day small-news cap), one per
+   CT hour, skipped when the hour had no burns at all. Never a wallet address; Mythics are a COUNT, never "a new Mythic" post. */
+export const SWAMP_HOURS = [8, 23]; /* first and last CT hour */
+const SWAMP_CLOSERS = ["The swamp never sleeps. \u{1F438}", "Other games are coping. \u{1F5FF}", "The chain remembers who showed up. \u{1F440}", "Built different, every block. \u{1F4AA}", "Some of what happened this hour nobody has noticed yet. \u{1F92B}", "Feed your pets. Or don't, and meet them again later. \u{1F47B}"];
+/** swampReport(d): d = { lo, hi (blocks), rows (boot.json rows), P (pets.json), W (loadWorld), log (99903 log), raids (summary.raids), bosses, label }.
+    Returns { text, photoId } or null for a dead hour. */
+export function swampReport(d) {
+  const { lo, hi, P, W } = d, inR = (b) => b > lo && b <= hi, L = [];
+  let sats = 0n, big = 0n, n = 0; const who = new Set();
+  for (const r of d.rows || []) { if (r.status !== "valid" || !inR(r.block_index)) continue; const q = BigInt(r.quantity); sats += q; n++; if (q > big) big = q; who.add(r.source); }
+  if (!n) return null;
+  const whole = (v) => (v / 100000000n).toLocaleString("en-US"), pl = (k, one, many) => fmt(k) + " " + (k === 1 ? one : (many || one + "s"));
+  L.push("\u{1F438} SWAMP REPORT \u00B7 " + d.label + " (blocks " + fmt(lo + 1) + "-" + fmt(hi) + ")", "");
+  L.push("\u{1F525} " + whole(sats) + " XCPETS burned in " + pl(n, "burn") + " by " + pl(who.size, "burner") + (big > 0n && n > 1 ? ". Biggest single burn: " + whole(big) + " XCPETS" : ""));
+  let born = 0, best = null;
+  if (P) for (let i = P.rows.length - 1; i >= 0 && P.rows[i][18] > lo - 6; i--) { const r = P.rows[i]; if (r[10] || !inR(r[18])) continue; born++; if (r[4] != null && (!best || r[3] > best[3] || (r[3] === best[3] && r[4] > best[4]))) best = r; }
+  if (born) { const b = best && petOf(P, best); L.push("\u{1F95A} " + pl(born, "new pet") + (b && b.tier >= 2 ? ". Best of the batch: " + b.name + " #" + b.id + ", " + an(TIER[b.tier]) + " " + TIER[b.tier] + " " + b.label : "")); }
+  const myth = W ? Object.keys(W.everMythic || {}).filter((id) => inR(+W.everMythic[id])).length : 0;
+  if (myth) L.push("\u2728 " + pl(myth, "pet went", "pets went") + " Mythic. Common now. Still hits. \u{1F5FF}");
+  const t = logTally(d.log || [], lo, hi), fights = W ? (W.fights || []).filter((f) => inR(f.block)) : [];
+  if (fights.length) { const f = fights[fights.length - 1], nm = (id) => { const r = P && rowById(P, id); return (r ? r[1] + " " : "") + "#" + id; }; L.push("\u{1F94A} " + pl(fights.length, "fight") + (fights.length > 1 ? ". Last one: " : ": ") + nm(f.winner) + " beat " + nm(f.loser)); }
+  const R = (d.raids || []).filter((r) => r && r.killBlock == null && !r.settled && r.result !== "escaped" && hi >= r.open && hi <= r.end).pop();
+  if (R && R.hp) L.push("\u2694\uFE0F " + ((d.bosses || {})[R.boss] || "The raid boss") + ": " + Math.max(1, Math.ceil(R.left / R.hp * 100)) + "% HP left" + (t.raids ? " after " + pl(t.raids, "hit") + " this hour" : "") + ", " + fmt(R.end - hi + 1) + " blocks to kill it");
+  const grave = [[t.raised, "rose as a zombie", "rose as zombies"], [t.eaten, "got eaten", "got eaten"], [t.back, "came back to life", "came back to life"], [t.gods, "rose as a GOD", "rose as GODS"]].filter((x) => x[0]).map((x) => fmt(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]));
+  if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
+  const busy = [[t.grind, "pet ground", "pets ground"], [t.spins, "gear spin"], [t.quests, "quest"], [t.dips, "pool dip"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  if (busy.length) L.push("\u{1F4A5} " + busy.join(", "));
+  if (W && W.cm && W.cm.current) { const s = W.cm.stage, hiT = s < 5 ? CM_T[s + 1] : null; if (hiT) L.push("\u{1F451} " + (d.cmName || "The community pet") + ": " + fmt(Math.max(0, hiT - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1]); }
+  L.push("", SWAMP_CLOSERS[h32(d.label + lo) % SWAMP_CLOSERS.length] + "\nxcpets.fun/live.html");
+  let text = noQuotes(L.join("\n")); if (text.length > 1000) text = text.slice(0, 990).replace(/\n[^\n]*$/, "") + "\nxcpets.fun";
+  return { text, photoId: best && (best[3] | 0) >= 2 ? best[0] : null };
+}
+function swampDue(st, nowMs) { const p = ctParts(nowMs); if (p.h < SWAMP_HOURS[0] || p.h > SWAMP_HOURS[1]) return null; const key = "swamp:" + p.date + ":" + p.h; return (st.swamp || {}).last === key ? null : { key, label: (p.h % 12 || 12) + " " + (p.h < 12 ? "AM" : "PM") + " CT" }; }
 export function routinePosts(P, W, st, C, nowMs, force, boot) {
   const R = C.routines || {}, t = ctParts(nowMs), out = [];
   st.rt = st.rt || { sent: {}, perDay: {}, last: {} };
@@ -607,7 +642,7 @@ async function drain(env, st, C, nowMs, tg) {
   try { const r = await sendOne(env, it, tg); if (!r.ok) console.log("auto post failed", it.type, r.status); } catch (e) { console.log("auto post error", it.type, e && e.message); }
   return 1;
 }
-const anyOn = (C) => C.fast === true || Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
+const anyOn = (C) => C.fast === true || C.swamp === true || Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
 
 /* One cron run. Posts at most one queued item per run (cron is every 2 minutes); looks at the chain every watch_every_min. */
 export async function autoTick(env, C, tg, nowMs, opt) {
@@ -628,6 +663,7 @@ export async function autoTick(env, C, tg, nowMs, opt) {
   }
   if (res.fastDue && res.fastDue.length) { res.fast = await fastPost(env, st, res.fastDue, res.fastTip, nowMs, tg); delete res.fastDue; await saveState(env, st); }
   delete res.fastDue; delete res.fastTip;
+  if (res.swamp) { const it = res.swamp; delete res.swamp; if (await claimPost(env, it)) { try { const r = await sendOne(env, it, tg); res.swampSent = !!(r && r.ok); if (!res.swampSent) console.log("swamp report failed", r && r.status); } catch (e) { console.log("swamp report error", e && e.message); } } }
   res.sent = await drain(env, st, C, nowMs, tg);
   return res;
 }
@@ -660,7 +696,7 @@ export async function watch(st, C, nowMs, opt) {
   opt = opt || {};
   const ch = C.chain || {}, wantChain = C.__all || Object.values(ch).some((v) => v === true), wantRt = C.__all || Object.values(C.routines || {}).some((v) => v === true);
   const out = { posts: [] }, meta = await loadMeta();
-  const needP = wantChain || wantRt || C.recap === true || C.fast === true, needW = wantChain || C.fast === true || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
+  const needP = wantChain || wantRt || C.recap === true || C.fast === true || C.swamp === true, needW = wantChain || C.fast === true || C.swamp === true || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
   let P = null, W = null;
   if (needW) W = await loadWorld(); /* world first: its big root.json is dropped before pets.json is parsed (Worker memory is 128 MB) */
   if (needP) P = await (opt.pets || loadPets)(); /* opt.pets lets worker.js share its cached pet list instead of holding two copies */
@@ -698,6 +734,17 @@ export async function watch(st, C, nowMs, opt) {
       if (r.text) { st.recapDay = p.date; out.posts.push({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }); }
       else out.recapWait = r.wait;
     }
+  }
+  /* Swamp Report: its own lane (out.swamp), sent by autoTick right away, never through the small-news queue */
+  if (C.swamp === true && P && W) {
+    const due = swampDue(st, nowMs);
+    if (due) try {
+      const boot = await getJson(SITE + "/api/boot.json", 60), tip = Math.min(P.tip, +boot.tip || P.tip), lo = Math.max((st.swamp || {}).tip || 0, tip - 12);
+      st.swamp = { last: due.key, tip: Math.max(tip, (st.swamp || {}).tip || 0) };
+      if (tip > lo) { const rlog = await loadRecentLog(W); let raids = []; try { raids = (await getJson(W.folder + "view/summary.json", 60)).raids || []; } catch (e) { }
+        const r = swampReport({ lo, hi: tip, rows: boot.rows, P, W, log: rlog ? rlog.log : [], raids, bosses: (opt.fastNames || {}).bosses, label: due.label, cmName: cmName(meta, W) });
+        if (r) out.swamp = Object.assign({ type: "swamp", keys: [due.key] }, r); else out.swampQuiet = due.key; }
+    } catch (e) { out.swampError = String(e && e.message || e); }
   }
   if (C.fomo !== false) withFomo(out.posts, fomoState(W, P, st));
   /* fast lane: the biggest moments in the published world, posted by the Worker when the GitHub announcer has not claimed them in time */

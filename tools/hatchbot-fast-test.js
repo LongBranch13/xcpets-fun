@@ -134,6 +134,21 @@ function fromRules() {
   ok('/status: what comes next (past dates skipped)', /^⏭️ Next: Season 1 ends in 2,990 blocks \(about 21 days\)\.$/.test(SL[2]));
   ok('/status: no boss = says so, never a dead boss', F.statusLines({ tip: 979300, raids: [{ n: 6, boss: 'titan', open: 979000, end: 979431, killBlock: 979200 }] })[0].includes('no boss right now'));
 
+  /* 9) Swamp Report (Jake Dec 3 2026: "hatch bot doesnt post enough"; one roundup an hour, 8 AM to 11 PM CT) */
+  const SP = { tip: 980012, d: { species: ['pepe', 'dodo'], speciesLabel: ['Pepe', 'Dodo'], status: ['alive', 'dead'], owner: ['a', 'b'] },
+    rows: [[40, 'Old', 0, 3, 99, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 979000], [41, 'Plain', 0, 0, 10, 9, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 980008], [42, 'Shiny', 1, 3, 70, 2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 980010]] };
+  const SW = { tip: 980012, everMythic: { 40: 980009, 7: 979000 }, fights: [{ winner: 42, loser: 41, block: 980011 }], cm: { current: 'groyper', stage: 3, fed: 2000000 } };
+  const srow = (src, q, blk) => ({ source: src, quantity: String(q * 1e8), block_index: blk, status: 'valid' });
+  const srows = [srow('bc1qa', 100, 980007), srow('bc1qb', 2500, 980008), srow('bc1qa', 50, 980011), srow('bc1qa', 99999, 979000)];
+  const slog = [{ kind: 'raise', block: 980009, msg: 'raised #5' }, { kind: 'zfeed', block: 980010, msg: 'ate 3 pets' }, { kind: 'raid', block: 980010 }, { kind: 'grind', block: 980011, petIds: [1, 2, 3, 4] }];
+  const rep = AU.swampReport({ lo: 980006, hi: 980012, rows: srows, P: SP, W: SW, log: slog, raids: [{ n: 7, boss: 'moloch', open: 980000, end: 980431, hp: 900000, left: 306000, killBlock: null }], bosses: names.bosses, label: '3 PM CT', cmName: 'Groyper' });
+  ok('swamp: counts the hour\'s burns, burners and biggest burn (older burns left out)', /2,650 XCPETS burned in 3 burns by 2 burners\. Biggest single burn: 2,500 XCPETS/.test(rep.text));
+  ok('swamp: new pets with the best of the batch', /2 new pets\. Best of the batch: Shiny #42, a Legendary Dodo/.test(rep.text) && rep.photoId === 42);
+  ok('swamp: Mythics are a count, never a "new Mythic" post', /1 pet went Mythic/.test(rep.text) && !/NEW MYTHIC/i.test(rep.text));
+  ok('swamp: fight, raid, graveyard, grinder, community pet', /1 fight: Shiny #42 beat Plain #41/.test(rep.text) && /Moloch: 34% HP left after 1 hit this hour, 420 blocks to kill it/.test(rep.text) && /1 rose as a zombie, 3 got eaten/.test(rep.text) && /4 pets ground/.test(rep.text) && /Groyper: 2,146,900 XCPETS of snacks to Elder/.test(rep.text));
+  ok('swamp: no wallet, no price words, fits a caption', !/bc1/.test(rep.text) && AU.violations(rep.text).length === 0 && rep.text.length <= 1000);
+  ok('swamp: a dead hour (no burns) posts nothing', AU.swampReport({ lo: 980012, hi: 980018, rows: srows, P: SP, W: SW, log: [], raids: [], label: 'x' }) === null);
+
   /* 7) Keeper of the Week */
   const GAME = 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4', a = 'bc1qaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', b = 'bc1qbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', c0 = 'bc1qcccccccccccccccccccccccccccccccccccccc';
   const KP = { tip: 980000, d: { species: ['pepe', 'dodo'], speciesLabel: ['Pepe', 'Dodo'], status: ['alive', 'dead'], owner: [GAME, a, b, c0] },
