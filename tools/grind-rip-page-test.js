@@ -7,8 +7,9 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const RULES = ['js/species-registry.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js'];
+function chromium() { for (const p of [process.env.PW, 'playwright-core', 'playwright']) { if (!p) continue; try { return require(p).chromium; } catch (e) {} } throw new Error('playwright not found'); }
 (async () => {
-  const { chromium } = require('playwright'); const { launchOpts } = require('./lib/chrome'); const br = await chromium.launch(launchOpts()); const pg = await br.newPage();
+  const { launchOpts } = require('./lib/chrome'); const br = await chromium().launch(launchOpts()); const pg = await br.newPage();
   const errs = []; pg.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 400)));
   await pg.route('https://grind-rip.test/**', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body data-v2page="play"></body></html>' }));
   await pg.goto('https://grind-rip.test/play.html');

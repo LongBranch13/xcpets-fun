@@ -44,7 +44,7 @@ ok(on[0][0] && on[0][0].kind === 'rejected', 'gate on: the underpaid breed is st
 ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the corrected retry in the same block goes through (' + (on[1][0] && on[1][0].kind) + ')');
 
 /* 2b) real chain: with the gate on from the shop's first block, the orders a fresh replay dropped as already expired come back */
-if (!process.argv.includes('--quick')) {
+if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
   const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
     const n = { listings: (W.listings || []).length, expired: W.log.filter(x => x.kind === 'rejected' && /already expired/.test(x.msg || '')).length + (W.shopSkips || []).filter(s => /already expired/.test(s.why || '')).length }; return n; };
   const before = count(null), after = count(V.salesGate());

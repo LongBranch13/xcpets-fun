@@ -42,7 +42,7 @@ const row = (src, tag, b) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64,
 const Hs = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = 'e'.repeat(8) + require('crypto').createHash('sha256').update('look-all:' + b).digest('hex').slice(8); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), Hs(t), [], Object.assign(opts(t), { _forkUse: tip }));
 V._setLookAllActivation(tip + 1);
-const w0 = run([], tip); const C0 = w0.lookCopies, wearing = {};
+const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })); /* the one full replay: every run() below forks from it (CI timed out at 600 s when each run replayed the chain) */ const C0 = w0.lookCopies, wearing = {};
 Object.values(C0).forEach(c => { if (c.id === 'holo-foil' && c.at && w0.byId[c.at] && w0.byId[c.at].owner === c.holder && !w0.byId[c.at].dead && !w0.byId[c.at].released) wearing[c.holder] = (wearing[c.holder] || 0) + 1; });
 const who = Object.keys(wearing).sort((a, b) => wearing[b] - wearing[a] || (a < b ? -1 : 1))[0], n = wearing[who];
 ok(n > 1, 'live: a wallet wears ' + n + ' foils at ' + tip);
