@@ -38,7 +38,7 @@ jobs:
     # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
     # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "lane-11", queue: max }
+    concurrency: { group: "lane-${{ (matrix.size == 'phone' || matrix.size == 'laptop') && '22' || '23' }}", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 2   # runner budget (Dec 2 2026): see tools/runner-budget-test.js

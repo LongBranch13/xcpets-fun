@@ -35,8 +35,9 @@ jobs:
     # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
     # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    # Two sets of test lanes (Dec 3 2026: 18 PRs' tests waited on one set, ~35 min per PR): PRs ending in an odd digit use lanes 4-6.
-    concurrency: { group: "lane-${{ (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5') || endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '9')) && (matrix.shard == 1 && '4' || matrix.shard == 2 && '5' || '6') || matrix.shard }}", queue: max }
+    # Four sets of test lanes (Dec 3 2026, GitHub Pro = 40 machines): the PR number's last digit picks the set, 0/4/8 lanes 1-3,
+    # 1/5/9 lanes 4-6, 2/6 lanes 7-9, 3/7 lanes 10-12, so four PRs test at once (was two).
+    concurrency: { group: "lane-${{ (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '5') || endsWith(format('{0}', github.event.pull_request.number), '9')) && (matrix.shard == 1 && '4' || matrix.shard == 2 && '5' || '6') || (endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '6')) && (matrix.shard == 1 && '7' || matrix.shard == 2 && '8' || '9') || (endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '7')) && (matrix.shard == 1 && '10' || matrix.shard == 2 && '11' || '12') || matrix.shard }}", queue: max }
     permissions: { contents: read }
     strategy:
       fail-fast: false
