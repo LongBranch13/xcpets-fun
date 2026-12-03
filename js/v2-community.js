@@ -36,9 +36,14 @@
    * Early arrivals were gated AFTER Cold Storage: use max(previous record, rule gate).
    * Future catalogue entries follow ACTIVATE_<ID>_BLOCK, or can name eraGate explicitly.
    * Never infer an arrival from a halving, egg species, today's pet, or an unset gate. */
-  function eraOf(w, p) {
-    var b = p && p.hatchBlock, V = window.V2Rules, c = w && w.community;
-    if (!c || !V || !p || p.community || b == null || !Number.isSafeInteger(+b) || +b <= 0 || !(w.tip >= +b)) return null;
+  function eraOf(w, p) { return p && !p.community ? eraAt(w, p.hatchBlock) : null; }
+  /** eraAt(w, b): the community pet era holding block b (same eras as eraOf). mythicEraOf(w, p): the era a pet first reached Mythic in
+   * (w.everMythic[id], the replay's first Mythic block; fairness check Dec 3 2026: a Mythic made at 69,069 XCPETS and one made at 2,625 showed the
+   * same birth-era face). Display only. */
+  function mythicEraOf(w, p) { var m = p && w && w.everMythic && w.everMythic[p.id]; return m != null && !p.community ? eraAt(w, +m) : null; }
+  function eraAt(w, b) {
+    var V = window.V2Rules, c = w && w.community;
+    if (!c || !V || b == null || !Number.isSafeInteger(+b) || +b <= 0 || !(w.tip >= +b)) return null;
     var first = PETS[0]; if (!first) return null;
     var eras = [{ pet: first, block: 0 }];
     PETS.slice(1).forEach(function (q, ix) {
@@ -103,7 +108,7 @@
   function fromWorld(w) { var s = state(w); set(s); return s; }
   /* no replay on this page: read the hourly feed (same replay); quiet on failure, the HTML text stays */
   function fromFeed() { if (!window.fetch || window.V2Mock) return; fetch('api/meta.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (m) { if (m && m.community && !last) set(m.community); }).catch(function () { }); }
-  window.V2Community = { eraOf: eraOf, PETS: PETS, byId: byId, state: state, apply: apply, set: set, fromWorld: fromWorld, current: function () { return last; }, text: T, petLine: petLine, costText: costText };
+  window.V2Community = { eraOf: eraOf, eraAt: eraAt, mythicEraOf: mythicEraOf, PETS: PETS, byId: byId, state: state, apply: apply, set: set, fromWorld: fromWorld, current: function () { return last; }, text: T, petLine: petLine, costText: costText };
   if (typeof document !== 'undefined' && document.addEventListener && document.querySelector) { var go = function () { if (!document.body || document.body.getAttribute('data-v2page')) return; fromFeed(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); }
 })();
