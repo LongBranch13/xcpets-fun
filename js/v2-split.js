@@ -1264,7 +1264,7 @@
     var scripts = scriptList();
     if (!scripts || typeof Worker === 'undefined') return Promise.resolve(null);
     readyP = new Promise(function (res) {
-      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=a14b4054b6', location.href).href); }
+      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=sg1203a', location.href).href); }
       catch (e) { res(null); return; }
       worker.onmessage = function (ev) {
         var m = ev.data || {};
