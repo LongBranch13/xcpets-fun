@@ -1785,16 +1785,16 @@
   /* flow-fixes (2026-10-22): no wallet / view-only burn tap -> small sheet: Connect XCP Wallet · View by address · Cancel. Nothing moves until you pick. */
   /* wallet-audit (Dec 3 2026, Jake on Android: the sheet offered only "Connect XCP Wallet", a desktop Chrome extension): the buttons
    * come from V2Wallet.ways(), i.e. what can work on THIS device. Wallet in the page: Connect it. Phone with none: Open in Casa Tookan +
-   * plan here and sign on a computer (js/handoff.js). Computer with none: get XCP Wallet, then refresh (the game never recommends Wonder Wallet: Jake, Dec 3 2026). */
+   * plan here and sign on a computer (js/handoff.js). Computer with none: get XCP Wallet or Wonder Wallet, then refresh. */
   function nwSheet(msg) { var b = $('nwBox'); if (!b) { b = document.createElement('div'); b.className = 'reveal'; b.id = 'nwBox'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true');
       b.innerHTML = '<div class="box"><h2 class="sec" data-ico="flame">Connect to burn</h2><p class="small" id="nwMsg"></p><div class="row" id="nwRow" style="justify-content:center"></div><p class="small muted" id="nwNote"></p></div>';
       document.body.appendChild(b); b.addEventListener('click', function (e) { if (e.target === b) close('nwBox'); }); }
     var wy = window.V2Wallet && V2Wallet.ways ? V2Wallet.ways() : { here: true, label: 'XCP Wallet' }, h = '', note = '';
     if (wy.here) h = '<button type="button" class="btn" id="nwConnect">🔌 Connect ' + esc(wy.label) + '</button>';
     else if (wy.phone) { h = '<a class="btn" id="nwCasa" href="' + esc(wy.casa) + '">📱 Open in Casa Tookan</a>' + (window.XcpHandoff && XcpHandoff.can && XcpHandoff.can() ? '<button type="button" class="btn ghost" id="nwPlan">📲 Plan here, sign on computer</button>' : '');
-      note = 'On a phone, burns are signed in the Casa Tookan app (open xcpets.fun in its browser). XCP Wallet is a Chrome extension for computers, so it can\'t run on a phone: plan your burns here and sign them on your computer.'; }
+      note = 'On a phone, burns are signed in the Casa Tookan app (open xcpets.fun in its browser). XCP Wallet and Wonder Wallet are Chrome extensions for computers, so they can\'t run on a phone: plan your burns here and sign them on your computer.'; }
     else { h = '<a class="btn" id="nwGet" href="' + esc(wy.store) + '" target="_blank" rel="noopener">🔌 Get XCP Wallet</a>';
-      note = 'No wallet found in this browser. Add the XCP Wallet Chrome extension, then refresh this page.'; }
+      note = 'No wallet found in this browser. Add the XCP Wallet or <a href="' + esc(wy.wonder) + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension, then refresh this page.'; }
     $('nwRow').innerHTML = h + '<button type="button" class="btn ghost" id="nwView">👀 View by address</button><button type="button" class="q" id="nwCancel">Cancel</button>';
     $('nwNote').innerHTML = note; $('nwNote').hidden = !note;
     $('nwCancel').onclick = function () { close('nwBox'); };

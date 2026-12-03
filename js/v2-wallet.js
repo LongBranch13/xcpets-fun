@@ -40,9 +40,10 @@
       (function poll() { fin(); if (!done) setTimeout(poll, 150); })();
     });
   }
-  var NOT_FOUND = 'No wallet found. Use the XCP Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.'; /* Dec 3 2026 (Jake: "Wonder wallet could be malicious"): the game never recommends Wonder Wallet; players who already use it can still connect it */
-  var NOT_FOUND_PHONE = 'No wallet in this browser. On a phone, open xcpets.fun in the Casa Tookan app to sign, or plan your burns here and sign them on your computer. XCP Wallet is a Chrome extension for computers.';
-  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var wy = ways(); if (wy.phone) { var p = new Error(NOT_FOUND_PHONE); p.notFound = true; p.html = 'No wallet in this browser. On a phone, <a href="' + wy.casa + '">open xcpets.fun in the Casa Tookan app</a> to sign, or plan your burns here and sign them on your computer. XCP Wallet is a Chrome extension for computers.'; return p; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet</a> Chrome extension (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
+  var WONDER = 'https://wonder-wallet.com';
+  var NOT_FOUND = 'No wallet found. Use the XCP Wallet or Wonder Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.';
+  var NOT_FOUND_PHONE = 'No wallet in this browser. On a phone, open xcpets.fun in the Casa Tookan app to sign, or plan your burns here and sign them on your computer. XCP Wallet and Wonder Wallet are Chrome extensions for computers.';
+  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var wy = ways(); if (wy.phone) { var p = new Error(NOT_FOUND_PHONE); p.notFound = true; p.html = 'No wallet in this browser. On a phone, <a href="' + wy.casa + '">open xcpets.fun in the Casa Tookan app</a> to sign, or plan your burns here and sign them on your computer. XCP Wallet and Wonder Wallet are Chrome extensions for computers.'; return p; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet</a> or <a href="' + WONDER + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
   /* hotfix-chain (2026-10-14): keep the wallet's real reason. Wallet.errMsg maps -32603 to a bare 'Wallet error.' and drops e.message
    * (e.g. 'txn-mempool-conflict' / 'bad-txns-inputs-missingorspent'); show both. */
   /* wallet-unlock (2026-10-22): XCP Wallet answers 4100 when it is locked (or this site is not connected). Say plainly what to do. */
@@ -670,8 +671,6 @@
   function switchLink(c) { var doc = win.document; if (!doc || !c || !c.parentNode) return; var a = doc.getElementById('wwSwitch');
     if (!bothHere()) { if (a) a.hidden = true; return; }
     var cur = wallet ? wallet.w.kind : get(PROV_KEY) === 'wonder' ? 'wonder' : 'xcpwallet', other = cur === 'wonder' ? 'xcpwallet' : 'wonder';
-    /* Dec 3 2026 (Jake: "Wonder wallet could be malicious"): never offer Wonder Wallet to an XCP Wallet player; a player already on Wonder can still go back to XCP Wallet */
-    if (other === 'wonder') { if (a) a.hidden = true; return; }
     if (!a) { a = doc.createElement('a'); a.id = 'wwSwitch'; a.href = '#'; a.className = 'small'; a.style.marginLeft = '6px'; c.parentNode.insertBefore(a, c.nextSibling); }
     a.hidden = false; a.textContent = 'Use ' + (other === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet') + ' instead';
     a.onclick = function (ev) { if (ev) ev.preventDefault(); var m = doc.getElementById('wMsg'), me0 = get(ME_KEY); if (m) m.textContent = 'Looking for ' + (other === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet') + '…';
@@ -706,12 +705,12 @@
       if (win.addEventListener) win.addEventListener('xcpets:connected', lockHatch);
     }
   } catch (e) {}
-  /* ways() (Dec 3 2026): what a 'connect to burn' prompt can honestly offer on THIS device. XCP Wallet (and Wonder Wallet) are desktop
+  /* ways() (Dec 3 2026): what a 'connect to burn' prompt can honestly offer on THIS device. XCP Wallet and Wonder Wallet are desktop
    * Chrome extensions, so a phone with no wallet in the page gets Casa Tookan (its in-app browser) and plan-here-sign-on-a-computer. */
   function ways() { var here = !!(win.xcpwallet || wonderHere() || casa()), ph = false;
     try { ph = !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) || (win.innerWidth || 1000) <= 600; } catch (e) { }
     var href = ''; try { href = String(win.location.href).replace(/[?&]cc=1/, ''); } catch (e) { }
-    return { here: here, phone: !here && ph, label: label(), store: STORE, casa: 'casatookan://browse/' + encodeURIComponent(href) }; }
+    return { here: here, phone: !here && ph, label: label(), store: STORE, wonder: WONDER, casa: 'casatookan://browse/' + encodeURIComponent(href) }; }
   return { ways: ways, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });
