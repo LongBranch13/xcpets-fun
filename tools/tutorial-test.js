@@ -53,7 +53,8 @@ eq('cemPts maps tier 0..3 (Common..Legendary) to CEM_POINTS', /function cemPts\(
 eq('resurrection chance formula in the rules is the one the tutorial uses', /P = pts \+ \(hw \? CEM_RES_HW_PTS : 0\), ch = Math\.min\(hw \? CEM_RES_HW_TOP : CEM_RES_TOP, CEM_RES_BASE \+ CEM_RES_SPAN \* \(P \/ \(P \+ 100\)\)\)/.test(RS), true);
 eq('odds table (25, 50, 100, 300, 1000 points; normal | Halloween)', N.resRows.map(p => [T.resChance(p), T.resChance(p, 1)]), [[0.17, 0.2056], [0.25, 0.275], [0.35, 0.3643], [0.5, 0.5037], [0.5955, 0.5959]]);
 eq('Halloween window by block = Oct 31 to Nov 11 (cemHw)', [V.cemHw(N.cemHw[0] - 1), V.cemHw(N.cemHw[0]), V.cemHw(N.cemHw[1]), V.cemHw(N.cemHw[1] + 1)], [false, true, true, false]);
-eq('Resurrection step teaches points, 25 minimum, one roll, dust forever, halo, Halloween bonus, live chance', ['Common 1', 'Uncommon 3', 'Rare 10', 'Legendary 33', '25 points', 'one roll', 'dust forever', 'halo', '+10 bonus points', 'live chance'].every(k => cs.indexOf(k) >= 0), true);
+eq('Resurrection step teaches points, 25 minimum, one roll, dust forever, halo, live chance', ['Common 1', 'Uncommon 3', 'Rare 10', 'Legendary 33', '25 points', 'one roll', 'dust forever', 'halo', 'live chance'].every(k => cs.indexOf(k) >= 0), true);
+eq('the Halloween bonus line is gone outside its window (ended 975,670)', cs.indexOf('Halloween window (Oct 31') < 0, true);
 eq('cemetery card shows the live chance next to Resurrect', /Resurrect · ' \+ Math\.round\(res\.chance \* 100\) \+ '%/.test(fs.readFileSync(path.join(ROOT, 'js/v2-cemetery-scene.js'), 'utf8')), true);
 eq('no G Money in the tutorial', /G Money/i.test(src), false);
 console.log(fail ? fail + ' FAILED' : 'tutorial: all checks pass'); process.exit(fail ? 1 : 0);

@@ -131,7 +131,7 @@
     nextDay(); return n; }
   function refill() { var l = load(); l.bal = START_BAL; save(); return l.bal; }
   function reset() { L = blank(); seed(L); save(); return L; }
-  function state() { var l = load(); return { tip: l.tip, bal: l.bal, burned: l.burned, rows: l.rows.length, day: Math.floor((l.tip - l.start) / BPD) + 1, stats: l.stats }; }
+  function state() { var l = load(); return { tip: l.tip, bal: l.bal, burned: l.burned, rows: l.rows.length, day: Math.floor((l.tip - l.start) / BPD) + 1, stats: l.stats }; } /* game-day-ok: days played in practice, not a game day */
 
   /* ---- display tidy (practice page only): the real art can roll a flame crown; practice shows a jeweled crown instead and never a fire aura,
    * gold frame or edition mark. Applied to copies the page reads (wrapped V2Rules.replay / hatchArt exports); the rules themselves are untouched. */

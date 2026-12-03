@@ -69,7 +69,7 @@
     if (!cur || (b.tier || 0) > (cur.tier || 0) || ((b.tier || 0) === (cur.tier || 0) && (b.block || 0) < (cur.block || 0))) L[id] = Object.assign(b, cur && cur.count ? { count: cur.count } : {}); }
   /** compute(w, rows, V) -> { byAddr: {addr: [badge]}, byPet: {petId: [badge]} }. Pure; same inputs => same badges. */
   function compute(w, rows, V, extra) {
-    V = V || root.V2Rules; var out = {}, byPet = {}, tip = w.tip || 0, dayOf = function (b) { return Math.floor(b / (V.BLOCKS_PER_DAY || 144)); };
+    V = V || root.V2Rules; var out = {}, byPet = {}, tip = w.tip || 0, dayOf = function (b) { return V.day ? V.day(b) : Math.floor(b / (V.BLOCKS_PER_DAY || 144)); }; /* grok-audit: rules day game-day-ok */
     var bad = {}; (w.log || []).forEach(function (l) { if (l.kind === 'rejected' && l.tx) bad[l.tx] = 1; });
     var feedTx = {}; (w.log || []).forEach(function (l) { if ((l.kind === 'feed' || l.kind === 'cfeed') && l.tx) feedTx[l.tx] = 1; });
     var burns = (V.readBurns ? V.readBurns(rows || []) : []).filter(function (r) { return !bad[r.tx_hash] && r.block_index <= tip; });

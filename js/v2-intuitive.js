@@ -43,7 +43,7 @@
       at = sk ? th[5] : th[s + 1], need = at - p.care; if (!(need > 0)) return null;
     var meals = null, c = p.care, n = 0, m; if (R && R.mealFor) { while (c < at && n < 999) { m = R.mealFor(c, p.species, tip + 1, th); if (!(m > 0)) break; c += m; n++; } if (c >= at) meals = n; }
     var per = p.nextCare || p.nextMeal || 0; if (meals == null && per > 0) meals = Math.ceil(need / per); /* fallback: engine without mealFor */
-    var today = Math.floor(tip / BPD), first = p.fedToday ? (today + 1) * BPD : tip + 1, earliest = meals ? (meals === 1 ? first : (Math.floor(first / BPD) + meals - 1) * BPD) : null;
+    var dy = R && R.day && R.dayStart ? R.day : function (b) { return Math.floor(b / BPD); }, ds = R && R.day && R.dayStart ? R.dayStart : function (d) { return d * BPD; }, today = dy(tip), first = p.fedToday ? ds(today + 1) : tip + 1, earliest = meals ? (meals === 1 ? first : ds(dy(first) + meals - 1)) : null; /* grok-audit: rules days (the pause skipped), not block / 144 game-day-ok */
     return { next: sk ? stageNames()[5] : stageNames()[s + 1], at: at, need: need, meals: meals, per: per, skip: sk, earliest: earliest, ct: ct }; }
   function careShort(w, p) { var n = careNext(w, p); return n && n.meals ? '→ ' + n.next + ' in ' + n.meals + ' meal' + (n.meals === 1 ? '' : 's') : ''; }
   function stageLadder(w, p) { var ct = V2Render.careTarget(w, p, w.tip), th = ct.th, n = stageNames();
@@ -217,7 +217,7 @@
       b.onclick = function () { var s = $('fSort'); if (s) { s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); } var pp = $('petsPanel'); if (pp) pp.scrollIntoView({ behavior: 'smooth' }); }; }
     b.textContent = '🪦 ' + n; b.setAttribute('aria-label', n + ' neglected pets, sort by most urgent'); }
   var nbaK = null;
-  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), mm = me(); if (!pp || !w) return; var day = Math.floor(w.tip / BPD);
+  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), mm = me(); if (!pp || !w) return; var RV = window.V2Rules, day = RV && RV.day ? RV.day(w.tip) : Math.floor(w.tip / BPD); /* grok-audit: rules day game-day-ok */
     var k = V2Own.stamp(w, mm) + '|' + ls('xcpets-ip-nba') + '|' + (window.XCPETS_FEED_ALL_PAUSED === true) + '|' + !!box; if (k === nbaK && (!box || box.isConnected)) return; nbaK = k; /* wallet-ladder: recount only when the wallet's answers can have changed */
     var L = myLive(w);
     if (ls('xcpets-ip-nba') === String(day) || !L.length) { if (box) box.remove(); return; }
