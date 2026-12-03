@@ -38,14 +38,15 @@ wfs.forEach(({ f, s }) => { const w = width(s), onPR = /\n\s+pull_request:/.test
   else ok(f + ': at most ' + SCHED + ' jobs at once (now ' + w + ')', w <= SCHED); });
 /* CI lanes (Dec 3 2026). The per-PR caps above did not stop the queue: on Dec 2-3 ~10 PR threads were busy at once, every one started its
  * checks, and the site deploy waited 53 min, HatchBot 63 min and the feed 50 min behind them (GitHub has no priority). Now every heavy
- * check job (a matrix, or 40+ minutes) in a workflow that starts by itself waits for one of 10 shared lanes (job concurrency group
- * lane-N, queue: max), so checks never hold more than 12 of the ~20 machines, whatever the number of PRs. The urgent workflows
+ * check job (a matrix, or 40+ minutes) in a workflow that starts by itself waits for one of 25 shared lanes (job concurrency group
+ * lane-N, queue: max), so checks never hold more than 25 of the 40 machines (GitHub Pro), whatever the number of PRs. The urgent workflows
  * never wait for a lane. */
 /* lane numbers in a group expression, minus the PR-number parity test (endsWith(format('{0}', ...), '1')) */
 const laneNums = g => g.replace(/endsWith\(format\([^)]*\),\s*'\d'\)/g, '');
 const URGENT = ['pages.yml', 'api-feed.yml', 'hatchbot.yml', 'hatchbot-worker.yml', 'world-copy.yml', 'worldwatch.yml', 'server-repair.yml', 'server-restart.yml', 'server-rescale.yml'];
 /* the groups are named lane-N, not ci-lane-N (Dec 3 2026): the rename let new runs skip 18 tests runs queued in the old ci-lane-1..3 */
-const LANES = 12, lanesUsed = new Set(); /* 12 (Dec 3 2026): 6 for tests (two PRs at once), 6 for the rest; ~8 machines stay free */
+const LANES = 25, lanesUsed = new Set(); /* 25 (Dec 3 2026, GitHub Pro = 40 machines at once, was 20 / 12 lanes): 12 for tests (four PRs at once),
+ * 13 for the rest; ~15 machines stay free for the deploy, the feed, HatchBot and the short world jobs */
 const auto = s => /\n  (push|pull_request|schedule|workflow_run):/.test(s.slice(0, s.search(/^jobs:/m)));
 const jobsOf = s => { const at = s.search(/^jobs:/m); return (at >= 0 ? s.slice(at) : '').split(/\n  (?=[A-Za-z_-]+:\s*\n)/).slice(1); };
 wfs.forEach(({ f, s }) => {
@@ -68,10 +69,10 @@ wfs.forEach(({ f, s }) => {
 const PUSH_OK = { 'world-copy.yml': 'its branch runs end in seconds since PR 455 (no world built unless the copy code changed)' };
 wfs.forEach(({ f, s }) => { const head = s.slice(0, s.search(/^jobs:/m)), m = /\n  push:([\s\S]*?)(?=\n  [a-z_]+:|\n[a-z]|$)/.exec(head);
   if (m && !PUSH_OK[f]) ok(f + ': a push trigger runs on main only', /branches:\s*\[\s*main\s*\]/.test(m[1])); });
-const TEST_LANES = [1, 2, 3, 4, 5, 6];
+const TEST_LANES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 wfs.forEach(({ f, s }) => { if (f === 'tests.yml') return; const used = [];
   s.replace(/group:\s*(?:"lane-([^"]*)"|'lane-([^']*)')/g, (a, x, y) => { (laneNums(x || y).match(/\d+/g) || []).forEach(n => used.push(+n)); });
-  if (used.length) ok(f + ': stays off the tests lanes 1-6 (uses ' + [...new Set(used)].join(',') + ')', !used.some(n => TEST_LANES.includes(n))); });
+  if (used.length) ok(f + ': stays off the tests lanes 1-12 (uses ' + [...new Set(used)].join(',') + ')', !used.some(n => TEST_LANES.includes(n))); });
 ok('heavy checks share at most ' + LANES + ' lanes, numbered 1..' + LANES + ' (now ' + [...lanesUsed].sort((a, b) => a - b).join(',') + ')', lanesUsed.size > 0 && [...lanesUsed].every(n => n >= 1 && n <= LANES));
 ok('one PR that touches the pages starts at most ' + PER_PR + ' jobs at once (now ' + pr + ')', pr <= PER_PR);
 ok('a rules-only check is not counted against page PRs', !onPagePR("on:\n  pull_request:\n    paths: ['js/v2-rules.js']\n  schedule:\n") && onPagePR("on:\n  pull_request:\n    paths: ['**.html', 'js/**']\n") && onPagePR("on:\n  pull_request:\n  push:\n"));
