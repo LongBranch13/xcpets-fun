@@ -72,7 +72,7 @@
     return out.sort(function (a, b) { return b.tier - a.tier || (label(a.id) < label(b.id) ? -1 : 1); }); }
   function label(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id], s = it ? it.label || id : id; return root.XcpSlots ? root.XcpSlots.text(s) : s; }
   function slotName(sl) { try { if (root.XcpSlots) return root.XcpSlots.label(sl); return RL().slotLabel(sl); } catch (e) { return sl; } }
-  function tierOf(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id]; return it ? it.tier || 0 : 0; }
+  function tierOf(id) { var V = RL(), X = root && root.V2Dress, it = X && X.item ? X.item(id) : V && V.GEAR_BY_ID && V.GEAR_BY_ID[id]; return it ? it.tier || 0 : 0; } /* tier as the rules count it now (V2Dress.item: Gear Audit re-tiers) */
   function stars(id) { var t = tierOf(id); return t ? new Array(t + 1).join('★') : '☆'; }
   /* worn (power) pieces by slot, and what shows now (looks applied) */
   function wornBySlot(w, p) { var o = {}, V = RL(); (V.wornOf(w, p.id) || []).forEach(function (g) { var s = g.slot || ((V.GEAR_BY_ID || {})[g.item] || {}).slot; if (s) o[s] = g; }); return o; }
