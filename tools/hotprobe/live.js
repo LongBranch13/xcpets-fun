@@ -9,7 +9,7 @@ const OUT = process.env.OUT || 'probe-out'; fs.mkdirSync(OUT, { recursive: true 
 (async () => {
   const br = await chromium.launch();
   const jobs = [];
-  for (const [who, addr] of Object.entries(W)) for (const size of ['phone', 'desktop']) jobs.push({ who, addr, size });
+  for (const [who, addr] of Object.entries(W).filter(([k]) => !process.env.WHO || k === process.env.WHO)) for (const size of ['phone', 'desktop']) jobs.push({ who, addr, size });
   for (const j of jobs) {
     const ctx = await br.newContext(j.size === 'phone' ? devices['iPhone 13'] : { viewport: { width: 1440, height: 900 } });
     await ctx.addInitScript(a => { try { if (!sessionStorage.getItem('probe-set')) { localStorage.setItem('xcpets-v2-me', a); sessionStorage.setItem('probe-set', '1'); } } catch (e) {} }, j.addr);

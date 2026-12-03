@@ -9,14 +9,14 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy: { fail-fast: false, matrix: { part: ['index.html,play.html,cemetery.html', 'breed.html,fight.html,shop.html'] } }
+    strategy: { fail-fast: false, matrix: { who: [new, small, keen, huge, owner] } }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
       - run: npm i --no-save playwright@1.48.2 && npx playwright install --with-deps chromium
-      - run: PAGES='${{ matrix.part }}' OUT=probe-out node tools/hotprobe/live.js
+      - run: WHO='${{ matrix.who }}' PAGES='play.html,index.html,breed.html' OUT=probe-out node tools/hotprobe/live.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'shots-${{ strategy.job-index }}', path: probe-out }
