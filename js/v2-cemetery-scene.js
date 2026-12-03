@@ -294,7 +294,7 @@
   /* zombie-audit (Dec 3 2026): the Resurrect button signs at once, so its sheet title carries the stakes (as My Pets' confirm does): the chance,
    * the halo pieces used up win or lose, and that a miss turns the zombie to dust. Evan lost #214378 and 1,070 pets on one 64% roll. */
   function resTitle(w, V, z, b) { var Z = w.byId[z], r = Z && V.cemResInfo ? V.cemResInfo(w, Z, b) : null, n = r ? r.pets.length + r.gear.length : 0, nm = Z && Z.name ? Z.name + ' #' + z : '#' + z;
-    if (!r) return '😇 Resurrection of ' + nm; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
+    if (!r) return '😇 Resurrection of ' + nm; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n.toLocaleString('en-US') + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
   function zstate(v) { return v.mfed ? ['cured', 'CURED'] : v.feral ? ['feral', 'FERAL'] : v.hungerLeft <= 144 ? ['hungry', 'HUNGRY'] : ['fed', 'FED']; }
   function zcardHtml(o, p) { var w = o.w, b = o.b, V = o.V, R = o.R, ME = o.ME, on = o.on, fmt = o.fmt, sa = o.sa, CE = V.CEM || {};
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
