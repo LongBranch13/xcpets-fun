@@ -324,11 +324,11 @@ function capSmall(ev, S, seen, nowMs) {
   if (skipped.length) console.log('quiet limits: skipped ' + skipped.length + ' small posts (' + skipped.slice(0, 5).join(', ') + ')');
   return out;
 }
-/* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) always
-   get their own post, however many there are. */
+/* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) and the
+   fast lane's moments (Cold Storage, raid kills: FAST_KEY) always get their own post, however many there are. */
 function pickPosts(ev, tip) {
   if (ev.length <= MAX_POSTS) return ev;
-  const keep = ev.slice().sort((a, b) => b.prio - a.prio).filter((e, i) => i < MAX_POSTS - 1 || e.prio >= TOP), rest = ev.filter(e => keep.indexOf(e) < 0);
+  const keep = ev.slice().sort((a, b) => b.prio - a.prio).filter((e, i) => i < MAX_POSTS - 1 || e.prio >= TOP || FAST_KEY.test(e.key)), rest = ev.filter(e => keep.indexOf(e) < 0);
   return rest.length ? keep.sort((a, b) => a.at - b.at).concat([{ key: 'roundup-' + tip, at: tip, text: '📜 Also in the last few blocks: ' + rest.length + ' more moments. You had to be there. xcpets.fun/live.html', keys: rest.reduce((a, e) => a.concat([e.key], e.keys || []), []) }]) : keep.sort((a, b) => a.at - b.at);
 }
 /* a kind of game moment nobody planned a post for (hatchbot/event-plan.js) shows as a warning on the run, so it gets noticed the day it ships */
@@ -380,12 +380,32 @@ async function main() {
      down with a 5xx, a 429 that outlasted the retries, a caption it would not take) was marked done and lost forever while the run
      stayed green. A refusal means nothing was posted, so it is safe to send again: it waits in S.retry and goes first next run, up
      to RETRY_TRIES times. Only refusals: an 'unsure' send (no answer, may have landed) is never resent (no double posts). */
+  /* Fast lane (Dec 3 2026, hatchbot/fast.mjs): the Cloudflare bot posts a big moment itself when this run is late. Claim those moments
+     first; one the bot already posted is skipped here, so the group never gets it twice. */
+  const taken = await claimFast(posts.concat(S.retry || []).filter(p => FAST_KEY.test(p.key)).map(p => p.key));
+  if (taken.length) { taken.forEach(k => seen.add(k)); console.log('already posted by the Cloudflare bot (fast lane): ' + taken.join(', '));
+    const drop = p => taken.includes(p.key) && ((p.keys || []).forEach(k => seen.add(k)), true);
+    for (let i = posts.length - 1; i >= 0; i--) if (drop(posts[i])) posts.splice(i, 1);
+    S.retry = (S.retry || []).filter(p => !drop(p)); }
   const { queue, gaveUp } = await sendQueue(S, posts, seen, sent, save, tip, (p, t) => post(Object.assign({}, p, { text: t }), ctx, w), 1200);
   S.tip = tip; save();
   pics();
   console.log('posted ' + queue.length + ' (block ' + from + ' -> ' + tip + ')' + (S.retry.length ? ', ' + S.retry.length + ' waiting to be sent again' : ''));
   /* a post that may be lost (no answer from Telegram) or was given up on turns the run red, so a person looks. Memory is saved first. */
   if (UNSURE || gaveUp) process.exitCode = 1;
+}
+/* ---------------------------------------------------------------- fast lane claims (hatchbot/fast.mjs; same list there) */
+const FAST_KEY = /^(pantheon-|mgrise0-|throne-|raid-kill-|homercold-|rabbitcold-|groypcold-)/;
+/** claimFast(keys): claim big moments at the Cloudflare bot (POST <HB_WORKER>/claim). Returns the keys the bot already posted.
+ *  When the bot can't be asked (no address, no answer), nothing is taken: better a rare double post than a missing God. */
+async function claimFast(keys, opts) {
+  opts = opts || {}; const url = opts.url != null ? opts.url : process.env.HB_WORKER, token = opts.token != null ? opts.token : TOKEN;
+  if (!keys.length || !url || !token || DRY) return [];
+  const key = require('crypto').createHash('sha256').update('hbtest:' + token).digest('hex').slice(0, 40);
+  try { const r = await (opts.fetch || fetch)(url.replace(/\/$/, '') + '/claim', { method: 'POST', headers: { 'content-type': 'application/json', 'X-HB-Test': key }, body: JSON.stringify({ keys, by: 'gh' }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { console.log('::warning::fast lane claim answered ' + r.status + ': posting anyway'); return []; }
+    const j = await r.json(); return Array.isArray(j.taken) ? j.taken.filter(k => keys.includes(k)) : []; }
+  catch (e) { console.log('::warning::fast lane claim failed (' + (e && e.message) + '): posting anyway'); return []; }
 }
 /** sendQueue(S, posts, seen, sent, save, tip, send, gapMs): last run's refused posts first, then this run's. send(post, text) -> true | false | 'unsure'. */
 async function sendQueue(S, posts, seen, sent, save, tip, send, gapMs) {
@@ -409,4 +429,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
