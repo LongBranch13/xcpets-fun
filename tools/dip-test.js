@@ -85,8 +85,10 @@ wOn = null;
 
 /* 3. rejections */
 /* all four in one block of one replay: a rejected burn changes nothing, so each is checked by its own log line */
+/* the short dip pays 1 XCPETS, under any price: half of dipInfo's price was exactly the price when a Fire Sale opened at that (made-up) block
+ * hash, and the dip landed (main red Dec 3 2026, issue 470) */
 const other = Object.keys(by).find(x => x !== o), fresh = by[other][0];
-const REJ = [['pet:dip:' + PA.id, 345, o, /already dipped/], ['pet:dip:' + PB.id, V.dipInfo(wB, wB.byId[PB.id], b2 + 1).cost / 2, o, /below dip cost/],
+const REJ = [['pet:dip:' + PA.id, 345, o, /already dipped/], ['pet:dip:' + PB.id, 1, o, /below dip cost/],
   ['pet:dip:' + PB.id, 345, other, /not your pet/], ['pet:dip:' + fresh.id, 345, fresh.owner, /not on breed cooldown/]].map(([tag, amt, src, why]) => ({ r: row(src, tag, amt, b2 + 1), why }));
 { let w = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)], REJ.map(x => x.r)), H(b2 + 1), [], Object.assign(opts(b2 + 1), { _forkUse: tip }));
   REJ.forEach(x => { const e = w.log.find(l => l.tx === x.r.tx_hash); ok(!!e && e.kind === 'rejected' && x.why.test(e.msg), (e ? e.msg : 'no log line for ' + x.r.tx_hash)); });
