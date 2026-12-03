@@ -22,7 +22,8 @@ ok(V.orderBlock({ block_index: 889 }) === 889, 'a row without expiry fields keep
 V._setMoveOrderFixActivation(null);
 ok(V.orderBlock({ block_index: 889, expire_index: 888, expiration: 288 }) === 889, 'gate off: the row block as before');
 
-/* 1) the move given back */
+/* 1) the move given back (skipped by --full: that file has only the two full replays below, its own 600 s) */
+if (!process.argv.includes('--full')) {
 let w = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex, _forkSave: true });
 const b = tip + 1, owners = {};
 for (const p of w.pets) if (!p.dead && !p.released && !V.breedable(p, b)) (owners[p.owner] = owners[p.owner] || []).push(p);
@@ -42,6 +43,8 @@ ok(off[0][0] && off[0][0].kind === 'rejected', 'gate off: the underpaid breed is
 ok(off[1][0] && off[1][0].kind === 'rejected' && /one move per pet per block/.test(off[1][0].msg), 'gate off: the corrected retry is refused "one move" (the bug)');
 ok(on[0][0] && on[0][0].kind === 'rejected', 'gate on: the underpaid breed is still refused');
 ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the corrected retry in the same block goes through (' + (on[1][0] && on[1][0].kind) + ')');
+
+}
 
 /* 2b) real chain: with the gate on from the shop's first block, the orders a fresh replay dropped as already expired come back */
 if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
