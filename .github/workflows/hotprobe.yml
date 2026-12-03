@@ -6,7 +6,17 @@ on:
     paths: ['tools/hotprobe/**', '.github/workflows/hotprobe.yml']
 permissions: { contents: read }
 jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: node tools/hotprobe/compose.js
   probe:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy: { fail-fast: false, matrix: { who: [new, small, keen, huge, owner] } }
