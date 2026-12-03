@@ -1737,7 +1737,7 @@
     EGG_FR = [{ data: d }, { data: d }]; return EGG_FR; }
   function artless(p) { if (p && p.id != null && !artAsked[p.id] && window.V2Split && V2Split.dress) { artAsked[p.id] = 1; try { V2Split.dress([p.id]); } catch (e) { } } return eggFrames(); }
   function petFrames(p, w, extra) { if (!p || !p.art) return artless(p); var fr = petFrames0(p, w, extra);
-    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra); fr = V.lookFx(fr, mk2, p); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
+    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra), pre0 = fr; fr = V.lookFx(fr, mk2, p); if (p.shows === 'oddeyes') fr = oddEyeGlint(pre0, fr, p.mutation ? V.lookFx(pre0, mk2, Object.assign({}, p, { mutation: null })) : fr); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
     /* smooth-select (Nov 26 2026): a Mythic with looks drew the same two keyed sprites (magenta / green background, no mutation) twice, once for
      * the Mythic outline and once for the looks. They are made once per petFrames call now and shared: same inputs, same pixels. */
     var KEYED = {}; function keyed0(bg) { return KEYED[bg] || (KEYED[bg] = petFrames0(Object.assign({}, p, { mutation: null, shows: null, art: Object.assign({}, p.art, { background: 'solid', bgColor: bg, pattern: 'none' }) }), w, extra)); }
@@ -1754,6 +1754,19 @@
       var A0 = lkKey('#ff00fe'), B0 = lkKey('#00ff01');if(p.art.rareHatch){A0=rareHatchFrames(A0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#ff00fe'})}),w,extra);B0=rareHatchFrames(B0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#00ff01'})}),w,extra);} window.V2Looks.attachInfo(fr, A0, B0, lk, p.id); } catch (e) { if (window.console) console.warn('looks failed #' + (p && p.id), e); }
     if (window.V2Weird) try { V2Weird.tag(fr, p, w); } catch (e) {} /* weird-looks-1128: card overlays for weird hatches, mutations and throwbacks (js/weird-looks.js) */
     return fr; }
+  /* odd-eye-glint (Dec 3 2026, Jake: "This hybrid doesn't look great", Pehubook #317725, a Vikbo with Odd eyes): the rules' Odd eyes look (V2Rules.lookFx)
+   * paints the odd eye one flat colour with a darker pupil. Where the hand-placed spot has no glint ('g'), as on Bobo bodies, the eye read as a flat pink
+   * block next to a normal eye. Display only: when the recoloured eye has 6+ pixels and no white in it, its top-left odd pixel becomes a white glint, so it
+   * reads as a shiny eye. pre = frames before the look, odd = the frames with only the Odd eyes look (no mutation), fr = the frames shown. */
+  function oddEyeGlint(pre, fr, odd) {
+    try { return fr.map(function (F, f) { var a = pre[f] && pre[f].data, b = odd[f] && odd[f].data; if (!a || !b || a.length !== 4096 || b.length !== 4096) return F; var S = [], j, q;
+      for (j = 0; j < 1024; j++) { q = j * 4; if (a[q] !== b[q] || a[q + 1] !== b[q + 1] || a[q + 2] !== b[q + 2]) S.push(j); }
+      if (S.length < 6 || S.length > 60) return F; /* nothing recoloured, or not an eye */
+      if (S.some(function (i) { return Math.min(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]) > 225; })) return F; /* it already has a glint */
+      var lum = function (i) { return b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]; }, top = 99; S.forEach(function (i) { top = Math.min(top, i >> 5); });
+      var row = S.filter(function (i) { return (i >> 5) === top; }), bright = Math.max.apply(null, row.map(lum)), g = row.filter(function (i) { return lum(i) === bright; })[0];
+      var d = new Uint8ClampedArray(F.data); q = g * 4; if (d[q] !== b[q] || d[q + 1] !== b[q + 1] || d[q + 2] !== b[q + 2]) return F; /* something else drew over the eye */
+      d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = 255; return Object.assign({}, F, { data: d }); }); } catch (e) { return fr; } }
   /* GEAR SETS glow (Jake Nov 28 2026, display only): a pet that shows all 3 pieces of a set (V2Rules.GEAR_SETS) gets a 1-pixel rim in the set's colour
    * just OUTSIDE its silhouette, blended into the background like the old Mythic rim, so it never covers the pet. Silhouette = pixels that are the same
    * on the magenta and the green keyed render. Two sets: the first set's colour. Off before the gate (V2Rules.stashOn). */

@@ -192,6 +192,7 @@
 "orderbook-cache-test.js": 57,
 "other-lookup-test.js": 3,
 "other-rules-view-test.js": 0,
+"overlay-cover-test.js": 10,
 "overlay-list-test.js": 1,
 "own-living-test.js": 0,
 "own-worker-test.js": 1,
