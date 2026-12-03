@@ -34,7 +34,8 @@
   /* every pet that isn't a normal egg species glows pink in the result list (community pets, 1 of 1s, special eggs: Aspie and later ones too) */
   var SPECIAL_SP = window.XcpSpecies ? XcpSpecies.specialMap() : { homer: 1, rabbit: 1, groyper: 1, funtrump: 1, kek: 1, wizard: 1, aspie: 1 };
   var KEEP = [[3, '🥩 Everything'], [2, '⭐ Keep Legendaries'], [1, '💎 Keep Rares + Legendaries'], [0, '🪨 Commons only']], KEEP_KEY = 'xcpets-grind-keep';
-  function keepGet() { try { var r = localStorage.getItem(KEEP_KEY), k = +r; return r != null && k >= 0 && k <= 3 ? k : 3; } catch (e) { return 3; } }
+  /* default 'Keep Legendaries' (Jake Dec 3 2026: discarded Legendaries are opt-in; a player's remembered choice stays) */
+  function keepGet() { try { var r = localStorage.getItem(KEEP_KEY), k = +r; return r != null && k >= 0 && k <= 3 ? k : 2; } catch (e) { return 2; } }
   function keepSet(k) { try { localStorage.setItem(KEEP_KEY, String(k)); } catch (e) { } }
 
   function css() { if ($('mgrCss')) return; var s = document.createElement('style'); s.id = 'mgrCss';
