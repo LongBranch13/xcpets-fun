@@ -26,7 +26,7 @@
     var t = setInterval(function () { if (!c.isConnected) return clearInterval(t); var n = d.getElementById('nAlive'), v = n ? parseInt(String(n.textContent).replace(/[^0-9]/g, ''), 10) : NaN; if (v > 0) { c.remove(); clearInterval(t); var m = ls.get('xcpets-v2-me'); if (m) ls.set('xcpets-uxp-pets', m); } }, 1500); }
   // 6. phone notice next to Connect
   /* casa-connect (Nov 1 2026, owner [pt2571u]): inside Casa Tookan (or any page with a wallet) no 'play on desktop' note; on other phones point to Casa Tookan */
-  var walletHere = function () { return !!(window.casaTookan || window.webXCP || window.web3xcp || window.xcpwallet); };
+  var walletHere = function () { return !!(window.casaTookan || window.webXCP || window.web3xcp || window.xcpwallet || window.wonderWallet); };
   function phoneNote(btn) { if (!btn || !isMobile() || btn._uxp) return; btn._uxp = 1; setTimeout(function () { if (walletHere()) return; var n = d.createElement('div'); n.className = 'small uxp-note'; n.textContent = '📱 Play on your phone: open xcpets.fun inside the Casa Tookan app, then tap Connect.'; btn.parentNode.insertBefore(n, btn.nextSibling); }, 1500); }
   // 9. alt text for every image (static + ones added later)
   function altFix(root) { (root.querySelectorAll ? root.querySelectorAll('img:not([alt])') : []).forEach(function (im) { var t = im.getAttribute('title') || im.getAttribute('aria-label') || ''; if (!t) { var f = (im.getAttribute('src') || '').split('/').pop().split('?')[0].replace(/\.\w+$/, ''); t = f.replace(/^sp-/, '').replace(/[-_]+/g, ' ').trim(); t = /logo/.test(f) ? 'XCPETS logo' : t ? 'XCPETS ' + t : 'XCPETS image'; } im.setAttribute('alt', t); }); }
