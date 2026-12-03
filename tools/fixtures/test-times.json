@@ -314,6 +314,7 @@
 "verify-pet-fast-test.js": 0,
 "view-balance-test.js": 2,
 "viking-1of1-test.js": 96,
+"viking-beard-test.js": 5,
 "wagmi-days-fix-test.js": 181,
 "wagmi-prize-test.js": 15,
 "wallet-false-disconnect-test.js": 50,

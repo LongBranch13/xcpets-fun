@@ -985,7 +985,48 @@
     if (art && art.hybrid && stage && !hatBusy) fr = keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo);
     if (art && art.hybrid && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'dodo' && q.part === 'beak'; })) fr = dodoBeak(fr, art, stage);
     if (art && art.hybrid && art.hybrid.shape === 'kek' && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'nakamoto' && q.part === 'glasses'; })) fr = kekGlassArms(fr, art, stage);
+    if (art && art.hybrid && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'viking' && q.part === 'beard'; })) fr = vikingBeard(fr, art, stage);
     if (art && art.hybrid && art.hybrid.shape === 'kek' && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'orangedragon' && q.part === 'wings'; })) fr = kekDragonWings(fr, art, stage); if (art && art.hybrid && stage && Array.isArray(art.hybrid.parts) && art.hybrid.shape !== 'kek' /* Lord Kek has his own wings (kekDragonWings) */ && art.hybrid.parts.some(function (q) { return isArmsPart(q) && (PROFILE_FACE[art.hybrid.shape] || isDrawnTail(q)); })) fr = profileArms(fr, art, stage); return fr; }
+  /* viking-beard (Dec 3 2026, Jake on Pehubook #317725: "The beard doesn't fit"): the rules draw Viking's beard part on a front-facing body as a small
+   * orange box over the mouth (V2Rules HYBRID_PARTS.viking beard 'front'), so it read as a gag, and on a body whose belly is the same orange (Bobo in
+   * Viking colours) it ran into the belly as one slab. Display only, read from the pixels: the box comes off (the pet as drawn without the part) and a
+   * beard shaped like Viking's own goes in its place: cheek to cheek at the mouth, shaded in his beard colours, tapering to a point with a gold
+   * bead, inked all round so it never melts into the body. Profile bodies keep the rules' side beard. Gear drawn over the face stays on top. */
+  var beardMemo = {}, BEARD = { big: ['.hhAAAhh.', 'hAAAdAAAh', 'dAhAAAhAd', '.dAAhAAd.', '..dAAAd..', '...dAd...', '....y....'],
+    small: ['.hAAAh.', 'hAAdAAh', '.dAhAd.', '..dAd..', '...y...'] },
+    BEARD_PAL = { A: [204, 90, 30], h: [236, 132, 62], d: [142, 58, 18], y: [232, 186, 64] }; /* Viking's own beard colours (V2Rules VIK_SP accent) */
+  function vikingBeard(fr, art, stage) {
+    try { if (!fr || !fr.length || (fr[0].width || 32) !== 32) return fr;
+      var mk = JSON.stringify([art, stage]), plan = beardMemo[mk]; if (plan === undefined) plan = beardMemo[mk] = vikingBeardPlan(art, stage);
+      if (!plan) return fr;
+      return fr.map(function (F, f) { var P = plan[f % plan.length]; if (!P) return F; var d = new Uint8ClampedArray(F.data), w = P.w, q;
+        var bare = function (j) { q = j * 4; return d[q] === w[q] && d[q + 1] === w[q + 1] && d[q + 2] === w[q + 2]; }, ok = {};
+        P.put.forEach(function (b) { ok[b[0]] = bare(b[0]); }); P.back.forEach(function (b) { if (!(b[0] in ok)) ok[b[0]] = bare(b[0]); });
+        P.back.forEach(function (b) { if (ok[b[0]]) { q = b[0] * 4; d[q] = b[1][0]; d[q + 1] = b[1][1]; d[q + 2] = b[1][2]; d[q + 3] = 255; } });
+        P.put.forEach(function (b) { if (ok[b[0]]) { q = b[0] * 4; d[q] = b[1][0]; d[q + 1] = b[1][1]; d[q + 2] = b[1][2]; d[q + 3] = 255; } });
+        return Object.assign({}, F, { data: d }); });
+    } catch (e) { return fr; } }
+  function vikingBeardPlan(art, stage) {
+    var h = art.hybrid; if (PROFILE_FACE[h.shape]) return null; /* drawn in profile: the rules' side beard stays */ var noB = Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) });
+    var key = function (a) { return Object.assign({}, a, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }); }, isK = function (D, j) { return D[j * 4] === 255 && D[j * 4 + 1] === 0 && D[j * 4 + 2] === 255; };
+    var badge = function (j) { return (j >> 5) < 5 && (j & 31) >= 26; }, INK = [26, 16, 32];
+    var RW = framesWithB(art, stage, [], []), RN = framesWithB(noB, stage, [], []), KN = framesWithB(key(noB), stage, [], []); if (!RW.length || !RN.length) return null;
+    var any = false, out = RW.map(function (rw, f) { var w = rw.data, n = RN[f % RN.length].data, kn = KN[f % KN.length].data, j, q, back = [], put = [];
+      var l = 99, r = -1, t = 99, b = -1, bl = 99, br = -1;
+      for (j = 0; j < 1024; j++) { q = j * 4; if (badge(j) || (w[q] === n[q] && w[q + 1] === n[q + 1] && w[q + 2] === n[q + 2])) continue; back.push([j, [n[q], n[q + 1], n[q + 2]]]);
+        if (w[q] + w[q + 1] + w[q + 2] < 120) continue; /* the rules' ink ring: not the beard */ l = Math.min(l, j & 31); r = Math.max(r, j & 31); t = Math.min(t, j >> 5); b = Math.max(b, j >> 5); }
+      for (j = 0; j < 29 * 32; j++) if (!isK(kn, j) && !badge(j)) { bl = Math.min(bl, j & 31); br = Math.max(br, j & 31); }
+      if (r < 0 || br < 0) return null;
+      var cx = (l + r) / 2, mid = (bl + br) / 2; if (Math.abs(cx - mid) > (br - bl) * 0.25) return null; /* at the face edge: a profile body, the rules' side beard stays */
+      var pal = BEARD_PAL;
+      var rows = (br - bl) < 16 || stage < 2 ? BEARD.small : BEARD.big, bw = rows[0].length, x0, y0 = t, on = {};
+      try { var MB = V._anatomy(V._keyedRender(h.shape, noB, { stage: stage, frame: f }).keys).mouthBox; if (MB && MB.r >= MB.l) { cx = (MB.l + MB.r) / 2; y0 = Math.round((MB.t + MB.b) / 2) - 1; } } catch (eM) {} /* on the pet's own mouth, as the rules aim it */
+      x0 = Math.round(cx - (bw - 1) / 2); y0 = Math.min(y0, 28 - rows.length); /* the bead stays above the ground row */
+      x0 = Math.max(1, Math.min(31 - bw, x0));
+      rows.forEach(function (s, yy) { for (var xx = 0; xx < bw; xx++) { var ch = s.charAt(xx), y = y0 + yy, T = y * 32 + x0 + xx; if (ch === '.' || y > 28) continue; on[T] = 1; put.push([T, pal[ch]]); } });
+      put.slice().forEach(function (p) { [1, -1, 32, -32].forEach(function (o) { var m = p[0] + o; if (m < 0 || m >= 29 * 32 || on[m] || Math.abs((m & 31) - (p[0] & 31)) > 1) return; on[m] = 1; put.push([m, INK]); }); }); /* inked all round */
+      any = true; return { w: w, back: back, put: put }; });
+    return any ? out : null; }
   /* sprite-qa 2026-12-02 (Jake: "This pet is wrong ... its sprite is terrible", Suyopip #280660, a Mythic Snibby x Dodo): an ARMS part (Snibby's claws)
    * replaces the body's side bumps, and on a body drawn in profile those bumps are not arms: on a Dodo they are its tail and its breast. The rules erased
    * both and pasted claws on each side, so every Dodo with Snibby claws became a thin pole (14-31% of the body gone at every stage; 10 living pets).
