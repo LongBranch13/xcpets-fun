@@ -1950,6 +1950,10 @@
     $('cfYes').disabled = true; $('cfYes').style.display = 'none'; $('cfNo').textContent = 'Close'; $('cfNo').disabled = false; open('confirmBox'); window.V2LastBlocked = [text];
     var cb = $('confirmBox'), y = $('cfYes'), mo = new MutationObserver(function () { if (!cb.classList.contains('on')) { y.style.display = ''; mo.disconnect(); } }); mo.observe(cb, { attributes: true, attributeFilter: ['class'] }); }
   /* Resume (build 2): the unsent part of a stopped multi-burn run is kept per network + address so a reload offers Continue instead of rebuilding sent burns */
+  /* Dec 3 2026 replay audit (fresh-eyes player): game log lines are written by the rules with raw float amounts, so the burn list showed
+   * "3e-8 XCPETS went into the Pantry" and "balance 7102.68750003". Display only: amounts are shown rounded to 4 decimals, dust as "< 0.0001". */
+  function logNums(m) { return String(m == null ? '' : m).replace(/\b\d+(?:\.\d+)?e-\d+\b|\b\d+\.\d{5,}\b/g, function (x) { var n = Number(x); if (!isFinite(n)) return x; if (n > 0 && n < 0.0001) return '< 0.0001';
+    return (Math.round(n * 1e4) / 1e4).toLocaleString('en-US', { maximumFractionDigits: 4 }); }); }
   function resumeKey() { return 'xcpets-v2-resume-' + NET + '-' + (ME || ''); }
   function saveResume(title, rest) { if (window.XCPETS_MAINTENANCE) { try { localStorage.removeItem(resumeKey()); } catch (eM) {} return; } try { if (rest && rest.length) localStorage.setItem(resumeKey(), JSON.stringify({ title: title, plans: rest, at: Date.now(), tip: (S && S.tip) || 0, pend: pendTx() })); else localStorage.removeItem(resumeKey()); } catch (e) { } }
   function loadResume() { try { var o = JSON.parse(localStorage.getItem(resumeKey()) || 'null'); if (o && o.plans && o.plans.length && Date.now() - o.at < 24 * 3600e3) return o; localStorage.removeItem(resumeKey()); } catch (e) { } return null; }
@@ -2478,7 +2482,7 @@
   // ---------------------------------------------------------------- burns + log (live .txrow look)
   function renderLog(w) {
     var KL = { fight: 'challenge', fightDone: 'fight result' }; /* 2026-10-15: plain labels for battle lines (display only) */
-    var row = function (l) { return '<a href="#" class="txrow" data-tx="' + esc(l.tx) + '">' + esc(KL[l.kind] || l.kind) + ' · block ' + l.block + ' · ' + esc(window.XcpSlots ? XcpSlots.text(l.msg) : l.msg) + '</a>'; };
+    var row = function (l) { return '<a href="#" class="txrow" data-tx="' + esc(l.tx) + '">' + esc(KL[l.kind] || l.kind) + ' · block ' + l.block + ' · ' + esc(logNums(window.XcpSlots ? XcpSlots.text(l.msg) : l.msg)) + '</a>'; };
     var mineTx = {}; S.rows.forEach(function (r) { if (r.source === ME) mineTx[r.tx_hash] = 1; });
     /* A published view has no replay log. attachBurns fills display lines and marks each with src. */
     function mineLine(l) { return mineTx[l.tx] || (l.src && l.src === ME); }
@@ -2527,7 +2531,9 @@
       if (!a) return toast(WL + ' returned no address.'); try { localStorage.setItem('xcpets-v2-me', a); localStorage.setItem('xcpets-xcpwallet-address', a); } catch (e) { }
       if (a !== ME) location.reload(); else toast('✓ ' + WL + ' connected'); }, function (e) { b.disabled = false; toast(e && e.code === 4001 ? 'You cancelled in the wallet.' : WL + ' connect failed: ' + ((e && e.message) || 'try again')); }); };
   function showTx(tx) { var w = world(), l = w.log.filter(function (x) { return x.tx === tx; })[0], r = S.rows.filter(function (x) { return x.tx_hash === tx; })[0]; if (!l) return;
-    $('txInfo').innerHTML = '<p class="small"><b>' + esc(l.kind) + '</b> · ' + esc(window.XcpSlots ? XcpSlots.text(l.msg) : l.msg) + '</p><table class="small"><tr><td>block</td><td>' + l.block + '</td></tr><tr><td>tx</td><td><code>' + esc(tx) + '</code></td></tr>' + (r ? '<tr><td>from</td><td>' + esc(r.source) + '</td></tr><tr><td>tag</td><td><code>' + esc(r.tag) + '</code></td></tr><tr><td>amount</td><td>' + fmt(r.amount) + ' XCPETS</td></tr>' : '') + '</table><p class="small muted">Burn sent from your ' + esc((window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet')) + '.</p>'; open('txBox'); }
+    $('txInfo').innerHTML = '<p class="small"><b>' + esc(l.kind) + '</b> · ' + esc(logNums(window.XcpSlots ? XcpSlots.text(l.msg) : l.msg)) + '</p><table class="small"><tr><td>block</td><td>' + l.block + '</td></tr><tr><td>tx</td><td style="word-break:break-all"><code>' + esc(tx) + '</code></td></tr>' + (r ? '<tr><td>from</td><td style="word-break:break-all">' + esc(r.source) + '</td></tr><tr><td>tag</td><td style="word-break:break-all"><code>' + esc(hexTag(r.tag)) + '</code></td></tr><tr><td>amount</td><td>' + txAmt(r) + ' XCPETS</td></tr>' : '') + '</table>' + (r && r.source === ME ? '<p class="small muted">Burn sent from your ' + esc((window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet')) + '.</p>' : ''); open('txBox'); }
+  /* Dec 3 2026 replay audit (fresh-eyes): chain rows carry quantity (sats) and a hex tag, so this box said "NaN XCPETS" and showed hex */
+  function txAmt(r) { var a = r.amount != null ? Number(r.amount) : Number(r.quantity) / 1e8; return isFinite(a) ? logNums(String(a)) : '?'; }
   ['pending', 'log'].forEach(function (id) { $(id).onclick = function (e) { var drop = e.target.closest('[data-drop]'); if (drop && window.V2Wallet && V2Wallet.dismissPending) { e.preventDefault(); V2Wallet.dismissPending(drop.getAttribute('data-drop')); renderLog(world()); return; } var a = e.target.closest('a[data-tx]'); if (!a) return; e.preventDefault(); showTx(a.dataset.tx); }; });
   /* pet-page-zombies (Nov 23 2026, Jake: one pet page for every pet): a risen zombie's old link play.html#pet-ID forwards to pet.html?id=ID,
    * which now feeds, pledges, resurrects and hunts it. Other pets still open the pop-up here ('More in the game' on the pet page). */
