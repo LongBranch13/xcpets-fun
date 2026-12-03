@@ -291,6 +291,10 @@
    * CURED (Mythic-fed, violet). Two bars: food (time left before it goes feral, then before it crumbles) and halo points toward a Resurrection.
    * Your zombie: the main button is Feed when it is feral or hungry, Resurrect when it has the points, else Add halo points; the others sit
    * beside it as small buttons. Someone else's: Hunt only when it is FERAL (cemHuntWhy), else when it can be hunted. Same burns as before. */
+  /* zombie-audit (Dec 3 2026): the Resurrect button signs at once, so its sheet title carries the stakes (as My Pets' confirm does): the chance,
+   * the halo pieces used up win or lose, and that a miss turns the zombie to dust. Evan lost #214378 and 1,070 pets on one 64% roll. */
+  function resTitle(w, V, z, b) { var Z = w.byId[z], r = Z && V.cemResInfo ? V.cemResInfo(w, Z, b) : null, n = r ? r.pets.length + r.gear.length : 0, nm = Z && Z.name ? Z.name + ' #' + z : '#' + z;
+    if (!r) return '😇 Resurrection of ' + nm; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
   function zstate(v) { return v.mfed ? ['cured', 'CURED'] : v.feral ? ['feral', 'FERAL'] : v.hungerLeft <= 144 ? ['hungry', 'HUNGRY'] : ['fed', 'FED']; }
   function zcardHtml(o, p) { var w = o.w, b = o.b, V = o.V, R = o.R, ME = o.ME, on = o.on, fmt = o.fmt, sa = o.sa, CE = V.CEM || {};
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
@@ -480,7 +484,7 @@
       if ((z = t.getAttribute('data-hunt'))) { var pend = huntWait(); window.V2HuntPicker.open({ w: w, V: V, R: R, me: ME, zombie: +z, block: b, pets: myLiving(), pending: pend, send: go }); if (pend && window.xcpLivingFill) window.xcpLivingFill(ME).then(function () { syncWorld(); var d = document.getElementById('huntPicker'); if (d && d._fill) d._fill(myLiving(), w); }); }
       else if ((z = t.getAttribute('data-zfeed'))) { var f = +zs.querySelector('[data-fpick="' + z + '"]').value, zf = +z; sgGo(w, f, 'feed it to zombie #' + zf, function () { go([V.cemPlan(w, 'zfeed', zf, [f], b)], '🍖 Zombie meal for #' + zf); }); }
       else if ((z = t.getAttribute('data-rpl'))) { var r = +zs.querySelector('[data-rpick="' + z + '"]').value, zr = +z; sgGo(w, r, 'pledge it to the Resurrection of #' + zr, function () { go([V.cemPlan(w, 'rpl', zr, [r], b)], '😇 Resurrection offering for #' + zr); }); }
-      else if ((z = t.getAttribute('data-res'))) go([V.cemPlan(w, 'resurrect', +z, null, b)], '😇 Resurrection of #' + z); });
+      else if ((z = t.getAttribute('data-res'))) go([V.cemPlan(w, 'resurrect', +z, null, b)], resTitle(w, V, +z, b)); });
     function pager(el, pages) { if (pages <= 1) { el.innerHTML = ''; return; } var bt = function (k, t, dis) { return '<button type="button" class="q" data-pg="' + k + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>'; };
       el.innerHTML = bt('first', '⏮ First', !st.page) + bt('prev', '◀ Prev', !st.page) + '<label class="small">Page <input type="number" min="1" max="' + pages + '" value="' + (st.page + 1) + '" data-pgin aria-label="Page number"> of ' + fmt(pages) + '</label>' + bt('next', 'Next ▶', st.page >= pages - 1) + bt('last', 'Last ⏭', st.page >= pages - 1); }
     function paint() { var pages = Math.max(1, Math.ceil((st.matched || 0) / PER)); st.page = Math.max(0, Math.min(st.page, pages - 1)); var L = st.list || [];
@@ -612,7 +616,7 @@
     function fill(C) { return C.ME && window.xcpLivingFill ? window.xcpLivingFill(C.ME).then(function () { return cur(); }, function () { return cur(); }) : Promise.resolve(C); }
     function busy(t, on) { if (!t) return; t.disabled = on; t.classList.toggle('cv2-busy', on); }
     el.addEventListener('click', function (e) { var t = e.target.closest('[data-zsac],[data-hunt],[data-res]'); if (!t || t.disabled) return; e.preventDefault(); var C = cur(), z = +(t.getAttribute('data-z') || t.getAttribute('data-hunt') || t.getAttribute('data-res'));
-      if (t.hasAttribute('data-res')) return go([C.V.cemPlan(C.w, 'resurrect', z, null, C.b)], '😇 Resurrection of #' + z);
+      if (t.hasAttribute('data-res')) return go([C.V.cemPlan(C.w, 'resurrect', z, null, C.b)], resTitle(C.w, C.V, z, C.b));
       busy(t, true); var kind = t.getAttribute('data-zsac');
       fill(C).then(function (C2) { busy(t, false);
         if (kind) return sgJs(function () { sacJs(function () { if (window.V2CemSacrifice) V2CemSacrifice.open({ kind: kind, z: z, w: C2.w, V: C2.V, R: C2.R, ME: C2.ME, b: C2.b, send: go }); }); });
