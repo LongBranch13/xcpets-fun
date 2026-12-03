@@ -31,7 +31,7 @@
     });
   }
   /* 2. the tag checker */
-  var NAMES = { hatch: 'hatch one egg', feed: 'feed pet #{petId}', breed: 'breed #{a} with #{b}', zap: 'open an Electric Egg case', hd: 'discard pets for good', hu: 'add discarded pets back', fight: 'fight', roll: 'roll gear', spin: 'spin the Pepe Wheel', pantry: 'Pantry: add XCPETS (pet:pp / pet:px also change the pet list). Before the Pantry opens it only feeds the community pet' };
+  var NAMES = { hatch: 'hatch one egg', feed: 'feed pet #{petId}', breed: 'breed #{a} with #{b}', zap: 'open a {box}', hd: 'discard pets for good', hu: 'add discarded pets back', fight: 'fight', roll: 'roll gear', spin: 'spin the Pepe Wheel', pantry: 'Pantry: add XCPETS (pet:pp / pet:px also change the pet list). Before the Pantry opens it only feeds the community pet' };
   function say(r, tag) {
     if (!tag) return '';
     if (!r || r.action === 'plain') {
@@ -40,7 +40,7 @@
         (near ? ' Game tags start with exactly <code>pet:</code> (no s, no spaces), like <code>pet:hatch</code> or <code>pet:feed:123</code>.' : '') + '</div>';
     }
     if (r.action === 'invalid' || r.action === 'rejected') return '<div class="tc-out tc-bad">🚫 <b>Broken game tag.</b> It starts like one but matches no action, so the game skips it and the XCPETS only feed the community pet. Check the spelling, the colons and the pet numbers.</div>';
-    var n = NAMES[r.action], what = n ? n.replace(/\{(\w+)\}/g, function (m, k) { return r[k] != null ? r[k] : '?'; }) : r.action;
+    var n = NAMES[r.action], what = n ? n.replace(/\{(\w+)\}/g, function (m, k) { return k === 'box' ? (r.stentor ? 'Stentorian Shriek Ark' : 'Electric Egg case') : r[k] != null ? r[k] : '?'; }) : r.action;
     return '<div class="tc-out tc-ok">✅ The game reads this as <b>' + esc(what) + '</b>' + (r.petId != null && !/#/.test(what) ? ' (pet #' + esc(r.petId) + ')' : '') +
       '. The rules still check the amount, the owner and the timing when it lands, so the page’s own buttons are the safest way to burn.</div>';
   }
