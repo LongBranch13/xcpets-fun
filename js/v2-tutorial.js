@@ -408,7 +408,7 @@
   ];
   function stats(w, me) {
     var s = { pets: 0, feeds: 0, best: 0, cur: 0, stage: 0, fights: 0, wins: 0, breeds: 0, hungry: 0, neglected: 0, tokens: 0 }, days = {};
-    (w.pets || []).forEach(function (p) {
+    ((window.V2Own && V2Own.ownerPets) ? V2Own.ownerPets(w, me) : (w.pets || [])).forEach(function (p) { /* the wallet's own index, never every pet in the world each tick */
       if (p.owner !== me || p.community) return; s.pets++;
       for (var d in (p.feedDays || {})) { days[d] = 1; s.feeds++; }
       s.stage = Math.max(s.stage, p.stage || 0); s.wins += p.wins || 0; s.fights += (p.wins || 0) + (p.losses || 0); s.breeds += p.breeds || 0;
@@ -465,7 +465,7 @@
     ['neglect', function (s) { return s.neglected > 0; }, '<b>Careful!</b> A pet is neglected (3+ days unfed). Feed it soon: after 7 days it dies.'],
     ['mythic', function (s) { return s.stage >= 5; }, '<b>MYTHIC!</b> Your other pets now reach Mythic at just ' + fmt(N.mythicLine) + ' care.']
   ];
-  var SHEETS = '.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv'; /* every sheet and full-screen pop-up (same list as css/screens.css 1) */
+  var SHEETS = '.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv, #psOv:not([hidden])'; /* every sheet and full-screen pop-up (same list as css/screens.css 1) */
   var lastKey = '', tipOpen = false;
   function playTick() {
     /* pet-flow-smoother: no coach tips while the hatch review (#packBox) is open; they wait until it closes (lastKey is not touched, so the next tick retries) */
@@ -474,6 +474,9 @@
     var me = V2UI.ME || null; if (!me) return; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
     questsPanel(s);
     if (tipOpen || document.querySelector('.tut-spot')) return; var seen = jget(TIPS);
+    /* veteran-quiet (Dec 3 2026, real-player replay: "Your pet is a Juvenile!" greeted a 30,271-pet wallet on a new device): the milestone tips
+     * are for a player reaching them for the first time. A wallet with a Mythic or more than 25 pets passed them long ago: mark them seen, show none. */
+    if ((s.stage >= 5 || s.pets > 25) && TIPLIST.some(function (t) { return !seen[t[0]]; })) { TIPLIST.forEach(function (t) { seen[t[0]] = true; }); try { localStorage.setItem(TIPS, JSON.stringify(seen)); } catch (e) { } return; }
     for (var i = 0; i < TIPLIST.length; i++) if (!seen[TIPLIST[i][0]] && TIPLIST[i][1](s)) { tipOpen = true; tip(TIPLIST[i][2], [['Got it', function () { tipOpen = false; }, 'btn']], TIPLIST[i][0]); break; }
   }
 
