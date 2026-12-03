@@ -4,6 +4,8 @@
  *  2. Badges on binder cards: NEW, time left before the order expires, and a warning when the pet starves
  *     before a buy could land (the buy check refuses those anyway; the badge says why before the tap).
  *  3. The empty binder becomes a front window with one button that opens "List my pet".
+ *  4. One button row: the scene's chip row (Binder, List my pet, Gift wrap, Trade, Token Press) named the same five places as the
+ *     Town bar stations above it (Buy, Sell, Trade, Gift Wrap, Token Press). The chips are hidden; the scene itself stays tappable.
  * It reads only V2Sales.scene.data() and the rules' own helpers, and redraws after the shop paints #shop. */
 (function () {
   'use strict';
@@ -64,13 +66,14 @@
     '.sl-new{background:#ffe14d}.sl-time{background:#cfe8ff}.sl-hun{background:#ffd7a8}.sl-warn{background:#ff6b6b;color:#fff}' +
     '.sl-front{grid-column:1/-1;text-align:center;padding:18px 12px;border:3px dashed #000;border-radius:14px;background:repeating-linear-gradient(45deg,#fff8,#fff8 10px,#ffe14d33 10px,#ffe14d33 20px)}' +
     '.sl-front .sl-sign{display:inline-block;margin-bottom:6px;padding:3px 10px;border:2px solid #000;border-radius:8px;background:#ff4fa3;color:#fff;font:900 13px/1.3 system-ui,sans-serif;letter-spacing:.06em}' +
-    '.sl-front p{margin:6px 0 10px}';
+    '.sl-front p{margin:6px 0 10px}#shScene.cs-on .cs-chips{display:none}';
   function addCss() { if ($('slCss')) return; var s = document.createElement('style'); s.id = 'slCss'; s.textContent = css; document.head.appendChild(s); }
 
   document.addEventListener('click', function (e) { var t = e.target; if (t && t.closest && t.closest('[data-slsell]')) { var sc = SC(); if (sc && sc.sellPick) sc.sellPick(); } });
   var mo = null;
   function watch() { var root = $('shop'); if (!root || mo) return; addCss(); decorate();
     mo = new MutationObserver(function () { if (!busy) setTimeout(decorate, 0); }); mo.observe(root, { childList: true }); }
+  try { addCss(); } catch (e) { } /* at load: the chip row never flashes */
   document.addEventListener('v2sales:ready', watch);
   if (SC() && SC().ready) watch();
   window.V2ShopLife = { feed: feed, badges: badges, decorate: decorate, _ago: ago };

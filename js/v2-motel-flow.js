@@ -3,7 +3,11 @@
  *     "Check in this pair" (V2Matchmaker.use: fills the same two guests the picker fills). A "Dip all" row shows while my pets rest (V2Matchmaker.dip).
  *  2) CHECK-IN TRAY: once both guests are picked, the check-in button (#ezBGo, the one real button) is mirrored in a tray pinned to the bottom of
  *     the screen while the real one is scrolled away. The tray's button presses #ezBGo, so every check before signing is the same.
- *  3) REQUEST BADGE: a 💌 count of live breed requests for my pets on the Places menu (Gooby's line) on every game page, opening the desk. */
+ *  3) REQUEST BADGE: a 💌 count of live breed requests for my pets on the Places menu (Gooby's line) on every game page, opening the desk.
+ *  4) YOUR ASKS: my own requests under the desk (waiting with hours left, said yes with the egg, expired with "ask again"). The "they said
+ *     YES" moment is the game's own "IT'S AN EGG!" reveal, which already plays for the egg an accepted request brings.
+ *  5) PLAIN WORDS: rules reasons on the motel page read as hours, not blocks ("resting, ~5 h left", "this pet already moved this block").
+ *  6) PHONE: the motel scene is a short strip on narrow screens, so the picker starts near the top. */
 (function () {
   'use strict';
   function $(id) { return document.getElementById(id); }
@@ -19,6 +23,10 @@
     '.mf-tray[hidden]{display:none}.mf-tray .mf-tl{grid-area:t;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:#f6efe2;line-height:1.3}.mf-tray .mf-tl b{font:9px/1.6 "Press Start 2P",monospace;color:#ffd24a;display:inline;margin-right:6px}.mf-tray button{font:20px Bangers,Impact,sans-serif;letter-spacing:1px;border:3px solid #000;box-shadow:3px 3px 0 #000;background:#7df37a;color:#071a07;padding:8px 12px;cursor:pointer;white-space:nowrap;grid-area:g;min-width:0;overflow:hidden;text-overflow:ellipsis}.mf-tray button:disabled{opacity:.5}' +
     '.mf-tray .mf-up{grid-area:u;background:#2c1f49;color:#f6efe2;font-size:16px;padding:8px}@media (min-width:700px){.mf-tray{grid-template-columns:1fr auto auto;grid-template-areas:"t u g"}}' +
     '.mf-badge{display:inline-block;margin-left:6px;background:#ff4fa3;color:#fff;border:2px solid #000;border-radius:10px;font:9px/1 "Press Start 2P",monospace;padding:3px 5px;vertical-align:middle}' +
+    '.mf-asks{margin:8px 0;border:3px solid #000;background:#241638;color:#f6efe2;padding:8px;box-shadow:3px 3px 0 #000}.mf-asks h4{margin:0 0 6px;font:10px/1.6 "Press Start 2P",monospace;color:#ffd24a}' +
+    '.mf-ask{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed #5b4880;font-size:13px;line-height:1.35}.mf-ask:first-of-type{border-top:0}.mf-ask .mf-st{flex:none;font:8px/1.5 "Press Start 2P",monospace;padding:3px 5px;border:2px solid #000}' +
+    '.mf-st.w{background:#cfe8ff;color:#06263a}.mf-st.y{background:#7df37a;color:#071a07}.mf-st.x{background:#555;color:#ddd}.mf-ask button{font:14px Bangers,Impact,sans-serif;border:2px solid #000;background:#ffd24a;color:#1b1030;padding:2px 8px;cursor:pointer}' +
+    '@media (max-width:560px){#motelScene canvas{max-height:132px;width:auto!important;max-width:100%;display:block;margin:0 auto}}' +
     '@media (prefers-reduced-motion:reduce){.mf-row{scroll-behavior:auto}}';
     document.head.appendChild(s); }
 
@@ -64,10 +72,42 @@
       if (!bd) { bd = document.createElement('span'); bd.className = 'mf-badge'; a.appendChild(bd); } bd.textContent = '💌 ' + n; bd.title = n + ' breed request' + (n === 1 ? '' : 's') + ' for your pets'; });
     var m = document.querySelector('a.np-motel'); if (m && n && !/#no-tail-motel$/.test(m.getAttribute('href') || '')) m.setAttribute('href', 'breed.html#no-tail-motel'); }
 
-  function after(w) { try { css(); picks(w); tray(); badge(); } catch (e) { if (window.console) console.warn('motel flow', e); } }
+
+  /* ---- 4) your own asks + the "they said YES" moment ---- */
+  function hrs(n) { n = Math.max(0, n | 0); var m = n * 10; return m < 60 ? '~' + Math.max(10, m) + ' min' : '~' + Math.round(m / 60) + ' h'; }
+  function eggOf(w, r) { var me = U().ME, L = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, me) : [];
+    for (var i = 0; i < L.length; i++) { var p = L[i], pa = p.parents || []; if (pa.indexOf(r.a) >= 0 && pa.indexOf(r.b) >= 0 && (p.hatchBlock == null || p.hatchBlock >= r.block)) return p; } return null; }
+  function asks(w) { var u = U(); if (!u || !u.ME || !w || !w.breedReqs) return []; var tip = (u.S && u.S().tip) || w.tip;
+    return w.breedReqs.filter(function (r) { return r.owner === u.ME; }).slice(-12).reverse().map(function (r) {
+      var st = r.used ? 'y' : u.reqLive && u.reqLive(r, tip) ? 'w' : 'x'; return { r: r, st: st, left: st === 'w' && u.reqLeft ? u.reqLeft(r, tip) : null, egg: st === 'y' ? eggOf(w, r) : null }; }); }
+  function nm(w, id) { var p = w.byId[id]; return esc((p && p.name) || 'Pet') + ' #' + id; }
+  function asksBox(w) { var at = $('motelReqs'); if (!at || !at.parentNode) return; var L = asks(w), el = $('mfAsks'), tip = (U().S && U().S().tip) || w.tip;
+    var recent = L.filter(function (x) { return x.st === 'w' || tip - x.r.block < 432; }).slice(0, 5); /* waiting asks always; answered and expired ones for ~3 days; at most 5 rows */
+    if (!el) { el = document.createElement('div'); el.id = 'mfAsks'; el.className = 'mf-asks'; at.parentNode.insertBefore(el, at.nextSibling); }
+    if (!recent.length) { el.hidden = true; el.innerHTML = ''; return; } el.hidden = false;
+    el.innerHTML = '<h4>📮 YOUR ASKS</h4>' + recent.map(function (x) { var r = x.r, who = nm(w, r.a) + ' asked ' + nm(w, r.b);
+      if (x.st === 'w') return '<div class="mf-ask"><span>' + who + '<br><span style="color:#b7a9c9">waiting on their owner · ⏳ ' + (x.left != null ? hrs(x.left) + ' left' : 'open') + '</span></span><span class="mf-st w">WAITING</span></div>';
+      if (x.st === 'y') return '<div class="mf-ask"><span>' + who + '<br><span style="color:#b7a9c9">they said yes 🎉' + (x.egg ? ' · <a href="pet.html?id=' + x.egg.id + '" style="color:#ffd24a">your egg #' + x.egg.id + '</a>' : '') + '</span></span><span class="mf-st y">SAID YES</span></div>';
+      return '<div class="mf-ask"><span>' + who + '<br><span style="color:#b7a9c9">no answer in time</span></span><button type="button" data-mf-again="' + r.a + ':' + r.b + '">ASK AGAIN</button></div>'; }).join('');
+    el.querySelectorAll('[data-mf-again]').forEach(function (b) { b.onclick = function () { var q = b.getAttribute('data-mf-again').split(':'), M = window.V2Matchmaker, A = w.byId[+q[0]], B = w.byId[+q[1]];
+      if (M && M.use && A && B) { M.use({ A: A, B: B }); setTimeout(tray, 300); } }; }); }
+
+  /* ---- 5) plain words for rules reasons on the motel page ---- */
+  var PLAIN = [[/breeding cooldown \((\d+) blocks? left\)/g, function (m, n) { return 'resting (' + hrs(+n) + ' left)'; }],
+    [/one move per pet per block/g, function () { return 'this pet already moved this block (try again in ~10 min)'; }],
+    [/\bpartner: /g, function () { return 'their pet: '; }], [/block hash pending/g, function () { return 'waiting for the next block'; }],
+    [/pet has a pending breed request/g, function () { return 'this pet is waiting on a breed request'; }]];
+  function plain(s) { PLAIN.forEach(function (p) { s = s.replace(p[0], p[1]); }); return s; }
+  function plainIn(root) { if (!root || !document.createTreeWalker) return; var tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, t;
+    while ((n = tw.nextNode())) { t = n.nodeValue; if (t && /cooldown|one move|partner: |hash pending|pending breed request/.test(t)) { var v = plain(t); if (v !== t) n.nodeValue = v; } } }
+  var PO = null; function plainWatch() { var roots = ['breedPanel', 'ezCheck', 'motelReqs', 'toasts'].map($).filter(Boolean); roots.forEach(plainIn);
+    if (PO || !window.MutationObserver || !roots.length) return; PO = new MutationObserver(function (ms) { ms.forEach(function (m) { plainIn(m.target.nodeType === 3 ? m.target.parentNode : m.target); }); });
+    roots.forEach(function (r) { PO.observe(r, { childList: true, subtree: true, characterData: true }); }); }
+
+  function after(w) { try { css(); picks(w); tray(); badge(); asksBox(w); plainWatch(); } catch (e) { if (window.console) console.warn('motel flow', e); } }
   function hook() { var E = window.V2Easy; if (!E || !E.breed || E.breed.__mf) return !!(E && E.breed && E.breed.__mf);
     var orig = E.breed; E.breed = function (w) { var r = orig.apply(this, arguments); after(w); return r; }; E.breed.__mf = true; return true; }
   if (!hook()) { var tries = 0, iv = setInterval(function () { if (hook() || ++tries > 60) clearInterval(iv); }, 500); }
   setInterval(function () { try { css(); badge(); } catch (e) { } }, 15000); /* the badge on pages without the motel, and after a new block */
-  window.V2MotelFlow = { after: after, tray: tray, badge: badge };
+  window.V2MotelFlow = { after: after, tray: tray, badge: badge, asks: asks, plain: plain, _hrs: hrs };
 })();
