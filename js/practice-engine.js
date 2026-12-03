@@ -108,6 +108,7 @@
     if (!(amt > 0)) throw err('That burn has no amount.');
     if (amt > l.bal + 1e-9) throw err('Not enough practice XCPETS. Tap "Refill" in the PRACTICE bar (it is pretend and free).');
     if (/^pet:hatchzap$/.test(T)) throw err('The Electric Shock Box (1,000 eggs) is not in practice.');
+    if (/^pet:hatchstentor$/.test(T)) throw err('The Stentorian Shriek Ark (1,000 eggs) is not in practice.');
     if (/^pet:hatch(12|144|wiz)$/.test(T) || (T === 'pet:hatch' && l.stats.hatched >= 1)) throw err('One practice pet per browser. Reset the practice pet if you want a new one.');
     if (/^pet:aura:/.test(T) || (/^pet:look:/.test(T) && /:ka:/.test(T + ':'))) throw err('Flame looks are not part of practice.');
     if (/^pet:(order|deed|unsell|swap|give|gives|sell)/.test(T) || plan.kind) throw err('Trading and gifting are real-wallet only. In practice, hatch, feed, gear up, fight and breed.');
