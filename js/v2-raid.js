@@ -69,7 +69,7 @@
    * (js/v2-pick.js): YOUR HITTER vs THE BOSS on top, "hits for about N" under it, then shelves of big sprite cards. Same raidPlan / raidWhy / confirm. */
   var PS = { shelf: 'best', st: {} }, PC = { k: '', all: null };
   function hitters(w, b, ME) { var V = window.V2Rules, k = [b, ME, w.pets.length, tip()].join('|'); if (PC.k === k && PC.w === w) return PC.all;
-    var min = V.raidPlan(0, w, b, 0).amount, all = []; for (var i = 0; i < w.pets.length; i++) { var p = w.pets[i]; if (p.owner !== ME || p.dead || p.released) continue; all.push({ p: p, why: V.raidWhy(w, p, ME, min, b) || null, m: V.raidMult(p) }); }
+    var min = V.raidPlan(0, w, b, 0).amount, all = [], P = V2Own.ownerPets(w, ME); for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.owner !== ME || p.dead || p.released) continue; all.push({ p: p, why: V.raidWhy(w, p, ME, min, b) || null, m: V.raidMult(p) }); }
     all.sort(function (x, y) { return (!!x.why - !!y.why) || y.m - x.m || x.p.id - y.p.id; }); PC = { k: k, w: w, all: all }; return all; }
   function dmg(p, a) { var V = window.V2Rules; return Math.floor((Number(a) || 0) * V.raidMult(p) / 100); }
   function attackBox(w, b, ME, R) { var V = window.V2Rules;

@@ -722,7 +722,7 @@
     $('page').style.display = 'block';
     var id = Number(new URLSearchParams(location.search).get('id')), w = M.world();
     if (!(id >= 1)) { var rm = String(location.pathname || '').match(/\/pet\/(\d+)\/?$/); if (rm) id = Number(rm[1]); else if (window.__XCPETS_PET_ID >= 1) id = Number(window.__XCPETS_PET_ID); }
-    if (!(id >= 1)) { var mineP = w.pets.filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
+    if (!(id >= 1)) { var mineP = V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
     var p = w.byId[id];
     if (!p) {
       /* smooth (Nov 26 2026): ask the server once per id. A pet it does not have (or #1765, which ensurePet leaves out) resolved null and pet() asked

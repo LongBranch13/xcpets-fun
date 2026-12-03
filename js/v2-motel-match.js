@@ -19,9 +19,9 @@
     out.sort(function (a, b) { return (b.p.tier - a.p.tier) || (a.p.id - b.p.id); }); return out.slice(0, 80); }
   function okPair(V, A, B, b) { if (A.id === B.id) return false; try { if (V.breedV2On && V.breedV2On(b) && V.kinWhy && V.kinWhy(A, B)) return false; if (V.resPairWhy && V.resPairWhy(A, B, b)) return false; } catch (e) { return false; } return true; }
   /* another ready pet of the same species and tier (the list keeps one per kind) */
-  function twin(w, ME, A) { var V = window.V2Rules, b = (w.tip || 0) + 1; for (var i = 0; i < w.pets.length; i++) { var q = w.pets[i]; if (q.owner === ME && q.id !== A.id && q.species === A.species && q.tier === A.tier && q.stage >= 3 && !V.breedable(q, b)) return q; } return null; }
+  function twin(w, ME, A) { var V = window.V2Rules, b = (w.tip || 0) + 1; var P = V2Own.ownerPets(w, ME); for (var i = 0; i < P.length; i++) { var q = P[i]; if (q.owner === ME && q.id !== A.id && q.species === A.species && q.tier === A.tier && q.stage >= 3 && !V.breedable(q, b)) return q; } return null; }
   function suggest(w, ME, tip) { var V = window.V2Rules, M = window.V2Motel; if (!V || !M || !M.odds || !w || !ME) return { picks: [], n: 0 };
-    var b = (tip || w.tip || 0) + 1, R = ready(w, V, ME, tip), mine = (window.V2UI && V2UI.mine ? V2UI.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })), own = {};
+    var b = (tip || w.tip || 0) + 1, R = ready(w, V, ME, tip), mine = (window.V2UI && V2UI.mine ? V2UI.mine(w) : V2Own.ownerPets(w, ME)), own = {};
     mine.forEach(function (p) { if (V.isHybrid(p.species)) own[roots(V, p.species)] = 1; });
     var all = [];
     for (var i = 0; i < R.length; i++) for (var j = i; j < R.length; j++) { var A = R[i].p, B = j === i ? (R[i].n > 1 ? twin(w, ME, A) : null) : R[j].p;
@@ -93,7 +93,7 @@
   function dipRows(w) { var U = window.V2UI, V = window.V2Rules, ME = U && U.ME; if (!V || !V.dipInfo || !V.dipOn || !w || !w.pets || !ME) return null;
     var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
     var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
-    (U.mine ? U.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
+    (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
       var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return;
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
     var O = { go: 0, wait: 1, dipped: 2, no: 3 }; rows.sort(function (x, y) { return O[x.st] - O[y.st] || y.I.cut - x.I.cut || x.p.id - y.p.id; });

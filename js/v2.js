@@ -311,7 +311,7 @@
    * (pet:mu takes an old mark off). The safe-tick burns go first in the same confirm sheet, then the unleash. At least one Mythic must stay on
    * the menu. mgMenu(w, me, b) = [{ id, safe }] for Mythics that are edible now or held back only by your own safe mark. */
   function mgMenu(w, me, b) { if (!V.mgEdibleWhy || !me) return []; var out = [];
-    w.pets.forEach(function (p) { if (p.owner !== me || !(p.stage === 5 || p.mythicCare || p.ascended)) return; var y = V.mgEdibleWhy(w, p, me, b); if (!y) out.push({ id: p.id, safe: false }); else if (y === 'kept safe by you') out.push({ id: p.id, safe: true }); });
+    V2Own.ownerPets(w, me).forEach(function (p) { if (p.owner !== me || !(p.stage === 5 || p.mythicCare || p.ascended)) return; var y = V.mgEdibleWhy(w, p, me, b); if (!y) out.push({ id: p.id, safe: false }); else if (y === 'kept safe by you') out.push({ id: p.id, safe: true }); });
     return out.sort(function (a, c) { return a.id - c.id; }); }
   function mgSafeTags(pre, ids) { var out = [], cur = []; ids.slice().sort(function (a, c) { return a - c; }).forEach(function (id) { var nx = cur.concat([id]), tag = pre + ':' + nx.map(function (x) { return x.toString(32).toUpperCase(); }).join('.'); if (tag.length > 34 && cur.length) { out.push(cur); cur = [id]; } else cur = nx; }); if (cur.length) out.push(cur);
     return out.map(function (g) { return { tag: pre + ':' + g.map(function (x) { return x.toString(32).toUpperCase(); }).join('.'), amount: 0.00000001, petIds: g, petId: g[0], label: (pre === 'pet:ms' ? '🛡️ Keep safe ' : 'Back on the menu ') + g.length + ' Mythic' + (g.length > 1 ? 's' : '') }; }); }
@@ -419,7 +419,7 @@
    * that really eat (V.frEats: no Mythic, no pet away on a quest) and use ONE pet:fr burn for the total (more only if the 34-byte tag can't hold the
    * runs), whenever that is no more burns than the old plan. Below the gate: exactly the old plans. */
   function runsOn(w, nb) { var b = nb != null ? nb : ((w && w.tip) || 0); return !!(V.feedRunsOn && V.feedRunsOn(b)) ? b : null; }
-  function eaters(w, me, ids, nb) { return (ids || w.pets.filter(function (p) { return p.owner === me; }).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && (V.ownEats ? V.ownEats(p, me, nb) : p.owner === me && V.frEats(p, nb)); }); } /* Dec 1 2026: V.ownEats also leaves out pets discarded on chain (the rules refuse their meals) */
+  function eaters(w, me, ids, nb) { return (ids || V2Own.ownerPets(w, me).map(function (p) { return p.id; })).filter(function (id) { var p = w.byId[id]; return p && (V.ownEats ? V.ownEats(p, me, nb) : p.owner === me && V.frEats(p, nb)); }); } /* Dec 1 2026: V.ownEats also leaves out pets discarded on chain (the rules refuse their meals) */
   function feedQold(w, me, ids, nb, list) { var q = V.feedQueue(w, me, ids, faNb(w, nb, list)); return (FEED_ALL_PAUSED || list) ? q.filter(function (p) { return !isFeedAllTag(p.tag); }) : q; }
   /* Nov 23 2026 (a 29,000-pet wallet 'can't even feed my pets'): runs (pet:fr) and feed-all tags (pet:fa/fx/fy) name pets by their place in
    * the owner's WHOLE list, and their amount is for every hungry pet. While the list is still arriving in pages that list is short here, so the
@@ -530,7 +530,7 @@
    * autoStarSeen set means a later un-star is respected. UI/localStorage only. */
   function autoStarBackfill(w) { if (!ME || !w || !w.pets) return; var sk = 'xcpets-v2-autoStarSeen-' + NET + '-' + ME, seen; try { seen = JSON.parse(localStorage.getItem(sk) || '[]'); } catch (e) { seen = []; }
     var ss = {}; seen.forEach(function (id) { ss[id] = 1; }); var l = keptIds(), ks = {}; l.forEach(function (id) { ks[id] = 1; }); var n = 0, add = 0;
-    w.pets.forEach(function (p) { if (p.owner !== ME || p.dead || p.released || ss[p.id]) return; if (p.lastFed == null && !Object.keys(p.feedDays || {}).length) return;
+    V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || p.dead || p.released || ss[p.id]) return; if (p.lastFed == null && !Object.keys(p.feedDays || {}).length) return;
       seen.push(p.id); add++; if (!ks[p.id]) { l.push(p.id); ks[p.id] = 1; n++; } });
     if (!add) return; try { localStorage.setItem(sk, JSON.stringify(seen)); if (n) localStorage.setItem(keepKey(), JSON.stringify(l)); } catch (e) { }
     if (n) { document.querySelectorAll('.keepbtn[data-keep]').forEach(function (b) { if (ks[b.dataset.keep]) { b.textContent = '★'; b.setAttribute('aria-pressed', 'true'); } }); toast('★ ' + fmt(n) + ' fed pet' + (n > 1 ? 's' : '') + ' starred: never discarded.', 8000); } }
@@ -1569,7 +1569,7 @@
   }
   $('cfNo').addEventListener('click', function () { feedTok++; });
   if (FEED_ALL_PAUSED) { $('bFeedHungry').style.display = 'none'; $('bFeedHungry').insertAdjacentHTML('afterend', '<span class="small muted" id="faPaused">' + FA_NOTE + '</span>'); }
-  $('bFeedHungry').onclick = function () { if (FEED_ALL_PAUSED) return toast(FA_NOTE); var w = world(); feedAsync('Feed all hungry pets', w.pets.filter(function (p) { return p.owner === ME; }).map(function (p) { return p.id; })); };
+  $('bFeedHungry').onclick = function () { if (FEED_ALL_PAUSED) return toast(FA_NOTE); var w = world(); feedAsync('Feed all hungry pets', V2Own.ownerPets(w, ME).map(function (p) { return p.id; })); };
   $('bFeedSel').onclick = function () { feedAsync('Feed selected pets', window.UXB && UXB.shownSel ? UXB.shownSel(sel()) : sel(), true); }; /* mypets-species-filter: only the checked pets that are shown */
   $('bRoll').onclick = function () { var ids = pickIds(), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), q = V.rollQueue(world(), ME, ids, rn); if (!ids.length) return toast('☑ Tick pets in My Pets first: the roll acts on your selected pets.'); var sp = ids.length + ' selected pet' + (ids.length === 1 ? '' : 's'), wh = q.length && q[0].tag === 'pet:spin'; confirmPlans(wh ? '🎡 ' + q.length + ' wheel spin' + (q.length === 1 ? '' : 's') + ' for your ' + sp + ' (' + rn + ' each; the wheel picks a random pet)' : '🎲 Roll gear for your ' + sp + ' · ' + q.length + ' roll' + (q.length === 1 ? '' : 's'), q); }; /* mypets-checkbox: selected pets */
   if ($('bRelease')) $('bRelease').onclick = function () { if (V.retiredUI && V.retiredUI(world())) return toast('Release (pet:rel) was retired at block ' + V.retireGate() + '. Use Discard instead.'); if (!S.sel.length) return toast('Select pets first'); confirmPlans('Release ' + S.sel.length + ' pets (max ' + V.MAX_RELEASE_PER_BURN + ' per burn)', V.releaseBatches(sel())); };
@@ -2177,15 +2177,15 @@
    * mark it left last time. It keeps the seen keys (once per tx) and plays through the same queue / 'While you were away' hold. Display only. */
   var LIFE_PV = /[?&]anim=(hatch|hatch-bulk|feed|feed-many|stage|mythic|starve|god|birth-[a-z]+|sold|bought|listed|closed|gift-in|gift-out|swap|gear|hunt-won|hunt-lost|altar|arrival|grant)(&|$)/.test(location.search);
   function lifeReduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
-  function withLife(cb) { if (window.V2LifeAnim) return cb(true); var q = withLife.q = withLife.q || []; q.push(cb); if (q.length > 1) return; var t = document.createElement('script'); t.src = 'js/v2-life-anim.js?v=df6ba528e5';
+  function withLife(cb) { if (window.V2LifeAnim) return cb(true); var q = withLife.q = withLife.q || []; q.push(cb); if (q.length > 1) return; var t = document.createElement('script'); t.src = 'js/v2-life-anim.js?v=tw1203a';
     var fin = function (ok) { var a = withLife.q; withLife.q = []; a.forEach(function (f) { try { f(ok); } catch (e) { if (window.console) console.warn('life anim', e); } }); }; t.onload = function () { fin(true); }; t.onerror = function () { fin(false); }; document.body.appendChild(t); }
   function lifeNeeded(w) { if (!ME || !w || !w.log) return false; var m = 0; try { m = Number(localStorage.getItem('xcpets-life-mark-' + ME)) || 0; } catch (e) { return false; } if (!m) return true; var tip = S.tip || w.tip || 0; if (tip <= m) return false;
     for (var i = w.log.length - 1; i >= 0 && w.log[i].block > m; i--) { var l = w.log[i]; if (l.kind === 'feed' && (l.petIds || [l.petId]).some(function (id) { var p = w.byId[id]; return p && p.owner === ME; })) return true; }
     var G = w.giftLog || []; for (var j = G.length - 1; j >= 0 && G[j].block > m; j--) if (G[j].from === ME || G[j].to === ME) return true;
     if ((w.listings || []).some(function (L) { return L && (L.seller === ME || L.buyer === ME) && (L.block > m || L.soldBlock > m || (L.status === 'open' && ((L.endBlock > m) || (L.expire + 1 > m && L.expire < tip + 1)))); })) return true;
     var CM = w.cem; if (CM && ((CM.hunts || []).some(function (H) { return H && H.by === ME && H.block > m; }) || (CM.altarList || []).some(function (A) { return (A.pledges || []).some(function (q) { return q && q.src === ME && q.block > m; }); }))) return true; /* pixel-anims batch 5: my hunts + altar pledges */
-    if (w.pets.some(function (p) { return p.owner === ME && (p.supreme || p.contest || p.burnLord) && p.hatchBlock > m; }) || (w.founderGranted > m || Object.keys(w.items || {}).some(function (k) { var it = w.items[k]; return it && it.owner === ME && it.src === 'ft-flag-grant' && it.grantBlock > m; }))) return true; /* pixel-anims batch 7: 1-of-1 / edition eggs and gear grants */
-    return w.pets.some(function (p) { return p.owner === ME && ((p.dead && p.deathBlock > m && p.deathBlock <= tip) || (p.resurrected && p.resurrected.block > m)); }); }
+    if (V2Own.ownerPets(w, ME).some(function (p) { return p.owner === ME && (p.supreme || p.contest || p.burnLord) && p.hatchBlock > m; }) || (w.founderGranted > m || Object.keys(w.items || {}).some(function (k) { var it = w.items[k]; return it && it.owner === ME && it.src === 'ft-flag-grant' && it.grantBlock > m; }))) return true; /* pixel-anims batch 7: 1-of-1 / edition eggs and gear grants */
+    return V2Own.ownerPets(w, ME).some(function (p) { return p.owner === ME && ((p.dead && p.deathBlock > m && p.deathBlock <= tip) || (p.resurrected && p.resurrected.block > m)); }); }
   function notifyLife(w) { if (LIFE_PV) { LIFE_PV = false; withLife(function (ok) { if (ok) V2LifeAnim.preview(world(), ME); }); return; } if (!lifeNeeded(w)) return; dataSeen();
     withLife(function (ok) { if (!ok) return; var LA = window.V2LifeAnim, w2 = world(), q = LA.collect(w2, ME, S.tip || w2.tip || 0);
       q.forEach(function (ev) { queueAnim(function () { LA.play(ev, { w: world() }); }, LA.caption(ev, w2).slice(0, 70)); }); }); }

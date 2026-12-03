@@ -15,7 +15,7 @@
   function left(blocks) { var m = Math.max(0, blocks) * 10, h = Math.floor(m / 60); return h >= 24 ? Math.floor(h / 24) + 'd ' + (h % 24) + 'h' : h ? h + 'h' : Math.max(1, m) + ' min'; }
   /** danger(w, me, tip) -> [{ p, left }] the wallet's living, non-Mythic one-of-a-kind pets that starve within 2 days, soonest first. */
   function danger(w, me, tip) { if (!w || !w.pets || !me || tip == null) return [];
-    var out = []; for (var i = 0; i < w.pets.length; i++) { var p = w.pets[i]; if (p.owner !== me || !isOne(p) || p.dead || p.released || p.community || p.mythicCare || p.stage === 5 || p.ascended || p.zombie || p.deathBlock == null) continue;
+    var out = [], P = V2Own.ownerPets(w, me); for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.owner !== me || !isOne(p) || p.dead || p.released || p.community || p.mythicCare || p.stage === 5 || p.ascended || p.zombie || p.deathBlock == null) continue;
       var l = p.deathBlock - tip; if (l <= AMBER) out.push({ p: p, left: l }); }
     return out.sort(function (a, b) { return a.left - b.left; }); }
   var last = '';

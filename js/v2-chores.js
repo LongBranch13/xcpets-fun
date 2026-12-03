@@ -56,7 +56,7 @@
      * chores burn was charged for every discarded hungry pet (294,249 XCPETS for 146 real meals). Both kinds of discard are left out now. */
     var ph = {}; try { ph = (u.pendingFeedIds && u.pendingFeedIds().hd) || {}; } catch (e) { } /* Nov 25 2026: discard burns still waiting to confirm count as discarded */
     var dz = { set: h, pend: ph }; /* Nov 26 2026: V2Own.discarded is the one answer (browser pile, on chain, or still confirming) */
-    w.pets.forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
+    V2Own.ownerPets(w, u.ME).forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
     var mh = null; try { mh = window.V2MythHold ? V2MythHold.split(w, u.ME, ids, nb) : null; } catch (e) { } if (mh) ids = mh.keep; /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js) */
     var set = new Set(ids); ids.indexOf = function (x) { return set.has(x) ? 0 : -1; }; /* the planner asks ids.indexOf(id) >= 0 per pet; a Set keeps big wallets fast */
     var P = v.dailyChoresPlan(w, u.ME, nb, { ids: ids }); if (!P) return null;

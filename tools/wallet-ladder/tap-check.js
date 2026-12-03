@@ -1,0 +1,183 @@
+#!/usr/bin/env node
+/* Tap robot (Dec 3 2026, Jake, after a day of big-wallet freezes on TAPS, not loads: the zombie hunt's pre-sign check walked every pet in the
+ * game, the raise altar's Legendary chip froze, gmoney's Play "Page Unresponsive"). The wallet ladder loads pages; this one PRESSES them.
+ *
+ * As a giant wallet (the rig's made-up 100,000-pet wallet, rig.js --giant) and the biggest real wallets, at phone speed (4x CPU), with a
+ * returning player's Discard pile, it opens each page and presses every chip, filter, tab, picker, toggle and action button it can see,
+ * dialogs first (so a flow goes all the way to its Sign button), then closes the dialog and goes on. Each press is timed: the longest
+ * main-thread task from the press until the page is quiet again. A press over the budget (--budget, default 1000 ms at 4x CPU, about
+ * 250 ms on a normal phone) FAILS the run.
+ *
+ * Signing: a pretend XCP Wallet is connected, and V2Wallet.send / sendDex are replaced the moment the page creates V2Wallet: each burn the
+ * page asks for is recorded and run through the SIGN GATE's dry run instead (the judge the real send uses: the game check
+ * V2Split.checkPlans on a fast page, V2Wallet._pageJudge on a full page, then V2Wallet.signGate on the judge's answer), timed, and then
+ * refused like a wallet Cancel. Nothing can be signed: there is no wallet, and every request outside the local rig is blocked.
+ * A dry run whose check CRASHES or takes over --judge-ms fails the run; a rules refusal ("not enough XCPETS", "pet is busy") is normal.
+ *
+ * Signatures: buttons are grouped by what they say with numbers blanked, so the "Feed" button on 30,000 pet cards is pressed once.
+ * Links to other pages are never followed (a page that navigates anyway is reopened).
+ *
+ *   node tools/layout-check/rig.js --giant 100000 --data /tmp/xcpets-giant &   (prints "ready")
+ *   node tools/wallet-ladder/tap-check.js --rungs giant,biggest --cpu 4 --returning [--pages play.html,cemetery.html] [--json out.json]
+ * Known findings: tools/wallet-ladder/allow.txt (any part of "rung | page | tap-freeze | <button>"), each with an owner. */
+'use strict';
+const fs = require('fs'), path = require('path');
+const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); return i >= 0 && A[i + 1] != null ? A[i + 1] : d; };
+const ROOT = path.resolve(__dirname, '../..');
+const BASE = opt('--base', 'http://127.0.0.1:8090'), SYNC = opt('--sync', 'http://127.0.0.1:8135');
+const CPU = +opt('--cpu', 4), BUDGET = +opt('--budget', 1000), JUDGE_MS = +opt('--judge-ms', 90000), MAX_TAPS = +opt('--max-taps', 60), PAGE_S = +opt('--page-secs', 300);
+const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', '');
+const GIANT = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
+const PAGES = opt('--pages', 'play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,rare-room.html,pantheon.html,pet.html?id=MINE,index.html').split(',');
+const GAME = /^(play|fight|breed|rare-room|raid|cemetery|shop|pantheon|petdex|pet)\.html/;
+/* never pressed: leaves the wallet, wipes saved state, or reloads (the robot would measure the reload, not the tap) */
+const SKIP = /disconnect|log ?out|sign ?out|switch wallet|reset|clear (all|cache|data|saved)|reload|forget|delete my|start over|download|export|copy (link|address)|share|tweet|telegram/i;
+
+function chromium() { for (const p of [process.env.PW, 'playwright', 'playwright-core']) { if (!p) continue; try { return require(p).chromium; } catch (e) {} } throw new Error('playwright not found'); }
+function giantPile() { try { return JSON.parse(fs.readFileSync(opt('--giant-pile', '/tmp/xcpets-giant/giant-pile.json'), 'utf8')); } catch (e) { return []; } }
+function pileFor(addr) { try { const p = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/pets.json'), 'utf8')), C = p.cols, io = C.indexOf('owner'), is = C.indexOf('status'), D = p.dict.owner;
+  const ids = p.pets.filter(r => D[r[io]] === addr && r[is] === 0).map(r => r[0]); return ids.slice(0, ids.length - Math.ceil(ids.length / 100)); } catch (e) { return []; } }
+
+/* runs in every page before its own scripts */
+const INIT = (o) => {
+  try {
+    localStorage.setItem('xcpets-v2-me', o.me); localStorage.setItem('xcpets-xcpwallet-address', o.me);
+    if (o.pile && o.pile.length) localStorage.setItem('xcpets-hidden-mainnet-' + o.me, JSON.stringify(o.pile));
+    ['xcpets-tut-done', 'xcpets-tut-seen', 'xcpets-tut-coach-skip'].forEach(k => localStorage.setItem(k, '1'));
+    if (o.sync) localStorage.setItem('xcpets-sync', o.sync);
+  } catch (e) {}
+  window.__longAt = []; window.__tap = { burns: [] };
+  try { new PerformanceObserver(l => l.getEntries().forEach(e => window.__longAt.push([e.startTime, Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] }); } catch (e) {}
+  window.open = function () { return null; };
+  const fake = { isPlaytest: true, request: (q) => { const m = q && q.method || q;
+    if (m === 'xcp_requestAccounts' || m === 'xcp_accounts') return Promise.resolve({ accounts: [o.me], address: o.me });
+    if (m === 'xcp_getNetwork') return Promise.resolve('mainnet');
+    return Promise.reject(Object.assign(new Error('tap robot: not a real wallet'), { code: 4001 })); } };
+  try { Object.defineProperty(window, 'xcpwallet', { value: fake, configurable: true }); } catch (e) {}
+  const refuse = () => { const e = new Error('Cancelled. Nothing was signed or sent. (tap robot)'); e.cancelled = true; e.retry = true; e.code = 4001; return e; };
+  const dry = (w, plan, viewed, dex) => {
+    const rec = { tag: dex ? 'dex:' + (plan && plan.kind) : plan && plan.tag, amount: plan && plan.amount, t0: performance.now() };
+    window.__tap.burns.push(rec);
+    let VS = null; try { VS = window.V2Mock && V2Mock.state && V2Mock.state(); } catch (e) {}
+    const me = viewed || o.me;
+    let p;
+    try {
+      if (dex) p = Promise.resolve({ judge: null, by: 'dex' });
+      else if (VS && VS.view && window.V2Split && V2Split.checkPlans) p = Promise.race([V2Split.checkPlans([plan]), new Promise(r => setTimeout(() => r({ timeout: true }), o.judgeMs))])
+        .then(out => out && out.timeout ? { err: 'the check did not answer in ' + Math.round(o.judgeMs / 1000) + ' s' } : !out || out.ok === false ? { err: (out && out.skip && out.skip[0]) || 'the check did not finish' }
+          : out.skip && out.skip.length ? { why: out.skip[0] } : { judge: { tip: Number(out.tip || out.server) || 0, by: out.server ? 'server' : 'device' } });
+      else { const pj = w._pageJudge(plan, me); p = Promise.resolve(pj.err ? (pj.err.gate === 'rules' ? { why: pj.err.message } : { err: pj.err.message, code: pj.err.gate }) : { judge: pj.judge }); }
+    } catch (e) { p = Promise.resolve({ err: 'the dry run threw: ' + String(e && e.message || e).slice(0, 160) }); }
+    return p.then(r => {
+      rec.ms = Math.round(performance.now() - rec.t0); rec.by = r.judge ? r.judge.by : r.by || ''; if (r.why) rec.why = String(r.why).slice(0, 160); if (r.err) { rec.err = String(r.err).slice(0, 200); rec.code = r.code || ''; }
+      if (r.judge && w.signGate) { const no = w.signGate({ prod: true, kind: 'burn', tip: VS && VS.tip, chainTip: VS && VS.chainTip, judge: r.judge, rate: 5, tier: 'auto', raw: null }); if (no) rec.gate = no.code; }
+      throw refuse();
+    });
+  };
+  let W;
+  const hook = (w) => { if (!w || w.__tap) return w; w.__tap = true;
+    w.send = function (plan, viewed) { return dry(w, plan, viewed, false); };
+    w.sendDex = function (plan) { return dry(w, plan, null, true); };
+    w.current = function () { return o.me; }; w.connect = function () { return Promise.resolve(o.me); };
+    return w; };
+  try { Object.defineProperty(window, 'V2Wallet', { configurable: true, get: () => W, set: (v) => { W = hook(v); } }); } catch (e) {}
+};
+
+/* runs in the page: every visible thing a player can press, tagged data-tapi, newest dialog first */
+const ENUM = (skipSrc) => {
+  const SK = new RegExp(skipSrc, 'i'), out = [], seen = new Set();
+  document.querySelectorAll('[data-tapi]').forEach(e => e.removeAttribute('data-tapi'));
+  const vis = (el) => { const r = el.getBoundingClientRect(); if (!(r.width > 2 && r.height > 2)) return false; try { if (el.checkVisibility && !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false; } catch (e) {} return true; };
+  const DLG = '[role=dialog],dialog[open],[aria-modal=true],.modal,.sheet,[class*="sheet"],[class*="modal"],[class*="drawer"],[class*="overlay"],[class*="popup"]';
+  const Q = 'button,[role=button],[role=tab],[role=switch],[role=menuitem],[role=option],summary,label.chip,.chip,.pill,[data-act],[data-tab],[data-filter],[data-sort],[onclick],xc-select,select,input[type=checkbox],input[type=radio],a[href^="#"],a[href^="javascript"],a:not([href])[class]';
+  const els = document.querySelectorAll(Q);
+  for (let i = 0; i < els.length && out.length < 500; i++) {
+    const el = els[i];
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true' || el.closest('[inert]')) continue;
+    if (el.tagName === 'A' && el.getAttribute('href') && !/^(#|javascript)/.test(el.getAttribute('href'))) continue;
+    /* a span or chip inside something pressable: the outer one is enough (a real button inside a pressable card still counts) */
+    if (!/^(BUTTON|INPUT|SELECT|SUMMARY|XC-SELECT)$/.test(el.tagName) && el.getAttribute('role') !== 'button' && el.parentElement && el.parentElement.closest(Q)) continue;
+    const text = ((el.getAttribute('aria-label') || '') + ' ' + (el.innerText || el.value || el.title || '')).replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (SK.test(text)) continue;
+    const dlg = el.closest(DLG);
+    const sig = [el.tagName.toLowerCase(), el.id || '', (typeof el.className === 'string' ? el.className.split(/\s+/)[0] : ''), el.getAttribute('data-act') || el.getAttribute('data-tab') || el.getAttribute('data-filter') || '', text.replace(/[\d,.]+/g, '#').slice(0, 40), dlg ? 'D' : ''].join('|');
+    if (seen.has(sig)) continue;
+    if (!vis(el)) continue;
+    seen.add(sig); el.setAttribute('data-tapi', String(out.length));
+    let z = 0; if (dlg) { const cs = getComputedStyle(dlg); z = 1 + (parseInt(cs.zIndex, 10) || 0); }
+    out.push({ i: out.length, sig, text: text || el.tagName.toLowerCase(), dlg: z, kind: el.tagName === 'SELECT' ? 'select' : 'click' });
+  }
+  return out;
+};
+
+async function steady(pg, page) {
+  if (GAME.test(page)) { try { await pg.waitForFunction(() => { try { const w = V2Mock.world(), n = w && w.tip > 0 && w.pets ? w.pets.length : -1; const s = window.__tapSteady || (window.__tapSteady = { n: -2, k: 0 }); s.k = n >= 0 && n === s.n ? s.k + 1 : 0; s.n = n; return s.k >= 3; } catch (e) { return false; } }, null, { timeout: 180000, polling: 1000 }); } catch (e) { return false; } }
+  await pg.waitForTimeout(4000); return true;
+}
+/* quiet = no long task in the last 600 ms (or 8 s passed); returns the longest task since t */
+async function settle(pg, t) {
+  const end = Date.now() + 8000; await pg.waitForTimeout(400);
+  while (Date.now() < end) { const q = await pg.evaluate(() => { const L = window.__longAt, now = performance.now(); return !L.length || L[L.length - 1][0] + L[L.length - 1][1] < now - 600; }).catch(() => true); if (q) break; await pg.waitForTimeout(250); }
+  return pg.evaluate((t) => Math.max(0, ...window.__longAt.filter(x => x[0] + x[1] >= t).map(x => x[1])), t).catch(() => -1);
+}
+
+(async () => {
+  const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'ladder.json'), 'utf8'));
+  L.rungs.giant = { addr: GIANT, alive: 100000, gone: 0, first: 0, why: 'made-up: 100,000 pets (rig.js --giant)' };
+  const rungs = opt('--rungs', 'giant,biggest').split(',').filter(r => L.rungs[r]);
+  let allow = []; try { allow = fs.readFileSync(path.join(__dirname, 'allow.txt'), 'utf8').split('\n').map(s => s.trim()).filter(s => s && s[0] !== '#'); } catch (e) {}
+  const browser = await chromium().launch(Object.assign({ args: ['--no-sandbox', '--disable-dev-shm-usage'] }, process.env.CHROME ? { executablePath: process.env.CHROME } : {}));
+  const origins = [BASE, SYNC].map(u => new URL(u).origin), report = [], taps = [], burns = [];
+  for (const rung of rungs) {
+    const R = L.rungs[rung]; console.log('\n== ' + rung + ': ' + R.addr.slice(0, 12) + '… (' + R.why + ')');
+    const cx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await cx.addInitScript(INIT, { me: R.addr, sync: SYNC, judgeMs: JUDGE_MS, pile: !RETURNING ? null : rung === 'giant' ? giantPile() : pileFor(R.addr) });
+    await cx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('data:') || u.startsWith('blob:') || origins.some(o => u.startsWith(o))) return r.continue(); return r.abort(); });
+    for (const page0 of PAGES) {
+      const page = page0.replace('MINE', String(R.first || 42)), url = BASE + '/' + page, add = (kind, detail, btn) => report.push({ rung, page, kind, btn: btn || '', detail });
+      const pg = await cx.newPage(), errs = []; pg.on('pageerror', e => errs.push(String(e.message || e).split('\n')[0].slice(0, 160))); pg.on('dialog', d => d.dismiss().catch(() => {}));
+      if (CPU > 1) { try { const s = await cx.newCDPSession(pg); await s.send('Emulation.setCPUThrottlingRate', { rate: CPU }); } catch (e) {} }
+      const open = async () => { await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 }); return steady(pg, page); };
+      try { if (!(await open())) { add('never-loaded', 'the world never arrived (180 s)'); await pg.close(); continue; } } catch (e) { add('load-failed', String(e.message || e).slice(0, 160)); await pg.close(); continue; }
+      const done = new Set(), t0 = Date.now(); let n = 0, worst = { ms: 0 }, escapes = 0;
+      while (n < MAX_TAPS && Date.now() - t0 < PAGE_S * 1000) {
+        let list = []; try { list = await pg.evaluate(ENUM, SKIP.source); } catch (e) { break; }
+        const fresh = list.filter(c => !done.has(c.sig)), top = Math.max(0, ...fresh.map(c => c.dlg));
+        const next = fresh.filter(c => c.dlg === top)[0] || fresh[0];
+        if (!next) { if (list.some(c => c.dlg) && escapes < 3) { escapes++; await pg.keyboard.press('Escape').catch(() => {}); await pg.waitForTimeout(500); continue; } break; }
+        done.add(next.sig); n++;
+        const b0 = await pg.evaluate(() => window.__tap.burns.length).catch(() => 0);
+        const t = await pg.evaluate(() => performance.now()).catch(() => 0), w0 = Date.now();
+        try {
+          const loc = pg.locator('[data-tapi="' + next.i + '"]').first();
+          if (next.kind === 'select') { const vals = await loc.evaluate(s => Array.from(s.options).map(o => o.value)); if (vals.length > 1) await loc.selectOption(vals[vals.length - 1], { timeout: 3000 }); }
+          else await loc.click({ timeout: 3000 });
+        } catch (e) { try { await pg.evaluate((i) => { const el = document.querySelector('[data-tapi="' + i + '"]'); if (el) el.click(); }, next.i); } catch (e2) { continue; } }
+        let ms = await settle(pg, t);
+        /* a burn: wait for its dry run (the check can build a world on this device first) */
+        const nb = await pg.evaluate(() => window.__tap.burns.length).catch(() => b0);
+        if (nb > b0) { const until = Date.now() + JUDGE_MS + 5000; while (Date.now() < until && !(await pg.evaluate((b0) => window.__tap.burns.slice(b0).every(x => x.ms != null), b0).catch(() => true))) await pg.waitForTimeout(500);
+          ms = Math.max(ms, await pg.evaluate((t) => Math.max(0, ...window.__longAt.filter(x => x[0] + x[1] >= t).map(x => x[1])), t).catch(() => 0));
+          const got = await pg.evaluate((b0) => window.__tap.burns.slice(b0), b0).catch(() => []);
+          got.forEach(b => { burns.push(Object.assign({ rung, page, btn: next.text }, b)); console.log('      burn ' + String(b.tag).slice(0, 48) + ' -> ' + (b.err ? 'CHECK FAILED: ' + b.err : b.why ? 'refused by the rules: ' + b.why : 'approved by ' + b.by + (b.gate ? ', gate ' + b.gate : '')) + ' (' + b.ms + ' ms)');
+            if (b.err) add('dry-run', 'the pre-sign check failed on ' + b.tag + ': ' + b.err, next.text); }); }
+        taps.push({ rung, page, btn: next.text, sig: next.sig, ms, wall: Date.now() - w0 });
+        if (ms > worst.ms) worst = { ms, btn: next.text };
+        if (ms > BUDGET) add('tap-freeze', 'pressing "' + next.text + '" froze the page ' + ms + ' ms (budget ' + BUDGET + ' ms at ' + CPU + 'x CPU)', next.text);
+        if (ms > BUDGET / 2) console.log('    ' + String(ms).padStart(5) + ' ms  ' + next.text);
+        if (pg.url().split('#')[0] !== url.split('#')[0]) { try { await open(); } catch (e) { break; } }
+      }
+      errs.slice(0, 4).forEach(e => add('script-error', e));
+      console.log('  ' + page.padEnd(22) + String(n).padStart(3) + ' presses, worst ' + worst.ms + ' ms' + (worst.btn ? ' ("' + worst.btn + '")' : ''));
+      await pg.close();
+    }
+    await cx.close();
+  }
+  await browser.close();
+  const keyOf = r => [r.rung, r.page, r.kind, r.btn].join(' | '), fresh = report.filter(r => !allow.some(a => keyOf(r).includes(a)));
+  if (JSON_OUT) { fs.mkdirSync(path.dirname(path.resolve(JSON_OUT)), { recursive: true }); fs.writeFileSync(JSON_OUT, JSON.stringify({ budget: BUDGET, cpu: CPU, taps, burns, findings: report }, null, 1)); }
+  console.log('');
+  report.forEach(r => console.log((fresh.includes(r) ? 'FAIL ' : 'known ') + keyOf(r) + ' :: ' + r.detail));
+  console.log('tap-check: ' + taps.length + ' presses, ' + burns.length + ' burns dry-run, ' + report.length + ' finding(s), ' + fresh.length + ' not on the known list');
+  process.exit(fresh.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
