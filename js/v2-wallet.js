@@ -165,13 +165,17 @@
    * (a number, at least the 0.1 sat/vB relay floor and at least minimumFee). Floor 0.1 sat/vB, no rounding up to 1. If precise fails or looks
    * wrong, fall back to /recommended; if both fail, 2 sat/vB as before. Cached 60 s so a 16-burn chain does not ask 16 times. Fee only, rules unchanged. */
   var FEE_FLOOR = 0.1, FEE_CAP = 500, FEE_FALLBACK = 2, FEE_CACHE_MS = 60000, FEE_KEY = 'xcpets-v2-fee', BURN_VB = 155, BURN_VB_P2PKH = 240, feeCache = null; /* casatookan-wallet: a legacy 1... input is ~148 vB vs ~68 (segwit); Casa Tookan's default address is legacy */
-  /* network-fee picker: Economy is the current default (pickFee). Normal = halfHourFee, Fast = fastestFee, Custom = a saved sat/vB.
+  /* network-fee picker: Economy is the current default (pickFee: the hour rate). Normal = halfHourFee, Fast = fastestFee, Custom = a saved sat/vB.
    * The choice is remembered in this browser. A batch pins the resolved rate so every burn or order in that run uses the same sat/vB. */
   var batchOpen = false, batchPin = null;
   function feeNum(x) { x = Number(x); return isFinite(x) && x > 0 ? x : NaN; }
+  /* stuck-burns (Dec 3 2026, "ya cant even play this morning"): the default used to be the LOWER of economyFee and hourFee. mempool.space's
+   * precise economyFee is the bottom of the whole backlog (0.2 sat/vB while blocks took 1.2-3.4), so on a busy morning every burn sat
+   * unconfirmed for hours (10 burns from 6 wallets, one wallet's 5 chained burns from 13:05 UTC) and players could not play. The default
+   * is now hourFee: the cheapest rate that usually confirms within about an hour (6 blocks). On a quiet mempool hourFee is as low as
+   * economy (0.1-0.2), so quiet days stay cheap; on a busy one burns still land. economyFee is used only when hourFee is missing. */
   function pickFee(f) { if (!f || typeof f !== 'object') return NaN; var eco = feeNum(f.economyFee), hr = feeNum(f.hourFee), min = feeNum(f.minimumFee);
-    var floor = Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR), x = isFinite(eco) ? eco : hr;
-    if (isFinite(hr) && hr >= floor && (!isFinite(x) || hr < x)) x = hr;
+    var floor = Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR), x = isFinite(hr) ? hr : eco;
     if (!isFinite(x)) return NaN; x = Math.max(floor, Math.min(FEE_CAP, x)); return Math.round(x * 1000) / 1000; }
   function feeFloor(f) { var min = f && feeNum(f.minimumFee); return Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR); }
   function clampRate(x, floor) { if (!isFinite(x)) return NaN; return Math.round(Math.max(floor, Math.min(FEE_CAP, x)) * 1000) / 1000; }
@@ -602,7 +606,7 @@
     '@media (max-width:600px){.nfee-seg{display:grid;grid-template-columns:1fr 1fr}.nfee-seg .q{width:100%}#nfeePop{left:6px;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 12px))}}';
   function injectFeeCss() { var doc = win && win.document; if (!doc || !doc.head || doc.getElementById('nfee-css')) return; var st = doc.createElement('style'); st.id = 'nfee-css'; st.textContent = NFEE_CSS; doc.head.appendChild(st); }
   function feeHtml(setting) { return '<div class="nfee"><div class="nfee-h">NETWORK FEE</div><div class="nfee-seg" role="radiogroup" aria-label="Network fee">' +
-    '<button type="button" class="q" data-nmode="economy" title="Cheapest usual rate">Economy</button>' +
+    '<button type="button" class="q" data-nmode="economy" title="Cheapest rate that usually confirms within about an hour">Economy</button>' +
     '<button type="button" class="q" data-nmode="normal" title="About 30 minutes">Normal</button>' +
     '<button type="button" class="q" data-nmode="fast" title="Next block">Fast</button>' +
     '<button type="button" class="q" data-nmode="custom" title="Your own sat/vB">Custom</button></div>' +
