@@ -169,10 +169,19 @@
   function endGiftFee() { if (!giftFee) return; giftFee = false; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } }
   function run(job) { var w = W(), Wl = window.V2Wallet; if (!w || !Wl) return; gpend(job);
     if (!giftFee && Wl.feeBatchBegin) { giftFee = true; return Wl.feeBatchBegin(true).then(function () { return run(job); }, function () { return run(job); }); }
-    var need = job.ids.filter(function (id) { var p = w.byId[id], d = V.deedOf(w, p); return p && !(d && d.ok && d.holder === ME) && !job.tied[id]; });
-    var noTok = need.filter(function (id) { return !job.mint[id]; });
     function msg(h) { modal('<h2>🎁 Gift</h2>' + h + '<div class="gf-bar"><button class="q" id="gfX">Close</button></div>'); $('gfX').onclick = close; }
     function fail(e) { msg('<p class="warn">Not sent: ' + esc(e && e.message || e) + '</p><p><button class="btn" id="gfRe">Try again</button></p>'); $('gfRe').onclick = function () { run(job); }; }
+    /* grok-audit (Dec 3 2026): Continue on an unfinished gift re-derived what was left from who holds each token now. After a first batch had
+     * confirmed, those pets' tokens sat with the recipient, so the gift stopped with 'no token yet, nothing was sent' and the rest never went;
+     * and run 4 s after load, before a big wallet's pets were in, it found nothing to send and said 'Sent!'. Now: once sending has started the
+     * token list it started with (job.assets) is the plan, and a pet not loaded yet is waited for, never counted as done. */
+    if (job.assets && job.sent) return sendTokens(job.assets);
+    var missing = job.ids.filter(function (id) { return !w.byId[id]; });
+    if (missing.length) { job.wait = (job.wait || 0) + 1; if (job.wait > 40) { job.wait = 0; return fail(new Error('#' + missing.slice(0, 5).join(', #') + (missing.length > 5 ? '…' : '') + ' did not load. Reload the page, then Continue the gift.')); }
+      msg('<p>Loading your pets before sending… (' + missing.length + ' to go)</p>'); var tw = setTimeout(function () { run(job); }, 3000); $('gfX').onclick = function () { clearTimeout(tw); close(); }; return; }
+    job.wait = 0;
+    var need = job.ids.filter(function (id) { var p = w.byId[id], d = V.deedOf(w, p); return p && !(d && d.ok && d.holder === ME) && !job.tied[id]; });
+    var noTok = need.filter(function (id) { return !job.mint[id]; });
     if (noTok.length) { gpend(null); endGiftFee(); msg('<p class="warn">#' + noTok.join(', #') + (noTok.length === 1 ? ' has' : ' have') + ' no token yet, so nothing was sent.</p><p>Gifts only send pets that already have their token. Take ' + (noTok.length === 1 ? 'it' : 'them') + ' to the <a href="shop.html#press">Token Press</a> first.</p>'); return; } /* token-press: no automatic minting (an unfinished gift that already made its tokens still continues below) */
     if (need.length) { var waitIds = need.filter(function (id) { return job.mint[id]; });
       return Promise.all(waitIds.map(function (id) { return issued(job.mint[id]); })).then(function (h) {
@@ -181,11 +190,13 @@
         var id2 = waitIds[0], plan = V.deedPlan(id2, job.mint[id2]); msg('<p>Tying the token to #' + id2 + '…</p>');
         return Wl.send(plan, ME).then(function () { job.tied[id2] = 1; run(job); }); }).catch(fail); }
     /* all tokens held: send them, BUNDLE per transaction */
-    var assets = job.ids.map(function (id) { var d = V.deedOf(w, w.byId[id]); return job.mint[id] || (d && d.asset); }).filter(Boolean), done = job.sent || 0;
+    return sendTokens(job.ids.map(function (id) { var d = V.deedOf(w, w.byId[id]); return job.mint[id] || (d && d.asset); }).filter(Boolean));
+    function sendTokens(assets) { var done = job.sent || 0; if (!job.assets) { job.assets = assets; gpend(job); }
+    if (!assets.length) { gpend(null); endGiftFee(); msg('<p class="warn">Nothing was sent: none of these pets has a token in this wallet.</p>'); return; }
     if (done >= assets.length) { gpend(null); endGiftFee(); msg('<p>🎁 Sent! The pet' + (assets.length === 1 ? '' : 's') + ' move' + (assets.length === 1 ? 's' : '') + ' to ' + esc(job.to.slice(0, 12)) + '… when the send confirms.</p>'); return; }
     var chunk = assets.slice(done, done + BUNDLE), plan = chunk.length === 1 ? { kind: 'send', asset: chunk[0], destination: job.to, label: 'Gift token ' + chunk[0] } : { kind: 'mpma', assets: chunk, destination: job.to, label: 'Gift ' + chunk.length + ' pet tokens' };
     msg('<p>Sending ' + (chunk.length === 1 ? 'the pet token' : chunk.length + ' pet tokens in one send') + (assets.length > BUNDLE ? ' (' + (done + chunk.length) + ' of ' + assets.length + ')' : '') + '…</p>');
-    return Wl.sendDex(plan, ME).then(function () { job.sent = done + chunk.length; run(job); }).catch(fail); }
+    return Wl.sendDex(plan, ME).then(function () { job.sent = done + chunk.length; gpend(job); run(job); }).catch(fail); } }
   function resume() { if (window.XCPETS_MAINTENANCE) { try { gpend(null); } catch (eM) {} return; } var j = gpend(); if (!j || !j.to || !ME) return; modal('<h2>🎁 Unfinished gift</h2><p>' + j.ids.length + ' pet' + (j.ids.length === 1 ? '' : 's') + ' to ' + esc(j.to) + '.</p><div class="gf-bar"><button class="q" id="gfDrop">Forget it</button><button class="btn" id="gfCont">Continue</button></div>');
     $('gfDrop').onclick = function () { gpend(null); close(); }; $('gfCont').onclick = function () { run(j); }; }
   function toast2(h) { var t = $('toasts'); if (!t) { alert(h.replace(/<[^>]+>/g, '')); return; } var d = document.createElement('div'); d.className = 'toast'; d.innerHTML = h; t.appendChild(d); setTimeout(function () { d.remove(); }, 6000); }
