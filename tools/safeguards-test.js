@@ -49,7 +49,7 @@ fs.readdirSync(ROOT).filter(f => /\.html$/.test(f)).forEach(f => { const s = fs.
   if (isRedirect(s)) { ok(!/<script src=/.test(s) && /location\.replace\(/.test(s), f + ': redirect stub, no page scripts (the page it forwards to has the reporter)'); return; }
   ok((s.match(/<!--err-report-1102--><script>/g) || []).length === (pr ? 0 : 1), f + (pr ? ': practice page has no reporter (practice sends nothing anywhere)' : ': exactly one reporter'));
   /* maintenance.js is the one script that belongs before the prerender guard. The reporter still sits after that guard and before every other page script. */
-  if (!pr) { const rest = s.replace(/<script src="js\/maintenance\.js\?v=[^"]*"><\/script>/, ''); ok(rest.indexOf('<!--err-report-1102-->') > rest.lastIndexOf('<!--nav-cache-1102-->') && rest.indexOf('<!--err-report-1102-->') < rest.indexOf('<script src='), f + ': after the prerender guard, before any page script'); } });
+  if (!pr) { const rest = s.replace(/<script src="\/?js\/maintenance\.js\?v=[^"]*"><\/script>/, ''); ok(rest.indexOf('<!--err-report-1102-->') > rest.lastIndexOf('<!--nav-cache-1102-->') && rest.indexOf('<!--err-report-1102-->') < rest.indexOf('<script src='), f + ': after the prerender guard, before any page script'); } });
 /* 4. tie tag = real rules */
 const R = require('./lib/load-rules.js').load().V2Rules;
 if (R && R.deedTag) { const t = R.deedTag(53884, 'A15031558553763406198'), p = R.deedPlan(53884, 'A15031558553763406198');
