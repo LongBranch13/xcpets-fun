@@ -166,6 +166,15 @@ async function hasSprite(id) {
   try { const r = await fetch(spriteUrl(id), { method: "HEAD", cf: { cacheTtl: 3600 } }); return r.ok && /image\/png/.test(r.headers.get("content-type") || ""); } catch (e) { return false; }
 }
 
+var ART_RAW = "https://raw.githubusercontent.com/LongBranch13/xcpets-fun/hatchbot-art/p/";
+var ART_IDS = null;
+async function artIds() { /* ids the announcer drew on its last run (hatchbot-art/index.json) */
+  if (ART_IDS && Date.now() - ART_IDS.t < 6e5) return ART_IDS.ids;
+  let ids = []; try { const r = await fetch(ART_RAW.replace(/p\/$/, "") + "index.json", { cf: { cacheTtl: 300 } }); if (r.ok) ids = ((await r.json()).ids || []).map(Number).filter((x) => x > 0); } catch (e) {}
+  ART_IDS = { t: Date.now(), ids }; return ids;
+}
+async function artOk(id) { if (!(id > 0)) return false; try { const r = await fetch(ART_RAW + id + ".png", { method: "HEAD", cf: { cacheTtl: 300 } }); return r.ok; } catch (e) { return false; } }
+
 // ---------- silhouette PNG (no Chrome): decode RGBA PNG, paint opaque pixels dark on a cream card ----------
 async function zlib(u8, mode) {
   const s = new Blob([u8]).stream().pipeThrough(mode === "in" ? new DecompressionStream("deflate") : new CompressionStream("deflate"));
@@ -346,7 +355,9 @@ async function cmdStickers(env, chat, replyTo, pre) {
 // ---------- sending helpers ----------
 async function sendCard(env, chat, replyTo, text, ids) {
   const urls = [];
-  for (const id of ids || []) if (await hasSprite(id)) urls.push(spriteUrl(id));
+  /* Dec 3 2026 audit: /pet, /breed and /battle only showed a picture for tokenized pets (t/<id>.png), so most cards were plain text.
+     The announcer also draws every pet the bot is likely to talk about (top 60, new rares, Mythics, fighters) to branch hatchbot-art. */
+  for (const id of ids || []) { if (await hasSprite(id)) urls.push(spriteUrl(id)); else if (await artOk(id)) urls.push(ART_RAW + id + ".png"); }
   const base = { chat_id: chat };
   if (replyTo) base.reply_to_message_id = replyTo;
   if (urls.length === 1) {
@@ -413,7 +424,9 @@ async function cmdPet(env, S, args) {
   if (/^help$/i.test(q)) return { text: PET_HELP };
   let row, lead = "", pool;
   const m = /^#?\s*(\d{1,12})$/.exec(q), sp = q ? speciesOf(q) : null;
-  if (!q) row = pick(S.rows.filter((r) => aliveRow(S, r)));
+  if (!q) { /* a random pet WITH its picture when we have enough of them (Dec 3 2026 audit: most random cards were text only) */
+    const pics = new Set(TOKEN_IDS.concat(await artIds())), withPic = S.rows.filter((r) => pics.has(r[0]) && aliveRow(S, r));
+    row = pick(withPic.length >= 20 ? withPic : S.rows.filter((r) => aliveRow(S, r))); }
   else if (m) { row = S.byId.get(Number(m[1])); if (!row) return { text: "No pet #" + fmt0(m[1]) + " yet. Give it time. Pets go up to #" + fmt0(S.rows.length ? S.rows[S.rows.length - 1][0] : 0) + ". Try /pet for a random one." }; }
   else if (sp) {
     const si = S.d.species.indexOf(sp);
