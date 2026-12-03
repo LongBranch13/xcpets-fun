@@ -441,6 +441,25 @@
   var ACTIVATE_GRIND2_BLOCK = 977456; /* about 8:40 PM Central Tue Nov 24 2026 (tip ~977,446 at Nov 25 01:08 UTC + 10; Jake: "why a whole day", "lets just go for it") */
   var GRIND2_SAUSAGE_10K = [0, 5000, 3800, 1200], GRIND2_GOLD_PER_PET = 100, GRIND2_GOLD_MAX = 200000, GRIND2_SPECIAL_IN = 77, GRIND_KEEP = { C: 0, U: 1, R: 2 };
   function grind2On(b) { return ACTIVATE_GRIND2_BLOCK != null && b != null && Number(b) >= ACTIVATE_GRIND2_BLOCK; }
+  /* ===== GRIND THE GRAVES (owner Dec 3 2026, after Arvik: ~4,000 Electric Egg pets he meant to grind starved while they sat hidden in his browser;
+   * the Grinder only took living pets discarded on chain, so they were lost to it). From ACTIVATE_GRIND_RIP_BLOCK, pet:grind:N:RIP and
+   * pet:grind:N:C|U|R:RIP grind the signer's own STARVED pets that are still in the Pet Cemetery (not yet left under the dead-pet rule), lowest number
+   * first, same meat, spins, Sausage Eggs and Golden Sausage roll as a normal grind. No discard needed: a grave is already out of play. Never: a pet
+   * that died any other way (a violet grave, a crumbled zombie), a risen zombie, Gods, Mythics, Wizards, tokenized, one-of-a-kind, Cold Storage,
+   * a pet held for a seance, or one already used up. A RIP grind takes only graves; a plain grind still takes only the discard pile.
+   * Only pets that starved in the last GRIND_RIP_DAYS (7) game days (retireDeathClock): a grace week to grind what you let starve, not a way to
+   * mine every old grave (at 978,556: 32,579 graves in the window = ~118 Sausage Eggs game-wide; all 132,918 starved graves would be ~546). null = off. */
+  var ACTIVATE_GRIND_RIP_BLOCK = 978590; /* boot tip 978556 (Dec 3 2026 2:09 AM UTC) + 34; set to the rules bundle's switch-on */
+  var GRIND_RIP_DAYS = 7;
+  function grindRipOn(b) { return ACTIVATE_GRIND_RIP_BLOCK != null && b != null && Number(b) >= ACTIVATE_GRIND_RIP_BLOCK; }
+  /** grindRipWhy(w, p, src, b): why this grave can't go in a RIP grind (null = it can). p already brought to block b (liveAt). */
+  function grindRipWhy(w, p, src, b) { if (!p) return 'no such pet'; if (p.community) return 'community pet'; if (p.owner !== src) return 'not your pet';
+    if (p.released) return 'released or used up'; if (!p.dead) return 'not dead (living pets go in from your discard pile)'; if (!p.neglected || p.mgDead) return 'did not starve';
+    if (isZ(p) || p.zombie) return 'zombie'; if (p.resurrected || p.mythicGod || isMythic(p)) return 'Gods and Mythics never go in'; if (p.species === 'wizard') return 'Wizards never go in';
+    if (p.deed) return 'tokenized'; if (p.supreme || p.contest || p.burnLord) return 'one of a kind'; if (p.cold) return 'in Cold Storage';
+    if (p.pledge != null) { var A = w.cem && w.cem.altars && w.cem.altars[p.pledge]; if (A && A.status === 'open') return 'held for a seance'; }
+    var dc = retireDeathClock(w, p, b); if (dc == null || clock(b) - dc > GRIND_RIP_DAYS * BLOCKS_PER_DAY) return 'starved more than ' + GRIND_RIP_DAYS + ' game days ago';
+    return null; }
   /** specialEggArt(bh, id, b): THE SPECIAL EGG, the pet the 1-in-777 slot gives at block b (same order as baseHatchArt). */
   function specialEggArt(bh, id, b) { if (b >= GP_POOL_FROM) return gpArt(bh, id, b); if (b >= WR_POOL_FROM) return wrArt(bh, id, b); if (b >= HP_POOL_FROM) return hpArt(bh, id, b);
     if (b >= FT_POOL_FROM) return ftArt(bh, id, b); if (b >= KEK_POOL_FROM) return kekArt(bh, id, b); return wizardArt(bh, id, b); }
@@ -496,7 +515,8 @@
     if (inOpenFight(w, p.id, b)) return 'has an open fight'; if (p.pledge != null) { var A = w.cem && w.cem.altars && w.cem.altars[p.pledge]; if (A && A.status === 'open') return 'held for a seance'; }
     return null; }
   /** grindList(w, src, b, n): the pets one grind would take right now (lowest number first). */
-  function grindList(w, src, b, n, maxT) { var P = w.pets || [], out = [], cap = Math.min(GRIND_MAX, n || GRIND_MAX), i, p, top = maxT != null && grind2On(b) ? maxT : 3;
+  function grindList(w, src, b, n, maxT, rip) { var P = w.pets || [], out = [], cap = Math.min(GRIND_MAX, n || GRIND_MAX), i, p, top = maxT != null && grind2On(b) ? maxT : 3;
+    if (rip) { if (!grindRipOn(b)) return out; for (i = 0; i < P.length && out.length < cap; i++) { p = P[i]; if (p.owner !== src || p.released) continue; if ((p.tier | 0) > top) continue; liveAt(w, p, b); if (p.dead && !grindRipWhy(w, p, src, b)) out.push(p); } return out.sort(function (x, y) { return x.id - y.id; }); } /* GRIND THE GRAVES */
     for (i = 0; i < P.length && out.length < cap; i++) { p = P[i]; if (p.owner !== src || p.hd !== src) continue; if ((p.tier | 0) > top) continue; liveAt(w, p, b); if (!grindWhy(w, p, src, b)) out.push(p); }
     return out.sort(function (x, y) { return x.id - y.id; }); }
   function grindMeatOf(p) { return GRIND_MEAT[Math.min(3, Math.max(0, p.tier | 0))]; }
@@ -505,19 +525,20 @@
   function grindArt(bh, id, b, tier) { var art = PetCore.generate({ blockHash: bh, petId: id, blockHeight: b }); setArtTier(art, tier);
     art.species = pickTierSpecies(sha(bh + id + 'XCPETS:v2:tierspecies'), art.tierIndex, b); return rareApply(art, bh, id, b); }
   /** grindPreview(w, src, b, n): what one grind would do now. { ok, why, n, meat, before, after, spins, eggs, goldPct, ids, byTier } */
-  function grindPreview(w, src, b, n, maxT) { b = b != null ? b : ((w && w.tip) || 0) + 1; if (!w || !src) return { ok: false, why: 'no wallet' };
+  function grindPreview(w, src, b, n, maxT, rip) { b = b != null ? b : ((w && w.tip) || 0) + 1; if (!w || !src) return { ok: false, why: 'no wallet' };
     if (!grindOn(b)) return { ok: false, why: 'The Meat Grinder opens at block ' + (ACTIVATE_GRIND_BLOCK == null ? '(not set yet)' : ACTIVATE_GRIND_BLOCK) };
+    if (rip && !grindRipOn(b)) return { ok: false, why: 'Grinding starved pets opens at block ' + (ACTIVATE_GRIND_RIP_BLOCK == null ? '(not set yet)' : ACTIVATE_GRIND_RIP_BLOCK) };
     if (maxT != null && !grind2On(b)) maxT = null; /* the keep choice exists from ACTIVATE_GRIND2_BLOCK */
-    var L2 = grindList(w, src, b, n, maxT), R = (w.grind && w.grind[src]) || { meat: 0 }, meat = 0, byTier = [0, 0, 0, 0];
+    var L2 = grindList(w, src, b, n, maxT, rip), R = (w.grind && w.grind[src]) || { meat: 0 }, meat = 0, byTier = [0, 0, 0, 0];
     L2.forEach(function (p) { meat += grindMeatOf(p); byTier[Math.min(3, p.tier | 0)]++; });
     var before = R.meat || 0, after = before + meat;
-    return { ok: L2.length > 0, why: L2.length ? null : maxT != null && maxT < 3 ? 'Nothing to grind at that rarity: pick a higher one, or discard more pets.' : 'Nothing to grind: only pets you discarded on chain can go in (Gods, Mythics, Wizards and tokenized pets never do).', maxT: maxT != null ? maxT : 3,
+    return { ok: L2.length > 0, rip: rip ? 1 : 0, why: L2.length ? null : rip ? 'No starved pets to grind' + (maxT != null && maxT < 3 ? ' at that rarity' : '') + ': only your own pets that starved and are still in the Pet Cemetery can go in.' : maxT != null && maxT < 3 ? 'Nothing to grind at that rarity: pick a higher one, or discard more pets.' : 'Nothing to grind: only pets you discarded on chain can go in (Gods, Mythics, Wizards and tokenized pets never do).', maxT: maxT != null ? maxT : 3,
       n: L2.length, meat: meat, before: before, after: after, byTier: byTier, ids: L2.map(function (p) { return p.id; }),
       spins: Math.floor(after / GRIND_SPIN_EVERY) - Math.floor(before / GRIND_SPIN_EVERY), eggs: Math.floor(after / GRIND_EGG_EVERY) - Math.floor(before / GRIND_EGG_EVERY),
       goldPct: grindGoldOdds(L2.length, b) / 10000 }; }
   /** grindPlan(w, src, b, n, maxT): the burn for one grind. maxT 0-2 (from ACTIVATE_GRIND2_BLOCK) keeps every pet above that rarity: pet:grind:N:C|U|R */
-  function grindPlan(w, src, b, n, maxT) { var v = grindPreview(w, src, b, n, maxT); if (!v.ok) return v; var cap = n && n < GRIND_MAX ? n : 0, keep = v.maxT < 3 ? 'CUR'[v.maxT] : '';
-    v.tag = 'pet:grind' + (keep ? ':' + (cap || GRIND_MAX) + ':' + keep : cap ? ':' + cap : ''); v.amount = costAt(w, GRIND_COST, b != null ? b : ((w.tip || 0) + 1)); v.label = 'Meat Grinder: ' + v.n + ' pet' + (v.n === 1 ? '' : 's'); return v; }
+  function grindPlan(w, src, b, n, maxT, rip) { var v = grindPreview(w, src, b, n, maxT, rip); if (!v.ok) return v; var cap = n && n < GRIND_MAX ? n : 0, keep = v.maxT < 3 ? 'CUR'[v.maxT] : '';
+    v.tag = 'pet:grind' + (rip ? ':' + (cap || GRIND_MAX) + (keep ? ':' + keep : '') + ':RIP' : keep ? ':' + (cap || GRIND_MAX) + ':' + keep : cap ? ':' + cap : ''); v.amount = costAt(w, GRIND_COST, b != null ? b : ((w.tip || 0) + 1)); v.label = 'Meat Grinder: ' + v.n + ' pet' + (v.n === 1 ? '' : 's'); return v; }
   /* ===== GEAR FORGE (Jake Nov 26 2026: "I have too much gear, how can we make gear better in every regard"; he picked "Wear for real + Smash + Fuse").
    * Until now every free Dress / Wear was a local op (one browser) and battles read only on-chain gear (ACTIVATE_FIGHT_GEAR_BLOCK), so spare gear had
    * no job. From ACTIVATE_GEAR_FORGE_BLOCK, each for FORGE_COST (1 dander) + the Bitcoin fee:
@@ -2876,7 +2897,9 @@
         for (var j = 0; j < p[3].length; j++) { var v = parseInt(p[3][j], 32); for (var b = 0; b < 5; b++) if (v & (1 << b)) ids.push(n(2) + 5 * j + b); } return { action: 'release', ids: ids }; }
     }
     if (a === 'GRIND' && (p.length === 2 || (p.length === 3 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000))) return { action: 'grind', n: p.length === 3 ? n(2) : 0 }; /* MEAT GRINDER (inert before ACTIVATE_GRIND_BLOCK) */
-    if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3])) return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]] }; /* MEAT GRINDER 2 keep choice (unknown tag before ACTIVATE_GRIND2_BLOCK) */
+    if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3])) return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]] };
+    if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && p[3] === 'RIP') return { action: 'grind', n: n(2), rip: 1 }; /* GRIND THE GRAVES: unknown tag before ACTIVATE_GRIND_RIP_BLOCK */
+    if (a === 'GRIND' && p.length === 5 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3]) && p[4] === 'RIP') return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]], rip: 1 }; /* MEAT GRINDER 2 keep choice (unknown tag before ACTIVATE_GRIND2_BLOCK) */
     if (a === 'PANTRY' && p.length === 2) return { action: 'pantry' }; /* PANTRY (inert before ACTIVATE_PANTRY_BLOCK) */
     if (a === 'PX' && p.length === 2) return { action: 'pantry', op: 'clear' };
     if ((a === 'PP' || a === 'PX') && p.length === 4 && /^[0-9A-V]{2}$/.test(p[2]) && /^[0-9A-V]{2,24}$/.test(p[3]) && t.length <= MAX_TAG_BYTES) {
@@ -3530,7 +3553,7 @@
     if (STASH_ACTIONS[t.action]) { if (!stashOn(b)) return 'Taking gear off opens at a later block'; if (amt != null && !(Number(amt) >= FORGE_COST)) return 'below the 1 dander gear cost';
       if (pend.some(function (q) { return STASH_ACTIONS[q.action] || q.action === 'gearup'; })) return 'a gear burn is already waiting to confirm: wait for it, then press again';
       if (me) { var spv = stashPreview(w, me, t.action, t.action === 'gearoff' ? t.ids : { petId: t.petId, gids: t.gids }, b); if (!spv.ok) return spv.why; } return null; } /* GEAR STASH: never sign a burn that would do nothing */
-    if (t.action === 'grind') { if (!grindOn(b)) return 'The Meat Grinder opens at a later block'; if (amt != null && below(w, Number(amt), GRIND_COST, b)) return 'below grind cost ' + costAt(w, GRIND_COST, b); if (pend.some(function (q) { return q.action === 'grind'; })) return 'a grind is already waiting to confirm'; if (t.maxT != null && !grind2On(b)) return 'the keep-rarity choice opens at block ' + ACTIVATE_GRIND2_BLOCK; return me ? grindPreview(w, me, b, t.n, t.maxT).why : null; }
+    if (t.action === 'grind') { if (!grindOn(b)) return 'The Meat Grinder opens at a later block'; if (amt != null && below(w, Number(amt), GRIND_COST, b)) return 'below grind cost ' + costAt(w, GRIND_COST, b); if (pend.some(function (q) { return q.action === 'grind'; })) return 'a grind is already waiting to confirm'; if (t.maxT != null && !grind2On(b)) return 'the keep-rarity choice opens at block ' + ACTIVATE_GRIND2_BLOCK; if (t.rip && !grindRipOn(b)) return 'grinding starved pets opens at block ' + ACTIVATE_GRIND_RIP_BLOCK; return me ? grindPreview(w, me, b, t.n, t.maxT, t.rip).why : null; }
     if (t.action === 'loot') { if (!lootOn(b)) return 'Daily Loot prizes open at block ' + (ACTIVATE_LOOT_BLOCK == null ? '(not set yet)' : ACTIVATE_LOOT_BLOCK); if (amt != null && !(Number(amt) >= LOOT_COST)) return 'below Daily Loot cost 1 dander';
       if (pend.some(function (q) { return q.action === 'loot'; })) return 'your chest claim is already waiting to confirm';
       if (me && w.loot && w.loot[me] && w.loot[me].day === day(b)) return 'You already opened today’s chest. A new one unlocks next game day.'; return null; } /* DAILY LOOT: never sign a second claim the same game day */
@@ -5083,6 +5106,7 @@
     if (t.action === 'usespin' && spinTargetOn(b)) return L(r, 'rejected', 'saved spins now land only on pets you pick: use pet:ut (pick pets), nothing spent');
     if (t.action === 'usespint') { var utIds = targetIds(w, src, t, b); t = { action: 'usespin', n: t.n, all: t.all, targets: utIds }; if (!utIds.length) return L(r, 'rejected', 'picked spins: no pets at those places'); }
     if (t.action === 'usespin' && t.all && !useAllOn(b)) t = { action: 'invalid' }; /* use all spins OFF: same as before (unknown tag) */
+    if (t.action === 'grind' && t.rip && !grindRipOn(b)) t = { action: 'invalid' }; /* GRIND THE GRAVES: before the gate pet:grind:N:RIP was an unknown tag */
     if (t.action === 'lookall' && !lookAllOn(b)) t = { action: 'invalid' }; /* before the gate pet:look:ALL:.. was already an unknown tag */
     if (t.action === 'look' && !lookPickOn(b)) t = { action: 'invalid' }; /* look picker OFF: same as before (unknown tag) */ /* Mythic quests OFF: same as before (unknown tag) */
     if (questOn(b)) { questLaunch(w, b); /* quests: a pet away can't be fed for care; one move (quest / aura / fight / breed) per pet per block */
@@ -5159,7 +5183,7 @@
       case 'grind': { /* THE MEAT GRINDER (see ACTIVATE_GRIND_BLOCK) */
         if (below(w, amt, GRIND_COST, b)) return L(r, 'rejected', 'below grind cost ' + costAt(w, GRIND_COST, b));
         if (!bh) return L(r, 'rejected', 'block hash pending');
-        var gL = grindList(w, src, b, t.n, t.maxT); if (!gL.length) return L(r, 'rejected', 'grind: nothing in your discard pile can go in');
+        var gL = grindList(w, src, b, t.n, t.maxT, t.rip); if (!gL.length) return L(r, 'rejected', t.rip ? 'grind: no starved pets of yours can go in' : 'grind: nothing in your discard pile can go in');
         var gR = grindRec(w, src), gB = gR.meat, gMeat = 0, gIds = [];
         gL.forEach(function (gp) { gMeat += grindMeatOf(gp); cemUse(w, gp, 'grind', b); gp.ground = b; gIds.push(gp.id); });
         gR.meat = gB + gMeat; gR.ground += gIds.length; gR.grinds++;
@@ -6969,7 +6993,7 @@
     ACTIVATE_ONEOFONE_CROSS_BLOCK: ACTIVATE_ONEOFONE_CROSS_BLOCK, crossGate: function () { return ACTIVATE_ONEOFONE_CROSS_BLOCK; }, crossOn: crossOn, crossOf: crossOf, crossLabel: crossLabel, petSpeciesLabel: petSpeciesLabel, ACTIVATE_SPECIAL_PAIR_BLOCK: ACTIVATE_SPECIAL_PAIR_BLOCK, specialPairOn: specialPairOn, specialPairOf: specialPairOf, _setSpecialPair: function (b) { ACTIVATE_SPECIAL_PAIR_BLOCK = b; }, ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK: ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK, ACTIVATE_WAGMI_DAYS_FIX_BLOCK: ACTIVATE_WAGMI_DAYS_FIX_BLOCK, wagmiFixOn: wagmiFixOn, SP_PAIR_RETRO: SP_PAIR_RETRO, spPairRetro: spPairRetro, ACTIVATE_RAGNAR_GIFT_BLOCK: ACTIVATE_RAGNAR_GIFT_BLOCK, RAGNAR_GIFT: RAGNAR_GIFT, ragnarGift: ragnarGift, _setRagnarGift: function (b) { ACTIVATE_RAGNAR_GIFT_BLOCK = b; }, _setSpecialPairRetro: function (b) { ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK = b; }, CROSS_PLANS: CROSS_PLANS, _jackpotEgg: jackpotEgg, _setOneOfOneCross: function (b) { ACTIVATE_ONEOFONE_CROSS_BLOCK = b == null ? null : Number(b); },
     retireGate: function () { return ACTIVATE_RETIRE_TAGS_BLOCK; }, retireOn: retireOn, retiredAt: retiredAt, retiredUI: function (w) { return retireOn(((w && w.tip) || 0) + 1); }, RETIRED_ACTIONS: RETIRED_ACTIONS, _setRetireActivation: function (b) { ACTIVATE_RETIRE_TAGS_BLOCK = b == null ? null : Number(b); },
     crumbleGoneGate: function () { return ACTIVATE_CRUMBLE_GONE_BLOCK; }, crumbleGoneOn: crumbleGoneOn, crumbleKeeps: crumbleKeeps, _setCrumbleGoneActivation: function (b) { ACTIVATE_CRUMBLE_GONE_BLOCK = b == null ? null : Number(b); }, retireDeadGate: function () { return ACTIVATE_RETIRE_DEAD_BLOCK; }, retireDeadOn: retireDeadOn, RETIRE_DEAD_DAYS: RETIRE_DEAD_DAYS, retireSpareWhy: retireSpareWhy, retireSpareFlags: retireSpareFlags, retireRareSpecies: retireRareSpecies, retireDeadDue: retireDeadDue, retireDeathClock: retireDeathClock, retireDeadBanner: retireDeadBanner, _retireDeadSweep: retireDeadSweep, _setRetireDeadActivation: function (b) { ACTIVATE_RETIRE_DEAD_BLOCK = b == null ? null : Number(b); RETIRE_RARE_SPECIES = null; },
-    grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
+    grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, grindRipGate: function () { return ACTIVATE_GRIND_RIP_BLOCK; }, grindRipOn: grindRipOn, grindRipWhy: grindRipWhy, _setGrindRipActivation: function (b) { ACTIVATE_GRIND_RIP_BLOCK = b == null ? null : Number(b); }, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
