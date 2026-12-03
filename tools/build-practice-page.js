@@ -29,7 +29,7 @@ function common(src) { let h = fs.readFileSync(path.join(ROOT, src), 'utf8'); h 
   sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>)/, '$1<script src="js/v2-practice-wallet.js?v=' + b + '"></script>', 'v2-wallet.js');
   sub(/(<script src="js\/v2-rules\.js\?v=[^"]*"><\/script>)/, '$1<script>XcpPractice.wrapRules(window.V2Rules);</script>', 'v2-rules.js');
   /* doom-week and doom-gear are loaded by js/v2-events.js when that event is on, not as a standing script. */
-  ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
+  ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week', 'v2-incubator'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
   sub(/<\/body>/, '<script src="js/practice-ui.js?v=' + PXUI + '" defer></script></body>', '</body>');
   sub(/<nav>[\s\S]*?<\/nav>/, PXNAV, 'nav');
   sub(/(<\/header>(?:<script src="js\/v2-header\.js\?v=[^"]*"><\/script>)?<div class="pixdiv" aria-hidden="true"><\/div>)/, '$1\n' + BAR, 'header end');
@@ -60,7 +60,7 @@ function build(src, title) {
   sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>)/, '$1<script src="js/v2-practice-wallet.js?v=' + B + '"></script>', 'v2-wallet.js');
   sub(/(<script src="js\/v2-rules\.js\?v=[^"]*"><\/script>)/, '$1<script>XcpPractice.wrapRules(window.V2Rules);</script>', 'v2-rules.js');
   /* doom-week and doom-gear are loaded by js/v2-events.js when that event is on, not as a standing script. */
-  ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
+  ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week', 'v2-incubator'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
   sub(/<\/body>/, '<script src="js/practice-ui.js?v=' + PXUI + '" defer></script></body>', '</body>');
   /* header nav: practice stays on this page; the rest of the site is the real game */
   sub(/<nav>[\s\S]*?<\/nav>/, PXNAV, 'nav');

@@ -1103,6 +1103,7 @@
     $('packSkip').style.display = 'none'; $('packDiscard').style.display = gear ? 'none' : ''; $('packClose').textContent = gear ? (where.bag ? 'Wear it in The Rare Room →' : 'Go to The Rare Room →') : 'Done'; /* hatch-review-simple: Later = ✕ (same: keeps every pet) */
     $('packClose').title = gear ? '' : 'Keep the rest and see them in My Pets'; if ($('packX')) { $('packX').textContent = gear ? '✕ Close' : '✕'; $('packX').setAttribute('aria-label', 'Close'); } if (!gear) revCount();
     revEggBtn(w, gear ? [] : all);
+    try { if (!gear && ME && !viewOnly() && window.XcpIncubator) XcpIncubator.remindInto($('packAfter')); } catch (e) { } /* incubator-1203: "Remind me to feed" (calendar) after a hatch */
   }
   /* first-10-minutes (Dec 3 2026 audit): from the egg gate a bought egg arrives as an Egg and one meal hatches it, but the review only said
    * 'One meal hatches it' and offered Hatch more / Close, so a new player's first pet sat there as an egg. A review of 12 or fewer of your own
