@@ -140,7 +140,7 @@ const CH = require('./sync-server/checker');
   const sp = fs.readFileSync(path.join(ROOT, 'js/v2-split.js'), 'utf8'), stl = fs.readFileSync(path.join(ROOT, 'js/v2-status.js'), 'utf8');
   const fn = sp.slice(sp.indexOf('function liveFollow()'), sp.indexOf('function liveStream()'));
   ok(/j\.rsig !== rsig/.test(fn) && /j\.since !== since/.test(fn) && /pageWallet\(\) !== me/.test(fn) && /takeMine\(\{ mode: 'diff'/.test(fn), 'the page merges a live answer only for its rules, its published block and its wallet, through takeMine');
-  ok(/function follow\(\) \{\s*liveFollow\(\);\s*return followWorker\(\);/.test(sp), 'every refresh asks for live pets first; a finished device check still follows too');
+  ok(/function follow\(\) \{\s*liveFollow\(\);(\s*topFresh\(\);)?\s*return followWorker\(\);/.test(sp), 'every refresh asks for live pets first; a finished device check still follows too');
   ok(/new EventSource\(base\(\) \+ '\/xp\/v1\/live'\)/.test(sp) && /liveStream\(\);\s*\}/.test(sp), 'a published-world page opens the live stream');
   ok(/S\.liveTip >= ref/.test(stl) && /🟢 Live<\/span> · block ' \+ fmt\(live\)/.test(stl), 'the status line says Live at the newest block');
   fs.rmSync(data, { recursive: true, force: true });

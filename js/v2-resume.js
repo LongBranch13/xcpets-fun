@@ -13,7 +13,11 @@
    * (500 blocks, 304 burns: 25 s against a 128 s full replay on the same machine). */
   var STALE_MAX = 144;
 
+  /* RESUME HOOKS (Dec 2 2026): js/v2-rules.js now carries these four pieces itself (opts._resume / opts._beforeTail, NATIVE marker below), so
+   * a current rules file is used as it is. The patch stays for an older rules file (the other-rules view loads the previous rsig's rules). */
+  var NATIVE = '/* RESUME HOOKS: native */';
   function patchRules(src) {
+    if (String(src).indexOf(NATIVE) >= 0) return src;
     var seenFrom = '    var seen = {};\n    if (preRows.length) importLive(w, eng.replay(preRows.map(function (r) { return r.raw; }), blockHashes, { tip: cut - 1 }), cut);';
     var seenTo = '    var seen = {};\n    if (opts._resume) {\n' +
       '      w = opts._resume.w; seen = opts._resume.seen || {};\n' +

@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var N = {
-    hatch: 69, hatch12: 690, hatch144: 6900, hatchzap: 100000, roll: 345, fight: 690, breed: 135, croll: 690,
+    hatch: 69, hatch12: 690, hatch144: 6900, hatchzap: 100000, hatchstentor: 500000, roll: 345, fight: 690, breed: 135, croll: 690,
     tiers: [['Common', 6000, 0], ['Uncommon', 2700, 3], ['Rare', 1000, 6], ['Legendary', 300, 10]],
     stages: ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'], thresholds: [0, 69, 8349, 22149, 41469, 69069],
     meals: [4140, 6900, 9660, 9200], blocksPerDay: 144, neglectedAfter: 3, deathAfter: 7, mythicLine: 21000,
