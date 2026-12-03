@@ -85,6 +85,7 @@
     try { return V.stashPlan(w, UI().ME, 'wear', { petId: p.id, gids: gids }, tipB(w)); } catch (e) { return { ok: false, why: 'The gear check did not load: reload the page' }; } }
   function sendReal(pl, msg) { var U = UI(); if (!pl || !pl.ok) { U.toast(esc((pl && pl.why) || 'Nothing to wear')); return; }
     U.confirmPlans(pl.label, [{ tag: pl.tag, amount: pl.amount, label: pl.label }], function () { DR.tryOn = {}; RP.k = null; try { U.toast(msg); } catch (e) { } if (DR.pid != null && $('dzModal')) draw(); }); }
+  function realOpen(w) { var V = RL(), b = tipB(w); return !!(V.stashOn && V.stashOn(b) && V.forgeOn && V.forgeOn(b)); }
   function localOn(pid) { try { return (UI().S().ops || []).some(function (o) { return o && o.kind === 'equip' && o.owner === UI().ME && o.petId === pid; }); } catch (e) { return false; } }
 
   /* ---- the drawer */
@@ -98,7 +99,7 @@
     if (!on) return '<div class="dz-row lock" data-sl="' + sl + '"><span class="dz-sl">' + nm + '</span><span class="dz-ic dz-ic0" aria-hidden="true"></span><div class="dz-txt"><b>Locked</b><small>Opens as #' + p.id + ' grows and gets care</small></div></div>';
     var cur = worn[sl], best = pl.by[sl], ch = choices(w, p, sl), more = ch.filter(function (c) { return !best || c.id !== best.g.item; }).length, t = DR.tryOn[sl], h;
     var dw = cur ? ' data-worn="' + esc(cur.item) + '"' : '';
-    if (best) h = '<div class="dz-row up" data-sl="' + sl + '"' + dw + '><span class="dz-sl">' + nm + '</span>' + iconHtml(best.g.item) + '<div class="dz-txt"><b>' + esc(label(best.g.item)) + ' <i>' + stars(best.g.item) + '</i></b><small>now: ' + (cur ? esc(label(cur.item)) : 'empty') + '</small></div><span class="dz-gain">+' + best.d + '</span><button type="button" class="btn dz-wear" data-try="' + sl + '|' + esc(best.g.item) + '" aria-pressed="' + (t === best.g.item) + '">' + (t === best.g.item ? '✓ On' : 'Try on') + '</button>';
+    if (best) h = '<div class="dz-row up" data-sl="' + sl + '"' + dw + '><span class="dz-sl">' + nm + '</span>' + iconHtml(best.g.item) + '<div class="dz-txt"><b>' + esc(label(best.g.item)) + ' <i>' + stars(best.g.item) + '</i></b><small>now: ' + (cur ? esc(label(cur.item)) : 'empty') + '</small></div><span class="dz-gain">+' + best.d + '</span><button type="button" class="btn dz-wear" data-tryb="' + sl + '|' + esc(best.g.item) + '" aria-pressed="' + (t === best.g.item) + '">' + (t === best.g.item ? '✓ On' : 'Try on') + '</button>';
     else if (cur) h = '<div class="dz-row ok" data-sl="' + sl + '"' + dw + '><span class="dz-sl">' + nm + '</span>' + iconHtml(cur.item) + '<div class="dz-txt"><b>' + esc(label(cur.item)) + ' <i>' + stars(cur.item) + '</i></b><small>✓ the best you own for #' + p.id + '</small></div><button type="button" class="q dz-off" data-off="' + sl + '" title="Looks only, on this device: fights still count it">Take off</button>';
     else h = '<div class="dz-row none" data-sl="' + sl + '"><span class="dz-sl">' + nm + '</span><span class="dz-ic dz-ic0" aria-hidden="true"></span><div class="dz-txt"><b>Empty</b><small>' + (ch.length ? 'pick a piece below' : 'no spare piece fits. Spin the Pepe Wheel for one') + '</small></div>';
     if (more || (best && cur)) h += '<button type="button" class="q dz-more" data-exp="' + sl + '" aria-expanded="' + (DR.exp === sl) + '" title="Every spare piece that fits">' + (DR.exp === sl ? '▴' : '▾') + ' ' + ch.length + '</button>';
@@ -107,7 +108,7 @@
       h += '<div class="dz-list" role="group" aria-label="' + nm + ' pieces that fit #' + p.id + '">' + (ch.length ? ch.slice(0, 40).map(function (c) { var df = c.d - floor, sel = t === c.id;
         return '<button type="button" class="dz-pc' + (sel ? ' on' : '') + '" data-try="' + sl + '|' + esc(c.id) + '" aria-pressed="' + sel + '" title="' + esc(TIERS[(item(c.id) || {}).tier || 0] || '') + '">' + iconHtml(c.id, 24) + '<span>' + esc(label(c.id)) + (c.n > 1 ? ' ×' + c.n : '') + '</span><em class="' + (df > 0 ? 'pos' : df < 0 ? 'neg' : '') + '">' + (df > 0 ? '+' : '') + df + '</em></button>'; }).join('') : '<p class="small">No spare piece fits this slot.</p>') +
         (cur ? '<button type="button" class="q dz-pc dz-offpc" data-off="' + sl + '">Take off ' + esc(label(cur.item)) + '</button>' : '') + '</div>';
-      if (t) h += '<div class="dz-tryrow"><span>Trying on <b>' + esc(label(t)) + '</b></span><small>tap ⚡ Wear for real below to keep it</small><button type="button" class="q" data-untry="' + sl + '">Never mind</button></div>'; }
+      if (t) h += '<div class="dz-tryrow"><span>Trying on <b>' + esc(label(t)) + '</b></span>' + (realOpen(w) ? '<small>tap ⚡ Wear for real below to keep it</small>' : '<button type="button" class="btn dz-wear" data-wear="' + sl + '|' + esc(t) + '">Wear it</button>') + '<button type="button" class="q" data-untry="' + sl + '">Never mind</button></div>'; }
     return h; }
   function mirror(cv, w, p, worn) { try { var ids = [], sl, C = CL(), sh = worn; if (C && DR.tab !== 'power') sh = C.shownBySlot(w, p); /* Looks / Outfits tabs: the look; Power tab: the real pieces + try-on */
       for (sl in sh) if (!DR.tryOn[sl] || DR.tab !== 'power') ids.push(sh[sl].item); if (DR.tab === 'power') for (sl in DR.tryOn) ids.push(DR.tryOn[sl]);
@@ -131,7 +132,7 @@
       (tabOn() ? '<div class="dz-rows">' + CL().body(DR.tab, w, U.ME, p) + '</div></div><div class="dz-foot">' + CL().foot(DR.tab, w, U.ME, p) + '</div></div>' :
       '<div class="dz-rows">' + allSlots(p).map(function (s) { return row(w, p, s, worn, pl); }).join('') + '</div></div>' +
       '<div class="dz-foot">' + (tp ? '<button type="button" class="btn ico-flame dz-all dz-real" data-realtry="1"' + (tp.ok ? '' : ' disabled title="' + esc(tp.why || '') + '"') + '>Wear ' + (nTry === 1 ? 'it' : 'these ' + nTry) + ' for real' + (tryD ? ' · ' + (tryD > 0 ? '+' : '') + tryD : '') + ' <span class="cost">1 burn</span></button><button type="button" class="q" data-untryall="1">Never mind</button>' + (tp.ok ? '' : '<small class="dz-why">' + esc(tp.why || '') + '</small>') :
-        '<button type="button" class="btn ico-flame dz-all dz-real" data-real="1"' + (rp.ok ? '' : ' disabled') + '>Wear best for real' + (rp.ok ? ' · +' + rp.gain : '') + ' <span class="cost">1 burn</span></button>' + (pl.gain ? '<button type="button" class="q dz-tryall" data-tryall="1">👀 Just try it on <small>looks only, free</small></button>' : '') + (rp.ok ? '' : '<small class="dz-why">' + esc(rp.why || '') + '</small>')) + (DR.undo ? '<button type="button" class="q" data-undo="1">↩ Undo</button>' : '') +
+        (!realOpen(w) ? '<button type="button" class="btn ico-flame dz-all" data-all="1"' + (pl.gain ? '' : ' disabled') + '>Wear all best' + (pl.gain ? ' · +' + pl.gain : '') + ' <span class="cost">free</span></button>' : '') + (!realOpen(w) ? '' : '<button type="button" class="btn ico-flame dz-all dz-real" data-real="1"' + (rp.ok ? '' : ' disabled') + '>Wear best for real' + (rp.ok ? ' · +' + rp.gain : '') + ' <span class="cost">1 burn</span></button>' + (pl.gain ? '<button type="button" class="q dz-tryall" data-tryall="1">👀 Just try it on <small>looks only, free</small></button>' : '') + (rp.ok ? '' : '<small class="dz-why">' + esc(rp.why || '') + '</small>'))) + (DR.undo ? '<button type="button" class="q" data-undo="1">↩ Undo</button>' : '') +
       (CL() ? '<button type="button" class="q" data-cl="fit">📸 Fit check</button>' : '') + '<a class="q dz-spin" href="rare-room.html#rare-room-' + p.id + '">🎡 Spin for gear</a></div></div>');
     mirror(m.querySelector('canvas'), w, p, worn); if (tabOn()) CL().paint(m, w, U.ME, p);
     if (keep) m.querySelector('.dz-body').scrollTop = keep;
@@ -146,10 +147,15 @@
     if (ds.tryall) { var pa = plan(w, p); DR.tryOn = {}; Object.keys(pa.by).forEach(function (s) { DR.tryOn[s] = pa.by[s].g.item; }); return draw(); } /* mirror only, nothing saved */
     if (ds.real) { if (blocked()) return; var rp = realPlan(w, p); return sendReal(rp, '⚡ Sent: #' + p.id + ' wears its best gear for real once the burn confirms'); }
     if (ds.realtry) { if (blocked()) return; return sendReal(tryPlan(w, p), '⚡ Sent: #' + p.id + ' wears it for real once the burn confirms'); }
-    if (ds.try) { var q = ds.try.split('|'); if (DR.tryOn[q[0]] === q[1]) { DR.tryOn[q[0]] = null; delete DR.tryOn[q[0]]; } else DR.tryOn[q[0]] = q[1]; return draw(); }
+    if (ds.try || ds.tryb) { var q = (ds.try || ds.tryb).split('|'); if (DR.tryOn[q[0]] === q[1]) { DR.tryOn[q[0]] = null; delete DR.tryOn[q[0]]; } else DR.tryOn[q[0]] = q[1]; return draw(); }
     if (blocked()) return;
     var worn = wornBySlot(w, p);
+    if (ds.wear) { /* before the Gear Stash gate (practice ledgers, old blocks): the free local Wear is the only way to dress */ var r = ds.wear.split('|'), c = V.equipCheck(w, U.ME, p.id, r[1]); if (!c || !c.ok || !c.gid) { U.toast(esc((c && c.why) || 'Cannot wear that piece')); return; }
+      DR.undo = [{ sl: r[0], gid: worn[r[0]] ? worn[r[0]].gid : null }]; delete DR.tryOn[r[0]]; push(p.id, [{ sl: r[0], gid: c.gid }]);
+      U.toast('👕 #' + p.id + ' wears ' + esc(label(r[1])) + ' (free)'); return draw(); }
     if (ds.off) { if (!worn[ds.off]) return; DR.undo = [{ sl: ds.off, gid: worn[ds.off].gid }]; delete DR.tryOn[ds.off]; push(p.id, [{ sl: ds.off, gid: null }]); U.toast('#' + p.id + ' took off ' + esc(label(worn[ds.off].item)) + ' (free)'); return draw(); }
+    if (ds.all) { var pl = plan(w, p), L = Object.keys(pl.by).map(function (s) { return { sl: s, gid: pl.by[s].g.gid }; }); if (!L.length) return;
+      DR.undo = L.map(function (o) { return { sl: o.sl, gid: worn[o.sl] ? worn[o.sl].gid : null }; }); DR.tryOn = {}; push(p.id, L); U.toast('⚡ #' + p.id + ' in its best gear: ⚔ ' + pl.now + ' → ' + (pl.now + pl.gain) + ' (free)'); return draw(); }
     if (ds.undo && DR.undo) { var u = DR.undo; DR.undo = null; push(p.id, u); U.toast('↩ Outfit restored on #' + p.id + ' (free)'); return draw(); } }
 
   /* ---- the Dress button on the pet's own page (pet.html). card-tidy (Jake Nov 23 2026: "I dont like the dress buttons here, I want to click the pet,
