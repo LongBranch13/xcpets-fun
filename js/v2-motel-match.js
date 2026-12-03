@@ -19,8 +19,13 @@
     out.sort(function (a, b) { return (b.p.tier - a.p.tier) || (a.p.id - b.p.id); }); return out.slice(0, 80); }
   function okPair(V, A, B, b) { if (A.id === B.id) return false; try { if (V.breedV2On && V.breedV2On(b) && V.kinWhy && V.kinWhy(A, B)) return false; if (V.resPairWhy && V.resPairWhy(A, B, b)) return false; } catch (e) { return false; } return true; }
   /* another ready pet of the same species and tier (the list keeps one per kind) */
-  function twin(w, ME, A) { var V = window.V2Rules, b = (w.tip || 0) + 1; for (var i = 0; i < w.pets.length; i++) { var q = w.pets[i]; if (q.owner === ME && q.id !== A.id && q.species === A.species && q.tier === A.tier && q.stage >= 3 && !V.breedable(q, b)) return q; } return null; }
-  function suggest(w, ME, tip) { var V = window.V2Rules, M = window.V2Motel; if (!V || !M || !M.odds || !w || !ME) return { picks: [], n: 0 };
+  function twin(w, ME, A) { var V = window.V2Rules, b = (w.tip || 0) + 1, P = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME) : w.pets; for (var i = 0; i < P.length; i++) { var q = P[i]; /* motel audit (Dec 3 2026): the wallet's own pets, not every pet in the game (each pick walked 240k pets per twin) */ if (q.owner === ME && q.id !== A.id && q.species === A.species && q.tier === A.tier && q.stage >= 3 && !V.breedable(q, b)) return q; } return null; }
+  /* motel audit (Dec 3 2026): the Matchmaker's suggestions were rebuilt on every page render (each pet tap in the Motel re-ran the whole pair search, ~0.3 s
+   * on a 2,200-pet wallet at desktop speed). Same world, wallet, block, burns on their way and looked-up pets = same answer. */
+  var SG = { w: null, k: '', v: null };
+  function suggest(w, ME, tip) { var pb = window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null, k = [ME, tip, pb ? Object.keys(pb).sort().join(',') : '', window.V2Lookup && V2Lookup.rev ? V2Lookup.rev() : 0, w && w.pets ? w.pets.length : 0].join('|');
+    if (SG.w === w && SG.k === k && SG.v) return SG.v; var v = suggest0(w, ME, tip); SG = { w: w, k: k, v: v }; return v; }
+  function suggest0(w, ME, tip) { var V = window.V2Rules, M = window.V2Motel; if (!V || !M || !M.odds || !w || !ME) return { picks: [], n: 0 };
     var b = (tip || w.tip || 0) + 1, R = ready(w, V, ME, tip), mine = (window.V2UI && V2UI.mine ? V2UI.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })), own = {};
     mine.forEach(function (p) { if (V.isHybrid(p.species)) own[roots(V, p.species)] = 1; });
     var all = [];
