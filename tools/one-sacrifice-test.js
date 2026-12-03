@@ -8,7 +8,7 @@
  *  2. at the gate, held pledges become halo points rarest first up to 100, the rest go back; a cured zombie hands all of them back.
  *  3. a sacrifice by count (zr) and a halo pledge by count (rr) are the same act: hunger reset, halo + points, pets used up at once.
  *  4. a burn that would pay for pets adding nothing is rejected whole, and refused before signing.
- *  5. odds: 25 points = 20%, 100 = 65%; a Mythic zombie 66 points = 27.42%, 100 = 40%.
+ *  5. odds: 25 points = 20%, 100 = 65%; a Mythic zombie keeps today's curve: 66 points = 16.75%, 693 = 40%, its bar stops at 700 (Jake: keep God price as today).
  *   node --max-old-space-size=9000 tools/one-sacrifice-test.js */
 'use strict';
 const LP = require('./lib/live-pick');
@@ -71,5 +71,5 @@ else ok(!p5, 'the zombie still had room to grow, so 5 more pets were accepted as
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
 ok(fake(25).chance === 0.2 && fake(100).chance === 0.65 && fake(250).chance === 0.65 && fake(250).points === 100, 'odds: 25 = 20%, 100 = 65%, the bar never passes 100');
-ok(fake(66, 1).chance === 0.2742 && fake(100, 1).chance === 0.4 && fake(66, 1).min === 66, 'Mythic zombie: 66 = 27.42% (its minimum), 100 = 40%');
+ok(fake(66, 1).chance === 0.1675 && fake(700, 1).chance === 0.4 && fake(2000, 1).chance === 0.4 && fake(2000, 1).points === 700 && fake(2000, 1).full === 700 && fake(66, 1).min === 66, 'Mythic zombie keeps today\'s price: 66 = 16.75% (its minimum), 700 = 40%, the bar stops at 700');
 console.log(fails ? fails + ' failed' : 'one-sacrifice: all passed'); process.exit(fails ? 1 : 0);
