@@ -1,6 +1,6 @@
 {
- "lastBlock": 978520,
- "count": 599,
+ "lastBlock": 978589,
+ "count": 605,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
   {
@@ -6997,7 +6997,7 @@
    "species": "hyb3:wojak:snibby:funtrump",
    "speciesLabel": "Wonibtrump (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 294909,
@@ -7009,7 +7009,7 @@
    "species": "peepo",
    "speciesLabel": "Peepo",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 295145,
@@ -7021,7 +7021,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 295224,
@@ -7033,7 +7033,7 @@
    "species": "homer",
    "speciesLabel": "Homer Pepe",
    "rarity": "Rare",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 295969,
@@ -7045,7 +7045,7 @@
    "species": "bobo",
    "speciesLabel": "Bobo",
    "rarity": "Rare",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 296372,
@@ -7057,7 +7057,7 @@
    "species": "kek",
    "speciesLabel": "Lord Kek",
    "rarity": "Rare",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 296464,
@@ -7069,7 +7069,7 @@
    "species": "homer",
    "speciesLabel": "Homer Pepe",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 315713,
@@ -7081,7 +7081,7 @@
    "species": "hyb:mumu:kevin",
    "speciesLabel": "Muvin (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 294915,
@@ -7093,7 +7093,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Common",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 295108,
@@ -7105,7 +7105,7 @@
    "species": "chad",
    "speciesLabel": "Chad",
    "rarity": "Uncommon",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 295171,
@@ -7117,7 +7117,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Uncommon",
-   "stage": "Adult"
+   "stage": "Elder"
   },
   {
    "id": 317725,
@@ -7190,6 +7190,78 @@
    "speciesLabel": "Mumu",
    "rarity": "Legendary",
    "stage": "Adult"
+  },
+  {
+   "id": 317731,
+   "asset": "A18224080677054978817",
+   "tiedBlock": 978539,
+   "tiedTx": "988a291e836ad9f1cdcc8c362ddd508a64684775790c4fc30e7c131af995d17f",
+   "kind": "deed",
+   "name": "Hilabun",
+   "species": "doge",
+   "speciesLabel": "Doge",
+   "rarity": "Legendary",
+   "stage": "Adult"
+  },
+  {
+   "id": 319735,
+   "asset": "A18435097074499480915",
+   "tiedBlock": 978541,
+   "tiedTx": "7e1d6ee5c092f01b4f8b478c2f55ba7d205a16c30ac4fd88f823181389543aa9",
+   "kind": "deed",
+   "name": "Hasoni",
+   "species": "pepe",
+   "speciesLabel": "Pepe",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 319737,
+   "asset": "A14211338802285107029",
+   "tiedBlock": 978566,
+   "tiedTx": "89fc6988b8fbd2e97c2c3538d61b3c6a28909aadc999e3d7e7c71917a77e0b0e",
+   "kind": "deed",
+   "name": "Nifa",
+   "species": "dodo",
+   "speciesLabel": "Dodo",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
+  },
+  {
+   "id": 319738,
+   "asset": "A15671592056193291441",
+   "tiedBlock": 978566,
+   "tiedTx": "5ad067ec77023f67192ca84d787cb5cd4dbf2e4fbcebc80c2cf35d82ac06d76e",
+   "kind": "deed",
+   "name": "Yoobetepop",
+   "species": "dodo",
+   "speciesLabel": "Dodo",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
+  },
+  {
+   "id": 319740,
+   "asset": "A881904034065958265",
+   "tiedBlock": 978566,
+   "tiedTx": "74b66805f01ab2a13da186d17cb4a4b3547ab08d996bdf7768241836d72959c4",
+   "kind": "deed",
+   "name": "Risharu",
+   "species": "wizard",
+   "speciesLabel": "Bitcoin Wizard",
+   "rarity": "Legendary",
+   "stage": "Juvenile"
+  },
+  {
+   "id": 319741,
+   "asset": "A15926431112573189771",
+   "tiedBlock": 978566,
+   "tiedTx": "fe4b77a1007442171814c62591fe9976ef54f5dd0c510128558d56e440303938",
+   "kind": "deed",
+   "name": "Muvebo",
+   "species": "dodo",
+   "speciesLabel": "Dodo",
+   "rarity": "Legendary",
+   "stage": "Hatchling"
   }
  ]
 }
