@@ -12,6 +12,7 @@
  *  5. gate on: every wallet's discard / spin list holds no dead pet.
  *   node --max-old-space-size=9000 tools/dead-places-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const { load, ROOT } = require('./lib/load-rules');
 const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
@@ -35,8 +36,8 @@ const wOff = wrong(); ok(wOff === 68, 'gate off: the 12 burns named ' + wOff + '
 V._setDeadPlacesActivation(977440);
 const wOn = wrong(); ok(wOn === 0, 'gate on: the 12 burns name exactly the page\'s picks (' + wOn + ' differ)');
 /* a discard planned the way a fast page plans it: on a world with no graves */
-const page = Object.assign({}, w, { pets: w.pets.filter(p => !p.dead || (p.zombie && !p.zombie.end)), tip: TIP });
-const keep = w.pets.filter(p => p.owner === GM && !p.dead && !p.hd && !p.released && !(p.zombie) && p.id > 1765).slice(0, 12).map(p => p.id);
+const page = Object.assign({}, w, { pets: w.pets.filter(p => !p.dead || (p.zombie && !p.zombie.end)), tip: TIP }); /* fixture-ok: the page's view (no graves), not a pick */
+const keep = w.pets.filter(p => p.owner === GM && !p.dead && LP.lasts(V, p, LP.until(TIP)) && !p.hd && !p.released && !(p.zombie) && p.id > 1765).slice(0, 12).map(p => p.id);
 function plan() { const r = V.hdPlan(page, GM, keep, TIP + 1); return r && r.ok ? r.plans[0] : null; }
 V._setDeadPlacesActivation(null);
 let pl = plan(); ok(!!pl, 'page plan: ' + (pl && pl.tag));

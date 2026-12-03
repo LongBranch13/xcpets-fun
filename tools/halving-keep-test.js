@@ -11,6 +11,7 @@
  *  4. forked = full replay for the main scenario.
  *   node --max-old-space-size=9000 tools/halving-keep-test.js [--boot FILE] [--full] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
@@ -29,7 +30,7 @@ if (w0.rabbitMythic) { console.log('skip: the White Rabbit is already in Cold St
 const need = V.COMMUNITY_THRESHOLDS[5] - (w0.rabbit ? w0.rabbit.fed : 0), eraNow = V.eraAt(w0, tip + 1);
 /* the feeder: the living, hungry, non-Mythic pet whose owner holds the most pets (a big real wallet) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
-const pet = w0.pets.filter(p => !p.dead && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
+const pet = w0.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(tip + 3 + V.HALVING_KEEP_BLOCKS, V.FEED_LAND_BLOCKS)) /* fed at g + 1 */ && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
   .sort((a, b) => (cnt[b.owner] - cnt[a.owner]) || (a.id - b.id))[0];
 const who = pet.owner, other = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', big = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
 const cs = tip + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0, 69, tip + 1), oldMeal = pet.nextMeal;

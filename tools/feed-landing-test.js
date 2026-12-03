@@ -13,6 +13,7 @@
  * Real chain, any block: a wallet's pet is made to starve soon by moving its last meal back, and a hungry pet is made a zombie.
  *   node --max-old-space-size=9000 tools/feed-landing-test.js [--boot FILE] */
 'use strict';
+const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
 const { load, ROOT } = require('./lib/load-rules');
 const ARGV = process.argv.slice(2), opt = k => { const i = ARGV.indexOf(k); return i >= 0 ? ARGV[i + 1] : null; };
@@ -80,7 +81,7 @@ Z.zombie = { gen: 1, raisedAt: TIP - 10, by: me };
 ok(!V.burnMeal(Z, NB) && !V.frEats(Z, NB), 'a living zombie: no feed burn pays for it');
 ok(!ids(V.dailyChoresPlan(w, me, NB, {}).plans).includes(Z.id) && !ids(V.feedQueue(w, me, null, NB)).includes(Z.id), 'chores and Feed all leave the zombie out');
 Z.zombie = keepZ;
-const RZ = w.pets.find(p => p.zombie && !p.zombie.end && !p.dead && !p.released && p.owner), zw = RZ ? V.feedSendWhy(w, V.parseTag('pet:feed:' + RZ.id), RZ.owner, NB, 1e6, []) : 'zombie (none living: skipped)';
+const RZ = w.pets.find(p => p.zombie && !p.zombie.end && !p.dead && !p.released && p.owner && LP.lasts(V, p, LP.until(NB))), zw = RZ ? V.feedSendWhy(w, V.parseTag('pet:feed:' + RZ.id), RZ.owner, NB, 1e6, []) : 'zombie (none living: skipped)';
 ok(/zombie/.test(zw || ''), 'a single pet:feed at a zombie is refused before signing (the rules reject it): ' + zw);
 Z.zombie = keepZ;
 
