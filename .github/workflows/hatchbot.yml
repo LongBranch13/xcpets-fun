@@ -76,6 +76,11 @@ jobs:
           if git fetch --depth 1 origin hatchbot-state 2>/dev/null; then git show FETCH_HEAD:state.json > state/state.json || rm -f state/state.json; fi
       - name: Announce new events
         if: steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''
+        # read only: the /alerts list in HatchBot's Cloudflare storage, for a refused burn the Pantry safety net missed (tools/lib/alert-send.js)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
         run: node --max-old-space-size=6000 hatchbot/announce.js --state state/state.json --pics pics
       - name: Publish pet pictures for the Cloudflare bot (branch hatchbot-art, never main)
         if: always() && steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''

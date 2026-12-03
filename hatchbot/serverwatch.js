@@ -54,6 +54,13 @@ export function judge(h, real, feedTip, hb, now) {
   if (hb && feedTip && feedTip - hb.tip >= HB_BEHIND_MAX && hb.at && (now || Date.now()) - hb.at > HB_STALE_MS) return { code: "hatchbot", text: "HatchBot has not checked the game for " + mins((now || Date.now()) - hb.at) + " (it is at block " + hb.tip + ", the game is at " + feedTip + "), so big moments are not being announced. The feed loop on GitHub restarts it by itself every few minutes; if this alert stays, look at the hatchbot workflow's runs." };
   return null;
 }
+/* the all clear names what got fixed */
+export function clearText(code, h, ms) {
+  if (code === "hatchbot") return "✅ XCPETS: HatchBot is caught up and announcing again. The gap lasted about " + mins(ms) + ".";
+  if (code === "feed") return "✅ XCPETS: the burn feed is up to date again. It was behind for about " + mins(ms) + ".";
+  if (code === "world") return "✅ XCPETS: the fast load is current again. It was behind for about " + mins(ms) + ".";
+  return "✅ XCPETS: the game server is fine again (block " + ((h && h.tip) || "?") + "). The problem lasted about " + mins(ms) + ".";
+}
 function mins(ms) { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : (Math.round(m / 6) / 10) + " h"; }
 
 const LAST = { at: 0 }; /* last check time in this isolate (not stored: see serverWatch) */
@@ -105,8 +112,12 @@ export async function serverWatch(env, tg, now, opts) {
   st.at = now; LAST.at = now;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
   if (bad) {
+    const was = st.bad;
     if (st.bad) st.seen = Math.min(CONFIRM, (st.seen || 0) + 1); else { st.seen = 1; st.since = now; } /* capped: only "confirmed or not" matters */
     st.bad = bad.code;
+    /* Dec 3 2026 (alerts audit): a problem that turns into another one (the server falls behind, then stops answering) used to stay
+     * silent until the hourly reminder, and the all clear then named the wrong thing. A new kind of problem after an alert is told at once. */
+    if (st.alerted && was && was !== bad.code) { await send("⚠️ XCPETS, it changed: " + bad.text); st.alertedAt = now; out.changed = true; }
     if (st.seen >= CONFIRM && !st.alerted) {
       await send("🚨 XCPETS: " + bad.text + "\nIt has lasted about " + mins(now - st.since + EVERY_MS) + (bad.code === "feed" ? ". World watch starts the backup feed on GitHub by itself within about 15 minutes." : ". The server restarts a stuck follower by itself within about 10 minutes; if it's still bad after 25 minutes, it gets rebooted automatically."));
       st.alerted = true; st.alertedAt = now; out.alert = true;
@@ -114,7 +125,7 @@ export async function serverWatch(env, tg, now, opts) {
       await send("⏳ XCPETS, still happening (" + mins(now - st.since) + "): " + bad.text); st.alertedAt = now; out.remind = true;
     }
   } else {
-    if (st.alerted) { await send(st.bad === "hatchbot" ? "✅ XCPETS: HatchBot is caught up and announcing again. The gap lasted about " + mins(now - st.since) + "." : "✅ XCPETS: the game server is fine again (block " + ((h && h.tip) || "?") + "). The problem lasted about " + mins(now - st.since) + "."); out.clear = true; }
+    if (st.alerted) { await send(clearText(st.bad, h, now - st.since)); out.clear = true; }
     st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0;
   }
   if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("sw:state", JSON.stringify(st)); out.saved = true; } catch (e) { out.saveError = String(e && e.message || e); } }

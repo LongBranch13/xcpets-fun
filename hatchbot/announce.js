@@ -316,6 +316,22 @@ function unplanned(w, from, tip) { const plan = require('./event-plan.js'), odd 
   (w.log || []).forEach(x => { if (x && x.block > from && x.block <= tip && x.kind && !plan.planOf(x.kind)) odd[x.kind] = (odd[x.kind] || 0) + 1; });
   Object.keys(odd).forEach(k => console.log('::warning::new kind of game moment "' + k + '" (' + odd[k] + 'x) has no HatchBot plan: add it to hatchbot/event-plan.js (post it, or say why it stays quiet)'));
   return Object.keys(odd); }
+/* Refused burns the safety net missed (Dec 3 2026, alerts audit). From the safety-net gate every burn the rules refuse puts its XCPETS
+ * into the signer's Pantry (rules rejectBack: a 'pantry' row with rejectBack for the same tx). A refused burn in (from, tip] with no such
+ * row is real money gone (top severity), so the alert list (Jake's phone) hears about it at once. Tags that name no pet at all are
+ * left out on purpose by the rules (not a game burn), so they are left out here too. Returns [{ tx, block, msg }]. */
+function lostBurns(V, w, from, tip) {
+  const gate = V && V.safetyNetGate ? V.safetyNetGate() : null; if (gate == null) return [];
+  const back = new Set(); (w.log || []).forEach(x => { if (x && x.kind === 'pantry' && x.rejectBack && x.block > from) back.add(x.tx); });
+  return (w.log || []).filter(x => x && x.kind === 'rejected' && x.block > from && x.block <= tip && x.block >= gate && !back.has(x.tx) && !/^unknown pet: tag/.test(x.msg || ''));
+}
+function lostText(lost, rows) {
+  const by = {}; (rows || []).forEach(r => { if (r && r.tx_hash) by[r.tx_hash] = r; });
+  const amt = x => (by[x.tx] ? +by[x.tx].quantity / 1e8 : 0), short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '?', total = lost.reduce((t, x) => t + amt(x), 0);
+  return '💸 XCPETS: ' + lost.length + ' refused burn' + (lost.length > 1 ? 's' : '') + ' did NOT go back into the player\'s Pantry' + (total ? ' (' + total.toLocaleString('en-US') + ' XCPETS)' : '') + ', so that money is lost:\n' +
+    lost.slice(0, 5).map(x => '• ' + (amt(x) ? amt(x).toLocaleString('en-US') + ' XCPETS ' : '') + 'from ' + short(by[x.tx] && by[x.tx].source) + ' at block ' + x.block + ': ' + String(x.msg).slice(0, 90)).join('\n') +
+    (lost.length > 5 ? '\n…and ' + (lost.length - 5) + ' more.' : '') + '\nSend this to Claude to find out why; you may want to pay them back.';
+}
 /* ---------------------------------------------------------------- main */
 async function main() {
   await loadEmoji();
@@ -346,6 +362,8 @@ async function main() {
   if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
   const posts = pickPosts(ev, tip);
   unplanned(w, from, tip);
+  if (!first) try { const lost = lostBurns(V, w, from, tip); if (lost.length) { const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')).rows;
+    console.log('::warning::' + lost.length + ' refused burn(s) missed the Pantry safety net'); if (!DRY) await require('../tools/lib/alert-send').send(lostText(lost, rows)); } } catch (e) { console.log('lost-burn check failed: ' + (e && e.message)); }
   /* Each event posts at most once (Nov 23 2026 double posts): it is written to memory BEFORE it is sent, and memory is
      saved after every post, so a run that crashes, hangs or is cancelled halfway never posts the same thing again. */
   const save = () => { S.posted = Array.from(seen).slice(-5000); S.at = new Date().toISOString(); if (!DRY) fs.writeFileSync(STATE, JSON.stringify(S)); };
@@ -366,4 +384,4 @@ async function main() {
   console.log('posted ' + posts.length + ' (block ' + from + ' -> ' + tip + ')');
 }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { lostBurns, lostText, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

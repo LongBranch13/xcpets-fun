@@ -9,7 +9,8 @@ import TOKENS from './tokens.json';
 import AUTO from './auto-config.json'; /* automatic posts: every switch defaults to off */
 import { autoTick, preview as autoPreview } from './auto.js';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
-import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeOf } from './serverwatch.js';
+import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */ /* game server watch + /status, /alerts (Nov 24 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
@@ -673,7 +674,7 @@ async function pageError(raw, env) {
   if (!raw || raw.length > 4000) return;
   let o; try { o = JSON.parse(raw); } catch (e) { return; }
   if (!o || typeof o !== 'object') return;
-  const r = { k: o.k === 'rejection' ? 'rejection' : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
+  const r = { k: ['rejection', 'caught', 'freeze'].indexOf(o.k) >= 0 ? o.k : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
   if (!r.m) return;
   const sigTxt = [r.k, r.m, r.f, r.l, r.b].join('|'), d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigTxt));
   const sig = Array.from(new Uint8Array(d).slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -687,7 +688,10 @@ async function pageError(raw, env) {
   const key = 'err:' + new Date(now).toISOString().slice(0, 10) + ':' + sig;
   let cur = null; try { cur = JSON.parse(await env.BUGS.get(key) || 'null'); } catch (e) { cur = null; }
   const pages = (cur && cur.pages) || []; if (pages.indexOf(r.p) < 0 && pages.length < 8) pages.push(r.p);
-  await env.BUGS.put(key, JSON.stringify(Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString() })), { expirationTtl: 21 * 86400 });
+  const row = Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString(), alerted: !!(cur && cur.alerted) });
+  const tell = PageAlert.due(cur, row); if (tell) row.alerted = true;
+  await env.BUGS.put(key, JSON.stringify(row), { expirationTtl: 21 * 86400 });
+  if (tell) for (const chat of await alertChats(env, storeOf(env))) { try { await tg(env, "sendMessage", { chat_id: chat, text: PageAlert.text(row), disable_web_page_preview: true }); } catch (e) { } }
 }
 
 const worker = {
