@@ -9,7 +9,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { ROOT } = require('./lib/load-rules');
-const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules; /* the shared checkpoint on disk: one replay for every test asking for this tip */
+const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, LP = require('./lib/live-pick'); /* the shared checkpoint on disk: one replay for every test asking for this tip */
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')), H = Object.assign({}, ctx.XCPETS_BLOCK_HASHES, boot.hashes);
 let w = V.replay(boot.rows, H, [], { tip: boot.tip, live: ctx.LiveEngine.RealCore, _forkSave: true }); const tip = w.tip || boot.tip, b = tip + 1;
@@ -21,11 +21,11 @@ const send = (me, tag, pending) => V.sendBlock(w, { tag, amount: amt }, tip, { m
 const rules = (me, id, ops) => { const W = V.dryWorld(w), P = W.byId[id]; const fw = V.petFree(W, P, me, b); if (fw) return 'looks: ' + fw; const r = V._lookPick(W, P, ops, b); return r.done.length ? null : 'looks: ' + r.refused.join('; '); };
 /* wallets holding a quest / earned copy */
 const holders = {}; Object.values(w.lookCopies || {}).forEach(c => { if (c.kind !== 'flame') (holders[c.holder] = holders[c.holder] || []).push(c); });
-const addrs = Object.keys(holders).filter(a => w.pets.some(p => p.owner === a && !p.dead && !p.released && !p.community && !p.cold)).slice(0, 10);
+const addrs = Object.keys(holders).filter(a => w.pets.some(p => p.owner === a && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)) && !p.cold)).slice(0, 10);
 ok(addrs.length > 0, 'wallets holding a quest or earned look: ' + addrs.length);
 let n = 0, agree = 0; const bad = [];
-addrs.forEach(me => { const mine = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && !p.cold).slice(0, 3), own = V.ownedLooks(w, me).filter(o => o.code);
-  const other = w.pets.find(p => p.owner && p.owner !== me && !p.dead && !p.released && !p.community);
+addrs.forEach(me => { const mine = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)) && !p.cold).slice(0, 3), own = V.ownedLooks(w, me).filter(o => o.code);
+  const other = w.pets.find(p => p.owner && p.owner !== me && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)));
   const tries = [];
   own.slice(0, 3).forEach(o => { mine.forEach(p => { tries.push([p.id, [{ code: o.code, on: true }]]); tries.push([p.id, [{ code: o.code, on: false }]]); }); });
   ['EF', 'QG', 'KL', 'EC'].forEach(code => tries.push([mine[0].id, [{ code, on: true }]]));
@@ -35,16 +35,16 @@ addrs.forEach(me => { const mine = w.pets.filter(p => p.owner === me && !p.dead 
     if (!!c === !!r) agree++; else bad.push(tag + ' check=' + c + ' rules=' + r); }); });
 ok(n > 20 && agree === n, 'looks: the check before signing agrees with the rules on ' + agree + ' of ' + n + ' real tries' + (bad.length ? ': ' + bad.slice(0, 3).join(' | ') : ''));
 ok(lookFp(w) === fp0, 'looks: the checks never changed the world (wallet copies and flame looks)');
-const me0 = addrs[0], p0 = w.pets.find(p => p.owner === me0 && !p.dead && !p.released && !p.community && !p.cold);
+const me0 = addrs[0], p0 = w.pets.find(p => p.owner === me0 && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)) && !p.cold);
 ok(/waiting to confirm/.test(String(send(me0, 'pet:look:' + p0.id + ':EF:on', ['pet:look:' + p0.id + ':KL:off']))), 'looks: a second looks burn for the same pet while one is on its way is refused');
-const theirs = w.pets.find(p => p.owner && p.owner !== me0 && !p.dead && !p.released && !p.community);
+const theirs = w.pets.find(p => p.owner && p.owner !== me0 && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)));
 ok(/owner only/.test(String(send(me0, 'pet:look:' + theirs.id + ':EF:on'))), 'looks: someone else\'s pet is refused (owner only)');
 
 /* 2) dust roll in a slot nothing fits */
 const SL = ['head', 'hand', 'body', 'back', 'face', 'feet'], OUT = V.PICK_SLOT_OUT;
 let empty = null; const seen = new Set(); for (const p of w.pets) { if (p.dead || p.released || p.community || !p.owner) continue; const k = p.species + '|' + p.tier + '|' + ((p.hybrid && p.hybrid.shape) || ''); if (seen.has(k)) continue; if (seen.size >= 400) break; seen.add(k); /* one pet per kind: a pool depends on species, tier and body */ const s = SL.find(s2 => !V.slotRollable(p, s2, b)); if (s) { empty = { p, s }; break; } }
 console.log('     ' + seen.size + ' kinds of pet checked for an empty roll slot');
-const full = w.pets.find(p => !p.dead && !p.released && !p.community && p.owner && SL.every(s => V.slotRollable(p, s, b)));
+const full = w.pets.find(p => !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)) && p.owner && SL.every(s => V.slotRollable(p, s, b)));
 ok(!!full, 'slotRollable: a pet that every slot fits (#' + (full && full.id) + ')');
 if (empty) { console.log('     #' + empty.p.id + ' ' + empty.p.species + ' has no ' + empty.s + ' piece');
   const keep = (w.dust || {})[empty.p.owner]; w.dust = w.dust || {}; w.dust[empty.p.owner] = 500; /* give the owner Dust so only the slot can refuse */
