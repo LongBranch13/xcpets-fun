@@ -39,16 +39,18 @@ ok(!w0.pets.some(p => p.findPower), 'gate off: no pet carries findPower (replay 
 /* 2. gate on at nb: the tip sweep raises every find once */
 V._setFindPowerActivation(nb);
 let w1 = run([], nb);
+/* the same block replayed with the gate off: other sweeps at nb can move a pet's stats too (live play: Dec 2 2026 #174924 at 978,445 with no
+ * find involved; Dec 3 2026 #211430 came home from a quest in the same tail as the find sweep and got +2 shard points AFTER it was raised).
+ * Gains like that are the same in both worlds, so the record is checked net of them: pow(on) - to === pow(off) - from. */
+V._setFindPowerActivation(null); let wOff = run([], nb); V._setFindPowerActivation(nb);
 const bad = [], moved = [];
-finds.forEach(p => { const q = w1.byId[p.id]; if (!q) return; const band = V.findPowerBand(q) || (q.findPower && q.findPower.band), Fb = F[band], was = JSON.parse(before[p.id]);
+finds.forEach(p => { const q = w1.byId[p.id], o = wOff.byId[p.id]; if (!q) return; const later = k => o ? Math.max(0, (o.stats[k] || 0) - (JSON.parse(before[p.id])[k] || 0)) : 0; const band = V.findPowerBand(q) || (q.findPower && q.findPower.band), Fb = F[band], was = JSON.parse(before[p.id]);
   if (pow(q) < Fb.lo) bad.push('#' + p.id + ' ' + pow(q) + ' < ' + Fb.lo);
   if (Object.keys(was).some(k => q.stats[k] < was[k])) bad.push('#' + p.id + ' a stat went down');
-  if (q.findPower && Object.keys(q.stats).some(k => q.stats[k] > Math.max(Fb.cap, was[k]))) bad.push('#' + p.id + ' a stat passed the cap ' + Fb.cap);
-  if (q.findPower && (q.findPower.to !== pow(q) || q.findPower.from !== pow(p) || q.findPower.block !== nb)) bad.push('#' + p.id + ' findPower record ' + JSON.stringify(q.findPower)); });
+  if (q.findPower && Object.keys(q.stats).some(k => q.stats[k] > Math.max(Fb.cap, was[k]) + later(k))) bad.push('#' + p.id + ' a stat passed the cap ' + Fb.cap);
+  if (q.findPower && (!o || pow(q) - q.findPower.to !== pow(o) - q.findPower.from || q.findPower.from > pow(o) || q.findPower.block !== nb)) bad.push('#' + p.id + ' findPower record ' + JSON.stringify(q.findPower)); });
 ok(!bad.length, 'gate on: every rare find is in its band, no stat went down, cap kept, record right' + (bad.length ? ' (' + bad.slice(0, 6).join('; ') + ')' : ''));
-/* compare with the same block replayed with the gate off, not with the tip: other sweeps at nb (live play) can move a pet's stats too
- * (Dec 2 2026: #174924 changed at 978,445 with no find involved) */
-V._setFindPowerActivation(null); let wOff = run([], nb); V._setFindPowerActivation(nb);
+/* no other pet's stats move: compared with wOff (the same block, gate off) */
 w1.pets.forEach(p => { const o = wOff.byId[p.id]; if (!V.findPowerBand(p) && !p.findPower && o && JSON.stringify(o.stats) !== JSON.stringify(p.stats)) moved.push('#' + p.id); }); wOff = null;
 ok(!moved.length, 'gate on: no other pet\'s stats changed' + (moved.length ? ' (' + moved.slice(0, 8).join(' ') + ')' : ''));
 const s1 = stars.map(p => w1.byId[p.id]).filter(Boolean);
