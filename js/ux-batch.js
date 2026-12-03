@@ -232,6 +232,14 @@
     var FT = window.V2FightTag; plans.forEach(function (x) { var m = /^pet:(?:fight:(\d+):(\d+)|accept:(\d+))$/.exec(x.tag), A, B; if (!m || !FT) return;
       if (m[3]) { var f = (w.fights || [])[m[3] - 1]; if (!f) return; A = w.byId[f.b]; B = w.byId[f.a]; } else { A = w.byId[m[2]]; B = w.byId[m[1]]; }
       if (A && B) out += '<div class="ftsum">' + FT.html(A, B) + ' <b>VS</b> ' + FT.html(B, A) + '</div>'; });
+    /* Dec 3 2026 (play-through robot): a challenge or a breed request only happens if the other owner answers in time; say so before signing,
+     * as plainly as the quest sheet says what happens when its check fails. */
+    var TIPx = (U.S() && U.S().tip) || w.tip || 0, blocksTxt = function (n) { return fmt(n) + ' blocks (about ' + (n >= 140 && n <= 150 ? 'a day' : Math.round(n / 6) + ' hours') + ')'; };
+    plans.forEach(function (x) { var m = /^pet:fight:(\d+):(\d+)$/.exec(x.tag || ''), b = /^pet:breed:(\d+):(\d+)$/.exec(x.tag || ''), q;
+      if (m) { q = w.byId[m[2]]; if (q && q.owner === ME) return; out += '<div class="small warn ftwait">⏳ #' + m[2] + '’s owner has ' + blocksTxt(V.FIGHT_WINDOW) + ' to accept, until block ' + fmt(TIPx + 1 + V.FIGHT_WINDOW) + '. If they don’t, the challenge expires and this burn is not given back.</div>'; }
+      else if (b && !x.accept) { q = w.byId[b[2]]; var mine = w.byId[b[1]]; if (!q || q.owner === ME || !mine || mine.owner !== ME) return;
+        var mir = (w.breedReqs || []).some(function (r) { return r.a === +b[2] && r.b === +b[1] && !r.used && TIPx + 1 - r.block <= (V.BREED_WINDOW || 144); }); if (mir) return; /* this burn accepts their request */
+        out += '<div class="small warn ftwait">⏳ This sends a breed request. #' + b[2] + '’s owner has ' + blocksTxt(V.BREED_WINDOW || 144) + ' to accept it, until block ' + fmt(TIPx + 1 + (V.BREED_WINDOW || 144)) + '. If they don’t, the request expires and this burn is not given back.</div>'; } });
     var rolls = plans.filter(function (x) { return /^pet:(roll|fr|of):\d+$/.test(x.tag); });
     if (rolls.length) { var ids = []; rolls.forEach(function (x) { var id = Number(x.tag.split(':')[2]); if (ids.indexOf(id) < 0) ids.push(id); });
       out += '<div class="small grwhat"><b>🎲 What you get:</b> ' + (rolls.length === 1 ? 'one random gear piece' : rolls.length + ' random gear pieces, one per roll') + ', for the pet named in each burn. ' + (U.autoEquip && U.autoEquip() ? 'Auto-equip is on: a new piece is worn right away unless the pet already wears something better.' : 'New pieces go to your stash (Auto-equip is off); equip them in The Rare Room (free).') + '</div><div class="small muted">🎁 Your gear arrives once the burn confirms, usually in about 10 minutes.</div>' +
@@ -384,7 +392,7 @@
       /* fight-preselect (owner Oct 24 2026): fight.html#battle-ID for someone else's living pet puts it on the opponent side (you still pick yours) */
       else if (wp && ME && wp.owner !== ME && !wp.dead && !wp.released) { FO.b = wp.id; FO.want = null; } }
     var A = FO.a && w.byId[FO.a], B = FO.b && w.byId[FO.b], okA = A && !whyNot(A, w), okB = B && !whyNot(B, w), sw = okA && okB && window.V2UI && V2UI.sendWhy ? V2UI.sendWhy({ tag: 'pet:fight:' + A.id + ':' + B.id }) : null; if (sw) okA = false; /* wasted-burn guard: engine rules (open challenge, etc.) */
-    var TIP = (window.V2UI && V2UI.S().tip) || w.tip || 0, inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && TIP + 1 - f.block <= V.FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0; }); /* wasted-burn guard: expired challenges drop out */
+    var TIP = (window.V2UI && V2UI.S().tip) || w.tip || 0, inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && TIP + 1 - f.block <= V.FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0 && w.byId[f.a]; }); /* wasted-burn guard: expired challenges drop out; a challenger not loaded yet waits (js/v2-easy-flows.js loads it) */
     /* arena-sharp-text (owner 9:34 PM CT): one Challenge area with two tabs; the Incoming tab carries a count badge so incoming fights show at a glance */
     var tab = FO.tab || 'new', nInc = inc.length;
     var h = '<div class="ch-tabs" role="tablist"><button type="button" role="tab" class="ch-tab' + (tab === 'new' ? ' on' : '') + '" data-chtab="new" aria-selected="' + (tab === 'new') + '">⚔️ New challenge</button><button type="button" role="tab" class="ch-tab' + (tab === 'inc' ? ' on' : '') + (nInc ? ' hot' : '') + '" data-chtab="inc" aria-selected="' + (tab === 'inc') + '">📥 Incoming <span class="ch-badge">' + nInc + '</span></button></div>';
