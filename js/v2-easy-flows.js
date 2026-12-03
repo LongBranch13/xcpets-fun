@@ -30,7 +30,11 @@
   function sortSel(id, k, title) { return window.PetSort ? '<label class="ez-so">Sort <xc-select id="' + id + '" aria-label="Sort ' + esc(title) + '">' + (PetSort.hotelOptions ? PetSort.hotelOptions(k) : PetSort.options(k)) + '</xc-select></label>' : ''; }
   /* hotel-breed-power 2026-10-24 (preview, display only): egg Power for Parent 1 + each mate from js/egg-power.js (the real breedChild math, no hash, so a spread not one egg) */
   var EGGK = [['mate', '🥚 Best mate for Power', 'best first'], ['egg', '🥚 Egg Power', 'high to low'], ['egg-', '🥚 Egg Power', 'low to high'], ['pass', '🧬 Traits passed', 'most first']];
-  function eggOf(A, B, b) { try { return A && B && A.id !== B.id && window.EggPower ? EggPower.preview(A, B, b) : null; } catch (e) { return null; } }
+  /* giant wallets (Dec 3 2026, tap robot: Breed's partner list worked the egg preview out for every partner again on each press, 1-1.4 s at
+   * phone speed): one answer per pet pair per block, kept while both pet objects are the same (a changed pet is a new object or a new block) */
+  var EGG = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eggOf(A, B, b) { try { if (!(A && B && A.id !== B.id && window.EggPower)) return null; var m = EGG && EGG.get(A), h = m && m.get(B.id);
+    if (h && h.B === B && h.b === b) return h.e; var e = EggPower.preview(A, B, b); if (EGG) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGG.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
   function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggOf(A, pet(x), b); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
     m.sort(function (p, q) { for (var j = 0; j < 2; j++) if (p.v[j] !== q.v[j]) return dir * (q.v[j] - p.v[j]); return p.i - q.i; }); return m.map(function (o) { return o.x; }); }
   function sortSelMate(id, k, A) { var base = sortSel(id, EGGK.some(function (e) { return e[0] === k; }) ? 'x' : k, 'Mate'); if (!base || !A || !window.EggPower) return base;
