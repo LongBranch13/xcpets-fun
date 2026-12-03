@@ -101,10 +101,14 @@ function trim(cache) {
     return Promise.all(left.slice(0, left.length - MAX_ENTRIES).map(function (req) { return cache.delete(req); }));
   });
 }
+/* grok-audit (Dec 3 2026): trim lists every cached file and parses each URL; run after every single put it made a big wallet's first
+ * load (~1,900 owner/view shards) do millions of URL parses. One trim at most every 2 s; a worker stopped before it runs trims next time. */
+var trimT = null;
+function trimSoon(cache) { if (trimT) return; trimT = setTimeout(function () { trimT = null; trim(cache).catch(function () {}); }, 2000); }
 function put(cache, req, res) {
   if (!res || !res.ok || res.type === 'opaque') return res;
   var copy = res.clone();
-  cache.put(req, copy).then(function () { return trim(cache); }).catch(function () {});
+  cache.put(req, copy).then(function () { trimSoon(cache); }).catch(function () {});
   return res;
 }
 function networkFirst(req) {
