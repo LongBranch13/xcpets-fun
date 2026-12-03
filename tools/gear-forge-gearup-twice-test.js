@@ -24,7 +24,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('f' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const last = w => w.log[w.log.length - 1];
+const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
 const mine = (w, a) => Object.keys(w.items).map(k => w.items[k]).filter(g => g.owner === a);
 const kinds = (w, a) => { const m = {}; mine(w, a).forEach(g => { m[g.item] = (m[g.item] || 0) + 1; }); return m; };
 const dmgOf = (w, pid) => V.wornOf(w, pid).reduce((s, g) => s + 1 + 2 * (g.tier | 0), 0);
