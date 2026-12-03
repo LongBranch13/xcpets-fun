@@ -52,7 +52,8 @@ const eggs = R1.eggs.map(id => w1.byId[id]);
 ok(welcomePets(w1) === n0 + 3 && eggs.every(p => p && p.owner === me && !p.dead), '3 new pets belong to the claimer: #' + R1.eggs.join(', #'));
 ok(eggs[2].welcome === 'golden' && eggs[0].welcome === 'egg' && eggs[1].welcome === 'egg', 'the last egg is the Golden Egg');
 const meal = V.welcomeInfo(w0, me, nb).meal;
-ok(Math.abs(w1.pantry[me].bal - bal0 - meal * 3) < 1e-8 && Math.abs(R1.credit - meal * 3) < 1e-8, '3 meals = ' + R1.credit + ' XCPETS into the Pantry');
+const back1 = w1.log.filter(l => l.rejectBack && l.src === me && l.block === nb).reduce((t, l) => t + l.rejectBack, 0); /* the refused second claim's dander goes back too (safety net, from 978,570) */
+ok(Math.abs(w1.pantry[me].bal - bal0 - back1 - meal * 3) < 1e-8 && Math.abs(R1.credit - meal * 3) < 1e-8, '3 meals = ' + R1.credit + ' XCPETS into the Pantry');
 ok(!Object.keys(w1.items).some(k => w1.items[k].owner === me), 'no gear is part of the gift');
 ok(/already claimed/.test(V.sendBlock(w1, V.welcomePlan(), nb, { me }) || ''), 'pre-sign: after the claim a new claim is refused');
 ok(V.welcomeInfo(w1, me, nb + 1).claimed, 'welcomeInfo after the claim: claimed');

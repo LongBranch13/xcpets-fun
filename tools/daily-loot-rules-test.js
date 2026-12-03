@@ -18,7 +18,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const logs = (w, n) => w.log.slice(w.log.length - n);
+const logs = (w, n) => { const L0 = w.log.filter(l => !l.rejectBack); return L0.slice(L0.length - n); }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) */
 
 /* 1. parse + gate off */
 ok(V.parseTag('pet:loot').action === 'loot' && V.parseTag('pet:loot:1').action !== 'loot', 'parseTag reads pet:loot (and nothing longer)');
@@ -54,7 +54,8 @@ let w1 = run([row(me, 'pet:loot', nb), row(me, 'pet:loot', nb)], nb), [l1, l2] =
 ok(l1.kind === 'loot' && R1.n === 1 && R1.streak === 1 && R1.day === V.lootInfo(w1, me, nb).day, 'claim lands: ' + l1.msg);
 ok(l2.kind === 'rejected' && /already open/.test(l2.msg), 'a second claim the same game day is rejected: ' + l2.msg);
 const P1 = (w1.pantry || {})[me], /* an egg prize makes no Pantry: the prize comes from the block hash, so it changes as the feed tip moves */  meal = V.lootInfo(w0, me, nb).meal;
-if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && lootPets(w1) === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
+const back1 = w1.log.filter(l => l.rejectBack && l.src === me && l.block === nb).reduce((t, l) => t + l.rejectBack, 0); /* the refused second claim's dander goes back too (safety net, from 978,570) */
+if (R1.last.meals) ok(Math.abs(P1.bal - bal0 - back1 - meal * R1.last.meals) < 1e-8 && Math.abs(P1.won - meal * R1.last.meals) < 1e-8 && lootPets(w1) === n0, R1.last.meals + ' meal(s) = ' + R1.last.credit + ' XCPETS into the Pantry, no pet made');
 else ok(lootPets(w1) === n0 + 1 && w1.byId[R1.last.petId].owner === me && w1.byId[R1.last.petId].loot === R1.last.prize && R1.eggs[0] === R1.last.petId, 'egg prize: #' + R1.last.petId + ' belongs to the claimer');
 ok(!Object.keys(w1.items).some(k => w1.items[k].src === 'loot'), 'no gear is ever a prize');
 ok(/already opened/.test(V.sendBlock(w1, V.lootPlan(), nb, { me }) || ''), 'pre-sign: after a claim the same game day, a new claim is refused');
