@@ -1110,7 +1110,7 @@
    * so nothing new can be signed by mistake. Bigger hatches keep the keep-pick flow (feeding 1,000 eggs is never one tap). */
   var EGG_BTN_MAX = 12;
   function revEggList(w, all) { if (!ME || viewOnly() || !all || !all.length) return []; var pf = pendingFeedIds(), dz = { set: hiddenSet(), pend: V2Own.pendingHd() };
-    return all.filter(function (x) { return x && x.owner === ME && !x.dead && !x.released && (x.stage || 0) === 0 && x.hungry && !pf[x.id] && !(pf.hd && pf.hd[x.id]) && !V2Own.discarded(x, ME, dz); }); }
+    return all.filter(function (x) { return x && V2Own.isLiving(x, ME, { zombies: false }) && (x.stage || 0) === 0 && x.hungry && !pf[x.id] && !(pf.hd && pf.hd[x.id]) && !V2Own.discarded(x, ME, dz); }); }
   function revEggBtn(w, all) { var after = $('packAfter'); if (!after) return; var b = $('packFeedEggs'), eggs = [];
     try { eggs = revEggList(w, all); } catch (e) { eggs = []; }
     if (!eggs.length || eggs.length > EGG_BTN_MAX) { if (b) b.hidden = true; return; }
