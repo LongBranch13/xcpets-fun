@@ -175,6 +175,11 @@ function petName(w, id, V) { const p = w.byId[id]; if (!p) return '#' + id;
   return (p.name || 'Pet') + ' #' + id + (sp ? ' the ' + sp : '') + petEmoji(p.species); }
 const link = id => 'xcpets.fun/pet.html?id=' + id;
 const isMythic = p => !!p && (p.mythicCare || p.stage >= 5);
+/* Same moment, new words (Dec 3 2026 audit): zombie raises and Resurrections are most of HatchBot's posts, and each kind had ONE line,
+   so the group read the exact same sentence several times a day. vary(key, lines) picks one line per event from its key, so a
+   rerun of the same event always picks the same line (no new text = no double post past the `sent` check). */
+function h32(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const vary = (key, lines) => lines[h32(String(key)) % lines.length];
 
 /* Community pet hand-off posts (Nov 24 2026): the log kind each community pet's Cold Storage writes (V2Rules COMMUNITY_HANDOFF), and the line for the pet that takes over. */
 const COLD_POST = { homercold: { id: 'homer', name: 'Homer Pepe', emoji: '🍩', eggs: 'Homer Pepe', banner: 'HOMER PEPE IS MYTHIC' },
@@ -186,12 +191,24 @@ function collect(V, w, tip, from) {
   const out = [], add = (key, at, text, prio, art) => out.push({ key, at, text, prio: prio || 1, art: art || null });
   /* 1) log lines worth a post */
   (w.log || []).forEach(x => { if (!x || x.block <= from) return; const m = String(x.msg || ''), id = (m.match(/#(\d+)/) || [])[1], k = x.kind + '-' + (x.tx || '') + '-' + x.block + '-' + (id || '');
-    if (x.kind === 'raise') add(k, x.block, "🧟 IT'S ALIVE. " + petName(w, +id, V) + ' just CLAWED its way out of the grave' + ((m.match(/\(([\d.]+) times/) || [])[1] ? ' at ' + m.match(/\(([\d.]+) times/)[1] + ' times its death power' : '') + '. Some come back wrong. This one came back hungry. Guard your Mythics. 💀\n' + link(id), 3, { kind: 'rise', id: +id, mythic: /Mythic zombie/.test(m) });
+    if (x.kind === 'raise') { const pw = (m.match(/\(([\d.]+) times/) || [])[1], P0 = petName(w, +id, V), at = pw ? ' at ' + pw + ' times its death power' : '';
+      add(k, x.block, vary(k, ["🧟 IT'S ALIVE. " + P0 + ' just CLAWED its way out of the grave' + at + '. Some come back wrong. This one came back hungry. Guard your Mythics. 💀',
+        '⚰️ The dirt moved. ' + P0 + ' is back on its feet' + at + '. It remembers who let it starve. 🧟',
+        '🧟 Grave empty. ' + P0 + ' rose' + at + '. Somebody let it starve once. It took that personally. 💀',
+        '🪦➡️🧟 ' + P0 + ' declined to stay dead' + at + '. Lock your doors. Count your Mythics. 👀']) + '\n' + link(id), 3, { kind: 'rise', id: +id, mythic: /Mythic zombie/.test(m) }); }
     else if (x.kind === 'resurrect') { /* the rules log a failed try under the same kind ("...turned to dust forever"), so read the outcome */
-      if (/failed|dust/i.test(m)) add(k, x.block, '💨 ' + petName(w, +id, V) + ' almost came back. The Resurrection FAILED. Dust forever. The grave does not negotiate. F. 🪦\n' + link(id), 3, { kind: 'dust', id: +id });
-      else if (/ALIVE again/.test(m)) add(k, x.block, '😇 ' + petName(w, +id, V) + ' is ALIVE again, halo and all. Death tried. Death lost. 🗿✨\n' + link(id), 4, { kind: 'miracle', id: +id }); }
-    else if (x.kind === 'unleash') add(k, x.block, '🩸 UNLEASHED. Zombie ' + petName(w, +id, V) + ' is STARVING and off the leash. In 6 blocks it eats one of its owner\'s Mythics. Nobody is coming to save them. 🏃💨\n' + link(id), 4, { kind: 'rage', id: +id });
-    else if (x.kind === 'mgmeal') { const ids = (m.match(/#(\d+)/g) || []).map(s => +s.slice(1)); add(k, x.block, '💜 DEVOURED. Zombie ' + petName(w, ids[0], V) + ' just ate the Mythic ' + petName(w, ids[1], V) + '. The zombie is cured forever. The Mythic rests in a Mythic grave, waiting for a seance. Some graves do not stay closed. 👻\n' + link(ids[1]), 5, { kind: 'devour', ids: ids.slice(0, 2) }); }
+      if (/failed|dust/i.test(m)) add(k, x.block, vary(k, ['💨 ' + petName(w, +id, V) + ' almost came back. The Resurrection FAILED. Dust forever. The grave does not negotiate. F. 🪦',
+        '🪦 Resurrection FAILED. ' + petName(w, +id, V) + ' is dust now. Not a grave. Dust. Press F. 💨',
+        '💨 The altar said no. ' + petName(w, +id, V) + ' crumbled mid-prayer. Some doors only open once. 🪦']) + '\n' + link(id), 3, { kind: 'dust', id: +id });
+      else if (/ALIVE again/.test(m)) add(k, x.block, vary(k, ['😇 ' + petName(w, +id, V) + ' is ALIVE again, halo and all. Death tried. Death lost. 🗿✨',
+        '✨ RESURRECTED. ' + petName(w, +id, V) + ' walked out of the cemetery with a halo. Death is a suggestion. 🗿',
+        '😇 ' + petName(w, +id, V) + ' just came back from the other side. Clean. Alive. Smug about it. ✨']) + '\n' + link(id), 4, { kind: 'miracle', id: +id }); }
+    else if (x.kind === 'unleash') add(k, x.block, vary(k, ['🩸 UNLEASHED. Zombie ' + petName(w, +id, V) + ' is STARVING and off the leash. In 6 blocks it eats one of its owner\'s Mythics. Nobody is coming to save them. 🏃💨',
+        '🩸 The leash snapped. Zombie ' + petName(w, +id, V) + ' is starving, and in 6 blocks it eats one of its owner\'s Mythics. Tick tock. ⏳',
+        '🧟🩸 OFF THE LEASH. ' + petName(w, +id, V) + ' smells a Mythic. 6 blocks until dinner. Its owner is the menu. 🍽️']) + '\n' + link(id), 4, { kind: 'rage', id: +id });
+    else if (x.kind === 'mgmeal') { const ids = (m.match(/#(\d+)/g) || []).map(s => +s.slice(1)); add(k, x.block, vary(k, ['💜 DEVOURED. Zombie ' + petName(w, ids[0], V) + ' just ate the Mythic ' + petName(w, ids[1], V) + '. The zombie is cured forever. The Mythic rests in a Mythic grave, waiting for a seance. Some graves do not stay closed. 👻',
+        '💜🍽️ A MYTHIC GOT EATEN. ' + petName(w, ids[0], V) + ' finished ' + petName(w, ids[1], V) + ' and is cured for good. The Mythic waits in a Mythic grave. Seances exist. Just saying. 👻',
+        '💜 Dinner is served. Zombie ' + petName(w, ids[0], V) + ' ate the Mythic ' + petName(w, ids[1], V) + ' and walked away cured. Mythic graves are never really closed. 👻']) + '\n' + link(ids[1]), 5, { kind: 'devour', ids: ids.slice(0, 2) }); }
     else if (x.kind === 'hunt' && /won|defeated|beat/i.test(m)) add(k, x.block, '⚔️ ZOMBIE HUNT. ' + clean(m).slice(0, 200) + ' The hunter eats tonight. 🎯', 2, { kind: 'banner', top: 'ZOMBIE HUNT!', bottom: 'THE HUNTER WINS', color: 'green' });
     else if (x.kind === 'breed') { const egg = (m.match(/Egg #(\d+)/) || [])[1]; const ids = (m.match(/#(\d+)/g) || []).map(s => +s.slice(1));
       const big = ids.slice(0, 2).some(i => w.byId[i] && ((w.byId[i].tier | 0) >= 3 || isMythic(w.byId[i])));
@@ -200,9 +217,9 @@ function collect(V, w, tip, from) {
       add(k, x.block, '🧊 MYTHIC. ' + P.name + ' just hit Mythic' + (tot ? ' with ' + tot + ' XCPETS burned by the community' : '') + ' and went into COLD STORAGE. ' + P.emoji + '\nWe raised a legend together. Other games could never. 💪\n🥚 ' + P.eggs + ' eggs now hatch (1 in 777) and can breed.\n✂️ Burn costs halve 6 blocks from now.' + (nx ? '\n' + nx : '') + '\nxcpets.fun', 5, { kind: 'banner', top: 'COLD STORAGE!', bottom: P.banner, color: 'cyan' }); }
     else if (x.kind === 'grant' && /^XCPETS:raisers:/.test(x.tx || '')) add(k, x.block, '🎁 RAISER PRIZES. ' + clean(m) + '. The ones who fed him got paid in gear. Check your stash. 🗿\nxcpets.fun', 4, { kind: 'banner', top: 'RAISER PRIZES!', bottom: 'THANKS FOR FEEDING HIM', color: 'gold' });
     else if (x.kind === 'crumble' && x.gone) { let sp = x.species || ''; try { sp = V.speciesLabel(x.species); } catch (e) {} /* the pet left the world (crumble = gone forever), so its name comes from the log line */
-      add(k, x.block, '💨 GONE FOREVER. Zombie ' + (x.name || 'Pet') + ' #' + x.petId + (sp ? ' the ' + sp : '') + petEmoji(x.species) + ' went unfed and crumbled to dust. No grave. No seance. No coming back. Feed your zombies, or learn the hard way. 🪦', 3); }
+      add(k, x.block, '💨 GONE FOREVER. Zombie ' + (x.name || 'Pet') + ' #' + x.petId + (sp ? ' the ' + sp : '') + petEmoji(x.species) + vary(k, [' went unfed and crumbled to dust. No grave. No seance. No coming back. Feed your zombies, or learn the hard way. 🪦', ' starved one time too many and turned to dust. Not dead. GONE. Feed your zombies. 🪦', ' crumbled. No grave, no seance, no sequel. Zombies eat or zombies go. 💨']), 3); }
     else if (x.kind === 'loot' && (x.prize === 'lucky' || x.prize === 'golden') && x.petId) add(k, x.block, (x.prize === 'lucky' ? '💎 LUCKY EGG! ' : '🌟 GOLDEN EGG! ') + 'Someone cracked their Daily Loot chest' + (x.chest ? ' on day ' + x.streak + ' of their streak' : '') + ' and pulled ' + petName(w, x.petId, V) + '. Show up every day. The chest remembers who does. 🎁\n' + link(x.petId), x.prize === 'lucky' ? 4 : 2, { kind: 'banner', top: x.prize === 'lucky' ? 'LUCKY EGG!' : 'GOLDEN EGG!', bottom: 'DAILY LOOT', color: 'gold' }); /* DAILY LOOT jackpots (Lucky ~1 in 100 claims always posts; Golden is small news, capped) */
-    else if (x.kind === 'mzfull') add(k, x.block, '💀 FULL POWER. ' + petName(w, +id, V) + ' just maxed out its zombie power. Absolutely jacked. Nobody is safe. 🧟\n' + link(id), 3, { kind: 'rage', id: +id, color: 'green' });
+    else if (x.kind === 'mzfull') add(k, x.block, vary(k, ['💀 FULL POWER. ' + petName(w, +id, V) + ' just maxed out its zombie power. Absolutely jacked. Nobody is safe. 🧟', '💀💪 MAXED. Zombie ' + petName(w, +id, V) + ' hit full power. It does not get stronger. It does not need to. 🧟', '🧟 ' + petName(w, +id, V) + ' is at FULL zombie power. Rotting on the outside, absolutely jacked on the inside. 💀']) + '\n' + link(id), 3, { kind: 'rage', id: +id, color: 'green' });
   });
   /* 2a) mutants (weird-looks-1128): about 1 in 100 breeds (1 in 5 for a Jackpot Egg), only 5 in the whole game by Nov 28 2026, so every one posts (prio 4).
      Twins that both mutate post once. */
@@ -221,7 +238,10 @@ function collect(V, w, tip, from) {
     if (kx && R.open > from && R.open <= tip) add('raid-open-' + R.n, R.open, '🎅🔥 KRAMPUS IS HERE. 🔥🎅 The Kekmas boss crawled out of the chimney with ' + f(R.hp) + ' HP. Hit him once: SANTA HAT. Top 10 hitters: a LUMP OF COAL. "coal for your booty hole. it\'s over." 3 days. Real ones show up. ⚔️' + url, 5, ra({ phase: 'open', bottom: 'KRAMPUS: ' + f(R.hp) + ' HP' }));
     else if (R.open > from && R.open <= tip) add('raid-open-' + R.n, R.open, '👹 RAID BOSS INCOMING. ' + nm + ' just showed up with ' + f(R.hp) + ' HP. 3 days to put it down.' + (R.v2 ? ' ' + chipLine(V) : '') + ' Bring your strongest. ⚔️' + url, 4, ra({ phase: 'open', bottom: nm + ': ' + f(R.hp) + ' HP' }));
     const live = R.killBlock == null && tip <= R.end, pct = R.hp ? R.left / R.hp * 100 : 100;
-    if (live) [50, 25, 10].forEach(m => { if (pct <= m) add('raid-hp-' + R.n + '-' + m, tip, (m === 10 ? '🩸 FINISH HIM. ' : m === 25 ? '🔥 IT\'S BLEEDING. ' : '⚔️ HALFWAY. ') + nm + ' is down to ' + Math.max(1, Math.ceil(pct)) + '% HP (' + f(R.left) + ' left). ' + f(R.end - tip + 1) + ' blocks to finish it. It knows. 💪' + url, m === 10 ? 4 : 3, ra({ phase: 'hit', pct: pct / 100, bottom: Math.max(1, Math.ceil(pct)) + '% HP LEFT' })); });
+    /* only the DEEPEST mark crossed posts (Dec 3 2026 audit): a run that saw the boss go from 60% to 8% used to post HALFWAY, BLEEDING
+       and FINISH HIM at once, all saying "8%". The shallower marks ride along as keys, so they never post later either. */
+    const crossed = [50, 25, 10].filter(m => pct <= m), deep = crossed[crossed.length - 1];
+    if (live) crossed.filter(m => m === deep).forEach(m => { if (pct <= m) add('raid-hp-' + R.n + '-' + m, tip, (m === 10 ? '🩸 FINISH HIM. ' : m === 25 ? '🔥 IT\'S BLEEDING. ' : '⚔️ HALFWAY. ') + nm + ' is down to ' + Math.max(1, Math.ceil(pct)) + '% HP (' + f(R.left) + ' left). ' + f(R.end - tip + 1) + ' blocks to finish it. It knows. 💪' + url, m === 10 ? 4 : 3, ra({ phase: 'hit', pct: pct / 100, bottom: Math.max(1, Math.ceil(pct)) + '% HP LEFT' })); out[out.length - 1].keys = crossed.filter(x => x !== m).map(x => 'raid-hp-' + R.n + '-' + x); });
     if (R.killBlock != null && R.killBlock > from) { const who = R.killPet != null ? petName(w, R.killPet, V) : 'a community burn'; add('raid-kill-' + R.n, R.killBlock, (kx ? '🎅💥 KRAMPUS IS DEFEATED. The killing blow came from ' + who + '. Every hitter gets a SANTA HAT, the top 10 get a LUMP OF COAL (Naughty List set). Merry Kekmas, swamp. 🎄 Loot lands in 6 blocks.' : '💥💥 ' + nm + ' IS DEFEATED. The killing blow came from ' + who + '. It never stood a chance. 🗿🏆 Rewards count in 6 blocks.') + url, kx ? TOP : 5, ra({ phase: 'kill' })); }
     if (R.result === 'escaped' && R.decided != null && R.decided > from && (R.order.length || R.chipTotal)) add('raid-esc-' + R.n, R.decided, '💨 ' + nm + ' RAN with ' + f(R.left) + ' HP left. They always run. It will be back. Next boss in a few days. 👀' + url, 2, ra({ phase: 'escape', pct: R.hp ? R.left / R.hp : 0.2 })); });
   /* 2b2) TOP BURNER 1 OF 1s: no post of their own (Jake Dec 2 2026: "one big post when it's all done", sent by hand) */
@@ -320,7 +340,7 @@ function capSmall(ev, S, seen, nowMs) {
     if (e.prio >= BIG) { out.push(e); continue; }
     const hour = S.cap.filter(t => nowMs - t < 36e5).length;
     if (e.capFree || (S.cap.length < CAP_DAY && hour < CAP_HOUR)) { out.push(e); S.cap.push(nowMs); }
-    else { seen.add(e.key); skipped.push(e.key); }
+    else { seen.add(e.key); (e.keys || []).forEach(k => seen.add(k)); skipped.push(e.key); }
   }
   if (skipped.length) console.log('quiet limits: skipped ' + skipped.length + ' small posts (' + skipped.slice(0, 5).join(', ') + ')');
   return out;
@@ -381,14 +401,37 @@ async function main() {
   if (!first) for (const u of dueUpdates(path.join(ROOT, 'hatchbot/updates'), tip, seen)) { /* POST AT BLOCK: before the events, written to memory first */
     seen.add(u.key); save(); console.log('update ' + u.name + ' (due at block ' + u.at + ')');
     for (const x of u.posts) { await post({ key: u.key, text: x.text, art: x.art || null }, ctx, w); await new Promise(r => setTimeout(r, 2500)); } }
-  for (const p of posts) {
-    if (seen.has(p.key) || sent.has(p.text)) continue;
-    seen.add(p.key); (p.keys || []).forEach(k => seen.add(k)); sent.add(p.text); save();
-    await post(p, ctx, w); await new Promise(r => setTimeout(r, 1200));
-  }
+  /* Posts Telegram REFUSED last time (Dec 3 2026 audit): the result of each send used to be ignored, so a refused post (Telegram
+     down with a 5xx, a 429 that outlasted the retries, a caption it would not take) was marked done and lost forever while the run
+     stayed green. A refusal means nothing was posted, so it is safe to send again: it waits in S.retry and goes first next run, up
+     to RETRY_TRIES times. Only refusals: an 'unsure' send (no answer, may have landed) is never resent (no double posts). */
+  const { queue, gaveUp } = await sendQueue(S, posts, seen, sent, save, tip, (p, t) => post(Object.assign({}, p, { text: t }), ctx, w), 1200);
   S.tip = tip; save();
   pics();
-  console.log('posted ' + posts.length + ' (block ' + from + ' -> ' + tip + ')');
+  console.log('posted ' + queue.length + ' (block ' + from + ' -> ' + tip + ')' + (S.retry.length ? ', ' + S.retry.length + ' waiting to be sent again' : ''));
+  /* a post that may be lost (no answer from Telegram) or was given up on turns the run red, so a person looks. Memory is saved first. */
+  if (UNSURE || gaveUp) process.exitCode = 1;
 }
+/** sendQueue(S, posts, seen, sent, save, tip, send, gapMs): last run's refused posts first, then this run's. send(post, text) -> true | false | 'unsure'. */
+async function sendQueue(S, posts, seen, sent, save, tip, send, gapMs) {
+  const due = (S.retry || []).filter(r => r && r.text); S.retry = [];
+  const queue = due.map(r => Object.assign({}, r, { again: true })).concat(posts);
+  let gaveUp = 0;
+  for (const p of queue) {
+    if (!p.again && (seen.has(p.key) || sent.has(p.text))) continue;
+    seen.add(p.key); (p.keys || []).forEach(k => seen.add(k)); sent.add(p.text); save();
+    const r = await send(p, p.text + lateLine(p.at, tip));
+    if (r === false) { const tries = (p.tries || 0) + 1;
+      if (tries < RETRY_TRIES) { S.retry.push({ key: p.key, keys: p.keys, at: p.at, text: p.text, art: p.art || null, prio: p.prio, tries }); console.log('::warning::Telegram refused ' + p.key + ': it goes out again next run (try ' + tries + ' of ' + RETRY_TRIES + ')'); }
+      else { gaveUp++; console.log('::error::Telegram refused ' + p.key + ' ' + tries + ' times: it was NOT posted. Check the group and post it by hand if it matters.'); } }
+    save(); if (gapMs) await new Promise(r => setTimeout(r, gapMs));
+  }
+  return { queue, gaveUp };
+}
+const RETRY_TRIES = 3;
+/* Late posts say when (Dec 3 2026 audit): on Dec 3 HatchBot waited 63 min for a GitHub machine, then posted "just" about moments
+   from an hour before. A post that goes out LATE_BLOCKS or more after its block now says which block and how long ago. */
+const LATE_BLOCKS = 3;
+function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { dueUpdates, UPDATE_LATE, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { dueUpdates, UPDATE_LATE, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

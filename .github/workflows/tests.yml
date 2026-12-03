@@ -32,19 +32,28 @@ jobs:
     # Dec 2 2026: one machine took ~90 min for the whole suite (2 h limit) and every rules PR waited behind it. Three machines
     # each run a third (tools/run-tests --shard, balanced by tools/fixtures/test-times.json), about 30-35 min.
     timeout-minutes: 75
-    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
-    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "ci-lane-${{ matrix.shard }}", queue: max }
+    # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    # Four sets of test lanes (Dec 3 2026, GitHub Pro = 40 machines): the PR number's last digit picks the set, 0/4/8 lanes 1-3,
+    # 1/5/9 lanes 4-6, 2/6 lanes 7-9, 3/7 lanes 10-12, so four PRs test at once (was two).
+    concurrency: { group: "lane-${{ (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '5') || endsWith(format('{0}', github.event.pull_request.number), '9')) && (matrix.shard == 1 && '4' || matrix.shard == 2 && '5' || '6') || (endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '6')) && (matrix.shard == 1 && '7' || matrix.shard == 2 && '8' || '9') || (endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '7')) && (matrix.shard == 1 && '10' || matrix.shard == 2 && '11' || '12') || matrix.shard }}", queue: max }
     permissions: { contents: read }
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix: { shard: [1, 2, 3] }
     steps:
+      # Dec 3 2026: fetch-depth 0 pulled every branch and all history (~3 min of each part's ~35). The tests only read two commits:
+      # this one and the base (git show / git diff origin/main, replay-check --compare BASE), so fetch just the base, one commit deep.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+      - name: Fetch the base commit only (origin/main, the PR's base branch, or the push's previous commit)
+        run: |
+          git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" != "main" ]; then git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"; fi
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ]; then git fetch --no-tags --depth=1 origin "${{ github.event.before }}" || echo "previous commit not fetchable; part 1 compares with origin/main"; fi
       - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with:

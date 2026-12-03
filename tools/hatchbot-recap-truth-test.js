@@ -44,7 +44,8 @@ const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'recap-l
   ok('a feed of 3 pets is 3 pets, a pet fed twice is one pet, chores feeds count', s.fedIds.size === 5);
   ok('a failed Resurrection is not a pet back from the dead', s.back === 1);
   ok('a quest coming home is not a new quest', s.quests === 0);
-  ok('a refused burn counts for nothing', s.offered === 4);
+  ok('a refused burn counts for nothing; Resurrection sacrifices are their own count, not seance offerings', s.offered === 0 && s.resPets === 4);
+  ok('a failed Resurrection is counted as dust', s.dust === 1);
   ok('zombie snacks count the pets eaten', s.eaten === 3);
   ok('a grind line without ids reads the count from the line', s.grind === 7);
 
@@ -61,7 +62,7 @@ const FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'recap-l
   const rlog = { from: FIX.from, tip: FIX.tip, log: FIX.log };
   const r = await A.recapFor(DAY, P, W, {}, boot, rlog);
   ok('recap says 2,000 pets thrown in the Meat Grinder', /2,000 pets thrown in the Meat Grinder/.test(r.text || ''));
-  ok('recap says 162 altar offerings and 3 zombies raised', /162 altar offerings/.test(r.text || '') && /3 zombies raised/.test(r.text || ''));
+  ok('recap says 3 dead pets rose as zombies and 162 pets and gear sacrificed', /162 pets and gear sacrificed/.test(r.text || '') && /3 dead pets rose as zombies/.test(r.text || ''));
   ok('recap never calls a challenge a fight', !/\bfights?\b/.test(r.text || ''));
   ok('recap passes the post guard', r.text && A.violations(r.text).length === 0);
   const w1 = await A.recapFor(DAY, P, W, {}, boot, null);
