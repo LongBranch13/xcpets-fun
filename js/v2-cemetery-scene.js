@@ -483,8 +483,9 @@
       else if ((z = t.getAttribute('data-res'))) go([V.cemPlan(w, 'resurrect', +z, null, b)], '😇 Resurrection of #' + z); });
     function pager(el, pages) { if (pages <= 1) { el.innerHTML = ''; return; } var bt = function (k, t, dis) { return '<button type="button" class="q" data-pg="' + k + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>'; };
       el.innerHTML = bt('first', '⏮ First', !st.page) + bt('prev', '◀ Prev', !st.page) + '<label class="small">Page <input type="number" min="1" max="' + pages + '" value="' + (st.page + 1) + '" data-pgin aria-label="Page number"> of ' + fmt(pages) + '</label>' + bt('next', 'Next ▶', st.page >= pages - 1) + bt('last', 'Last ⏭', st.page >= pages - 1); }
+    function emptyMsg() { var on = onFilters(); return '<p class="muted small">No grave matches' + (on.length ? ' these filters: <b>' + esc(on.join(' + ')) + '</b>.' : '.') + ' Try a pet number, a name, a species or a full owner address' + (on.length || st.q ? ', or <button type="button" class="btn ghost cv2-small" id="cemAll">Show every grave</button>' : '') + '</p>'; }
     function paint() { var pages = Math.max(1, Math.ceil((st.matched || 0) / PER)); st.page = Math.max(0, Math.min(st.page, pages - 1)); var L = st.list || [];
-      st.best = myBest(); tombs.innerHTML = L.length ? L.map(tomb).join('') : '<p class="muted small">No grave matches. Try a pet number, a name, a species or a full owner address, or clear a filter.</p>';
+      st.best = myBest(); tombs.innerHTML = L.length ? L.map(tomb).join('') : emptyMsg();
       /* stones-in-slices (Dec 2 2026): the 60 stones of a page were drawn in one task (~0.2-0.6 s at laptop speed, on every sort, filter, page
        * and world update). They are drawn top first in ~10 ms slices now; a newer paint stops an older one. */
       var tok = st.paintTok = (st.paintTok || 0) + 1;
@@ -513,6 +514,16 @@
       var base = !st.tier && !st.stage && !st.days && !st.sp && !st.meals && !st.q;
       set('cemPower', st.sort === 'strongest' && base && !st.diff && !st.open && !st.mine); set('cemRarest', st.sort === 'rarest' && st.raisable && base && !st.diff && !st.mine); set('cemEasiest', st.sort === 'strongest' && st.diff === 'easy' && st.raisable && base && !st.mine); set('cemFresh', st.sort === 'newest' && st.days === '0-1' && !st.mine); set('cemOpen', !!st.open); set('cemMine', !!st.mine); }
     function sync() { $('cemSort').value = st.sort; $('cemTier').value = st.tier; $('cemStage').value = st.stage; $('cemDays').value = st.days; $('cemDiff').value = st.diff; $('cemRaisable').checked = st.raisable; $('cemSp').value = st.sp; $('cemMeals').value = st.meals; $('cemFind').value = st.q; }
+    /* filters-never-contradict (Dec 3 2026, Jake: "there are now zero legendary and zero rare graves"): the page opens on Easiest
+     * (Difficulty Easy = a Common or Uncommon grave), so picking Rare or Legendary in the Rarity box matched nothing while 50k+ such graves
+     * were there. A Rarity pick now drops a Difficulty it can't meet and the other way round (Easy = Common/Uncommon, Medium = Rare,
+     * Hard = Legendary or a Mythic grave), and an empty list says which filters are on with one tap to show every grave. */
+    function clash() { if (st.tier === '' || st.tier == null || !st.diff || st.diff === 'closed') return false; var t = +st.tier;
+      return st.diff === 'easy' ? t >= 2 : st.diff === 'medium' ? t !== 2 : st.diff === 'hard' ? t < 2 : false; }
+    function onFilters() { var on = [], o = function (id) { var e = $(id), x = e && e.querySelector && e.querySelector('option[value="' + e.value + '"]'); return x ? x.textContent.replace(/\s*\(.*$/, '') : ''; };
+      if (st.tier !== '') on.push('Rarity ' + o('cemTier')); if (st.diff) on.push('Difficulty ' + o('cemDiff')); if (st.stage !== '') on.push('Stage ' + o('cemStage')); if (st.days) on.push('Days dead ' + o('cemDays'));
+      if (st.sp) on.push('Species ' + o('cemSp')); if (st.meals) on.push(o('cemMeals')); if (st.raisable) on.push('Raisable only'); if (st.open) on.push('Open graves'); if (st.mine) on.push('My pets');
+      return on.filter(Boolean); }
     function reset() { st.tier = st.stage = st.days = st.diff = st.sp = st.meals = st.q = ''; st.raisable = false; st.open = false; st.mine = false; }
     function onPager(e) { var t = e.target.closest('[data-pg]'); if (!t) return; var pages = Math.ceil((st.matched || 0) / PER) || 1, k = t.getAttribute('data-pg'); st.page = k === 'first' ? 0 : k === 'last' ? pages - 1 : k === 'prev' ? st.page - 1 : st.page + 1; apply(true); if (this === pBot) pTop.scrollIntoView({ block: 'start' }); }
     function onPgIn(e) { if (!e.target.hasAttribute('data-pgin')) return; var v = parseInt(e.target.value, 10); if (v > 0) { st.page = v - 1; apply(true); } }
@@ -544,12 +555,13 @@
     $('cemFresh').onclick = function () { reset(); st.sort = 'newest'; st.days = '0-1'; sync(); apply(); };
     $('cemOpen').onclick = function () { var o = !st.open; reset(); st.open = o; st.sort = 'rarest'; sync(); apply(); };
     $('cemClear').onclick = best;
-    $('cemSort').onchange = function () { st.sort = this.value; apply(); }; $('cemSp').onchange = function () { st.sp = this.value; apply(); }; $('cemTier').onchange = function () { st.tier = this.value; apply(); }; $('cemMeals').onchange = function () { st.meals = this.value; apply(); };
-    $('cemStage').onchange = function () { st.stage = this.value; apply(); }; $('cemDays').onchange = function () { st.days = this.value; apply(); }; $('cemDiff').onchange = function () { st.diff = this.value; apply(); }; $('cemRaisable').onchange = function () { st.raisable = this.checked; apply(); };
+    tombs.addEventListener('click', function (e) { if (!e.target.closest('#cemAll')) return; reset(); st.sort = 'strongest'; inp.value = ''; sync(); apply(); });
+    $('cemSort').onchange = function () { st.sort = this.value; apply(); }; $('cemSp').onchange = function () { st.sp = this.value; apply(); }; $('cemTier').onchange = function () { st.tier = this.value; if (clash()) { st.diff = ''; sync(); } apply(); }; $('cemMeals').onchange = function () { st.meals = this.value; apply(); };
+    $('cemStage').onchange = function () { st.stage = this.value; apply(); }; $('cemDays').onchange = function () { st.days = this.value; apply(); }; $('cemDiff').onchange = function () { st.diff = this.value; if (clash()) { st.tier = ''; sync(); } apply(); }; $('cemRaisable').onchange = function () { st.raisable = this.checked; apply(); };
     function deep() { var d = (location.hash.match(/^#tomb-(\d+)$/) || [])[1] || new URLSearchParams(location.search).get('id'); if (!d) return false;
       inp.value = '#' + d; st.q = '#' + d; apply(true, function () { var e = $('tomb-' + d); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('flash'); } showDetail(+d); }); return true; }
     window.addEventListener('hashchange', deep);
-    function afterIndex() { opts(); status(); zombies(); st.ready = true; resumeNote(); window.__cemV2 = { src: st.source, n: graveCount(), page: PER, block: b - 1, on: on, pub: pub, indexMs: st.indexMs || 0 };
+    function afterIndex() { opts(); try { sync(); } catch (e) {} /* the boxes show the filters really on (it opened on Easy while Difficulty read Any) */ status(); zombies(); st.ready = true; resumeNote(); window.__cemV2 = { src: st.source, n: graveCount(), page: PER, block: b - 1, on: on, pub: pub, indexMs: st.indexMs || 0 };
       /* rest() publishes owner pages and would drop zombies loaded first. Load them after the living pets settle. */
       function zLoad() { if (!(window.V2Split && V2Split.loadZombies)) return; V2Split.loadZombies(function (got, total) { var s = $('status'); if (s) s.textContent = 'Reading risen zombies… ' + got + (total ? ' / ' + total : ''); }).then(function () { syncWorld(); status(); zombies(); }, function () {}); }
       /* hunt-fast (Nov 24 2026): zombies load right away. They used to wait for every page of the wallet's living pets first (a minute or more
