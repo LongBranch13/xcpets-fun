@@ -28,7 +28,7 @@
   function tickerHtml(d) { var ev = feed(d), me = d.ME; if (!ev.length) return '';
     var items = ev.map(function (e) { var who = e.kind === 'sold' ? (e.S.buyer === me ? 'you bought' : e.S.seller === me ? 'you sold' : 'sold') : (e.S.seller === me ? 'you listed' : 'listed');
       return '<a class="sl-it sl-' + e.kind + '" href="pet.html?id=' + e.p.id + '">' + (e.kind === 'sold' ? '💸' : '🆕') + ' <b>' + esc(name(e.p)) + '</b> #' + e.p.id + ' ' + who + ' · ' + esc(money(e.S)) + ' · <i>' + ago(d.TIP - e.b) + '</i></a>'; }).join('');
-    return '<div class="sl-tick" role="region" aria-label="Spam City sales"><span class="sl-lbl">📈 SPAM CITY WIRE</span><div class="sl-rail"><div class="sl-move">' + items + items + '</div></div></div>'; }
+    return '<div class="sl-tick" role="region" aria-label="Spam City sales"><span class="sl-lbl">📈 SPAM CITY WIRE</span><div class="sl-rail"><div class="sl-move">' + items + '<span class="sl-dup" aria-hidden="true" style="display:inline-flex;gap:22px">' + items.replace(/<a /g, '<a tabindex="-1" ') + '</span></div></div></div>'; }
 
   /** badges(d, S, p) -> html for one listing card. */
   function badges(d, S, p) { var R = V(), b = d.TIP + 1, out = [];
@@ -56,11 +56,11 @@
 
   var css = '#slTick .sl-tick{display:flex;align-items:center;gap:8px;margin:6px 0 10px;padding:6px 8px;border:2px solid #000;border-radius:10px;background:#111;color:#ffe14d;font:700 12px/1.3 system-ui,sans-serif;overflow:hidden}' +
     '#slTick .sl-lbl{flex:none;padding:2px 6px;border-radius:6px;background:#ffe14d;color:#111;letter-spacing:.04em}' +
-    '#slTick .sl-rail{flex:1;min-width:0;overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}' +
-    '#slTick .sl-move{display:inline-flex;gap:22px;white-space:nowrap;animation:slRun 60s linear infinite}#slTick .sl-rail:hover .sl-move{animation-play-state:paused}' +
+    '#slTick .sl-rail{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}' +
+    '#slTick .sl-move{display:inline-flex;gap:22px;white-space:nowrap;animation:slRun 60s linear infinite}#slTick .sl-rail::-webkit-scrollbar{display:none}#slTick .sl-rail:hover .sl-move,#slTick .sl-rail:focus-within .sl-move{animation-play-state:paused}' +
     '#slTick a.sl-it,#slTick a.sl-it:visited{color:#fff!important;background:none!important;border:0;box-shadow:none;padding:0;text-decoration:none;font:600 12px/1.3 system-ui,sans-serif}#slTick a.sl-it b{color:#ffe14d}#slTick .sl-it i{color:#9aa;font-style:normal}#slTick .sl-sold b{color:#7dff9a}' +
     '@keyframes slRun{from{transform:translateX(0)}to{transform:translateX(-50%)}}' +
-    '@media (prefers-reduced-motion:reduce){#slTick .sl-rail{overflow-x:auto}#slTick .sl-move{animation:none}}' +
+    '@media (prefers-reduced-motion:reduce){#slTick .sl-move{animation:none}#slTick .sl-dup{display:none!important}}' +
     '.sh-card{position:relative}.sl-badges{position:absolute;top:30px;left:6px;right:6px;display:flex;flex-wrap:wrap;gap:4px;z-index:2;pointer-events:none}' +
     '.sl-b{padding:1px 6px;border:2px solid #000;border-radius:999px;font:800 10px/1.4 system-ui,sans-serif;background:#fff;color:#000}' +
     '.sl-new{background:#ffe14d}.sl-time{background:#cfe8ff}.sl-hun{background:#ffd7a8}.sl-warn{background:#ff6b6b;color:#fff}' +
