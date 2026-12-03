@@ -670,8 +670,16 @@
         hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (!b) return; b.disabled = true; b.setAttribute('data-need-wallet', '1'); });
         return false;
       }
+      /* new-player audit (Dec 3 2026): only when a wallet is in this browser. With none, the auto connect failed and the hatch buttons stayed
+       * grey for good; now they stay live (a tap opens the no-wallet sheet with the three steps) and the welcome card shows the same steps.
+       * The hold also ends after its 24 s, giving the buttons back if the player closed the wallet window. */
+      function providerIn() { return !!(win.xcpwallet || win.wonderWallet || win.webXCP || win.web3xcp || win.casaTookan); }
+      function unlockHatch() { hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (b && b.getAttribute('data-need-wallet')) { b.removeAttribute('data-need-wallet'); b.disabled = false; } }); }
       var ticks = 0, asked = false, hold = setInterval(function () {
-        if (lockHatch() || ++ticks > 60) { clearInterval(hold); return; }
+        if (!providerIn() && ticks > 5) { clearInterval(hold); unlockHatch(); return; } /* Casa Tookan attaches its wallet a moment after load */
+        if (++ticks > 60) { clearInterval(hold); unlockHatch(); return; }
+        if (!providerIn()) return;
+        if (lockHatch()) { clearInterval(hold); return; }
         if (asked) return;
         var c = doc.getElementById('wconnect');
         if (c && c._v2) { asked = true; try { c.click(); } catch (e) {} }
