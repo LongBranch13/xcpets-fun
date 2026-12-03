@@ -4,9 +4,9 @@
 # back to the same branch under previews/scenes/ (previews/ is never published to the site).
 name: sceneshot
 on:
-  push:
-    branches-ignore: [main]
-    paths: ['tools/sceneshot/**', '.github/workflows/sceneshot.yml']
+  workflow_dispatch: {}
+  # Dec 3 2026: no push trigger. A branch push that touched this file started it, and every branch that merged main after PR 459
+  # changed it started it again: 28 probe runs filled the CI lanes and PR checks waited 3+ hours. Run it by hand (workflow_dispatch).
 permissions: { contents: write }
 concurrency: { group: 'sceneshot-${{ github.ref }}', cancel-in-progress: true }
 jobs:

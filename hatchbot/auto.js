@@ -407,7 +407,7 @@ export function prevDay(nowMs) { const end = ctDayStart(nowMs); return [ctDaySta
    Pantry meals are not in the log, so recapFor adds pets.json's last meal to fedIds. */
 const nIn = (msg, re) => { const m = re.exec(String(msg || "")); return m ? +m[1] : 1; };
 export function logTally(log, lo, hi) {
-  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
+  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, resPets: 0, dust: 0, gods: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
   for (const e of log || []) {
     if (!e || !(e.block > lo && e.block <= hi)) continue;
     switch (e.kind) {
@@ -419,10 +419,10 @@ export function logTally(log, lo, hi) {
       case "raid": t.raids++; break;
       case "spart": t.offered += nIn(e.msg, /: (\d+) pieces? held/); break; /* pet:alt = one seance part of up to 3 pieces */
       case "pledge": t.offered++; break;
-      case "rpl": t.offered += nIn(e.msg, /pledged (\d+) to/); break;
+      case "rpl": t.resPets += nIn(e.msg, /pledged (\d+) to/); break; /* pets (or gear) thrown in for a zombie's Resurrection: NOT seance pieces (Dec 3 2026: 1,529 of them read as "altar offerings") */
       case "raise": t.raised++; break;
-      case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; break; /* a failed Resurrection logs the same kind: it turned to dust */
-      case "mgrise": t.back++; break;
+      case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; else t.dust++; break; /* a failed Resurrection logs the same kind: it turned to dust */
+      case "mgrise": t.gods++; break; /* a zombie that rose as a MYTHIC GOD is not a pet back to life */
       case "zfeed": t.eaten += nIn(e.msg, /ate (\d+) pet/); break;
       case "quest": if (!e.quest) t.quests++; break; /* "set off" lines; a quest coming home logs again with e.quest */
       case "fightDone": case "rumble": t.fights++; break; /* a challenge alone is not a fight yet */
@@ -497,8 +497,13 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   if (died) L.push("\u{1FAA6} " + (died === 1 ? "1 pet" : fmt(died) + " pets") + " passed on to the Pet Cemetery. Keep those bowls full. Or don't, and meet them again later \u{1F440}");
   /* the lines below count what happened, from the game's log (logTally); without the log they are left out, never guessed */
   const t = tl || {};
-  const grave = [[t.offered, "altar offering"], [t.raised, "zombie raised", "zombies raised"], [t.back, "pet back from the dead", "pets back from the dead"], [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
-  if (grave.length) L.push("\u{1F9DF} Graveyard shift: " + grave.join(", "));
+  /* Graveyard (Dec 3 2026, Jake: "Graveyard shift seems wrong ... whats the difference between zombies and pet back from dead? Why 1500
+     offerings?"). The counts were right but the words were not: "altar offerings" added seance pieces to the pets thrown in for
+     Resurrections (one burn threw in 1,000), and "zombies raised" vs "back from the dead" never said what each one is. One line per step. */
+  const grave = [[t.raised, "dead pet rose as a zombie", "dead pets rose as zombies"], [t.offered + t.resPets, "pet or gear sacrificed", "pets and gear sacrificed"], /* Jake Dec 3: seance offerings and Resurrection sacrifices are the same thing to players: one count */
+    [t.back, "zombie Resurrected back to life", "zombies Resurrected back to life"], [t.dust, "Resurrection failed (dust forever)", "Resurrections failed (dust forever)"], [t.gods, "zombie rose as a Mythic God", "zombies rose as Mythic Gods"],
+    [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const action = [[t.raids, "raid hit"], [t.grind, "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [t.dips, "pool dip"], [t.spins, "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (action.length) L.push("\u{1F4A5} " + action.join(", "));
   if (W.cm.current) { const s = W.cm.stage, hi = s < 5 ? CM_T[s + 1] : null; L.push("\u{1F451} " + cm + " is " + an(STAGE[s]) + " " + STAGE[s] + (hi ? ", " + fmt(Math.max(0, hi - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1] : "")); }
