@@ -380,15 +380,30 @@
       else if (rate < need * GATE_LOW - 1e-9) { batchPin = null; feeCache = null; return gateNo('fee-low', 'The network fee picked for this (' + rateText(rate) + ') is below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so it could sit unconfirmed for hours. Nothing was signed. Press Retry to use the current rate.'); }
       if (c.tier !== 'custom' && isFinite(fast) && rate > Math.max(fast * GATE_HIGH, fast + 5)) { batchPin = null; feeCache = null; return gateNo('fee-high', 'The network fee picked for this (' + rateText(rate) + ') is far above the fastest rate Bitcoin needs right now (' + rateText(fast) + '). Nothing was signed. Press Retry to use the current rate.'); } }
     return null; }
-  function gateErr(no) { var e = new Error(no.text); e.gate = no.code; e.retry = true; e.unverified = no.code === 'block' || no.code === 'judge' || no.code === 'behind';
+  function gateErr(no) { var e = new Error(no.text); e.gate = no.code; e.retry = no.code !== 'reload'; if (no.code === 'reload') e.reload = true; e.unverified = no.code === 'block' || no.code === 'judge' || no.code === 'behind';
     try { if (typeof xcErr === 'function') xcErr('signgate.' + no.code, new Error(no.code + ': ' + no.text.slice(0, 160))); } catch (x) { }
     try { var VM = win.V2Mock; if (e.unverified && VM && typeof VM.whenFresh === 'function') VM.whenFresh().then(null, function () {}); } catch (x2) { } /* start the re-read the Retry needs */
     return e; }
   /** the gate with the market read: Promise that rejects with the refusal, or resolves */
   function gateCheck(kind, judge, fee) { var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve();
-    var ch = feeChoice(); return gateMarket().then(function (raw) {
-      var no = signGate({ prod: true, kind: kind, tip: VS.tip, chainTip: VS.chainTip, judge: judge, rate: fee, tier: ch.mode, raw: raw });
+    var ch = feeChoice(); return Promise.all([gateMarket(), codeFresh()]).then(function (got) { var raw = got[0];
+      var no = got[1] || signGate({ prod: true, kind: kind, tip: VS.tip, chainTip: VS.chainTip, judge: judge, rate: fee, tier: ch.mode, raw: raw });
       if (no) throw gateErr(no); }); }
+  /* stale tab (Dec 3 2026 evening): the 0.2 sat/vB fee fix went live at 17:26 UTC, yet burns kept going out at 0.2-0.24 from tabs opened in the
+   * morning (13 burns from 6 wallets stuck, one 11 h). A fix to signing never reached a page that was already open. Before signing, the gate
+   * reads this page's live HTML (at most every 2 minutes) and compares the version tokens of the files that build and judge a burn
+   * (this file, the rules, the chain reader). Different = this tab runs old code: refuse with 'reload'. A failed read never blocks a burn. */
+  var FRESH_FILES = ['v2-wallet.js', 'v2-rules.js', 'v2-chain.js'], FRESH_MS = 120000, freshMemo = null;
+  function tokenIn(html, f) { var m = new RegExp('js/' + f.replace(/[.]/g, '\\.') + '\\?v=([0-9A-Za-z]+)').exec(String(html || '')); return m ? m[1] : null; }
+  function ownTokens() { var o = {}, d0 = win.document, list; try { list = d0 && d0.querySelectorAll ? d0.querySelectorAll('script[src]') : []; } catch (e) { list = []; }
+    for (var i = 0; i < list.length; i++) { var src = String(list[i].getAttribute ? list[i].getAttribute('src') : list[i].src || ''); FRESH_FILES.forEach(function (f) { var t = tokenIn(src, f); if (t && !o[f]) o[f] = t; }); }
+    return o; }
+  function codeFresh() { var now = Date.now(); if (freshMemo && now - freshMemo.at < FRESH_MS) return Promise.resolve(freshMemo.no);
+    var mine = ownTokens(), loc = win.location; if (!Object.keys(mine).length || !loc || !loc.pathname || !/^https?:$/.test(loc.protocol || '')) return Promise.resolve(null);
+    return withTimeout(Promise.resolve(F(loc.pathname + '?fresh=' + now, { cache: 'no-store' })).then(function (r) { return r && r.ok !== false && r.text ? r.text() : ''; }), 5000, 'page read timed out').then(function (html) {
+      var old = FRESH_FILES.filter(function (f) { var t = tokenIn(html, f); return mine[f] && t && t !== mine[f]; });
+      var no = old.length ? gateNo('reload', 'XCPETS was updated since this page was opened (' + old.join(', ') + '), and this tab still runs the old version. Nothing was signed. Reload the page, then burn again.') : null;
+      freshMemo = { at: Date.now(), no: no }; return no; }, function () { return null; }); }
   /** the trusted judge on a full page: this page's own verified world runs the real rules on this exact burn (every caller, not only the
    * confirm sheet: the shop, quests, looks, deeds, the Pantheon and the altar used to send without it). -> {tip, by} or throws. */
   function pageJudge(plan, me) { var VS = mockState(), M = win.V2Mock, R = win.V2Rules, w = null;
