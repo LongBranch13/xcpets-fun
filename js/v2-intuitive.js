@@ -302,7 +302,17 @@
     urgency: function (w, p) { if (p.dead || p.mythicCare || p.deathBlock == null) return Infinity; return p.deathBlock - (w ? w.tip : 0); } };
 
   // ------------------------------------------------------------------ loop (cheap; everything is idempotent)
-  function tick() { var w = W(); glossBtn(); reloadTip(); recent(); watchToasts(); chipUi(); viewOnlyAccept(); receipt(); why(); heads(); notify(); coldQ(); cemeteryLink(); rankingMine(); petActions(); sortParam();
+  /* Dec 3 2026 (GMONEY, 30,345 pets: Play "Page Unresponsive"): this loop ran every 1.2 s and every pass scanned the whole page
+   * (every disabled button with offsetParent, every card, every heading): 3.4 s of main thread in 150 s on a big wallet at phone speed,
+   * and it never let the page go quiet. Now a pass runs only when the page changed (a MutationObserver sets dirty), the world or its
+   * tip changed, or every 6th tick as a safety net, and never while the tab is hidden. Everything it does is idempotent, so a skipped
+   * pass loses nothing. */
+  var dirty = true, lastW = null, lastTip = -1, quiet = 0;
+  try { new MutationObserver(function () { dirty = true; }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class'] }); } catch (e) { }
+  function tick() { if (d.hidden) return; var w = W(), wt = w ? w.tip : -1;
+    if (!dirty && w === lastW && wt === lastTip && ++quiet < 6) return; dirty = false; quiet = 0; lastW = w; lastTip = wt; tick0(w); }
+  var whyN = 0; /* why() reads offsetParent, which forces a layout of the whole page (~30 ms at phone speed with 14,000 elements): every 5th pass */
+  function tick0(w) { glossBtn(); reloadTip(); recent(); watchToasts(); chipUi(); viewOnlyAccept(); receipt(); if (whyN++ % 5 === 0) why(); heads(); notify(); coldQ(); cemeteryLink(); rankingMine(); petActions(); sortParam();
     if (w) { badge(w); nba(w); decorateCards(w); decorateDetail(w); community(w); } }
   function boot() { tick(); setInterval(tick, 1200); /* the old 4-step tour is replay-only now (help button, data-iptour) */ }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
