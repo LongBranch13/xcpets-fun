@@ -2,13 +2,17 @@
 # and uploads pets.json + meta.json + the pet-token sale data it replayed with, so a branch can be checked against live chain data
 # from a runner that reaches the full Counterparty nodes (api.counterparty.io:4000 / api.unspendablelabs.com:4000).
 name: api-feed-check
+# Dec 3 2026 (Actions audit): by hand only. It started on every branch push that touched js/v2-rules.js or js/v2-sales.js, and the full chain
+# read takes longer than its 10-minute limit, so all 37 runs on Dec 2-3 were cut off unfinished: ~6 machine-hours a day of nothing, in the
+# same line as the site deploy and HatchBot. Start it from Actions > api-feed-check > Run workflow on the branch you want to check.
 on:
-  push: { branches-ignore: [main] , paths: ['tools/api-feed.js', 'js/v2-rules.js', 'js/v2-sales.js', '.github/workflows/api-feed-check.yml'] }
+  workflow_dispatch: {}
+concurrency: { group: 'api-feed-check-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/use-feed
