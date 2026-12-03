@@ -45,6 +45,10 @@ const failLine = l => !/^\s*PASS\b/.test(l) && (/^\s*(FAIL|not ok)\b/.test(l) ||
 /* Chrome's singleton socket must fit in 108 bytes. A long test name under os.tmpdir() overflows it
  * (wallet-false-disconnect-test.js). Keep both directory names short. */
 const RUN_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'xt-'));
+/* Dec 3 2026: each test gets its own TMPDIR, so tools/lib/fork-replay.js's on-disk checkpoint (default $TMPDIR/xcp-fork-cache) was
+ * never shared: every forked test file replayed the whole chain itself (~90 s, 20 files took 88% of a CI part). One folder for the
+ * run lets the first test build each checkpoint and the rest read it. XP_FORK_DISK=0 still turns it off. */
+if (!process.env.XP_FORK_DISK) process.env.XP_FORK_DISK = path.join(RUN_TMP, 'xcp-fork-cache');
 const CACHE = process.env.XCPETS_CACHE || path.join(os.homedir(), '.cache', 'xcpets'), TIMES = path.join(CACHE, 'run-times.json');
 let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch (e) {}
 const MEMF = path.join(CACHE, 'run-mem.json'); let mem = {}; try { mem = JSON.parse(fs.readFileSync(MEMF, 'utf8')); } catch (e) {}
