@@ -12,7 +12,7 @@ ok(V0.breed135Gate() === 972703 && V0.breedCost(972702) === 690 && V0.breedCost(
 const good = base.pets.filter(p => !p.community && !p.dead && !p.released && p.stage >= 3 && !p.neglected && V0.breedable(p, B0 + 20) == null && (p.breedsV2 || 0) <= 3);
 const by = {}; good.forEach(p => (by[p.owner] = by[p.owner] || []).push(p)); const own = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
 const O1 = own[0], O2 = own[1]; const A = by[O1][0], A2 = by[O1].find(q => q !== A && !V0.kinWhy(A, q)), Bp = by[O2].find(q => !V0.kinWhy(A, q));
-const msg = (w, r) => { const e = w.log.filter(x => x.tx === r.tx_hash || x.tx_hash === r.tx_hash).pop(); return e ? e.kind + ': ' + e.msg : '(no log)'; };
+const msg = (w, r) => { const e = w.log.filter(x => (x.tx === r.tx_hash || x.tx_hash === r.tx_hash) && !x.rejectBack).pop(); return e ? e.kind + ': ' + e.msg : '(no log)'; };
 function world(gate, rows, to) { const c = load(), V = c.V2Rules; V._setBreed135Activation(gate); return { V, w: run(c, s, rows, to) }; }
 const G = B0 + 3;
 const H0 = world(G, [], G + 5), cost = (base, b) => H0.V.costAt(H0.w, base, b); /* breed cost at block b in this world's era (690 / 135 halved per halving) */
