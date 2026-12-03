@@ -58,7 +58,7 @@
             var title = (ap.supreme && ap.supreme.title) || (ap.contest && ap.contest.title) || (ap.burnLord ? 'Burn Lord ' + ap.burnLord.n + ' of ' + ap.burnLord.of : '');
             add({ block: b, tx: l.tx, cat: 'birth', icon: '🌟', pet: ap.id, t: [title ? title + ': ' : '', { pet: ap.id }, ' arrived as an egg' + (ap.supreme || ap.contest ? ' (1 of 1)' : '')],
               anim: { lib: 'life', ev: { kind: 'arrival', ids: [ap.id], n: 1, ed: ap.burnLord ? 'BURN LORD ' + ap.burnLord.n + '/' + ap.burnLord.of : '1 OF 1!', title: title, gear: [], ng: 0, egg: true, block: b } } }); continue; }
-          ids = /#\d+-#\d+/.test(l.msg || '') ? range(l.msg) : [l.petId || nums(l.msg)[0]]; var L = best(w, ids); if (!L.length) continue; var top = L[0], tc = tierCounts(V, L), elec = /Electric/.test(l.msg || '');
+          ids = /#\d+-#\d+/.test(l.msg || '') ? range(l.msg) : [l.petId || nums(l.msg)[0]]; var L = best(w, ids); if (!L.length) continue; var top = L[0], tc = tierCounts(V, L), elec = /Electric/.test(l.msg || ''), ark = /Stentorian/.test(l.msg || '');
           var tl = ((V && V.TIER_LABELS) || [])[tierOf(top)] || '', spl = V && V.petSpeciesLabel ? V.petSpeciesLabel(top) : top.species;
           /* rare-discover-1107: Legend / weird hatches (art.rareHatch, via V2Render.rareInfo) get a highlighted row and their own reveal; same share key as before */
           /* live-feed-1128: the rare line is a {rare} piece that hydrate() words from the pet (V2Render.rareInfo), so the server can
@@ -66,10 +66,10 @@
           var RI = opt.rareInfo || (root.V2Render && root.V2Render.rareInfo) || rareMark, rares = L.filter(function (q) { return RI(q); }).slice(0, 12), ti = RI(top);
           if (ti && L.length === 1) { add({ block: b, tx: l.tx, cat: 'birth', icon: ti.icon || '🌀', pet: top.id, hot: true, rare: ti, ids: ids, t: [{ pet: top.id }, { rare: top.id }],
             anim: { lib: 'life', ev: { kind: 'rare', ids: [top.id], n: 1 } } }); continue; }
-          rares.forEach(function (q) { if (q === top) return; var qi = RI(q); add({ block: b, tx: l.tx, cat: 'birth', icon: qi.icon || '🌀', pet: q.id, hot: true, rare: qi, ids: [q.id], t: [{ pet: q.id }, { rare: q.id }, (elec ? ' (in an Electric Egg case)' : ' (in a pack of ' + L.length + ')')],
+          rares.forEach(function (q) { if (q === top) return; var qi = RI(q); add({ block: b, tx: l.tx, cat: 'birth', icon: qi.icon || '🌀', pet: q.id, hot: true, rare: qi, ids: [q.id], t: [{ pet: q.id }, { rare: q.id }, (ark ? ' (in a Stentorian Shriek Ark)' : elec ? ' (in an Electric Egg case)' : ' (in a pack of ' + L.length + ')')],
             anim: { lib: 'life', ev: { kind: 'rare', ids: [q.id], n: 1 } } }); });
           add({ block: b, tx: l.tx, cat: 'birth', icon: tierOf(top) >= 3 ? '🌟' : tierOf(top) >= 2 ? '✨' : '🐣', pet: top.id, hot: tierOf(top) >= 2, ids: ids, rare: ti || null,
-            t: L.length === 1 ? [{ pet: top.id }, ' hatched: a ' + tl + ' ' + spl] : [(elec ? 'An Electric Egg case' : 'A pack of ' + L.length + ' eggs') + ' hatched' + (tc ? ' (' + tc + ')' : '') + '. Best: ', { pet: top.id }, ', ' + tl + ' ' + spl],
+            t: L.length === 1 ? [{ pet: top.id }, ' hatched: a ' + tl + ' ' + spl] : [(ark ? 'A Stentorian Shriek Ark' : elec ? 'An Electric Egg case' : 'A pack of ' + L.length + ' eggs') + ' hatched' + (tc ? ' (' + tc + ')' : '') + '. Best: ', { pet: top.id }, ', ' + tl + ' ' + spl],
             anim: { lib: 'life', ev: { kind: L.length > 5 ? 'hatch-bulk' : 'hatch', ids: L.slice(0, 5).map(function (q) { return q.id; }), n: L.length } } }); continue; }
         if (k === 'breed') { ids = nums(l.msg); var kid = P(l.petId); if (!kid) continue; var rug = /^Rug Me/.test(l.msg || ''), par = kid.parents || [], tw = kid.twinOf && P(kid.twinOf);
           add({ block: b, tx: l.tx, cat: 'birth', icon: '🥚', pet: kid.id, t: rug ? ['Rug Me match: ', { pet: kid.id }, ' was laid'] : par.length === 2 ? [{ pet: par[0] }, ' and ', { pet: par[1] }, ' bred ', { pet: kid.id }].concat(tw ? [' and a twin, ', { pet: tw.id }] : []) : [{ pet: kid.id }, ' was bred'],

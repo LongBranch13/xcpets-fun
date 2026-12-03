@@ -673,7 +673,7 @@
   try {
     var loc = win && win.location, doc = win && win.document;
     if (loc && doc && /[?&]connect=1(&|$)/.test(String(loc.search || ''))) {
-      var hatchIds = ['hatchBtn', 'dozenBtn', 'caseBtn', 'zapBtn', 'wizEggBtn'];
+      var hatchIds = ['hatchBtn', 'dozenBtn', 'caseBtn', 'zapBtn', 'stentorBtn', 'wizEggBtn'];
       function walletOn() { return !!(wallet && wallet.address); }
       function lockHatch() {
         if (walletOn()) { hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (b && b.getAttribute('data-need-wallet')) { b.removeAttribute('data-need-wallet'); b.disabled = false; } }); return true; }

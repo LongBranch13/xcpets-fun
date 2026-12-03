@@ -86,7 +86,7 @@ V._setDjBreedActivation(null);
 ok(() => assert(String(V.sendBlock(w, { tag: tag, amount: 100000 }, GATE - 1, { me: 'dj-owner' }) || '').indexOf('Cold Storage') >= 0));
 V._setDjBreedActivation(GATE);
 ok(() => assert(/below breed cost/.test(V.sendBlock(w, { tag: tag, amount: 0 }, GATE - 1, { me: 'dj-owner' }) || '')));
-ok(() => assert.strictEqual(V.sendBlock(w, { tag: tag, amount: 100000 }, GATE - 1, { me: 'dj-owner' }), null));
+ok(() => assert.strictEqual(V.sendBlock(w, { tag: tag, amount: V.costsAt(w, GATE).breed }, GATE - 1, { me: 'dj-owner' }), null)); /* the breed price itself: from the halving-keep audit the check refuses paying above the price */
 let sawDj = 0;
 for (let i = 0; i < 64; i++) {
   const kid = V.breedOne(w, A, B, bh, H('dj-x-pepe-' + i), GATE, 'dj-owner');

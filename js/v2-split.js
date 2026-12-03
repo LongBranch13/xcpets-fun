@@ -163,8 +163,6 @@
       tip: summary.tip, pets: pets, byId: byId, items: items, itemList: itemList, log: [], fights: [], breedReqs: ((pack && pack.breedReqs) || summary.breedReqs || []).map(function (r) { return { a: r.a, b: r.b, block: r.block, tx: r.tx, owner: r.owner }; }), /* open Gooby's requests (Nov 23 2026); older summaries have none */
       community: summary.community || {},
       tokens: {}, deeds: deeds, mythicOwners: mythicOwners,
-      wizardMythic: cold.wizard || null, kekMythic: cold.kek || null, homerMythic: cold.homer || null,
-      rabbitMythic: cold.rabbit || null, groyperMythic: cold.groyper || null, funtrumpMythic: cold.funtrump || null, djpepeMythic: cold.djpepe || null, /* groyper: Groyper's Cold Storage (community pet #7, Nov 24 2026); older summaries have none */
       wagmi: summary.wagmi || {},
       raids: summary.raids || [], /* raids ride in the summary (Nov 22 2026); older summaries have none */
       seasons: summary.seasons || {}, /* season eggs sold, points and tiers ride in the summary too; older summaries have none */
@@ -188,8 +186,44 @@
       if (st.cem) w.cem = cemFill(st.cem, true);
     }
     if (!w.cem && pack && pack.cem) w.cem = cemFill(pack.cem);
+    coldInto(w, cold); /* groyper: Groyper's Cold Storage (community pet #7, Nov 24 2026); older summaries have none */
+    topInto(w, summary);
     poolSwitches(w);
     return w;
+  }
+  /* the community pets' Cold Storage records (summary.cold, tools/sync-server/split.js COLD_KEYS): they set the halvings and the 1-in-777 egg */
+  var COLD_REC = { wizard: 'wizardMythic', kek: 'kekMythic', homer: 'homerMythic', rabbit: 'rabbitMythic', groyper: 'groyperMythic', funtrump: 'funtrumpMythic', djpepe: 'djpepeMythic' };
+  function coldInto(w, cold) { cold = cold || {}; Object.keys(COLD_REC).forEach(function (k) { w[COLD_REC[k]] = cold[k] || null; }); }
+  /* GAME-WIDE RECORDS ON AN OPEN PAGE (Dec 2 2026, pet-path audit). A fast page read summary.json once, so the records that set every price
+   * (Cold Storage -> halvings, Fire Sales) and the community pet stayed as they were when the page opened. Pet changes keep arriving (live /
+   * follow), but a tab opened before the White Rabbit's Mythic kept the old price after the halving, and the confirm sheet asked for twice the
+   * price (the last halving: ~110k XCPETS paid above the price, wasted-burns audit Nov 25 2026). Each newer published world of the same rules
+   * now brings its summary's cold / community / fire (summary.json is ~250 KB, a new world every 6 blocks); pets are untouched. */
+  var topHold = null, topAsk = 0, topBusy = false;
+  function topInto(w, summary) {
+    var T = topHold; if (!w || !T || !summary || !(T.tip > (summary.tip || 0))) return;
+    coldInto(w, T.cold); if (T.community) w.community = T.community; if (T.fire) w.fire = T.fire; w._topTip = T.tip;
+  }
+  function topFresh() {
+    var root = base(), rsig = last && last.man && last.man.rsig, have = Math.max((lastSummary && lastSummary.tip) || 0, topHold ? topHold.tip : 0);
+    if (off() || topBusy || !root || !rsig || !lastSummary || typeof fetch !== 'function') return Promise.resolve(false);
+    if (!(healthTipN > have) || (topAsk && Date.now() - topAsk < 90000)) return Promise.resolve(false);
+    topAsk = Date.now(); topBusy = true;
+    var done = function (v) { topBusy = false; return v; };
+    return getJson(root + '/xp/v1/world/' + rsig + '/latest.json', 8000, true).then(function (lt) {
+      var at = lt && lt.rsig === rsig && (lt.manifest || lt.url);
+      if (!at || !(lt.tip > have)) return false;
+      return getJson(dirOf(/^https?:/.test(at) ? at : root + at) + 'view/summary.json', 12000, false).then(function (s) {
+        if (!s || s.tip !== lt.tip || s.rsig !== rsig || !lastSummary || !(s.tip > have)) return false;
+        topHold = { tip: s.tip, cold: s.cold || {}, community: s.community || null, fire: s.fire || null };
+        var w = window.V2Mock && V2Mock.world && V2Mock.world();
+        if (w && w._view) { topInto(w, lastSummary); poolSwitches(w); }
+        var cur = (pageJob && pageJob.pets && pageJob.pets.length) ? pageJob.pets : ((w && w.pets) || []), pg = pageJob && pageJob.pages;
+        if (cur.length) publishOwner(cur, pg, (pageJob && pageJob.fights) || (w && w.fights) || [], !!(pg && nextPage >= pg.pages));
+        try { window.dispatchEvent(new CustomEvent('xcpets-top', { detail: { tip: s.tip } })); } catch (e) {}
+        return true;
+      });
+    }).then(done, function () { return done(false); });
   }
   /* summary.state tables assemble() merges itself, and the ones the summary carries but the slim world fills with an empty stand-in */
   var STATE_MERGE = { mythicOwners: 1, lookCopies: 1, cem: 1 }, STATE_OVER = { tokens: 1 };
@@ -1144,7 +1178,7 @@
    * One follow at a time; display only, nothing is signed. */
   var checkedTip = 0, followAt = 0;
   function follow() {
-    liveFollow();
+    liveFollow(); topFresh();
     return followWorker();
   }
   function followWorker() {
@@ -1205,7 +1239,7 @@
       var j = null; try { j = JSON.parse(ev.data); } catch (e) { return; }
       if (!j || !(j.tip > 0)) return;
       liveStat.pushes++; liveRetry = 0;
-      noteHealth(j.tip);
+      noteHealth(j.tip); topFresh();
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
@@ -1554,7 +1588,7 @@
       dead: !!row.dead, released: !!row.rel, community: row.cm ? 1 : null, resurrected: row.rs || null,
       hybrid: row.hybrid || (row.hy ? 1 : null), parents: row.par ? new Array(row.par).fill(0) : null,
       mutation: row.mu || null, shows: row.shw || null, blackEye: row.be || null, crowned: row.cr || null,
-      deed: row.dd || '', electric: row.el ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
+      deed: row.dd || '', electric: row.el ? 1 : 0, stentor: row.stn ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
       stats: { vigor: s[0] || 0, spark: s[1] || 0, grit: s[2] || 0, zoom: s[3] || 0, luck: s[4] || 0 },
       feedDays: feedDays(tip, row.sk || 0, row.td), _hof: { n: (row.hf && row.hf[0]) || 0, t: (row.hf && row.hf[1]) || 0 },
       _bits: row.rb, _h: row._h, as: row.as || '', sid: row.sid || '', ax: row.ax || null, _ac: row._ac || 0
@@ -1808,5 +1842,5 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { fightsById: fightsById, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { fightsById: fightsById, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();
