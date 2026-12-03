@@ -19,20 +19,21 @@ vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/v2-incubator.js'), 'utf8'
 const I = win.XcpIncubator; assert(I, 'XcpIncubator exported');
 
 const ME = 'bc1qme';
-const V = { parseTag(t) { const p = t.split(':'); if (p[1] === 'hatch') return { action: 'hatch' }; if (p[1] === 'hatchzap') return { action: 'hatchzap' }; if (p[1] === 'f') return { action: 'feed', petId: +p[2] }; if (p[1] === 'fm') return { action: 'feedm', ids: p[2].split(',').map(Number) }; if (p[1] === 'roll') return { action: 'roll', petId: +p[2] }; return null; } };
+const V = { parseTag(t) { const p = t.split(':'); if (p[1] === 'hatch') return { action: 'hatch' }; if (p[1] === 'hatchzap') return { action: 'hatchzap' }; if (p[1] === 'hatchfed') return { action: 'hatchfed' }; if (p[1] === 'f') return { action: 'feed', petId: +p[2] }; if (p[1] === 'fm') return { action: 'feedm', ids: p[2].split(',').map(Number) }; if (p[1] === 'roll') return { action: 'roll', petId: +p[2] }; return null; } };
 const world = { byId: { 10: { id: 10, owner: ME, stage: 0 }, 11: { id: 11, owner: ME, stage: 2 }, 12: { id: 12, owner: 'other', stage: 0 }, 13: { id: 13, owner: ME, stage: 0, dead: true } } };
 win.V2Own = { isLiving: (p, me) => p.owner === me && !p.dead && !p.released };
 
-const pend = [{ tx: 'a', tag: 'pet:hatch:1' }, { tx: 'b', tag: 'pet:f:10' }, { tx: 'c', tag: 'pet:f:11' }, { tx: 'd', tag: 'pet:f:12' }, { tx: 'e', tag: 'pet:fm:10,11,13' }, { tx: 'f', tag: 'pet:roll:10' }, { tx: 'g', tag: 'pet:hatchzap:1', at: 1700000000 }];
+const pend = [{ tx: 'h2', tag: 'pet:hatchfed' }, { tx: 'a', tag: 'pet:hatch:1' }, { tx: 'b', tag: 'pet:f:10' }, { tx: 'c', tag: 'pet:f:11' }, { tx: 'd', tag: 'pet:f:12' }, { tx: 'e', tag: 'pet:fm:10,11,13' }, { tx: 'f', tag: 'pet:roll:10' }, { tx: 'g', tag: 'pet:hatchzap:1', at: 1700000000 }];
 const cl = I.classify(pend, world, ME, 100, V), by = {}; cl.forEach(x => { by[x.tx] = x; });
 ok(by.a && by.a.kind === 'buy', 'pet:hatch waiting = an egg in the incubator');
+ok(by.h2 && by.h2.kind === 'hatch', 'Buy and hatch waiting = a pet hatching');
 ok(by.g && by.g.kind === 'buy' && by.g.at === 1700000000000, 'other egg burns too; a time in seconds becomes ms');
 ok(by.b && by.b.kind === 'hatch' && by.b.ids.join() === '10', 'a meal for my Egg = hatching');
 ok(!by.c, 'a meal for a grown pet is not in the incubator');
 ok(!by.d, "a meal for someone else's egg is not in the incubator");
 ok(by.e && by.e.ids.join() === '10', 'a multi-pet meal keeps only my living Eggs');
 ok(!by.f, 'a non-meal burn is not in the incubator');
-ok(I.classify(pend, null, ME, 100, V).every(x => x.kind === 'buy'), 'no world yet: egg burns still show, meals wait for the world');
+ok(I.classify(pend, null, ME, 100, V).every(x => x.kind === 'buy' || x.tx === 'h2'), 'no world yet: egg burns still show, meals wait for the world');
 
 const t0 = 1e12;
 let r = I.step(null, t0, [{ tx: 'a', kind: 'buy', ids: [] }], {});
@@ -49,6 +50,10 @@ r = I.step(r.st, t0 + 9e4, [], { h: 1 });
 v = I.view(r.st, t0 + 9e4);
 ok(v.state === 'hatched' && v.ids.join() === '10' && /7 days/.test(v.line), 'hatched card names the pet and the 7-day rule');
 
+r = I.step(null, t0, [{ tx: 'hf', kind: 'hatch', ids: [] }], {});
+ok(I.view(r.st, t0).title === 'Your egg is hatching', 'Buy and hatch: one pet hatching');
+r = I.step(r.st, t0 + 9e4, [], { hf: 1 }); v = I.view(r.st, t0 + 9e4);
+ok(v.state === 'hatched' && v.title === 'Hatched! Meet your Hatchling', 'Buy and hatch landed: hatched card (no id yet, links My pets)');
 r = I.step(null, t0, [{ tx: 'x', kind: 'buy', ids: [] }], {});
 r = I.step(r.st, t0 + 10e3, [], {});
 ok(r.landed.length === 0 && I.view(r.st, t0 + 10e3).state === 'wait', 'left the list but not confirmed yet: still waiting (no false arrival)');

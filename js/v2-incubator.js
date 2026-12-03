@@ -18,6 +18,7 @@
   function classify(pend, world, me, nb, V) { var out = [];
     (pend || []).forEach(function (e) { var t = null; try { t = V && V.parseTag ? V.parseTag(e.tag) : null; } catch (x) { t = null; } if (!t || !e.tx) return;
       var at = Number(e.at) || null; if (at && at < 1e12) at *= 1000; /* seconds or ms */
+      if (t.action === 'hatchfed') return out.push({ tx: e.tx, kind: 'hatch', ids: [], at: at }); /* Buy and hatch: the pet lands already hatched */
       if (/^hatch/.test(t.action)) return out.push({ tx: e.tx, kind: 'buy', ids: [], at: at });
       var ids = [];
       if (t.action === 'feed') ids = [t.petId]; else if (t.action === 'feedm' || t.action === 'feedl') ids = t.ids || [];
@@ -42,13 +43,13 @@
   function view(st, now) { var L = { buy: [], hatch: [], landedBuy: [], landedHatch: [] }; if (!st || !st.e) return null;
     Object.keys(st.e).forEach(function (tx) { var o = st.e[tx]; (o.landed ? (o.kind === 'buy' ? L.landedBuy : L.landedHatch) : (o.kind === 'buy' ? L.buy : L.hatch)).push(o); });
     var wait = L.buy.concat(L.hatch); if (!wait.length && !L.landedBuy.length && !L.landedHatch.length) return null;
-    if (wait.length) { var t0 = Math.min.apply(null, wait.map(function (o) { return o.t0; })), nh = 0; L.hatch.forEach(function (o) { nh += o.ids.length; });
+    if (wait.length) { var t0 = Math.min.apply(null, wait.map(function (o) { return o.t0; })), nh = 0; L.hatch.forEach(function (o) { nh += o.ids.length || 1; });
       var title = L.buy.length && !L.hatch.length ? (L.buy.length === 1 ? 'Your egg is in the incubator' : L.buy.length + ' egg burns in the incubator') : !L.buy.length ? (nh === 1 ? 'Your egg is hatching' : nh + ' eggs are hatching') : 'Eggs in the incubator';
       var slow = now - t0 > SLOW_MS;
       return { state: 'wait', title: title, egg: L.hatch.length && !L.buy.length ? '🐣' : '🥚', timer: mmss(now - t0), slow: slow,
         line: slow ? 'Bitcoin is slow right now (a slow block or busy fees). Your burn is still waiting in line; nothing is lost.' : 'Lands with the next Bitcoin block, usually under 10 minutes. You can leave this page: it waits on the chain.' }; }
-    if (L.landedHatch.length) { var ids = []; L.landedHatch.forEach(function (o) { ids = ids.concat(o.ids); });
-      return { state: 'hatched', title: ids.length === 1 ? 'Hatched! Meet your Hatchling' : ids.length + ' eggs hatched!', egg: '🐣', ids: ids, line: 'Pets get hungry every game day (about a day). Feed them and they grow, find gear and fight. Miss 7 days and a pet dies.' }; }
+    if (L.landedHatch.length) { var ids = [], nn = 0; L.landedHatch.forEach(function (o) { ids = ids.concat(o.ids); nn += o.ids.length || 1; });
+      return { state: 'hatched', title: nn === 1 ? 'Hatched! Meet your Hatchling' : nn + ' eggs hatched!', egg: '🐣', ids: ids, line: 'Pets get hungry every game day (about a day). Feed them and they grow, find gear and fight. Miss 7 days and a pet dies.' }; }
     return { state: 'arrived', title: L.landedBuy.length === 1 ? 'Your egg arrived!' : L.landedBuy.length + ' egg burns arrived!', egg: '🥚', line: 'One meal hatches an egg. An egg that is never fed dies in 7 days.' }; }
 
   // ------------------------------------------------------------------ Remind me to feed (calendar file / Google Calendar)
@@ -120,7 +121,7 @@
         var x = e.target.closest && e.target.closest('.xi-x'); if (!x) return; var s = get(KEY), vv = s && view(s, Date.now()); if (vv && vv.state !== 'wait') { dropLanded(); paint(); return; } minimized = true; card.classList.add('min'); }); }
     var go = '';
     if (v.state === 'arrived') go = onPlay() ? '<button type="button" class="xi-hatch">🥚 Open it</button>' : '<a href="play.html">🥚 Open it</a>';
-    if (v.state === 'hatched') go = (v.ids.length === 1 ? '<a href="pet.html?id=' + encodeURIComponent(v.ids[0]) + '">👀 Meet #' + esc(v.ids[0]) + '</a>' : '<a href="play.html">👀 My pets</a>') + (remindSet() ? '' : '<button type="button" class="q xi-rem">⏰ Remind me to feed</button>');
+    if (v.state === 'hatched') go = (v.ids.length === 1 && v.title.indexOf('Meet') >= 0 ? '<a href="pet.html?id=' + encodeURIComponent(v.ids[0]) + '">👀 Meet #' + esc(v.ids[0]) + '</a>' : '<a href="play.html">👀 My pets</a>') + (remindSet() ? '' : '<button type="button" class="q xi-rem">⏰ Remind me to feed</button>');
     card.className = (v.state === 'wait' ? '' : 'done') + (minimized && v.state === 'wait' ? ' min' : '');
     var html = '<div class="xi-lamp" aria-hidden="true"><span class="xi-egg">' + v.egg + '</span></div><span class="xi-mt">' + (v.timer ? '<span class="xi-tm">' + v.timer + '</span>' : esc(v.title)) + '</span>' +
       '<div class="xi-body"><p class="xi-t">' + esc(v.title) + '</p><p class="xi-l' + (v.slow ? ' xi-slow' : '') + '">' + esc(v.line) + '</p>' + (v.timer ? '<p class="xi-l">⏱ Waiting <span class="xi-tm">' + v.timer + '</span></p>' : '') + (go ? '<div class="xi-go">' + go + '</div>' : '') + '</div>' +
