@@ -172,7 +172,8 @@
     var ids = (pv.ids || []).slice(), max = ids.length, bo = a ? browserOnly(w) : 0, cost = v.grindPlan && on && a && pv.ok ? v.grindPlan(w, a, b, 0, keepArg).amount : G.COST;
     var can = pv.ok && !viewOnly() && !PREVIEW, n = max;
     var nextEgg = (Math.floor(meat / G.EGG_EVERY) + 1) * G.EGG_EVERY;
-    var chips = [100, 500, 1000].filter(function (k) { return k < max; });
+    var chips = [100, 500, 1000].filter(function (k) { return k < max; }), GMAX = 2000, pileN = 0;
+    if (max >= GMAX && a && window.V2Own && V2Own.ownerPets) V2Own.ownerPets(w, a).forEach(function (p) { if (p.hd === a && !p.dead && !p.released) pileN++; });
     box.innerHTML = '<button type="button" class="mgr-x" aria-label="Close">✕</button><span class="mgr-meatchip">MEAT ' + fmt(meat) + '</span>' +
       '<h3 id="mgT">THE MEAT <br>GRINDER<sup>®</sup></h3><p class="mgr-sub">Your junk goes in. Spins and Sausage Eggs come out.</p>' + host(b) +
       '<div class="mgr-cols"><div>' + machine(ids.slice(0, 6)) +
@@ -185,7 +186,9 @@
       (pv.ok ? '<div class="mgr-amt"><h4><label for="mgN">HOW MANY?</label><output id="mgOut">' + fmt(n) + '</output></h4>' +
         (max > 1 ? '<input type="range" id="mgN" min="1" max="' + max + '" step="1" value="' + n + '" aria-describedby="mgOrder">' : '') +
         '<div class="mgr-chips">' + chips.map(function (k) { return '<button type="button" data-n="' + k + '" aria-pressed="false">' + fmt(k) + '</button>'; }).join('') +
-        '<button type="button" data-n="' + max + '" aria-pressed="true">All ' + fmt(max) + '</button></div>' +
+        '<button type="button" data-n="' + max + '" aria-pressed="true">' + (max >= GMAX ? 'Max ' : 'All ') + fmt(max) + '</button></div>' +
+        /* gmoney (10,923 discards) read "All 2,000" as all of them: one grind takes at most 2,000 (the rules' GRIND_MAX), the rest wait for the next */
+        (max >= GMAX ? '<p class="mgr-small" style="text-align:center">One grind takes up to ' + fmt(GMAX) + ' pets' + (pileN > max ? ' of your ' + fmt(pileN) + ' discards' : '') + '. Grind again for the rest.</p>' : '') +
         '<div class="mgr-tiers" id="mgTiers"></div>' +
         '<p class="mgr-small" id="mgOrder" style="margin:6px 0 0;opacity:.85">Oldest discards go in first (lowest pet numbers). ' + (max >= G.MAX ? 'Up to ' + fmt(G.MAX) + ' per grind: the rest wait for the next one.' : 'That is every pet in your discard pile that can go in.') + '</p></div>' +
         '<div class="mgr-get"><div><b id="mgMeat">0</b><small>meat</small></div><div><b id="mgSpins">0</b><small>Pepe Wheel spins</small></div><div><b id="mgEggs">0</b><small>Sausage Eggs</small></div></div>' +
@@ -201,7 +204,7 @@
       $('mgOut').textContent = fmt(n); if (rng && +rng.value !== n) rng.value = n;
       box.querySelectorAll('.mgr-chips button[data-n]').forEach(function (c) { c.setAttribute('aria-pressed', +c.getAttribute('data-n') === n ? 'true' : 'false'); });
       $('mgTiers').innerHTML = s.byTier.map(function (c, i) { return c ? '<span style="color:' + TC[i] + '">' + fmt(c) + ' ' + T[i] + '</span>' : ''; }).join('');
-      $('mgMeat').textContent = fmt(s.meat); $('mgSpins').textContent = '+' + fmt(s.spins); $('mgEggs').textContent = '+' + fmt(s.eggs);
+      $('mgMeat').textContent = fmt(s.meat); $('mgSpins').textContent = '+' + fmt(s.spins); $('mgEggs').textContent = '+' + fmt(s.eggs); var eg = $('mgEggs').nextElementSibling; if (eg) eg.textContent = s.eggs === 1 ? 'Sausage Egg' : 'Sausage Eggs'; var sg = $('mgSpins').nextElementSibling; if (sg) sg.textContent = s.spins === 1 ? 'Pepe Wheel spin' : 'Pepe Wheel spins';
       var gp = Math.round(s.goldPct * 10) / 10, gmax = goldOdds(G.MAX, b) / 10000;
       $('mgGold').innerHTML = '🌭✨ <b style="color:#ffd166">' + gp + '% shot at a GOLDEN SAUSAGE</b> ' + (g2(b) ? '= a sure Legendary <b style="color:#ffd166">' + esc(sp) + '</b>!' : '(a sure Legendary).') + (gp < gmax ? ' <span class="mgr-small">More pets in one grind = a better shot, up to ' + gmax + '% at ' + fmt(G.MAX) + ' pets.</span>' : ' <span class="mgr-small">Best shot there is.</span>');
       var bar = $('mgBar'), fill = (meat % G.EGG_EVERY) / G.EGG_EVERY * 100, add = Math.min(100 - fill, s.meat / G.EGG_EVERY * 100);
