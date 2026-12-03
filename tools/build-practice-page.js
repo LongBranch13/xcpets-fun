@@ -15,7 +15,8 @@ const MAINT = require('crypto').createHash('sha256').update(fs.readFileSync(path
 /* the pretend chain gets its own content token, so a fix to it reaches browsers without a whole-site build-id bump */
 const ENG = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'js/practice-engine.js'))).digest('hex').slice(0, 10);
 const B = () => (fs.readFileSync(path.join(ROOT, 'build-id.txt'), 'utf8').trim() || 'dev');
-function common(src) { let h = fs.readFileSync(path.join(ROOT, src), 'utf8'); h = h.replace(/<script src="js\/v2-resume\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<script src="js\/v2-boot-sync\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<!--nav-cache-1102-->[\s\S]*?<!--nav-cache-1102-->/, ''); h = h.replace(/<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/, ''); h = h.replace(/<!--mypets-snap-1103-->[\s\S]*?<!--mypets-snap-1103-->/, ''); /* site-speed-1103: no saved My Pets view on practice pages */ /* safeguards-1102: practice pages send nothing anywhere (practice-guard refuses outside hosts), so no page-error reporter */ /* nav-cache-1102: practice pages are never prerendered (links to them are left out), so no prerender guard here */ const b = B();
+const LG = require('./load-guard'); /* Dec 3 2026: the page's load guards come off first and are written again for the practice page's own scripts (last step) */
+function common(src) { let h = LG.strip(fs.readFileSync(path.join(ROOT, src), 'utf8')); h = h.replace(/<script src="js\/v2-resume\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<script src="js\/v2-boot-sync\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<!--nav-cache-1102-->[\s\S]*?<!--nav-cache-1102-->/, ''); h = h.replace(/<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/, ''); h = h.replace(/<!--mypets-snap-1103-->[\s\S]*?<!--mypets-snap-1103-->/, ''); /* site-speed-1103: no saved My Pets view on practice pages */ /* safeguards-1102: practice pages send nothing anywhere (practice-guard refuses outside hosts), so no page-error reporter */ /* nav-cache-1102: practice pages are never prerendered (links to them are left out), so no prerender guard here */ const b = B();
   const must = (re, what) => { if (!re.test(h)) throw new Error('build-practice-page: ' + src + ' changed, cannot find ' + what); };
   const sub = (re, to, what) => { must(re, what); h = h.replace(re, to); };
   h = h.replace(/<link rel="preconnect" href="https:\/\/api\.counterparty\.io[^>]*>/g, '').replace(/<link rel="prefetch"[^>]*>/g, '');
@@ -23,7 +24,7 @@ function common(src) { let h = fs.readFileSync(path.join(ROOT, src), 'utf8'); h 
   h = h.replace(/<script src="js\/maintenance\.js\?v=[^"]*"><\/script>/g, '');
   sub(/<meta charset="utf-8">/, '<meta charset="utf-8"><script src="js/maintenance.js?v=' + MAINT + '"></script><script src="js/practice-guard.js?v=' + b + '"></script><script src="js/practice-engine.js?v=' + ENG + '"></script>', 'charset');
   sub(/(<link rel="stylesheet" href="css\/v2\.css\?v=[^"]*">)/, '$1<link rel="stylesheet" href="css/practice.css?v=' + b + '">', 'v2.css');
-  sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>)/, '$1<script src="js/v2-practice-wallet.js?v=' + b + '"></script>', 'v2-wallet.js');
+  sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>(?:<script>XG\("[^"]+","V2Wallet"\)<\/script>)?)/, '$1<script src="js/v2-practice-wallet.js?v=' + b + '"></script>', 'v2-wallet.js');
   sub(/(<script src="js\/v2-rules\.js\?v=[^"]*"><\/script>)/, '$1<script>XcpPractice.wrapRules(window.V2Rules);</script>', 'v2-rules.js');
   /* doom-week and doom-gear are loaded by js/v2-events.js when that event is on, not as a standing script. */
   ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
@@ -54,7 +55,7 @@ function build(src, title) {
   sub(/(<link rel="stylesheet" href="css\/v2\.css\?v=[^"]*">)/, '$1<link rel="stylesheet" href="css/practice.css?v=' + B + '">', 'v2.css');
   sub(/<body class="/, '<body data-practice="1" class="practice ', 'body');
   /* scripts */
-  sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>)/, '$1<script src="js/v2-practice-wallet.js?v=' + B + '"></script>', 'v2-wallet.js');
+  sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>(?:<script>XG\("[^"]+","V2Wallet"\)<\/script>)?)/, '$1<script src="js/v2-practice-wallet.js?v=' + B + '"></script>', 'v2-wallet.js');
   sub(/(<script src="js\/v2-rules\.js\?v=[^"]*"><\/script>)/, '$1<script>XcpPractice.wrapRules(window.V2Rules);</script>', 'v2-rules.js');
   /* doom-week and doom-gear are loaded by js/v2-events.js when that event is on, not as a standing script. */
   ['block-hashes', 'v2-cached', 'casa-connect', 'doom-gear', 'doom-week'].forEach(n => { const re = new RegExp('<script src="js/' + n + '\\.js\\?v=[^"]*"( defer)?><\\/script>'); if (re.test(h)) h = h.replace(re, ''); });
@@ -83,6 +84,7 @@ const CTA = '  <section class="panel px-cta" id="pxCta"><h2 class="sec" data-ico
 const OUT = [['practice.html', build('play.html')], ['practice-fight.html', build('fight.html', 'X Circus Kekimus')], ['practice-rare.html', build('rare-room.html', 'The Rare Room')],
   ['practice-breed.html', build('breed.html', 'No-Tail Motel')], ['practice-pet.html', buildPet()]];
 let bad = 0;
+OUT.forEach(r => { r[1] = LG.build(r[1]); });
 OUT.forEach(([name, out]) => { const file = path.join(ROOT, name);
   if (process.argv.includes('--check')) { const cur = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''; if (cur !== out) { console.error(name + ' is out of date: run node tools/build-practice-page.js'); bad = 1; } else console.log(name + ' is up to date'); }
   else { fs.writeFileSync(file, out); console.log('wrote ' + name + ' (' + out.length + ' bytes)'); } });
