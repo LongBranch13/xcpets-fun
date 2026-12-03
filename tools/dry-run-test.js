@@ -78,4 +78,13 @@ let ran = 0; const real = V.dryWorld; ok(V.dryRunWhy(w, { tag: 'pet:raid:' + min
 ok(V.dryRunWhy(w, { tag: 'pet:raid:' + mine[0], amount: raidAmt }, tip, {}) === null, 'no wallet: no dry run');
 void ran; void real;
 
+/* 7) discard / add back that would change no pet (place audit 4: the owner's pet:hu at 977,611 was rejected 'add back: no pets could be changed') */
+{ const hb = V.hdOn && V.hdOn(tip + 1) ? tip : null; if (hb == null) ok(true, 'discard not open in this fixture: skipped');
+  else { const add = V.hdPlan(w, A, [mine[0]], tip + 1, { restore: true }), dis = V.hdPlan(w, A, [mine[0]], tip + 1, {});
+    const pd = dis.plans && dis.plans[0], pa = add.plans && add.plans[0] || (pd && /^pet:hd:/.test(pd.tag) ? { tag: pd.tag.replace(/^pet:hd:/, 'pet:hu:'), amount: pd.amount } : null); /* same places, add back */
+    if (pa) { const r1 = V.sendBlock(w, { tag: pa.tag, amount: pa.amount }, tip, { me: A, pending: [] }); ok(/nothing to add back/.test(r1 || ''), 'add back of a pet that is not discarded is refused (' + r1 + ')');
+      const r2 = V.sendBlock(w, { tag: pa.tag, amount: pa.amount }, tip, { me: A, pending: pd ? [pd.tag] : [] }); ok(r2 == null || !/nothing to add back/.test(r2), 'with a discard of mine on its way it is not refused for that (' + r2 + ')'); }
+    else ok(true, 'hdPlan gave no add-back tag for a pet that is not discarded (' + (add.why || '') + ')');
+    if (pd) { const r3 = V.sendBlock(w, { tag: pd.tag, amount: pd.amount }, tip, { me: A, pending: [] }); ok(r3 == null, 'a discard that changes a pet passes (' + r3 + ')'); } } }
+
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

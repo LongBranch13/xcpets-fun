@@ -3708,7 +3708,13 @@
       if (amt != null && below(w, Number(amt), COSTS.hatch * t.n, b)) return 'below season egg cost ' + costAt(w, COSTS.hatch * t.n, b); return null; } /* SEASON EGGS (place audit Dec 2 2026): never pay for an egg that can't be filled */
     if (t.action === 'welcome') { if (amt != null && !(Number(amt) >= WELCOME_COST)) return 'below the welcome gift cost 1 dander'; if (pend.some(function (q) { return q.action === 'welcome'; })) return 'your welcome gift claim is already waiting to confirm';
       var wwy = welcomeWhy(w, me, b); if (wwy && (me || !welcomeOpen(b))) return wwy; return null; } /* HOLDER WELCOME GIFT: never sign a claim the rules would reject */
-    if (t.action === 'hd' || t.action === 'hu') { if (!hdOn(b)) return 'on-chain discard opens at block ' + ACTIVATE_ONCHAIN_DISCARD_BLOCK; if (t.tiers && !hdTierOn(b)) return ACTIVATE_HD_TIER_RUNS_BLOCK != null ? 'discard runs by rarity open at block ' + ACTIVATE_HD_TIER_RUNS_BLOCK : 'discard runs by rarity are not open yet'; if (amt != null && !(Number(amt) >= HD_COST)) return 'below discard cost 1 dander'; return pickSendWhy(w, t, plan, me, b); }
+    if (t.action === 'hd' || t.action === 'hu') { if (!hdOn(b)) return 'on-chain discard opens at block ' + ACTIVATE_ONCHAIN_DISCARD_BLOCK; if (t.tiers && !hdTierOn(b)) return ACTIVATE_HD_TIER_RUNS_BLOCK != null ? 'discard runs by rarity open at block ' + ACTIVATE_HD_TIER_RUNS_BLOCK : 'discard runs by rarity are not open yet'; if (amt != null && !(Number(amt) >= HD_COST)) return 'below discard cost 1 dander'; var hdPw = pickSendWhy(w, t, plan, me, b); if (hdPw) return hdPw;
+      /* NOTHING TO CHANGE (Dec 3 2026, place audit 4: the owner's pet:hu at 977,611 added back nothing and was rejected 'no pets could be changed'):
+       * a discard / add-back burn whose places hold no pet it can change is refused before signing. Skipped while one of my discard burns is
+       * still on its way (it may change what this one finds) and on a half-loaded wallet (the page cannot see every place). UI only. */
+      if (me && !placesPartial(w) && !pend.some(function (q) { return q && (q.action === 'hd' || q.action === 'hu'); })) { var hdGot = runTargets(w, me, t, b, pend);
+        if (hdGot && !hdGot.length) return t.action === 'hu' ? 'nothing to add back: none of the pets at those places is in your discard pile' : 'nothing to discard: every pet at those places is already discarded or can\'t be'; }
+      return null; }
     if (t.action === 'feedr') { if (!feedRunsOn(b)) return 'one-burn feeding opens at block ' + ACTIVATE_FEED_RUNS_BLOCK; if (plan && plan.anchor != null && b - plan.anchor > 900) return 'this feed plan is too old, press Feed again'; }
     if (t.action === 'swap' || t.action === 'swapok' || t.action === 'swapno') { if (!giveOn(b)) return 'swaps open at a later block';
       if (t.action === 'swapok') return swapWhy(w, w.swaps && w.swaps[t.n - 1], me || '', b);
@@ -4571,13 +4577,21 @@
     for (i = 0; i < P.length; i++) { p = P[i]; if (!p || p.owner !== src || p.hd !== src || p.id === target || held[p.id] || p.released || p.community) continue;
       if (cemOfferWhy(w, p, src, b) || cemRunPass(w, p, b, target)) continue; by[cemTier(p.tier)].push(p); }
     by.forEach(function (L) { L.sort(function (x, y) { return rl * ((y.neglected ? 1 : 0) - (x.neglected ? 1 : 0)) || (x.stage | 0) - (y.stage | 0) || x.id - y.id; }); }); return by; }
+  /* CEM COUNT MEMO (Dec 3 2026, place audit 4: on Evan's wallet every slider / chip tap re-ran cemCountPick, cemOfferWhy on ~39,000 discards,
+   * ~0.4 s at phone speed, and the altar and the zombie sheets ask several times per tap). cemCountPlan is UI only (the replay and the check
+   * before signing call cemCountPick / cemCountIds fresh), so it keeps the last few answers for the same world, block, tip, pet count, wallet,
+   * target and kind for 20 s. A world that changes in place (live pets) changes its tip or pet count; anything it misses the check before
+   * signing still catches (it recounts what the burn would take). */
+  var CCP_MEMO = []; function cemCountPickUI(w, src, target, b, kind) { var now = Date.now(), m, i;
+    for (i = 0; i < CCP_MEMO.length; i++) { m = CCP_MEMO[i]; if (m.w === w && m.b === b && m.tip === w.tip && m.n === (w.pets || []).length && m.src === src && m.t === target && m.k === kind && now - m.at < 20000) return m.by; }
+    var by = cemCountPick(w, src, target, b, kind); CCP_MEMO.unshift({ w: w, b: b, tip: w.tip, n: (w.pets || []).length, src: src, t: target, k: kind, at: now, by: by }); if (CCP_MEMO.length > 4) CCP_MEMO.length = 4; return by; }
   /** cemCountIds(w, src, t, b): the pet numbers a parsed count tag takes if it lands at block b. */
   function cemCountIds(w, src, t, b) { var by = cemCountPick(w, src, t.target, b, t.kind), o = []; for (var k = 0; k < 4; k++) by[k].slice(0, t.cnt[k] || 0).forEach(function (p) { o.push(p.id); }); return o.sort(function (x, y) { return x - y; }); }
   function cemCountText(cnt) { var s = ''; for (var k = 0; k < 4; k++) if (cnt[k] > 0) s += HD_TIERS.charAt(k) + cnt[k]; return s; }
   /** cemCountPlan(w, kind, id, ids, src, b) -> one-burn plans (UI only): when the picked pets ids are exactly the ones a count burn takes at
    * block b on this world (as the raise and halo sliders pick them), [the count burn]; for a seance over CEM_COUNT_MAX pets, parts first. Else null. */
   function cemCountPlan(w, kind, id, ids, src, b) { b = b != null ? b : (w && w.tip || 0) + 1; if (!w || !ids || !ids.length || !src || !cemCountOn(b) || !CEM_RUN_CODE[kind]) return null;
-    var by = cemCountPick(w, src, id, b, kind), want = {}, cnt = [0, 0, 0, 0], n = 0; ids.forEach(function (x) { if (!want[+x]) { want[+x] = 1; n++; } });
+    var by = cemCountPickUI(w, src, id, b, kind), want = {}, cnt = [0, 0, 0, 0], n = 0; ids.forEach(function (x) { if (!want[+x]) { want[+x] = 1; n++; } });
     for (var k = 0; k < 4; k++) by[k].forEach(function (p) { if (want[p.id]) cnt[k]++; });
     if (cnt[0] + cnt[1] + cnt[2] + cnt[3] !== n) return null;
     for (k = 0; k < 4; k++) for (var j = 0; j < cnt[k]; j++) if (!want[by[k][j].id]) return null; /* the burn would take other pets than the picked ones */
