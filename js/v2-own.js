@@ -50,18 +50,19 @@
       var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice(), v: (poC.v || 0) + 1 }; } catch (e) {}
     return out; }
   /* giant wallets (Dec 3 2026, gmoney: 30,000-pet Discard pile, Play "Page Unresponsive"): the { id: 1 } set was rebuilt from the whole pile on
-   * every call (the urgency badge asks every 1.2 s: ~0.5 s a call at phone speed). It is now built once per pile version and SHARED: read it,
-   * never change it (copy first, as discardSet does). pileVer(me) = a short key that changes whenever the pile does, for memo keys. */
+   * every call (the urgency badge asks every 1.2 s: ~0.5 s a call at phone speed). It is now built once per pile version (pileSet, shared inside
+   * this file, read only); pileIds hands callers a copy. pileVer(me) = a short key that changes whenever the pile does, for memo keys. */
   var piC = { v: -1, k: null, h: null };
   function pileVer(me) { pileOrder(me); return poC.k + '#' + (poC.v || 0); }
-  function pileIds(me) { var key = pileVer(me); if (piC.k === key && piC.h) return piC.h; var h = {}; pileOrder(me).forEach(function (id) { h[id] = 1; }); piC = { k: key, h: h }; return h; }
+  function pileSet(me) { var key = pileVer(me); if (piC.k === key && piC.h) return piC.h; var h = {}; pileOrder(me).forEach(function (id) { h[id] = 1; }); piC = { k: key, h: h }; return h; }
+  function pileIds(me) { return Object.assign({}, pileSet(me)); } /* callers get their own copy (they may change it); this file reads the shared one */
   function pendingHd() { try { var u = root.V2UI, o = u && u.pendingFeedIds && u.pendingFeedIds(); return (o && o.hd) || {}; } catch (e) { return {}; } }
   function discarded(p, me, o) { if (!p || !me || isZ(p)) return null; if (p.hd === me) return 'chain'; o = o || {};
     var pd = o.pend === undefined ? pendingHd() : o.pend; if (pd && has(pd, p.id)) return 'pending';
-    var st = o.set === undefined ? pileIds(me) : o.set; if (st && has(st, p.id)) return 'browser'; return null; }
+    var st = o.set === undefined ? pileSet(me) : o.set; if (st && has(st, p.id)) return 'browser'; return null; }
   function onChain(p, me) { return discarded(p, me, { set: null, pend: null }) === 'chain'; }
   function inPile(p, me, set) { var d = p && me ? discarded(p, me, { set: set || null, pend: null }) : null; return d === 'chain' || d === 'browser'; }
-  function discardSet(w, me) { var h = Object.assign({}, pileIds(me)), P = ownerPets(w, me), i, p; if (!me) return h;
+  function discardSet(w, me) { var h = pileIds(me), P = ownerPets(w, me), i, p; if (!me) return h;
     for (i = 0; i < P.length; i++) { p = P[i]; if (p && p.owner === me && onChain(p, me)) h[p.id] = 1; }
     return h; }
   /* pileList(w, me, set, dead) (Nov 25 2026, Evan: "they are said to be in discard pile but they aren't"): the pets the Discard pile box SHOWS.
@@ -82,7 +83,7 @@
   /* asked by the urgency badge and the next-step line every 1.2 s and by the My Pets line after every tap: kept while the world, tip, pet count,
    * Discard pile and waiting discards are the same (wallet-ladder, Nov 28 2026: ~100 ms a call at phone speed on 40,000 pets) */
   var RISK = null;
-  function riskList(w, me) { if (!w || !me) return []; var o = { set: pileIds(me), pend: pendingHd() }, ks = pileVer(me) + '|' + Object.keys(o.pend || {}).join(','), P0 = w.pets;
+  function riskList(w, me) { if (!w || !me) return []; var o = { set: pileSet(me), pend: pendingHd() }, ks = pileVer(me) + '|' + Object.keys(o.pend || {}).join(','), P0 = w.pets;
     if (RISK && RISK.w === w && RISK.P === P0 && RISK.n === P0.length && RISK.tip === w.tip && RISK.me === me && RISK.ks === ks) return RISK.out.filter(function (p) { return p.owner === me && !p.dead && p.hd !== me; });
     var P = ownerPets(w, me), out = [], i;
     for (i = 0; i < P.length; i++) if (P[i] && P[i].owner === me && atRisk(P[i], me, w.tip, o)) out.push(P[i]);
