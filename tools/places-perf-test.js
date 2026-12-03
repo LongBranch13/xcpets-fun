@@ -59,7 +59,7 @@ async function boot(page, origin, file) {
 async function stress(page) {
   return page.evaluate(me => {
     const base = V2Mock.world();
-    const src = base.pets.find(p => p && p.stage >= 3 && !p.dead && p.species && p.art) || base.pets[0];
+    const src = base.pets.find(p => p && p.stage >= 3 && !p.dead && p.species && p.art) || base.pets[0]; /* fixture-ok: a page timing, any pet will do */
     const kinds = ['tiny', 'giant', 'two-headed', 'inverted', 'ghost', 'backwards', 'wrong-egg', 'djpepe', 'wizard', 'kek', 'god'];
     const weird = { tiny: 1, giant: 1, 'two-headed': 1, inverted: 1, ghost: 1, backwards: 1, 'wrong-egg': 1 };
     const pets = base.pets.slice(), byId = Object.assign({}, base.byId);
@@ -212,7 +212,7 @@ async function renderMeasure(page, label) {
     ok(searchMs.ms < 800, 'mate search does not rescore the world (' + searchMs.ms + 'ms)');
     console.log('MEASURE mate search', JSON.stringify(searchMs));
     const why = await desk.evaluate(async () => {
-      const p = V2Mock.world().pets.find(x => x.owner === V2UI.ME && x.stage === 1 && !x.dead);
+      const p = V2Mock.world().pets.find(x => x.owner === V2UI.ME && x.stage === 1 && !x.dead); /* fixture-ok: a page timing, any pet will do */
       const q = document.querySelector('#ezBreed [data-pk2q]'); if (q && p) { q.value = String(p.id); q.dispatchEvent(new Event('input', { bubbles: true })); }
       await new Promise(r => setTimeout(r, 120));
       const c = p && document.querySelector('#ezBreed .pk2-c.no[data-pk2id="' + p.id + '"]');

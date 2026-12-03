@@ -11,7 +11,7 @@ const names = Split.crossNamesOf(w, V), crosses = w.pets.filter(p => p && p.art 
 ok(crosses.length > 0, 'world has cross pets (' + crosses.length + ')');
 ok(crosses.every(p => names[p.id] === V.petSpeciesLabel(p)), 'every cross pet has its rules name in the summary map');
 ok(Object.keys(names).length === crosses.length, 'only cross pets are listed (' + Object.keys(names).length + ')');
-const ned = w.pets[205414] && w.pets[205414].id === 205414 ? w.pets[205414] : w.pets.find(p => p && p.id === 205414);
+const ned = /* fixture-ok: Nedeweb is a one-of-a-kind cross (never retired) and the check is skipped if it is gone */ w.pets[205414] && w.pets[205414].id === 205414 ? w.pets[205414] : w.pets.find(p => p && p.id === 205414);
 if (ned && boot.tip >= 977400) ok(names[205414] === 'Star-Lord Pigeon', '#205414 Nedeweb is a Star-Lord Pigeon (' + names[205414] + ')');
 ok(JSON.stringify(Split.crossNamesOf(w, {})) === '{}', 'no rules function: empty map, no crash');
 /* the mini app's label */
