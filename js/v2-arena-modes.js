@@ -41,7 +41,7 @@
     el.innerHTML = h; sprites(el, w); bind(el, w);
   }
   function beltTxt(x) { return x ? '#' + x.id + ' (' + x.n + ')' : 'in the case'; }
-  function openList(w, ME, b) { var rows = (w.fights || []).filter(function (f) { return f.mode && ((f.status === 'open' && b - f.block <= V().FIGHT_WINDOW) || (f.status === 'done' && b - f.acceptBlock <= 1008)); }).slice(-8).reverse();
+  function openList(w, ME, b) { var rows = (w.fights || []).filter(function (f) { return f.mode && ((f.status === 'open' && (V().span ? V().span(b, f.block) : b - f.block) <= V().FIGHT_WINDOW) || (f.status === 'done' && b - f.acceptBlock <= 1008)); }).slice(-8).reverse();
     if (!rows.length) return ''; return '<div class="am-open small">' + rows.map(function (f) { var ic = f.mode === 'sd' ? '⚡' : '🤝', side = function (ids) { return ids.filter(function (x) { return x != null; }).map(function (id) { return '#' + id; }).join(' & '); };
       var t = ic + ' ' + side([f.a, f.a2]) + ' vs ' + side([f.b, f.b2]), act = '';
       if (f.status === 'done') act = ' · 🏆 ' + side(f.winners || [f.winner]) + ' <button type="button" class="q" data-amplay="' + f.id + '">▶</button>';

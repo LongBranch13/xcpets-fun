@@ -21,7 +21,7 @@
   var DC = { w: null, tip: -1, n: -1, r: null }; /* place audit Dec 3 2026: the leaderboard walks every pet; once per world and block, not per render */
   function data(w, tip) { tip = tip || w.tip || 0; var nf = (w.fights || []).length + ':' + (w.fights || []).filter(function (f) { return f.status !== 'open'; }).length; if (DC.w === w && DC.tip === tip && DC.n === nf && DC.r) return DC.r; var r = data0(w, tip); DC = { w: w, tip: tip, n: nf, r: r }; return r; }
   function data0(w, tip) {
-    var open = w.fights.filter(function (f) { return f.status === 'open' && tip - f.block <= V.FIGHT_WINDOW; }).map(function (f) { return { f: f, left: f.expires - tip }; }).sort(function (a, b) { return a.left - b.left; });
+    var open = w.fights.filter(function (f) { return f.status === 'open' && (V.span ? V.span((tip + 1), f.block) : (tip + 1) - f.block) <= V.FIGHT_WINDOW; }).map(function (f) { return { f: f, left: f.expires - tip }; }).sort(function (a, b) { return a.left - b.left; });
     var done = w.fights.filter(function (f) { return f.status === 'done'; }).sort(function (a, b) { return b.acceptBlock - a.acceptBlock || b.id - a.id; });
     var lb = w.pets.filter(function (p) { return (p.wins || 0) + (p.losses || 0) > 0 && !p.released; }).map(function (p) { var f = p.wins + p.losses, s = window.PetScore && PetScore.of(w, p);
       return { p: p, wins: p.wins || 0, losses: p.losses || 0, rate: f ? p.wins / f : 0, bpts: s ? s.breakdown.battles.points : null }; })

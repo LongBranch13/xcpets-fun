@@ -135,6 +135,15 @@
         if (k === 'wear') { if (!p) continue; m = /put on (.+)$/.exec(l.msg || ''); add({ block: b, tx: l.tx, cat: 'gear', icon: '👗', pet: p.id, t: [{ pet: p.id }, ' put on ' + (m ? m[1] : 'new gear')] }); continue; }
         if (k === 'smash') { add({ block: b, tx: l.tx, cat: 'gear', icon: '🔨', t: ['A keeper smashed ' + fmtN(l.n || 0) + ' spare piece' + (l.n === 1 ? '' : 's') + ' into ' + fmtN(l.dust || 0) + ' Gear Dust'] }); continue; }
         if (k === 'fuse') { var FG = l.gid && w.items && w.items[l.gid]; add({ block: b, tx: l.tx, cat: 'gear', icon: '⚗️', pet: FG && FG.on != null && by[FG.on] ? FG.on : undefined, hot: !!(FG && (FG.legendary || FG.tier >= 3)), t: ['A keeper fused spare gear into ' + (l.n || 1) + ' better piece' + (l.n > 1 ? 's' : '') + (FG && FG.label ? ': ' + FG.label : '')] }); continue; }
+        /* place audit (Dec 3 2026): raid hits and kills, pet tokens (Proof Parade) had no row */
+        if (k === 'raid') { var rkill = /KILLING BLOW|defeated|is beaten/.test(l.msg || ''), rhit = /^#(\d+) hit (.+?) for ([\d,]+)/.exec(l.msg || ''), rcrit = /MEGA CRIT|CRIT/.exec(l.msg || '');
+          if (rhit) { if (!by[+rhit[1]]) continue; add({ block: b, tx: l.tx, cat: 'raid', icon: rcrit ? '💥' : '⚔️', pet: +rhit[1], hot: !!rcrit || rkill, t: [{ pet: +rhit[1] }, ' hit ' + rhit[2] + ' for ' + rhit[3] + (rcrit ? ' (' + rcrit[0] + '!)' : '') + (rkill ? ' and landed the KILLING BLOW' : '')] }); continue; }
+          if (/^Raid \d+: .+ defeated/.test(l.msg || '') || /is beaten/.test(l.msg || '') || /KILLING BLOW/.test(l.msg || '')) { add({ block: b, tx: l.tx + ':' + (l.msg || '').length, cat: 'raid', icon: '🏆', hot: true, t: [String(l.msg || '').replace(/ · top #[\d, #]+/, '').replace(/^a /, 'A ')] }); continue; }
+          if (/is weakened/.test(l.msg || '')) { add({ block: b, tx: l.tx, cat: 'raid', icon: '🩹', t: [String(l.msg || '')] }); continue; }
+          continue; }
+        if (k === 'deed') { if (!p) continue; add({ block: b, tx: l.tx, cat: 'other', icon: '🪪', pet: p.id, t: [{ pet: p.id }, ' got its own pet token (Proof Parade)'] }); continue; }
+        if (k === 'quest' && l.party && l.ids && l.ids.length > 1) { var qpa = /set off on (.+?)(?: \(|:)/.exec(l.msg || ''); ids = l.ids.filter(function (x) { return by[x]; }); if (!ids.length) continue;
+          add({ block: b, tx: l.tx, cat: 'other', icon: '🧭', pet: ids[0], ids: ids, t: [l.ids.length + ' Mythics set off together on ' + (qpa ? qpa[1] : 'a quest') + ', led by ', { pet: ids[0] }] }); continue; }
         if (k === 'quest') { if (!p) continue; var qa = /set off on (.+?)(?: \(|:)/.exec(l.msg || ''), qb = /came home from (.+?): (.+)$/.exec(l.msg || '');
           add({ block: b, tx: l.tx, cat: 'other', icon: '🧭', pet: p.id, t: qb ? [{ pet: p.id }, ' came home from ' + qb[1] + ': ' + qb[2]] : [{ pet: p.id }, ' set off on ' + (qa ? qa[1] : 'a quest')] }); continue; }
       } catch (e) { if (root.console) console.warn('[live] event', k, e); }
@@ -146,7 +155,7 @@
       add({ block: +d, tx: 'starve:' + d, cat: 'death', icon: '🪦', pet: L[0].id, dead: true, ids: L.map(function (q) { return q.id; }),
         t: n === 1 ? [{ pet: L[0].id }, ' starved (never fed in time)'] : [n.toLocaleString('en-US') + ' pets starved when the day turned over, including '].concat(L.slice(0, 2).reduce(function (a, q, j) { return a.concat(j ? [' and '] : [], [{ pet: q.id }]); }, [])),
         anim: { lib: 'life', ev: { kind: 'starve', ids: [L[0].id], n: 1, block: +d } } }); });
-    var ORD = { death: 0, birth: 1, god: 2, mythic: 3, stage: 4, gear: 5, feed: 6, other: 7 };
+    var ORD = { death: 0, birth: 1, god: 2, raid: 2, mythic: 3, stage: 4, gear: 5, feed: 6, other: 7 };
     out.forEach(function (e, j) { e.j = j; });
     out.sort(function (a, b) { return b.block - a.block || (ORD[a.cat] - ORD[b.cat]) || a.j - b.j; });
     /* the same line twice in one block (two pledges to one altar, say) shows once, with a count */
@@ -154,7 +163,20 @@
     out.forEach(function (e) { var k2 = key(e); if (last && last.k === k2) { last.e.n = (last.e.n || 1) + 1; return; } last = { k: k2, e: e }; res.push(e); });
     res.forEach(function (e) { if (e.n > 1) e.t = e.t.concat([' (' + e.n + ' times in this block)']); });
     return res; }
-  var FILTERS = { all: null, rare: { _rare: 1 }, births: { birth: 1 }, deaths: { death: 1 }, gods: { god: 1 }, gear: { gear: 1 } };
+  var FILTERS = { all: null, rare: { _rare: 1 }, births: { birth: 1 }, deaths: { death: 1 }, gods: { god: 1 }, raid: { raid: 1 }, gear: { gear: 1 } };
+  /* live-roll (Dec 3 2026 place audit: on a phone ~4 rows a screen and a third of them feeds): under All, the feeds of one block become one
+   * row, and so do its stage-ups ("31 pets were fed in 6 burns this block, including #X"). The single rows stay for the permalinks. Pure. */
+  function rollUp(L) { var out = [], i = 0;
+    while (i < L.length) { var e = L[i], j = i;
+      if (e.cat === 'feed' || e.cat === 'stage') { while (j < L.length && L[j].block === e.block && L[j].cat === e.cat) j++;
+        if (j - i >= 2) { var G = L.slice(i, j), all = [], seen = {}; G.forEach(function (x) { (x.ids || [x.pet]).forEach(function (id) { if (id != null && !seen[id]) { seen[id] = 1; all.push(id); } }); });
+          var lead = G[0], n = all.length;
+          out.push({ block: e.block, tx: 'roll:' + e.block + ':' + e.cat, cat: e.cat, icon: e.icon, pet: lead.pet, ids: all, _roll: G.length,
+            t: e.cat === 'feed' ? [fmtN(n) + ' pets were fed in ' + G.length + ' burns this block, including ', { pet: lead.pet }] : [fmtN(n) + ' pets grew up this block, including ', { pet: lead.pet }, ' (' + String(lead.t[1] || '').trim() + ')'],
+            anim: lead.anim ? { lib: lead.anim.lib, ev: Object.assign({}, lead.anim.ev, e.cat === 'feed' ? { ids: all.slice(0, 5), n: n } : {}) } : null });
+          i = j; continue; } }
+      out.push(e); i++; }
+    return out; }
   /* live-feed-1128 (Jake: "it supposed to show whats happening"; Live showed "0 events"): pages paint from the published fast world,
    * whose log is empty and which holds only some pets, so events() found nothing. The world builder now runs events() on the full world
    * (tools/sync-server/split.js liveOf, view/p/99902.json) and publishes the list with the pets it names. forServer() is that step. */
@@ -172,7 +194,7 @@
     var top = Math.max(w.tip || 0, pub.tip || 0), lo = top - WINDOW;
     local = (w.log && w.log.length) ? events(w, V, opt).filter(function (e) { return e.block > pub.tip; }) : [];
     return local.concat(pub.ev.filter(function (e) { return e.block >= lo && e.block <= top; })).map(function (e) { return hydrate(e, w); }); }
-  var API = { events: events, list: feedList, forServer: forServer, hydrate: hydrate, petsNamed: petsNamed, rareMark: rareMark, FILTERS: FILTERS, WINDOW: WINDOW,
+  var API = { events: events, list: feedList, rollUp: rollUp, forServer: forServer, hydrate: hydrate, petsNamed: petsNamed, rareMark: rareMark, FILTERS: FILTERS, WINDOW: WINDOW,
     setPub: function (p) { PUB = p || null; }, pub: function () { return PUB; } };
   if (typeof module !== 'undefined' && module.exports) { module.exports = API; return; }
   root.V2Live = API;
@@ -246,12 +268,12 @@
     if (FILTERS[filt] && !fmatch(FILTERS[filt], e)) filt = 'all'; var L = list(), pos = L.indexOf(e); if (pos >= shown) shown = Math.ceil((pos + 1) / PAGE) * PAGE; draw(); spotlight(e, i);
     var li = document.querySelector('.lv-row[data-i="' + i + '"]'); if (li) li.classList.add('lv-linked');
     var sp = $('lvSpot'); if (sp && sp.scrollIntoView) sp.scrollIntoView({ block: 'start' }); if (e.anim) setTimeout(function () { play(e); }, 1200); }
-  var CAT = { birth: 'Birth', feed: 'Feed', stage: 'Stage-up', mythic: 'Mythic', death: 'Death', god: 'God', gear: 'Gear', other: 'Game' };
+  var CAT = { birth: 'Birth', feed: 'Feed', stage: 'Stage-up', mythic: 'Mythic', death: 'Death', god: 'God', raid: 'Raid', gear: 'Gear', other: 'Game' };
   function rowHtml(e, i) { var p = e.pet != null && W.byId[e.pet], fresh = seenTx && !seenTx[e.tx + ':' + e.cat + ':' + e.pet];
     return '<li class="lv-row lv-' + e.cat + (e.hot ? ' lv-hot' : '') + (e.rare ? ' lv-rare' + (e.rare.legend ? '' : ' lv-weird') : '') + (fresh ? ' lv-new' : '') + (e.anim ? ' lv-can' : '') + '" data-i="' + i + '"' + (e.anim ? ' tabindex="0" role="button" aria-label="Play the animation: ' + esc(line(e).replace(/<[^>]+>/g, '')) + '"' : '') + '>' +
       '<span class="lv-th">' + (p && p.art ? '<a href="pet.html?id=' + p.id + '" tabindex="-1" aria-hidden="true"><canvas class="lv-cv' + (e.dead || (p.dead && !p.zombie) ? ' lv-dead' : '') + (p.zombie ? ' lv-zom' : '') + '" width="32" height="32" data-id="' + p.id + '"></canvas></a>' : '<span class="lv-ico" aria-hidden="true">' + e.icon + '</span>') + '</span>' +
       '<span class="lv-body"><span class="lv-txt">' + (e.rare ? '<span class="lv-rtag">' + esc(e.rare.banner) + '</span>' : '') + '<span aria-hidden="true">' + e.icon + '</span> ' + line(e) + '</span>' +
-      '<span class="lv-meta"><span class="lv-time" data-b="' + e.block + '">' + esc(timeTxt(e.block)) + '</span> · block ' + fmt(e.block) + ' · <span class="lv-cat">' + CAT[e.cat] + '</span>' + (e.anim ? ' · <span class="lv-play">▶ replay</span>' : '') + (p ? ' · <a href="pet.html?id=' + p.id + '">pet page →</a>' : '') + ' · <a class="lv-perma" href="?ev=' + encodeURIComponent(evKey(e)) + '" title="Permalink to this event">#</a></span>' + shareBar(e, i) + '</span></li>'; }
+      '<span class="lv-meta"><span class="lv-time" data-b="' + e.block + '">' + esc(timeTxt(e.block)) + '</span><span class="lv-sep"> · </span>block ' + fmt(e.block) + ' · <span class="lv-cat">' + CAT[e.cat] + '</span>' + (e.anim ? ' · <span class="lv-play">▶ replay</span>' : '') + (p ? ' · <a href="pet.html?id=' + p.id + '">pet →</a>' : '') + (e._roll ? '' : ' <button type="button" class="lv-sh lv-shi" data-sh="' + i + '" aria-label="Share this event" title="Share this event">🔗</button>') + '</span></span></li>'; }
   /* PENDING NOW (Arvik's idea, Nov 22 2026): everyone's unconfirmed XCPETS burns from the node mempool, at the top of the feed, until a block
    * confirms them. Display only: read from M.state().mempool (the same read-only list the battles box uses); never passed to the replay. */
   function pnum(n) { return n == null ? '' : '#' + n; }
@@ -296,10 +318,11 @@
     pcs.textContent = '.lv-pend{border:2px dashed #f5b301;border-radius:8px;padding:6px 10px;margin:0 0 10px;background:rgba(245,179,1,.08)}.lv-pend-h{margin:0 0 4px}.lv-pend-l{list-style:none;margin:0;padding:0}.lv-pend-l li{padding:3px 0;border-top:1px dotted rgba(127,127,127,.35);overflow-wrap:anywhere}.lv-pend-l li:first-child{border-top:0}.lv-pend-who{font-family:monospace}.lv-pend-note{margin:4px 0 0}@media (prefers-reduced-motion:no-preference){.lv-pend-dot{display:inline-block;animation:lvPendPulse 1.6s ease-in-out infinite}}@keyframes lvPendPulse{50%{opacity:.35}}';
     (document.head || document.documentElement).appendChild(pcs); }
   function fmatch(F, e) { return F._rare ? !!e.rare : !!F[e.cat]; }
-  function list() { var F = FILTERS[filt]; return F ? EV.filter(function (e) { return fmatch(F, e); }) : EV; }
+  var EVA = [];
+  function list() { var F = FILTERS[filt]; return F ? EV.filter(function (e) { return !e._roll && fmatch(F, e); }) : EVA; }
   function draw() { var box = $('lvList'); if (!box || !W) return; var L = list(), vis = L.slice(0, shown);
     box.innerHTML = vis.length ? vis.map(function (e) { return rowHtml(e, EV.indexOf(e)); }).join('') : '<li class="lv-empty muted">' + (waitPub() ? 'Loading the latest events…' : 'Nothing in the last ' + Math.round(WINDOW / 144) + ' days for this filter.') + '</li>';
-    $('lvMore').hidden = L.length <= shown; $('lvMore').textContent = 'Show more (' + fmt(L.length - shown) + ' older)';
+    $('lvMore').hidden = L.length <= shown; $('lvMore').style.display = L.length <= shown ? 'none' : ''; /* a .btn display rule beat [hidden]: 'Show more (-60 older)' on an empty filter */ $('lvMore').textContent = 'Show more (' + fmt(L.length - shown) + ' older)';
     Array.prototype.forEach.call(document.querySelectorAll('.lv-f'), function (b) { var on = b.getAttribute('data-f') === filt; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); });
     var bs = {}; vis.forEach(function (e) { bs[e.block] = 1; }); Object.keys(bs).slice(0, 80).forEach(function (b) { needTime(+b); }); btPump();
     thumbs(box); }
@@ -309,7 +332,7 @@
   /* a fast world whose published list has not arrived yet (or has none: an older server) */
   function waitPub() { var S = root.V2Split; return !!(W && W._view && !PUB && S && S.liveKey && S.liveKey()); }
   function build() { var w = M.world(); if (!w || !w.pets) return false; if (W && w === W && EV.length) return false; var old = EV; W = w;
-    EV = feedList(w, V); if (!firstDraw) { seenTx = {}; old.forEach(function (e) { seenTx[e.tx + ':' + e.cat + ':' + e.pet] = 1; }); } else seenTx = null; firstDraw = false; return true; }
+    EV = feedList(w, V); EVA = rollUp(EV); EV = EV.concat(EVA.filter(function (e) { return e._roll; })); if (!firstDraw) { seenTx = {}; old.forEach(function (e) { seenTx[e.tx + ':' + e.cat + ':' + e.pet] = 1; }); } else seenTx = null; firstDraw = false; return true; }
   /* live-feed-1128: the published list (view/p/99902.json) for a fast world; asked again when a newer world is published */
   var pubAsk = '', pubNewAt = 0;
   function takePub(p) { if (!p || !p.ev || (PUB && p.tip <= PUB.tip)) return; PUB = p; W = null; refresh(); try { if (root.V2Watch) root.V2Watch.refresh(true); } catch (e) {} }
