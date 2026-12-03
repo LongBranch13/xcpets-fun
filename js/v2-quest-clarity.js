@@ -128,6 +128,10 @@
     '@media (max-width:480px){.qc-tab th:nth-child(3),.qc-tab td:nth-child(3){display:none}.qc-tab{font-size:11px}}';
     document.head.appendChild(s); }
   css();
-  window.V2QuestClarity = { outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
+  /* short prize words for the pet card's quest row (place audit Dec 3 2026): the long text stays in outcomes() */
+  function headline(code, b) { var short = { spam: ['2 gear', '1 gear'], kek: ['2 rare gear', '1 rare gear'], mine: ['2 gold gear', '1 gold gear'], wiz: ['6 spins', '3 spins'], cold: ['Jackpot Egg', '1 spin'] }[code];
+    if (!short) return null; var R = V(); if (shardsOn(b)) { var n = R.QUEST_SHARDS[code]; return { haul: short[0] + ' + ' + n[0] + '\ud83d\udca0', loot: (code === 'cold' ? '' : short[1] + ' + ') + n[1] + '\ud83d\udca0' }; }
+    return { haul: short[0], loot: short[1] }; }
+  window.V2QuestClarity = { headline: headline, outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
   if (document.body && $('breedPanel')) { setTimeout(paint, 600); setInterval(paint, 3000); }
 })();
