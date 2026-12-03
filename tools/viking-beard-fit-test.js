@@ -41,9 +41,23 @@ for (const s of [2, 3, 5]) { const w = R.framesWith(art('chad', VB), s, [], [])[
   for (let j = 14 * 32; j < 29 * 32; j++) { if (rgb(nn, j) === '215,182,107' || rgb(nn, j) === '152,123,70') before++; if (rgb(w, j) === '215,182,107' || rgb(w, j) === '152,123,70') blond++; if (BEARD.has(rgb(w, j))) ginger++; }
   ok(before > 10 && blond === 0 && ginger >= before, 'Chad stage ' + s + ': his blond beard (' + before + ' px) is replaced by Ragnar\'s (' + ginger + ' ginger px, ' + blond + ' blond left)'); }
 /* 3: kept bodies draw exactly the rules' picture */
-for (const b of ['dodo', 'snibby', 'sarutobi', 'mumu', 'kek', 'wizard', 'funtrump', 'djpepe']) { let same = true;
+for (const b of ['dodo', 'snibby', 'sarutobi', 'mumu', 'wizard']) { let same = true;
   for (const s of [2, 5]) { const W = R.framesWith(art(b, VB), s, [], []), Rw = V.hybridFrames(art(b, VB), { stage: s }); W.forEach((F, f) => { if (Buffer.compare(Buffer.from(F.data), Buffer.from(Rw[f].data))) same = false; }); }
   ok(same, b + ': keeps the rules\' Viking beard'); }
+/* 6: drawn-sprite bodies (Jake: "Santa, Lord Kek, FUNTRUMP, Groyper, Snowman and others still don't fit"): fitted from the sprite's face map
+ * (species-registry sprite.faceKeys): a ginger beard, the rules' wedge gone, no eye pixel touched, the mouth left showing */
+const SPR = ['kek', 'funtrump', 'homer', 'djpepe', 'rabbit', 'groyper', 'santa', 'snowman', 'aspie', 'softreindeer', 'minerat'];
+for (const b of SPR) { let worst = 1e9, eyeHit = 0, st0 = 0;
+  for (let s = 1; s <= 5; s++) { const F = R._spriteFace(b, s, 0); if (!F || !F.mouth.length) continue; st0++;
+    const W = R.framesWith(art(b, VB), s, [], [])[0].data, N = R.framesWith(art(b, []), s, [], [])[0].data, Rw = V.hybridFrames(art(b, VB), { stage: s })[0].data; let g = 0;
+    const Kd = R.framesWith(Object.assign(art(b, []), { bgColor: '#ff00ff' }), s, [], [])[0].data, isBg = j => Kd[j * 4] === 255 && Kd[j * 4 + 1] === 0 && Kd[j * 4 + 2] === 255;
+    let dy = 0, bs = -1; for (let d = 0; d <= 2; d++) { let sc = 0; Object.keys(F.sil).forEach(q => { const j = +q + d * 32; if (j < 1024 && !isBg(j)) sc++; }); if (sc > bs) { bs = sc; dy = d; } } /* where the frame sits against the sprite grid (frame fit) */
+    for (let j = 0; j < 1024; j++) { if (rgb(W, j) === rgb(N, j)) continue; if (BEARD.has(rgb(W, j))) g++; if (F.eye[j - dy * 32]) eyeHit++; }
+    worst = Math.min(worst, g); }
+  ok(st0 >= 4 && worst >= 6 && eyeHit === 0, b + ': fitted to its own face at ' + st0 + ' stages (min ' + worst + ' ginger px), eyes untouched (' + eyeHit + ')'); }
+for (const s of [2, 3, 5]) { const F = R._spriteFace('santa', s, 0), W = R.framesWith(art('santa', VB), s, [], [])[0].data, N = R.framesWith(art('santa', []), s, [], [])[0].data; let white = 0;
+  white = Math.min.apply(null, [0, 1, 2].map(dy => F.beard.filter(q => q + dy * 32 < 1024 && rgb(N, q + dy * 32) === rgb(W, q + dy * 32)).length)); /* every pixel of his beard changed colour (the frame may sit 1-2 rows lower: frame fit) */
+  ok(F.beard.length > 20 && white === 0, 'Santa stage ' + s + ': his white beard (' + F.beard.length + ' px) becomes Ragnar\'s, none of it left as it was'); }
 /* 4: display only */
 { const a = art('bobo', VB); R.framesWith(a, 3, [], []); ok(a.hybrid.parts.length === 1 && a.hybrid.parts[0].sp === 'viking', 'the pet\'s plan keeps its Viking beard part (display only)'); }
 /* 5: the beard bobs with the body: every frame has the same beard shape */
