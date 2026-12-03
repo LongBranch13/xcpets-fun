@@ -393,12 +393,12 @@
    * morning (13 burns from 6 wallets stuck, one 11 h). A fix to signing never reached a page that was already open. Before signing, the gate
    * reads this page's live HTML (at most every 2 minutes) and compares the version tokens of the files that build and judge a burn
    * (this file, the rules, the chain reader). Different = this tab runs old code: refuse with 'reload'. A failed read never blocks a burn. */
-  var FRESH_FILES = ['v2-wallet.js', 'v2-rules.js', 'v2-chain.js'], FRESH_MS = 120000, freshMemo = null;
+  var FRESH_FILES = ['v2-wallet.js', 'v2-rules.js', 'v2-chain.js'], CODE_FRESH_MS = 120000, freshMemo = null;
   function tokenIn(html, f) { var m = new RegExp('js/' + f.replace(/[.]/g, '\\.') + '\\?v=([0-9A-Za-z]+)').exec(String(html || '')); return m ? m[1] : null; }
   function ownTokens() { var o = {}, d0 = win.document, list; try { list = d0 && d0.querySelectorAll ? d0.querySelectorAll('script[src]') : []; } catch (e) { list = []; }
     for (var i = 0; i < list.length; i++) { var src = String(list[i].getAttribute ? list[i].getAttribute('src') : list[i].src || ''); FRESH_FILES.forEach(function (f) { var t = tokenIn(src, f); if (t && !o[f]) o[f] = t; }); }
     return o; }
-  function codeFresh() { var now = Date.now(); if (freshMemo && now - freshMemo.at < FRESH_MS) return Promise.resolve(freshMemo.no);
+  function codeFresh() { var now = Date.now(); if (freshMemo && now - freshMemo.at < CODE_FRESH_MS) return Promise.resolve(freshMemo.no);
     var mine = ownTokens(), loc = win.location; if (!Object.keys(mine).length || !loc || !loc.pathname || !/^https?:$/.test(loc.protocol || '')) return Promise.resolve(null);
     return withTimeout(Promise.resolve(F(loc.pathname + '?fresh=' + now, { cache: 'no-store' })).then(function (r) { return r && r.ok !== false && r.text ? r.text() : ''; }), 5000, 'page read timed out').then(function (html) {
       var old = FRESH_FILES.filter(function (f) { var t = tokenIn(html, f); return mine[f] && t && t !== mine[f]; });
