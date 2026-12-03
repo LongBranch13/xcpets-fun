@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* cheaper-fees-test (owner Oct 27 2026, "cheaper fees asap"): js/v2-wallet.js reads mempool.space /v1/fees/precise (decimals), falls back to
- * /v1/fees/recommended, then to 2 sat/vB; floor 0.1 sat/vB, no rounding up to 1; default = economy (or the precise hour rate if lower and sane).
+ * /v1/fees/recommended, then to 2 sat/vB; floor 0.1 sat/vB, no rounding up to 1; default = the precise hour rate (Dec 3 2026 stuck burns: economy alone sat unconfirmed for hours), economy only if the hour rate is missing.
  * A burn is composed with the decimal sat_per_vbyte and the chosen rate + composed fee reach the caller (or a toast) before the wallet window.
  * Fake fetch + a fake XCP Wallet that REJECTS every sign request: nothing is ever signed or sent. */
 'use strict';
@@ -31,10 +31,12 @@ function rig(o) { const calls = [], urls = [], toasts = [], mem = {};
   let r = rig({}), P = r.W._pickFee;
   chk('quiet mempool: economy 0.123 -> 0.123 (not rounded up to 1)', P({ hourFee: 0.123, economyFee: 0.123, minimumFee: 0.1 }) === 0.123);
   chk('hour rate lower than economy and sane -> hour rate', P({ hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1 }) === 0.2);
-  chk('hour rate below minimumFee is not sane -> economy', P({ hourFee: 0.05, economyFee: 0.3, minimumFee: 0.1 }) === 0.3);
+  chk('hour rate below minimumFee is lifted to the minimum', P({ hourFee: 0.05, economyFee: 0.3, minimumFee: 0.1 }) === 0.1);
+  chk('Dec 3 2026 busy morning (precise economy 0.2, hour 2.997): the hour rate, not the stuck 0.2', P({ fastestFee: 7.457, halfHourFee: 5.234, hourFee: 2.997, economyFee: 0.2, minimumFee: 0.1 }) === 2.997);
+  chk('no hour rate -> economy', P({ economyFee: 0.3, minimumFee: 0.1 }) === 0.3);
   chk('floor 0.1 sat/vB', P({ hourFee: 0.01, economyFee: 0.02, minimumFee: 0.01 }) === 0.1);
   chk('minimumFee above floor is respected', P({ hourFee: 0.2, economyFee: 0.2, minimumFee: 0.4 }) === 0.4);
-  chk('busy mempool keeps decimals (economy 3.7)', P({ hourFee: 5.2, economyFee: 3.7, minimumFee: 1 }) === 3.7);
+  chk('busy mempool keeps decimals (hour 5.2)', P({ hourFee: 5.2, economyFee: 3.7, minimumFee: 1 }) === 5.2);
   chk('garbage -> NaN (falls back)', isNaN(P({ hourFee: 'x' })) && isNaN(P(null)));
   chk('cap 500', P({ hourFee: 9999, economyFee: 9999 }) === 500);
   let q = await r.W.feeQuote(); chk('feeQuote uses /fees/precise', q.src === 'precise' && q.rate === 0.123 && r.urls.some(u => /\/v1\/fees\/precise$/.test(u)) && !r.urls.some(u => /recommended/.test(u)), JSON.stringify(q));

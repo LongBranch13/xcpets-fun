@@ -13,18 +13,18 @@ on:
       branch: { description: 'On a branch: also run with the branch files (off = live site only)', type: boolean, default: true }
       warm: { description: 'Also time return visits (saved files kept, and after a newer server world)', type: boolean, default: true }
       noworld: { description: 'Also run with the server world blocked (the page rebuilds the game itself, like during a server rebuild)', type: boolean, default: true }
-  push:
-    paths: ['tools/loadprobe/**', '.github/workflows/loadprobe.yml']
+  # Dec 3 2026: no push trigger. A branch push that touched this file started it, and every branch that merged main after PR 459
+  # changed it started it again: 28 probe runs filled the CI lanes and PR checks waited 3+ hours. Run it by hand (workflow_dispatch).
 permissions: { contents: read }
 concurrency: { group: 'loadprobe-${{ github.ref }}', cancel-in-progress: true } # per branch: one thread's probe no longer cancels another's
 jobs:
   probe:
     runs-on: ubuntu-latest
     timeout-minutes: 120
-    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
-    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "ci-lane-1", queue: max }
+    # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "slot-25", queue: max }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
