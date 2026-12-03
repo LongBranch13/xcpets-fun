@@ -288,7 +288,11 @@
    * game server's health / live tips); 0 = not known yet, and then nothing is priced (labels stay (…), burns wait). One place for every page. */
   function priceTip(w) { w = w || cache || lastW; var t = Math.max((w && !w.pending && w.tip) | 0, S.tip | 0, S.provisionalTip | 0, S.healthTip | 0, S.liveTip | 0);
     try { if (window.V2Split && V2Split.healthTip) t = Math.max(t, V2Split.healthTip() | 0); } catch (e) {} return t; }
-  function price(w) { var t = priceTip(w); if (V.syncCosts && w && !w.pending && t > 0) V.syncCosts(w, t + 1); }
+  /* priceable(w) (Dec 3 2026, tools/price-truth robot): a world built before the chain was read (world() replaying no burns at all, tip 0) is
+   * not pending, but it has no Cold Storage records, so no halvings: priced, it set the launch prices for ~1 s on every page that loads
+   * without the game server. Only a world built from real burns (tip > 0) sets prices or prices a burn. */
+  function priceable(w) { return !!(w && !w.pending && (w.tip | 0) > 0); }
+  function price(w) { var t = priceTip(w); if (V.syncCosts && priceable(w) && t > 0) V.syncCosts(w, t + 1); }
   function world() {
     if (S.view && lastW && lastW._view && !S.viewVerify) { price(lastW); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
@@ -797,5 +801,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, priceTip: priceTip, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, priceTip: priceTip, priceable: priceable, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

@@ -12,7 +12,7 @@ on:
   pull_request:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
-    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', 'tools/price-truth/**', '.github/workflows/wallet-ladder.yml']
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: 'wallet-ladder-${{ github.ref }}', cancel-in-progress: true }
@@ -54,6 +54,9 @@ jobs:
           - { name: biggest, lane: 16, rungs: 'biggest', big: true }
           - { name: bigload, lane: 17, rungs: 'huge,biggest', big: false, load: true }
           - { name: cemetery, lane: 18, rungs: 'owner', big: false, cem: true }
+          # price truth (Dec 3 2026, G Money saw the Ark at its launch price while his page loaded): every price on screen and every burn
+          # amount, sampled 4x a second from the first paint, in every way a page gets its world (tools/price-truth/run.js)
+          - { name: prices, lane: 16, rungs: 'keen,new', big: false, price: true }
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -73,8 +76,11 @@ jobs:
       - name: Press the cemetery as the owner's wallet at 4x CPU, published world and whole game (blocks a merge)
         if: matrix.cem
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/cemetery-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/cemetery.json
+      - name: Every price right at every moment of loading (blocks a merge)
+        if: matrix.price
+        run: CHROME=$(which google-chrome || which chromium) node --max-old-space-size=6000 tools/price-truth/run.js --rungs ${{ matrix.rungs }} --json ladder-${{ matrix.name }}/prices.json
       - name: Open every page as each wallet
-        if: '!matrix.load && !matrix.cem'
+        if: '!matrix.load && !matrix.cem && !matrix.price'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}
       - if: always()
         uses: actions/upload-artifact@v4

@@ -42,6 +42,17 @@ function harness(o) {
     const S = M.state(); S.tip = 0; S.healthTip = 0; S.liveTip = 0; S.provisionalTip = 0; st.priced.length = 0; M.world();
     ok(st.priced.length === 0, 'no known block: no prices set (got ' + st.priced.join(',') + ')');
     ok(M.priceTip() === 0, 'priceTip() is 0 when no block is known'); }
+  /* 3b. a world built before the chain was read (no burns, tip 0) while the server's tip is known: still never priced (price-truth robot,
+   * Dec 3 2026: it set launch prices for ~1 s on pages loading without the game server) */
+  { const { M, st } = harness({ wkMs: 50, wTip: 0 }); M.boot(() => {}); await sleep(300);
+    const S = M.state(); S.healthTip = 978610; st.priced.length = 0; M.world();
+    ok(st.priced.length === 0, 'an empty world (tip 0) is never priced, even with a known server tip (got ' + st.priced.join(',') + ')');
+    ok(M.priceable && !M.priceable({ pets: [], tip: 0 }) && M.priceable({ pets: [], tip: 978600 }), 'priceable(): only a world built from real burns'); }
+  /* 5. no price number baked into a game page: a [data-ck] amount says (…) until the page knows the price (the price-truth robot saw the
+   * Motel's "135" and the Play tip's "17.25", both prices of an older era, before the page repainted them) */
+  { const files = fs.readdirSync(ROOT).filter(f => f.endsWith('.html') && !/^practice/.test(f)).concat(['templates/game.html']).concat(fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).map(f => 'js/' + f));
+    const bad = []; files.forEach(f => { const t = fs.readFileSync(path.join(ROOT, f), 'utf8'), re = /data-ck=\\?"([a-z0-9]+)\\?"[^>]*>\s*([\d][\d,.]*)\s*</g; let m; while ((m = re.exec(t))) bad.push(f + ' ' + m[1] + '=' + m[2]); });
+    ok(!bad.length, 'no baked-in [data-ck] price: ' + bad.slice(0, 5).join(', ')); }
   /* 4. the real rules: block 1 is the launch price, the real block is not (the bug, end to end on the price table) */
   { const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules; const w = V.replay([], {}, [], { tip: 0 });
     const c1 = V.costsAt(w, 1); ok(c1.era === 0, 'block 1 is before every halving (era ' + c1.era + ')'); }
