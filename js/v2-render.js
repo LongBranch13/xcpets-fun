@@ -1206,12 +1206,13 @@
   /* fit Ragnar's beard on a sprite face: his own beard recoloured where the body has one (Santa, DJ Pepe), else Chad's shape: moustache, the mouth
    * framed (left showing), the jaw, a chin hanging over the chest with a dark edge, two bronze beads. Only on pixels the bare body drew (worn gear
    * stays on top) and never on an eye. dy = how far the hybrid frame sits below the sprite grid (frame fit). */
-  function spriteBeard(img, F, bare, dy) { var D = img.data, mine = function (j) { return j >= 0 && j < 1024 && (!bare || (D[j * 4] === bare[j * 4] && D[j * 4 + 1] === bare[j * 4 + 1] && D[j * 4 + 2] === bare[j * 4 + 2])); };
-    var BR = [0xcc, 0x5a, 0x1e], HL = [0xee, 0x8a, 0x3a], DK = [0x8a, 0x34, 0x10], RB = [0xb0, 0x7a, 0x3a], n = 0;
+  function spriteBeard(img, F, bare, dy, who) { var D = img.data, mine = function (j) { return j >= 0 && j < 1024 && (!bare || (D[j * 4] === bare[j * 4] && D[j * 4 + 1] === bare[j * 4 + 1] && D[j * 4 + 2] === bare[j * 4 + 2])); };
+    var VK = who !== 'chad' && who !== 'chud', BR = [0xcc, 0x5a, 0x1e], HL = [0xee, 0x8a, 0x3a], DK = [0x8a, 0x34, 0x10], RB = [0xb0, 0x7a, 0x3a], n = 0;
+    if (who === 'chad') { BR = [215, 182, 107]; HL = [243, 220, 151]; DK = [152, 123, 70]; } else if (who === 'chud') { BR = [0x6b, 0x3e, 0x1c]; HL = [0x8c, 0x56, 0x2a]; DK = [0x48, 0x28, 0x10]; } /* Chad's blond / Chud's brown beard parts fit the same way */
     var col = function (j) { return [D[j * 4], D[j * 4 + 1], D[j * 4 + 2]]; }, near = function (c) { return c[1] > 0x38 && Math.abs(c[0] - 0xcc) + Math.abs(c[1] - 0x5a) + Math.abs(c[2] - 0x1e) < 150; }; /* orange, not Santa's red suit */
     var put = function (q, c) { if (q < 0 || q >= 928 || F.eye[q] || !F.sil[q]) return; var j = q + dy * 32; if (!mine(j)) return; D[j * 4] = c[0]; D[j * 4 + 1] = c[1]; D[j * 4 + 2] = c[2]; n++; };
     var probe = F.mouth.concat(F.beard), pOn = {}, orangeN = 0; probe.forEach(function (q) { pOn[q] = 1; }); probe.forEach(function (q) { [q - 2, q + 2, q + 64, q + 96].forEach(function (p) { if (p >= 0 && p < 928 && F.sil[p] && !pOn[p] && near(col(p + dy * 32))) orangeN++; }); });
-    if (orangeN >= 4) { BR = [0x8a, 0x34, 0x10]; HL = [0xcc, 0x5a, 0x1e]; DK = [0x4a, 0x16, 0x04]; } /* an orange face or shirt: his darker auburn, so the beard reads */
+    if (VK && orangeN >= 4) { BR = [0x8a, 0x34, 0x10]; HL = [0xcc, 0x5a, 0x1e]; DK = [0x4a, 0x16, 0x04]; } /* an orange face or shirt: his darker auburn, so the beard reads */
     var bot = {}, strand = function (x, y) { return (x - y + 99) % 3 === 0; };
     if (F.beard.length) { var lum = function (q) { var c = col(q + dy * 32); return c[0] + c[1] + c[2]; }, L = F.beard.map(lum).sort(function (a, b) { return a - b; }), med = L[L.length >> 1];
       F.beard.forEach(function (q) { var l = lum(q); put(q, l < med ? DK : l > med ? HL : BR); /* his main beard colour -> Ragnar's ginger, its shading -> dark / highlight */ var x = q & 31; if (bot[x] == null || q > bot[x]) bot[x] = q; }); }
@@ -1222,16 +1223,20 @@
       for (var y = mt; y <= mb; y++) row(y, ml - 2, mr + 2, false); /* the mouth framed: cheeks beside it, the mouth itself left showing */
       var y2 = mb + 1, l2 = ml - 2, r2 = mr + 2, jaw = 0; while (y2 < 28 && jaw < 3) { var any = false; for (var x2 = l2; x2 <= r2; x2++) if (F.skin[y2 * 32 + x2]) any = true; if (!any) break; row(y2, l2, r2, false); y2++; jaw++; }
       var hang = Math.min(4, Math.max(2, Math.round((mb - Math.max(0, F.eyB)) * 0.9))); for (var k = 0; k < hang && y2 < 28; k++, y2++) { var l3 = l2 + k, r3 = r2 - k; if (r3 - l3 < 1) break; row(y2, l3, r3, true); } }
-    var bx = Object.keys(bot).map(Number).sort(function (a, b) { return a - b; }); if (bx.length >= 3) { var mid = bx[bx.length >> 1]; [mid - 2, mid + 2].forEach(function (x) { if (bot[x] != null) put(bot[x], RB); }); }
+    var bx = Object.keys(bot).map(Number).sort(function (a, b) { return a - b; }); if (VK && bx.length >= 3) { var mid = bx[bx.length >> 1]; [mid - 2, mid + 2].forEach(function (x) { if (bot[x] != null) put(bot[x], RB); }); }
     return n; }
-  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid; /* Viking beard on a sprite body: the rules' wedge left out, fitted to the sprite's own face */
-    if (!h || !(stage >= 1) || !h.parts || !SPX.get(h.shape) || !((SPX.get(h.shape).sprite || {}).faceKeys) || !vikingBeardFits(art, stage) || !(spriteFace(h.shape, stage, 0) || {}).mouth || !spriteFace(h.shape, stage, 0).mouth.length) return framesWithB0(art, stage, itemIds, extraOv, cap, baseGo);
-    var a2 = Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) });
+  function spriteBeardWho(art, stage) { var h = art && art.hybrid; if (!h || !(stage >= 1) || !Array.isArray(h.parts) || !SPX.get(h.shape) || !((SPX.get(h.shape).sprite || {}).faceKeys)) return null;
+    var F0 = spriteFace(h.shape, stage, 0); if (!F0 || !F0.mouth.length) return null;
+    if (vikingBeardFits(art, stage)) return 'viking';
+    var cb = h.parts.filter(function (q) { return (q.sp === 'chad' || q.sp === 'chud') && q.part === 'beard'; })[0]; return cb ? cb.sp : null; } /* Chad's / Chud's beard part: the PetCore overlay never reached a drawn-sprite body */
+  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid, who = spriteBeardWho(art, stage); /* a beard part on a sprite body, fitted to the sprite's own face */
+    if (!who) return framesWithB0(art, stage, itemIds, extraOv, cap, baseGo);
+    var a2 = who !== 'viking' ? art : Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) }); /* the rules' Viking wedge left out */
     var fr = framesWithB0(a2, stage, itemIds, extraOv, cap, baseGo), bare = (itemIds && itemIds.length) || (extraOv && extraOv.length) ? framesWithB0(a2, stage, [], [], cap, null) : null;
     var key = framesWithB0(Object.assign({}, a2, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }), stage, [], [], cap, null);
     return fr.map(function (img, f) { var F = spriteFace(h.shape, stage, f); if (!F) return img; var kd = key[f % key.length].data, best = 0, bs = -1;
       for (var dy = 0; dy <= 2; dy++) { var sc = 0; Object.keys(F.sil).forEach(function (q) { var j = +q + dy * 32; if (j < 1024 && !(kd[j * 4] === 255 && kd[j * 4 + 1] === 0 && kd[j * 4 + 2] === 255)) sc++; }); if (sc > bs) { bs = sc; best = dy; } }
-      var out = Object.assign({}, img, { data: new Uint8ClampedArray(img.data) }); spriteBeard(out, F, bare ? bare[f % bare.length].data : null, best); return out; }); }
+      var out = Object.assign({}, img, { data: new Uint8ClampedArray(img.data) }); spriteBeard(out, F, bare ? bare[f % bare.length].data : null, best, who); return out; }); }
   function framesWithB0(art, stage, itemIds, extraOv, cap, baseGo) {
     if (art && !stage && art.rareHatch && art.rareHatch.kind === 'wrong-egg') art = Object.assign({}, art, { species: art.rareHatch.expected, hybrid:null, cross:null });
     if (art && art.hybrid && art.hybrid.shape === 'djpepe' && window.DjPepeSprite) return djDripSign(djHybFrames(art, stage, itemIds), art, stage, itemIds, extraOv);

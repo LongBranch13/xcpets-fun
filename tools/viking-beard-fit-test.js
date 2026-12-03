@@ -58,6 +58,11 @@ for (const b of SPR) { let worst = 1e9, eyeHit = 0, st0 = 0;
 for (const s of [2, 3, 5]) { const F = R._spriteFace('santa', s, 0), W = R.framesWith(art('santa', VB), s, [], [])[0].data, N = R.framesWith(art('santa', []), s, [], [])[0].data; let white = 0;
   white = Math.min.apply(null, [0, 1, 2].map(dy => F.beard.filter(q => q + dy * 32 < 1024 && rgb(N, q + dy * 32) === rgb(W, q + dy * 32)).length)); /* every pixel of his beard changed colour (the frame may sit 1-2 rows lower: frame fit) */
   ok(F.beard.length > 20 && white === 0, 'Santa stage ' + s + ': his white beard (' + F.beard.length + ' px) becomes Ragnar\'s, none of it left as it was'); }
+/* 7: Chad's and Chud's beard parts on a drawn-sprite body (the PetCore beard overlay never reached them: nothing was drawn) */
+for (const [sp, col] of [['chad', '215,182,107'], ['chud', '107,62,28']]) for (const b of ['groyper', 'santa', 'snowman', 'aspie']) {
+  const q = [{ sp, part: 'beard' }], a = art(b, q); a.hybrid.b = sp; a.hybrid.roots = [b, sp];
+  const W = R.framesWith(a, 3, [], [])[0].data, N = R.framesWith(art(b, []), 3, [], [])[0].data; let g = 0; for (let j = 0; j < 1024; j++) if (rgb(W, j) !== rgb(N, j) && rgb(W, j) === col) g++;
+  ok(g >= 8, sp + '\'s beard on a ' + b + ' body is drawn on its face (' + g + ' px)'); }
 /* 4: display only */
 { const a = art('bobo', VB); R.framesWith(a, 3, [], []); ok(a.hybrid.parts.length === 1 && a.hybrid.parts[0].sp === 'viking', 'the pet\'s plan keeps its Viking beard part (display only)'); }
 /* 5: the beard bobs with the body: every frame has the same beard shape */
