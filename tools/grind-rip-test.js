@@ -29,7 +29,7 @@ ok(starved[who] > 100 && pv.ok && pv.n === Math.min(2000, pv.n) && pv.n > 0, 'pr
 const plan = V.grindPlan(w0, who, b1, 0, null, 1); ok(plan.tag === 'pet:grind:2000:RIP', 'plan tag ' + plan.tag);
 ok(!V.sendBlock(w0, plan, tip, { me: who }), 'check before signing lets it through');
 const ids = new Set(pv.ids), cost = plan.amount;
-const living0 = w0.pets.filter(p => p.owner === who && !p.dead && !p.released).map(p => p.id);
+const living0 = w0.pets.filter(p => p.owner === who && !p.dead && !p.released).map(p => p.id); /* fixture-ok: every living pet of the wallet, checked only for 'not ground' one block later (starving would not release it) */
 const w1 = run([row(who, plan.tag, b1, cost)], b1), l1 = mine(w1.log).filter(e => e.kind === 'grind')[0];
 ok(l1 && l1.petIds.length === pv.n && l1.petIds.every(id => ids.has(id)), 'one burn ground ' + (l1 && l1.petIds.length) + ' graves: ' + (l1 && l1.msg));
 ok(l1 && l1.newPets.length === pv.eggs + (l1.golden ? 1 : 0) && l1.newPets.every(id => w1.byId[id] && w1.byId[id].sausage), 'Sausage Eggs hatched for the wallet');
@@ -41,8 +41,8 @@ ok(pv2.ok === (starved[who] - pv.n > 0) && (!pv2.ok || pv2.ids.every(id => !ids.
 /* a plain grind still takes only the discard pile */
 ok(JSON.stringify(V.grindPreview(w0, who, b1, 0, null, 0).ids) === JSON.stringify(pvLive.ids) && pvLive.ids.every(id => !w0.byId[id].dead), 'a plain grind still takes only living discarded pets');
 /* other kinds of graves never go in */
-const notStarved = w0.pets.find(p => p.dead && (!p.neglected || p.mgDead)); if (notStarved) ok(/did not starve|zombie|Mythic|not your/.test(V.grindRipWhy(w0, notStarved, notStarved.owner, b1) || ''), 'a grave that did not starve stays out');
-const myth = w0.pets.find(p => p.dead && p.neglected && (p.stage >= 5 || p.mythicCare)); if (myth) ok(/Mythic/.test(V.grindRipWhy(w0, myth, myth.owner, b1) || ''), 'a starved Mythic stays out');
+const notStarved = w0.pets.find(p => p.dead && (!p.neglected || p.mgDead)); /* fixture-ok: any grave of today's world, asked of that same world */ if (notStarved) ok(/did not starve|zombie|Mythic|not your/.test(V.grindRipWhy(w0, notStarved, notStarved.owner, b1) || ''), 'a grave that did not starve stays out');
+const myth = w0.pets.find(p => p.dead && p.neglected && (p.stage >= 5 || p.mythicCare)); /* fixture-ok: any starved Mythic of today's world, asked of that same world */ if (myth) ok(/Mythic/.test(V.grindRipWhy(w0, myth, myth.owner, b1) || ''), 'a starved Mythic stays out');
 /* only the last 7 game days */
 const old = w0.pets.find(p => p.dead && p.neglected && !p.released && p.owner === who && V.clock(b1) - p.deathBlock > 7 * 144 + 200 && !(p.stage >= 5 || p.mythicCare)); if (old) ok(/more than 7 game days/.test(V.grindRipWhy(w0, old, who, b1) || '') && !pv.ids.includes(old.id), 'a pet that starved more than 7 game days ago stays out (#' + old.id + ')');
 /* below the gate: unknown tag, nothing ground */
