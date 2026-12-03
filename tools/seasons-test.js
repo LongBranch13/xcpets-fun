@@ -19,7 +19,7 @@ for (let k = 1; k <= 23; k++) rows.push(row(day(k), A, BIG, 'pet:hatch144')); /*
 rows.push(row(day(24), A, BIG, 'pet:hatch144')); /* A: + 50 = 1,225 Diamond Hands */
 rows.push(row(G + L + 1, C, BIG, 'pet:hatchs')); /* after the season: rejected */
 const w = run(c, s, rows, G + L + 10, HH), Z = w.seasons && w.seasons[1];
-const lc = w.log.filter(l => l.tx === rows[0].tx_hash).pop(); ok(lc && lc.kind === 'rejected' && /no season/.test(lc.msg), 'before the season starts: rejected');
+const lc = w.log.filter(l => l.tx === rows[0].tx_hash && !l.rejectBack).pop(); ok(lc && lc.kind === 'rejected' && /no season/.test(lc.msg), 'before the season starts: rejected');
 const la = w.log.filter(l => l.tx === rows[1].tx_hash && l.kind === 'hatch').pop(), w1 = run(c, s, rows.slice(0, 3), G + 5, HH), sp = w1.pets.filter(p => p.owner === A && p.season === 1 && !p.seasonGift); /* early look: unfed pets die and retire long before the season ends */
 ok(la && la.kind === 'hatch' && la.seasonEggs === 3 && sp.length === 3, 'pet:hatchs:3 hatches 3 season pets (' + (la && la.msg) + ' / ' + sp.length + ' ' + JSON.stringify(la) + ')');
 ok(sp.every(p => p.species && !p.community && p.stage >= 0), 'season pets are normal pets');
