@@ -84,8 +84,8 @@ ok(zAll.every(id => !fed.has(id)), 'no zombie ate from the pantry');
   ok(!moved.length, 'zombie clocks and care are untouched by the serving'); }
 ok(!fed.has(dId), 'the discarded pet did not eat');
 const Pa = w2.pantry[o].bal;
-/* credits that land between the two reads count too: the one-time refund at the safety-net gate (978,570) or a refused burn's amount (rejectBack) */
-const credit = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb + 1 && e.block <= fb).reduce((s, e) => s + (e.refund || 0) + (e.rejectBack || 0), 0);
+/* credits that land between the two reads count too: the one-time refund at the safety-net gate (978,570), a refused burn's amount (rejectBack), or a first-Mythic credit / payback (mythicCredit, from 978,720) */
+const credit = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb + 1 && e.block <= fb).reduce((s, e) => s + (e.refund || 0) + (e.rejectBack || 0) + (e.mythicCredit || 0), 0);
 if (credit) console.log('  pantry credits to the wallet between the reads: ' + credit);
 ok(lg && Math.abs((Pb + credit - Pa) - lg.cost) < 1e-6, 'balance dropped by exactly the logged cost (' + (lg && lg.cost) + ')');
 /* the picker's answer = the rules' answer, at the serving block */

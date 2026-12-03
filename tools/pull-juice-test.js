@@ -27,7 +27,7 @@ ok(P.dryStep(null, pets(1, 40), 230).line === '' && P.dryStep({ n: 10, upto: 0 }
 /* 3. community "today" line */
 const { load } = require('./lib/fork-replay');
 const c = load(); c.setInterval = () => 0; c.clearInterval = () => { }; c.requestAnimationFrame = () => 0; c.document.readyState = 'loading'; c.ImageData = c.ImageData || function (d, w, h) { this.data = d; this.width = w; this.height = h; };
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-render.js'), 'utf8'), c);
+for (const js of ['js/species-registry.js', 'js/v2-render.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, js), 'utf8'), c); /* the registry first, like every page */
 const R = c.V2Render;
 ok(typeof R.raiseToday === 'function', 'V2Render.raiseToday is there');
 const RealDate = vm.runInContext('Date', c); let now = new RealDate(2026, 11, 3, 9, 0).getTime();

@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('assert'),crypto=require('crypto');
 const {load,row}=require('./lib/load-rules');const c=load(),V=c.V2Rules,G=1000000,bh='a'.repeat(64),H=s=>crypto.createHash('sha256').update(s).digest('hex');
-c.PetCore.sha256Hex=H;V._setRareEggsActivation(G);V._setHalvingActivation(null);V._setFiresaleActivation(null);
+c.PetCore.sha256Hex=H;V._setRareEggsActivation(G);V._setHalvingActivation(null);V._setFiresaleActivation(null);V._setLooksBundleGate(null); /* Shiny + breed mutants (978,720) roll their own looks on top; this test checks the hatch wrapper and inheritance alone (tools/looks-bundle-test.js covers them) */
 let n=0;const ok=(f)=>{f();n++;};const same=(a,b)=>assert.strictEqual(JSON.stringify(a),JSON.stringify(b));
 // Every indexed hatch goes through exactly the same future wrapper once.
 for(const [tag,amount,count,electric]of [['pet:hatch12',1000,12,false],['pet:hatchzap',100000,1000,true]]){

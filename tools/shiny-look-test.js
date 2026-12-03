@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const { load } = require('./lib/fork-replay');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const c = load(); c.setInterval = () => 0; c.clearInterval = () => { }; c.requestAnimationFrame = () => 0; c.document.readyState = 'loading'; c.ImageData = c.ImageData || function (d, w, h) { this.data = d; this.width = w; this.height = h; };
-vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/v2-render.js'), 'utf8'), c);
+for (const js of ['js/species-registry.js', 'js/v2-render.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', js), 'utf8'), c); /* the registry first, like every page */
 const R = c.V2Render;
 ok(typeof R.shinyFx === 'function', 'V2Render.shinyFx is there');
 /* a 32x32 pet: black outline box 10..21, red inside, a black pupil at (14,14); background green; key render on magenta */
