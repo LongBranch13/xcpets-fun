@@ -45,7 +45,11 @@
    * passes only your hungry, NOT discarded pets to V2Rules.dailyChoresPlan (its o.ids option), the same as Feed all hungry / Feed selected (noDiscarded).
    * A discarded pet becomes a 0 (must not eat) place in the runs, so it is never in the burn. The sheet shows the pets it will really feed
    * (every burn, not only the first) and how many discarded pets were left out. Rule files untouched. */
-  function hiddenSet() { var u = U(); try { return new Set(((u && u.hiddenIds && u.hiddenIds()) || []).map(Number)); } catch (e) { return new Set(); } }
+  /* giant wallets (Dec 3 2026): kept per Discard pile version (V2Own.pileVer), not rebuilt from 30,000 ids every 2 s */
+  var hsC = { k: null, s: null };
+  function hiddenKey(u, a) { return (u && u.ME && window.V2Own && V2Own.pileVer ? V2Own.pileVer(u.ME) : '') + '|' + a.length + '|' + a[0] + '|' + a[a.length - 1]; }
+  function hiddenSet() { var u = U(), a; try { a = (u && u.hiddenIds && u.hiddenIds()) || []; } catch (e) { a = []; } var k = hiddenKey(u, a); if (hsC.k === k && hsC.s) return hsC.s;
+    var s = new Set(a.map(Number)); hsC = { k: k, s: s }; return s; }
   function plan() { var u = U(), v = V(), w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!w || !u.ME || !v.dailyChoresPlan) return null;
     var nb = (tip || w.tip) + 1, h = hiddenSet(), eats = v.frEats || function (p) { return p && p.hungry; }, ids = [], gone = 0, late = 0;
     /* Nov 25 2026 (play-test robot): pets discarded ON CHAIN (pet:hd) were still in this list. The rules refuse their meals, so a big wallet's
@@ -62,7 +66,7 @@
    * unconfirmed burns. go() reuses them only when all of those are unchanged (same inputs = same answer); otherwise it works them out fresh as before. */
   var pm = { k: null, w: null, P: null };
   function memoKey(u, tip) { var pt = ''; try { pt = u && u.myPendingTags ? u.myPendingTags().join(',') : ''; } catch (e) { pt = '?' + Date.now(); }
-    return [tip, u && u.ME, Array.from(hiddenSet()).join(','), pt].join('|'); }
+    hiddenSet(); return [tip, u && u.ME, hsC.k, pt].join('|'); }
   function planMemo(u, tip) { var w = u && u.world && u.world(), k = memoKey(u, tip); if (pm.w === w && pm.k === k) return pm.P; var P = plan(); pm = { k: k, w: w, P: P }; if (P) whyLater(u, P); return P; }
   var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 200); };
   function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }, { timeout: 3000 }); }
