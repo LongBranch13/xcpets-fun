@@ -65,7 +65,7 @@ ok(!V.sendBlock(w0, { tag: 'pet:spin:RIDE', amount: rollAmt }, nb, { me: me }), 
 
 /* 3: lucky meters. Smash spare pieces into Dust, then dust-roll a Common pet again and again (its rolls are Common, so the Rare meter must come due);
  * the meter is replayed by hand from each piece's tier and every promised roll is checked */
-{ const P = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5).sort((a, b) => b.lastFed - a.lastFed)[0];
+{ const P = w0.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5 && !V.starvesBy(p, nb + 12)).sort((a, b) => b.lastFed - a.lastFed)[0]; /* fixtures age: a pet that starves inside the test's blocks refuses its rolls ('dead', Dec 3 2026 at 978,605) */
   let ws = run([row(me, 'pet:smash:L', nb)], nb); const dust = (ws.dust && ws.dust[me]) || 0, smsg = last(ws).msg; ws = null;
   const N = Math.min(45, Math.floor(dust / 100)), ex = [row(me, 'pet:smash:L', nb)]; for (let i = 0; i < N; i++) ex.push(row(me, 'pet:dustroll:' + P.id, nb + 1 + Math.floor(i / 5), 0.00000001));
   ok(!!P && N >= V.LUCKY_RARE_AT + 1, 'Common pet #' + (P && P.id) + '; ' + smsg + ' -> ' + N + ' dust rolls');
