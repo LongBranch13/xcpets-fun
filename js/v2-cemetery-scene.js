@@ -217,7 +217,15 @@
       flame(x, cx, cy - h, t, j + 31, col, lit || fl > 0.1 ? '#e6ffd8' : '#fff3b0', big); smoke(x, cx, cy - h - 4 - big, t, j + 21, 2); });
     if (lit && !rm) { for (var s = 0; s < 6; s++) { var k = (t / 900 + s / 6) % 1, sx = a.x + a.w / 2 - 6 + ((s * 7) % 12) + Math.round(Math.sin(t / 300 + s) * 2); x.save(); x.globalAlpha = (1 - k) * 0.6; px(x, s % 2 ? '#7dff6a' : '#c9ffb0', sx, Math.round(a.y + 4 - k * 22), 1, 1); x.restore(); } }
     if (hv) outline(x, a.x - 3, a.y - 9, a.w + 6, a.h + 10); tag(x, 'RAISE', a.x + a.w / 2, a.y + 34, t, hv, '#fff3b0'); S.hits.push({ x: a.x - 3, y: a.y - 9, w: a.w + 6, h: a.h + 10, k: 'altar' }); }
-  function draw(t) { var x = S.x; if (!x) return; if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
+  /* SCENE BUDGET (Dec 3 2026, place audit 4: on Evan's wallet at 4x CPU the scene's frames were ~40% of the main thread while the altar and the
+   * zombie feed sheet were busy, so their taps froze ~1 s): the pixel scene draws at most ~24 frames a second (FRAME_MS; its motion is slow sine
+   * bobbing, so nobody sees the difference), and not at all while a full-screen sheet (#cemSac) covers it: it looks again twice a second. */
+  var FRAME_MS = 40;
+  function covered() { var e = document.getElementById('cemSac'); return !!(e && e.isConnected); }
+  function draw(t) { var x = S.x; if (!x) return;
+    if (S.drawn && t - S.drawn < FRAME_MS && S.raf) { S.raf = !reduced() && !S.off && !S.hid ? requestAnimationFrame(draw) : 0; return; }
+    if (covered()) { S.raf = 0; if (!S.cw) S.cw = setTimeout(function () { S.cw = 0; kick(); }, 500); return; } S.drawn = t;
+    if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
     if (!S.sky) S.sky = buildSky(); if (!S.layer) S.layer = buildLayer();
     sky(x, t); x.drawImage(S.layer, 0, HZ, W, H - HZ, 0, HZ, W, H - HZ); fog(x, t); wisps(x, t); gate(x); board(x); seance(x, t); altar(x, t); mort(x, t);
     if (!reduced() && t - S.lt > 12000) { S.lt = t; S.line = (S.line + 1) % LINES.length; } var top = []; if (S.say || (!reduced() && t - S.lt < 4000)) top.push(bubble(x, S.say || LINES[S.line], MORT.x - 6, MORT.y - 64));
@@ -302,7 +310,10 @@
     var resB = function (main) { return '<button type="button" class="btn' + (main ? ' cv2-gold' : ' ghost cv2-small') + '" data-res="' + p.id + '"' + (ready ? '' : ' disabled title="Needs ' + min + ' halo points"') + '>😇 Resurrect · ' + Math.round(res.chance * 100) + '%' + (main ? ' <small>' + fmt(V.cemCost(w, 'resurrect', b)) + '</small>' : '') + '</button>'; };
     var acts = '', why = '';
     if (on && mine) {
-      if (v.feral || (!v.mfed && v.hungerLeft <= 144)) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
+      /* CURED (Dec 3 2026, place audit 4: Evan's cured zombies showed "Add halo points" and "Resurrect 62%"): the rules refuse every meal,
+       * halo pledge and Resurrection of a Mythic-fed zombie (cemHandle / cemSendWhy 'cured forever'), so its card offers none of them. */
+      if (v.mfed) { acts = ''; why = '<b>Cured by a Mythic meal.</b> It never gets hungry and can never be hunted. A cured zombie takes no halo points and can\'t try a Resurrection: it stays your zombie for good.'; }
+      else if (v.feral || v.hungerLeft <= 144) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
       else if (ready) { acts = resB(true) + halo(false) + (v.mfed ? '' : feed(false));
         /* honest-mg-copy + mg-odds-ceiling: on a violet (Mythic) grave the roll is one try and the odds stop at the rules' ceiling. */
         var cl = p.mgDead && window.V2MgRoad ? V2MgRoad.capLine(w, p, b) : '';
@@ -370,7 +381,12 @@
       var t = $('cemStage'), c2 = t.value; t.innerHTML = '<option value="">All stages</option>' + Object.keys(sg).sort(function (a, c) { return a - c; }).map(function (k) { return '<option value="' + k + '">' + esc(sg[k]) + '</option>'; }).join(''); t.value = c2; if (t.value !== c2) t.value = ''; }
     function gateLine() { return on ? (pub ? '' : ' 🧪 Owner test: until launch only grave #' + CE.OWNER_GRAVE + ' can be raised, by the owner wallet.') : ' 🕯️ Raising the dead opens at block ' + (gate == null ? '(set at launch)' : fmt(gate)) + '; until then the finder is read-only.'; }
     function graveCount() { return st.total || (st.index ? st.index.length : 0); }
-    function status() { $('status').textContent = fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.' + gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : ''); }
+    /* FLOW (Dec 3 2026, place audit 4, Jake: "offer better UI and flow"): on a phone the "Do this next" card (a feral zombie, a Resurrection
+     * that's ready) sat ~1,500 px down, under the scene, the guide and a long paragraph of rules. The paragraph is now one line with the rules
+     * folded under "Fine print", and "Do this next" sits right under the scene (see nextBox below). */
+    function status() { var el = $('status'), fine = (gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : '')).trim();
+      el.innerHTML = esc(fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.') + (fine ? ' <button type="button" class="linkish cv2-fine" aria-expanded="false">Fine print ▾</button><span class="cv2-fine-t" hidden> ' + esc(fine) + '</span>' : '');
+      var fb = el.querySelector('.cv2-fine'); if (fb) fb.onclick = function () { var t = el.querySelector('.cv2-fine-t'), op = !!t.hidden; t.hidden = !op; fb.setAttribute('aria-expanded', String(op)); fb.textContent = op ? 'Fine print ▴' : 'Fine print ▾'; }; }
     function canRaise(p) { if (!on || !p || !p.raisable) return false; var wp = w.byId && w.byId[p.id]; if (p.restOwner) return !!(ME === p.restOwner && wp && !V.cemGraveWhy(w, wp, ME, b)); if (!pub) return p.id === CE.OWNER_GRAVE && ME === CE.OWNER; if (wp && V.cemGraveWhy && V.cemGraveWhy(w, wp, ME, b)) return false; return true; }
     /* grave-engrave: "you can afford it" = you can raise this grave and your Discard pile holds a living pet of the rarity it needs.
      * The pile's best rarity is worked out once per page paint (myBest), never per card. */
@@ -414,7 +430,7 @@
     var door = (function () { try { return sessionStorage.getItem('xcpets-cem-door') || ''; } catch (e) { return ''; } })();
     var doorBar = document.createElement('div'); doorBar.className = 'cv2-doors'; doorBar.id = 'cemDoors'; doorBar.setAttribute('role', 'tablist'); doorBar.setAttribute('aria-label', 'What do you want to do?');
     var nextBox = document.createElement('div'); nextBox.className = 'cv2-next'; nextBox.id = 'cemNext'; nextBox.hidden = true;
-    zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs);
+    var sc0 = $('cemCard') || $('cemScene'); if (sc0 && sc0.parentNode) sc0.parentNode.insertBefore(nextBox, sc0.nextSibling); else zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs); /* FLOW: the one most urgent thing right under the scene */
     function setDoor(k, user) { door = k; if (user) { try { sessionStorage.setItem('xcpets-cem-door', k); } catch (e) {} }
       var raise = k === 'raise'; zombies(); }
     function into(el) { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
@@ -519,7 +535,7 @@
     [pTop, pBot].forEach(function (el) { el.addEventListener('click', onPager); el.addEventListener('change', onPgIn); });
     /* "Raise at the altar": load the altar module on first use, then open the seance panel for that grave (hidden until the gate; owner test: grave #2, owner wallet) */
     /* owner's raise flow (Oct 29 2026 8:35 PM CT), step 1: click a gravestone to begin raising that dead pet (the whole stone, not only the button) */
-    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; return p && p.dead ? { id: p.id, raisable: 1, owner: p.owner, name: p.name } : null; }
+    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; if (!p || !p.dead) return null; /* the same grave row the list uses (rarity, species, Mythic), so a grave opened from 'Unsent offering saved' is not shown as 'undefined' (Dec 3 2026) */ var r = null; try { r = window.V2GraveIndex && V2GraveIndex.compactPet ? V2GraveIndex.compactPet(p, b, V, w) : null; } catch (e) { r = null; } if (r) { r.raisable = r.raisable == null ? 1 : r.raisable; return r; } return { id: p.id, raisable: 1, owner: p.owner, name: p.name, tier: p.tier | 0, spl: V.petSpeciesLabel ? V.petSpeciesLabel(p) : (p.species || '') }; }
     /* never-grade-in-a-tap (Dec 2 2026): the 💎 rarity of a grave comes from PetScore, which grades a big world in the background now; the
      * open grave's line is drawn again when that grading lands (it froze 5.4 s per tap at laptop speed when the page held the whole game) */
     document.addEventListener('xcpets-score-ready', function () { var bx = $('cemDetail'); if (bx && bx.isConnected && st.detailId) showDetail(st.detailId, 1); });

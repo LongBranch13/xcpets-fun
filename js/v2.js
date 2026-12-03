@@ -30,7 +30,7 @@
   function zParse(tag) { var t = V.parseTag ? V.parseTag(tag) : null; if (t && t.action === 'cemr' && V.cemRunsResolve) { var w = world(); t = w ? V.cemRunsResolve(w, ME, t, (S.tip || 0) + 1) : null; } return t; }
   function zFewest(a, r, w, b) { var pp = function (q) { return V.cemPetAmount ? V.cemPetAmount(w, q, b) : q; }; return (r && r.length && r.length <= a.length ? r : a).map(pp); } /* fewest burns; from the runs gate every pet burn is priced per pet (V.cemPetAmount), so the form never changes the total */
   function zCount(w, kind, z, ids, b) { return ids && ids.length && V.cemCountPlan ? V.cemCountPlan(w, kind, z, ids, ME, b) : null; } /* CEMETERY BY COUNT (Dec 2 2026): a pick in count order = one burn */
-  function zFeedPlans(w, z, ids, b) { var c = zCount(w, 'zfeed', z, ids, b); return zFewest(zFewest(zFeedPlansList(w, z, ids, b), V.cemRunsPlan ? V.cemRunsPlan(w, 'zfeed', z, ids, ME, b) : null, w, b), c, w, b); }
+  function zFeedPlans(w, z, ids, b) { var c = zCount(w, 'zfeed', z, ids, b); if (c && c.length === 1) return zFewest(c, null, w, b); /* count first: one burn is the fewest (place audit 4, Dec 3 2026) */ return zFewest(zFewest(zFeedPlansList(w, z, ids, b), V.cemRunsPlan ? V.cemRunsPlan(w, 'zfeed', z, ids, ME, b) : null, w, b), c, w, b); }
   function zFeedPlansList(w, z, ids, b) { var s = ids.slice().sort(function (a, c) { return a - c; }).filter(function (x, i, A) { return !i || A[i - 1] !== x; }), out = [], i = 0, cost = V.cemCost(w, 'zmeal', b);
     while (i < s.length) {
       var lst = [], k = i; while (k < s.length) { var t = 'pet:zfeed:' + z + ':' + lst.concat([s[k]]).map(zB32).join('.'); if (t.length > 34) break; lst.push(s[k]); k++; }
@@ -157,7 +157,7 @@
    * live chance (V.cemResInfo on the zombie with the ticked pets added, read-only). Packing: the rules parse only the list form for rpl / rplg
    * (pet:rpl:Z:A.B.C, base-32, ascending, 34 bytes; there is no range form for rpl), so picks are packed greedily into as few list tags as fit,
    * one Resurrection pledge fee (V.cemCost 'rpl') per burn. Pledged pets are only used up when the Resurrection is tried. Rules unchanged. */
-  function zRplPlans(w, z, act, ids, b) { var L = zRplPlansList(w, z, act, ids, b); if (act === 'rpl') L = zFewest(L, zCount(w, 'rpl', z, ids, b), w, b); return act === 'rpl' && ids.length && V.cemRunsPlan ? zFewest(L, V.cemRunsPlan(w, 'rpl', z, ids, ME, b), w, b) : act === 'rpl' ? zFewest(L, null, w, b) : L; }
+  function zRplPlans(w, z, act, ids, b) { var c1 = act === 'rpl' ? zCount(w, 'rpl', z, ids, b) : null; if (c1 && c1.length === 1) return zFewest(c1, null, w, b); /* count first (place audit 4) */ var L = zRplPlansList(w, z, act, ids, b); if (act === 'rpl') L = zFewest(L, c1, w, b); return act === 'rpl' && ids.length && V.cemRunsPlan ? zFewest(L, V.cemRunsPlan(w, 'rpl', z, ids, ME, b), w, b) : act === 'rpl' ? zFewest(L, null, w, b) : L; }
   function zRplPlansList(w, z, act, ids, b) { var s = ids.slice().sort(function (a, c) { return a - c; }).filter(function (x, i, A) { return !i || A[i - 1] !== x; }), out = [], i = 0, cost = V.cemCost(w, 'rpl', b);
     while (i < s.length) { var lst = [], k = i; while (k < s.length) { var t = 'pet:' + act + ':' + z + ':' + lst.concat([s[k]]).map(zB32).join('.'); if (t.length > 34) break; lst.push(s[k]); k++; }
       if (!lst.length) { i++; continue; } out.push({ tag: 'pet:' + act + ':' + z + ':' + lst.map(zB32).join('.'), amount: cost, petId: z, label: 'rpl', zEat: lst }); i = k; }
@@ -167,7 +167,7 @@
       .sort(function (a, c) { return (a.tier | 0) - (c.tier | 0) || (+a.gid.slice(1)) - (+c.gid.slice(1)); }); }
   function zResInfo(w, Z, pets, gids, b) { var z = Z.zombie, F = { id: Z.id, owner: Z.owner, tier: Z.tier, mgDead: Z.mgDead, zombie: { rpl: (z.rpl || []).concat(pets.map(function (id) { return { id: id }; }), gids.map(function (n) { return { gid: 'g' + n }; })) } };
     try { return V.cemResInfo(w, F, b); } catch (e) { return { points: 0, chance: 0 }; } }
-  function zRplHtml(p, w) { if (!ZB(p) || !ME || p.owner !== ME || !V.cemOn || !V.cemCost || !V.cemResInfo) return ''; var b = (S.tip || 0) + 1; if (!V.cemOn(b)) return '';
+  function zRplHtml(p, w) { if (!ZB(p) || !ME || p.owner !== ME || !V.cemOn || !V.cemCost || !V.cemResInfo) return ''; if (p.zombie && p.zombie.mfed) return ''; /* cured: the rules refuse halo pledges and Resurrection (place audit 4) */ var b = (S.tip || 0) + 1; if (!V.cemOn(b)) return '';
     var pend = zPendIds(['zfeed', 'rpl']), mine = zPendIds(['rpl', 'rplg'], p.id), z = p.zombie, done = {}; (z.rpl || []).forEach(function (e) { if (e.id != null) done[e.id] = 1; });
     var all = zMeals(w, ME, b).filter(function (a) { return a.id !== p.id && pend.indexOf(a.id) < 0 && !done[a.id] && !zPledgedAny(w, a.id); }), L = all.filter(function (a) { return !isKept(a.id); }), kept = all.length - L.length;
     var H = zDiscarded(w), D = L.filter(function (a) { return H[a.id]; }), G = zMyGear(w, p, b), cost = V.cemCost(w, 'rpl', b), ri = V.cemResInfo(w, p, b), MIN = ri.min || (V.CEM && V.CEM.RES_MIN) || 25;

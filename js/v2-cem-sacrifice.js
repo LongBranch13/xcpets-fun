@@ -35,10 +35,13 @@
   function browserOnly(o) { var w = o.w, me = o.ME, n = 0, set = V2Own.pileIds(me); Object.keys(set).forEach(function (id) { var a = w.byId && w.byId[id]; if (a && V2Own.isLiving(a, me, { zombies: false }) && V2Own.discarded(a, me, { set: set, pend: null }) === 'browser') n++; }); return n; }
   /** plans(o, ids): the fewest burns for these pets (run form or packed id lists), each priced per pet. */
   function plans(o, ids) { var w = o.w, V = o.V, b = o.b, kind = o.kind, z = o.z, s = ids.slice().sort(function (a, c) { return a - c; }), list = [], cur = [];
+    /* COUNT FIRST (Dec 3 2026, place audit 4: Evan's feed sheet froze ~0.8-1.3 s per chip at 4x CPU building all three forms): a slider pick is
+     * one count burn, and no form has fewer than one burn, so the id lists and the run form (both walk the wallet) are only built when it is not. */
+    var c1 = s.length && V.cemCountPlan ? V.cemCountPlan(w, kind, z, s, o.ME, b) : null; if (c1 && c1.length === 1) return c1.map(function (p) { return V.cemPetAmount ? V.cemPetAmount(w, p, b) : p; });
     var fits = function (g) { var p = V.cemPlan(w, kind, z, g, b); return p && p.tag && p.tag.length <= MAXB ? p : null; };
     s.forEach(function (id) { var g = cur.concat([id]); if (cur.length && !fits(g)) { list.push(fits(cur)); cur = [id]; } else cur = g; }); if (cur.length) list.push(fits(cur));
     if (list.some(function (p) { return !p; })) list = null;
-    var cn = V.cemCountPlan ? V.cemCountPlan(w, kind, z, s, o.ME, b) : null; if (cn && cn.length && (!list || cn.length <= list.length)) list = cn; /* CEMETERY BY COUNT: what the slider picked = one burn (pet:zr:Z:C30U5) */
+    var cn = c1; if (cn && cn.length && (!list || cn.length <= list.length)) list = cn; /* CEMETERY BY COUNT: what the slider picked = one burn (pet:zr:Z:C30U5) */
     var runs = V.cemRunsPlan ? V.cemRunsPlan(w, kind, z, s, o.ME, b) : null, pick = runs && runs.length && (!list || runs.length < list.length) ? runs : list;
     return (pick || []).map(function (p) { return V.cemPetAmount ? V.cemPetAmount(w, p, b) : p; }); }
   function css() { if (document.getElementById('cemSacCss')) return; var s = document.createElement('style'); s.id = 'cemSacCss';
@@ -91,7 +94,7 @@
   function powerFn(o, Z) { var V = o.V, C = V.CEM || {}, z = Z && Z.zombie, ok = !!(z && z.death && z.keep != null && V.cemExact && C.MEAL_SHARE && C.GRAVE_FACTOR), gf = ok ? C.GRAVE_FACTOR[tierOf(Z)] : 0;
     function at(keep) { if (!ok) return 0; var c = Object.assign({}, z, { keep: keep }); return Object.keys(z.death).reduce(function (s, k) { return s + V.cemExact(c, k); }, 0); }
     return { ok: ok, keep0: ok ? z.keep : 1, at: at, step: function (keep, p) { if (!ok) return keep; var s = Math.min(0.95, C.MEAL_SHARE[tierOf(p)] * (p.neglected ? 1.5 : 1) * gf); return Math.round(keep * (1 - s) * 1e6) / 1e6; } }; }
-  function open(o) { close(); css(); var w = o.w, V = o.V, R = o.R, Z = w.byId && w.byId[o.z]; if (!Z) return; var halo = o.kind === 'rpl', C = V.CEM || {}, P = C.POINTS || [1, 3, 10, 33];
+  function open(o) { close(); css(); var w = o.w, V = o.V, R = o.R, Z = w.byId && w.byId[o.z]; if (!Z) return; var halo = o.kind === 'rpl', C = V.CEM || {}, P = C.POINTS || [1, 3, 10, 33]; if (Z.zombie && Z.zombie.mfed) return; /* cured (Mythic-fed): no meals, halo points or Resurrection (place audit 4) */
     var L = candidates(o), bo = browserOnly(o), sel = o.sel || {}, confirm = false, nm = esc(Z.name || '#' + Z.id), res = V.cemResInfo ? V.cemResInfo(w, Z, o.b) : { points: 0, min: C.RES_MIN || 25 }, min = res.min || C.RES_MIN || 25;
     var filt = o.filt || 'all', fresh = !o.sel;
     var bg = document.createElement('div'); bg.className = 'csac-bg'; bg.id = 'cemSac'; bg.addEventListener('click', function (e) { if (e.target === bg) close(); });

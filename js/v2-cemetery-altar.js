@@ -444,10 +444,12 @@
     function num(a, z) { return a - z; }
     function chunks(kind, list) { var res = [], cur = []; list.forEach(function (x) { var t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind, id, t, b).ok) cur = t; else { res.push(cur); cur = [x]; } }); if (cur.length) res.push(cur); return res; }
     chunks('gear', selGear().map(function (g) { return +String(g.gid).slice(1); }).sort(num)).forEach(function (ch) { out.push(V.cemPlan(w, 'gear', id, ch, b)); });
+    var cn1 = A.offered.length && V.cemCountPlan ? V.cemCountPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null;
+    if (cn1 && cn1.length === 1) return out.concat(cn1); /* COUNT FIRST (Dec 3 2026, place audit 4): one burn is the fewest, so the id lists and runs (both walk the wallet) are skipped */
     var pc = chunks('seance', A.offered.map(function (o) { return o.id; }).sort(num));
     /* CEMETERY BY COUNT (Dec 2 2026): an offering the slider made (ripe first, then lowest number, in each rarity) is one burn, pet:sr:G:R12L40,
      * however big the wallet and however much of it this page has loaded. Hand picks keep the exact forms below. */
-    var cn = A.offered.length && V.cemCountPlan ? V.cemCountPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null;
+    var cn = cn1;
     if (cn && cn.length <= pc.length) return out.concat(cn);
     var rn = A.offered.length && V.cemRunsPlan ? V.cemRunsPlan(w, mode === 'seance' ? 'seance' : 'pledge', id, A.offered.map(function (o) { return o.id; }), c.ME, b) : null; /* CEMETERY RUNS: fewest burns (usually 1); null on a half-loaded wallet (V.placesPartial) */
     if (rn && rn.length <= pc.length) return out.concat(rn); /* fewest burns; priced per pet either way: pets x pledge (+ the raise on the seance) */
