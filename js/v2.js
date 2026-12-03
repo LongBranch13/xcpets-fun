@@ -359,14 +359,23 @@
   function zRplBtn(w, z, ids, gids, b) { if (!ids.length && !gids.length) return '😇 Tick pets or gear above to pledge'; var L = zRplPlans(w, z, 'rpl', ids, b).concat(zRplPlans(w, z, 'rplg', gids, b)), n = L.length, c = ids.length + gids.length;
     return '😇 Pledge ' + fmt(c) + ' · ' + n + ' burn' + (n > 1 ? 's' : '') + ' = ' + fmt(zSum(L)) + ' XCPETS' + (V.cemRunsOn && V.cemRunsOn(b) ? ' (' + fmt(V.cemCost(w, 'rpl', b)) + ' per pet)' : ''); }
   /* overfill (Nov 28 2026, Jake's 267 Legendaries on one altar): every zombie meal pet is paid for (one meal fee per pet), but a zombie's power stops
-   * at its ceiling, so "Select all discarded" on a big pile used to tick thousands of pets that add nothing. For meals it now ticks pets in list order
-   * only while each one still adds 1+ power (the first pet always counts: it refills hunger), and says how many it left. Halo pledges keep raising
-   * the chance (no ceiling), so they tick the whole pile as before. */
-  function zAllD(RP, rp, z) { var L = RP.items.filter(function (a) { return zF(RP, a, 'd') && !RP.sel.has(a.id); });
-    if (rp) { L.forEach(function (a) { RP.sel.add(a.id); }); return; }
-    var w = world(), Z = w && w.byId && w.byId[z], cur = Array.from(RP.sel).map(function (id) { return w.byId[id]; }).filter(Boolean), g0 = Z ? zMealGain(w, Z, cur) : 0, n = 0;
-    for (var i = 0; i < L.length; i++) { var p = w.byId[L[i].id]; if (!p) continue; if (Z && cur.length) { var g = zMealGain(w, Z, cur.concat([p])); if (g - g0 < 1) break; g0 = g; } cur.push(p); RP.sel.add(p.id); n++; }
-    var left = L.length - n; if (left > 0) toast('🧟 Ticked ' + fmt(n) + ': more would add no power (the zombie is near its ceiling). ' + fmt(left) + ' discarded pet' + (left === 1 ? '' : 's') + ' kept for another zombie.', 6000); }
+   * at its ceiling, so "Select all discarded" on a big pile used to tick thousands of pets that add nothing.
+   * zombie-audit (Dec 3 2026, Evan's 1,070 halo pets for 1.2% more chance): halo pledges were ticked whole because "the chance has no ceiling",
+   * but it does (65%, a Mythic zombie 40%) and it flattens long before. Every pet costs the same fee, so both kinds now tick the best value first
+   * (rarest first; inside a rarity the rules' count order, so the pick still fits a one-burn count tag) and stop when one more pet stops paying:
+   * a halo pet that adds under 0.1 points of chance, a meal that adds under 1 power. A zombie already at its ceiling gets one weakest pet (a meal
+   * still refills hunger; a Legendary is never spent on hunger alone). */
+  function zAllD(RP, rp, z, RG) { var w = world(), Z = w && w.byId && w.byId[z], b = (S.tip || 0) + 1, T = function (x) { return Math.max(0, Math.min(3, x | 0)); };
+    var L = RP.items.filter(function (a) { return zF(RP, a, 'd') && !RP.sel.has(a.id); }).map(function (a) { return w.byId[a.id]; }).filter(Boolean);
+    L.sort(function (a, c) { return T(c.tier) - T(a.tier) || (rp ? (a.neglected ? 1 : 0) - (c.neglected ? 1 : 0) : (c.neglected ? 1 : 0) - (a.neglected ? 1 : 0)) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; });
+    var cur = Array.from(RP.sel), n = 0, i, p;
+    if (rp) { var gids = RG ? Array.from(RG.sel) : [];
+      var ch = Z ? (zResInfo(w, Z, cur, gids, b).chance || 0) : 0;
+      for (i = 0; i < L.length; i++) { p = L[i]; if (Z) { var c2 = zResInfo(w, Z, cur.concat([p.id]), gids, b).chance || 0; if (c2 - ch < 0.001) break; /* under 0.1 points of chance for a whole pet fee */ ch = c2; } cur.push(p.id); RP.sel.add(p.id); n++; }
+      var lh = L.length - n; if (lh > 0) toast('😇 Ticked ' + fmt(n) + ' (best halo value first, ' + Math.round(ch * 100) + '% chance): more would add almost nothing to the odds. ' + fmt(lh) + ' discarded pet' + (lh === 1 ? '' : 's') + ' kept.', 7000); return; }
+    var mc = cur.map(function (id) { return w.byId[id]; }).filter(Boolean), g0 = Z ? zMealGain(w, Z, mc) : 0;
+    for (i = 0; i < L.length; i++) { p = L[i]; if (Z) { var g = zMealGain(w, Z, mc.concat([p])); if (g - g0 < 1) { if (!mc.length && !n) { p = L[L.length - 1]; mc.push(p); RP.sel.add(p.id); n++; } break; } g0 = g; } mc.push(p); RP.sel.add(p.id); n++; }
+    var left = L.length - n; if (left > 0) toast('🧟 Ticked ' + fmt(n) + ' (strongest meals first): more would add no power (the zombie is near its ceiling). ' + fmt(left) + ' discarded pet' + (left === 1 ? '' : 's') + ' kept for another zombie.', 6000); }
   function zFeedBind(root) { if (!root) return; root.querySelectorAll('.zb-pk').forEach(function (el) { if (el._zb) return; el._zb = true; var rp = el.dataset.pk === 'rpl', z = +(el.dataset.zf || el.dataset.zr);
     function picked(c) { var R = zRec(el, c === '.zb-gpick'); return R ? Array.from(R.sel) : []; } /* the ticks live in JS (ZPK), so ticked rows that are not drawn still count */
     function cnt() { el.querySelectorAll('.zb-list[data-zk]').forEach(function (list) { var R = ZPK[list.getAttribute('data-zk')], c = list.nextElementSibling; if (R && c && c.classList.contains('zb-cnt')) c.textContent = c.textContent.replace(/[\d,]+ ticked$/, fmt(R.sel.size) + ' ticked'); }); }
@@ -385,7 +394,7 @@
       var sb = e.target.closest('.zb-sortb'); if (sb) { press('.zb-sortb', sb); zPickSort(el); return; }
       var rb = e.target.closest('.zb-rarb'); if (rb) { press('.zb-rarb', rb); zPickSort(el); return; }
       var mo = e.target.closest('.zb-more'); if (mo) { var ml = mo.closest('.zb-list[data-zk]'), MR = ml && ZPK[ml.getAttribute('data-zk')]; if (MR) { MR.shown += ZPAGE; zListDraw(el, ml, true); } return; }
-      if (e.target.closest('.zb-alld,.zb-none')) { var on = !!e.target.closest('.zb-alld'), RP = zRec(el, false), RG = zRec(el, true); if (on) { if (RP) zAllD(RP, rp, z); } else { if (RP) RP.sel.clear(); if (RG) RG.sel.clear(); } zPickSort(el, true); upd(); return; }
+      if (e.target.closest('.zb-alld,.zb-none')) { var on = !!e.target.closest('.zb-alld'), RP = zRec(el, false), RG = zRec(el, true); if (on) { if (RP) zAllD(RP, rp, z, RG); } else { if (RP) RP.sel.clear(); if (RG) RG.sel.clear(); } zPickSort(el, true); upd(); return; }
       var w = world(), b = (S.tip || 0) + 1, Z = w.byId[z];
       if (e.target.closest('.zb-resbtn')) { if (!Z || e.target.closest('.zb-resbtn').disabled) return; var ri = V.cemResInfo(w, Z, b);
         /* honest-mg-copy: a Mythic zombie's roll is one try, and a fail destroys the Mythic. Say it on the sheet that signs it. */
