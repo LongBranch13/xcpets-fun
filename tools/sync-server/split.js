@@ -428,6 +428,7 @@ function rankPet(p, rec, tip, hof, bits, dayOf) {
   if (p.blackEye) row.be = p.blackEye;
   if (p.crowned) row.cr = p.crowned;
   if (p.electric) row.el = 1;
+  if (p.stentor) row.stn = 1; /* STENTORIAN SHRIEK ARK (Dec 2 2026): fast pages tell Stentorian Shriek Ark pets from Shock Box pets */
   if (p.rareHatch) row.rareHatch = p.rareHatch;
   if (p.hybrid && typeof p.hybrid === 'object') row.hybrid = p.hybrid;
   if (rec._h != null) row._h = rec._h;
