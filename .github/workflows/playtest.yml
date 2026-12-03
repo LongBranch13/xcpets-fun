@@ -9,15 +9,21 @@
 name: playtest
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
+    types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/playtest/**', 'tools/sync-server/**', '.github/workflows/playtest.yml']
   workflow_dispatch:
 permissions: { contents: read }
 concurrency: { group: 'playtest-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   play:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
+    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "ci-lane-${{ matrix.size == 'phone' && '7' || '8' }}", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 2   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
