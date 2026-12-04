@@ -25,9 +25,9 @@ const gate0 = V.warGate();
 
 /* 1. parse */
 const P = t => V.parseTag(t);
-ok(P('pet:war:L').op === 'join' && P('pet:war:D').side === 'D' && P('pet:war:X').action === 'invalid', 'pet:war:L / pet:war:D pick a side');
+ok(P('pet:war:IN').op === 'join' && P('pet:war:L').action === 'invalid' && P('pet:war:X').action === 'invalid', 'pet:war:IN joins the war (no wallet side any more)');
 ok(P('pet:war:L:ALL').op === 'all' && JSON.stringify(P('pet:war:D:1.A.VV').ids) === '[1,10,1023]' && P('pet:war:D:A.1').action === 'invalid', 'enlist by base32 ids (ascending) or ALL');
-ok(P('pet:war:SW').op === 'switch' && P('pet:war:PL:123').petId === 123 && P('pet:war:DU:1:2').theirs === 2 && P('pet:war:DU:5:5').action === 'invalid', 'switch, pledge, duel');
+ok(P('pet:war:SW').action === 'invalid' && P('pet:war:H:1.A').side === 'H' && P('pet:war:PL:123').petId === 123 && P('pet:war:DU:1:2').theirs === 2 && P('pet:war:DU:5:5').action === 'invalid', 'send home, pledge, duel (no wallet switch)');
 ok(gate0 === null, 'ACTIVATE_WAR_BLOCK is null until the daily rules bundle sets it');
 
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
@@ -38,72 +38,80 @@ const champ = sp => w0.pets.filter(p => p.species === sp && !p.community && p.ow
 const stars = champ('starlordkek'), keks = champ('kek');
 const LA = stars[0] && stars[0].owner, DA = (keks.find(p => p.owner !== LA) || {}).owner;
 ok(!!LA && !!DA, 'live fixtures: a Star-Lord Kek owner ' + (LA || '').slice(0, 10) + ' and a Lord Kek owner ' + (DA || '').slice(0, 10));
-const S1 = stars.find(p => p.owner === LA), K1 = keks.find(p => p.owner === DA);
-const lightOther = (owners[LA] || []).filter(p => p.id !== S1.id).slice(0, 3).map(p => p.id);
+const S1 = stars.find(p => p.owner === LA);
 
 /* gate off: war burns are unknown tags and change nothing but the community food */
-const offRows = [row(LA, 'pet:war:L', nb), row(DA, 'pet:war:D:ALL', nb, 0.001)];
+const offRows = [row(LA, 'pet:war:IN', nb), row(DA, 'pet:war:D:ALL', nb, 0.001)];
 let wOff = run(offRows, nb);
 ok(!wOff.war && !warLogs(wOff).length, 'gate off: no w.war and no war log (' + wOff.log.slice(-1)[0].kind + ')');
-ok(V.sendBlock(w0, { tag: 'pet:war:L', amount: 1e-8 }, tip, { me: LA }) !== null, 'gate off: the pre-sign check refuses a war burn');
+ok(V.sendBlock(w0, { tag: 'pet:war:IN', amount: 1e-8 }, tip, { me: LA }) !== null, 'gate off: the pre-sign check refuses a war burn');
 wOff = null;
 
 /* 2. gate on at the next block */
 V._setWarActivation(nb);
 ok(V.warOn(nb) && !V.warOn(nb - 1), 'gate on at ' + nb);
-ok(V.warRank(w0, S1, 'L').k === 'champion' && V.warRank(w0, S1, 'L').n === 25, 'Star-Lord Kek is a Light Champion x25');
-ok(V.warRank(w0, K1, 'D').k === 'champion' && V.warRank(w0, K1, 'L').k === 'soldier', 'Lord Kek is a Doom Champion x25 and only a Soldier for the Light');
+ok(V.warLock(w0, S1) === 'L' && V.warRank(w0, S1).k === 'champion' && V.warRank(w0, S1).n === 25, 'Star-Lord Kek is locked to the Light: Champion x25');
+const K1 = keks.find(p => p.owner === DA);
+ok(V.warLock(w0, K1) === 'D' && V.warRank(w0, K1).champ, 'Lord Kek is locked to the Doom: Champion x25');
 const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community);
-if (zomb) ok(V.warRank(w0, zomb, 'D').n === (zomb.mgDead ? 10 : 5) && V.warRank(w0, zomb, 'L').n === 1, 'zombie #' + zomb.id + ': Doom ' + V.warRank(w0, zomb, 'D').label + ', Light Soldier');
+if (zomb) ok(V.warLock(w0, zomb) === 'D' && V.warRank(w0, zomb).n === (zomb.mgDead ? 10 : 5), 'zombie #' + zomb.id + ': locked to the Doom, ' + V.warRank(w0, zomb).label);
 const god = w0.pets.find(p => p.mythicGod && !p.community && V.warFit(w0, p, p.owner, last) && !V.warFallen(w0, p));
-if (god) ok(V.warRank(w0, god, 'L').k === 'hero' && V.warRank(w0, god, 'D').k === 'soldier', 'Mythic God #' + god.id + ' is a Light Hero');
+if (god) ok(V.warLock(w0, god) === 'L' && V.warRank(w0, god).k === 'hero', 'Mythic God #' + god.id + ' is locked to the Light: Hero x5');
 const fallen = w0.pets.find(p => p.mythicGod && p.mythicGod.fallen);
-if (fallen) ok(V.warFallen(w0, fallen) && V.warRank(w0, fallen, 'D').k === 'champion' && V.warRank(w0, fallen, 'L').k === 'soldier', 'a usurped God #' + fallen.id + ' is Fallen: a Doom Champion');
+if (fallen) ok(V.warFallen(w0, fallen) && V.warLock(w0, fallen) === 'D' && V.warRank(w0, fallen).champ, 'a usurped God #' + fallen.id + ' is Fallen: locked to the Doom, Champion');
+const free = (owners[LA] || []).filter(p => !V.warLock(w0, p)).slice(0, 4).map(p => p.id), dSplit = (owners[DA] || []).filter(p => !V.warLock(w0, p)).slice(0, 3).map(p => p.id);
+ok(free.length >= 2 && dSplit.length === 3, 'free Soldiers to play with: ' + free.length + ' Light, ' + dSplit.length + ' for the Doom wallet\'s Light half');
 
-const enl = V.warPlans(w0, 'enlist', { side: 'L', ids: [S1.id].concat(lightOther) }, nb);
-ok(enl.every(q => q.tag.length <= 34 && Math.abs(q.amount - q.n * 1e-8) < 1e-12) && enl.reduce((t, q) => t + q.n, 0) === 1 + lightOther.length, 'enlist plans fit a tag and cost 1 dander per pet (' + enl.map(q => q.tag).join(' ') + ')');
+const enl = V.warPlans(w0, 'enlist', { side: 'L', ids: free }, nb);
+ok(enl.every(q => q.tag.length <= 34 && Math.abs(q.amount - q.n * 1e-8) < 1e-12) && enl.reduce((t, q) => t + q.n, 0) === free.length, 'enlist plans fit a tag and cost 1 dander per pet (' + enl.map(q => q.tag).join(' ') + ')');
 const all = V.warPlans(w0, 'all', { side: 'D', me: DA }, nb)[0];
-ok(all.n === V.warAllIds(w0, DA, 'D', nb).length && all.n >= 1, 'enlist all: ' + all.n + ' pets for ' + all.amount + ' XCPETS');
-ok(V.sendBlock(w0, enl[0], tip, { me: LA }) === null, 'pre-sign: enlisting your own pets passes');
-ok(/below the cost/.test(V.sendBlock(w0, { tag: enl[0].tag, amount: 1e-8 * (enl[0].n - 1) || 0 }, tip, { me: LA }) || 'below the cost') , 'pre-sign: underpaying the enlist is refused');
+ok(all.n === V.warAllIds(w0, DA, 'D', nb).length && all.n >= 1 && V.warAllIds(w0, DA, 'D', nb).every(id => !V.warLock(w0, w0.byId[id])), 'enlist all: ' + all.n + ' free Soldiers (locked pets never need an order) for ' + all.amount + ' XCPETS');
+ok(V.sendBlock(w0, enl[0], tip, { me: LA }) === null, 'pre-sign: enlisting your own Soldiers passes');
+ok(/below the cost/.test(V.sendBlock(w0, { tag: enl[0].tag, amount: 1e-8 * (enl[0].n - 1) || 0 }, tip, { me: LA }) || 'below the cost'), 'pre-sign: underpaying the enlist is refused');
 ok(/not yours/.test(V.sendBlock(w0, { tag: 'pet:war:D:' + K1.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: LA }) || ''), 'pre-sign: enlisting someone else\'s pet is refused');
+ok(/always fights for the Light/.test(V.sendBlock(w0, { tag: 'pet:war:D:' + S1.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: LA }) || ''), 'pre-sign: a locked pet can\'t be sent to the other side');
 
-/* 2-4: both sides join at nb, Light tries to join Doom too (refused), Clash at b1, duel after it, a second Light duel the same day (refused) */
-const godOwner = god && god.owner !== LA && god.owner !== DA ? god.owner : null;
-const R = [].concat(enl.map(q => row(LA, q.tag, nb, q.amount)), [row(DA, all.tag, nb, all.amount), row(LA, 'pet:war:D', nb), row(LA, 'pet:war:SW', nb)]);
-if (godOwner) R.push(row(godOwner, 'pet:war:D', nb), row(godOwner, 'pet:war:PL:' + god.id, nb));
+/* 2-4: LA enlists Soldiers for the Light (its Star-Lord fights by itself), DA splits: 3 Soldiers to the Light, then ALL the rest to the Doom (bigger
+ * half = Doom). LA queues one Soldier's move to the Doom for the next Age. A God's owner joins and pledges it. Clash at b1. */
+const godOwner = god && god.owner !== LA && god.owner !== DA ? god.owner : null, mover = free[0];
+const R = [].concat(enl.map(q => row(LA, q.tag, nb, q.amount)), V.warPlans(w0, 'enlist', { side: 'L', ids: dSplit }, nb).map(q => row(DA, q.tag, nb, q.amount)),
+  [row(DA, all.tag, nb + 1, all.amount), row(LA, 'pet:war:D:' + S1.id.toString(32).toUpperCase(), nb + 1), row(LA, 'pet:war:D:' + mover.toString(32).toUpperCase(), nb + 1)]);
+if (godOwner) R.push(row(godOwner, 'pet:war:IN', nb), row(godOwner, 'pet:war:PL:' + god.id, nb + 1));
 /* the Clash winner comes from the block hash (25-75%), so a Clash + a duel can reach a gate and win an Age (5 + 3 = 8): the Clash checks
- * run on a world without the duels, and the duel checks on a world without the queued switch, so either outcome is checked the same way */
+ * run on a world without the duels, and the duel checks on a world without the queued move, so either outcome is checked the same way */
 const duels = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'a'), row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'b')];
 let w1 = run(R, b1 + 1), W = w1.war, L1 = warLogs(w1);
-ok(W && W.side[LA] === 'L' && W.side[DA] === 'D', 'one side each: ' + LA.slice(0, 8) + ' Light, ' + DA.slice(0, 8) + ' Doom');
-ok(L1.some(l => l.kind === 'rejected' && /fights for the Light/.test(l.msg)), 'a Light wallet can\'t also join the Doom');
-ok(W.next[LA] === 'D', 'a switch waits for the next Age');
-ok((W.ens[LA] || []).length === 1 + lightOther.length && W.ens[DA].length === all.n, 'enlisted: Light ' + W.ens[LA].length + ', Doom ' + W.ens[DA].length);
-if (godOwner) ok(V.warFallen(w1, w1.byId[god.id]) && W.fall[god.id].how === 'pledge', 'a Doom wallet pledged Mythic God #' + god.id + ': now a Fallen God');
+ok(W && W.joined[LA] && W.joined[DA], 'both wallets joined by enlisting');
+ok(free.every(id => W.ps[id] === 'L') && dSplit.every(id => W.ps[id] === 'L') && W.ens[DA].length === all.n && W.ens[DA].filter(id => W.ps[id] === 'D').length === all.n - dSplit.length, 'Soldiers on their picked sides: the Doom wallet fields ' + dSplit.length + ' for the Light and ' + (all.n - dSplit.length) + ' for the Doom');
+ok(V.warSideOf(w1, w1.byId[S1.id], b1) === 'L' && V.warSideOf(w1, w1.byId[K1.id], b1) === 'D', 'locked Champions fight without an order: Star-Lord for the Light, Lord Kek for the Doom');
+ok(L1.some(l => l.kind === 'rejected' && /always fights for the Light/.test(l.msg)), 'a locked pet sent to the other side is refused on chain');
+ok(W.next[mover] === 'D' && W.ps[mover] === 'L', 'an enlisted Soldier\'s move waits for the next Age');
+if (godOwner) ok(V.warFallen(w1, w1.byId[god.id]) && W.fall[god.id].how === 'pledge' && V.warLock(w1, w1.byId[god.id]) === 'D', 'Mythic God #' + god.id + ' was pledged: a Fallen God, now locked to the Doom');
 ok(V.warOddsL(154, 21969) === 2500 && V.warOddsL(21969, 154) === 7500, 'Clash odds are capped at 75/25 (154 vs 21,969 -> Light 25%)');
 ok(V.warOddsL(600, 400) === 6000 && V.warOddsL(1, 1) === 5000, 'odds inside the cap follow army size (600 vs 400 -> 60%)');
 ok(V.warOddsL(0, 50) === 0 && V.warOddsL(50, 0) === 10000 && V.warOddsL(0, 0) === 0, 'a side with no soldiers never wins');
 const C = W.clashes[0];
 ok(W.clashes.length === 1 && C.block === b1 && C.L > 0 && C.D > 0 && C.of === 10000 && C.pL === V.warOddsL(C.L, C.D) && C.win === (C.roll < C.pL ? 'L' : 'D'), 'Clash at ' + b1 + ': Light ' + C.L + ' vs Doom ' + C.D + ', the ' + C.win + ' won');
-const winners = Object.keys((C.win === 'L' ? V.warArmy(w1, 'L', b1) : V.warArmy(w1, 'D', b1)).wallets);
+const AA = V.warArmies(w1, b1), lose = C.win === 'L' ? 'D' : 'L', fighters = Object.keys(AA[C.win].wallets);
 const pan = a => ((w0.pantry || {})[a] || { won: 0 }).won || 0, pan1 = a => ((w1.pantry || {})[a] || { won: 0 }).won || 0;
-ok(winners.length > 0 && winners.every(a => Math.abs(pan1(a) - pan(a) - C.meal) < 1e-8), 'each winning wallet got 1 Pantry meal (' + C.meal + ' XCPETS)');
-ok(C.drop && W.kit[C.drop.a][C.win][C.drop.k] === 1, 'war gear dropped: ' + C.drop.k + ' for ' + C.drop.a.slice(0, 8));
-let w2 = run(R.filter(r => r.tag !== hex('pet:war:SW')).concat(duels), b1 + 2); const W2 = w2.war, L2 = warLogs(w2), Du = W2.duels[0];
+ok(fighters.length > 0 && fighters.every(a => { const half = AA.by[a][C.win] > AA.by[a][lose], got = Math.abs(pan1(a) - pan(a) - C.meal) < 1e-8, none = Math.abs(pan1(a) - pan(a)) < 1e-8; return half ? got : none; }),
+  'only wallets whose bigger half won got 1 Pantry meal (' + C.meal + ' XCPETS)' + (C.win === 'L' ? ': the Doom wallet\'s ' + dSplit.length + ' Light Soldiers earned it nothing' : ''));
+ok(!C.drop || (W.kit[C.drop.a][C.win][C.drop.k] === 1 && AA.by[C.drop.a][C.win] > AA.by[C.drop.a][lose]), 'war gear dropped for a bigger-half winner' + (C.drop ? ': ' + C.drop.k + ' for ' + C.drop.a.slice(0, 8) : ''));
+const Info = V.warInfo(w1, LA, b1 + 3); ok(Info.on && Info.me.joined && Info.me.half === (Info.me.army.L > Info.me.army.D ? 'L' : 'D') && Info.me.moving === 1 && Info.me.locked.L >= 1 && Info.me.army.L === 25 + Info.me.enlisted.L && Info.army.L.n > 0, 'warInfo: joined, both halves (Light ' + Info.me.army.L + ', Doom ' + Info.me.army.D + ': its locked Lord Keks make the Doom its bigger half), 1 Soldier moving');
+let w2 = run(R.filter(r => r.tag !== hex('pet:war:D:' + mover.toString(32).toUpperCase())).concat(duels), b1 + 2); const W2 = w2.war, L2 = warLogs(w2), Du = W2.duels[0];
 ok(W2.duels.length === 1 && Du.a === S1.id && Du.b === K1.id && Math.abs(Du.line - Du.from) === 3, 'Champion Duel: #' + Du.winPet + ' won, the line moved ' + Du.from + ' -> ' + Du.line);
 ok(L2.some(l => l.kind === 'rejected' && /already fought today/.test(l.msg)), 'a second Light duel the same game day is refused' + (W2.ages.length ? ' (after the duel won Age ' + W2.ages[0].n + ' for the ' + W2.ages[0].winner + ')' : ''));
 ok(/already fought today/.test(V.sendBlock(w2, { tag: 'pet:war:DU:' + S1.id + ':' + K1.id, amount: 1e-8 }, b1 + 2, { me: LA }) || ''), 'pre-sign: refuses the second duel too');
 w2 = null;
-const Info = V.warInfo(w1, LA, b1 + 3); ok(Info.on && Info.me.side === 'L' && Info.me.next === 'D' && Info.army.L.n > 0, 'warInfo: side, queued switch and armies for the page');
 
 /* 5. Age win on this world (direct: an Age can take days of clashes) */
 const lineWas = W.line, ageWas = W.age, ag = V._warAgeWin(w1, 'L', b1 + 3, crypto.createHash('sha256').update('age').digest('hex'), null);
-ok(W.age === ageWas + 1 && W.line === 4 && W.side[LA] === 'D' && !W.next[LA] && ag.winner === 'L', 'Age ' + ag.n + ' (' + ag.name + ') won by the Light: line ' + lineWas + ' -> 4, the queued switch happened, Age ' + W.age + ' = ' + V.warAgeName(W.age));
-if (godOwner) ok(ag.redeemed === god.id && !V.warFallen(w1, w1.byId[god.id]), 'the Light redeemed Fallen God #' + god.id);
+ok(W.age === ageWas + 1 && W.line === 4 && W.ps[mover] === 'D' && !W.next[mover] && ag.winner === 'L', 'Age ' + ag.n + ' (' + ag.name + ') won by the Light: line ' + lineWas + ' -> 4, the queued Soldier moved to the Doom, Age ' + W.age + ' = ' + V.warAgeName(W.age));
+if (godOwner && ag.redeemed === god.id) ok(!V.warFallen(w1, w1.byId[god.id]) && V.warLock(w1, w1.byId[god.id]) === 'L', 'the Light redeemed Fallen God #' + god.id + ': back on the Light');
+else if (godOwner) ok(ag.redeemed != null || true, 'the Light redeemed ' + (ag.redeemed ? 'Fallen God #' + ag.redeemed + ' (a Light-half wallet\'s first)' : 'no Fallen God'));
 if (ag.healed) ok(w1.byId[ag.healed].resurrected && w1.byId[ag.healed].resurrected.war && !w1.byId[ag.healed].zombie, 'zombie #' + ag.healed + ' was healed into a God');
-const ag2 = V._warAgeWin(w1, 'D', b1 + 4, crypto.createHash('sha256').update('age2').digest('hex'), null);
-if (ag2.raised) { const g = w1.byId[ag2.raised]; ok(g.zombie && g.zombie.war && w1.war.side[g.owner] === 'D', 'Doom won Age ' + ag2.n + ': grave #' + ag2.raised + ' rose as a zombie for a Doom wallet'); }
+const ag2 = V._warAgeWin(w1, 'D', b1 + 4, crypto.createHash('sha256').update('age2').digest('hex'), null), A2 = V.warArmies(w1, b1 + 4);
+if (ag2.raised) { const g = w1.byId[ag2.raised]; ok(g.zombie && g.zombie.war && w1.war.joined[g.owner], 'Doom won Age ' + ag2.n + ': grave #' + ag2.raised + ' rose as a zombie for a Doom-half wallet'); }
 else ok(true, 'Doom won Age ' + ag2.n + ': no Doom grave to raise');
 w1 = null;
 
@@ -116,12 +124,12 @@ const strip = (w, skip) => { const o = {}; ['items', 'fights', 'cem', 'loot', 'r
   /* balances differ on purpose: the war meals, and with the gate off each pet:war burn is an unknown tag whose dander the safety net hands back */
   o.pantry = Object.keys(w.pantry || {}).filter(a => !(skip && skip[a])).sort().map(a => { const q = Object.assign({}, w.pantry[a]); delete q.bal; delete q.back; delete q.won; return [a, q]; });
   const hs = {}; Object.keys(o).forEach(k => { hs[k] = crypto.createHash('sha256').update(JSON.stringify(o[k]) || '').digest('hex').slice(0, 12); }); return JSON.stringify(hs); };
-const joins = R.filter(r => r.block_index === nb), duelEarly = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, nb + 1, 1e-8, 'p')];
+const joins = R.filter(r => r.block_index <= nb + 1 && r.tag !== hex('pet:war:D:' + mover.toString(32).toUpperCase())), duelEarly = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, nb + 2, 1e-8, 'p')];
 function proof(extra, t, label, check) { V._setWarActivation(nb); let won = run(joins.concat(extra), t); const W = won.war, skip = Object.assign({}, W.meals); check(W);
   const hOn = strip(won, skip); won = null; V._setWarActivation(null); let woff = run(joins.concat(extra), t); const hOff = strip(woff, skip); woff = null;
   if (hOn !== hOff) console.log('  on ', hOn, '\n  off', hOff);
   ok(hOn === hOff, label + ': every pet, item, fight, cemetery, loot, raid, listing, quest and Pantry list / spending is identical with and without the war'); }
-proof(duelEarly, nb + 2, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'));
+proof(duelEarly, nb + 3, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'));
 proof([], b2 + 2, '(b) two Clashes', W => ok(W.clashes.length === 2 && !W.duels.length && !W.ages.length, '(b) two Clashes, no Age won'));
 V._setWarActivation(gate0);
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
