@@ -12,8 +12,8 @@
  * Test: node tools/hatchbot-ask-test.js */
 
 export const DEFAULTS = {
-  on: true, listen: true, model: "claude-opus-5-5", effort: "low",
-  user_gap_s: 20, user_per_hour: 12, chat_per_hour: 40, unasked_gap_s: 120, unasked_per_hour: 6, per_day: 200, max_age_s: 300
+  on: true, listen: true, model: "claude-haiku-5-5", effort: "low",
+  user_gap_s: 20, user_per_hour: 12, chat_per_hour: 30, unasked_gap_s: 300, unasked_per_hour: 4, per_day: 100, max_age_s: 300
 };
 const SITE = "https://xcpets.fun";
 const GUIDE_PAGES = [["rules-short.html", "Quick start"], ["how-it-works.html", "How it works"], ["pets.html", "Pets"], ["rules.html", "Full rules"]];
@@ -194,12 +194,12 @@ async function runTool(name, input, tools) {
 /** reply(client, cfg, guideText, userText, tools): Claude's answer text ('' = say nothing). At most 4 rounds of tool calls. */
 export async function reply(client, cfg, guideText, userText, tools, log) {
   const base = {
-    model: cfg.model, max_tokens: 4000, output_config: { effort: cfg.effort },
+    model: cfg.model, max_tokens: 2000, output_config: { effort: cfg.effort },
     tools: TOOLS,
     system: [{ type: "text", text: RULES }, { type: "text", text: "THE GUIDE (the game's own help pages, as they read today):\n\n" + guideText, cache_control: { type: "ephemeral", ttl: "1h" } }]
   };
   const messages = [{ role: "user", content: userText }];
-  let fallbacks = true;
+  let fallbacks = !/haiku/.test(cfg.model); /* Haiku has no server-side refusal fallback */
   for (let round = 0; round < 5; round++) {
     let r;
     try {

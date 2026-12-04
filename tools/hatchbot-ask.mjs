@@ -23,7 +23,7 @@ export async function load(u, c, next) {
 }`));
 const A = await import('../hatchbot/ask.js');
 const CFG = Object.assign({}, A.DEFAULTS, JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot/auto-config.json'), 'utf8')).ask || {});
-ok('config: ask block present, Opus 5.5 by default', CFG.model === 'claude-opus-5-5' && CFG.per_day > 0 && CFG.unasked_per_hour <= 6);
+ok('config: ask block present, Haiku 5.5 (Jake, cost), small caps', CFG.model === 'claude-haiku-5-5' && CFG.per_day > 0 && CFG.per_day <= 100 && CFG.unasked_per_hour <= 4);
 
 /* ---------------- when to answer */
 const ME = 'XcpHatchBot';
@@ -118,7 +118,10 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   const r = await A.handle({}, M('@' + ME + ' can pet 12 breed yet?', { entities: [{ type: 'mention', offset: 0, length: ME.length + 1 }] }), { tg, me: ME, cfg: CFG, get: local, tools, client });
   ok('mention: looks the pet up, then answers in the thread', r.sent && /Sabo/.test(r.sent) && toolsUsed.length === 1 && sentTg.some((s) => s.method === 'sendMessage' && s.body.reply_to_message_id === mid), JSON.stringify(r));
   const c0 = client.calls[0];
-  ok('request: model, low effort, fallbacks on', c0.model === 'claude-opus-5-5' && c0.output_config.effort === 'low' && c0.fallbacks === 'default' && c0.betas[0].startsWith('server-side-fallback'));
+  ok('request: Haiku, low effort, short, no fallback option (Haiku has none)', c0.model === 'claude-haiku-5-5' && c0.output_config.effort === 'low' && c0.max_tokens <= 2000 && !('fallbacks' in c0));
+  const cO = fakeClaude([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }], usage: {} }]);
+  await A.reply(cO, Object.assign({}, CFG, { model: 'claude-opus-5-5' }), 'GUIDE', 'q', tools);
+  ok('request: Opus or Sonnet get the refusal fallback', cO.calls[0].fallbacks === 'default' && cO.calls[0].betas[0].startsWith('server-side-fallback'));
   ok('request: Guide is the cached system part, rules first', c0.system.length === 2 && c0.system[0].text === A.RULES && c0.system[1].cache_control && c0.system[1].text.includes('pet:hatch'));
   ok('request: the tool result went back', client.calls[1].messages[2].content[0].type === 'tool_result' && /Sabo/.test(client.calls[1].messages[2].content[0].content));
   ok('request: prompt forbids price talk and secrets', /price/.test(A.RULES) && /seed phrase/.test(A.RULES) && /SKIP/.test(A.RULES));
@@ -155,7 +158,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   A.resetLimits(); sentTg.length = 0; let n = 0; const client = fakeClaude([]);
   client.beta.messages.create = async () => { n++; const e = new Error('fallbacks not allowed'); e.status = 400; throw e; };
   client.messages.create = async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Feed with pet:feed:ID.' }], usage: {} });
-  const r = await A.handle({}, M('hatchbot feeding?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('hatchbot feeding?'), { tg, me: ME, cfg: Object.assign({}, CFG, { model: 'claude-opus-5-5' }), get: local, tools, client });
   ok('fallback option refused: plain request still answers', n === 1 && r.sent === 'Feed with pet:feed:ID.');
 }
 {
@@ -172,7 +175,7 @@ try {
   const { default: Anthropic } = await import(req.resolve('@anthropic-ai/sdk'));
   let seen = null;
   const client = new Anthropic({ apiKey: 'test', maxRetries: 0, fetch: async (url, init) => { seen = { url: String(url), headers: init.headers, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }); } });
-  const out = await A.reply(client, CFG, 'GUIDE', 'Evan asks: hi', tools);
+  const out = await A.reply(client, Object.assign({}, CFG, { model: 'claude-opus-5-5' }), 'GUIDE', 'Evan asks: hi', tools);
   const hdr = (k) => { const h = seen.headers; return h instanceof Headers ? h.get(k) : (h[k] || h[k.toLowerCase()]); };
   ok('SDK: one Messages call with fallbacks + beta header', out === 'ok' && /\/v1\/messages/.test(seen.url) && seen.body.fallbacks === 'default' && /server-side-fallback/.test(hdr('anthropic-beta') || ''), JSON.stringify(seen && { url: seen.url, b: hdr('anthropic-beta') }));
   ok('SDK: no unknown fields reach the API', !('betas' in seen.body));
