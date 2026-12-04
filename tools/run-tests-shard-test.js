@@ -13,6 +13,12 @@ for (const n of [2, 3, 4]) { const parts = []; for (let k = 1; k <= n; k++) part
   const flat = parts.flat(); ok(flat.length === all.length && new Set(flat).size === all.length && all.every(f => flat.includes(f)), n + ' parts: every test file in exactly one part');
   const t = parts.map((p, i) => p.reduce((s, f) => s + (ct[f] || med), i === 0 ? 900 : 0)), max = Math.max(...t), min = Math.min(...t);
   ok(max - min <= 600, n + ' parts within 10 min of each other (' + t.map(x => Math.round(x / 60) + ' min').join(', ') + ')'); }
+/* AFTER (Dec 4 2026): a test that reads what another one leaves in the run's folder runs in the same part, after it */
+{ const src = fs.readFileSync(RT, 'utf8'), m = /const AFTER = (\{[^}]*\})/.exec(src), AFTER = m ? Function('return ' + m[1])() : {};
+  const pairs = Object.keys(AFTER).map(f => [f, AFTER[f]]);
+  ok(pairs.length >= 3 && pairs.every(([f, g]) => all.includes(f) && all.includes(g)), 'AFTER names real test files (' + pairs.length + ')');
+  for (const n of [2, 3]) { const parts = []; for (let k = 1; k <= n; k++) parts.push(list('--shard', k + '/' + n));
+    ok(pairs.every(([f, g]) => parts.findIndex(p => p.includes(f)) === parts.findIndex(p => p.includes(g))), n + ' parts: each AFTER test sits in its leader\'s part'); } }
 /* Dec 4 2026: new tests no longer fail this check (21 new ones turned it red on every PR). An unknown test counts as the median, the
  * balance check above still holds, and main's CI keeps fresh times in the Actions cache (workflow tests, job times / report). */
 const missing = all.filter(f => !(f in ct)); console.log('note ' + missing.length + ' test(s) not in the fixture yet (they count as the median; CI uses fresher times from main)');
