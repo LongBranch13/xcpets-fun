@@ -98,7 +98,7 @@
   try { var sv = localStorage.getItem('xcpets-cooldowns-sort'); if (SORTS[sv]) st.sort = sv; } catch (e) {}
   function key(t, k) { var x = k === 'either' ? [t.breed, t.quest].filter(function (v) { return v != null; }) : [t[k]]; x = x.filter(function (v) { return v != null; }); return x.length ? Math.min.apply(null, x) : Infinity; }
   function paint(force) { var R = V(), w = world(), host = $('breedPanel'); if (!R || !w || !w.pets || !host) return; var b = tip() + 1, a = me();
-    var k = [w.tip, b, a, st.sort, st.all, Object.keys(dipPending()).join(',')].join('|'); if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
+    var k = [w.tip, b, a, window.V2Own && V2Own.stamp ? V2Own.stamp(w, a) : (w.pets || []).length, st.sort, st.all, Object.keys(dipPending()).join(',')].join('|'); /* tap-robot-1204: the list also follows a world that fills in at the same block (it stayed on the half-loaded wallet: 195 pets, Sort re-chosen showed 29,350) */ if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
     var el = $('myCooldowns'); if (!el) { el = document.createElement('div'); el.id = 'myCooldowns'; el.className = 'qc-cool'; var at = $('motelBook') || $('motelDesk'); if (at && at.parentNode) at.parentNode.insertBefore(el, at.nextSibling); else host.appendChild(el); }
     var h = '<h3 class="qc-h">⏱️ My cooldowns</h3>';
     if (!a) { el.innerHTML = h + '<p class="small muted">Connect a wallet to see when each of your pets can breed or quest again.</p>'; return; }
