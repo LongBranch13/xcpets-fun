@@ -223,7 +223,7 @@
   function breed(w) { var bp = $('breedPanel'), UI = U(); if (!bp || !UI || !w) return; if (window.V2Motel && V2Motel.placeOn && !V2Motel.placeOn()) return; var el = $('ezBreed');
     if (!el) { el = document.createElement('div'); el.id = 'ezBreed'; el.className = 'ez ez-breed'; var sc = $('motelScene'), at = $('motelReqs') || $('motelDesk'); if (sc && sc.parentNode) sc.parentNode.insertBefore(el, sc.nextSibling); else bp.insertBefore(el, at); bp.classList.add('ez-on'); document.body.classList.add('pk2-motel'); }
     keep(el, function () { paintBreed(el, w); }); }
-  function incoming(w, ME, T) { var win = V().BREED_WINDOW || 144; return (w.breedReqs || []).filter(function (r) { var X = w.byId[r.b]; return !r.used && !(T && T - r.block > win) && X && X.owner === ME && r.owner !== ME; }).sort(function (a, b) { return b.block - a.block; }); }
+  function incoming(w, ME, T) { var win = V().BREED_WINDOW || 144; return (w.breedReqs || []).filter(function (r) { var X = w.byId[r.b]; return (window.V2UI && V2UI.reqLive ? V2UI.reqLive(r, T) : !r.used && !(T && T - r.block > win)) && X && X.owner === ME && r.owner !== ME; }) /* motel audit: the rules' window */.sort(function (a, b) { return b.block - a.block; }); }
   function paintBreed(el, w) { var UI = U(), Vr = V(), ME = UI.ME, T = tip(w), s = ST.b, view = UI.viewOnly && UI.viewOnly(), M = window.V2Motel, PK = window.V2Pick;
     var a = $('bA').value, b = $('bB').value, pick = M && M.picker ? M.picker : Vr.breedPicker.bind(Vr), L = pick(w, ME, T, a, UI.pendingBreedIds ? UI.pendingBreedIds() : null), v2 = !!(Vr.breedV2On && Vr.breedV2On(T + 1));
     if (!ME) { el.innerHTML = '<div class="ez-box"><p class="ez-lead">💞 Pick your pet, pick a date. The check-in button is next to the motel.</p></div>';
@@ -357,7 +357,7 @@
     /* 3 · one button (the motel bell / the desk Accept, unchanged) */
     var label, ok = false, hint = '';
     if (s.req) { var acc = document.querySelector('#motelReqs [data-bracc="' + s.req + '"]'), no = document.querySelector('#motelReqs [data-mrk="' + s.req + '"] .mr-no');
-      ok = !!acc; label = acc ? '💞 Accept request · burn ' + (window.V2Rules && V2Rules.uiBreedFeeStr ? V2Rules.uiBreedFeeStr() : '690') + ' XCPETS' : '🚫 ' + (no ? no.textContent.replace(/^🚫\s*/, '') : 'Can’t accept this request right now'); hint = 'The egg goes to the requester. Your pet gets the stat carry, not the egg.'; }
+      ok = !!acc; label = acc ? '💞 Accept request · burn ' + (window.V2Rules && V2Rules.uiBreedFee ? Number(V2Rules.uiBreedFee()).toLocaleString('en-US', { maximumFractionDigits: 8 }) : '690') /* every decimal (motel audit) */ + ' XCPETS' : '🚫 ' + (no ? no.textContent.replace(/^🚫\s*/, '') : 'Can’t accept this request right now'); hint = 'The egg goes to the requester. Your pet gets the stat carry, not the egg.'; }
     else if (!A) label = 'Pick your pet';
     else if (!Bp) label = 'Pick a date';
     else { var bell = $('bGo'); ok = bell && !bell.disabled; label = '🛎️ ' + (bell ? bell.textContent.replace(/^🛎️\s*/, '') : 'Check in · 690') + ' XCPETS';
