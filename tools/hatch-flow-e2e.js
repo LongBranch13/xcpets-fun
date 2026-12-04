@@ -70,6 +70,9 @@ function build(out, tip) { return new Promise((res, rej) => { if (fs.existsSync(
     check(await on(), 'the burns-are-open check brings the 3 boxes in and the reveal opens');
     check(/3 Shock Boxes opened/.test(await pg.textContent('#packTitle')), 'the reveal says 3 Shock Boxes');
     check(/3,000 new pets/.test(await pg.textContent('.pkisub').catch(() => '')), 'it counts 3,000 new pets');
+    await step('📸 Share pull', async () => { await pg.click('#pkiShare'); await pg.waitForSelector('.sh-ov', { timeout: 15000 }); }); /* pull card (Dec 3 2026) */
+    check(/Share your pull/.test(await pg.textContent('.sh-ov .sh-title').catch(() => '')), 'Share pull opens the share sheet with the pull picture');
+    await pg.click('.sh-ov .sh-x').catch(() => {}); await pg.waitForTimeout(300);
     await pg.waitForTimeout(2000); await step('Later', () => pg.click('#pkiLater')); await pg.waitForTimeout(600);
     check(/3,000 new pets hatched/.test(await pill()), 'Later puts all 3,000 in the pill');
     point(after); await pg.reload(); await pg.waitForTimeout(14000); await shut();
