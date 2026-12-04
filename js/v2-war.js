@@ -212,7 +212,7 @@
     var o = d.createElement('div'); o.id = 'wrAge'; o.className = g.winner; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Age won');
     o.innerHTML = '<canvas class="wr-host" id="wrAgeHost" width="96" height="96" aria-hidden="true"></canvas><h2>THE ' + (g.winner === 'L' ? 'LIGHT' : 'DOOM') + ' WINS AGE ' + roman(g.n) + '</h2><div class="wr-term">TECHNOPEPE: ' + esc(pick(LINES.age, g.block)) +
       (g.healed ? '<br>' + esc(LINES.heal[0]) + ' #' + g.healed : '') + (g.raised ? '<br>' + esc(LINES.raise[0]) + ' #' + g.raised : '') + '</div><div class="wr-age">AGE ' + roman(g.n + 1) + ' · <i>' + esc(root.V2Rules.warAgeName(g.n + 1).toUpperCase()) + '</i> BEGINS</div><p class="wr-fine">tap to continue</p>';
-    d.body.appendChild(o); hostOn($('wrAgeHost')); o.addEventListener('click', function () { o.remove(); }); }
+    d.body.appendChild(o); hostOn($('wrAgeHost')); o.addEventListener('click', function () { o.remove(); }); if (root.XcpDock && XcpDock.stepAside) XcpDock.stepAside(o, function () { o.remove(); }); /* steps aside when the player opens a sheet over it */ }
   function start() { css(); paint(); setInterval(function () { var w = world(); if (w && w.tip + '|' + me() !== lastKey.split('|').slice(0, 2).join('|')) { lastKey = ''; paint(); } }, 5000); }
   root.V2War = { paint: paint, LANDS: LANDS, _hostFrame: hostFrame };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
