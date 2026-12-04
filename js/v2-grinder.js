@@ -173,7 +173,7 @@
     var can = pv.ok && !viewOnly() && !PREVIEW, n = max;
     var nextEgg = (Math.floor(meat / G.EGG_EVERY) + 1) * G.EGG_EVERY;
     var chips = [100, 500, 1000].filter(function (k) { return k < max; }), GMAX = 2000, pileN = 0;
-    if (max >= GMAX && a && window.V2Own && V2Own.ownerPets) V2Own.ownerPets(w, a).forEach(function (p) { if (p.hd === a && !p.dead && !p.released) pileN++; });
+    if (max >= GMAX && a && window.V2Own && V2Own.ownerPets) V2Own.ownerPets(w, a).forEach(function (p) { if (!p.dead && !p.released && V2Own.onChain && V2Own.onChain(p, a)) pileN++; });
     box.innerHTML = '<button type="button" class="mgr-x" aria-label="Close">✕</button><span class="mgr-meatchip">MEAT ' + fmt(meat) + '</span>' +
       '<h3 id="mgT">THE MEAT <br>GRINDER<sup>®</sup></h3><p class="mgr-sub">Your junk goes in. Spins and Sausage Eggs come out.</p>' + host(b) +
       '<div class="mgr-cols"><div>' + machine(ids.slice(0, 6)) +
