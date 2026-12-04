@@ -27,7 +27,7 @@ const C = chromium();
 if (!C) { console.log('script-heal-test: ' + pass + ' pass, ' + fail + ' fail (Chrome part skipped: playwright not installed)'); process.exit(fail ? 1 : 0); }
 const exe = process.env.CHROME || (fs.existsSync('/usr/bin/google-chrome') ? '/usr/bin/google-chrome' : undefined);
 const STUB = "<script>window.xcErr=function(w,e){navigator.sendBeacon('/said',w+'|'+(e&&e.message))}</script>";
-let hits = {}, said = [], plan = {};
+let hits = {}, said = [], plan = {}, CUR = '';
 const page = (body) => '<!doctype html><html><head><meta charset="utf-8">' + H.SNIP + STUB + body + '</head><body><p>ok</p></body></html>';
 const PAGES = {
   '/core.html': page('<script src="/a.js"></script><script src="/b.js"></script>'),
@@ -39,13 +39,14 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; hits[u]
   if (u === '/said') { let b = ''; q.on('data', d => b += d); q.on('end', () => { said.push(b); r.writeHead(204); r.end(); }); return; }
   if (PAGES[u]) { r.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-store' }); return r.end(PAGES[u]); }
   if (JS[u]) { const p = plan[u] || 0;
-    if (p === 'always' || (p > 0 && hits[u] <= p)) { if (u === '/b.js') return q.socket.destroy(); r.writeHead(404); return r.end(); } /* a dropped connection and a 404 */
+    /* 'page1': fail while the page has loaded only once (Chrome may retry a dropped connection by itself, so count page loads, not hits) */
+    if (p === 'always' || (p === 'page1' && (hits[CUR] || 0) < 2) || (p > 0 && hits[u] <= p)) { if (u === '/b.js') return q.socket.destroy(); r.writeHead(404); return r.end(); } /* a dropped connection and a 404 */
     r.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-store' }); return r.end(JS[u]); }
   r.writeHead(404); r.end(); });
 (async () => {
   await new Promise(res => srv.listen(0, '127.0.0.1', res)); const O = 'http://127.0.0.1:' + srv.address().port;
   const b = await C.launch(Object.assign({ args: ['--no-sandbox'] }, exe ? { executablePath: exe } : {}));
-  async function run(url, p) { hits = {}; said = []; plan = p; const cx = await b.newContext(), pg = await cx.newPage(), errs = [];
+  async function run(url, p) { hits = {}; said = []; plan = p; CUR = url; const cx = await b.newContext(), pg = await cx.newPage(), errs = [];
     await cx.route(u => !u.href.startsWith(O), r => r.abort());
     pg.on('pageerror', e => errs.push(e.message));
     await pg.goto(O + url, { waitUntil: 'load' }).catch(() => {}); await pg.waitForTimeout(1500); await pg.waitForLoadState('load').catch(() => {}); await pg.waitForTimeout(500);
@@ -55,7 +56,7 @@ const srv = http.createServer((q, r) => { const u = q.url.split('?')[0]; hits[u]
   let r = await run('/core.html', { '/a.js': 1 });
   ok(r.loads === 2 && r.st.A && r.st.B === 1 && !r.errs.length, 'core script fails once: one reload, page whole, no errors ' + JSON.stringify(r));
   ok(r.st.healed === '/a.js' && r.said.some(s => /^script-heal\|\/a\.js/.test(s)), 'the healed page reports script-heal ' + JSON.stringify(r.said));
-  r = await run('/core.html', { '/b.js': 1 });
+  r = await run('/core.html', { '/b.js': 'page1' });
   ok(r.loads === 2 && r.st.B === 1 && !r.errs.length, 'a dropped connection (not just a 404) heals the same way ' + JSON.stringify(r));
   r = await run('/core.html', { '/a.js': 'always' });
   ok(r.loads === 2, 'a script that keeps failing reloads only once, no loop (' + r.loads + ' loads)');
