@@ -14,6 +14,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); i
 /* not lifted, on purpose */
 const EXEMPT = {
   '#bulkRow': 'it IS the pinned bar (v2-dock.js BARS)',
+  '#ptDock': 'it IS a pinned bar (data-dock, pet page tabs)',
   '.fs-edge': 'Fire Sale glow along the bottom edge, pointer-events:none, nothing to cover',
 };
 /* hidden while a sheet is open is not needed for these: they are part of, or answer, a sheet */
