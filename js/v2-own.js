@@ -4,6 +4,7 @@
  *   V2Own.living(w, me)                  this wallet's pets that are alive, not released and not the community pet
  *   V2Own.living(w, me, { zombies: false })  the same without risen zombies
  *   V2Own.isLiving(p, me[, o])           the same test for one pet
+ *   V2Own.kept(w, me)                    living() minus every kind of discard: the one pet count My Pets shows (Dec 4 2026)
  *   V2Own.canEat(p, me[, o])             hungry AND a feed would name it: living, not a risen zombie (zombies eat pets) and NOT
  *                                        discarded in any way (on chain, a discard burn confirming, this browser's Discard pile; Dec 4 2026).
  *                                        o = V2Own.eatOpts(me), read once outside a loop. Nov 25 2026, play-test
@@ -104,12 +105,18 @@
   /* w._rev (Dec 4 2026): bumped when the world's pets are changed in place (a block's changed pets, js/v2-split.js diffInPlace / sideOnly): same
    * world object, same list, same count, so the stamp could not see it and every answer kept per stamp stayed old. */
   function touch(w) { if (w) w._rev = (w._rev || 0) + 1; }
+  /* kept(w, me): THE living-pet count (Dec 4 2026, shared with the My Pets audit, PR 523: G Money's My Pets line said 30,271 pets while the
+   * All chip and the pager said 19,348, the gap was 10,923 on-chain discards). The pets a wallet still has to deal with: living, minus every
+   * kind of discard (on chain, a discard burn confirming, this browser's Discard pile), the same test as canEat. Every count next to the list
+   * asks this, so they all say one number. Kept while the wallet's answers are the same (stamp). */
+  var KEPT = { k: null, out: [] };
+  function kept(w, me) { if (!w || !me) return []; var k = stamp(w, me); if (KEPT.k === k) return KEPT.out.slice(); var eo = eatOpts(me), out = living(w, me).filter(function (p) { return !discarded(p, me, eo); }); KEPT = { k: k, out: out }; return out.slice(); }
   /* memo(w, me, key, fn) (Dec 3 2026, tap robot): a whole-wallet answer kept until the world, its pets, the block, the wallet, the pile or the
    * waiting discards change (stamp). For rules answers that walk every pet (spinsLeft walks the whole game), asked on every repaint. */
   var MM = typeof WeakMap === 'function' ? new WeakMap() : null;
   function memo(w, me, key, fn) { if (!w || !MM) return fn(); var st = stamp(w, me), c = MM.get(w); if (!c || c.st !== st) { c = { st: st, v: {} }; MM.set(w, c); }
     if (Object.prototype.hasOwnProperty.call(c.v, key)) return c.v[key]; return (c.v[key] = fn()); }
   function spinsLeft(w, me, tip, pend) { var R = root.V2Rules; pend = pend || []; return memo(w, me, 'spins|' + tip + '|' + pend.join(','), function () { return R.spinsLeft(w, me, tip, pend); }); }
-  var api = root.V2Own = { touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  var api = root.V2Own = { kept: kept, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);
