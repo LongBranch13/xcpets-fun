@@ -858,6 +858,15 @@
     var leg = all.filter(function (x) { return revEl(x) && x.art.tierIndex >= 3; }).length, ex = Math.round(nS * ET[3] / 10000 + nA * (ST ? ST[3] : 0) / 10000), odd = all.filter(function (x) { return revEl(x) && revStar(x); }).length, exO = nS * oneP + nA * (1 - Math.pow(1 - oneP, V.STENTOR_TRIES || 5));
     var face = leg >= ex * 1.1 ? '🍀 lucky box!' : leg <= ex * 0.85 ? '😤 a bit dry' : '👌 right on average', nm = mix ? 'Box' : isB ? 'Stentorian Shriek Ark' : 'Shock Box';
     return '<div class="pkluck small" title="' + (mix ? 'Shock Box odds per egg: Legendary ' + ET[3] / 100 + '%; Stentorian Shriek Ark: Legendary ' + ST[3] / 100 + '%, 5 tries at a rare find' : nm + ' odds per egg: Legendary ' + T[3] / 100 + '% · Rare ' + T[2] / 100 + '% · Uncommon ' + T[1] / 100 + '% · Common ' + T[0] / 100 + '%.') + ' Plus ' + (isB ? '5 tries at' : '') + ' a 1 in 777 special egg, about 1 in 776 weird hatches and rare Legend eggs.">' + (isB || mix ? '🔊 ' : '⚡ ') + nm + ' luck: <b>' + leg.toLocaleString('en-US') + ' Legendary</b> (average ' + ex.toLocaleString('en-US') + ') · <b>' + odd + ' weird or special</b> (average ' + exO.toFixed(1) + ') · ' + face + '</div>'; }
+  /* pull-dry (Dec 3 2026, pet-type audit fun lens). DISPLAY ONLY. 'Since your last rare find': this browser counts the wallet's box pets
+   * (Shock Box / Ark eggs) between weird or special finds, so a box reveal can say 'first find in 4,120 box pets!' or '2,300 box pets since
+   * your last find'. Every egg rolls fresh (no pity): the line says so. Counted once per pet (the highest pet number counted is kept). */
+  var DRY_KEY = 'xcpets-pull-dry-v1';
+  function revRareP() { return 1 / 777 + (V.RARE_BUCKETS && V.RARE_D ? V.RARE_BUCKETS.reduce(function (a, b) { return a + b[1]; }, 0) / V.RARE_D : 1 / 330); }
+  function revDry(w, all) { if (!ME || !window.V2PullCard) return ''; var box = all.filter(revEl).map(function (x) { return { id: x.id, find: !!revStar(x) }; }); if (!box.length) return '';
+    var m = {}; try { m = JSON.parse(localStorage.getItem(DRY_KEY) || '{}') || {}; } catch (e) { m = {}; }
+    var r = V2PullCard.dryStep(m[ME], box, Math.round(1 / revRareP())); m[ME] = r.rec; try { localStorage.setItem(DRY_KEY, JSON.stringify(m)); } catch (e) { }
+    return r.line ? '<div class="pkdry small">' + r.line + '</div>' : ''; }
   /* hatch-species-filter 2026-10-30 (owner 9:35 PM CT [pt2372u]: 'not a to z but just show particular species'). DISPLAY ONLY: a Species dropdown
    * in the hatch review shows only one species (or Hybrids). It combines with the rarity Show chips (each side counts within the other), Select all shown and paging. */
   function revSp(x) { return (x.hybrid || (x.art && x.art.hybrid) || (V.isHybrid && V.isHybrid(x.species))) ? 'hybrid' : x.species; }
@@ -972,10 +981,10 @@
       '<div class="pkisub">' + (rev.away ? 'While you were away, ' : '') + (rev.away ? 'your ' : 'Your ') + (box ? (nBox > 1 ? nBox + ' boxes' : 'box') : 'eggs') + ' gave you <b>' + n.toLocaleString('en-US') + ' new pet' + (n === 1 ? '' : 's') + '</b></div>' +
       '<div class="pkibars" role="img" aria-label="' + esc([3, 2, 1, 0].map(function (t) { return tiers[t] + ' ' + TIERS[t].label; }).join(', ')) + '">' + bars + '</div>' +
       (cards ? '<div class="pkifinds"><div class="pkbh">' + head + '</div><div class="pkirow">' + cards + '</div></div>' : '') +
-      '<div class="pkicap" aria-hidden="true">' + esc(cap) + '</div>' + rev.luck +
+      '<div class="pkicap" aria-hidden="true">' + esc(cap) + '</div>' + rev.luck + (rev.dry != null ? rev.dry : (rev.dry = revDry(w, all))) +
       '<div class="pkigo">' + (keepL.length ? '<button type="button" class="btn pkibest" id="pkiStar"' + (keepN ? '' : ' disabled') + ' title="Stars them: starred pets are favorites and are never discarded">' + (keepN ? '⭐ Keep the best (star ' + keepL.length + ')' : '★ Best ' + (keepL.length === 1 ? 'one' : keepL.length) + ' starred') + '</button>' : '') +
         '<button type="button" class="btn pkiall" id="pkiAll">See all ' + n.toLocaleString('en-US') + ' &amp; sort ›</button></div>' +
-      '<div class="pkigo pkigo2"><button type="button" class="q" id="pkiKeep" title="Keep every pet. They are already in My Pets.">Done, keep all</button><button type="button" class="q" id="pkiLater" title="Puts a small button at the bottom of the page so you can open this again">Later</button></div></div>';
+      '<div class="pkigo pkigo2">' + (window.V2PullCard && best.length ? '<button type="button" class="q" id="pkiShare" title="One picture of this pull for Telegram or X">📸 Share pull</button>' : '') + '<button type="button" class="q" id="pkiKeep" title="Keep every pet. They are already in My Pets.">Done, keep all</button><button type="button" class="q" id="pkiLater" title="Puts a small button at the bottom of the page so you can open this again">Later</button></div></div>';
     $('packSummary').querySelectorAll('canvas[data-bid]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-bid')]; if (!x) return; try { var fr = petFrames(x, w); paint(c, fr[0]); R.animate(c, fr); } catch (e) { } });
     $('packSummary').querySelectorAll('canvas[data-melt]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-melt')]; if (!x) return; try { /* the pet's face, not its egg or its background: drawn grown up on the magenta key (like the hunger look), key pixels cleared */
         var key = function (col) { var mc = document.createElement('canvas'); mc.width = mc.height = 32; paint(mc, petFrames(Object.assign({}, x, { stage: Math.max(x.stage || 0, 2), art: Object.assign({}, x.art, { background: 'solid', bgColor: col, pattern: 'none', bgV2: false }) }), w)[0]); return mc; };
@@ -991,6 +1000,14 @@
       requestAnimationFrame(tick); root.addEventListener('click', function (e) { if (!e.target.closest('a,button')) fin(); }); }
     $('pkiAll').onclick = function () { rev.intro = false; rev.page = 0; drawReveal(); var g = $('packGrid'); if (g) g.scrollTop = 0; };
     $('pkiKeep').onclick = closeReveal;
+    if ($('pkiShare')) $('pkiShare').onclick = function () { var btn = this; rev && (rev.introDone = 1); btn.disabled = true; /* pull-card (Dec 3 2026): one picture of this pull, shared through the normal share sheet */
+      var pics = best.slice(0, 4).map(function (x) { var c = document.createElement('canvas'); c.width = c.height = 32; try { paint(c, petFrames(x, w)[0]); } catch (e) { c = null; } var oi = revOneIn(w, x);
+        return { img: c, t: x.art.tierIndex, tag: revStar(x) ? revStarLabel(x) : TIERS[x.art.tierIndex].label.toUpperCase(), name: '#' + x.id + ' ' + (V.speciesLabel ? V.speciesLabel(x.species) : x.species), odd: oi ? '💎 1 in ' + (window.PetScore && PetScore.fmtN ? PetScore.fmtN(oi) : oi) : '' }; });
+      var o = { title: $('packTitle').textContent, sub: n.toLocaleString('en-US') + ' new pet' + (n === 1 ? '' : 's'), tiers: tiers, names: TIERS.map(function (t) { return t.label; }), colors: TIER_C, best: pics, cap: cap, luck: rev && rev.luck, dry: rev && rev.dry };
+      V2PullCard.blob(o).then(function (bl) { btn.disabled = false; if (!bl) { toast('Could not draw the picture on this device.'); return; }
+        var txt = '⚡ ' + V2PullCard.plain(o.title) + ' ' + tiers[3].toLocaleString('en-US') + ' Legendary' + (star.length ? ', ' + star.length + ' rare find' + (star.length > 1 ? 's' : '') : '') + '. ' + cap + ' @XCPets';
+        if (window.V2Share && V2Share.open) V2Share.open(best[0].id, btn, { card: bl, title: '📸 Share your pull', text: txt, noGif: true, name: 'xcpets-pull.png' });
+        else { var a = document.createElement('a'); a.href = URL.createObjectURL(bl); a.download = 'xcpets-pull.png'; document.body.appendChild(a); a.click(); a.remove(); } }); };
     root.querySelectorAll('.pkistar').forEach(function (b) { b.onclick = function () { rev.introDone = 1; toggleKeep(+b.getAttribute('data-keep')); drawReveal(); }; });
     if ($('pkiStar')) $('pkiStar').onclick = function () { rev.introDone = 1; var add = keepL.filter(function (id) { return !isKept(id); }); if (!add.length) return;
       var l = keptIds().concat(add); try { localStorage.setItem(keepKey(), JSON.stringify(l)); } catch (e) { } try { document.dispatchEvent(new CustomEvent('xcpets-stars')); } catch (e) { }
