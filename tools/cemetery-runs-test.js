@@ -89,9 +89,10 @@ const mid = res.filter(r => r.n >= 300).sort((a, b) => a.n - b.n)[0]; [big, mid]
 /* 3. engine: synthetic zombie meal through the real handle (zombie = a pet of the owner marked as zombie) */
 const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner);
 console.log('\nzombies in the live world: ' + Zs.length);
-/* fixture-ok: the zombie must still be able to eat at nb (Dec 4 2026: #93723 aged out and the meal checks went red): the rules' own pre-sign
- * check passes its exact per-pet meal for the first 40 picks */
-const zo = Zs.find(Z => { const L = (owners[Z.owner] || []).filter(id => id !== Z.id).slice(0, 40); if (L.length < 2) return false; const P = V.cemRunsPlan(w, 'zfeed', Z.id, L, Z.owner, nb); return !!(P && P.length === 1 && !V.sendBlock(w, P[0], tip, { me: Z.owner })); });
+/* a zombie that can eat right now (Dec 4 2026: the first one with 3+ offerable pets, #93723, stopped accepting meals as the chain moved on
+ * (a Mythic-fed or full zombie), so all three engine checks went red with no code change): the rules' own check before signing picks it */
+const zo = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3) return false; const e = L.filter(id => id !== Z.id).slice(0, 40), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
+  return p && p.length === 1 && !V.sendBlock(w, p[0], tip, { me: Z.owner }); }) || Zs.find(Z => (owners[Z.owner] || []).length >= 3);
 if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, 40), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
   if (!pl) console.log('  (zombie meal runs plan is null: discarded pets are hidden from the list)'); else {
   const extra = pl.map(q => ({ tx_index: tx++, tx_hash: 'e'.repeat(64 - String(tx).length) + tx, block_index: nb, source: zo.owner, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
