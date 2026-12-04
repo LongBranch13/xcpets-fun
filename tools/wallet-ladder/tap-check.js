@@ -33,6 +33,7 @@ const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', ''), WHY =
  *   label-lies  choosing the option the box already shows changes the list (the box is not showing the filter that is really on)
  *   any-hides   the "Any" / "All ..." option shows fewer items than another option of the same box
  *   empty-no-why an option empties the list and nothing on screen says why (no "no ... match", no way back)
+ * Same action, same numbers (always on): see ACTIONS below.
  * --shots DIR saves a phone screenshot of each page after load, of each new dialog, and after the presses, for the look review. */
 const WHY_DEPTH = +opt('--why-depth', 5); /* --why-depth N: longer caller chains */
 const LABELS = A.includes('--labels'), SHOTS = opt('--shots', '');
@@ -158,6 +159,40 @@ async function labelPass(pg, add, checked) {
     await tap(b.cur);
   }
 }
+/* SAME ACTION, SAME NUMBERS (Dec 4 2026, Jake: Daily Loot's "Do it all in one burn" said 1,007 pets / ~11,739 XCPETS while My Pets'
+ * Daily chores, the very same burn, said it feeds 8; "did all the audits look for these types of things?"). On every page, before the presses:
+ *   numbers-differ  two places that show the same action (or the same count) show different pets or XCPETS
+ *   cost-not-signed the XCPETS / pets on the button differ from the confirm sheet the button opens (the burn the wallet is asked to sign)
+ * ACTIONS: each one-burn action with every place it is shown, and the button whose sheet is the truth. COUNTS: one fact shown in several
+ * places. A new banner or button for an existing action goes in its row here, so the robot checks it with the others. */
+const ACTIONS = [
+  { name: 'Daily chores (one burn)', places: ['.td-chores i', '#dcRow .dc-note'], press: '#dcBtn' },
+  { name: 'Feed all hungry', places: ['#bFeedHungry .cost'], press: '#bFeedHungry' }
+];
+const COUNTS = [{ name: 'hungry pets', re: '([\\d,]+)\\s+hungry\\b' }];
+const NUMS = (sels) => sels.map(sel => { const el = document.querySelector(sel); if (!el || !el.offsetParent) return null; const t = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim();
+  const num = (re) => { const m = t.match(re); return m ? Number(m[1].replace(/,/g, '')) : null; };
+  return { sel, t: t.slice(0, 140), pets: num(/(?:feeds|feeding)?\s*([\d,]+) pets?\b/), xcp: num(/([\d,]+(?:\.\d+)?) XCPETS/), busy: /working out/i.test(t) }; });
+const COUNT_AT = (re) => { const R = new RegExp(re, 'i'), out = []; document.querySelectorAll('body *').forEach(el => { if (!el.offsetParent || el.closest('[hidden],.reveal:not(.show)')) return;
+  const t = (el.innerText || '').replace(/\s+/g, ' '); const m = t.match(R); if (!m || t.length > 200) return; if ([].some.call(el.children, c => R.test((c.innerText || '').replace(/\s+/g, ' ')))) return; /* the smallest element that says it */
+  out.push({ n: Number(m[1].replace(/,/g, '')), t: t.trim().slice(0, 80), id: el.id || el.className || el.tagName }); }); return out; };
+const near = (a, b) => a == null || b == null || Math.abs(a - b) <= Math.max(1, Math.abs(b) * 0.005); /* "about 11,739" may round */
+async function agreePass(pg, add) {
+  for (const A of ACTIONS) {
+    let got = []; for (let k = 0; k < 20; k++) { got = (await pg.evaluate(NUMS, A.places).catch(() => [])).filter(Boolean); if (!got.some(g => g.busy)) break; await pg.waitForTimeout(1000); }
+    got = got.filter(g => g.pets != null || g.xcp != null); if (!got.length) continue;
+    for (const g of got.slice(1)) if (!near(g.pets, got[0].pets) || !near(g.xcp, got[0].xcp))
+      add('numbers-differ', A.name + ': "' + got[0].t + '" (' + got[0].sel + ') but "' + g.t + '" (' + g.sel + ')', A.name);
+    const ok = await pg.evaluate((sel) => { const b = document.querySelector(sel); if (!b || b.disabled || !b.offsetParent) return false; b.click(); return true; }, A.press).catch(() => false); if (!ok) continue;
+    let cf = null; for (let k = 0; k < 30 && !cf; k++) { await pg.waitForTimeout(500); cf = await pg.evaluate(() => { const a = document.getElementById('cfAmt'), box = document.getElementById('confirmBox'); if (!a || !box || !box.offsetParent) return null;
+      const t = (document.getElementById('cfBody').innerText || '').replace(/\s+/g, ' '), m = t.match(/feeding ([\d,]+)/); return { xcp: Number(a.textContent.replace(/[^\d.]/g, '')), pets: m ? Number(m[1].replace(/,/g, '')) : null }; }).catch(() => null); }
+    if (cf) { for (const g of got) if (!near(g.xcp, cf.xcp) || (cf.pets != null && !near(g.pets, cf.pets)))
+        add('cost-not-signed', A.name + ': "' + g.t + '" (' + g.sel + ') but its confirm sheet asks to sign ' + cf.xcp.toLocaleString('en-US') + ' XCPETS' + (cf.pets != null ? ' feeding ' + cf.pets.toLocaleString('en-US') + ' pets' : ''), A.name);
+      await pg.evaluate(() => { const n = document.getElementById('cfNo'); if (n) n.click(); }).catch(() => {}); await pg.waitForTimeout(500); }
+  }
+  for (const C of COUNTS) { const at = await pg.evaluate(COUNT_AT, C.re).catch(() => []), ns = [...new Set(at.map(x => x.n))];
+    if (ns.length > 1) add('numbers-differ', C.name + ': ' + at.map(x => '"' + x.t + '"').join(' vs '), C.name); }
+}
 let shotN = 0;
 async function shot(pg, rung, page, what) { if (!SHOTS) return; try { fs.mkdirSync(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, [rung, page.replace(/[^a-z0-9]+/gi, '_'), String(++shotN).padStart(3, '0'), what.replace(/[^a-z0-9]+/gi, '_').slice(0, 30)].join('-') + '.png') }); } catch (e) {} }
 
@@ -201,6 +236,7 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
       const open = async () => { await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 }); return steady(pg, page); };
       try { if (!(await open())) { add('never-loaded', 'the world never arrived (180 s)'); await pg.close(); continue; } } catch (e) { add('load-failed', String(e.message || e).slice(0, 160)); await pg.close(); continue; }
       const done = new Set(), t0 = Date.now(); let n = 0, worst = { ms: 0 }, escapes = 0; const dlgSeen = new Set(), checked = new Set();
+      if (look === 0) await agreePass(pg, add); /* same action, same numbers (counts the first look only) */
       if (LABELS) await labelPass(pg, add, checked);
       await shot(pg, rung, page, 'loaded');
       while (n < MAX_TAPS && Date.now() - t0 < PAGE_S * 1000) {

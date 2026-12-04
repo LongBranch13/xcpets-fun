@@ -8,6 +8,7 @@ import MEMES from './memes.json';
 import TOKENS from './tokens.json';
 import AUTO from './auto-config.json'; /* automatic posts: every switch defaults to off */
 import FAST_NAMES from './fast-names.json'; /* raid boss names + Pantheon seat titles for the fast lane (tools/hatchbot-fast-test.js --write) */
+import MEME_MOODS from './meme-moods.json'; /* Jake's memes by mood for the Swamp Report, daily recap and Keeper of the Week (Dec 4 2026) */
 import { autoTick, claimKeys, preview as autoPreview } from './auto.js';
 import { statusLines } from './fast.mjs';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
@@ -690,7 +691,7 @@ async function scheduled(env) {
   /* Burn watch (hatchbot/burnwatch.js): every 10 minutes, player burns stuck in the mempool or no burns confirming; same recipients */
   try { const r = await burnWatch(env, tg, Date.now()); if (r && (r.alert || r.remind || r.clear || r.bad)) console.log("burnwatch", JSON.stringify(r)); } catch (e) { console.log("burnwatch failed", e && e.message); }
   /* Automatic chain posts (hatchbot/auto.js). Does nothing unless auto-config.json has announce:true and a feature switched on. */
-  try { const r = await autoTick(env, AUTO, tg, Date.now(), { pets: autoPets, fastNames: FAST_NAMES }); if (r && !r.off && (r.sent || r.queued || r.error)) console.log("auto", JSON.stringify(r)); } catch (e) { console.log("auto failed", e && e.message); }
+  try { const r = await autoTick(env, AUTO, tg, Date.now(), { pets: autoPets, fastNames: FAST_NAMES, memes: MEME_MOODS }); if (r && !r.off && (r.sent || r.queued || r.error)) console.log("auto", JSON.stringify(r)); } catch (e) { console.log("auto failed", e && e.message); }
 }
 async function autoPets() { const S = await loadPets(); return { tip: S.tip, d: S.d, rows: S.rows, maxId: S.rows.length ? S.rows[S.rows.length - 1][0] : 0 }; }
 /* Page error reports (owner Nov 22 2026: "hatchbot worker"). Every xcpets.fun page carries a tiny reporter (tools/build-err-report.js)
@@ -744,7 +745,7 @@ const worker = {
       const t0 = Date.now(); let err = null;
       /* {"auto":"preview","back":144}: what the automatic posts would say for the last N blocks. Sends nothing, writes no KV. */
       if (body.auto === "preview") {
-        let out = null; try { out = await autoPreview(AUTO, { back: Math.min(+body.back || 144, 432), pets: autoPets }); } catch (e) { err = String(e && e.stack || e); }
+        let out = null; try { out = await autoPreview(AUTO, { back: Math.min(+body.back || 144, 432), pets: autoPets, memes: MEME_MOODS }); } catch (e) { err = String(e && e.stack || e); }
         return new Response(JSON.stringify({ ms: Date.now() - t0, err, config: AUTO, preview: out }), { headers: { "content-type": "application/json" } });
       }
       try { await handleUpdate(E, { message: { message_id: 1, date: Math.floor(Date.now() / 1e3), chat: { id: body.chat || 0, type: "private" }, from: { id: 0, first_name: "Test" }, text: String(body.text || "/help"), reply_to_message: body.reply ? { from: { is_bot: true } } : void 0 } }); } catch (e) { err = String(e && e.stack || e); }

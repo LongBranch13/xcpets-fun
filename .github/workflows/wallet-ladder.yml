@@ -58,10 +58,12 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
-      # The plain big rungs (huge, biggest, giant) run on main and nightly only (Dec 4 2026). The big-wallet load, cemetery and tap
-      # checks (bigload, cemetery, taps-giant, taps-gmoney) still run on every pull request.
+      # The plain big rungs (huge, biggest, giant) run on main and nightly only (Dec 4 2026). The big-wallet load and cemetery checks
+      # (bigload, cemetery) still run on every pull request. The tap robot (taps-giant, taps-gmoney) runs on main and nightly until the 3
+      # slow taps it found on its first PR run are fixed (Jake chose this Dec 4 2026, PR 510: Motel PICK THIS PAIR, Shop Refresh, Rare Room
+      # season bar); the fix puts it back on pull requests.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":false},{"name":"biggest","lane":16,"rungs":"biggest","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true}]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":false},{"name":"biggest","lane":16,"rungs":"biggest","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true}]') }}
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

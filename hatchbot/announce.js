@@ -116,12 +116,30 @@ async function tgFile(method, field, file, name, caption) {
   return false;
 }
 tgFile.n = 0;
+/* Jake's memes on update posts (Dec 4 2026, "use the memes in my ALLMEMES folder for hatchbot update posts"): hatchbot/meme-moods.json sorts
+ * them by mood (pictures in hb-memes/). A prepared series post takes "meme": a mood, a file under hb-memes/, or false for none (default: a
+ * fresh "update" meme, never the same one twice in a series); a typed update takes --meme MOOD|FILE|none. A post that fits a photo caption
+ * goes out as the picture (uploaded, nothing for Telegram to fetch); a longer one keeps its text and shows the meme as a large preview on top. */
+const MEMES = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot', 'meme-moods.json'), 'utf8')); } catch (e) { return null; } })();
+function memePick(spec, seed, used) {
+  if (spec === false || spec === 'none' || !MEMES || !MEMES.moods) return null;
+  const s = spec == null || spec === true || spec === '' ? 'update' : String(spec);
+  if (/\.png$/i.test(s)) return /^[A-Za-z0-9][A-Za-z0-9._\/-]*\.png$/.test(s) && !s.includes('..') && fs.existsSync(path.join(ROOT, 'hb-memes', s)) ? s : null;
+  const pool = MEMES.moods[s] || MEMES.moods.update || [], fresh = pool.filter(f => !(used && used.has(f))), list = fresh.length ? fresh : pool;
+  if (!list.length) return null;
+  const f = list[h32(String(seed)) % list.length]; if (used) used.add(f); return f;
+}
+async function postMeme(file, text) {
+  if (text.length <= 1000) return tgFile('sendPhoto', 'photo', fs.readFileSync(path.join(ROOT, 'hb-memes', file)), path.basename(file), text);
+  return tg('sendMessage', { text, link_preview_options: { url: (MEMES.base || 'https://xcpets.fun/hb-memes/') + file, prefer_large_media: true, show_above_text: true } });
+}
 async function post(ev, ctx, w) {
   const text = clean(ev.text);
   if (ev.art && ctx && !NO_ART && text.length <= 1000 && Date.now() - T_START < ART_BUDGET_MS) {
     let a = null; try { a = require('./art.js').event(ctx, w, ev.art); } catch (e) { console.log('art skipped for ' + ev.key + ': ' + (e && e.message)); }
     if (a) { const ok = a.type === 'photo' ? await tgFile('sendPhoto', 'photo', a.file, a.name, text) : await tgFile('sendAnimation', 'animation', a.file, a.name, text); if (ok) return true; }
   }
+  if (ev.meme) { console.log('meme: hb-memes/' + ev.meme); const ok = await postMeme(ev.meme, text); if (ok) return ok; }
   return say(text);
 }
 
@@ -368,11 +386,11 @@ async function main() {
     const U = JSON.parse(fs.readFileSync(f, 'utf8')), posts = (U.posts || []).filter(x => x && x.text);
     if (!posts.length) throw new Error('no posts in ' + f);
     if (!DRY && posts.some(x => /\{[A-Z_]+\}/.test(x.text))) throw new Error('unfilled placeholder in ' + f + ' (e.g. {OPEN}): fill it in before posting');
-    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null; let bad = 0;
-    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
+    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null, used = new Set(), name = path.basename(f); let bad = 0;
+    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null, meme: x.art && !NO_ART ? null : memePick(x.meme, name + ':' + i, used) }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
       console.log('post ' + (i + 1) + '/' + posts.length + ': ' + (!ok ? 'FAILED' : UNSURE > u0 ? 'UNSURE (check the group)' : 'sent')); await new Promise(r => setTimeout(r, 2500)); }
     process.exit(bad || UNSURE ? 1 : 0); }
-  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await tg('sendMessage', { text: '📣 XCPETS update\n\n' + t, disable_web_page_preview: true }); process.exit(ok && !UNSURE ? 0 : 1); }
+  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await post({ key: 'update', text: '📣 XCPETS update\n\n' + t, meme: memePick(opt('--meme'), t) }); process.exit(ok && !UNSURE ? 0 : 1); }
   if (!STATE) throw new Error('--state FILE is required');
   const st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : null, first = !st, S = st || { v: 1, posted: [] };
   const t0 = Date.now(), { V, w, tip, ctx } = replay(); console.log('replayed to block ' + tip + ' in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s');
