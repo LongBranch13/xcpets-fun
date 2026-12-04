@@ -159,19 +159,36 @@
     for (var r = 0; r < 2; r++) { var ry = 140 + r * 22; px(x, '#000', 16, ry, 22, 2); px(x, '#000', W - 38, ry, 22, 2); }
     for (var s = 0; s < 3; s++) { px(x, '#000', 20 + s * 7, 132, 2, 48); px(x, '#000', W - 34 + s * 7, 132, 2, 48); px(x, '#000', 19 + s * 7, 130, 4, 2); px(x, '#000', W - 35 + s * 7, 130, 4, 2); } }
   /* cem-raise-easy (Nov 24 2026): the REST sign hangs over the right gate post (it sat on the fence rails and looked cut off at the edge) */
-  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); px(x, '#000', bx - 1, by - 1, 26, 15); px(x, '#6b4a2a', bx, by, 24, 13); x.font = '4px "Press Start 2P", monospace'; x.textAlign = 'center'; x.fillStyle = '#f3e2b8';
-    x.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), bx + 12, by + 6); x.fillText('REST', bx + 12, by + 11); x.textAlign = 'left'; }
+  /* the sign is drawn once into its own small canvas and copied each frame (Dec 3 2026, G Money's 30k-pet wallet: drawing its two lines of
+   * text every frame was the scene's biggest cost, ~16% of the main thread at 4x CPU, the whole time the page was open) */
+  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); var k = S.k || 1, key = S.total + '|' + k, B = S.board;
+    if (!B || B._key !== key) { B = S.board = document.createElement('canvas'); B._key = key; B.width = Math.ceil(26 * k); B.height = Math.ceil(15 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(0, 0, 26, 15); y.fillStyle = '#6b4a2a'; y.fillRect(1, 1, 24, 13); y.font = '4px "Press Start 2P", monospace'; y.textAlign = 'center'; y.fillStyle = '#f3e2b8';
+      y.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), 13, 7); y.fillText('REST', 13, 12);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.boardWait) { S.boardWait = 1; document.fonts.ready.then(function () { S.board = null; }); } }
+    x.drawImage(B, 0, 0, B.width, B.height, bx - 1, by - 1, 26, 15); }
   /* tap tags: a small pixel label that bobs under the altar and the candle circle, so both read as things to press */
-  function tag(x, s, cx, y, t, hv, col) { x.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 6, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
-    px(x, '#000', a - 1, b - 1, w + 2, 9); px(x, hv ? '#ffc93c' : col, a, b, w, 7); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, hv ? '#ffc93c' : col, Math.round(cx), b - 2, 1, 2);
-    x.fillStyle = '#140f24'; x.textAlign = 'center'; x.fillText(s, Math.round(cx), b + 5.5); x.textAlign = 'left'; }
+  /* the label is drawn once per text, colour and scale into a small canvas and copied each frame (Dec 3 2026: text every frame was the scene's
+   * biggest cost on G Money's page, see board) */
+  function tagImg(s, bg) { var k = S.k || 1, key = s + '|' + bg + '|' + k, T = S.tags || (S.tags = {}), C = T[key]; if (C) return C;
+    var m = document.createElement('canvas').getContext('2d'); m.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(m.measureText(s).width) + 6;
+    C = document.createElement('canvas'); C.w = w; C.width = Math.ceil((w + 2) * k); C.height = Math.ceil(9 * k); var y = C.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+    y.fillStyle = '#000'; y.fillRect(0, 0, w + 2, 9); y.fillStyle = bg; y.fillRect(1, 1, w, 7); y.font = '4px "Press Start 2P", monospace'; y.fillStyle = '#140f24'; y.textAlign = 'center'; y.fillText(s, 1 + w / 2, 6.5);
+    T[key] = C; if (document.fonts && document.fonts.status !== 'loaded' && !S.tagWait) { S.tagWait = 1; document.fonts.ready.then(function () { S.tags = {}; S.board = null; }); } return C; }
+  function tag(x, s, cx, y, t, hv, col) { var bg = hv ? '#ffc93c' : col, C = tagImg(s, bg), w = C.w, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
+    x.drawImage(C, 0, 0, C.width, C.height, a - 1, b - 1, w + 2, 9); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, bg, Math.round(cx), b - 2, 1, 2); }
   function outline(x, a, b, w, h) { x.strokeStyle = '#ffc93c'; x.lineWidth = 1; x.strokeRect(a + 0.5, b + 0.5, w - 1, h - 1); }
   function mort(x, t) { var m = MORT, sw = reduced() ? 0 : Math.round(Math.sin(t / 500)), hv = S.hov === 'mort' || S.sel === 'mort';
     px(x, '#000', m.x - 5, m.y - 26, 12, 27); px(x, '#3a3046', m.x - 4, m.y - 16, 10, 15); px(x, '#c9a27a', m.x - 3, m.y - 23, 8, 7); px(x, '#000', m.x - 1, m.y - 20, 1, 1); px(x, '#000', m.x + 3, m.y - 20, 1, 1); px(x, '#8c8c96', m.x - 3, m.y - 17, 8, 2);
     px(x, '#1c1824', m.x - 5, m.y - 26, 12, 3); px(x, '#1c1824', m.x - 3, m.y - 29, 8, 3); px(x, '#2a2232', m.x - 4, m.y - 1, 4, 2); px(x, '#2a2232', m.x + 2, m.y - 1, 4, 2);
     var lx = m.x + 9, ly = m.y - 12 + sw; px(x, '#000', lx - 1, ly - 1, 6, 8); px(x, '#ffd166', lx, ly + 1, 4, 5); px(x, '#fff3b0', lx + 1, ly + 2, 2, 2); x.save(); x.globalAlpha = 0.1; px(x, '#ffd166', lx - 4, ly - 4, 12, 14); x.restore();
     if (hv) outline(x, m.x - 7, m.y - 31, 22, 33); S.hits.push({ x: m.x - 7, y: m.y - 31, w: 22, h: 33, k: 'mort' }); }
-  function bubble(x, s, bx, by) { x.font = '5px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 8; bx = Math.max(2, Math.min(W - w - 2, bx)); px(x, '#000', bx + 1, by + 1, w, 11); px(x, '#fff8e1', bx, by, w, 11); px(x, '#fff8e1', bx + 4, by + 11, 3, 3); x.fillStyle = '#1b1b1b'; x.fillText(s, bx + 4, by + 8); return { x: bx, y: by, w: w + 1, h: 14 }; }
+  function bubble(x, s, bx, by) { var k = S.k || 1, B = S.bub; /* drawn once per line and scale, copied each frame (see tagImg) */
+    if (!B || B._key !== s + '|' + k) { var m = document.createElement('canvas').getContext('2d'); m.font = '5px "Press Start 2P", monospace'; var w0 = Math.ceil(m.measureText(s).width) + 8;
+      B = S.bub = document.createElement('canvas'); B._key = s + '|' + k; B.w = w0; B.width = Math.ceil((w0 + 1) * k); B.height = Math.ceil(14 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(1, 1, w0, 11); y.fillStyle = '#fff8e1'; y.fillRect(0, 0, w0, 11); y.fillRect(4, 11, 3, 3); y.font = '5px "Press Start 2P", monospace'; y.fillStyle = '#1b1b1b'; y.fillText(s, 4, 8);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.bubWait) { S.bubWait = 1; document.fonts.ready.then(function () { S.bub = null; }); } }
+    var w = B.w; bx = Math.max(2, Math.min(W - w - 2, bx)); x.drawImage(B, 0, 0, B.width, B.height, bx, by, w + 1, 14); return { x: bx, y: by, w: w + 1, h: 14 }; }
   /* the seance circle (restored Oct 29 2026 from the earlier scene art, drawing unchanged; moved right of the path so the REST sign stays clear): six candles round a moon stone, lit while a seance panel is open */
   /* shared 8-bit candle bits: a flickering flame (3 shapes), a stepped glow and a smoke thread that drifts up and fades */
   function flame(x, cx, top, t, i, col, core, big) { var rm = reduced(), k = rm ? 0 : Math.floor(t / 110 + rnd(i) * 7 + Math.sin(t / 370 + i) * 1.5) % 3, sw = rm ? 0 : [0, -1, 1][Math.floor(t / 190 + i * 3) % 3], fh = 3 + (k === 1 ? 1 : 0) + (big || 0);
@@ -217,7 +234,17 @@
       flame(x, cx, cy - h, t, j + 31, col, lit || fl > 0.1 ? '#e6ffd8' : '#fff3b0', big); smoke(x, cx, cy - h - 4 - big, t, j + 21, 2); });
     if (lit && !rm) { for (var s = 0; s < 6; s++) { var k = (t / 900 + s / 6) % 1, sx = a.x + a.w / 2 - 6 + ((s * 7) % 12) + Math.round(Math.sin(t / 300 + s) * 2); x.save(); x.globalAlpha = (1 - k) * 0.6; px(x, s % 2 ? '#7dff6a' : '#c9ffb0', sx, Math.round(a.y + 4 - k * 22), 1, 1); x.restore(); } }
     if (hv) outline(x, a.x - 3, a.y - 9, a.w + 6, a.h + 10); tag(x, 'RAISE', a.x + a.w / 2, a.y + 34, t, hv, '#fff3b0'); S.hits.push({ x: a.x - 3, y: a.y - 9, w: a.w + 6, h: a.h + 10, k: 'altar' }); }
-  function draw(t) { var x = S.x; if (!x) return; if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
+  /* SCENE BUDGET (Dec 3 2026, place audit 4: on Evan's wallet at 4x CPU the scene's frames were ~40% of the main thread while the altar and the
+   * zombie feed sheet were busy, so their taps froze ~1 s): the pixel scene draws at most ~24 frames a second (FRAME_MS; its motion is slow sine
+   * bobbing, so nobody sees the difference), and not at all while a full-screen sheet (#cemSac) covers it: it looks again twice a second. */
+  var FRAME_MS = 40;
+  /* also while the altar is open (Dec 3 2026, Jake's cemetery freeze report): with a big Discard pile the scene behind the altar took ~25% of the
+   * main thread at 4x CPU while the altar's own canvas, tiles and slider were working. */
+  function covered() { var e = document.getElementById('cemSac'), a = document.getElementById('cemAltar'); return !!(e && e.isConnected) || !!(a && !a.hidden && a.firstChild); }
+  function draw(t) { var x = S.x; if (!x) return;
+    if (S.drawn && t - S.drawn < FRAME_MS && S.raf) { S.raf = !reduced() && !S.off && !S.hid ? requestAnimationFrame(draw) : 0; return; }
+    if (covered()) { S.raf = 0; if (!S.cw) S.cw = setTimeout(function () { S.cw = 0; kick(); }, 500); return; } S.drawn = t;
+    if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
     if (!S.sky) S.sky = buildSky(); if (!S.layer) S.layer = buildLayer();
     sky(x, t); x.drawImage(S.layer, 0, HZ, W, H - HZ, 0, HZ, W, H - HZ); fog(x, t); wisps(x, t); gate(x); board(x); seance(x, t); altar(x, t); mort(x, t);
     if (!reduced() && t - S.lt > 12000) { S.lt = t; S.line = (S.line + 1) % LINES.length; } var top = []; if (S.say || (!reduced() && t - S.lt < 4000)) top.push(bubble(x, S.say || LINES[S.line], MORT.x - 6, MORT.y - 64));
@@ -302,7 +329,10 @@
     var resB = function (main) { return '<button type="button" class="btn' + (main ? ' cv2-gold' : ' ghost cv2-small') + '" data-res="' + p.id + '"' + (ready ? '' : ' disabled title="Needs ' + min + ' halo points"') + '>😇 Resurrect · ' + Math.round(res.chance * 100) + '%' + (main ? ' <small>' + fmt(V.cemCost(w, 'resurrect', b)) + '</small>' : '') + '</button>'; };
     var acts = '', why = '';
     if (on && mine) {
-      if (v.feral || (!v.mfed && v.hungerLeft <= 144)) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
+      /* CURED (Dec 3 2026, place audit 4: Evan's cured zombies showed "Add halo points" and "Resurrect 62%"): the rules refuse every meal,
+       * halo pledge and Resurrection of a Mythic-fed zombie (cemHandle / cemSendWhy 'cured forever'), so its card offers none of them. */
+      if (v.mfed) { acts = ''; why = '<b>Cured by a Mythic meal.</b> It never gets hungry and can never be hunted. A cured zombie takes no halo points and can\'t try a Resurrection: it stays your zombie for good.'; }
+      else if (v.feral || v.hungerLeft <= 144) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
       else if (ready) { acts = resB(true) + halo(false) + (v.mfed ? '' : feed(false));
         /* honest-mg-copy + mg-odds-ceiling: on a violet (Mythic) grave the roll is one try and the odds stop at the rules' ceiling. */
         var cl = p.mgDead && window.V2MgRoad ? V2MgRoad.capLine(w, p, b) : '';
@@ -370,7 +400,12 @@
       var t = $('cemStage'), c2 = t.value; t.innerHTML = '<option value="">All stages</option>' + Object.keys(sg).sort(function (a, c) { return a - c; }).map(function (k) { return '<option value="' + k + '">' + esc(sg[k]) + '</option>'; }).join(''); t.value = c2; if (t.value !== c2) t.value = ''; }
     function gateLine() { return on ? (pub ? '' : ' 🧪 Owner test: until launch only grave #' + CE.OWNER_GRAVE + ' can be raised, by the owner wallet.') : ' 🕯️ Raising the dead opens at block ' + (gate == null ? '(set at launch)' : fmt(gate)) + '; until then the finder is read-only.'; }
     function graveCount() { return st.total || (st.index ? st.index.length : 0); }
-    function status() { $('status').textContent = fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.' + gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : ''); }
+    /* FLOW (Dec 3 2026, place audit 4, Jake: "offer better UI and flow"): on a phone the "Do this next" card (a feral zombie, a Resurrection
+     * that's ready) sat ~1,500 px down, under the scene, the guide and a long paragraph of rules. The paragraph is now one line with the rules
+     * folded under "Fine print", and "Do this next" sits right under the scene (see nextBox below). */
+    function status() { var el = $('status'), fine = (gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : '')).trim();
+      el.innerHTML = esc(fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.') + (fine ? ' <button type="button" class="linkish cv2-fine" aria-expanded="false">Fine print ▾</button><span class="cv2-fine-t" hidden> ' + esc(fine) + '</span>' : '');
+      var fb = el.querySelector('.cv2-fine'); if (fb) fb.onclick = function () { var t = el.querySelector('.cv2-fine-t'), op = !!t.hidden; t.hidden = !op; fb.setAttribute('aria-expanded', String(op)); fb.textContent = op ? 'Fine print ▴' : 'Fine print ▾'; }; }
     function canRaise(p) { if (!on || !p || !p.raisable) return false; var wp = w.byId && w.byId[p.id]; if (p.restOwner) return !!(ME === p.restOwner && wp && !V.cemGraveWhy(w, wp, ME, b)); if (!pub) return p.id === CE.OWNER_GRAVE && ME === CE.OWNER; if (wp && V.cemGraveWhy && V.cemGraveWhy(w, wp, ME, b)) return false; return true; }
     /* grave-engrave: "you can afford it" = you can raise this grave and your Discard pile holds a living pet of the rarity it needs.
      * The pile's best rarity is worked out once per page paint (myBest), never per card. */
@@ -414,7 +449,7 @@
     var door = (function () { try { return sessionStorage.getItem('xcpets-cem-door') || ''; } catch (e) { return ''; } })();
     var doorBar = document.createElement('div'); doorBar.className = 'cv2-doors'; doorBar.id = 'cemDoors'; doorBar.setAttribute('role', 'tablist'); doorBar.setAttribute('aria-label', 'What do you want to do?');
     var nextBox = document.createElement('div'); nextBox.className = 'cv2-next'; nextBox.id = 'cemNext'; nextBox.hidden = true;
-    zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs);
+    var sc0 = $('cemCard') || $('cemScene'); if (sc0 && sc0.parentNode) sc0.parentNode.insertBefore(nextBox, sc0.nextSibling); else zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs); /* FLOW: the one most urgent thing right under the scene */
     function setDoor(k, user) { door = k; if (user) { try { sessionStorage.setItem('xcpets-cem-door', k); } catch (e) {} }
       var raise = k === 'raise'; zombies(); }
     function into(el) { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
@@ -535,7 +570,7 @@
     [pTop, pBot].forEach(function (el) { el.addEventListener('click', onPager); el.addEventListener('change', onPgIn); });
     /* "Raise at the altar": load the altar module on first use, then open the seance panel for that grave (hidden until the gate; owner test: grave #2, owner wallet) */
     /* owner's raise flow (Oct 29 2026 8:35 PM CT), step 1: click a gravestone to begin raising that dead pet (the whole stone, not only the button) */
-    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; return p && p.dead ? { id: p.id, raisable: 1, owner: p.owner, name: p.name } : null; }
+    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; if (!p || !p.dead) return null; /* the same grave row the list uses (rarity, species, Mythic), so a grave opened from 'Unsent offering saved' is not shown as 'undefined' (Dec 3 2026) */ var r = null; try { r = window.V2GraveIndex && V2GraveIndex.compactPet ? V2GraveIndex.compactPet(p, b, V, w) : null; } catch (e) { r = null; } if (r) { r.raisable = r.raisable == null ? 1 : r.raisable; return r; } return { id: p.id, raisable: 1, owner: p.owner, name: p.name, tier: p.tier | 0, spl: V.petSpeciesLabel ? V.petSpeciesLabel(p) : (p.species || '') }; }
     /* never-grade-in-a-tap (Dec 2 2026): the 💎 rarity of a grave comes from PetScore, which grades a big world in the background now; the
      * open grave's line is drawn again when that grading lands (it froze 5.4 s per tap at laptop speed when the page held the whole game) */
     document.addEventListener('xcpets-score-ready', function () { var bx = $('cemDetail'); if (bx && bx.isConnected && st.detailId) showDetail(st.detailId, 1); });
