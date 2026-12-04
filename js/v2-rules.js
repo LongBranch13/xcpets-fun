@@ -242,7 +242,7 @@
   function petTh5(w, p, b) { var th = p && p.community && b != null && b >= ACTIVATE_COMMUNITY_100X_BLOCK ? COMMUNITY_THRESHOLDS : thresholdsFor(p.species, b); if (!p || p.community || !mythicDiscountOn(b) || !w || !w.mythicOwners) return th[5];
     var q = w.mythicOwners[p.owner]; if (q == null || q > b || th[5] <= MYTHIC_DISCOUNT_CARE) return th[5]; return MYTHIC_DISCOUNT_CARE; }
   /** frDeadAt(w, p, b, A): the pet was dead at block A (same death clock as liveAt; pure). */
-  function frDeadAt(w, p, b, A) { if (frMythic(w, p, b)) return false; return frClockDead(p, A); }
+  function frDeadAt(w, p, b, A) { if (p.warKill && warKillHolds(p) && A >= p.warKill.block) return true; if (frMythic(w, p, b)) return false; return frClockDead(p, A); }
   function frClockDead(p, A) { var last = p.lastFed != null ? p.lastFed : p.hatchBlock; if (p.clockFrom != null) last = Math.max(last, p.clockFrom); return (day(last) + NEGLECT_DAYS + 1) * BLOCKS_PER_DAY <= clock(A); }
   function frOwnedAt(w, p, src, A) { var moved = p.lastGot != null && p.lastGot > A; return p.owner === src ? !moved : moved && !!w.leftBy && w.leftBy[p.id] === src; }
   /** refList(w, src, A, b): the signer's eater list at anchor A (see above). Same function for the planner (A = tip) and the rules (A from the tag). */
@@ -710,6 +710,7 @@
   var ACTIVATE_WAR_BLOCK = null; /* <<< ETERNAL WAR GATE: set by the daily rules bundle (about 1 hour out). null = off, replay unchanged */
   var WAR_COST = HD_COST, WAR_LANDS = 9, WAR_MID = 4, WAR_CLASH_PUSH = 1, WAR_DUEL_PUSH = 3, WAR_SET_HIT = 4, WAR_DUELS_PER_DAY = 1, WAR_KEEP = 60, WAR_ODDS_CAP = 7500; /* Jake Dec 4 2026: the bigger army wins at most 75% of Clashes (parts per 10,000) */
   var WAR_RANK_N = { champion: 25, demon: 10, hero: 5, demonborn: 5, zombie: 5, veteran: 3, soldier: 1 };
+  var WAR_KILL_PCT = 2, WAR_KILL_MAX = 20, WAR_KILL_DUST = 1; /* DEATH LINE (Jake Dec 4 2026): a lost Clash kills 2% of the losing side's death line (at least 1, at most 20); each kill gives a winning wallet 1 Gear Dust */
   var WAR_VET_WINS = 3; /* CIRCUS KEKIMUS (Jake Dec 4 2026): a free pet with 3 arena wins is a Veteran x3; an egg bred from two Veterans is War-born and starts as one */
   var WAR_RANK_LABEL = { champion: 'Champion', demon: 'Demon', hero: 'Hero', demonborn: 'Demon-born', zombie: 'Zombie', veteran: 'Veteran', soldier: 'Soldier' };
   var WAR_SIDE_LABEL = { L: 'Light', D: 'Doom' }, WAR_AGES = ['Egypt', 'Rome', 'The Middle Ages', 'The Vikings', 'The Cannons', 'The Age of Steel', 'Space'];
@@ -719,13 +720,17 @@
   function warOther(s) { return s === 'L' ? 'D' : 'L'; }
   function warAgeName(n) { return WAR_AGES[((n | 0) - 1 + WAR_AGES.length * 1000) % WAR_AGES.length]; }
   function warW(w) { return w.war || (w.war = { age: 1, ageFrom: ACTIVATE_WAR_BLOCK, line: WAR_MID, day: day(ACTIVATE_WAR_BLOCK), joined: {}, ps: {}, next: {}, ens: {}, at: {}, fall: {}, redeem: {},
-    kit: {}, duel: {}, clashes: [], duels: [], ages: [], meals: {}, won: { L: 0, D: 0 }, nDuel: 0, nClash: 0, cand: {}, born: {} }); }
+    kit: {}, duel: {}, clashes: [], duels: [], ages: [], meals: {}, won: { L: 0, D: 0 }, nDuel: 0, nClash: 0, cand: {}, born: {}, dl: {}, kills: {}, nKill: 0 }); }
   /** warVet(w, p): a Veteran of Circus Kekimus: WAR_VET_WINS arena wins (p.wins, any fight) or War-born (bred from two Veterans while the war was on). Pure. */
   function warVet(w, p) { return !!p && ((p.wins || 0) >= WAR_VET_WINS || !!(w.war && w.war.born && w.war.born[p.id] != null)); }
+  /** warKillHolds(p): a pet killed on the death line stays dead until a new life (raised as a zombie, or resurrected after the kill). */
+  function warKillHolds(p) { return !(p.zombie && !p.zombie.end) && !(p.clockFrom != null && p.clockFrom > p.warKill.block); }
+  /** warDeathOk(w, p): can stand on the death line: a free Soldier, never a Veteran, a locked pet, a God or a Mythic (Jake Dec 4 2026). */
+  function warDeathOk(w, p) { return !!p && !p.community && !warLock(w, p) && !warVet(w, p) && !p.mythicCare && !p.ascended && !p.mythicGod && !p.mgDead; }
   /** warBred(w, A, B, kid, b): an egg bred from two Veterans while the war is on is War-born (kept in w.war, the pet itself is unchanged). */
   function warBred(w, A, B, kid, b) { if (!warOn(b) || !warVet(w, A) || !warVet(w, B)) return; var W = warW(w); (W.born || (W.born = {}))[kid.id] = b; }
   /** warDead(p, b): the pet is dead or gone at block b (pure: never calls liveAt, so the war can't move anyone's live-state bookkeeping). */
-  function warDead(p, b) { if (!p || p.released || p.community) return true; if (isZ(p)) return false; if (p.mgDead && !p.mgDead.over) return true; /* eaten by an unleash (a Mythic God's old record keeps .over) */ if (p.mythicCare || p.ascended) return false;
+  function warDead(p, b) { if (!p || p.released || p.community) return true; if (isZ(p)) return false; if (p.warKill && warKillHolds(p) && b >= p.warKill.block) return true; if (p.mgDead && !p.mgDead.over) return true; /* eaten by an unleash (a Mythic God's old record keeps .over) */ if (p.mythicCare || p.ascended) return false;
     var last = p.lastFed != null ? p.lastFed : p.hatchBlock; if (p.clockFrom != null) last = Math.max(last, p.clockFrom);
     return clock(b) >= (day(last) + NEGLECT_DAYS + 1) * BLOCKS_PER_DAY; }
   /** warFit(w, p, a, b): pet p can fight for wallet a at block b (a's, alive or a zombie, not discarded). */
@@ -790,16 +795,31 @@
     ws.forEach(function (a) { P0.wallets[a] = A[s].wallets[a]; P0.n += A[s].wallets[a]; });
     if (w.pantryDay == null) w.pantryDay = day(fb);
     ws.forEach(function (a) { var P = pantryRec(w, a); P.bal = r8(P.bal + m); P.won = r8((P.won || 0) + m); W.meals[a] = (W.meals[a] || 0) + 1; });
-    var dx = sha(h + ':XCPETS:v2:war-drop:' + d), da = warPickWallet(P0, dx), dk = da ? warGive(w, da, s, dx.slice(12)) : null;
-    W.nClash++; var C = { n: W.nClash, day: d, block: fb, age: W.age, L: A.L.n, D: A.D.n, roll: roll, of: 10000, pL: pL, win: s, from: W.line, meals: ws.length, meal: m, drop: da ? { a: da, side: s, k: dk } : null };
+    var dx = sha(h + ':XCPETS:v2:war-drop:' + d), da = warPickWallet(P0, dx), dk = da ? warGive(w, da, s, dx.slice(12)) : null, kl = warKills(w, warOther(s), s, fb, h + ':' + d, P0);
+    W.nClash++; var C = { n: W.nClash, day: d, block: fb, age: W.age, L: A.L.n, D: A.D.n, roll: roll, of: 10000, pL: pL, win: s, from: W.line, meals: ws.length, meal: m, drop: da ? { a: da, side: s, k: dk } : null, killed: kl };
     var ag = warPush(w, s, WAR_CLASH_PUSH, fb, hx, null, AA); C.line = ag ? (s === 'L' ? WAR_LANDS - 1 : 0) : W.line; if (ag) C.ageWon = ag.n;
     W.clashes.push(C); if (W.clashes.length > WAR_KEEP) W.clashes.shift();
-    w.log.push({ block: fb, tx: null, kind: 'warclash', msg: 'ETERNAL WAR Clash (Age ' + C.age + '): the ' + WAR_SIDE_LABEL[s] + ' won (' + A.L.n + ' Light vs ' + A.D.n + ' Doom) and took a land' + (ws.length ? ' · ' + ws.length + ' wallet' + (ws.length === 1 ? '' : 's') + ' got 1 Pantry meal' : '') + (da ? ' · ' + WAR_GEAR_LABEL[s][dk] + ' dropped for ' + da.slice(0, 10) + '…' : ''), war: { clash: C.n, side: s } }); }
+    w.log.push({ block: fb, tx: null, kind: 'warclash', msg: 'ETERNAL WAR Clash (Age ' + C.age + '): the ' + WAR_SIDE_LABEL[s] + ' won (' + A.L.n + ' Light vs ' + A.D.n + ' Doom) and took a land' + (ws.length ? ' · ' + ws.length + ' wallet' + (ws.length === 1 ? '' : 's') + ' got 1 Pantry meal' : '') + (da ? ' · ' + WAR_GEAR_LABEL[s][dk] + ' dropped for ' + da.slice(0, 10) + '…' : '') + (kl.length ? ' · ' + kl.length + ' fell on the ' + WAR_SIDE_LABEL[warOther(s)] + ' death line (#' + kl.map(function (k) { return k.id; }).join(', #') + ')' : ''), war: { clash: C.n, side: s, killed: kl.length } }); }
+  /** warKills(w, lose, win, b, h, P0): the losing side's death line loses WAR_KILL_PCT% (at least 1, at most WAR_KILL_MAX), picked by hash h from
+   *  the pets on it (so a wallet with more pets there loses more). Each kill is a normal death (a Cemetery grave, raise and resurrect work as
+   *  ever) and gives WAR_KILL_DUST Gear Dust to a winning bigger-half wallet (P0, by army size). */
+  function warKills(w, lose, win, b, h, P0) { var W = w.war, DL = W.dl || {}, line = [], out = [];
+    Object.keys(DL).map(Number).sort(function (x, y) { return x - y; }).forEach(function (id) { var p = w.byId[id];
+      if (p && DL[id] <= b && W.at[id] === p.owner && W.ps[id] === lose && W.joined[p.owner] && warFit(w, p, p.owner, b) && warDeathOk(w, p)) line.push(p); });
+    if (!line.length) return out; var n = Math.min(line.length, WAR_KILL_MAX, Math.max(1, Math.floor(line.length * WAR_KILL_PCT / 100))), R = stream('XCPETS:v2:war-kill:' + h);
+    for (var i = 0; i < n; i++) { var j = R() % line.length, p = line.splice(j, 1)[0], by = warPickWallet(P0, sha(h + ':kill:' + p.id));
+      p.warKill = { block: b, clash: W.nClash + 1, by: win, killer: by || null }; liveAt(w, p, b);
+      delete DL[id2(p)]; delete W.ps[p.id]; delete W.next[p.id]; delete W.at[p.id]; if (W.ens[p.owner]) W.ens[p.owner] = W.ens[p.owner].filter(function (x) { return x !== p.id; });
+      if (by) { w.dust = w.dust || {}; w.dust[by] = dustOf(w, by) + WAR_KILL_DUST; W.kills[by] = (W.kills[by] || 0) + 1; }
+      W.nKill = (W.nKill || 0) + 1; out.push({ id: p.id, owner: p.owner, by: by || null }); }
+    return out; }
+  function id2(p) { return p.id; }
+
   function warAgeWin(w, s, b, h, tx, AA) { var W = w.war, rec = { n: W.age, name: warAgeName(W.age), winner: s, block: b, tx: tx || null, from: W.ageFrom }, by = (AA || warArmies(w, b)).by;
     if (s === 'L') { var z = warHealPick(w, b, h, by); if (z) { warHeal(w, z, b, tx); rec.healed = z.id; } var f = warRedeemPick(w, b, h, by); if (f) { W.redeem[f.id] = b; rec.redeemed = f.id; } }
     else { var g = warRaisePick(w, b, h, by); if (g) { warRaise(w, g, b, tx); rec.raised = g.id; } }
     W.ages.push(rec); W.won[s]++; W.age++; W.ageFrom = b; W.line = WAR_MID;
-    Object.keys(W.next).map(Number).sort(function (x, y) { return x - y; }).forEach(function (id) { var to = W.next[id]; if (to === 'H') { delete W.ps[id]; delete W.at[id]; } else W.ps[id] = to; }); W.next = {};
+    Object.keys(W.next).map(Number).sort(function (x, y) { return x - y; }).forEach(function (id) { var to = W.next[id]; if (to === 'H') { delete W.ps[id]; delete W.at[id]; if (W.dl) delete W.dl[id]; } else W.ps[id] = to; }); W.next = {};
     w.log.push({ block: b, tx: tx || null, kind: 'warage', msg: 'ETERNAL WAR: the ' + WAR_SIDE_LABEL[s] + ' won Age ' + rec.n + ' (' + rec.name + ')' + (rec.healed ? ' · #' + rec.healed + ' was healed into a God' : '') + (rec.redeemed ? ' · Fallen God #' + rec.redeemed + ' was redeemed' : '') + (rec.raised ? ' · #' + rec.raised + ' rose as a zombie' : '') + ' · Age ' + W.age + ' (' + warAgeName(W.age) + ') begins', war: { age: rec.n, side: s } });
     return rec; }
   function warHashPick(list, h, salt) { if (!list.length) return null; list.sort(function (x, y) { return x.id - y.id; }); return list[parseInt(sha(h + ':' + salt).slice(0, 8), 16) % list.length]; }
@@ -832,7 +852,10 @@
         if (!p) return 'no pet #' + id; if (p.owner !== a) return '#' + id + ' is not yours'; if (hdHidden(p, a, b)) return '#' + id + ' is discarded'; if (warDead(p, b)) return '#' + id + ' is dead';
         var lk = warLock(w, p); if (lk) return '#' + id + ' is a ' + warRank(w, p).label + ': it always fights for the ' + WAR_SIDE_LABEL[lk] + ' (no order needed)';
         var on = warEnlisted(w, id, a) ? W.ps[id] : null; if (t.side === 'H' && !on) return '#' + id + ' is not enlisted';
-        if (on === t.side) return '#' + id + ' already fights for the ' + WAR_SIDE_LABEL[on]; if (on && W.next[id]) return '#' + id + ' already moves when the next Age begins (once per Age)'; }
+        if (t.death && !warDeathOk(w, p)) return '#' + id + ' can’t go to the death line (only free Soldiers: never a Veteran, a God or a Mythic)';
+        if (t.death && on === t.side && (W.dl || {})[id]) return '#' + id + ' is already on the death line';
+        if (t.death && on && on !== t.side) return '#' + id + ' fights for the ' + WAR_SIDE_LABEL[on] + ': move it first, then send it to the death line';
+        if (on === t.side && !t.death) return '#' + id + ' already fights for the ' + WAR_SIDE_LABEL[on]; if (on && on !== t.side && W.next[id]) return '#' + id + ' already moves when the next Age begins (once per Age)'; }
       return paid + 1e-12 >= r8(t.ids.length * WAR_COST) ? null : 'below the cost: 1 dander per pet (' + t.ids.length + ' dander)'; }
     if (!(paid + 1e-12 >= WAR_COST)) return 'below the 1 dander cost';
     if (t.op === 'pledge') { var g = w.byId[t.petId]; if (!g) return 'no pet #' + t.petId; if (g.owner !== a) return '#' + t.petId + ' is not yours';
@@ -843,8 +866,11 @@
       if (!B) return 'no pet #' + t.theirs; if (warSideOf(w, B, b) !== so || !warRank(w, B).champ) return '#' + B.id + ' is not a Champion of the ' + WAR_SIDE_LABEL[so] + ' in the war';
       if (bh === null) return 'block hash pending'; return null; }
     return 'unknown war order'; }
-  function warEnlistIds(w, a, s, ids, b) { var W = w.war, L = W.ens[a] || (W.ens[a] = []), has = {}, moved = 0; L.forEach(function (id) { has[id] = 1; });
-    ids.forEach(function (id) { var old = W.at[id]; if (old && old !== a) { if (W.ens[old]) W.ens[old] = W.ens[old].filter(function (x) { return x !== id; }); delete W.ps[id]; delete W.next[id]; }
+  function warEnlistIds(w, a, s, ids, b, death) { var W = w.war, L = W.ens[a] || (W.ens[a] = []), has = {}, moved = 0, DL = W.dl || (W.dl = {}); L.forEach(function (id) { has[id] = 1; });
+    ids.forEach(function (id) { var old = W.at[id]; if (old && old !== a) { if (W.ens[old]) W.ens[old] = W.ens[old].filter(function (x) { return x !== id; }); delete W.ps[id]; delete W.next[id]; delete DL[id]; }
+      if (death) DL[id] = b; /* DEATH LINE: from this block a lost Clash can kill it */
+      if (s === 'H') delete DL[id]; /* sending home takes it off the death line at once (it still leaves the army when the next Age begins) */
+      if (W.at[id] === a && W.ps[id] === s && death) return;
       if (W.at[id] === a && W.ps[id]) { W.next[id] = s; moved++; return; } /* an enlisted Soldier moves (or goes home) when the next Age begins */
       W.at[id] = a; W.ps[id] = s; if (!has[id]) { has[id] = 1; L.push(id); } });
     W.ens[a] = L.filter(function (id) { return W.at[id] === a; }).sort(function (x, y) { return x - y; }); return moved; }
@@ -853,8 +879,8 @@
     if (t.op === 'join') return L(r, 'war', 'joined the Eternal War: every Champion, Hero, Demon and zombie of this wallet fights for its side', { war: { op: 'join' } });
     if (t.op === 'enlist' || t.op === 'all') { var ids = t.op === 'all' ? warAllIds(w, a, t.side, b) : t.ids.slice();
       if (t.op === 'all') ids = ids.slice(0, Math.max(1, Math.floor(Number(amt) / WAR_COST + 1e-6)));
-      var mv = warEnlistIds(w, a, t.side, ids, b), nw = ids.length - mv, tl = t.side === 'H' ? 'home' : 'the ' + WAR_SIDE_LABEL[t.side];
-      return L(r, 'war', (fresh ? 'joined the Eternal War · ' : '') + (nw ? 'enlisted ' + nw + ' Soldier' + (nw === 1 ? '' : 's') + ' for ' + tl : '') + (nw && mv ? ' · ' : '') + (mv ? mv + ' Soldier' + (mv === 1 ? '' : 's') + ' will move to ' + tl + ' when Age ' + (W.age + 1) + ' begins' : ''), { war: { op: t.op, side: t.side, n: ids.length, moved: mv, ids: ids.slice(0, 50) } }); }
+      var mv = warEnlistIds(w, a, t.side, ids, b, !!t.death), nw = ids.length - mv, tl = t.side === 'H' ? 'home' : 'the ' + WAR_SIDE_LABEL[t.side];
+      return L(r, 'war', (fresh ? 'joined the Eternal War · ' : '') + (nw ? (t.death ? 'sent ' : 'enlisted ') + nw + ' Soldier' + (nw === 1 ? '' : 's') + (t.death ? ' to the DEATH LINE' : '') + ' for ' + tl : '') + (nw && mv ? ' · ' : '') + (mv ? mv + ' Soldier' + (mv === 1 ? '' : 's') + ' will move to ' + tl + ' when Age ' + (W.age + 1) + ' begins' : ''), { war: { op: t.op, side: t.side, death: !!t.death, n: ids.length, moved: mv, ids: ids.slice(0, 50) } }); }
     if (t.op === 'pledge') { W.fall[t.petId] = { block: b, how: 'pledge', tx: r.tx_hash }; return L(r, 'war', 'Mythic God #' + t.petId + ' was pledged to the Doom: it is a FALLEN GOD now', { war: { op: 'pledge', god: t.petId } }); }
     if (t.op === 'duel') { var A = w.byId[t.mine], B = w.byId[t.theirs], my = warSideOf(w, A, b), so = warOther(my), sa = snapshot(A, w), sb = snapshot(B, w);
       if (warFullSet(W, a, my)) sa.setBonus = (sa.setBonus || 0) + WAR_SET_HIT; if (warFullSet(W, B.owner, so)) sb.setBonus = (sb.setBonus || 0) + WAR_SET_HIT;
@@ -879,8 +905,9 @@
     if (op === 'join') return [{ tag: 'pet:war:IN', amount: WAR_COST, label: 'Join the Eternal War' }];
     if (op === 'all') { var n = Math.max(1, warAllIds(w, o.me, o.side, b).length); return [{ tag: 'pet:war:' + o.side + ':ALL', amount: r8(n * WAR_COST), label: 'Enlist all ' + n + ' free Soldiers for the ' + WAR_SIDE_LABEL[o.side], n: n }]; }
     if (op === 'enlist') { var ids = o.ids.slice().sort(function (x, y) { return x - y; }), out = [], cur = [], to = o.side === 'H' ? 'Send home' : 'Enlist';
-      ids.forEach(function (id) { var nx = cur.concat([id]); if (('pet:war:' + o.side + ':' + warIdCode(nx)).length > MAX_TAG_BYTES) { out.push(cur); cur = [id]; } else cur = nx; }); if (cur.length) out.push(cur);
-      return out.map(function (g) { return { tag: 'pet:war:' + o.side + ':' + warIdCode(g), amount: r8(g.length * WAR_COST), label: to + ' ' + g.map(function (x) { return '#' + x; }).join(', ') + (o.side === 'H' ? '' : ' for the ' + WAR_SIDE_LABEL[o.side]), n: g.length }; }); }
+      var sd = o.side + (o.death && o.side !== 'H' ? 'X' : ''); if (o.death && o.side !== 'H') to = 'Send to the DEATH LINE:';
+      ids.forEach(function (id) { var nx = cur.concat([id]); if (('pet:war:' + sd + ':' + warIdCode(nx)).length > MAX_TAG_BYTES) { out.push(cur); cur = [id]; } else cur = nx; }); if (cur.length) out.push(cur);
+      return out.map(function (g) { return { tag: 'pet:war:' + sd + ':' + warIdCode(g), amount: r8(g.length * WAR_COST), label: to + ' ' + g.map(function (x) { return '#' + x; }).join(', ') + (o.side === 'H' ? '' : ' for the ' + WAR_SIDE_LABEL[o.side]), n: g.length, death: !!(o.death && o.side !== 'H') }; }); }
     if (op === 'pledge') return [{ tag: 'pet:war:PL:' + o.god, amount: WAR_COST, label: 'Pledge #' + o.god + ' to the Doom' }];
     if (op === 'duel') return [{ tag: 'pet:war:DU:' + o.mine + ':' + o.theirs, amount: WAR_COST, label: 'Champion Duel #' + o.mine + ' vs #' + o.theirs }];
     return []; }
@@ -889,11 +916,12 @@
       nextClash: dayStart(day(nb) + 1), clashes: W ? W.clashes.slice(-10) : [], duels: W ? W.duels.slice(-10) : [], ages: W ? W.ages.slice(-20) : [], cost: WAR_COST };
     if (!W || !w.byId) return o; var AA = warArmies(w, nb); o.army = { L: AA.L, D: AA.D };
     o.duelToday = { L: !!(W.duel.L && W.duel.L.day === day(nb) && W.duel.L.n >= WAR_DUELS_PER_DAY), D: !!(W.duel.D && W.duel.D.day === day(nb) && W.duel.D.n >= WAR_DUELS_PER_DAY) };
-    if (me) { var Y = AA.by[me] || { L: 0, D: 0 }, en = { L: 0, D: 0 }, lock = { L: 0, D: 0 }, mv = 0;
-      (W.ens[me] || []).forEach(function (id) { if (W.at[id] === me && W.ps[id]) { en[W.ps[id]]++; if (W.next[id]) mv++; } });
+    o.kills = { total: W.nKill || 0, pct: WAR_KILL_PCT, max: WAR_KILL_MAX, dust: WAR_KILL_DUST };
+    if (me) { var Y = AA.by[me] || { L: 0, D: 0 }, en = { L: 0, D: 0 }, lock = { L: 0, D: 0 }, mv = 0, dl = { L: 0, D: 0 }, dlIds = [];
+      (W.ens[me] || []).forEach(function (id) { if (W.at[id] === me && W.ps[id]) { en[W.ps[id]]++; if (W.next[id]) mv++; if ((W.dl || {})[id]) { dl[W.ps[id]]++; dlIds.push(id); } } });
       for (var i = 0; i < w.pets.length; i++) { var p = w.pets[i]; if (p.owner !== me || !warFit(w, p, me, nb)) continue; var lk = warLock(w, p); if (lk) lock[lk]++; }
       o.me = { joined: !!W.joined[me], army: Y, enlisted: en, locked: lock, moving: mv, half: Y.L > Y.D ? 'L' : Y.D > Y.L ? 'D' : null, kit: W.kit[me] || { L: {}, D: {} }, meals: W.meals[me] || 0,
-        fullSet: { L: warFullSet(W, me, 'L'), D: warFullSet(W, me, 'D') } }; }
+        fullSet: { L: warFullSet(W, me, 'L'), D: warFullSet(W, me, 'D') }, deathLine: dl, deathIds: dlIds, kills: (W.kills || {})[me] || 0, dust: dustOf(w, me) }; }
     return o; }
   /* a piece still on a dead pet (not a zombie, not grave-locked) is spare too: the end-of-block sweep takes it off anyway, and the page's finished world
    * already shows it in the stash, so the preview and the replay agree (found by tools/gear-forge-test.js: 138 such pieces in one wallet) */
@@ -3235,8 +3263,8 @@
     if (a === 'WAR') { /* THE ETERNAL WAR (unknown tag = community food before ACTIVATE_WAR_BLOCK) */
       if (p.length === 3 && p[2] === 'IN') return { action: 'war', op: 'join' };
       if (p.length === 4 && /^[LD]$/.test(p[2]) && p[3] === 'ALL') return { action: 'war', op: 'all', side: p[2] };
-      if (p.length === 4 && /^[LDH]$/.test(p[2]) && t.length <= MAX_TAG_BYTES && /^[1-9A-V][0-9A-V]{0,5}(\.[1-9A-V][0-9A-V]{0,5})*$/.test(p[3])) { var wids = p[3].split('.').map(function (x) { return parseInt(x, 32); });
-        for (var wdi = 1; wdi < wids.length; wdi++) if (!(wids[wdi] > wids[wdi - 1])) return { action: 'invalid' }; return { action: 'war', op: 'enlist', side: p[2], ids: wids }; }
+      if (p.length === 4 && /^[LDH]X?$/.test(p[2]) && p[2] !== 'HX' && t.length <= MAX_TAG_BYTES && /^[1-9A-V][0-9A-V]{0,5}(\.[1-9A-V][0-9A-V]{0,5})*$/.test(p[3])) { var wids = p[3].split('.').map(function (x) { return parseInt(x, 32); });
+        for (var wdi = 1; wdi < wids.length; wdi++) if (!(wids[wdi] > wids[wdi - 1])) return { action: 'invalid' }; return { action: 'war', op: 'enlist', side: p[2].charAt(0), death: p[2].length === 2, ids: wids }; }
       if (p.length === 4 && p[2] === 'PL' && idOk(p[3])) return { action: 'war', op: 'pledge', petId: n(3) };
       if (p.length === 5 && p[2] === 'DU' && idOk(p[3]) && idOk(p[4]) && n(3) !== n(4)) return { action: 'war', op: 'duel', mine: n(3), theirs: n(4) };
       return { action: 'invalid' }; }
@@ -3454,6 +3482,7 @@
       return clock(cemDue(p.zombie.fedAt, CEM_FERAL_BLOCKS + CEM_CRUMBLE_BLOCKS, b));
     }
     if (p.mgDead && !p.mgDead.over) return clock(p.mgDead.block);
+    if (p.warKill && warKillHolds(p)) return clock(p.warKill.block); /* ETERNAL WAR: fell in a Clash */
     var last = p.lastFed != null ? p.lastFed : p.hatchBlock;
     if (last == null) return null;
     if (p.clockFrom != null) last = Math.max(last, p.clockFrom);
@@ -3728,6 +3757,7 @@
     if (p.liveSlots) { p.liveSlots.forEach(function (sl) { if (p.openSlots.indexOf(sl) < 0) p.openSlots.push(sl); }); p.openSlots.sort(function (a, b) { return V2_SLOTS.indexOf(a) - V2_SLOTS.indexOf(b); }); p.capacity = p.openSlots.length; } // slots = max(live, v2)
     if (w.bags && w.bags[p.id]) unbag(w, p); /* any-slot rolls: a bagged piece frees up once its slot opens */
     if (p.mgDead || p.mythicGod) mgLive(p); /* MYTHIC GOD: an eaten Mythic is dead (its zombie is handled next); a Mythic God never dies */
+    if (p.warKill && b >= p.warKill.block && warKillHolds(p)) { p.dead = true; p.deathBlock = clock(p.warKill.block); p.neglected = false; } /* ETERNAL WAR death line (set only after its gate): killed in a Clash; a raise or resurrection is a new life */
     if (p.zombie) cemLive(p, b); /* CEMETERY LOOP: a zombie lives on its hunger clock (only ever set after the gate) */
     if (w._retireDirty) w._retireDirty.push(p.id); /* dead-pet retire: this pet changed, so the next sweep rechecks it */
     earnMark(w, p);
@@ -7400,8 +7430,8 @@
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, jxGate: function () { return ACTIVATE_JX_BLOCK; }, jxOn: jxOn, JX_ORDER: JX_ORDER, JX_TO: JX_TO, _setJxActivation: function (b) { ACTIVATE_JX_BLOCK = b == null ? null : Number(b); }, _grantJx: grantJx, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
-    warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW,
-    WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },
+    warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warDeathOk: warDeathOk, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW,
+    WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, KILL_PCT: WAR_KILL_PCT, KILL_MAX: WAR_KILL_MAX, KILL_DUST: WAR_KILL_DUST, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
     graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },

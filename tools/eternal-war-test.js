@@ -104,6 +104,37 @@ ok(L2.some(l => l.kind === 'rejected' && /already fought today/.test(l.msg)), 'a
 ok(/already fought today/.test(V.sendBlock(w2, { tag: 'pet:war:DU:' + S1.id + ':' + K1.id, amount: 1e-8 }, b1 + 2, { me: LA }) || ''), 'pre-sign: refuses the second duel too');
 w2 = null;
 
+/* 4b. DEATH (Jake Dec 4 2026: "pets should be able to kill and die"): only free Soldiers a player sends to the death line can die; a lost Clash kills
+ *     2% of that side's death line (at least 1, at most 20); the dead are normal Cemetery graves and each kill gives 1 Gear Dust to a winning wallet. */
+ok(P('pet:war:LX:1.A').death === true && P('pet:war:DX:1').side === 'D' && P('pet:war:L:1').death === false && P('pet:war:HX:1').action === 'invalid', 'pet:war:LX / DX send Soldiers to the death line (no HX)');
+const dPlan = V.warPlans(w0, 'enlist', { side: 'L', ids: free.slice(0, 2), death: true }, nb)[0];
+ok(/^pet:war:LX:/.test(dPlan.tag) && dPlan.death && /DEATH LINE/.test(dPlan.label), 'the death plan says DEATH LINE: ' + dPlan.tag);
+ok(/can.t go to the death line/.test(V.sendBlock(w0, { tag: 'pet:war:LX:' + S1.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: LA }) || '') || /always fights/.test(V.sendBlock(w0, { tag: 'pet:war:LX:' + S1.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: LA }) || ''), 'pre-sign: a Champion can never be sent to the death line');
+const myth = w0.pets.find(p => p.owner && !p.community && (p.mythicCare || p.ascended) && !V.warLock(w0, p) && V.warFit(w0, p, p.owner, last));
+if (myth) ok(/can.t go to the death line/.test(V.sendBlock(w0, { tag: 'pet:war:LX:' + myth.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: myth.owner }) || ''), 'pre-sign: Mythic #' + myth.id + ' stays immortal (refused)');
+ok(!V.warDeathOk(w0, w0.byId[S1.id]) && !V.warDeathOk(w0, K1) && (!god || !V.warDeathOk(w0, god)) && w0.pets.filter(p => p.owner && !p.community && p.mythicCare).slice(0, 50).every(p => !V.warDeathOk(w0, p)), 'warDeathOk: Champions, Gods and Mythics never');
+const dOk = a => (owners[a] || []).filter(p => !V.warLock(w0, p) && V.warDeathOk(w0, p) && free.indexOf(p.id) < 0 && dSplit.indexOf(p.id) < 0);
+const LW = Object.keys(owners).sort().find(a => a !== DA && a !== LA && dOk(a).length >= 6);
+const lD = dOk(LW).slice(0, 6).map(p => p.id),
+  dD = dOk(DA).slice(0, 6).map(p => p.id);
+ok(lD.length === 6 && dD.length === 6 && V.warDeathOk(w0, w0.byId[lD[0]]), 'death-line fixtures: wallet ' + LW.slice(0, 10) + ' for the Light, the Doom wallet for the Doom');
+const deathR = [].concat(V.warPlans(w0, 'enlist', { side: 'L', ids: lD, death: true }, nb).map(q => row(LW, q.tag, nb, q.amount)),
+  V.warPlans(w0, 'enlist', { side: 'D', ids: dD, death: true }, nb).map(q => row(DA, q.tag, nb, q.amount)),
+  [row(LW, 'pet:war:H:' + lD[5].toString(32).toUpperCase(), nb + 1)]);
+const dustAt = (w, a) => (w.dust && w.dust[a]) || 0;
+let wd = run(deathR, b1 + 1); const WD = wd.war, CD = WD.clashes[0], kl = CD.killed || [], loseD = CD.win === 'L' ? 'D' : 'L', lineIds = (loseD === 'L' ? lD.slice(0, 5) : dD);
+ok(lD.slice(0, 5).every(id => WD.dl[id] || kl.some(k => k.id === id)) && !WD.dl[lD[5]], 'death line set by LX/DX; sending #' + lD[5] + ' home took it off at once');
+ok(kl.length === 1 && lineIds.indexOf(kl[0].id) >= 0, 'the ' + CD.win + ' won the Clash: 1 of the ' + loseD + ' death line\'s ' + lineIds.length + ' fell (#' + (kl[0] || {}).id + ')');
+const dead = kl[0] && wd.byId[kl[0].id];
+if (!(lD.slice(0, 5).every(id => WD.dl[id]) && !WD.dl[lD[5]])) console.log('  dl', lD.map(id => [id, WD.dl[id], WD.ps[id], WD.at[id] && WD.at[id].slice(0, 6)]), warLogs(wd).filter(l => l.kind === 'rejected').slice(-3).map(l => l.msg));
+ok(dead && dead.dead && dead.deathBlock === V.clock(b1) && dead.warKill.block === b1 && !WD.ps[dead.id] && !WD.at[dead.id] && !WD.dl[dead.id], 'the fallen Soldier is dead from the Clash block (a normal grave) and left the army');
+ok(kl[0] && kl[0].by && dustAt(wd, kl[0].by) === dustAt(w0, kl[0].by) + 1 && V.warHalf(V.warArmies(wd, b1).by[kl[0].by] || { L: 0, D: 0 }, CD.win) !== undefined, 'the kill gave 1 Gear Dust to winning wallet ' + ((kl[0] || {}).by || '').slice(0, 10));
+ok((loseD === 'L' ? dD : lD.slice(0, 5)).every(id => !wd.byId[id].dead), 'the winning side\'s death line lost nobody');
+ok(warLogs(wd).some(l => /fell on the .* death line/.test(l.msg)), 'the Clash log names the fallen');
+const iD = V.warInfo(wd, DA, b1 + 2); if (iD.me.deathLine.D !== dD.filter(id => !wd.byId[id].dead).length) console.log('  info', iD.me.deathLine, iD.me.enlisted, dD.map(id => [WD.dl[id], WD.ps[id], (WD.at[id] || '').slice(0, 6), (WD.ens[DA] || []).indexOf(id)])); ok(iD.kills.pct === 2 && iD.kills.max === 20 && iD.me.deathLine.D === dD.filter(id => !wd.byId[id].dead).length, 'warInfo shows the death line (' + iD.me.deathLine.D + ' Doom) and the kill rules');
+wd = null;
+ok(V.WAR.KILL_PCT === 2 && V.WAR.KILL_MAX === 20, 'kills: 2% of the losing death line, at least 1, at most 20');
+
 /* 5. Age win on this world (direct: an Age can take days of clashes) */
 const lineWas = W.line, ageWas = W.age, ag = V._warAgeWin(w1, 'L', b1 + 3, crypto.createHash('sha256').update('age').digest('hex'), null);
 ok(W.age === ageWas + 1 && W.line === 4 && W.ps[mover] === 'D' && !W.next[mover] && ag.winner === 'L', 'Age ' + ag.n + ' (' + ag.name + ') won by the Light: line ' + lineWas + ' -> 4, the queued Soldier moved to the Doom, Age ' + W.age + ' = ' + V.warAgeName(W.age));
