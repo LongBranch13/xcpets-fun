@@ -56,6 +56,7 @@
   }
   function pass(p, q) {
     if (!p || p.id === 1765) return false; /* Sabo #1765 is never listed as a grave */
+    if (q.exact) return String(p.id) === q.text; /* a grave asked for by its number is found whatever the filters say */
     if (q.tier !== '' && q.tier != null && p.tier !== +q.tier) return false;
     if (q.stage !== '' && q.stage != null && p.stage !== +q.stage) return false;
     if (q.diff && p.diff !== q.diff) return false;

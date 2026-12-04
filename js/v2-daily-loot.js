@@ -29,6 +29,9 @@
     if (ev === 'open' && ready(s) && !s.opened) { s.opened = 1; s.streak = (s.last === today - 1 ? s.streak || 0 : 0) + 1; s.best = Math.max(s.best || 0, s.streak); s.last = today; }
     return s; }
   function ready(s) { return !!(s && s.t && s.t['in'] && s.t.place && s.t.dex); }
+  /* loot-ticks (Dec 3 2026 flow audit): "Visit a place" and "Open your Petdex" looked like buttons but were plain text, so a claim took 9 taps. Open ticks are links now. */
+  var GO = { place: 'fight.html', dex: 'petdex.html' };
+  function tick(k, s) { var on = s.t[k[0]], body = (on ? '✓' : k[1]) + ' ' + k[2]; return !on && GO[k[0]] ? '<a class="dl-t dl-go" href="' + GO[k[0]] + '">' + body + ' ›</a>' : '<span class="dl-t' + (on ? ' on' : '') + '">' + body + '</span>'; }
   function done(s) { return TICKS.filter(function (k) { return s && s.t && s.t[k[0]]; }).length; }
   /** memeFor(list, day): the same card for everyone on a calendar day, walking the list in a fixed shuffled order. */
   function memeFor(list, day) { if (!list || !list.length) return null; var n = list.length, i = ((day * 7919) % n + n) % n; return list[i]; }
@@ -45,6 +48,7 @@
     '.dl{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:10px;padding:8px 10px;border:2px solid #2b2b2b;border-radius:10px;background:rgba(255,226,122,.14)}' +
     '.dl-h{font:10px "Press Start 2P",monospace;margin-right:4px}.dl-t{font-size:13px;padding:3px 8px;border:2px dashed #2b2b2b;border-radius:999px;opacity:.75;white-space:nowrap}' +
     '.dl-t.on{border-style:solid;background:#55c35a;color:#fff;opacity:1;text-shadow:1px 1px 0 #2b2b2b}' +
+    'a.dl-t.dl-go{color:inherit;text-decoration:none;opacity:1;border-style:solid;cursor:pointer}a.dl-t.dl-go:hover,a.dl-t.dl-go:focus-visible{background:#ffe27a}' +
     '.dl-chest{margin-left:auto;font:11px/1.4 "Press Start 2P",monospace;padding:8px 10px;border:3px solid #2b2b2b;border-radius:10px;background:#c9c2a8;color:#2b2b2b;cursor:pointer;box-shadow:0 3px 0 #2b2b2b;white-space:nowrap}' +
     '.dl-chest.ready{background:#ffe27a;animation:dlGlow 1s steps(2) infinite}.dl-chest.got{background:#fff;opacity:.85}' +
     '@keyframes dlGlow{50%{box-shadow:0 3px 0 #2b2b2b,0 0 0 4px rgba(255,201,60,.7);transform:rotate(-2deg)}}' +
@@ -72,9 +76,9 @@
   /** html(): the strip for the Today card. */
   function html() { css(); var s = state(), r = ready(s), c = chain();
     if (c) { var I = c.I, lb = I.claimed ? '✅ ' + shortPrize(I.last) + (I.streak > 1 ? ' · 🔥' + I.streak : '') : wait() ? '⛏️ Rolling…' : r ? (I.chest === 'lucky' ? '💎 LUCKY CHEST' : I.chest === 'gold' ? '🏆 GOLD CHEST' : '🎁 OPEN CHEST') : '🔒 ' + done(s) + '/3';
-      return '<div class="dl" id="dlStrip"><span class="dl-h">DAILY LOOT</span>' + TICKS.map(function (k) { return '<span class="dl-t' + (s.t[k[0]] ? ' on' : '') + '">' + (s.t[k[0]] ? '✓' : k[1]) + ' ' + k[2] + '</span>'; }).join('') +
+      return '<div class="dl" id="dlStrip"><span class="dl-h">DAILY LOOT</span>' + TICKS.map(function (k) { return tick(k, s); }).join('') +
         '<button type="button" class="dl-chest' + (I.claimed ? ' got' : r && !wait() ? ' ready' : '') + '" data-loot="open">' + lb + '</button></div>'; }
-    return '<div class="dl" id="dlStrip"><span class="dl-h">DAILY LOOT</span>' + TICKS.map(function (k) { return '<span class="dl-t' + (s.t[k[0]] ? ' on' : '') + '">' + (s.t[k[0]] ? '✓' : k[1]) + ' ' + k[2] + '</span>'; }).join('') +
+    return '<div class="dl" id="dlStrip"><span class="dl-h">DAILY LOOT</span>' + TICKS.map(function (k) { return tick(k, s); }).join('') +
       '<button type="button" class="dl-chest' + (s.opened ? ' got' : r ? ' ready' : '') + '" data-loot="open">' + (s.opened ? '✅ Opened' + (s.streak > 1 ? ' · 🔥' + s.streak : '') : r ? '🎁 OPEN CHEST' : '🔒 ' + done(s) + '/3') + '</button></div>'; }
   function repaint() { var el = $('dlStrip'); if (el) el.outerHTML = html(); }
   function getMemes(cb) { if (memes) return cb(memes); fetch('hb-memes/manifest.json', { cache: 'force-cache' }).then(function (r) { return r.ok ? r.json() : []; }).then(function (j) { memes = Array.isArray(j) ? j : []; cb(memes); }, function () { cb([]); }); }

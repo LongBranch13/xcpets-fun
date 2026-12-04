@@ -20,7 +20,7 @@
   var PAIRS = [['buy', 'sell'], ['gm', 'gn'], ['wen', 'soon'], ['mine', 'no, mine'], ['up only', 'down bad'], ['bull', 'bear'], ['hodl', 'dump'], ['left', 'right']];
   /* the shell spot colour of each egg species (Wrong egg), else a colour from the name */
   var EGG = { pepe: '#4caf50', wojak: '#b8b0a0', chud: '#e0a060', bobo: '#7a5230', mumu: '#222222', snibby: '#4fb3ff', dodo: '#8e7cc3', kevin: '#ffcf3c', peepo: '#7ac943', sarutobi: '#c9772b', doge: '#e8b04a', lenny: '#ff9fb0', chad: '#9aa3ad' };
-  var THROW = { frost: { y: 0.2, h: 0.2, name: 'FROSTED TIPS' }, socks: { y: 0.84, h: 0.16, name: 'SHADOW SOCKS' }, oddeyes: { y: 0.42, h: 0.18, name: 'ODD EYES' } };
+  var THROW = { frost: { name: 'FROSTED TIPS' }, socks: { name: 'SHADOW SOCKS' }, oddeyes: { name: 'ODD EYES' } };
   var PAL_FX = { goldrush: 'coin', ice: 'snow', toxic: 'bubble', sunset: 'ray', shadow: 'ember', neon: 'neon', pastel: 'heart', rarepepe: 'shine' };
 
   function sl(s) { var V = root.V2Rules; try { return V && V.speciesLabel ? V.speciesLabel(s) : s; } catch (e) { return s; } }
@@ -101,8 +101,11 @@
     '@keyframes wlNeon{0%{filter:none}70%{filter:brightness(1.35) saturate(1.4)}74%{filter:none}80%{filter:brightness(1.35) saturate(1.4)}83%{filter:none}}',
     /* Throwback */
     '.wl-throwback{--wl-c:#9fe8ff;--wl-t:#0c0914}',
-    '.wl-throwback .wl-ring{left:18%;width:64%;border:2px dashed #9fe8ff;border-radius:50%;box-shadow:0 0 0 2px rgba(12,9,20,.6);animation:wlPulse 2.4s ease-in-out infinite}',
-    '@keyframes wlPulse{0%,100%{opacity:.45;scale:1}50%{opacity:1;scale:1.06}}',
+    /* no ring over the pet (Dec 3 2026, Jake: "This hybrid doesn't look great", Pehubook #317725): a dashed oval sat at a fixed height of the card, so it
+     * cut across the face of every throwback pet (Odd eyes, Frosted tips, Shadow socks) wherever the trait really was. The tag says what to look at and
+     * the trait itself is in the sprite; tools/overlay-cover-test.js fails if any card layer covers the pet again. */
+    '.wl-throwback .wl-tag{animation:wlNod 3s ease-in-out infinite}',
+    '@keyframes wlNod{0%,80%,100%{transform:rotate(-4deg)}88%{transform:rotate(3deg) scale(1.08)}}',
     '.rare-badge[data-rare="backwards"]>span:last-child{display:inline-block;transform:scaleX(-1)}',
     '@media (prefers-reduced-motion: reduce){.wl,.wl *,canvas.wl-neg,canvas.wl-neon{animation:none!important}.wl .wl-bub{opacity:1}.wl-glitch .wl-tear{opacity:0}}'
   ].join('\n');
@@ -137,7 +140,7 @@
       o.style.setProperty('--wl-c', ramp[2]); o.style.setProperty('--wl-t', '#0c0914'); o.style.boxShadow = 'inset 0 0 0 3px ' + ramp[1] + ',inset 0 0 0 5px ' + ramp[3];
       var u = ''; if (fx === 'coin' || fx === 'snow' || fx === 'bubble' || fx === 'ember' || fx === 'heart') for (var n = 0; n < 6; n++) u += '<u style="left:' + (8 + n * 15 + (n % 2) * 4) + '%;animation-delay:' + ((n * 0.6 + d) % 3.6).toFixed(2) + 's"></u>';
       h = '<i class="wl-fx fx-' + fx + '">' + u + '</i><b class="wl-tag">' + esc(S ? S.label.toUpperCase() : 'PALETTE') + '</b>'; if (fx === 'neon') c.classList.add('wl-neon'); }
-    else if (i.k === 'throwback') { var T = THROW[i.t]; h = '<i class="wl-ring" style="top:' + ((T.y - T.h / 2) * 100) + '%;height:' + (T.h * 100) + '%"></i><b class="wl-tag">' + esc(T.name) + '</b>'; }
+    else if (i.k === 'throwback') { var T = THROW[i.t]; h = '<b class="wl-tag">' + esc(T.name) + '</b>'; }
     o.innerHTML = h; c.parentNode.insertBefore(o, c.nextSibling); c._wlx = o; o._c = c; if (ro) ro.observe(c); return o;
   }
   function detach(c) { var o = c._wlx; if (o && o.parentNode) o.parentNode.removeChild(o); c._wlx = null; c.classList.remove('wl-neg', 'wl-split', 'wl-neon'); if (ro) ro.unobserve(c); }
@@ -151,7 +154,7 @@
     if (k === 'tiny') { var D = Math.round(W * 0.56), L = q('.wl-lens'), H = q('.wl-handle'), hi = q('.wl-hi'); var lx = Math.max(0, Math.min(W - D, cx * W - D / 2)), ly = Math.max(0, Math.min(W - D, cy * W - D / 2));
       L.style.width = L.style.height = D + 'px'; L.style.left = lx + 'px'; L.style.top = ly + 'px'; H.style.left = (lx + D * 0.86) + 'px'; H.style.top = (ly + D * 0.82) + 'px'; hi.style.left = Math.min(W * 0.7, lx + D * 0.75) + 'px'; hi.style.top = Math.max(-8, ly - W * 0.16) + 'px'; o._lens = { cx: cx, cy: cy, r: D / W / 1.4 / 2 }; }
     else if (k === 'two-headed') { var l = q('.wl-l'), r = q('.wl-r'); l.style.left = Math.max(-W * 0.06, b[0] * W - W * 0.04) + 'px'; l.style.top = Math.max(-W * 0.12, b[1] * W - W * 0.22) + 'px'; r.style.right = Math.max(-W * 0.06, (1 - b[2]) * W - W * 0.04) + 'px'; r.style.top = l.style.top; }
-    else if (k === 'ghost' || k === 'wrong-egg') { var bb = q('.wl-bub'); bb.style.left = Math.min(W * 0.66, b[2] * W - W * 0.04) + 'px'; bb.style.top = Math.max(0, b[1] * W - W * 0.02) + 'px'; } }
+    else if (k === 'ghost' || k === 'wrong-egg') { var bb = q('.wl-bub'), bh = bb.offsetHeight || W * 0.1; bb.style.left = Math.min(W * 0.66, b[2] * W - W * 0.04) + 'px'; bb.style.top = Math.max(0, b[1] * W - bh - W * 0.03) + 'px'; } } /* the bubble sits above the head, not on it (tools/overlay-cover-test.js) */
   /* per-paint work: the lens shows the current frame twice as big, the glitch tear copies a band of it */
   function frame(o, c) { var k = o._i.k;
     if (k === 'tiny' && o._lens) { var lc = o.querySelector('.wl-lens canvas'), g = lc && lc.getContext('2d'); if (!g) return; var S = c.width, r = o._lens.r * S * 2, sx = o._lens.cx * S - r / 2, sy = o._lens.cy * S - r / 2;

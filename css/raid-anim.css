@@ -193,3 +193,8 @@ body[data-split="raid"] #raidPanel .rm-pd span{position:relative;font-family:var
 body:not([data-split="raid"]) .raid-scene{display:none}
 #raidPanel.rs-on #raidBox .rd-boss{display:none}
 #raidPanel.rs-on #raidBox .rd-stage{grid-template-columns:1fr}
+/* place audit Dec 3 2026: next-raid card, HP taken per past raid, goal line */
+.rd-next{margin:10px 0;padding:10px 12px;border:3px solid #000;background:linear-gradient(135deg,#2a1840,#14202a);box-shadow:3px 3px 0 #000,0 0 0 2px #E8B33A inset}
+.rd-next p{margin:4px 0}.rd-next-h{font-size:17px}.rd-next-h b{color:#ffe68a}
+.rd-took{display:inline-block;vertical-align:middle;width:70px;height:8px;margin-left:6px;background:#3a1010;border:2px solid #000}.rd-took i{display:block;height:100%;background:#E8B33A}
+.rd-goal{margin:8px 0;padding:6px 8px;border-left:4px solid #E8B33A;background:rgba(232,179,58,.1)}

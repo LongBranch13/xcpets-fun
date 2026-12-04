@@ -22,6 +22,15 @@
   function statDist(m, add, fl, fixed) { var d = {}; if (fixed != null) { var v0 = Math.max(fixed, fl || 0); d[v0] = 1; return d; }
     for (var u = -2; u <= 2; u++) { var v = Math.max(1, m + u) + add; v = Math.max(v, fl || 0); d[v] = (d[v] || 0) + 0.2; } return d; }
   function conv(a, b) { var o = {}; Object.keys(a).forEach(function (x) { Object.keys(b).forEach(function (y) { var s = +x + +y; o[s] = (o[s] || 0) + a[x] * b[y]; }); }); return o; }
+  /* giant wallets (Dec 4 2026, tap robot: Breed's partner sort previews every partner, ~0.2-0.5 s per Parent 1 press at phone speed): the same
+   * conv on dense arrays (index = value) for whole-number values, in the same order (x then y ascending, as Object.keys gives integer keys), so
+   * every sum is added in the same order and the answer is identical. Anything else (a fraction, a negative) takes conv above. */
+  function isIdx(k) { var n = +k; return n >= 0 && n === Math.floor(n) && n < 1e5 && String(n) === k; }
+  function toObj(a) { var o = {}; for (var x = 0; x < a.length; x++) if (a[x] !== undefined) o[x] = a[x]; return o; }
+  function convA(a, b) { var bk = Object.keys(b), bv = [], bn = [], o = [], i, x, s, ax; for (i = 0; i < bk.length; i++) { if (!isIdx(bk[i])) return null; bn.push(+bk[i]); bv.push(b[bk[i]]); }
+    for (x = 0; x < a.length; x++) { ax = a[x]; if (ax === undefined) continue; for (i = 0; i < bn.length; i++) { s = x + bn[i]; o[s] = (o[s] || 0) + ax * bv[i]; } } return o; }
+  /* one stat after another: conv(conv({0: 1}, d1), d2)...; a dense array, or an object when a value is not a whole number */
+  function convAll(ds) { var t = [1], r; for (var i = 0; i < ds.length; i++) { r = convA(t, ds[i]); if (!r) { var o = toObj(t); for (var j = i; j < ds.length; j++) o = conv(o, ds[j]); return o; } t = r; } return t; }
   function addW(acc, d, w) { Object.keys(d).forEach(function (k) { acc[k] = (acc[k] || 0) + d[k] * w; }); }
   /** preview(A, B, blk) -> { exp, expHi (bred true: exp counts the +3 half the time, expHi every time; the real share sits between), lo, hi, dist, stats: { k: { a, b, avg, lo, hi, exp, keep, floor } }, hybridPct, bredTrue, notes: [], passes: [] } */
   function preview(A, B, blk) {
@@ -38,7 +47,10 @@
     var ka = best(A), kb = best(B); if (h > 0) { var fx = {}; fx[ka] = sa[ka] || 0; fx[kb] = kb === ka ? Math.max(sa[ka] || 0, sb[kb] || 0) : (sb[kb] || 0); scen.push([h, 0, fx]); }
     var bt = same && rateOn, BT = R.BRED_TRUE_STAT || 3, dist = {}, per = {};
     KEYS.forEach(function (k) { per[k] = {}; });
-    scen.forEach(function (s) { var tot = { 0: 1 }; KEYS.forEach(function (k) { var d = statDist(mid[k], s[1], fl[k] && fl[k].v, s[2] && s[2][k] != null ? s[2][k] : null); addW(per[k], d, s[0]); tot = conv(tot, d); });
+    scen.forEach(function (s) { var ds = KEYS.map(function (k) { var d = statDist(mid[k], s[1], fl[k] && fl[k].v, s[2] && s[2][k] != null ? s[2][k] : null); addW(per[k], d, s[0]); return d; }), tot = convAll(ds);
+      if (Array.isArray(tot) && BT === (BT | 0) && BT >= 0) { if (bt) { var a2 = [], x, tv; for (x = 0; x < tot.length; x++) { tv = tot[x]; if (tv === undefined) continue; a2[x] = (a2[x] || 0) + tv * 0.5; a2[x + BT] = (a2[x + BT] || 0) + tv * 0.5; } tot = a2; }
+        for (var y = 0; y < tot.length; y++) if (tot[y] !== undefined) dist[y] = (dist[y] || 0) + tot[y] * s[0]; return; }
+      if (Array.isArray(tot)) tot = toObj(tot);
       if (bt) { var t2 = {}; Object.keys(tot).forEach(function (v) { t2[v] = (t2[v] || 0) + tot[v] * 0.5; t2[+v + BT] = (t2[+v + BT] || 0) + tot[v] * 0.5; }); tot = t2; }
       addW(dist, tot, s[0]); });
     var vals = Object.keys(dist).map(Number), exp = vals.reduce(function (a, v) { return a + v * dist[v]; }, 0);

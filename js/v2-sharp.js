@@ -39,10 +39,14 @@
     if (!o) { o = c._top = document.createElement('canvas'); o.className = 'scene-top'; o.setAttribute('aria-hidden', 'true'); o.style.cssText = 'position:absolute;margin:0;padding:0;border:0;pointer-events:none;z-index:' + TOPZ + ';image-rendering:pixelated;background:transparent'; }
     if (o.parentNode !== p) { try { if (getComputedStyle(p).position === 'static') p.style.position = 'relative'; } catch (e) { } p.appendChild(o); }
     if (o.width !== c.width || o.height !== c.height) { o.width = c.width; o.height = c.height; }
+    var now = Date.now(); if (o._at && now - o._at < 1000 && o._cw === c.width) { if (!(o._on && sameRects(o._rects, rects))) drawTop(o, c, W, rects); return; } /* the same bubble in the same place: the copy made this second still holds (copying from the scene canvas every frame cost ~5 s of 120 s at 4x) */ o._at = now; o._cw = c.width; /* the layout is read at most once a second: two rect reads every frame forced a layout each frame (Dec 3 2026, ~5 s of 120 s main thread at 4x on the cemetery) */
     var cr = c.getBoundingClientRect(), pr = p.getBoundingClientRect(), bl = c.clientLeft || 0, bt = c.clientTop || 0, st = o.style; /* fractional CSS px: offsetLeft and clientWidth round, and a 1 px drift shows a strip of decoration */
     var L = (cr.left - pr.left - (p.clientLeft || 0) + bl) + 'px', T = (cr.top - pr.top - (p.clientTop || 0) + bt) + 'px', Wd = (cr.width - 2 * bl) + 'px', Hd = (cr.height - 2 * bt) + 'px';
     if (st.left !== L) st.left = L; if (st.top !== T) st.top = T; if (st.width !== Wd) st.width = Wd; if (st.height !== Hd) st.height = Hd;
     var ir = c.style.imageRendering || ''; if (st.imageRendering !== ir) st.imageRendering = ir;
+    drawTop(o, c, W, rects); }
+  function sameRects(a, b) { if (!a || !b || a.length !== b.length) return false; for (var i = 0; i < a.length; i++) { var p = a[i], q = b[i]; if (!p || !q || p.x !== q.x || p.y !== q.y || p.w !== q.w || p.h !== q.h) return false; } return true; }
+  function drawTop(o, c, W, rects) { var i, r;
     var x = o.getContext('2d'), k = c.width / W; x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.clearRect(0, 0, o.width, o.height);
     for (i = 0; i < rects.length; i++) { r = rects[i]; if (!r) continue; var sx = Math.max(0, Math.floor((r.x - 1) * k)), sy = Math.max(0, Math.floor((r.y - 1) * k)), sw = Math.min(c.width, Math.ceil((r.x + r.w + 1) * k)) - sx, sh = Math.min(c.height, Math.ceil((r.y + r.h + 1) * k)) - sy; /* 1 art px of the scene around it: a scaled-down edge blends with what is under it */
       if (sw > 0 && sh > 0) x.drawImage(c, sx, sy, sw, sh, sx, sy, sw, sh); }
