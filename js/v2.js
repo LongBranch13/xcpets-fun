@@ -698,6 +698,9 @@
       String(o.t[tx]).split(',').forEach(function (r) { var m = r.split('-'), lo = Number(m[0]), hi = m.length > 1 ? Number(m[1]) : lo; for (var n = lo; n <= hi; n++) s[tx + ':' + n] = 1; }); });
     return s; }
   var hDbg = { calls: 0, at: 0, got: 0, why: '' }; /* read by V2Held.why() only */
+  /* tap-robot-1204: the rules' newHatches reads only w.pets and keeps the owner's pets in world order, so it gets a view holding just this
+   * wallet's pets (the wallet index, same order): the same answer without a walk over every pet in the game on each repaint */
+  function ownView(w, me) { if (!w || !me || !window.V2Own || !V2Own.ownerPets) return w; var v = Object.create(w); v.pets = V2Own.ownerPets(w, me); return v; }
   function notifyHatch(w) { dataSeen(); hDbg.calls++; hDbg.at = Date.now(); hDbg.why = 'start';
     if (!ME || !w || !w.pets) return [];
     /* G Money (Dec 1 2026, ~89,000 pets after 18 Shock Boxes): this runs on every repaint, and each run parsed the saved seen-list, unpacked
@@ -727,7 +730,7 @@
     var counted = settled || !!hDefer0;
     /* giant wallets (Dec 3 2026, tap robot): newHatches copies the seen list and walks the wallet (~0.2 s a repaint at phone speed on 100,000 pets).
      * Same world, same pets, same block and nothing new in seen since the last look = the same answer: no new eggs. */
-    var sN = seen ? Object.keys(seen).length : -1, r = hLast && hLast.w === w && hLast.P === w.pets && hLast.n === w.pets.length && hLast.tip === w.tip && hLast.me === ME && sN === hLast.outN ? { groups: [], seen: hLast.seen, first: false } : V.newHatches(w, ME, seen);
+    var sN = seen ? Object.keys(seen).length : -1, r = hLast && hLast.w === w && hLast.P === w.pets && hLast.n === w.pets.length && hLast.tip === w.tip && hLast.me === ME && sN === hLast.outN ? { groups: [], seen: hLast.seen, first: false } : V.newHatches(ownView(w, ME), ME, seen);
     hMem = r.seen; hMemN = Object.keys(r.seen).length; hLast = { w: w, P: w.pets, n: w.pets.length, tip: w.tip, me: ME, seen: r.seen, outN: hMemN };
     if ((hasKeys || settled) && (!mine0 || hMemN !== seenN || (hatchTip != null && hatchTip !== hTipW))) { try { var packed = JSON.stringify(hPack(r.seen)); localStorage.setItem(HKEY, packed); hRawW = packed; hTipW = hatchTip; } catch (e) { hRawW = null; } }
     var groups = hatchKeepGroups(r.groups, hatchTip, hasKeys);
@@ -2096,7 +2099,8 @@
 
   // ---------------------------------------------------------------- battles
   function fighters(w, owner, not) { var oc = {}; if (!not) { (w.fights || []).forEach(function (f) { if (f.status === 'open' && (S.tip || 0) + 1 - f.block <= V.FIGHT_WINDOW) { oc[f.a] = 1; oc[f.b] = 1; } }); myPendingTags().forEach(function (g) { var t = V.parseTag(g); if (t && t.action === 'fight') { oc[t.a] = 1; oc[t.b] = 1; } }); } /* engine: a challenger may not have an open challenge (sent or received) */
-    return w.pets.filter(function (p) { return (not ? p.owner !== owner : V2Own.isLiving(p, owner)) && p.stage >= 2 && !p.neglected && !oc[p.id]; }); }
+    /* tap-robot-1204: your own fighters come from the wallet index (same pets, same order), not a walk over every pet in the game */
+    return (not ? w.pets : V2Own.ownerPets(w, owner)).filter(function (p) { return (not ? p.owner !== owner : V2Own.isLiving(p, owner)) && p.stage >= 2 && !p.neglected && !oc[p.id]; }); }
   function opt(p) { return '<option value="' + p.id + '">#' + p.id + ' ' + esc(p.name) + ' (' + spLabel(p) + ' ' + (V.stageLabelOf ? V.stageLabelOf(p) : p.stageName) + ')' + (p.owner !== ME ? ' — ' + esc(p.owner) : '') + '</option>'; }
   /* pending challenges (2026-10-15, Jake): the battles box lists the connected player's open challenges in BOTH directions:
    * sent (still waiting for acceptance) and received (with Accept). Confirmed ones come from the replayed world (w.fights, status 'open');
