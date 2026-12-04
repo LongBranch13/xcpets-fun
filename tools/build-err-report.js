@@ -35,7 +35,9 @@ const RE = /<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/;
 function apply(h) { h = h.replace(RE, '');
   const nc = h.indexOf('<!--nav-cache-1102-->'), nc2 = nc >= 0 ? h.indexOf('<!--nav-cache-1102-->', nc + 5) : -1;
   if (nc2 >= 0) { const at = nc2 + '<!--nav-cache-1102-->'.length; return h.slice(0, at) + SNIP + h.slice(at); }
-  const m = /<meta charset="utf-8">/i.exec(h); if (!m) throw new Error('no <meta charset> to put the reporter after');
+  /* a page with no nav-cache guard (tg/index.html): after the charset and the script-heal snippet, which tools/build-script-heal.js also puts
+   * right after the charset (both wanting the first place made each builder's --check fail after the other ran) */
+  const m = /<meta charset="utf-8">(?:<!--script-heal-1203-->[\s\S]*?<!--script-heal-1203-->)?/i.exec(h); if (!m) throw new Error('no <meta charset> to put the reporter after');
   return h.slice(0, m.index + m[0].length) + SNIP + h.slice(m.index + m[0].length); }
 /* A redirect stub (<meta name="xcpets-redirect">, e.g. hall-of-fame.html, watch.html since the Nov 23 page merges) runs no page script:
  * it only forwards to the merged page, which has its own reporter. */
