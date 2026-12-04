@@ -74,7 +74,7 @@ ok(() => assert.strictEqual(V.speciesLabel('hyb:djpepe:pepe'), 'DJepe (hybrid)')
 /* A real DJ Pepe x Pepe egg, with the ordinary cost check on the send guard. */
 V._setHalvingActivation(null);
 V._setFiresaleActivation(null);
-V._setLooksBundleGate(null); /* breed mutants + Shiny (978,720) roll their own looks; tools/looks-bundle-test.js covers them */
+V._setLooksBundleGate(null); /* breed mutants + Shiny (978,740) roll their own looks; tools/looks-bundle-test.js covers them */
 const rows = [row(GATE, 'dj-owner', 100000, 'pet:hatch'), row(GATE, 'dj-owner', 100000, 'pet:hatch')];
 const w = V.replay(rows, { [GATE]: bh }, [], { tip: GATE });
 const mine = w.pets.filter(p => p.owner === 'dj-owner');
