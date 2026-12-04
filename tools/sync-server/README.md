@@ -135,6 +135,17 @@ Now the server's check world (already at the newest block, `advance`) is the liv
 
 Tests: `node tools/live-pets-test.js` (every wallet that burned in a 300-block window: every pet sent equals a full replay at the newest block, none left out, across advances, a takeover and a reload; builds; HTTP and the stream). The service process and `checker.js` reach the VPS only through a server-repair run.
 
+## Lean pages: the server answers one screen (Dec 4 2026)
+`GET /xp/v1/place/<name>?view=...&me=<address>&id=&kind=&cnt=` runs a place module (`places.js`, `places/cemetery.js`) on the check
+service's world (already at the newest block) and answers with exactly what one screen shows. A lean page (`js/xcp-lean.js`; first one:
+the Cemetery, `cemetery-lean.html` -> `js/cem-lean.js`) never loads the whole game, so it stays quick on 70,000-pet wallets (page heap
+~15-20 MB, no idle work). The wallet's own mempool burns ride along with every answer. Burns still pass the sign gate: on a lean page
+the judge is `POST /xp/v1/check`; no answer = nothing signed. Answers are cached per world, wallet and query (`CACHE_MAX` 200).
+Add a place: a module in `places/` with `views: { name(env, q) }`, register it in `places.js`; query keys are limited to
+view / id / kind / cnt / page. Needs a server-repair run (code update) to reach the VPS. Tests: `node tools/place-cem-test.js`
+(real chain: plan -> dry run -> replay raises the grave with the promised power), `node tools/lean-wallet-test.js` (sign gate).
+Local: `node tools/playtest/rig.js --check` also runs the check service, so `/xp/v1/check` and `/xp/v1/place/*` answer locally.
+
 ## Pet share links (Nov 24 2026)
 
 `GET /xp/v1/pet/<id>` is the link the site's Share button and the Telegram mini app hand out. It is a tiny page with the og/twitter tags X and Telegram read for the link preview, then it sends people on to `https://xcpets.fun/pet.html?id=<id>`. Its og:image is `GET /xp/v1/pet/<id>.png`, a 1200x630 card drawn by the burn check service (`checker.js` asks `card.js`, which draws the pet with the site's own renderer through `hatchbot/art.js`). `share.js` keeps cards in `<XP_DATA>/cards/` (redrawn after 3 hours, at most 2 drawn at once, 6,000 kept) and serves the copy on disk while the check service is busy or between builds; with no card at all the picture redirects to the site's generic `img/og.png`. `hatchbot/art.js` and the sprite scripts come with the server-repair install (not the rules follower, because every followed-file change restarts the service), so a new species or sprite reaches the cards with the next server-repair run.

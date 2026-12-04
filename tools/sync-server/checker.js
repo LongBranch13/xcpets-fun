@@ -8,6 +8,7 @@
  *   { cmd: 'load', codeDir, worldDir, rsig, rows, hashes, tip, dex }  drop the old world, load worldDir's checkpoint, replay to tip
  *   { cmd: 'advance', rows, hashes, tip, dex }                     apply only the burns after the loaded world's tip (see advance())
  *   { cmd: 'check', id, plans, me, pending }                       answer { id, ok, tip, rsig, plans, skip }
+ *   { cmd: 'place', id, name, q, me, pending }                answer { id, ok, tip, ... } (places.js: one lean page screen from this world)
  *   { cmd: 'shop', id }                                            answer { id, ok, tip, rsig, listings, pets, deeds, orders, open }
  *     Spam City's order book (Nov 23 2026): the same pack js/v2-orderbook-worker.js makes after a full replay in the browser.
  * It runs only between world builds (the parent stops it before a build starts), so the two never hold a world at once. */
@@ -46,7 +47,7 @@ function load(m) {
     '__world = self.V2Rules.replay(__rows, __hashes, [], { tip: __tip, live: self.LiveEngine.RealCore, dex: __dex, _resume: __res });', ctx);
   orders = (m.dex && m.dex.orders) || [];
   world = ctx.__world; ctx.__world = null; ctx.__rows = null; ctx.__hashes = null; ctx.__dex = null; ctx.__res = null; seenKeys = seen;
-  loaded = { tip: world.tip, rsig: rsig, ms: Date.now() - t0 };
+  loaded = { tip: world.tip, rsig: rsig, ms: Date.now() - t0 }; placeGen++;
   liveNote(world, world.tip, rsig);
   if (global.gc) global.gc();
   return Object.assign({ tip: world.tip, from: meta.tip, pets: (world.pets || []).length, ms: loaded.ms }, mem());
@@ -70,7 +71,7 @@ function advance(m) {
   } finally { ctx.__world = null; ctx.__rows = null; ctx.__hashes = null; ctx.__dex = null; ctx.__res = null; }
   if (!world || world.tip !== m.tip) { world = null; throw new Error('advance missed the tip'); }
   orders = (m.dex && m.dex.orders) || orders;
-  loaded.tip = world.tip;
+  loaded.tip = world.tip; placeGen++;
   liveNote(world, world.tip, loaded.rsig);
   return Object.assign({ tip: world.tip, from: from, ms: Date.now() - t0 }, mem());
 }
@@ -213,8 +214,16 @@ function mine(m) {
   const reqs = []; for (const r0 of world.breedReqs || []) if (r0 && !r0.used && world.tip - (r0.block | 0) <= 192) reqs.push({ a: r0.a, b: r0.b, block: r0.block, tx: r0.tx || null, owner: r0.owner || null });
   return { id: m.id, ok: true, tip: world.tip, since: since, floor: LIVE.floor, rsig: loaded.rsig, pets: out, fights: fights, deeds: deeds, mythicOwners: mythicOwners, breedReqs: reqs, n: pets.length, alive: alive };
 }
+/* Lean pages (Dec 4 2026, places.js): one screen's data from this world, so the page never loads the whole game */
+let Places = null, placeGen = 0;
+function place(m) {
+  if (!world || !ctx || !ctx.V2Rules) return { id: m.id, ok: false, error: 'not ready' };
+  if (!Places) Places = require('./places');
+  return Object.assign({}, Places.run(m.name, world, ctx.V2Rules, { q: m.q, me: m.me, pending: m.pending, gen: placeGen }), { id: m.id, rsig: loaded.rsig });
+}
 process.on('message', m => {
   if (!m || typeof m !== 'object') return;
+  if (m.cmd === 'place') { let out; try { out = place(m); } catch (e) { out = { id: m.id, ok: false, error: 'place failed' }; } send(Object.assign({ cmd: 'placed' }, out)); return; }
   if (m.cmd === 'mine') { let out; try { out = mine(m); } catch (e) { out = { id: m.id, ok: false, error: 'mine failed' }; } send(Object.assign({ cmd: 'mined' }, out)); return; }
   if (m.cmd === 'check') { let out; try { out = check(m); } catch (e) { out = { id: m.id, ok: false, error: 'check failed' }; } send(Object.assign({ cmd: 'checked' }, out)); return; }
   if (m.cmd === 'load') {

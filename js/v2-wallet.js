@@ -321,7 +321,11 @@
   /* boot-from-cache (Oct 31 2026): also while the page shows a provisional saved world or the fresh replay is still being built (V2Mock.updating()):
    * whenFresh then waits for the fresh world and answers same:false if it differs from the one the action was built from (recheck or stop). */
   function upd() { try { return !!(window.V2Mock && window.V2Mock.updating && window.V2Mock.updating()); } catch (e) { return false; } }
-  function mockState() { try { return window.V2Mock && window.V2Mock.state && window.V2Mock.state(); } catch (e) { return null; } }
+  /* Lean pages (Dec 4 2026, js/xcp-lean.js): a page that never loads the whole game has no V2Mock. Its state and its trusted check (the
+   * game server's POST /xp/v1/check) come from XcpLean instead, and every burn goes through the same send0 + sign gate below. A lean page
+   * with no answer from the server refuses (nothing signed): it never signs without a judge. */
+  function mockState() { try { if (window.V2Mock && window.V2Mock.state) return window.V2Mock.state(); return win.XcpLean && win.XcpLean.walletState ? win.XcpLean.walletState() : null; } catch (e) { return null; } }
+  function planChecker() { if (window.V2Split && V2Split.checkPlans) return V2Split; var L = win.XcpLean; return !window.V2Mock && L && L.checkPlans ? L : null; }
   /* ONE SIGN GATE (Dec 3 2026, Jake: "We cannot have these issues anymore. Please find a way to fix all future bugs that haven't happened").
    * Three bugs reached players on one day, each a different screen but the same kind of hole: a burn was signed while the page was wrong
    * about something it never double-checked. Burns sat for hours at 0.2 sat/vB (the fee picker chose the bottom of the backlog); a big wallet's
@@ -423,17 +427,17 @@
     if (VS && VS.prod && upd() && !(freshSame && VS.verified && !VS.provisional)) { var eu = new Error('Still updating pets to the latest block, so pet numbers could be out of date. Nothing was burned. Try again in a moment.'); eu.unverified = true; eu.retry = true; return Promise.reject(eu); }
     /* Nov 23 2026 (server burn check): on the published view, checkPlans below is the gate. It asks the game server and, without a fresh
      * answer, runs this device's full check (which sets verified). Refusing here first sent every early burn back with "couldn't verify". */
-    var viewGate = !!(VS && VS.view && !VS.stale && window.V2Split && V2Split.checkPlans);
+    var CK = planChecker(), viewGate = !!(VS && VS.view && !VS.stale && CK);
     if (VS && VS.prod && !VS.verified && !viewGate) { var ev = new Error(VS.stale ? 'Still checking the latest chain data, so pet numbers could be out of date. Nothing was burned. Try again in a moment.' : "Couldn't verify every block yet" + (VS.missingBlocks && VS.missingBlocks.length ? ' (block ' + VS.missingBlocks[0] + ')' : '') + ', so pet numbers could be wrong. Nothing was burned. Reload the page and press Retry.'); ev.unverified = true; return Promise.reject(ev); }
     /* The published view is on screen. The full world stays in the check worker. Ask it before anything is signed. */
     /* raid-wallet-slow (Nov 25 2026, Jake: "the xcp wallet is not opening"): when the game server's quick check does not answer, this device
      * builds its own full check world first (can take a minute or more). The sheet used to sit on "building ..., then approve it" with no
      * word of that wait and no end. Now it says what it is doing (with the check's own progress), Cancel stops it, and it ends in a clear
      * Retry message after CHECK_MS. Nothing is signed or sent while it runs; the check keeps warming in the background for the Retry. */
-    if (!checked && VS && VS.view && window.V2Split && V2Split.checkPlans) { var tick = null, note = function () { if (onTry) onTry(0, 0, 'precheck', { text: V2Split.checkNote ? V2Split.checkNote() : '' }); };
+    if (!checked && VS && VS.view && CK) { var tick = null, note = function () { if (onTry) onTry(0, 0, 'precheck', { text: CK.checkNote ? CK.checkNote() : '' }); };
       note(); tick = setTimeout(function again() { note(); tick = setTimeout(again, 1000); }, 1000);
       var stopTick = function (x) { if (tick) clearTimeout(tick); tick = null; return x; };
-      return Promise.race([cancelP(), withTimeout(V2Split.checkPlans([plan]), CHECK_MS, 'The safety check on your pets is taking too long on this device (over ' + Math.round(CHECK_MS / 60000) + ' minutes). Nothing was signed or sent. Press Retry: the check keeps loading in the background, so the next try is quicker.', 'checkTimeout')]).then(stopTick, function (e) { stopTick(); if (e && e.checkTimeout) e.retry = true; throw e; }).then(function (out) {
+      return Promise.race([cancelP(), withTimeout(CK.checkPlans([plan]), CHECK_MS, 'The safety check on your pets is taking too long on this device (over ' + Math.round(CHECK_MS / 60000) + ' minutes). Nothing was signed or sent. Press Retry: the check keeps loading in the background, so the next try is quicker.', 'checkTimeout')]).then(stopTick, function (e) { stopTick(); if (e && e.checkTimeout) e.retry = true; throw e; }).then(function (out) {
       if (!out || out.ok === false) { var e = new Error((out && out.skip && out.skip[0]) || 'The check did not finish. Nothing was burned.'); e.unverified = true; e.retry = true; throw e; }
       if (out.skip && out.skip.length) { var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
       if (g0 !== cancelGen) throw cancelErr();
