@@ -464,17 +464,17 @@
     /* stage-ups + Mythic: live pets' stages vs what this browser saw last time (compact "id.stage" list; Mythic and dead pets leave the list) */
     var prev = {}, hadSt = false; try { var raw = localStorage.getItem(stKey(ME)); if (raw != null) { hadSt = true; raw.split(',').forEach(function (x) { var q = x.split('.'); if (q[0]) prev[q[0]] = +q[1]; }); } } catch (e) { }
     var st = [], ups = [], myth = [];
-    w.pets.forEach(function (p) { if (p.owner !== ME || p.released || p.community) return; var s = stageOf(p), was = prev[p.id];
+    V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || p.released || p.community) return; var s = stageOf(p), was = prev[p.id];
       if (!p.dead && !p.zombie && s < 5) st.push(p.id + '.' + s);
       if (!hadSt || was == null || p.dead || s <= was) return; if (s >= 5) { if (!p.resurrected && fresh('m:' + p.id, tip)) myth.push(p.id); } else if (fresh('s:' + p.id + ':' + s, tip)) ups.push(p); });
     try { localStorage.setItem(stKey(ME), st.join(',')); } catch (e) { }
     if (ups.length) { ups.sort(function (a, b) { return stageOf(b) - stageOf(a) || tierOf(b) - tierOf(a) || a.id - b.id; }); out.push({ kind: 'stage', ids: [ups[0].id], to: stageOf(ups[0]), n: ups.length }); }
     if (myth.length) out.push({ kind: 'mythic', ids: rank(w, myth).slice(0, 1), n: myth.length });
     /* a resurrected pet at Mythic is a God (V2Rules stageLabelOf): once per pet; 'g:' keys are never pruned (a pet can grow into it long after its raise) */
-    var gods = []; w.pets.forEach(function (p) { if (p.owner !== ME || p.dead || p.zombie || p.released || !p.resurrected || stageOf(p) < 5) return; if (fresh('g:' + p.id, p.resurrected.block > tip - FIRST_WINDOW ? p.resurrected.block : (first ? p.resurrected.block : tip))) gods.push(p.id); });
+    var gods = []; V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || p.dead || p.zombie || p.released || !p.resurrected || stageOf(p) < 5) return; if (fresh('g:' + p.id, p.resurrected.block > tip - FIRST_WINDOW ? p.resurrected.block : (first ? p.resurrected.block : tip))) gods.push(p.id); });
     if (gods.length) out.push({ kind: 'god', ids: rank(w, gods).slice(0, 1), n: gods.length });
     /* starvation: my pets that died unfed (not raised as zombies since), newest first */
-    var dead = []; w.pets.forEach(function (p) { if (p.owner !== ME || !p.dead || p.released || p.zombie || p.deathBlock == null || p.deathBlock > tip) return; if (p.deathBlock < (seen._m || tip) - FIRST_WINDOW) return; if (fresh('d:' + p.id + ':' + p.deathBlock, p.deathBlock)) dead.push(p); });
+    var dead = []; V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || !p.dead || p.released || p.zombie || p.deathBlock == null || p.deathBlock > tip) return; if (p.deathBlock < (seen._m || tip) - FIRST_WINDOW) return; if (fresh('d:' + p.id + ':' + p.deathBlock, p.deathBlock)) dead.push(p); });
     if (dead.length) { dead.sort(function (a, b) { return b.deathBlock - a.deathBlock || tierOf(b) - tierOf(a); }); out.push({ kind: 'starve', ids: [dead[0].id], n: dead.length, block: dead[0].deathBlock }); }
     /* the shop (w.listings), gifts + swaps (w.giftLog): one event per kind, newest first; first look plays only the last few hours (FIRST_FEED) */
     var R = window.V2Rules, lo = (seen._m || tip) - FIRST_WINDOW, mk = { sold: [], bought: [], listed: [], closed: [], 'gift-in': [], 'gift-out': [], swap: [] };

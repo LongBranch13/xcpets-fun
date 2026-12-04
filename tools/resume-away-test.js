@@ -15,10 +15,28 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } }
   const m = (() => { const i = v2.indexOf('  function resumeGo() {'); if (i < 0) return null; let d = 0, j = v2.indexOf('{', i); /* the whole function, any number of lines */
     for (; j < v2.length; j++) { if (v2[j] === '{') d++; else if (v2[j] === '}' && --d === 0) break; } return [v2.slice(i, j + 1) + '\n']; })(), seen = [];
   const run = (saved, maint) => { seen.length = 0; const c = vm.createContext({ window: maint ? { XcpMaint: { on: () => true, stop: () => 'maint' } } : {}, XcpMaint: { on: () => !!maint, stop: () => 'maint' },
-    loadResume: () => saved, confirmPlans: (t, pl) => seen.push({ t, pl }) }); vm.runInContext((m ? m[0] : '') + 'this.r = resumeGo();', c); return c.r; };
+    loadResume: () => saved, confirmPlans: (t, pl) => seen.push({ t, pl }), runLiveElsewhere: () => false, resumeLeft: o => o, toast: () => {} }); vm.runInContext((m ? m[0] : '') + 'this.r = resumeGo();', c); return c.r; };
   const plans = [{ tag: 'pet:feed:1', amount: 1 }];
   ok(m && run({ title: 'Feed', plans }) === true && seen.length === 1 && seen[0].t === 'Continue: Feed' && seen[0].pl === plans, 'Continue opens confirmPlans with the saved plans');
   ok(m && run(null) === false && !seen.length && run({ plans: [] }) === false && !seen.length, 'Continue with nothing saved opens nothing');
+}
+{ /* Dec 3 2026 replay audit (red team #1): Continue must never re-send a burn that already went out */
+  const grab = (name) => { const i = v2.indexOf('  function ' + name + '('); if (i < 0) return ''; let d = 0, j = v2.indexOf('{', i); for (; j < v2.length; j++) { if (v2[j] === '{') d++; else if (v2[j] === '}' && --d === 0) break; } return v2.slice(i, j + 1) + '\n'; };
+  const src = ['hexTag', 'pendTx', 'resumeLeft'].map(grab).join('');
+  const mk = (pending, rows) => { const saved = []; const c = vm.createContext({ ME: 'me', S: { rows: rows || [] }, window: { V2Mock: { myPending: () => pending } }, V2Mock: { myPending: () => pending }, saveResume: (t, l) => saved.push(l), Object });
+    vm.runInContext(src + 'this.left = resumeLeft; this.pendTx = pendTx;', c); return { c, saved }; };
+  const H = (t) => Buffer.from(t).toString('hex');
+  const plans = [{ tag: 'pet:hatch' }, { tag: 'pet:hatch' }, { tag: 'pet:roll:5' }];
+  let r = mk([{ tx: 'a', tag: 'pet:hatch' }]);
+  let o = r.c.left({ title: 'x', plans, pend: [], tip: 100 });
+  ok(o && o.plans.length === 2 && o.plans.filter(q => q.tag === 'pet:hatch').length === 1, 'approved after Cancel / tab closed: the sent hatch is taken off, the other stays');
+  r = mk([{ tx: 'a', tag: 'pet:hatch' }]); o = r.c.left({ title: 'x', plans, pend: ['a'], tip: 100 });
+  ok(o && o.plans.length === 3, 'a burn already out when the list was saved is not taken off twice');
+  r = mk([], [{ source: 'me', block_index: 101, tag: H('pet:roll:5'), tx_hash: 'b' }, { source: 'me', block_index: 99, tag: H('pet:hatch'), tx_hash: 'c' }, { source: 'other', block_index: 105, tag: H('pet:hatch'), tx_hash: 'd' }]);
+  o = r.c.left({ title: 'x', plans, pend: [], tip: 100 });
+  ok(o && o.plans.length === 2 && !o.plans.some(q => q.tag === 'pet:roll:5'), 'a burn that already confirmed after the save is taken off (older or other wallets\' burns are not)');
+  r = mk([{ tx: 'a', tag: 'pet:hatch' }, { tx: 'b', tag: 'pet:hatch' }, { tx: 'e', tag: 'pet:roll:5' }]); o = r.c.left({ title: 'x', plans, pend: [], tip: 100 });
+  ok(o === null && r.saved.length === 1 && r.saved[0].length === 0, 'every burn already sent: nothing is offered and the saved run is cleared');
 }
 ok(/function resumeDrop\(\) \{ saveResume\(null, null\); return true; \}/.test(v2), 'Dismiss drops the saved resume');
 ok(/resumeGo: resumeGo, resumeDrop: resumeDrop/.test(v2), 'both actions are on V2UI');

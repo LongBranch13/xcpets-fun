@@ -19,17 +19,18 @@
     out.sort(function (a, b) { return (b.p.tier - a.p.tier) || (a.p.id - b.p.id); }); return out.slice(0, 80); }
   function okPair(V, A, B, b) { if (A.id === B.id) return false; try { if (V.breedV2On && V.breedV2On(b) && V.kinWhy && V.kinWhy(A, B)) return false; if (V.resPairWhy && V.resPairWhy(A, B, b)) return false; } catch (e) { return false; } return true; }
   /* another ready pet of the same species and tier (the list keeps one per kind) */
-  function twin(w, ME, A) { var V = window.V2Rules, b = (w.tip || 0) + 1, P = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME) : w.pets; for (var i = 0; i < P.length; i++) { var q = P[i]; /* motel audit (Dec 3 2026): the wallet's own pets, not every pet in the game (each pick walked 240k pets per twin) */ if (q.owner === ME && q.id !== A.id && q.species === A.species && q.tier === A.tier && q.stage >= 3 && !V.breedable(q, b)) return q; } return null; }
-  /* motel audit (Dec 3 2026): the Matchmaker's suggestions were rebuilt on every page render (each pet tap in the Motel re-ran the whole pair search, ~0.3 s
-   * on a 2,200-pet wallet at desktop speed). Same world, wallet, block, burns on their way and looked-up pets = same answer. */
-  var SG = { w: null, k: '', v: null };
-  function suggest(w, ME, tip) { var pb = window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null, k = [ME, tip, pb ? Object.keys(pb).sort().join(',') : '', window.V2Lookup && V2Lookup.rev ? V2Lookup.rev() : 0, w && w.pets ? w.pets.length : 0].join('|');
-    if (SG.w === w && SG.k === k && SG.v) return SG.v; var v = suggest0(w, ME, tip); SG = { w: w, k: k, v: v }; return v; }
+  /* giant wallets (Dec 3 2026, tap robot: every Breed repaint walked the wallet once per suggested kind, 2 s at phone speed on 100,000 pets):
+   * twins come from one index per suggest (species|tier -> ready pets), and suggest is kept while the world, tip, wallet and pile are the same */
+  function twins(w, ME, b) { var V = window.V2Rules, P = V2Own.ownerPets(w, ME), T = {}, i, q, k; for (i = 0; i < P.length; i++) { q = P[i]; if (q.owner !== ME || q.stage < 3 || V.breedable(q, b)) continue; k = q.species + '|' + q.tier; (T[k] || (T[k] = [])).push(q); } return T; }
+  function twin(T, A) { var L = T[A.species + '|' + A.tier] || []; for (var i = 0; i < L.length; i++) if (L[i].id !== A.id) return L[i]; return null; }
+  var SUG = null;
+  function suggest(w, ME, tip) { var key = null; try { var pb = window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null; key = (V2Own.stamp ? V2Own.stamp(w, ME) : '') + '|' + tip + '|' + (pb ? Object.keys(pb).join(',') : ''); } catch (e) { key = null; } if (key && SUG && SUG.w === w && SUG.k === key) return SUG.out;
+    var out = suggest0(w, ME, tip); if (key) SUG = { w: w, k: key, out: out }; return out; }
   function suggest0(w, ME, tip) { var V = window.V2Rules, M = window.V2Motel; if (!V || !M || !M.odds || !w || !ME) return { picks: [], n: 0 };
-    var b = (tip || w.tip || 0) + 1, R = ready(w, V, ME, tip), mine = (window.V2UI && V2UI.mine ? V2UI.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })), own = {};
+    var b = (tip || w.tip || 0) + 1, TW = null, R = ready(w, V, ME, tip), mine = (window.V2UI && V2UI.mine ? V2UI.mine(w) : V2Own.ownerPets(w, ME)), own = {};
     mine.forEach(function (p) { if (V.isHybrid(p.species)) own[roots(V, p.species)] = 1; });
     var all = [];
-    for (var i = 0; i < R.length; i++) for (var j = i; j < R.length; j++) { var A = R[i].p, B = j === i ? (R[i].n > 1 ? twin(w, ME, A) : null) : R[j].p;
+    for (var i = 0; i < R.length; i++) for (var j = i; j < R.length; j++) { var A = R[i].p, B = j === i ? (R[i].n > 1 ? twin(TW || (TW = twins(w, ME, b)), A) : null) : R[j].p;
       if (!B || !okPair(V, A, B, b)) continue; var od = M.odds(V, A, B), T = od.tier;
       all.push({ A: A, B: B, od: od, ex: (T.up * (od.hiT + 1) + T.hi * od.hiT + T.lo * od.loT) / 100,
         nh: A.species !== B.species && !V.isHybrid(A.species) && !V.isHybrid(B.species) && !own[[A.species, B.species].sort().join(':')], pure: A.species === B.species }); }
@@ -98,7 +99,7 @@
   function dipRows(w) { var U = window.V2UI, V = window.V2Rules, ME = U && U.ME; if (!V || !V.dipInfo || !V.dipOn || !w || !w.pets || !ME) return null;
     var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
     var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
-    (U.mine ? U.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
+    (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
       var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return; if (!I.why && !I.dipped && V.breedsLeft) { var BL = V.breedsLeft(p, b); if (BL && BL.on && !(BL.left > 0)) I = Object.assign({}, I, { why: 'breeding cap reached, a dip can\u2019t help' }); } /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so DIP ALL paid for pets that can never breed again */
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
     var O = { go: 0, wait: 1, dipped: 2, no: 3 }; rows.sort(function (x, y) { return O[x.st] - O[y.st] || y.I.cut - x.I.cut || x.p.id - y.p.id; });

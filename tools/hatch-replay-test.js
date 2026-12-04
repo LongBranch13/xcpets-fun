@@ -36,7 +36,7 @@ const sandbox = {
   hiddenSet: function () { return new Set(); },
   inPile: function () { return false; },
   HKEY: 'xcpets-v2-hatched-xcpets-v2-prod-' + ME,
-  hMem: null,
+  hMem: null, hLast: null,
   hatchTip: null,
   revealQ: [],
   localStorage: {
@@ -80,7 +80,7 @@ ok(Object.prototype.hasOwnProperty.call(store, sandbox.HKEY), 'the finished list
 const saved = JSON.parse(store[sandbox.HKEY]);
 ok(saved.v === 2 && saved.tip === tip && saved.t && saved.t['tx-box'] && saved.t['tx-dozen'] && saved.t['tx-early'], 'saved seen-list records every hatch tx and the tip');
 
-sandbox.hMem = null;
+sandbox.hMem = null; sandbox.hLast = null;
 sandbox.hatchTip = null;
 const fresh = pet(6, 'tx-new', tip + 10);
 const g2 = sandbox.notifyHatch({ pets: full.pets.concat([fresh]), tip: tip + 12, _full: 1, _pages: { got: 3, pages: 3 } });
@@ -91,7 +91,7 @@ ok(sandbox.revealQ.length === 1 && sandbox.revealQ[0].eggs.join(',') === '6' && 
  * nothing is counted until the list settles, then ONE away batch goes to the tray, no automatic review. */
 {
   const base = { pets: page0.slice(), tip: tip, _full: 1 };
-  sandbox.hMem = null; sandbox.hatchTip = null; sandbox.revealQ = []; trayGot = [];
+  sandbox.hMem = null; sandbox.hLast = null; sandbox.hatchTip = null; sandbox.revealQ = []; trayGot = [];
   delete store[sandbox.HKEY]; sandbox.notifyHatch(base);
   const boxEggs = []; for (let i = 0; i < 9; i++) boxEggs.push(pet(100 + i, 'tx-zap', tip + 2));
   const ctx2 = vm.createContext(Object.assign({}, sandbox, { revealQ: [], hMem: null, hatchTip: null }));
@@ -108,7 +108,7 @@ ok(sandbox.revealQ.length === 1 && sandbox.revealQ[0].eggs.join(',') === '6' && 
 /* box-reveal-1124: a wallet still loading pages after the 90 s cap. Before, hSessTip was never set, so a hatch that landed while you watched went to the tray. */
 {
   const base = { pets: page0.slice(), tip: tip, _full: 1 };
-  sandbox.hMem = null; sandbox.hatchTip = null; delete store[sandbox.HKEY]; sandbox.notifyHatch(base);
+  sandbox.hMem = null; sandbox.hLast = null; sandbox.hatchTip = null; delete store[sandbox.HKEY]; sandbox.notifyHatch(base);
   const ctx3 = vm.createContext(Object.assign({}, sandbox, { revealQ: [], hMem: null, hatchTip: null }));
   vm.runInContext(slice + '\nthis.notifyHatch = notifyHatch; this.setDefer = function (t) { hDefer0 = t; };', ctx3); ctx3.trayAdd = function (ids) { ctx3.__tray = (ctx3.__tray || []).concat([ids]); };
   const slow = extra => ({ pets: page0.concat(extra), tip: tip + (extra.length ? 9 : 6), _pages: { got: 1, pages: 40 } });
@@ -118,14 +118,14 @@ ok(sandbox.revealQ.length === 1 && sandbox.revealQ[0].eggs.join(',') === '6' && 
 }
 
 delete store[sandbox.HKEY];
-sandbox.hMem = null;
+sandbox.hMem = null; sandbox.hLast = null;
 sandbox.hatchTip = null;
 sandbox.revealQ = [];
 const empty = { pets: [], tip: tip };
 ok(sandbox.notifyHatch(empty).length === 0, 'an empty wallet writes no sort screen');
 const emptySaved = JSON.parse(store[sandbox.HKEY]);
 ok(emptySaved.v === 2 && emptySaved.tip === tip && emptySaved.t && Object.keys(emptySaved.t).length === 0, 'an empty wallet saves a tip and no hatch keys');
-sandbox.hMem = null;
+sandbox.hMem = null; sandbox.hLast = null;
 sandbox.hatchTip = null;
 const after = sandbox.notifyHatch({ pets: [pet(9, 'tx-first', tip + 4)].concat(later), tip: tip + 8, _full: 1 });
 const ids = after.reduce(function (a, g) { return a.concat(g.eggs.map(function (p) { return p.id; })); }, []);

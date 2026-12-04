@@ -45,7 +45,11 @@
    * passes only your hungry, NOT discarded pets to V2Rules.dailyChoresPlan (its o.ids option), the same as Feed all hungry / Feed selected (noDiscarded).
    * A discarded pet becomes a 0 (must not eat) place in the runs, so it is never in the burn. The sheet shows the pets it will really feed
    * (every burn, not only the first) and how many discarded pets were left out. Rule files untouched. */
-  function hiddenSet() { var u = U(); try { return new Set(((u && u.hiddenIds && u.hiddenIds()) || []).map(Number)); } catch (e) { return new Set(); } }
+  /* giant wallets (Dec 3 2026): kept per Discard pile version (V2Own.pileVer), not rebuilt from 30,000 ids every 2 s */
+  var hsC = { k: null, s: null };
+  function hiddenKey(u, a) { return (u && u.ME && window.V2Own && V2Own.pileVer ? V2Own.pileVer(u.ME) : '') + '|' + a.length + '|' + a[0] + '|' + a[a.length - 1]; }
+  function hiddenSet() { var u = U(), a; try { a = (u && u.hiddenIds && u.hiddenIds()) || []; } catch (e) { a = []; } var k = hiddenKey(u, a); if (hsC.k === k && hsC.s) return hsC.s;
+    var s = new Set(a.map(Number)); hsC = { k: k, s: s }; return s; }
   /* chores-loading (Dec 3 2026, My Pets audit): a big wallet loads page by page, and the rules' runs number places over the pets loaded so far,
    * so a chores burn planned on a half-loaded list named other pets (the check before signing then refused it, and the card's "feeds N" counted
    * only loaded pets). Same rule as Feed all hungry (hatchListSettled in js/v2.js): wait for every page, say so meanwhile. */
@@ -56,7 +60,7 @@
      * chores burn was charged for every discarded hungry pet (294,249 XCPETS for 146 real meals). Both kinds of discard are left out now. */
     var ph = {}; try { ph = (u.pendingFeedIds && u.pendingFeedIds().hd) || {}; } catch (e) { } /* Nov 25 2026: discard burns still waiting to confirm count as discarded */
     var dz = { set: h, pend: ph }; /* Nov 26 2026: V2Own.discarded is the one answer (browser pile, on chain, or still confirming) */
-    w.pets.forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
+    V2Own.ownerPets(w, u.ME).forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
     var mh = null; try { mh = window.V2MythHold ? V2MythHold.split(w, u.ME, ids, nb) : null; } catch (e) { } if (mh) ids = mh.keep; /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js) */
     var set = new Set(ids); ids.indexOf = function (x) { return set.has(x) ? 0 : -1; }; /* the planner asks ids.indexOf(id) >= 0 per pet; a Set keeps big wallets fast */
     var P = v.dailyChoresPlan(w, u.ME, nb, { ids: ids }); if (!P) return null;
@@ -67,7 +71,7 @@
    * unconfirmed burns. go() reuses them only when all of those are unchanged (same inputs = same answer); otherwise it works them out fresh as before. */
   var pm = { k: null, w: null, P: null };
   function memoKey(u, tip) { var pt = ''; try { pt = u && u.myPendingTags ? u.myPendingTags().join(',') : ''; } catch (e) { pt = '?' + Date.now(); }
-    return [tip, u && u.ME, Array.from(hiddenSet()).join(','), pt].join('|'); }
+    hiddenSet(); return [tip, u && u.ME, hsC.k, pt].join('|'); }
   function planMemo(u, tip) { var w = u && u.world && u.world(), k = memoKey(u, tip); if (pm.w === w && pm.k === k) return pm.P; var P = plan(); pm = { k: k, w: w, P: P }; if (P) whyLater(u, P); return P; }
   var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 200); };
   function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }, { timeout: 3000 }); }

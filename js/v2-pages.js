@@ -744,7 +744,7 @@
   function pet() {
     $('page').style.display = 'block';
     var id = pagePetId(), w = M.world();
-    if (!(id >= 1)) { var mineP = w.pets.filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
+    if (!(id >= 1)) { var mineP = V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
     var p = w.byId[id];
     if (!p) {
       /* smooth (Nov 26 2026): ask the server once per id. A pet it does not have (or #1765, which ensurePet leaves out) resolved null and pet() asked
@@ -855,7 +855,7 @@
     $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them.' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
     /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
      * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
-    var HYB_STEP = 40, upto = HYB_STEP;
+    var HYB_STEP = 40, upto = HYB_STEP, hybGen = 0;
     function draw() { list = sorted(); var more = list.length - upto, mb = $('hybMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
       mb.onclick = function () { upto += HYB_STEP; draw(); };
@@ -864,8 +864,10 @@
         return '<div class="hybitem' + (my ? ' hybmine' : '') + '" data-hyb="' + esc(e.key) + '"><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
           (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
-      Array.prototype.forEach.call(grid.querySelectorAll('canvas[data-i]'), function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
-        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); });
+      /* paint in ~12 ms slices (Dec 4 2026, tap robot: a stage tab froze 0.5-9 s at 4x CPU while ~120 bodies were drawn in one task); a newer draw stops an older pass */
+      var cs = grid.querySelectorAll('canvas[data-i]'), ci = 0, gen = hybGen = hybGen + 1;
+      (function slice() { if (gen !== hybGen) return; var t0 = Date.now(); while (ci < cs.length && Date.now() - t0 < 12) { var c = cs[ci++], e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
+        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); } if (ci < cs.length) setTimeout(slice, 0); })();
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }
