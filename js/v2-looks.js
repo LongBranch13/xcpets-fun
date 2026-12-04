@@ -168,7 +168,7 @@
   var MAX_LIVE = 8, FPS = 24, live = typeof Set !== 'undefined' ? new Set() : null, ptr = null, tilt = null, raf = 0, last = 0, listening = false;
   var vis = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(function (es) { es.forEach(function (e) { var o = e.target._lkx; if (o) { o._vis = e.isIntersecting; if (o._vis) kick(); } }); }) : null;
   var ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(function (es) { es.forEach(function (e) { place(e.target); }); }) : null;
-  function imp(o, k, v) { o.style.setProperty(k, v, 'important'); }
+  function imp(o, k, v) { var st = o.style; if (st.setProperty) st.setProperty(k, v, 'important'); else st[k] = v; }
   function place(c) { var o = c._lkx; if (!o) return; var w = c.offsetWidth, h = c.offsetHeight; o.style.display = w ? '' : 'none'; if (!w) return; /* guest-book-smear (Dec 4 2026): page rules like the guest book's picture-box canvas rule (100% width, !important) hit this overlay too and stretched it across the
    * whole row; inline !important beats any stylesheet rule, so the overlay always sits exactly on its pet */ imp(o, 'left', c.offsetLeft + 'px'); imp(o, 'top', c.offsetTop + 'px'); imp(o, 'width', w + 'px'); imp(o, 'height', h + 'px');
     var cs = root.getComputedStyle ? getComputedStyle(c) : null; if (cs) { o.style.borderRadius = cs.borderRadius; o.style.borderLeftWidth = cs.borderLeftWidth; o.style.borderTopWidth = cs.borderTopWidth; o.style.borderRightWidth = cs.borderRightWidth; o.style.borderBottomWidth = cs.borderBottomWidth; o.style.borderStyle = 'solid'; o.style.borderColor = 'transparent'; o.style.boxSizing = cs.boxSizing; o.style.padding = cs.padding; }
