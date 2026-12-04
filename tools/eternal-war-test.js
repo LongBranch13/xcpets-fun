@@ -113,6 +113,18 @@ if (ag.healed) ok(w1.byId[ag.healed].resurrected && w1.byId[ag.healed].resurrect
 const ag2 = V._warAgeWin(w1, 'D', b1 + 4, crypto.createHash('sha256').update('age2').digest('hex'), null), A2 = V.warArmies(w1, b1 + 4);
 if (ag2.raised) { const g = w1.byId[ag2.raised]; ok(g.zombie && g.zombie.war && w1.war.joined[g.owner], 'Doom won Age ' + ag2.n + ': grave #' + ag2.raised + ' rose as a zombie for a Doom-half wallet'); }
 else ok(true, 'Doom won Age ' + ag2.n + ': no Doom grave to raise');
+/* 5b. Circus Kekimus trains warriors (Jake Dec 4 2026): 3 arena wins = Veteran x3; two Veterans breed a War-born egg that starts as a Veteran.
+ *     Live pets hardly fight yet (25 fights ever), so the wins are set by hand on this throw-away world. */
+const [va, vb, vc] = (owners[LA] || []).filter(p => !V.warLock(w1, w1.byId[p.id])).slice(4, 7).map(p => w1.byId[p.id]);
+ok(V.warRank(w1, va).k === 'soldier' && V.WAR.VET_WINS === 3, 'a free pet with no arena wins is a Soldier x1');
+va.wins = 3; vb.wins = 7; vc.wins = 2;
+ok(V.warVet(w1, va) && V.warRank(w1, va).k === 'veteran' && V.warRank(w1, va).n === 3 && V.warRank(w1, vc).k === 'soldier', '3 arena wins make a Veteran x3 (2 wins is still a Soldier)');
+ok(V.warRank(w1, w1.byId[S1.id]).k === 'champion', 'a locked Champion keeps its own rank whatever its arena wins');
+const fh = n => crypto.createHash('sha256').update('vet' + n).digest('hex');
+const kid = V.breedOne(w1, va, vb, fh(1), 'test:vet1', b1 + 5, LA), kid2 = V.breedOne(w1, va, vc, fh(2), 'test:vet2', b1 + 5, LA);
+ok(w1.war.born[kid.id] === b1 + 5 && V.warRank(w1, kid).k === 'veteran', 'two Veterans bred egg #' + kid.id + ': War-born, a Veteran from the egg');
+ok(w1.war.born[kid2.id] == null && V.warRank(w1, kid2).k !== 'veteran', 'a Veteran and a 2-win pet breed an ordinary egg');
+ok(!('warBorn' in kid) && JSON.stringify(Object.keys(kid).sort()) === JSON.stringify(Object.keys(kid2).sort()), 'the War-born egg itself is an ordinary pet: the mark lives only in w.war');
 w1 = null;
 
 /* 6. Jake's proof: the war changes nothing it doesn't mean to. The same burns with the gate on vs off must give the same pets, items, fights,

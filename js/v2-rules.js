@@ -697,7 +697,8 @@
    *                                    with the normal fight engine (+WAR_SET_HIT per hit for a wallet that holds its side's full war set). The winner's
    *                                    side pushes the line WAR_DUEL_PUSH lands. WAR_DUELS_PER_DAY per side per game day. 1 dander.
    *  Ranks: Light Champion x25 = Star-Lord Kek; Light Hero x5 = God (resurrected or healed), seated Mythic God, God-born, Seraph.
-   *  Doom Champion x25 = Lord Kek, Fallen God; Demon x10 = Mythic zombie; Demon-born x5 (bred from a Fallen God) and zombie x5. Any other living pet = Soldier x1.
+   *  Doom Champion x25 = Lord Kek, Fallen God; Demon x10 = Mythic zombie; Demon-born x5 (bred from a Fallen God) and zombie x5. Any other living pet = Soldier x1,
+   *  or a Veteran x3 with WAR_VET_WINS arena wins at Circus Kekimus, or War-born (bred from two Veterans while the war is on; w.war.born, set in breedOne).
    *  A God falls when usurped from its Pantheon seat (mythicGod.fallen, automatic) or when pledged; Light redeems one Fallen God for every Age it wins.
    *  Lands 0 (Heaven's Gate) .. 8 (Doom's Gate); each Age starts at 4. A Light win moves the line up, a Doom win down; reaching a gate wins the Age.
    *  DAILY CLASH at the first block of every game day (dayStart): odds = army sizes, capped at 75/25 (WAR_ODDS_CAP; enlisted pets still the wallet's, alive and not discarded, by rank),
@@ -708,8 +709,9 @@
    *  goes back to 4, the next Age starts (Egypt .. Space, then Egypt again, forever) and queued Soldier moves happen. */
   var ACTIVATE_WAR_BLOCK = null; /* <<< ETERNAL WAR GATE: set by the daily rules bundle (about 1 hour out). null = off, replay unchanged */
   var WAR_COST = HD_COST, WAR_LANDS = 9, WAR_MID = 4, WAR_CLASH_PUSH = 1, WAR_DUEL_PUSH = 3, WAR_SET_HIT = 4, WAR_DUELS_PER_DAY = 1, WAR_KEEP = 60, WAR_ODDS_CAP = 7500; /* Jake Dec 4 2026: the bigger army wins at most 75% of Clashes (parts per 10,000) */
-  var WAR_RANK_N = { champion: 25, demon: 10, hero: 5, demonborn: 5, zombie: 5, soldier: 1 };
-  var WAR_RANK_LABEL = { champion: 'Champion', demon: 'Demon', hero: 'Hero', demonborn: 'Demon-born', zombie: 'Zombie', soldier: 'Soldier' };
+  var WAR_RANK_N = { champion: 25, demon: 10, hero: 5, demonborn: 5, zombie: 5, veteran: 3, soldier: 1 };
+  var WAR_VET_WINS = 3; /* CIRCUS KEKIMUS (Jake Dec 4 2026): a free pet with 3 arena wins is a Veteran x3; an egg bred from two Veterans is War-born and starts as one */
+  var WAR_RANK_LABEL = { champion: 'Champion', demon: 'Demon', hero: 'Hero', demonborn: 'Demon-born', zombie: 'Zombie', veteran: 'Veteran', soldier: 'Soldier' };
   var WAR_SIDE_LABEL = { L: 'Light', D: 'Doom' }, WAR_AGES = ['Egypt', 'Rome', 'The Middle Ages', 'The Vikings', 'The Cannons', 'The Age of Steel', 'Space'];
   var WAR_SET = { L: ['wings', 'halo', 'sword'], D: ['wings', 'horns', 'fork'] };
   var WAR_GEAR_LABEL = { L: { wings: 'Angel Wings', halo: 'Golden Halo', sword: 'Sword of Light' }, D: { wings: 'Demon Wings', horns: 'Demon Horns', fork: 'Doom Pitchfork' } };
@@ -717,7 +719,11 @@
   function warOther(s) { return s === 'L' ? 'D' : 'L'; }
   function warAgeName(n) { return WAR_AGES[((n | 0) - 1 + WAR_AGES.length * 1000) % WAR_AGES.length]; }
   function warW(w) { return w.war || (w.war = { age: 1, ageFrom: ACTIVATE_WAR_BLOCK, line: WAR_MID, day: day(ACTIVATE_WAR_BLOCK), joined: {}, ps: {}, next: {}, ens: {}, at: {}, fall: {}, redeem: {},
-    kit: {}, duel: {}, clashes: [], duels: [], ages: [], meals: {}, won: { L: 0, D: 0 }, nDuel: 0, nClash: 0, cand: {} }); }
+    kit: {}, duel: {}, clashes: [], duels: [], ages: [], meals: {}, won: { L: 0, D: 0 }, nDuel: 0, nClash: 0, cand: {}, born: {} }); }
+  /** warVet(w, p): a Veteran of Circus Kekimus: WAR_VET_WINS arena wins (p.wins, any fight) or War-born (bred from two Veterans while the war was on). Pure. */
+  function warVet(w, p) { return !!p && ((p.wins || 0) >= WAR_VET_WINS || !!(w.war && w.war.born && w.war.born[p.id] != null)); }
+  /** warBred(w, A, B, kid, b): an egg bred from two Veterans while the war is on is War-born (kept in w.war, the pet itself is unchanged). */
+  function warBred(w, A, B, kid, b) { if (!warOn(b) || !warVet(w, A) || !warVet(w, B)) return; var W = warW(w); (W.born || (W.born = {}))[kid.id] = b; }
   /** warDead(p, b): the pet is dead or gone at block b (pure: never calls liveAt, so the war can't move anyone's live-state bookkeeping). */
   function warDead(p, b) { if (!p || p.released || p.community) return true; if (isZ(p)) return false; if (p.mgDead && !p.mgDead.over) return true; /* eaten by an unleash (a Mythic God's old record keeps .over) */ if (p.mythicCare || p.ascended) return false;
     var last = p.lastFed != null ? p.lastFed : p.hatchBlock; if (p.clockFrom != null) last = Math.max(last, p.clockFrom);
@@ -741,6 +747,7 @@
   function warRank(w, p) { var s = warLock(w, p), z = isZ(p), k = 'soldier';
     if (s === 'L') { if (p.species === 'starlordkek') k = 'champion'; else k = 'hero'; }
     else if (s === 'D') { if (p.species === 'kek' || warFallen(w, p)) k = 'champion'; else if (z && p.mgDead) k = 'demon'; else if (z) k = 'zombie'; else k = 'demonborn'; }
+    if (!s && warVet(w, p)) k = 'veteran';
     return { k: k, n: WAR_RANK_N[k], champ: k === 'champion', label: WAR_RANK_LABEL[k], side: s }; }
   /** warSideOf(w, p, b): the side pet p fights for at block b, or null (its wallet hasn't joined, it is gone, or a Soldier left at home). */
   function warSideOf(w, p, b) { var W = w.war; if (!W || !p || !W.joined[p.owner] || !warFit(w, p, p.owner, b)) return null; var s = warLock(w, p); if (s) return s;
@@ -7019,6 +7026,7 @@
     breedMutant(art,c.species,bh,tx,b); /* BREED MUTANTS (gated, looks only) */
     var kid = mk(w, owner, noBornShades(art), b, 0, tx); kid.species = c.species; if (c.hybrid) kid.hybrid = art.hybrid; if (bonus) kid.breedBonus = bonus; if (capped && capped.length) kid.traitCap = capped; kid.parents = [A.id, B.id]; // no gear or care inherited: starts as an Egg (feed 69 to hatch)
     if (shIn) shardKid(kid, shIn); /* POWER SHARDS (gated): inherited shard points, half strength, inside the child's own cap */
+    if (ACTIVATE_WAR_BLOCK != null) warBred(w, A, B, kid, b); /* ETERNAL WAR (gated): War-born egg of two Circus Kekimus Veterans, recorded in w.war only */
     return kid;
   }
   function breed(w, A, B, bh, tx, b, owner) {
@@ -7392,8 +7400,8 @@
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, jxGate: function () { return ACTIVATE_JX_BLOCK; }, jxOn: jxOn, JX_ORDER: JX_ORDER, JX_TO: JX_TO, _setJxActivation: function (b) { ACTIVATE_JX_BLOCK = b == null ? null : Number(b); }, _grantJx: grantJx, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
-    warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW,
-    WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },
+    warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW,
+    WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
     graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
