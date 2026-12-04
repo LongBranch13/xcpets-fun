@@ -335,5 +335,14 @@
 "zombie-discard-test.js": 0,
 "zombie-meal-alld-test.js": 0,
 "zombie-meal-anim-test.js": 7,
-"zombie-pile-onchain-test.js": 0
+"zombie-pile-onchain-test.js": 0,
+"burner-ones-test.js": 7,
+"dry-run-test.js": 0,
+"fork-disk-test.js": 15,
+"halving-keep-test.js": 172,
+"myth-hold-test.js": 146,
+"place-tag-guard-test.js": 0,
+"retire-tier-test.js": 0,
+"run-tests-shard-test.js": 1,
+"viking-beard-fit-test.js": 15
 }
