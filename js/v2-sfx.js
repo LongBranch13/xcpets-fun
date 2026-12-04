@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   var KEY = 'xcpets-announcer-voice', ctx = null;
+  /* one-sound-switch (Dec 4 2026, art/text/sound audit): this is THE game-sound switch on every page. The cemetery altar (xcpets-cem-sfx) and the
+   * Fire Sale siren (xcpets-firesale-siren) used to keep their own on/off, so a player who turned sound on in one place still heard nothing in the
+   * others. Their old "on" carries over once; music (js/xc-music.js) stays its own switch, as in most games. Changes fire 'xcpets-sound' on window. */
+  try { if (localStorage.getItem(KEY) == null && (localStorage.getItem('xcpets-cem-sfx') === 'on' || localStorage.getItem('xcpets-firesale-siren') === 'on')) localStorage.setItem(KEY, '1'); } catch (e) { }
   function on() { if (window.V2Clip && V2Clip.recording) return true; /* download-clips-1107: a clip being recorded gets its hit sounds */ try { return window.V2Announcer ? V2Announcer.voiceOn() : localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
   function ac() { if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); } if (ctx.state === 'suspended') ctx.resume(); return ctx; }
   function tone(type, f0, f1, dur, vol, delay) { var a = ac(); if (!a) return; var t = a.currentTime + (delay || 0), o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
@@ -38,14 +42,17 @@
     sad: function () { if (!on()) return; tone('triangle', 392, 0, 0.3, 0.08); tone('triangle', 370, 0, 0.3, 0.08, 0.32); tone('triangle', 349, 0, 0.3, 0.08, 0.64); tone('triangle', 330, 262, 0.8, 0.08, 0.96); },
     on: on,
     ctx: ac, /* download-clips-1107: V2Clip records this context's sound */
-    set: function (v) { if (window.V2Announcer) V2Announcer.setVoice(v); else try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { } paint(); },
+    set: function (v) { v = !!v; if (window.V2Announcer) V2Announcer.setVoice(v); else try { localStorage.setItem(KEY, v ? '1' : '0'); } catch (e) { } changed(); },
     /** toggle(): a small speaker button for the Lair / motel, same saved setting as the arena announcer button */
     toggle: function (cls) { return '<button type="button" class="q sfx-tog ' + (cls || '') + '" data-sfx="1" aria-pressed="' + (on() ? 'true' : 'false') + '" title="8-bit sound (shared with the announcer)">' + (on() ? '🔊' : '🔇') + '</button>'; }
   };
+  function changed() { paint(); try { window.dispatchEvent(new CustomEvent('xcpets-sound', { detail: { on: on() } })); } catch (e) { } }
   function paint() { document.querySelectorAll('[data-sfx]').forEach(function (b) { b.textContent = on() ? '🔊' : '🔇'; b.setAttribute('aria-pressed', on() ? 'true' : 'false'); });
     var v = document.getElementById('arVoice'); if (v) { v.textContent = (on() ? '🔊' : '🔇') + ' Announcer'; v.setAttribute('aria-pressed', on() ? 'true' : 'false'); } }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sfx]'); if (b) { e.preventDefault(); e.stopPropagation(); S.set(!on()); if (on()) S.coin(); return; }
-    if (e.target.closest && e.target.closest('#arVoice')) setTimeout(paint, 0); }, true);
-  if (window.V2Wallet && V2Wallet.send && !V2Wallet.send._sfx) { var orig = V2Wallet.send; V2Wallet.send = function () { var p = orig.apply(this, arguments); if (p && p.then) p.then(function (r) { if (r && r.txid) S.coin(); return r; }, function () { }); return p; }; V2Wallet.send._sfx = 1; }
+    if (e.target.closest && e.target.closest('#arVoice')) setTimeout(changed, 0); }, true);
+  /* the coin clink on a sent burn: pages may load this file before js/v2-wallet.js, so try again once the page has loaded */
+  function wrapWallet() { if (window.V2Wallet && V2Wallet.send && !V2Wallet.send._sfx) { var orig = V2Wallet.send; V2Wallet.send = function () { var p = orig.apply(this, arguments); if (p && p.then) p.then(function (r) { if (r && r.txid) S.coin(); return r; }, function () { }); return p; }; V2Wallet.send._sfx = 1; } }
+  wrapWallet(); if (document.readyState !== 'complete') { document.addEventListener('DOMContentLoaded', wrapWallet); window.addEventListener('load', wrapWallet); }
   window.V2Sfx = S;
 })();

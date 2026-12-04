@@ -21,7 +21,9 @@
   function px(x, c, a, b, w, h) { x.fillStyle = c; x.fillRect(a, b, w, h); }
   var A = { ctx: null, grave: null, mine: [], offered: [], gear: [0, 0, 0, 0], stash: [0, 0, 0, 0], filt: 'all', shown: PAGE, fx: [], flares: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tally: 0, raf: 0, rise: null, sample: '', lastMile: -1, sound: false, ask: null, shown0: 0 };
 
-  try { A.sound = localStorage.getItem('xcpets-cem-sfx') === 'on'; } catch (e) {}
+  /* one-sound-switch (Dec 4 2026): the altar's 🔊 is the game's one sound switch (V2Sfx), not a cemetery-only setting */
+  var sndOwn = false; try { sndOwn = localStorage.getItem('xcpets-cem-sfx') === 'on'; } catch (e) {}
+  Object.defineProperty(A, 'sound', { get: function () { return window.V2Sfx ? V2Sfx.on() : sndOwn; }, set: function (v) { if (window.V2Sfx) V2Sfx.set(!!v); else { sndOwn = !!v; try { localStorage.setItem('xcpets-cem-sfx', v ? 'on' : 'off'); } catch (e) {} } } });
 
   /* raise-freeze (Nov 28 2026, Jake: "it was slow then froze" tapping ripe Legendaries): restarting a CSS animation with
    * el.classList.remove(c); void el.offsetWidth; el.classList.add(c) forces the browser to lay out the WHOLE page right there, and the
@@ -59,7 +61,7 @@
 
   /* ---------------------------------------------------------------- sound (muted by default) ---------------------------------------------------------------- */
   var AC = null;
-  function tone(f, d, at, type, vol) { if (!A.sound) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
+  function tone(f, d, at, type, vol) { if (!A.sound) return; try { AC = AC || (window.V2Sfx && V2Sfx.ctx && V2Sfx.ctx()) || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f * 0.5), t + d); g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
     o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
   var SFX = { offer: function (tier) { tone(330 + tier * 110, 0.09); tone(220 + tier * 80, 0.14, 0.08); }, smoke: function () { tone(140, 0.18, 0, 'triangle', 0.04); }, gore: function (tier) { tone(120 + tier * 40, 0.12, 0.1, 'sawtooth', 0.04); tone(70, 0.18, 0.1, 'square', 0.04); },
@@ -605,7 +607,7 @@
   function dropAt(ev) { var L = [A.cv, A.dockOn ? document.getElementById('altDockCv') : null]; for (var i = 0; i < L.length; i++) { if (!L[i]) continue; var r = L[i].getBoundingClientRect(); if (r.width && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return r; } return null; }
   function bind(el) { var R = A.ctx.R;
     el.querySelector('#altX').onclick = close; var cn = el.querySelector('#altConn'); if (cn) cn.onclick = function () { connect(); };
-    el.querySelector('#altSnd').onclick = function () { A.sound = !A.sound; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
+    el.querySelector('#altSnd').onclick = function () { A.sound = !A.sound; this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
     el.querySelector('#altClr').onclick = function () { if (A.run && A.run.busy) return; A.run = null; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.rise = null; A.lastMile = -1; A.dc = null; A.drips = []; [0, 1, 2, 3].forEach(function (i) { document.getElementById('altG' + i).textContent = 0; }); SFX.back(); renderAll(); kick(); };
     var sp = el.querySelector('#altSpare'); if (sp) sp.onclick = function () { if (A.run && A.run.busy) return; var L = A.offered.filter(function (o) { return o.kind === 'pet' && !o.held; }); if (L.length) takeBack(L[L.length - 1].id); else toast('Nothing on the altar to spare'); };
     el.querySelector('#altMore').onclick = function () { A.shown += PAGE; renderTiles(); };

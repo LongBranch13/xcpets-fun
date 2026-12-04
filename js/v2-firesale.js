@@ -18,14 +18,16 @@
     if (pv) { var s = pv[1] ? { arm: tip - 2, start: tip + 4, end: tip + 40 } : { arm: tip - 10, start: tip - 4, end: tip + 32 }; f.live = pv[1] ? null : s; f.warning = pv[1] ? s : null; }
     return f; }
   var el, ctx, osc, gain, yi = 0, pets = false;
-  function sirenOn() { try { return localStorage.getItem(SK) === 'on'; } catch (e) { return false; } }
-  function siren(on) { try { if (!on) { if (osc) { osc.stop(); osc = null; } return; } if (osc) return; ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  /* one-sound-switch (Dec 4 2026): the siren plays only while the game's one sound switch (V2Sfx) is on; turning the siren on turns game sound on */
+  function sndOn() { return !window.V2Sfx || V2Sfx.on(); }
+  function sirenOn() { try { return localStorage.getItem(SK) === 'on' && sndOn(); } catch (e) { return false; } }
+  function siren(on) { try { if (!on) { if (osc) { osc.stop(); osc = null; } return; } if (osc) return; ctx = ctx || (window.V2Sfx && V2Sfx.ctx && V2Sfx.ctx()) || new (window.AudioContext || window.webkitAudioContext)();
       osc = ctx.createOscillator(); gain = ctx.createGain(); gain.gain.value = 0.04; osc.type = 'square'; osc.connect(gain); gain.connect(ctx.destination);
       var t = ctx.currentTime; for (var i = 0; i < 600; i++) { osc.frequency.setValueAtTime(i % 2 ? 660 : 880, t + i * 0.5); } osc.start(); } catch (e) { } }
   function sirenTxt(on) { return on ? '🔊<span class="fs-sl"> Siren on</span>' : '🔈<span class="fs-sl"> Siren off</span>'; } /* phones show the speaker only */
   function build() { el = document.createElement('div'); el.id = 'fireSale'; el.className = 'firesale' + (rm ? ' fs-still' : ''); el.setAttribute('role', 'status');
     var nav = document.querySelector('nav, .nav, header'); if (window.XcpTopStrip && XcpTopStrip.mount(el)) { } /* smooth load: the reserved strip */ else if (nav && nav.parentNode) nav.parentNode.insertBefore(el, nav.nextSibling); else document.body.insertBefore(el, document.body.firstChild);
-    el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#fsSiren'); if (!b) return; var on = !sirenOn(); try { localStorage.setItem(SK, on ? 'on' : 'off'); } catch (er) { } b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); siren(on && !!el.dataset.live); }); }
+    el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#fsSiren'); if (!b) return; var on = !sirenOn(); try { localStorage.setItem(SK, on ? 'on' : 'off'); } catch (er) { } if (on && window.V2Sfx && !V2Sfx.on()) V2Sfx.set(true); b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); siren(on && !!el.dataset.live); }); }
   function drawPets(w) { if (pets || !R() || !R().animate || !R().petFrames) return; var cvs = el.querySelectorAll('.fs-pet'); if (!cvs.length) return; pets = true;
     var list = (w.pets || []).filter(function (p) { return !p.dead && !p.released && !p.community && p.stage >= 1; }).slice(-40);
     [].forEach.call(cvs, function (cv, i) { var p = list[(i * 13) % Math.max(1, list.length)]; if (!p) return; cv.setAttribute('data-pid', p.id) /* which pet this is: the play-test robot checks each pet picture on the page has one aura (Nov 29 2026) */; try { R().animate(cv, R().petFrames(p, w)); } catch (e) { } }); }
@@ -43,4 +45,5 @@
   function tick() { if (!(M.ready ? M.ready() : !document.getElementById('v2boot') && (M.state().rows || []).length)) return; try { render(info()); } catch (e) { } }
   function start() { tick(); setInterval(tick, 3000); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.addEventListener('xcpets-sound', function () { var on = sirenOn(), b = document.getElementById('fsSiren'); if (b) { b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); } siren(on && !!(el && el.dataset.live)); });
 })();
