@@ -28,8 +28,8 @@ const alive2 = V.clock(nb + 1); /* fixtures age: skip a pet whose death clock ru
 w.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner && p.hd !== p.owner && V.frEats(p, nb) && (p.deathBlock == null || p.deathBlock > alive2)) (eaters[p.owner] = eaters[p.owner] || []).push(p); });
 /* Nov 28 2026: a wallet whose chores would make its first Mythic gets a one-pet plan (tools/feed-landing-test.js covers it); this test wants
  * a whole chores burn, so it plays a wallet without one. */
-const cand = Object.keys(eaters).map(o => ({ o, n: eaters[o].length })).filter(x => x.n >= 6 && x.n <= 600 && !(V.firstMythicPets && V.firstMythicPets(w, x.o, eaters[x.o], nb).length)).sort((a, b) => b.n - a.n);
-ok(cand.length > 0, 'a wallet with 6-600 hungry eaters at tip ' + tip + ' (' + cand.length + ' found)');
+const cand = Object.keys(eaters).map(o => ({ o, n: eaters[o].length })).filter(x => x.n >= 6 && x.n <= 2500 && !(V.firstMythicPets && V.firstMythicPets(w, x.o, eaters[x.o], nb).length)).sort((a, b) => a.n - b.n); /* Dec 4 2026: no wallet had 6-600 hungry eaters any more (11 wallets, all 994+): the smallest wallet up to 2,500 */
+ok(cand.length > 0, 'a wallet with 6-2,500 hungry eaters at tip ' + tip + ' (' + cand.length + ' found)');
 const who = cand[0].o, mine = eaters[who].slice().sort((a, b) => a.id - b.id);
 let hidden = mine.filter((p, i) => i % 3 === 1).map(p => p.id); /* every third pet discarded: forces 0 places inside the runs */
 ctx.V2UI = { world: () => w, ME: who, S: () => ({ tip }), hiddenIds: () => hidden.slice() };
