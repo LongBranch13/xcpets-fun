@@ -9,11 +9,41 @@
   var d = document, w = window, html = d.documentElement, KEY = 'xcpets-fv-x';
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  function walletIn() { return !!(w.xcpwallet || w.wonderWallet || w.webXCP || w.web3xcp || w.casaTookan); }
+
+  /* START FOR REAL (Dec 3 2026, new-player audit): after the free practice egg a new player had no page that said what playing for real takes.
+   * "Hatch a real pet" opened Play, which showed this same welcome again ("Crack a free egg") and, with no wallet in the browser, a failed
+   * connect and greyed-out hatch buttons. Getting XCPETS was only a link folded away on Home. XcpStartReal.html() is the one list of the three
+   * steps (wallet, XCPETS + a little BTC, connect and hatch), with what this browser already has ticked and today's egg price. It is used by the
+   * welcome card below (after practice) and by the no-wallet sheet on game pages (js/v2.js nwSheet). Display only: nothing is signed here. */
+  var BUY = 'https://xcp.fun/XCPETS', XW = 'https://chromewebstore.google.com/search/XCP%20Wallet';
+  /* the price the Play page will really burn: its egg button shows it once the costs are synced to the chain (V2Rules.COSTS starts at the
+   * base 69 before that, which is not today's price) */
+  function eggPrice() { try { var b = d.getElementById('hatchBtn'), m = b && /\(([\d.,]+)\)\s*$/.exec(b.textContent || ''), v = m ? Number(m[1].replace(/,/g, '')) : NaN; return v > 0 ? v : null; } catch (e) { return null; } }
+  function n2(x) { return Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+  function walletName() { try { return w.V2Wallet && w.V2Wallet.label ? w.V2Wallet.label() : 'XCP Wallet'; } catch (e) { return 'XCP Wallet'; } }
+  var SR_CSS = '.sr-steps{list-style:none;margin:10px auto 4px;padding:0;max-width:460px;text-align:left;display:grid;gap:8px}' +
+    '.sr-steps li{display:grid;grid-template-columns:34px 1fr;gap:8px;align-items:start;background:rgba(0,0,0,.28);border:2px solid #000;border-radius:10px;padding:8px 10px;font-size:14px;line-height:1.4}' +
+    '.sr-steps .sr-n{font-family:"Press Start 2P",monospace;font-size:12px;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#ffd23f;color:#1a1200;border:2px solid #000}' +
+    '.sr-steps li.sr-ok .sr-n{background:#3ddc84}.sr-steps b{color:#fff}.sr-steps a{color:#7cd4ff}.sr-steps .sr-sub{display:block;opacity:.8;font-size:12.5px;margin-top:2px}';
+  function srCss() { if (d.getElementById('srCss')) return; var st = d.createElement('style'); st.id = 'srCss'; st.textContent = SR_CSS; (d.head || d.documentElement).appendChild(st); }
+  function steps() { var has = walletIn(), p = eggPrice(), L = walletName(); srCss();
+    return '<ol class="sr-steps" aria-label="Play for real in 3 steps">' +
+      '<li class="' + (has ? 'sr-ok' : '') + '"><span class="sr-n" aria-hidden="true">' + (has ? '✓' : '1') + '</span><span><b>👛 ' + (has ? L + ' found' : 'Get a wallet') + '</b>' +
+        '<span class="sr-sub">' + (has ? 'It holds your XCPETS and signs every burn. Nobody else can move them.' : 'On a computer: add the <a href="' + XW + '" target="_blank" rel="noopener">XCP Wallet</a> Chrome extension, then reload this page. On a phone: open xcpets.fun inside the <b>Casa Tookan</b> app.') + '</span></span></li>' +
+      '<li><span class="sr-n" aria-hidden="true">2</span><span><b>🪙 Get XCPETS + a little BTC</b>' +
+        '<span class="sr-sub">' + (p ? 'One egg is <b>' + n2(p) + ' XCPETS</b> right now, and one meal (about the same again) hatches it. ' : 'An egg is a small XCPETS burn, and one meal hatches it. ') +
+        'Get XCPETS on <a href="' + BUY + '" target="_blank" rel="noopener">xcp.fun</a>, plus a little BTC in the same wallet: every burn pays a small Bitcoin network fee.</span></span></li>' +
+      '<li><span class="sr-n" aria-hidden="true">3</span><span><b>🥚 Connect and hatch</b>' +
+        '<span class="sr-sub">Press Connect, then Crack One Open. You see every burn before you sign it, and your egg lands with the next Bitcoin block (about 10 minutes).</span></span></li></ol>'; }
+  w.XcpStartReal = { html: steps, walletIn: walletIn, BUY: BUY };
+
   var path = location.pathname, onPlay = /(^|\/)play\.html$/.test(path), onHome = /(^|\/)(index\.html)?$/.test(path);
   if (!(onPlay || onHome) || /practice/.test(path)) return;
-  var qs = new URLSearchParams(location.search);
-  if (get(KEY) || get('xcpets-v2-me') || qs.has('addr') || qs.has('coach') || qs.has('cc') || qs.has('fresh')) return;
-  function walletIn() { return !!(w.xcpwallet || w.wonderWallet || w.webXCP || w.web3xcp || w.casaTookan); }
+  var qs = new URLSearchParams(location.search), fromPx = onPlay && qs.get('connect') === '1', REAL = fromPx; /* practice data stays in practice (tools/practice-mode-test.js): the link from it carries ?connect=1 */
+  /* back from the practice pet ("Hatch a real pet", ?connect=1): the start-for-real card even if the first welcome was closed before */
+  if (get('xcpets-v2-me') || qs.has('addr') || qs.has('coach') || qs.has('cc') || qs.has('fresh')) return;
+  if (get(KEY) && !(fromPx && !walletIn())) return;
 
   var CSS = 'html.fv-on #tutEntry,html.fv-on .tut-entry-row,html.fv-on #uxpStart,html.fv-on .uxp-quick,html.fv-on .tut-tip:not(.tut-coach){display:none!important}' +
     'html.fv-on.fv-nowal #ccBar{display:none!important}' +
@@ -83,7 +113,7 @@
   function gone(forever) { if (forever) set(KEY, '1'); html.classList.remove('fv-on', 'fv-nowal'); if (card) card.remove(); card = null; }
   function connect() {
     var b = d.getElementById('ccBtn') || d.getElementById('wconnect');
-    if (!walletIn()) { var m = card && card.querySelector('.fv-msg'); if (m) m.innerHTML = 'No wallet found in this browser. On a computer: add the <a href="https://chromewebstore.google.com/search/XCP%20Wallet" target="_blank" rel="noopener">XCP Wallet</a> Chrome extension, then reload. On a phone: open xcpets.fun inside the <b>Casa Tookan</b> app. Until then, the free egg needs no wallet.'; return; }
+    if (!walletIn()) { var m = card && card.querySelector('.fv-msg'); if (m) m.innerHTML = REAL ? 'No wallet found in this browser yet: step 1 above shows where to get one.' : 'No wallet found in this browser yet. Here is all it takes:' + steps() + 'Until then, the free egg needs no wallet.'; return; }
     if (b) { gone(true); b.click(); return; }
     location.href = 'play.html?cc=1';
   }
@@ -96,6 +126,13 @@
     var main = d.querySelector('main'); if (!main || d.getElementById('fvCard')) return;
     if (!d.getElementById('fvCss')) { var st = d.createElement('style'); st.id = 'fvCss'; st.textContent = CSS; d.head.appendChild(st); }
     card = d.createElement('section'); card.id = 'fvCard'; card.setAttribute('aria-label', 'Welcome to XCPETS');
+    if (REAL) { card.classList.add('fv-real'); card.innerHTML = '<button type="button" class="q fv-x" aria-label="Hide this">✕</button>' + egg() + '<canvas class="fv-stage" width="200" height="72" role="img" aria-label="XCPETS pets dancing around an egg that is about to hatch"></canvas>' +
+      '<h2>Ready for a real pet?</h2>' +
+      '<p class="fv-sub">Your practice pet stays in practice. A real pet lives on Bitcoin for good. Three steps:</p>' + steps() +
+      '<div class="fv-row"><button type="button" class="btn fv-conn">🔌 Connect ' + walletName() + '</button>' + '<a class="q fv-back" href="practice.html#petsPanel">🎮 Back to my practice pet</a>' + '</div>' +
+      '<p class="fv-msg" aria-live="polite"></p>';
+      card.querySelector('.fv-x').onclick = function () { gone(true); }; card.querySelector('.fv-conn').onclick = connect;
+    } else {
     card.innerHTML = '<button type="button" class="q fv-x" aria-label="Hide this welcome">✕</button>' + egg() + '<canvas class="fv-stage" width="200" height="72" role="img" aria-label="XCPETS pets dancing around an egg that is about to hatch"></canvas>' +
       '<h2>Welcome, keeper!</h2>' +
       '<p class="fv-sub">Hatch 8-bit meme pets that live on Bitcoin. Feed them, breed them, send them to fight.</p>' +
@@ -110,9 +147,12 @@
     card.querySelector('.fv-tut').addEventListener('click', function () { set(KEY, '1'); });
     card.querySelector('.fv-conn').onclick = connect;
     card.querySelector('.fv-peek').onclick = peek;
+    }
     if (!(window.XcpTopStrip && XcpTopStrip.mountMain(card, 0))) main.insertBefore(card, main.firstChild);
     var cv = card.querySelector('.fv-stage'); try { if (!w.PetCore || !w.PetCore.characterPet) throw 0; stage(cv); card.classList.add('fv-has-stage'); } catch (e) { cv.remove(); }
     html.classList.add('fv-on'); if (!walletIn()) html.classList.add('fv-nowal');
+    if (fromPx) setTimeout(function () { if (card && !walletIn()) try { card.scrollIntoView({ block: 'start' }); } catch (e) { } }, 400); /* the link ends in #hatchPanel, which is below this card */
+    if (REAL && !eggPrice()) { var pt = 0, ptm = setInterval(function () { var o = card && card.querySelector('.sr-steps'); if (!o || ++pt > 80) return clearInterval(ptm); if (eggPrice()) { clearInterval(ptm); o.outerHTML = steps(); } }, 1500); } /* today's egg price once the rules have it */
     /* a wallet attached late (Casa Tookan) brings its top Connect bar back; a connected wallet ends the welcome */
     var t0 = Date.now(), tm = setInterval(function () {
       if (!card) return clearInterval(tm);

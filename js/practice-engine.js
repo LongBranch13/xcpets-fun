@@ -10,7 +10,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory; else root.XcpPractice = factory(root); })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var LKEY = 'xcpets-practice-ledger', VERSION = 3;
-  var START_TIP = 974400, START_BAL = 1000000, BPD = 144, UNIT = 1e8;
+  var START_TIP = 978000, START_BAL = 1000000, BPD = 144, UNIT = 1e8;
   /* practice addresses: valid-looking bech32 (js/v2-wallet.js validAddr), clearly not anyone's wallet */
   function pad(s) { while (s.length < 42) s += 'q'; return s; }
   var ME = pad('bc1qxcpetspractcepets'), NPCS = [pad('bc1qxcpetsrvlpepefan'), pad('bc1qxcpetsrvldegenz'), pad('bc1qxcpetsrvlwagmrc')];
@@ -104,7 +104,7 @@
     if (acts.length) save(); return acts.length; }
 
   /* ---- pretend burns from the practice wallet */
-  function burn(plan) { var l = load(), tag = String(plan.tag || ''), amt = r8(plan.amount), T = tag.toLowerCase();
+  function burn(plan, quiet) { var l = load(), tag = String(plan.tag || ''), amt = r8(plan.amount), T = tag.toLowerCase();
     if (!(amt > 0)) throw err('That burn has no amount.');
     if (amt > l.bal + 1e-9) throw err('Not enough practice XCPETS. Tap "Refill" in the PRACTICE bar (it is pretend and free).');
     if (/^pet:hatchzap$/.test(T)) throw err('The Electric Shock Box (1,000 eggs) is not in practice.');
@@ -119,15 +119,15 @@
     else if (/^pet:(roll|fr|of|spin|usespin|fight|accept|quest|raid|croll)\b/.test(T)) tx = grindReplay(src, tag, amt, b);
     if (!tx) tx = rnd64();
     var r = row(l, src, tag, amt, b, tx); l.bal = r8(l.bal - amt); l.burned = r8(l.burned + amt); save();
-    try { npcTurn(); } catch (e) {}
+    if (!quiet) try { npcTurn(); } catch (e) {}
     return { txid: r.tx_hash, block: b }; }
   function err(m) { var e = new Error(m); e.retry = false; e.practice = true; return e; }
   function nextDay() { var l = load(); l.tip += BPD; save(); try { npcTurn(); } catch (e) {} return l.tip; }
-  /* "Grow a day": feed every hungry practice pet (the real feed burn, one meal each, its real cost), then skip to the next chain day */
+  /* "Grow a day": feed every hungry practice pet (the real feed burn, one meal each, its real cost), then skip to the next chain day. The NPCs answer once, on the new day (Dec 4 2026: each meal used to make them replay the whole practice chain, 4.7 s at 4x CPU). */
   function growDay() { var l = load(), w = replayRows(l.rows, l.tip), V = root.V2Rules, n = 0; if (l.bal < START_BAL / 4) l.bal = START_BAL; /* pretend money: a free top-up so growing never stalls */
     (w.pets || []).forEach(function (p) { if (p.owner !== ME || p.dead || p.released || p.fedToday || !(p.nextMeal > 0)) return;
       var amt = p.nextMeal; try { if (V.mealCost) { var c = V.mealCost(w, p, p.nextMeal, l.tip + 1); if (c > amt) amt = c; } } catch (e) {}
-      if (amt > l.bal) return; try { burn({ tag: 'pet:feed:' + p.id, amount: amt }); n++; } catch (e) {} });
+      if (amt > l.bal) return; try { burn({ tag: 'pet:feed:' + p.id, amount: amt }, true); n++; } catch (e) {} });
     nextDay(); return n; }
   function refill() { var l = load(); l.bal = START_BAL; save(); return l.bal; }
   function reset() { L = blank(); seed(L); save(); return L; }

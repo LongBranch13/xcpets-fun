@@ -625,7 +625,7 @@
 
   // ---- browser player: songs play back to back. sessionStorage keeps the song and the position across navigations. ----
   var SS = 'xcpets.music.cursor';
-  var ctx = null, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0;
+  var ctx = null, shared = false, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0, arming = 0;
   api.LEVELS = { low: 0.18, med: 0.35, high: 0.55 };
   api.VOLUME = 0.35;
   api.style = 'chip';
@@ -669,6 +669,19 @@
     if (!src) return;
     var s = src; src = null; killSrc(s);
   }
+  /* Dec 3 2026 (tap robot: pressing 🔊 Sound and music froze the page 4 s at phone speed): a song is synthesized sample by sample (render),
+   * ~1 s of main-thread work per song on a fast machine. It now runs in a Worker built from this same file (the file has no page work at
+   * load), and the page plays the song when it arrives. No Worker (old browser, file://): rendered here a moment later, as before. */
+  var SELF_URL = (function () { try { var cs = root.document && root.document.currentScript; return cs && cs.src || ''; } catch (e) { return ''; } })(), wk = null, wkN = 0, wkCb = {};
+  function worker() { if (wk !== null) return wk; wk = false;
+    try { if (SELF_URL && typeof root.Worker === 'function') { wk = new root.Worker(SELF_URL);
+      wk.onmessage = function (e) { var d = e.data || {}, cb = wkCb[d.id]; delete wkCb[d.id]; if (cb) cb(d.r || null); };
+      wk.onerror = function () { var cbs = wkCb; wkCb = {}; wk = false; Object.keys(cbs).forEach(function (k) { cbs[k](null); }); }; } } catch (e) { wk = false; }
+    return wk; }
+  function renderAsync(key, cb) { if (cache[key]) { cb(cache[key]); return; }
+    var w = worker(), done = function (r) { if (!r) { try { r = render(key, SR); } catch (e) { return; } } remember(key, r); cb(r); };
+    if (!w) { root.setTimeout(function () { done(null); }, 0); return; }
+    var id = ++wkN; wkCb[id] = done; try { w.postMessage({ id: id, key: key, sr: SR }); } catch (e) { delete wkCb[id]; done(null); } }
   function makeBuf(r) {
     var buf = ctx.createBuffer(r.samplesR ? 2 : 1, r.samples.length, r.sampleRate);
     buf.getChannelData(0).set(r.samples); if (r.samplesR) buf.getChannelData(1).set(r.samplesR);
@@ -696,7 +709,7 @@
       if (token !== gen || !ctx || !src || follower) return;
       var plan = planNow(); if (!plan) return;
       if (plan.startNow) { arm(ni, 0, true); return; }
-      var nr = cache[nk] || render(nk, SR); remember(nk, nr);
+      var nr = cache[nk]; if (!nr) { renderAsync(nk, function () { go(); }); return; }
       follower = spawn(makeBuf(nr), 0, ctx.currentTime + plan.delay, true, plan.overlap);
       follower.i = ni;
       followTimer = root.setTimeout(function () { adoptFollower(token, false); }, Math.max(0, plan.delay * 1000));
@@ -705,7 +718,7 @@
     if (!plan0) return;
     if (plan0.startNow) { arm(ni, 0, true); return; }
     if (cache[nk] || plan0.delay < 2) go();
-    else followTimer = root.setTimeout(function () { if (token !== gen) return; try { remember(nk, render(nk, SR)); } catch (e) {} go(); }, 700);
+    else followTimer = root.setTimeout(function () { if (token !== gen) return; renderAsync(nk, function () { go(); }); }, 700);
   }
   function adoptFollower(token, fromSave) {
     if (token !== gen || !follower || !ctx) return;
@@ -724,11 +737,12 @@
     i = ((i % list.length) + list.length) % list.length;
     var key = list[i], token = ++gen;
     haltSource();
-    curI = i; srcKey = key;
-    var r = cache[key] || render(key, SR);
-    remember(key, r);
+    curI = i; srcKey = key; arming = token;
+    renderAsync(key, function (r) { if (token !== gen) return; arming = 0; play(r, i, offset, fade, token); });
+  }
+  function play(r, i, offset, fade, token) {
     if (!ctx) return;
-    var buf = makeBuf(r), off = Math.max(0, offset || 0);
+    var list = playlistFor(api.style), buf = makeBuf(r), off = Math.max(0, offset || 0);
     if (off > buf.duration - 0.12) { arm((i + 1) % list.length, Math.max(0, off - buf.duration), fade); return; }
     var node = spawn(buf, off, ctx.currentTime, false, api.XFADE);
     src = node.src; srcGain = node.g; startOffset = off; startedAt = ctx.currentTime;
@@ -769,24 +783,32 @@
   };
   api.start = function () {
     var AC = root.AudioContext || root.webkitAudioContext; if (!AC) return false;
-    if (!ctx) { ctx = new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
+    /* one sound engine (Dec 4 2026): music shares the page's one AudioContext (V2Sound), so iPhones never hold two */
+    if (!ctx) { var sc = root.V2Sound && root.V2Sound.ctx && root.V2Sound.ctx(); shared = !!sc; ctx = sc || new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
     if (ctx.state === 'suspended') ctx.resume();
-    if (!src) { var c = resolveCursor(api.style); arm(c.i, c.pos, false); }
+    if (!src && !arming) { var c = resolveCursor(api.style); arm(c.i, c.pos, false); }
+    else if (!src) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(api.VOLUME, ctx.currentTime, 0.4); }
     else { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(api.VOLUME, ctx.currentTime, 0.4); if (!follower) scheduleFollower(gen); emit(); }
     if (!tick) tick = root.setInterval(saveNow, 1000);
     return true;
   };
   api.stop = function () {
     if (!ctx) return;
+    if (arming) { gen++; arming = 0; } /* a song still being made in the Worker never starts after Stop */
     if (follower && ctx.currentTime >= follower.when - 0.03) adoptFollower(gen, true);
     saveNow();
     if (followTimer) { clearTimeout(followTimer); followTimer = 0; }
     if (follower) { killSrc(follower.src); dropGain(follower.g); follower = null; }
     gain.gain.cancelScheduledValues(ctx.currentTime);
     gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-    root.setTimeout(function () { if (ctx && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900);
+    root.setTimeout(function () { if (ctx && !shared && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900); /* a shared engine keeps running for the game's effects */
   };
   root.addEventListener('pagehide', saveNow);
   root.addEventListener('visibilitychange', function () { if (root.document && root.document.visibilityState === 'hidden') saveNow(); });
   root.XCMusic = api;
+  /* inside the song Worker (renderAsync): make the asked song and send its samples back (moved, not copied) */
+  if (typeof root.document === 'undefined' && typeof root.importScripts === 'function' && typeof root.postMessage === 'function') {
+    root.onmessage = function (e) { var d = e.data || {}, r = null; try { r = render(d.key, d.sr); } catch (x) { r = null; }
+      var tr = r ? [r.samples.buffer].concat(r.samplesR ? [r.samplesR.buffer] : []) : []; root.postMessage({ id: d.id, r: r }, tr); };
+  }
 })(typeof window !== 'undefined' ? window : this);
