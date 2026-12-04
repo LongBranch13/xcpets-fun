@@ -35,7 +35,7 @@
   try { var pth = location.pathname; if (/(^|\/)(index\.html)?$/.test(pth) && !localStorage.getItem('xcpets-v2-me')) { var hn = (+localStorage.getItem('xcpets-home-n') || 0) + 1; localStorage.setItem('xcpets-home-n', String(hn)); fresh = hn <= 3; } } catch (e) { }
   if (fresh) root.classList.add('fv-new');
   /* no-me (Dec 3 2026, fresh-eyes replay: 4-6 bars before any content for someone with no pets): a browser with no wallet set has no pets,
-   * so "Your pets are updated" and the published-world Verify bar mean nothing to it (css/screens.css html.no-me). */
+   * so "Your pets are updated" means nothing to it (css/screens.css html.no-me; the Verify bar goes only on a first-visit Home). */
   try { if (!localStorage.getItem('xcpets-v2-me')) root.classList.add('no-me'); } catch (e) { }
   window.XcpBootLook = { doom: doom, DOOM: DOOM, practice: practice, fresh: fresh };
 })();

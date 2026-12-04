@@ -66,5 +66,7 @@ body.mp-none #ctlRow, body.mp-none #bulkRow, body.mp-none #dcRow, body.mp-none #
 .mp-empty { padding: 16px; border: 2px dashed rgba(255, 255, 255, .25); border-radius: 12px; margin: 4px 0 12px; }
 .mp-empty p { margin: 0 0 10px; line-height: 1.45; }
 .mp-empty .row { display: flex; flex-wrap: wrap; gap: 8px; }
-/* no-me (Dec 3 2026): a browser with no wallet has no pets: no "pets updated" or published-world bars (js/boot-look.js) */
-html.no-me #v2stale,html.no-me #splitViewBar{display:none}
+/* no-me (Dec 3 2026): a browser with no wallet has no pets: no "pets updated" bar (js/boot-look.js). The published-world bar stays on
+ * place pages (it holds Verify and the "burns are paused" note; tools/orderbook-cache-test.js verifies with no wallet) and goes only on a
+ * first visit's Home (fv-new). */
+html.no-me #v2stale,html.fv-new #splitViewBar{display:none}
