@@ -89,7 +89,10 @@ const mid = res.filter(r => r.n >= 300).sort((a, b) => a.n - b.n)[0]; [big, mid]
 /* 3. engine: synthetic zombie meal through the real handle (zombie = a pet of the owner marked as zombie) */
 const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner);
 console.log('\nzombies in the live world: ' + Zs.length);
-const zo = Zs.find(Z => (owners[Z.owner] || []).length >= 3);
+/* the zombie must be one the rules still let eat at nb (Dec 4 2026: #93723 was cured by a Mythic meal and every check here went red on main):
+ * ask the rules' own check before signing (V.sendBlock) on the plan instead of a bare 'zombie and not ended' pick */
+const zPlan = Z => V.cemRunsPlan(w, 'zfeed', Z.id, (owners[Z.owner] || []).filter(id => id !== Z.id).slice(0, 40), Z.owner, nb);
+const zo = Zs.find(Z => { if ((owners[Z.owner] || []).length < 3) return false; const q = zPlan(Z); return q && q.length === 1 && !V.sendBlock(w, q[0], tip, { me: Z.owner }); });
 if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, 40), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
   if (!pl) console.log('  (zombie meal runs plan is null: discarded pets are hidden from the list)'); else {
   const extra = pl.map(q => ({ tx_index: tx++, tx_hash: 'e'.repeat(64 - String(tx).length) + tx, block_index: nb, source: zo.owner, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
