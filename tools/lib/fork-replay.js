@@ -43,7 +43,7 @@ function patchRules(name, text) {
       w = reindex(FORK.w());
       if (FORK.dex != null) Object.defineProperty(w, '_dexPos', { value: FORK.dex, enumerable: false, writable: true, configurable: true });
       if (FORK.grand) Object.defineProperty(w, '_grand', { value: FORK.grand, enumerable: false, writable: true, configurable: true });
-      seen = Object.assign({}, FORK.seen); w.tip = tip;
+      seen = Object.assign({}, FORK.seen); w.tip = tip; ELIG_B = eligAfter(ev, opts._forkUse, 0); /* as a native resume does (issue 493) */
     }
     ev.forEach(function (e) {
       if (__resume && e.b <= opts._forkUse && !e.op) return;
