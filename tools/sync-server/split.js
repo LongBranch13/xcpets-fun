@@ -331,7 +331,18 @@ function viewPet(p, worn, tables, opt) {
     if (note.ac) rec._ac = 1;
   } else if (p.art) rec.art = copy(p.art);
   rec.worn = (worn || []).map(g => Art.slimGear(g) || g);
+  /* genN (Dec 4 2026): the pet's generation over the WHOLE game. A fast page holds only some ancestors, so counting up its own
+   * parents said "Gen 2" for a Gen 8 pet (pet card chip, Lifetime breeds line, Generation sort, bloodline sheet). Same count as
+   * V2Render.genOf (a one-parent quest jackpot egg is one more than its parent). Pages read it first (v2-render.js genOf). */
+  if (opt && opt.gen && p.parents && p.parents.length) { const g = opt.gen(p); if (g > 0) rec.genN = g; }
   return rec;
+}
+/* genCounter(world) -> p => generation (Gen 0 = hatched or granted; a baby is one more than its older parent), memoised, cycle-safe */
+function genCounter(world) {
+  const by = world.byId || {}, m = new Map();
+  const go = (q, d) => { if (!q || !q.parents || !q.parents.length || d > 400) return 0; if (m.has(q.id)) return m.get(q.id); let g = 0;
+    for (const id of q.parents) { const r = by[id]; g = Math.max(g, 1 + (r ? go(r, d + 1) : 0)); } m.set(q.id, g); return g; };
+  return p => go(p, 0);
 }
 /* feedDays keys are the rules' game days (V2Rules.day: the Nov 14-19 pause skipped). Nov 29 2026: this read floor(tip / 144), five days
  * ahead of every key, so every pet's feeding streak on the rank board was 0 and "fed today" was never set. */
@@ -498,7 +509,7 @@ function write(dir, world, meta) {
   const zstream = fs.createWriteStream(path.join(tmp, 'zombies.ndjson'));
   for (let i = 0; i < 256; i++) outs[i] = fs.createWriteStream(path.join(tmp, i.toString(16).padStart(2, '0') + '.ndjson'));
   const rankOut = fs.createWriteStream(path.join(tmp, 'rank.ndjson'));
-  const opt = artOpt(meta);
+  const opt = artOpt(meta); opt.gen = genCounter(world);
   const owners = [], omap = new Map(), hashes = [], hmap = new Map();
   const tables = {
     owner: function (addr) { let i = omap.get(addr); if (i == null) { i = owners.length; owners.push(addr); omap.set(addr, i); } return i; },
@@ -784,4 +795,4 @@ function writeShop(dir, world, meta) {
    * need a server repair; the p/ shard name works today, like the lead file (p/99900.json). Pet shards hold 2,000 ids each. */
   return { file: 'view/p/' + SHOP_SHARD + '.json', bytes: writeJson(path.join(dir, 'p', SHOP_SHARD + '.json'), pack), listings: pack.listings.length, open: pack.open };
 }
-module.exports = { stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };
+module.exports = { genCounter, stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };

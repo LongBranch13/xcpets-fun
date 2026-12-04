@@ -2404,7 +2404,7 @@
   /* genOf: like V2Rules.genOf but a one-parent quest jackpot egg counts too (parent gen + 1); memoised per world, cycle-safe */
   var GEN_MEMO = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   function genOf(w, p) { if (!p) return 0; var m = GEN_MEMO && w ? GEN_MEMO.get(w) : null; if (!m) { m = {}; if (GEN_MEMO && w) GEN_MEMO.set(w, m); }
-    var go = function (q, d) { if (!q || !q.parents || !q.parents.length || d > 400) return 0; if (m[q.id] != null) return m[q.id]; var g = 0;
+    var go = function (q, d) { if (!q || !q.parents || !q.parents.length || d > 400) return 0; if (q.genN != null) return q.genN; /* fast pages: the server's whole-game count (split.js genCounter) */ if (m[q.id] != null) return m[q.id]; var g = 0;
       q.parents.forEach(function (id) { var r = w && w.byId && w.byId[id]; g = Math.max(g, 1 + (r ? go(r, d + 1) : 0)); }); m[q.id] = g; return g; };
     return go(p, 0); }
   function spName(s) { var V2 = window.V2Rules; return V2 && V2.speciesLabel ? V2.speciesLabel(s) : s; }

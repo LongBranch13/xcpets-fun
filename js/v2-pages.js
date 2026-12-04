@@ -457,6 +457,8 @@
       { id: 'wins', label: 'Battle wins', note: 'Battles won. W/L = battle wins/losses.', pets: true, players: true, week: true },
       { id: 'leg', label: 'Legendary hunters', note: 'Living Legendary pets owned.', players: true, week: true },
       { id: 'old', label: 'Oldest pets', note: 'Living pets by hatch block, oldest first.', pets: true },
+      /* breed-endgame (Dec 4 2026, players doc 6 "species leaderboards" for breeders): bred pets only (hatched from a Motel breed). Pick a species below for that species' board. */
+      { id: 'bred', label: '🧬 Breeders', note: 'Bred pets only (hatched from a Motel breed). Pets: the strongest bred pets. Players: most living bred pets. Pick a species for its own board.', pets: true, players: true, week: true, bred: true },
       /* rankings-together (owner 4:55 PM CT Oct 24 2026): the Hall of Fame lives here with the other boards (hall-of-fame.html -> ranking.html?board=hof) */
       { id: 'hof', label: '🏛️ Hall of Fame', note: '', pets: true, hof: true },
       /* trait-rank-1101 (owner 8:14 PM CT Nov 1 2026, display only): every pet by its 💎 trait rarity '1 in N' (js/v2-trait-rank.js) */
@@ -500,6 +502,8 @@
       if (B.id === 'wagmi') { /* rank-speed-1123: score each pet once, then sort (the old sort re-scored on every compare: ~5 M streak walks, seconds on a phone) */
         L = L.map(function (p) { return { p: p, v: score(p) }; }).sort(function (a, b) { return b.v - a.v || a.p.id - b.p.id; }).map(function (r) { return r.p; }); return L.map(function (p) { var s = streak(p, tip); return { p: p, score: s ? '🔥 ' + s + '-day streak' : '<span class="badge bad">no streak</span>', sub: 'care ' + fmt(p.care) + ' · W' + (p.wins || 0) + '/L' + (p.losses || 0), subQ: window.IPQ ? IPQ.mythicQ(p) : '' }; }); }
       if (B.id === 'old') { L = L.filter(function (p) { return p.hatchBlock != null; }).sort(function (a, b) { return a.hatchBlock - b.hatchBlock || a.id - b.id; }); return L.map(function (p) { return { p: p, score: 'block ' + fmt(p.hatchBlock), sub: '~' + Math.max(0, Math.floor((tip - p.hatchBlock) / 144)) + ' days old' }; }); } /* game-day-ok: age as a rough duration */
+      if (B.id === 'bred') { L = L.filter(function (p) { return p.parents && p.parents.length && (!wk || inWeek(p.hatchBlock)); }).map(function (p) { return { p: p, v: power(p) }; }).sort(function (a, b) { return b.v - a.v || b.p.tier - a.p.tier || a.p.id - b.p.id; });
+        return L.map(function (r) { return { p: r.p, score: '<span' + ptA(r.p) + '>' + fmt(r.v) + ' power</span>', sub: TL[r.p.tier] + ' · bred' + (r.p.hatchBlock != null ? ' at block ' + fmt(r.p.hatchBlock) : '') }; }); } /* breed-endgame: strongest bred pets */
       sc = B.id === 'power' ? power : function (p) { return wk ? (winsWk[p.id] || 0) : (p.wins || 0); };
       L = L.map(function (p) { return { p: p, v: sc(p) }; }).filter(function (r) { return r.v > 0; }).sort(function (a, b) { return b.v - a.v || a.p.id - b.p.id; });
       return L.map(function (r) { return { p: r.p, score: B.id === 'power' ? '<span' + ptA(r.p) + '>' + fmt(r.v) + ' power</span>' : fmt(r.v) + ' win' + (r.v === 1 ? '' : 's'), sub: B.id === 'wins' ? 'W' + (r.p.wins || 0) + '/L' + (r.p.losses || 0) : B.id === 'power' ? shardSub(r.p) : '' }; }); }
@@ -519,11 +523,12 @@
         if (B.id === 'pets' && fresh) add(p.owner, 1, p);
         if (B.id === 'rare' && fresh) add(p.owner, RW[p.tier] || 0, p);
         if (B.id === 'leg' && fresh && p.tier === 3) add(p.owner, 1, p);
+        if (B.id === 'bred' && fresh && p.parents && p.parents.length) { m[p.owner] = (m[p.owner] || 0) + 1; if (!best[p.owner] || power(p) > power(best[p.owner])) best[p.owner] = p; } /* breed-endgame: living bred pets, best = strongest bred pet */
         if (B.id === 'wins') add(p.owner, wk ? (winsWk[p.id] || 0) : (p.wins || 0), p);
         if (B.id === 'power') { var v = power(p); if (!m[p.owner] || v > m[p.owner]) { m[p.owner] = v; best[p.owner] = p; } }
         if (B.id === 'burn' && m[p.owner] && (!best[p.owner] || p.tier > best[p.owner].tier)) best[p.owner] = p; });
       if (B.id === 'burn' && quick() && !st.sp) Object.keys(m).forEach(function (o) { var b = Q.best[o], p = b && w.byId[b[1]]; if (p) best[o] = p; });
-      var unit = { pets: ' pets', rare: ' pts', leg: ' Legendary', wins: ' wins', power: ' power', burn: ' XCPETS' }[B.id];
+      var unit = { pets: ' pets', rare: ' pts', leg: ' Legendary', wins: ' wins', power: ' power', burn: ' XCPETS', bred: ' bred' }[B.id];
       return Object.keys(m).filter(function (o) { return m[o] > 0; }).sort(function (a, b) { return m[b] - m[a] || (a < b ? -1 : 1); }).map(function (o, i) { return { owner: o, p: best[o] || null, score: B.id === 'power' && best[o] ? '<span' + ptA(best[o]) + '>' + fmt(m[o]) + unit + '</span>' : fmt(Math.round(m[o] * 1e8) / 1e8) + unit, sub: B.id === 'power' && best[o] ? shardSub(best[o]) : B.id === 'burn' ? burnSub(o, i, wk) : undefined }; }); }
     /* THE FURNACE + the burn ladder (Jake Dec 2 2026, display only): the all-time #1 burner carries THE FURNACE, everyone else their rung (KINDLING 100K, TORCH 1M, WILDFIRE 5M, SUN EATER 10M), always from all-time totals */
     function burnSub(o, i, wk) { var BG = window.V2Badges; if (!BG || !BG.ladderOf || st.sp) return undefined; var r = BG.ladderOf(burned[o] || 0), F = BG.furnaceOf(burned), t = [];
@@ -542,7 +547,7 @@
     var rowMemo = {}, rowGen = 0;
     /* lead-1123: which views the lead file answers exactly: every board's whole list (no species), all time, plus This week on the player
      * boards the server totals. Pet boards hold the true top 300 of that board; total = the board's real size, for the count. */
-    function quickOK(B, md, wk) { if (!quick() || st.sp || B.hof || B.trait || B.finds) return false;
+    function quickOK(B, md, wk) { if (!quick() || st.sp || B.hof || B.trait || B.finds || B.bred) return false; /* breed-endgame: the lead file has no Breeders board */
       if (md === 'pets') return !wk && !!Q.tops[B.id];
       return B.id === 'wagmi' || B.id === 'burn' || !!Q.players[B.id + (wk ? ':week' : '')]; }
     function cur() { var B = board(), md = mode(B), wk = !!B.week && st.span === 'week', q = quickOK(B, md, wk), k = rowGen + '|' + B.id + '|' + md + '|' + wk + '|' + st.sp + '|' + (q ? 'q' : 'f'), rows = rowMemo[k];
