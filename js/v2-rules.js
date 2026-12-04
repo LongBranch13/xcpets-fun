@@ -1710,6 +1710,22 @@
   }
   function inheritWeird(art,actual,A,B,bh,tx,b) { var r=weirdBreedPick(A,B,bh,tx,b);if(!r)return;
     art.rareHatch=r;weirdEggCue(art,actual,b,rareSeed(bh,sha(String(tx).toLowerCase()))); }
+  /* BREED MUTANTS + SHINY LEGENDARIES (Jake Dec 3 2026, pet-type audit fun lens: "Looks only, no stats" and "1 in 200 hatch Shiny"). LOOKS ONLY.
+   *  Breed mutant: from ACTIVATE_BREED_MUTANT_BLOCK a bred baby that did not inherit a weird look gets one 1 time in BREED_MUTANT_ODDS (25):
+   *    art.rareHatch = { version 1, kind (one of the 7 weird kinds), origin 'mutation' }. Stats, tier and species never change (a Wrong egg only
+   *    changes the egg's shell cue). Bred pets never get the rare-find power boost (findPowerBand skips any pet with parents), so power is untouched.
+   *    Roll: rareTicket(rareSeed(block hash, tx), 'breed-mutant'), independent of every other breed stream.
+   *  Shiny: from ACTIVATE_SHINY_BLOCK a pet made as a Legendary (tier 3 at birth: box eggs, packs, Arks, breeds, grants) is Shiny 1 time in
+   *    SHINY_ODDS (200): art.shiny = 1 (drawn with a sparkle look by the pages). Roll: sha('XCPETS:shiny:' + the burn's block hash + tx + id); a
+   *    pet made outside a burn (a sweep) rolls without the hash. Nothing else reads it. OFF while null; nothing fires below the gates. */
+  var ACTIVATE_BREED_MUTANT_BLOCK = 978740, BREED_MUTANT_ODDS = 25, ACTIVATE_SHINY_BLOCK = 978740, SHINY_ODDS = 200, ROLL_BH = null; /* same block as the first-Mythic credit (one bundle) */
+  function breedMutantOn(b) { return ACTIVATE_BREED_MUTANT_BLOCK != null && b != null && b >= ACTIVATE_BREED_MUTANT_BLOCK && rareEggsOn(b); }
+  function shinyOn(b) { return ACTIVATE_SHINY_BLOCK != null && b != null && b >= ACTIVATE_SHINY_BLOCK; }
+  function breedMutant(art,actual,bh,tx,b) { if(!breedMutantOn(b)||art.rareHatch)return; var seed=rareSeed(bh,sha(String(tx).toLowerCase()));
+    if(rareTicket(seed,'breed-mutant',BREED_MUTANT_ODDS)!==0)return;
+    art.rareHatch={version:1,kind:WEIRD_KINDS[rareTicket(seed,'breed-mutant-kind',WEIRD_KINDS.length)],block:b,origin:'mutation'};weirdEggCue(art,actual,b,seed); }
+  function shinyRoll(p, b, tx) { if (!shinyOn(b) || !p || p.tier !== 3 || !p.art || p.art.shiny) return;
+    if (parseInt(sha('XCPETS:shiny:' + (ROLL_BH || '') + ':' + String(tx) + ':' + p.id).slice(0, 8), 16) % SHINY_ODDS === 0) p.art.shiny = 1; }
   function hatchArt(bh, id, b) { return rareApply(baseHatchArt(bh, id, b), bh, id, b); }
   function electricArt(bh, id, b) { return rareApply(baseElectricArt(bh, id, b), bh, id, b); }
   /* STENTORIAN SHRIEK ARK (Jake Dec 2 2026: players asked for a box bigger than the Shock Box; Jake chose "better box, not more pets", then the name: a sound so loud it could kill, Homer's word: Stentor, the herald in the Iliad as loud as 50 men; live from ACTIVATE_STENTOR_BLOCK):
@@ -1815,7 +1831,27 @@
   function noteMythicOwner(w, p, b) { if (!mythicDiscountOn(b) || !p || p.community || p.released || p.dead || p.stage !== 5 || !p.owner) return;
     if (mythicRaisedOnlyOn(b) && (w._noNote || !raisedBy(w, p))) return; /* RAISED-ONLY: bought/gifted Mythics never qualify; finish() never registers */
     w.mythicOwners = w.mythicOwners || {}; if (w.mythicOwners[p.owner] != null) return; w.mythicOwners[p.owner] = b;
-    (w.pets || []).forEach(function (o) { if (o !== p && o.owner === p.owner && !o.community && !o.released) liveAt(w, o, b); }); }
+    var mc = mythicCreditOn(b) ? (w.pets || []).filter(function (o) { return o !== p && o.owner === p.owner && !o.community && !o.released && !o.ascended && o.stage !== 5 && !isZ(o) && o.care > MYTHIC_DISCOUNT_CARE; }) : null;
+    (w.pets || []).forEach(function (o) { if (o !== p && o.owner === p.owner && !o.community && !o.released) liveAt(w, o, b); });
+    if (mc && mc.length) mythicCredit(w, p, mc, b); }
+  /* FIRST-MYTHIC CREDIT (pet-type audit, Dec 3 2026; Jake chose "Credit now + pay back"). Before a wallet's first (raised) Mythic every pet climbs the full
+   * 69,069 ladder; the moment the first one turns Mythic, every other pet of theirs at 21,000+ care turns Mythic too, so the care fed above 21,000 bought
+   * nothing (17 of 18 Mythic owners lost about 2.1M XCPETS that way, 379 pets). From ACTIVATE_MYTHIC_CREDIT_BLOCK: at the first-Mythic moment each other pet
+   * that turns Mythic with it gives its care above 21,000 back at that block's full meal price (mealCost(..., full)) as Pantry credit (KP.mythicBack; log
+   * kind pantry with mythicCredit). MYTHIC_PAYBACK = the same loss before the gate, worked out from every past meal's XCPETS (only the v2-era meals that
+   * pushed a pet past 21,000; the pet that made the first Mythic is never counted), paid once into each wallet's Pantry at the gate (mythicPaybackGrant).
+   * The owner's own wallet is left out of the payback (Jake, Dec 3 2026: 78,387 XCPETS); 16 wallets, 2,047,011.7 XCPETS. */
+  var ACTIVATE_MYTHIC_CREDIT_BLOCK = 978740; /* feed tip 978,704 when moved (Dec 4 2026 ~04:30 UTC) + 36 blocks (~6 h); first set 978,720 at PR time */
+  function mythicCreditOn(b) { return ACTIVATE_MYTHIC_CREDIT_BLOCK != null && b != null && b >= ACTIVATE_MYTHIC_CREDIT_BLOCK && pantryOn(b); }
+  function mythicCredit(w, p, list, b) { var a = p.owner, tot = 0, ids = [];
+    list.forEach(function (o) { if (!o.mythicCare || o.dead) return; var x = mealCost(w, o, o.care - MYTHIC_DISCOUNT_CARE, b, true); if (!(x >= 1e-8)) return; tot = r8(tot + x); ids.push(o.id); });
+    if (!(tot >= 1e-8)) return; var KP = pantryRec(w, a); KP.bal = r8(KP.bal + tot); KP.mythicBack = r8((KP.mythicBack || 0) + tot); if (w.pantryDay == null) w.pantryDay = day(b);
+    w.log.push({ block: b, tx: 'mythic-credit:' + p.id, kind: 'pantry', petId: p.id, msg: '#' + p.id + ' is your first Mythic: ' + ids.length + ' more pet' + (ids.length === 1 ? '' : 's') + ' turned Mythic with it, and the care fed past 21,000 (' + tot + ' XCPETS) went into your Pantry (balance ' + KP.bal + ')', src: a, mythicCredit: tot, ids: ids, pantry: { op: 'mythic', n: 0, bal: KP.bal, list: KP.ids.length } }); }
+  var MYTHIC_PAYBACK = {"15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA":9256.75,"15e15ua6A3FJqjMevtrWcFSzKn9k6bMQeA":248161,"1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD":92568,"bc1pd8pantl2vmvdf5uvtvvn0r3xnnuxvp0wln8xmlxqmykxfnte3mwqmes2ut":72730.25,"bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd":58386,"bc1png0jwehxyjeymer67p79gxeam32ngr0vke7kzcglw62vseq2fckq32mkcu":790945,"bc1pvnxvtzx2u2wctpnl0m2n8hvz8hy59k5c0u4947qmeph8grsyg6fswcrnsm":93835,"bc1pyd4j5lmy6ea5l7ep9j56z76yd8hksppll3hzk9qwrruxufykafsq6xk2qw":1292.625,"bc1q3uk2gfxyyhxnkmvjs7nwqadknkvvqejgrk8nww":74747,"bc1q7cpyvpfuj9lcqay5dwhn92ua2zegsd7afupvza":132259.02249999,"bc1qdvlghfljgxk365rcm2a9f4weefv8ayjsj485lw":26831.25,"bc1qfgqx0q3ptr6gfy38kn5ehs4dzfg06y7up328e0":148341.30612244,"bc1qn7n09udje9hf33py72tc28606ur44luxzhwmw0":10004.5,"bc1qr0nfspwd75gdyurds0aplau74rf45qq8w7zvgy":20239,"bc1qs88hlk930p8l6h5s2svcrvzd45ny2pn54y0j6n":192943,"bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q":74472};
+  function mythicPaybackGrant(w, b) { var G = ACTIVATE_MYTHIC_CREDIT_BLOCK; if (G == null || w.mythicPaybackDone || b == null || b < G || !pantryOn(G)) return; w.mythicPaybackDone = G;
+    Object.keys(MYTHIC_PAYBACK).sort().forEach(function (a) { var x = r8(Number(MYTHIC_PAYBACK[a]) || 0); if (!(x >= 1e-8)) return;
+      var KP = pantryRec(w, a); KP.bal = r8(KP.bal + x); KP.mythicBack = r8((KP.mythicBack || 0) + x); if (w.pantryDay == null) w.pantryDay = day(G);
+      w.log.push({ block: G, tx: 'mythic-payback:' + a, kind: 'pantry', msg: 'Payback: care fed past 21,000 before your first Mythic bought nothing, so ' + x + ' XCPETS went into your Pantry (balance ' + KP.bal + ')', src: a, mythicCredit: x, payback: true, pantry: { op: 'mythic', n: 0, bal: KP.bal, list: KP.ids.length } }); }); }
   /* OVERFLOW-TO-ROLLS (owner approved 2026-10-16, same block): once a pet's owner has the discount, the pet earns floor((care - 21,000) / 1,000) free gear
    * rolls (so a first Mythic raised to 69,069 earns 48). Earned minus used (w.overflowUsed[petId], kept on the world, not the pet) = left. Any later care
    * keeps earning at the same rate. Claimed with a pet:of:ID burn (see case 'oroll'). */
@@ -3346,16 +3382,19 @@
     w.freeRolls = {}; w.overflowUsed = {}; w.mythicOwners = {}; w.founderSeen = {}; preRows.forEach(function (r) { w.founderSeen[r.raw ? r.raw.tx_hash : r.tx_hash] = 1; }); }
     ELIG_B = opts._resume ? eligAfter(ev, opts._resume.tip, opts._resume.opsFrom || 0) : null; /* RESUME ELIG_B (issue 493): the gear-eligibility block lives outside the world; a resumed replay sets it to what the full replay had here (the last burn's block), a full one starts from null whatever an earlier replay left */
     if (opts._resume) { var __opFrom = opts._resume.opsFrom || 0; ev = ev.filter(function (e) { if (e.op) return e.i >= __opFrom; return e.b > opts._resume.tip; }); }
+    ROLL_BH = null;
     ev.forEach(function (e) {
+      ROLL_BH = null; /* SHINY: only a burn's own pets roll with its block hash */
       pantrySweep(w, e.b); /* PANTRY: day-start feeds come before anything else at this block; no-op below ACTIVATE_PANTRY_BLOCK */
       cemFlush(w, e.b); /* SEANCE ALWAYS RAISES: finish earlier blocks' seances first */
       if (saleIx) settleSales(w, e.b, saleIx);
-      spinsGate(w, e.b); mgSweep(w, e.b, blockHashes); cemSweep(w, e.b); wizHatClear(w, e.b); jackpotChildSweep(w, e.b); jackpotNobreedSweep(w, e.b); mythicKeepSweep(w, e.b); grantFounders(w, e.b); spPairRetro(w, e.b); ragnarGift(w, e.b); refundGrant(w, e.b); grantWizPriority(w, e.b); grantTop3Wiz(w, e.b); grantBurnLords(w, e.b, blockHashes); grantContestEggs(w, e.b, blockHashes); grantBo(w, e.b, blockHashes); grantRp(w, e.b, blockHashes); grantRaisers(w, e.b); grantJp(w, e.b, blockHashes); grantViking(w, e.b, blockHashes); grantDragon(w, e.b, blockHashes); grantJx(w, e.b, blockHashes); grantPowerSweep(w, e.b); findPowerSweep(w, e.b); grantMythicZFull(w, e.b); grantKekFlags(w, e.b); relabelTiers(w, e.b); wizTierRelabel(w, e.b); wizTier2Relabel(w, e.b); repairGear(w, e.b); allSlotsSweep(w, e.b); maybeRumbles(e.b); questLaunch(w, e.b); questSettle(w, e.b, blockHashes, L); earnSweep(w, e.b); lookSweep(w, e.b);       raidSweep(w, e.b, blockHashes); raidSettle(w, e.b, blockHashes, L);
+      spinsGate(w, e.b); mgSweep(w, e.b, blockHashes); cemSweep(w, e.b); wizHatClear(w, e.b); jackpotChildSweep(w, e.b); jackpotNobreedSweep(w, e.b); mythicKeepSweep(w, e.b); grantFounders(w, e.b); spPairRetro(w, e.b); ragnarGift(w, e.b); refundGrant(w, e.b); mythicPaybackGrant(w, e.b); grantWizPriority(w, e.b); grantTop3Wiz(w, e.b); grantBurnLords(w, e.b, blockHashes); grantContestEggs(w, e.b, blockHashes); grantBo(w, e.b, blockHashes); grantRp(w, e.b, blockHashes); grantRaisers(w, e.b); grantJp(w, e.b, blockHashes); grantViking(w, e.b, blockHashes); grantDragon(w, e.b, blockHashes); grantJx(w, e.b, blockHashes); grantPowerSweep(w, e.b); findPowerSweep(w, e.b); grantMythicZFull(w, e.b); grantKekFlags(w, e.b); relabelTiers(w, e.b); wizTierRelabel(w, e.b); wizTier2Relabel(w, e.b); repairGear(w, e.b); allSlotsSweep(w, e.b); maybeRumbles(e.b); questLaunch(w, e.b); questSettle(w, e.b, blockHashes, L); earnSweep(w, e.b); lookSweep(w, e.b);       raidSweep(w, e.b, blockHashes); raidSettle(w, e.b, blockHashes, L);
       if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, e.b, blockHashes); /* SEASONS (gated): rewards at end + 6 */
       retireDeadSweep(w, e.b); /* dead pets past 14 game days leave before this block's burns; no-op below ACTIVATE_RETIRE_DEAD_BLOCK */
       if (e.op) { applyOp(w, e.op); return; }
       var r = e.r; if (seen[r.tx_hash]) return; seen[r.tx_hash] = 1; playerSeen(w, r.source);
       var amt = Number(r.amount), bh = blockHashes[r.block_index], t = parseTag(r.tag), v2 = r.block_index >= V2_FROM_BLOCK;
+      ROLL_BH = bh || null;
       if (retiredAt(t, r.block_index)) t = { action: 'invalid', retired: t.action }; /* TAG RETIREMENT gate (ACTIVATE_RETIRE_TAGS_BLOCK): retired tags = community food */
       w.burnedBy[r.source] = (w.burnedBy[r.source] || 0) + amt; w.community.burned += amt; // EVERY valid burn feeds the community pet (incl. failed actions, fights, rumbles, breeds)
       if (w.community.returnBlock == null && returnProgress(w.community.burned).done) { w.community.returnBlock = r.block_index; w.community.returnTx = r.tx_hash; }
@@ -3367,7 +3406,7 @@
     pantrySweep(w, tip);
     if (opts._beforeTail) opts._beforeTail(w, seen);
     cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);
-    lookSweep(w, tip); if (fireOn(tip)) fireExtend(w, tip); spinsGate(w, tip); mgSweep(w, tip, blockHashes); cemSweep(w, tip); wizHatClear(w, tip); jackpotChildSweep(w, tip); jackpotNobreedSweep(w, tip); mythicKeepSweep(w, tip); grantFounders(w, tip); spPairRetro(w, tip); ragnarGift(w, tip); refundGrant(w, tip); grantWizPriority(w, tip); grantTop3Wiz(w, tip); grantBurnLords(w, tip, blockHashes); grantContestEggs(w, tip, blockHashes); grantBo(w, tip, blockHashes); grantRp(w, tip, blockHashes); grantRaisers(w, tip); grantJp(w, tip, blockHashes); grantViking(w, tip, blockHashes); grantDragon(w, tip, blockHashes); grantJx(w, tip, blockHashes); grantPowerSweep(w, tip); findPowerSweep(w, tip); grantMythicZFull(w, tip); grantKekFlags(w, tip); relabelTiers(w, tip); wizTierRelabel(w, tip); wizTier2Relabel(w, tip); repairGear(w, tip); allSlotsSweep(w, tip); maybeRumbles(tip); questLaunch(w, tip); questSettle(w, tip, blockHashes, L); earnSweep(w, tip); raidSweep(w, tip, blockHashes); raidSettle(w, tip, blockHashes, L);
+    ROLL_BH = null; lookSweep(w, tip); if (fireOn(tip)) fireExtend(w, tip); spinsGate(w, tip); mgSweep(w, tip, blockHashes); cemSweep(w, tip); wizHatClear(w, tip); jackpotChildSweep(w, tip); jackpotNobreedSweep(w, tip); mythicKeepSweep(w, tip); grantFounders(w, tip); spPairRetro(w, tip); ragnarGift(w, tip); refundGrant(w, tip); mythicPaybackGrant(w, tip); grantWizPriority(w, tip); grantTop3Wiz(w, tip); grantBurnLords(w, tip, blockHashes); grantContestEggs(w, tip, blockHashes); grantBo(w, tip, blockHashes); grantRp(w, tip, blockHashes); grantRaisers(w, tip); grantJp(w, tip, blockHashes); grantViking(w, tip, blockHashes); grantDragon(w, tip, blockHashes); grantJx(w, tip, blockHashes); grantPowerSweep(w, tip); findPowerSweep(w, tip); grantMythicZFull(w, tip); grantKekFlags(w, tip); relabelTiers(w, tip); wizTierRelabel(w, tip); wizTier2Relabel(w, tip); repairGear(w, tip); allSlotsSweep(w, tip); maybeRumbles(tip); questLaunch(w, tip); questSettle(w, tip, blockHashes, L); earnSweep(w, tip); raidSweep(w, tip, blockHashes); raidSettle(w, tip, blockHashes, L);
     if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, tip, blockHashes);
     w.pets.forEach(function (p) { finish(w, p, tip); });
     retireDeadSweep(w, tip, true); /* finish() refreshed every pet; drop anyone now past 14 game days. No-op below the gate. */
@@ -5681,6 +5720,7 @@
       lastFed: null, feedDays: {}, fightDays: {}, breeds: 0, lastBreed: null, parents: null, children: [], wins: 0, losses: 0, trophies: [] };
     if (p.species === 'kek' && specialNamesOn(b) && !w.pets.some(function (q) { return q.species === 'kek' && !q.parents && !q.hybrid; })) p.name = 'Kek'; /* SPECIAL EGG NAMES: the very first Lord Kek egg ever hatched keeps the name 'Kek' */
     if (rareEggsOn(b) && art.rareHatch) p.rareHatch = Object.assign({}, art.rareHatch);
+    shinyRoll(p, b, tx); /* SHINY LEGENDARIES (gated, looks only) */
     w.pets.push(p); w.byId[p.id] = p; lookDirty(w, p); liveAt(w, p, b); return p;
   }
   // ---------------------------------------------------------------- HYBRIDS (v2, 2026-10-14)
@@ -6754,6 +6794,7 @@
     if (crossOn(b)) crossLook(A, B, art, sha(bh + tx), b); /* 1 OF 1 CROSS (gated): looks only */
     if (specialPairOn(b) && !art.cross) { var spx = specialPairOf(A, B); if (spx) art.cross = spx; } /* SPECIAL PAIR HYBRIDS (gated): looks only */
     inheritWeird(art,c.species,A,B,bh,tx,b);
+    breedMutant(art,c.species,bh,tx,b); /* BREED MUTANTS (gated, looks only) */
     var kid = mk(w, owner, noBornShades(art), b, 0, tx); kid.species = c.species; if (c.hybrid) kid.hybrid = art.hybrid; if (bonus) kid.breedBonus = bonus; if (capped && capped.length) kid.traitCap = capped; kid.parents = [A.id, B.id]; // no gear or care inherited: starts as an Egg (feed 69 to hatch)
     if (shIn) shardKid(kid, shIn); /* POWER SHARDS (gated): inherited shard points, half strength, inside the child's own cap */
     return kid;
@@ -7131,7 +7172,7 @@
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
-    graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
+    graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
     pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
     dailyChoresGate: function () { return ACTIVATE_DAILY_CHORES_BLOCK; }, choresOn: choresOn, dailyChoresPlan: dailyChoresPlan, DC_PREFIX: DC_PREFIX, DC_BODY: DC_BODY, _setDailyChoresActivation: function (b) { ACTIVATE_DAILY_CHORES_BLOCK = b == null ? null : Number(b); },
     seanceRaisesGate: function () { return ACTIVATE_SEANCE_RAISES_BLOCK; }, seanceOn: seanceOn, _setSeanceRaisesActivation: function (b) { ACTIVATE_SEANCE_RAISES_BLOCK = b; }, cemHeld: cemHeld,

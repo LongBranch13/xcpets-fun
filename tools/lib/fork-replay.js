@@ -130,4 +130,4 @@ function load(o) {
   return c;
 }
 
-module.exports = { load, patchRules };
+module.exports = { load, patchRules, diskStore };
