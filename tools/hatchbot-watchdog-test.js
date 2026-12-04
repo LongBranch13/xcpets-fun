@@ -53,7 +53,7 @@ const WD = require('./hatchbot-watchdog.js');
   /* 3) wired into every api-feed run */
   const feed = fs.readFileSync(path.join(ROOT, '.github/workflows/api-feed.yml'), 'utf8');
   ok('api-feed.yml runs the watchdog on every run', /name: HatchBot watchdog\s*\n\s*if: always\(\)/.test(feed) && /node tools\/hatchbot-watchdog\.js/.test(feed));
-  ok('watch-only runs get the watchdog file (sparse checkout)', /if: always\(\) && steps\.need\.outputs\.build != '1'\s*\n\s*with: \{[^}]*sparse-checkout: tools\/hatchbot-watchdog\.js/.test(feed));
+  ok('watch-only runs get the watchdog file (sparse checkout)', /if: always\(\) && steps\.need\.outputs\.build != '1'\s*\n\s*with: \{[^}]*sparse-checkout: "?[^,}]*tools\/hatchbot-watchdog\.js/.test(feed));
   ok('the watchdog step can start workflows (actions: write)', /permissions:[^\n]*actions:\s*write/.test(feed));
   ok('the watchdog reads through the GitHub API, not a checkout', /contents\//.test(fs.readFileSync(path.join(__dirname, 'hatchbot-watchdog.js'), 'utf8')));
 
