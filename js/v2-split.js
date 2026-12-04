@@ -1617,21 +1617,33 @@
       for (k = 0; k < n; k++) w.items['hf' + p.id + ':' + k] = { gid: 'hf' + p.id + ':' + k, on: p.id, tier: k ? 0 : t, legendary: 0, item: 'hof', owner: p.owner };
     }
   }
+  var RANK_SLICE = 20000;
   function loadRank(onProg) {
     var folder = viewFolder;
     boardP = getJson(folder + 'view/rank.json', 20000, false).then(function (rank) {
       if (!rank || !rank.pets) return null;
       viewOwners = rank.owners || viewOwners;
       rankHashes = rank.hashes || [];
-      var pets = [], i, row;
-      for (i = 0; i < rank.pets.length; i++) { if ((rank.pets[i].id | 0) === 1765) continue; row = expandRank(rank.pets[i], rank.tip || (lastSummary && lastSummary.tip) || 0); pets.push(row); }
-      boardBytes += 1; boardFiles += 1;
-      if (onProg) onProg(1, pets.length);
-      var w = publishBoard(pets, {});
-      hangHof(w, pets);
-      w._bits = 1;
-      if (window.V2Mock && V2Mock.setViewWorld) V2Mock.setViewWorld(w);
-      return w;
+      /* rank-pick-1203 (Dec 3 2026, fresh-eyes replay audit: picking a species froze ranking.html ~0.9 s on a phone): the ~243k rows are
+       * expanded in slices of RANK_SLICE with a pause between, so the page keeps answering taps and shows the count while it reads. */
+      var pets = [], i = 0, row, tipR = rank.tip || (lastSummary && lastSummary.tip) || 0, src = rank.pets;
+      return new Promise(function (done) {
+        (function slice() {
+          var end = Math.min(src.length, i + RANK_SLICE);
+          for (; i < end; i++) { if ((src[i].id | 0) === 1765) continue; row = expandRank(src[i], tipR); pets.push(row); }
+          if (i < src.length) { if (onProg) onProg(1, pets.length); setTimeout(slice, 0); return; }
+          done();
+        })();
+      }).then(function () {
+        rank = src = null;
+        boardBytes += 1; boardFiles += 1;
+        if (onProg) onProg(1, pets.length);
+        var w = publishBoard(pets, {});
+        hangHof(w, pets);
+        w._bits = 1;
+        if (window.V2Mock && V2Mock.setViewWorld) V2Mock.setViewWorld(w);
+        return w;
+      });
     }, function () { boardP = null; return null; });
     return boardP;
   }
