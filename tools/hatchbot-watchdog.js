@@ -28,12 +28,13 @@ function main() {
   /* read through the GitHub API (no checkout needed: a watch-only api-feed run has none) */
   const file = (p, ref) => JSON.parse(Buffer.from(JSON.parse(sh('gh', ['api', 'repos/' + repo + '/contents/' + p + '?ref=' + ref])).content, 'base64').toString('utf8'));
   let hb = null, feedTip = 0;
-  try { hb = file('state.json', 'hatchbot-state'); } catch (e) { console.log('watchdog: no HatchBot memory (' + String(e.message || e).split('\n')[0] + ')'); }
+  try { hb = file('state.json', 'hatchbot-state'); } catch (e) { console.log('::warning::HatchBot watchdog could not read HatchBot memory (' + String(e.message || e).split('\n')[0] + ')'); }
   /* Dec 2 2026: the feed lives on the `feed` branch (tools/feed-pull.js); main's copy only until the server stops pushing there. The newer wins. */
-  ['feed', 'main'].forEach(ref => { try { feedTip = Math.max(feedTip, Number(file('api/meta.json', ref).blockHeight) || 0); } catch (e) { console.log('watchdog: no feed block on ' + ref); } });
+  ['feed', 'main'].forEach(ref => { try { feedTip = Math.max(feedTip, Number(file('api/meta.json', ref).blockHeight) || 0); } catch (e) { console.log('::warning::HatchBot watchdog could not read the feed block on ' + ref); } });
   let runs = [];
-  try { runs = JSON.parse(sh('gh', ['api', 'repos/' + repo + '/actions/workflows/hatchbot.yml/runs?per_page=10'])).workflow_runs || []; } catch (e) { console.log('watchdog: could not list HatchBot runs: ' + (e.message || e).split('\n')[0]); return; }
+  try { runs = JSON.parse(sh('gh', ['api', 'repos/' + repo + '/actions/workflows/hatchbot.yml/runs?per_page=10'])).workflow_runs || []; } catch (e) { console.log('::warning::HatchBot watchdog could not list HatchBot runs, so it could not check HatchBot: ' + (e.message || e).split('\n')[0]); return; }
   const busy = runs.some(r => r.status !== 'completed'), last = runs.map(r => Date.parse(r.created_at)).filter(Boolean).sort((a, b) => b - a)[0] || 0;
+  if (!feedTip) console.log('::warning::HatchBot watchdog: no feed block could be read on feed or main, so it could not check whether HatchBot is behind (Dec 3 2026 truth audit: this used to pass silently).');
   const d = due({ hbTip: hb ? hb.tip : null, feedTip, busy, lastRunMs: last, now: Date.now() });
   console.log('HatchBot watchdog: ' + d.why + (d.wake ? ': starting it' : ''));
   if (d.wake && !dry) { sh('gh', ['workflow', 'run', 'hatchbot.yml', '-R', repo, '--ref', 'main']); console.log('::notice::HatchBot watchdog started a HatchBot run: ' + d.why); }

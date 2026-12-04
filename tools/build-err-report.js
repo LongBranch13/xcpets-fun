@@ -2,15 +2,18 @@
 /* err-report-1102 (safeguards-1102, owner 'Yes' Nov 2 2026 [pt2671u]): after a nav-cache deploy blocked every burn for ~16 h with a page
  * error nobody saw, every page carries a tiny inline page-error reporter, first thing in <head> after the nav-cache prerender guard.
  * It sends ONLY {k: error|rejection, m: message, f: script path, l: line, c: col, b: build id, p: page path} to the collector on
- * xcpets-bot-1 (https://2-31-126-156.sslip.io/e). Never a wallet address (bc1/1/3 addresses, long hex and emails are cut from the
+ * HatchBot's Cloudflare worker (POST /e, hatchbot/worker.js pageError; Dec 3 2026, Jake chose it: the old collector on xcpets-bot-1 was gone, so no
+ * report had arrived since Nov 18). Never a wallet address (bc1/1/3 addresses, long hex and emails are cut from the
  * message), never a query string (?addr= stays home), no cookies, no storage. Deduped (same report once per page load), at most 5 per
- * page load, nothing while a page is only prerendered (sent when opened), cross-origin "Script error." skipped. Read the log on the box:
- * node /workspace/xcpets/tools/page-errors.js. Display/monitoring only: no game rule, read or wallet path changes.
+ * page load, nothing while a page is only prerendered (sent when opened), cross-origin "Script error." skipped. Each UTC day becomes one GitHub
+ * issue labelled page-errors (hatchbot/bugs-to-issues.js), and one error many players hit sends one Telegram alert (worker pageError).
+ * Freezes (Dec 3 2026, Jake found a Cemetery freeze himself): where the browser reports long tasks (Chrome, Edge, Android), one main-thread
+ * task of 3 s or more is sent once per page load as k 'freeze', message 'froze 3-5 s' / '5-10 s' / '10+ s', with the page path. Display/monitoring only: no game rule, read or wallet path changes.
  *   node tools/build-err-report.js          write the snippet into every root page + templates/game.html (practice pages: build-practice-page.js)
  *   node tools/build-err-report.js --check  exit 1 if a page lacks the current snippet */
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-const URL_ = 'https://2-31-126-156.sslip.io/e';
+const URL_ = 'https://hatchbot.jakewinburn.workers.dev/e';
 const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=document;" +
   "function cut(s,k){return String(s==null?'':s).replace(/\\b(bc1|tb1)[a-z0-9]{20,90}\\b/gi,'<addr>').replace(/\\b[13mn2][a-km-zA-HJ-NP-Z1-9]{25,34}\\b/g,'<addr>').replace(/\\b[0-9a-f]{40,}\\b/gi,'<hex>').replace(/[^\\s@]+@[^\\s@]+\\.[a-z]{2,}/gi,'<email>').slice(0,k)}" +
   "function pth(u){try{var x=new URL(u,location.href);return x.origin===location.origin?x.pathname:x.origin}catch(e){return ''}}" +
@@ -18,6 +21,8 @@ const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=doc
   "function go(o){try{var b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(U,b)))fetch(U,{method:'POST',body:b,mode:'no-cors',keepalive:true})}catch(e){}}" +
   "function rep(k,m,f,l,c){m=cut(m,300);if(!m||/^Script error\\.?$/.test(m)||n>=5)return;var o={k:k,m:m,f:pth(f),l:l|0,c:c|0,b:bid(),p:location.pathname},key=[k,m,o.f,o.l].join('|');if(seen[key])return;seen[key]=1;n++;" +
   "if(D.prerendering){if(!q.length)D.addEventListener('prerenderingchange',function(){q.splice(0).forEach(go)},{once:true});q.push(o)}else go(o)}" +
+  "try{if(W.PerformanceObserver&&(PerformanceObserver.supportedEntryTypes||[]).indexOf('longtask')>=0){var fz=0;new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration;if(fz||d<3000)return;fz=1;" +
+  "rep('freeze','froze '+(d<5000?'3-5':d<10000?'5-10':'10+')+' s','',0,0)})}).observe({type:'longtask',buffered:true})}}catch(x){}" +
   "W.addEventListener('error',function(e){if(!e||!e.message)return;rep('error',e.message,e.filename,e.lineno,e.colno)});" +
   "W.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,f='',l=0,c=0,s=r&&r.stack&&String(r.stack).split('\\n'),i,m;" +
   "for(i=0;s&&i<s.length;i++){m=/(https?:\\/\\/[^\\s)]+?):(\\d+):(\\d+)/.exec(s[i]);if(m){f=m[1];l=+m[2];c=+m[3];break}}" +
@@ -35,7 +40,7 @@ function apply(h) { h = h.replace(RE, '');
 /* A redirect stub (<meta name="xcpets-redirect">, e.g. hall-of-fame.html, watch.html since the Nov 23 page merges) runs no page script:
  * it only forwards to the merged page, which has its own reporter. */
 const isRedirect = h => /<meta name="xcpets-redirect"/.test(h);
-const pages = () => fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && !/^practice/.test(f) && !isRedirect(fs.readFileSync(path.join(ROOT, f), 'utf8'))).concat(['templates/game.html']);
+const pages = () => fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && !/^practice/.test(f) && !isRedirect(fs.readFileSync(path.join(ROOT, f), 'utf8'))).concat(['templates/game.html', 'tg/index.html']);
 module.exports = { SNIP, JS, URL: URL_, apply, pages, RE, isRedirect };
 if (require.main === module) {
   const check = process.argv.includes('--check'); let bad = 0;
