@@ -34,7 +34,7 @@ const PAGE = (status) => `<!doctype html><html><head><meta charset="utf-8"><meta
     const f = path.join(ROOT, u); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': /\.css$/.test(f) ? 'text/css' : 'text/javascript' }); r.end(fs.readFileSync(f)); });
   await new Promise(res => srv.listen(0, '127.0.0.1', res)); const base = 'http://127.0.0.1:' + srv.address().port + '/play.html';
-  const b = await chromium.launch({ args: ['--no-sandbox'] });
+  const b = await chromium.launch(require('./lib/chrome').launchOpts());
   try {
     const shown = pg => pg.evaluate(() => ['ccBar', 'splitViewBar', 'fireSale', 'seasonBar', 'halvingRibbon', 'statusLine', 'v2stale'].filter(id => { const e = document.getElementById(id); return e && e.getBoundingClientRect().height > 0; }));
     const chip = pg => pg.evaluate(() => { const c = document.getElementById('tsChip'); return c && c.getBoundingClientRect().height > 0 ? c.innerText.replace(/\s+/g, ' ').trim() : ''; });
