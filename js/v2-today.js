@@ -169,14 +169,14 @@
     var m = me(), c = $('todayCard');
     if (!w || !w.pets || !m) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     var LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (V2Own.stamp ? V2Own.stamp(w, m) : '') + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
-    var day = Math.floor((w.tip || 0) / BPD), L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
+    var day = Math.floor((w.tip || 0) / BPD), L0 = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); }), eo = V2Own.eatOpts ? V2Own.eatOpts(m) : undefined, L = L0.filter(function (p) { return !V2Own.discarded(p, m, eo || {}); }); /* discards-never-nag (Dec 4 2026): discarded pets leave every count and nudge on this card */
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, bonus = 0, eo = V2Own.eatOpts ? V2Own.eatOpts(m) : undefined, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m, eo)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m, eo)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
-    var gone = 0, dzo = { set: V2Own.pileIds(m), pend: null }; L.forEach(function (p) { if (V2Own.starving(p, m, w.tip) && V2Own.discarded(p, m, dzo)) gone++; }); /* shown so the drop from the old count makes sense */
+    var gone = 0; L0.forEach(function (p) { if (V2Own.starving(p, m, w.tip) && V2Own.discarded(p, m, eo || {})) gone++; }); /* shown so the drop from the old count makes sense */
     var soon = danger.length ? Math.min.apply(null, danger.map(function (p) { return p.deathBlock - w.tip; })) : 0;
     var fight = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); }).length;
     var partial = w._pages && !w._full;

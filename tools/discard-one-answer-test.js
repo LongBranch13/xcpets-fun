@@ -67,7 +67,9 @@ if (BO != null) ok(BO === living.filter(p => O.discarded(p, ME) === 'browser').l
 const H = ctx.V2Habits;
 pets.forEach(p => { if (!O.isLiving(p, ME, { zombies: false })) return; const why = H.feedWhy(w, p, ME, { hd: PEND }, 977601, null) || '', d = O.discarded(p, ME, { set: null, pend: PEND });
   ok(d === 'chain' ? /^discarded/.test(why) : d === 'pending' ? /being discarded/.test(why) : !/discarded/.test(why), 'feed guard #' + p.id + ' agrees (' + (why || 'feeds') + ')'); });
-ok(pets.every(p => O.canEat(p, ME, PEND) === (O.isLiving(p, ME, { zombies: false }) && !!p.hungry && !O.discarded(p, ME, { set: null, pend: PEND }))), 'V2Own.canEat = living, hungry and not discarded on chain or confirming');
+{ const EO = { set: O.pileIds(ME), pend: PEND }; /* Dec 4 2026 (discards never nag): every kind of discard, this browser's pile too */
+  ok(pets.every(p => O.canEat(p, ME, EO) === (O.isLiving(p, ME, { zombies: false }) && !!p.hungry && !O.discarded(p, ME, EO))), 'V2Own.canEat = living, hungry and not discarded (on chain, confirming or in this browser\u2019s pile)');
+  ok(pets.some(p => O.discarded(p, ME, EO) === 'browser' && p.hungry && O.isLiving(p, ME, { zombies: false }) && !O.canEat(p, ME, EO)) || !pets.some(p => O.discarded(p, ME, EO) === 'browser' && p.hungry), 'a hungry pet in this browser\u2019s Discard pile is not "hungry"'); }
 
 /* 3. no copies: nobody else reads p.hd or the browser pile list */
 const SKIP = /^(v2-rules|v2-own|practice-engine)\.js$|worker/;

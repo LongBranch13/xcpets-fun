@@ -408,11 +408,12 @@
   ];
   function stats(w, me) {
     var s = { pets: 0, feeds: 0, best: 0, cur: 0, stage: 0, fights: 0, wins: 0, breeds: 0, hungry: 0, neglected: 0, tokens: 0 }, days = {};
+    var O = window.V2Own, eo = O && O.eatOpts ? O.eatOpts(me) : null, dz = function (p) { return !!(O && O.discarded && O.discarded(p, me, eo || {})); };
     (w.pets || []).forEach(function (p) {
       if (p.owner !== me || p.community) return; s.pets++;
       for (var d in (p.feedDays || {})) { days[d] = 1; s.feeds++; }
       s.stage = Math.max(s.stage, p.stage || 0); s.wins += p.wins || 0; s.fights += (p.wins || 0) + (p.losses || 0); s.breeds += p.breeds || 0;
-      if (!p.dead) { if (p.hungry) s.hungry++; if (p.neglected) s.neglected++; s.tokens += p.tokens || 0; }
+      if (!p.dead) { if (p.hungry && !dz(p)) s.hungry++; if (p.neglected && !dz(p)) s.neglected++; s.tokens += p.tokens || 0; } /* discards-never-nag (Dec 4 2026): a discarded pet never makes the "Careful! A pet is neglected" tip */
     });
     var list = Object.keys(days).map(Number).sort(function (a, b) { return a - b; }), run = 0, prev = null;
     list.forEach(function (d) { run = prev !== null && d === prev + 1 ? run + 1 : 1; prev = d; if (run > s.best) s.best = run; });
