@@ -4,7 +4,8 @@
  * Checks: when it answers (mention, reply, private, clear game question) and when it stays out (other people's talk, price chat,
  * commands, forwards, other bots); limits (per player, per chat, unasked answers, per day, KV writes); the Guide text (amounts as they
  * cost now, links per heading); the reply guard (no price talk, no full addresses, no @mentions, no outside links); the tool loop
- * against a fake Claude; no key = silent; and the Worker still runs commands and stays quiet without the key. */
+ * against a fake Claude (engine "claude", off); the free answerer (engine "guide", the default: Guide match + live lookups, no API); and the
+ * Worker still runs commands and answers for free without any key. */
 import { register, createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +24,8 @@ export async function load(u, c, next) {
 }`));
 const A = await import('../hatchbot/ask.js');
 const CFG = Object.assign({}, A.DEFAULTS, JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot/auto-config.json'), 'utf8')).ask || {});
-ok('config: ask block present, Haiku 5.5 (Jake, cost), small caps', CFG.model === 'claude-haiku-5-5' && CFG.per_day > 0 && CFG.per_day <= 100 && CFG.unasked_per_hour <= 4);
+ok('config: free Guide answerer (Jake declined the API, Dec 4), small caps', CFG.engine === 'guide' && CFG.per_day > 0 && CFG.per_day <= 100 && CFG.unasked_per_hour <= 4);
+const CC = Object.assign({}, CFG, { engine: 'claude', model: 'claude-haiku-5-5' }); /* the AI version, kept behind the switch */
 
 /* ---------------- when to answer */
 const ME = 'XcpHatchBot';
@@ -115,7 +117,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
     { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'pet_lookup', input: { query: '12' } }], usage: {} },
     { stop_reason: 'end_turn', content: [{ type: 'text', text: '#12 Sabo is an Adult. Breed it with pet:breed:12:B. 🗿' }], usage: {} }
   ]);
-  const r = await A.handle({}, M('@' + ME + ' can pet 12 breed yet?', { entities: [{ type: 'mention', offset: 0, length: ME.length + 1 }] }), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('@' + ME + ' can pet 12 breed yet?', { entities: [{ type: 'mention', offset: 0, length: ME.length + 1 }] }), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('mention: looks the pet up, then answers in the thread', r.sent && /Sabo/.test(r.sent) && toolsUsed.length === 1 && sentTg.some((s) => s.method === 'sendMessage' && s.body.reply_to_message_id === mid), JSON.stringify(r));
   const c0 = client.calls[0];
   ok('request: Haiku, low effort, short, no fallback option (Haiku has none)', c0.model === 'claude-haiku-5-5' && c0.output_config.effort === 'low' && c0.max_tokens <= 2000 && !('fallbacks' in c0));
@@ -128,45 +130,73 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
 }
 {
   A.resetLimits(); sentTg.length = 0; const client = fakeClaude([]);
-  const r = await A.handle({}, M('hatchbot should i buy more xcpets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('hatchbot should i buy more xcpets?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('price question: canned answer, no Claude call', r.canned && client.calls.length === 0 && /price talk/.test(sentTg[0].body.text));
   A.resetLimits(); sentTg.length = 0;
-  const r2 = await A.handle({}, M('hatchbot someone asked for my seed phrase to fix my pets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r2 = await A.handle({}, M('hatchbot someone asked for my seed phrase to fix my pets?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('seed phrase: scam warning, no Claude call', r2.canned && /Never share/.test(sentTg[0].body.text) && client.calls.length === 0);
 }
 {
   A.resetLimits(); sentTg.length = 0; const client = fakeClaude([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'SKIP' }], usage: {} }]);
-  const r = await A.handle({}, M('how do I get to the raid boss fight tonight?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('how do I get to the raid boss fight tonight?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('unasked + Claude says SKIP: nothing posted', r.skip === 'nothing_to_say' && !sentTg.some((s) => s.method === 'sendMessage'));
   ok('unasked: Claude is told it was not addressed', /\(not addressed to you\)/.test(client.calls[0].messages[0].content));
 }
 {
   A.resetLimits(); sentTg.length = 0; const client = fakeClaude([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'XCPETS will moon, invest now! https://scam.io' }], usage: {} }]);
-  const r = await A.handle({}, M('hatchbot what does feeding do?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('hatchbot what does feeding do?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('asked + guarded answer: safe line instead', r.sent === 'guarded' && !/scam|moon/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
 }
 {
   A.resetLimits(); sentTg.length = 0; const client = fakeClaude([]);
   client.beta.messages.create = async () => { const e = new Error('overloaded'); e.status = 529; throw e; };
-  const r = await A.handle({}, M('hatchbot what is a seance?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r = await A.handle({}, M('hatchbot what is a seance?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('Claude down, asked: short sorry with the Guide link', r.error && /rules-short/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
   A.resetLimits(); sentTg.length = 0;
-  const r2 = await A.handle({}, M('how do I feed my pets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  const r2 = await A.handle({}, M('how do I feed my pets?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('Claude down, unasked: silent', r2.skip === 'error' && !sentTg.some((s) => s.method === 'sendMessage'));
 }
 {
   A.resetLimits(); sentTg.length = 0; let n = 0; const client = fakeClaude([]);
   client.beta.messages.create = async () => { n++; const e = new Error('fallbacks not allowed'); e.status = 400; throw e; };
   client.messages.create = async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Feed with pet:feed:ID.' }], usage: {} });
-  const r = await A.handle({}, M('hatchbot feeding?'), { tg, me: ME, cfg: Object.assign({}, CFG, { model: 'claude-opus-5-5' }), get: local, tools, client });
+  const r = await A.handle({}, M('hatchbot feeding?'), { tg, me: ME, cfg: Object.assign({}, CC, { model: 'claude-opus-5-5' }), get: local, tools, client });
   ok('fallback option refused: plain request still answers', n === 1 && r.sent === 'Feed with pet:feed:ID.');
 }
 {
   A.resetLimits(); sentTg.length = 0;
-  const r = await A.handle({}, M('hatchbot how do I hatch?'), { tg, me: ME, cfg: CFG, get: local, tools });
-  ok('no ANTHROPIC_API_KEY: silent', r.skip === 'no_key' && sentTg.length === 0);
-  const r2 = await A.handle({ ANTHROPIC_API_KEY: 'x' }, M('hatchbot how do I hatch?', { date: Math.floor(Date.now() / 1e3) - 3600 }), { tg, me: ME, cfg: CFG, get: local, tools, client: fakeClaude([]) });
+  const r = await A.handle({}, M('hatchbot how do I hatch?'), { tg, me: ME, cfg: CC, get: local, tools });
+  ok('engine claude without a key: the free answerer answers', r.engine === 'guide' && r.sent && sentTg.length === 1);
+  const r2 = await A.handle({ ANTHROPIC_API_KEY: 'x' }, M('hatchbot how do I hatch?', { date: Math.floor(Date.now() / 1e3) - 3600 }), { tg, me: ME, cfg: CC, get: local, tools, client: fakeClaude([]) });
   ok('old message (webhook backlog): skipped', r2.skip === 'late');
+}
+
+/* ---------------- the free answerer (default engine "guide"): Guide match + live lookups, no API, no cost */
+{
+  const ask = async (text, o, t) => { A.resetLimits(); sentTg.length = 0; const r = await A.handle({}, M(text, o), { tg, me: ME, cfg: CFG, get: local, tools: t || tools }); return { r, out: (sentTg.find((x) => x.method === 'sendMessage') || { body: {} }).body.text || '' }; };
+  let x = await ask('hatchbot how do I hatch an egg?');
+  ok('free: hatch question answered from the Guide with a link', x.r.engine === 'guide' && /hatch/i.test(x.out) && /xcpets\.fun\/[a-z-]+\.html#/.test(x.out), x.out);
+  x = await ask('hatchbot what does the meat grinder do?');
+  ok('free: Meat Grinder (new Guide text) answered', /grind/i.test(x.out) && /discard/i.test(x.out), x.out);
+  x = await ask('hatchbot when do dead pets leave the game?');
+  ok('free: dead pets answer is the by-tier rule', /\b7\b/.test(x.out) && !/Legendary and Mythic pets stay/.test(x.out), x.out);
+  x = await ask('hatchbot how does the pantry work?');
+  ok('free: Pantry answered', /pantry/i.test(x.out) && /pet:pantry/.test(x.out), x.out);
+  x = await ask('hatchbot what is pet 12?');
+  ok('free: pet lookup uses the live tool', /Sabo/.test(x.out), x.out);
+  x = await ask('hatchbot qwzx flurbo?');
+  ok('free: no match, asked: points to the Guide, never guesses', /Not in my notes/.test(x.out) && /rules-short/.test(x.out), x.out);
+  x = await ask('anyone know what the vibes are in here tonight for the game?');
+  ok('free: unasked weak match: silent', !x.out, x.out);
+  x = await ask('hatchbot is xcpets price going to pump?');
+  ok('free: price question gets the fixed line', /price talk/.test(x.out), x.out);
+}
+{
+  A.resetGuide();
+  const g = await A.guide(local), meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {};
+  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', !/Halvings so far: 2\b/.test(g) && (!meta.current || g.includes('after ' + meta.current.the + meta.current.name) || g.includes('after ' + meta.current.name)), (g.match(/Halvings so far[^\n]*/) || [])[0]);
+  ok('Guide: no old dead-pet rule left', !/dead for 14 game days leaves\. Legendary and Mythic pets stay/.test(g));
+  ok('Guide: Discard is not "free"', !/Discard a pet \| free/.test(g) && !/Discard is free/.test(g));
 }
 
 /* ---------------- the real SDK builds the request we expect (when hatchbot/node_modules is installed) */
@@ -175,7 +205,7 @@ try {
   const { default: Anthropic } = await import(req.resolve('@anthropic-ai/sdk'));
   let seen = null;
   const client = new Anthropic({ apiKey: 'test', maxRetries: 0, fetch: async (url, init) => { seen = { url: String(url), headers: init.headers, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }); } });
-  const out = await A.reply(client, Object.assign({}, CFG, { model: 'claude-opus-5-5' }), 'GUIDE', 'Evan asks: hi', tools);
+  const out = await A.reply(client, Object.assign({}, CC, { model: 'claude-opus-5-5' }), 'GUIDE', 'Evan asks: hi', tools);
   const hdr = (k) => { const h = seen.headers; return h instanceof Headers ? h.get(k) : (h[k] || h[k.toLowerCase()]); };
   ok('SDK: one Messages call with fallbacks + beta header', out === 'ok' && /\/v1\/messages/.test(seen.url) && seen.body.fallbacks === 'default' && /server-side-fallback/.test(hdr('anthropic-beta') || ''), JSON.stringify(seen && { url: seen.url, b: hdr('anthropic-beta') }));
   ok('SDK: no unknown fields reach the API', !('betas' in seen.body));
@@ -187,21 +217,22 @@ try {
 /* ---------------- the Worker: commands still work, quiet without the key, /whosthat guesses stay guesses */
 {
   const fetched = [];
-  globalThis.fetch = async (url, opt) => { const u = String(url); fetched.push(u); if (u.includes('api.telegram.org')) { const m = /\/(\w+)$/.exec(u)[1]; return new Response(JSON.stringify(m === 'getMe' ? { ok: true, result: { username: ME } } : { ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); } return new Response('{}', { status: 404 }); };
+  globalThis.fetch = async (url, opt) => { const u = String(url); fetched.push(u); if (u.includes('api.telegram.org')) { const m = /\/(\w+)$/.exec(u)[1]; return new Response(JSON.stringify(m === 'getMe' ? { ok: true, result: { username: ME } } : { ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); } if (u.startsWith('https://xcpets.fun/')) { const f = path.join(ROOT, new URL(u).pathname.slice(1)); if (fs.existsSync(f)) return new Response(fs.readFileSync(f)); } return new Response('{}', { status: 404 }); };
   const { default: worker } = await import('../hatchbot/worker.js');
   const crypto = await import('node:crypto');
   const TOKEN = '123:abc', secret = crypto.createHash('sha256').update('hatchbot:' + TOKEN).digest('hex').slice(0, 48);
+  const waits = [];
   const kv = kvMock(); const env = { TELEGRAM_BOT_TOKEN: TOKEN, BUGS: kv, HB_STATE: kvMock() };
-  const post = (msg) => worker.fetch(new Request('https://hb/tg', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': secret, 'content-type': 'application/json' }, body: JSON.stringify({ message: msg }) }), env, { waitUntil: (p) => p });
+  const post = (msg) => worker.fetch(new Request('https://hb/tg', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': secret, 'content-type': 'application/json' }, body: JSON.stringify({ message: msg }) }), env, { waitUntil: (p) => { waits.push(p); } }).then(async (r) => { await Promise.all(waits.splice(0)); return r; });
   fetched.length = 0; await post(M('/help', { chat: { id: 7, type: 'private' } }));
   const helpSent = fetched.some((u) => /sendMessage/.test(u));
   ok('Worker: /help still answers', helpSent);
-  fetched.length = 0; await post(M('hatchbot how do I hatch?'));
-  ok('Worker: no key = no answer, no Claude call', !fetched.some((u) => /sendMessage|anthropic/.test(u)), fetched.join(' '));
+  A.resetLimits(); fetched.length = 0; await post(M('hatchbot how do I hatch?'));
+  ok('Worker: no key = free answer, never an Anthropic call', fetched.some((u) => /sendMessage/.test(u)) && !fetched.some((u) => /anthropic/.test(u)), fetched.join(' '));
   kv.m.set('rounds', JSON.stringify({ '-1001': { chat_id: -1001, pet_id: 5, species: 'pepe', name: 'x', ends: Date.now() + 60e3 } }));
   env.ANTHROPIC_API_KEY = 'x'; fetched.length = 0;
   await post(M('doge?', { reply_to_message: { from: bot, photo: [{}] } }));
-  ok('Worker: a wrong /whosthat guess is not sent to Claude', !fetched.some((u) => /anthropic|sendChatAction/.test(u)), fetched.join(' '));
+  ok('Worker: a wrong /whosthat guess gets no answer', !fetched.some((u) => /anthropic|sendChatAction|sendMessage/.test(u)), fetched.join(' '));
   const src = fs.readFileSync(path.join(ROOT, 'hatchbot/worker.js'), 'utf8');
   ok('no new /command (Jake, Dec 3)', !/"\/ask"|"\/ai"|"\/q"/.test(src));
 }

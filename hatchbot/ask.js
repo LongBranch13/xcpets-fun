@@ -10,9 +10,10 @@
  * Off until the ANTHROPIC_API_KEY secret exists. Switches + limits: hatchbot/auto-config.json "ask".
  * KV: one day counter, written at most once per 5 answers (Cloudflare's free plan allows 1,000 KV writes a day for the account).
  * Test: node tools/hatchbot-ask-test.js */
+import { cpText } from "./cp-text.js";
 
 export const DEFAULTS = {
-  on: true, listen: true, model: "claude-haiku-5-5", effort: "low",
+  on: true, listen: true, engine: "guide", model: "claude-haiku-5-5", effort: "low",
   user_gap_s: 20, user_per_hour: 12, chat_per_hour: 30, unasked_gap_s: 300, unasked_per_hour: 4, per_day: 100, max_age_s: 300
 };
 const SITE = "https://xcpets.fun";
@@ -93,9 +94,11 @@ export async function limited(env, msg, reason, cfg, now) {
 /* ------------------------------------------------------------------ the Guide, as text (live from xcpets.fun) */
 const ENT = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", rarr: "→", larr: "←", middot: "·", mdash: "-", ndash: "-", hellip: "…", times: "×" };
 export function costText(base, done) { const v = Math.round(base / Math.pow(2, done) * 1e8) / 1e8; return v.toLocaleString("en-US", { maximumFractionDigits: 8 }); }
-/** pageText(html, file, halvingsDone): the page's <main> as plain text, one "## heading (link)" per <h2>, amounts as they are now. */
-export function pageText(html, file, done) {
+/** pageText(html, file, halvingsDone, community): the page's <main> as plain text, one "## heading (link)" per <h2>, amounts as they are now,
+ *  and every [data-cp] line rebuilt from api/meta.json "community" with the pages' own builders (cp-text.js). */
+export function pageText(html, file, done, cp) {
   let m = (/<main[\s\S]*?<\/main>/.exec(html) || [html])[0];
+  if (cp) m = m.replace(/<span([^>]*)\sdata-cp="([^"]+)"([^>]*)>([^<]*)<\/span>/gi, (s, a, k, b, txt) => { const t = cpText(k, cp); return t == null ? txt : t; });
   m = m.replace(/<!--guide-->[\s\S]*?<!--\/guide-->/g, " ").replace(/<(script|style|template|svg|canvas|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
   m = m.replace(/<span([^>]*)\sdata-cost="(\d+(?:\.\d+)?)"([^>]*)>[^<]*<\/span>/gi, (s, a, b) => costText(+b, done || 0));
   m = m.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (s, attrs, inner) => { const id = (/\sid="([^"]+)"/.exec(attrs) || [])[1]; return "\n\n## " + inner.replace(/<[^>]+>/g, "") + " (" + SITE + "/" + file + (id ? "#" + id : "") + ")\n"; });
@@ -120,11 +123,11 @@ export function resetGuide() { GUIDE = null; }
 /** guide(get): every Guide page as text, cached for 30 minutes (the bytes stay the same between deploys, so Claude's prompt cache holds). */
 export async function guide(get) {
   if (GUIDE && Date.now() - GUIDE.at < 30 * 60e3) return GUIDE.text;
-  let done = 0, live = "";
-  try { const m = await get(SITE + "/api/meta.json"), c = (m && m.community) || {}; done = +c.halvingsDone || 0; live = communityLine(c); } catch (e) { }
+  let done = 0, live = "", cp = null;
+  try { const m = await get(SITE + "/api/meta.json"), c = (m && m.community) || {}; done = +c.halvingsDone || 0; live = communityLine(c); cp = m && m.community ? c : null; } catch (e) { }
   const parts = [];
   for (const [file, title] of GUIDE_PAGES) {
-    try { const h = await get(SITE + "/" + file, "text"); if (h) parts.push("# " + title + " (" + SITE + "/" + file + ")\n\n" + pageText(h, file, done)); } catch (e) { }
+    try { const h = await get(SITE + "/" + file, "text"); if (h) parts.push("# " + title + " (" + SITE + "/" + file + ")\n\n" + pageText(h, file, done, cp)); } catch (e) { }
   }
   if (!parts.length) return GUIDE ? GUIDE.text : "";
   const text = "LIVE (newer than any page text below; where a page names a different current community pet or 1 in 777 egg, this wins): " + live + "Halvings so far: " + done + " (every amount below is already what a burn costs now, before any Fire Sale discount).\n\n" + parts.join("\n\n\n");
@@ -232,11 +235,101 @@ export function userText(msg, reason, tip) {
   return t;
 }
 
+/* ------------------------------------------------------------------ the free answerer (engine "guide", the default: no API, no cost)
+ * Jake (Dec 4 2026): no API key, no monthly bill. Questions about a pet, a wallet, the game right now, burns or the season use the
+ * live lookups; everything else is matched to the best Guide section (word match weighted by how rare the word is, headings count
+ * more) and answered with that section's most relevant lines plus its link. Too weak a match = a pointer to the Guide (asked) or
+ * silence (unasked). */
+const STOP = new Set("a an and are as at be been but by can could did do does doing dont for from get gets got had has have how i if im in into is it its just know like me my need of on or pls please so some tell than that the their them then there these they this to u ur was way we were what whats when where which who why will with would you your yall anyone anybody hey yo guys work works working thing stuff explain mean means hatchbot xcpets game play much many".split(" "));
+const SYN = { food: "meal", eat: "meal", hungry: "meal", feed: "meal", fed: "meal", die: "dead", death: "dead", died: "dead", dies: "dead", kill: "dead", cost: "cost", price: "cost", cheap: "cost", undead: "zombie", revive: "resurrect", resurrection: "resurrect", bred: "breed", mate: "breed", baby: "breed", grind: "grinder", wear: "gear", outfit: "gear", item: "gear", fight: "arena", battle: "arena", duel: "arena" };
+export function terms(s) {
+  return String(s || "").toLowerCase().replace(/pet:[a-z0-9:]+/g, (t) => " " + t.replace(/:/g, " ") + " ").split(/[^a-z0-9]+/)
+    .filter((w) => w && w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w))
+    .map((w) => { w = w.replace(/(ing|ed|es|s)$/, (m) => (w.length - m.length >= 3 ? "" : m)); return SYN[w] || w; });
+}
+/** sections(guideText): [{ head, url, lines, words }] one per "#"/"##"/"###" heading. */
+export function sections(text) {
+  const out = []; let cur = null, page = SITE + "/rules-short.html";
+  for (const line of String(text || "").split("\n")) {
+    const h = /^(#{1,3}) (.*)$/.exec(line);
+    if (h) {
+      const u = /\((https:\/\/xcpets\.fun\/[^)\s]+)\)\s*$/.exec(h[2]);
+      if (h[1] === "#" && u) page = u[1].replace(/#.*$/, "");
+      cur = { head: h[2].replace(/\s*\(https:[^)]*\)\s*$/, "").trim(), url: u ? u[1] : page, lines: [] }; out.push(cur); continue;
+    }
+    if (cur && line.trim() && line.trim() !== "← Back to the game") cur.lines.push(line.trim().replace(/^- /, ""));
+  }
+  return out.filter((x) => x.lines.length).map((x) => Object.assign(x, { hw: terms(x.head), bw: terms(x.lines.join(" ")) }));
+}
+let SEC = null;
+function indexOf(text) {
+  if (SEC && SEC.text === text) return SEC;
+  const secs = sections(text), df = new Map();
+  for (const x of secs) for (const w of new Set(x.hw.concat(x.bw))) df.set(w, (df.get(w) || 0) + 1);
+  SEC = { text, secs, df, n: secs.length }; return SEC;
+}
+/** bestAnswer(guideText, question): { text, url, score } or null. */
+export function bestAnswer(text, q) {
+  const I = indexOf(text), qs = [...new Set(terms(q))];
+  if (!qs.length || !I.n) return null;
+  const idf = (w) => Math.log(1 + I.n / (1 + (I.df.get(w) || 0)));
+  let best = null;
+  for (const x of I.secs) {
+    let sc = 0, hit = 0;
+    for (const w of qs) { const inH = x.hw.includes(w), c = x.bw.filter((b) => b === w).length; if (inH || c) { hit++; sc += idf(w) * ((inH ? 3 : 0) + Math.min(3, 1 + Math.log(1 + c))); } }
+    sc *= hit / qs.length; /* every question word that the section misses costs it */
+    sc /= Math.pow(Math.max(1, x.bw.length / 150), 0.3); /* long pages mention everything once */
+    if (/rules-short|how-it-works/.test(x.url)) sc *= 1.25; /* the short pages say it plainest */
+    if (!best || sc > best.sc) best = { x, sc, hit };
+  }
+  if (!best || best.sc < 2.2 || best.hit < Math.min(2, qs.length)) return null;
+  best.sure = best.sc >= 6 && best.hit === qs.length;
+  /* the section's most relevant lines (long lines cut at a sentence), in page order */
+  const units = []; best.x.lines.forEach((l, i) => l.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).forEach((u, j) => units.push({ u, i: i * 100 + j })));
+  const wantsNum = /\b(how much|how many|cost|price|how long|when)\b/i.test(q);
+  units.forEach((o) => { const t = terms(o.u); o.s = qs.reduce((a, w) => a + (t.includes(w) ? idf(w) : 0), 0) + (/pet:[a-z]/.test(o.u) ? 0.5 : 0) + (wantsNum && /\d/.test(o.u) ? 1 : 0); });
+  const pick = units.filter((o) => o.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).sort((a, b) => a.i - b.i);
+  let out = ""; for (const o of pick) { if ((out + " " + o.u).length > 480) break; out += (out ? " " : "") + o.u; }
+  if (!out) return null;
+  return { text: out, head: best.x.head, url: best.x.url.replace(/^https:\/\//, ""), score: best.sc, sure: best.sure };
+}
+const PET_Q = /(?:#|\bpet\s*#?\s*|\bno\.?\s*)(\d{1,7})\b/i, ADDR_Q = /\b(bc1[a-z0-9]{20,90}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b/;
+const NOW_Q = /\b(raid|boss|community pet|white rabbit|groyper|server|down|lag\w*|behind|status|next halving|halving when|when.*halving|cold storage)\b/i;
+const BURNS_Q = /\b(how much|how many|total)\b.*\bburn(ed|t|s)?\b|\bburn(ed|t)? (today|so far|all time)\b/i, SEASON_Q = /\bseasons?\b/i;
+const BUG_Q = /\b(bug|broken|broke|stuck|lost|missing|disappear\w*|vanish\w*|not working|doesn'?t work|didn'?t work|won'?t|can'?t|error|glitch\w*|wrong)\b/i;
+const BUG_LINE = "Looks broken? Send /bug and what happened (pet numbers help) and the team gets it.";
+function fmtPet(p) {
+  if (!p || typeof p !== "object") return String(p || "");
+  return "#" + p.id + " " + p.name + ": " + p.tier + " " + p.species + ", " + p.stage + (p.status && p.status !== "alive" ? " (" + p.status + ")" : "") + ". Owner " + p.owner + (p.gear && p.gear.length ? ". Gear: " + p.gear.slice(0, 6).join(", ") : "") + ". Arena " + p.arena + ". " + String(p.page || "").replace(/^https:\/\//, "");
+}
+function fmtWallet(w) {
+  if (!w || typeof w !== "object") return String(w || "");
+  const kv = (o) => Object.entries(o || {}).map(([k, v]) => v + " " + k).join(", ");
+  return w.wallet + " holds " + w.pets + " pets (" + kv(w.byStage) + "). " + (w.some && w.some.length ? "Newest: " + w.some.slice(0, 3).join("; ") + "." : "");
+}
+/** freeAnswer(msg, reason, deps): the reply text, or "" for nothing to say. */
+export async function freeAnswer(msg, reason, deps) {
+  const q = String(msg.text || ""), T = deps.tools || {}, bug = BUG_Q.test(q) ? "\n" + BUG_LINE : "";
+  const run = async (name, input) => { try { return T[name] ? await T[name](input || {}) : null; } catch (e) { return null; } };
+  let m;
+  if ((m = ADDR_Q.exec(q)) && T.wallet_pets) { const w = await run("wallet_pets", { address: m[1] }); if (w) return "\u{1F5FF} " + fmtWallet(w) + bug; }
+  if ((m = PET_Q.exec(q)) && T.pet_lookup) { const p = await run("pet_lookup", { query: m[1] }); if (p) return "\u{1F5FF} " + fmtPet(p) + bug; }
+  if (SEASON_Q.test(q) && T.season) { const t = await run("season"); if (t) return t; }
+  if (BURNS_Q.test(q) && T.burn_totals) { const t = await run("burn_totals"); if (t) return t; }
+  if (NOW_Q.test(q) && T.game_now) { const t = await run("game_now"); if (t) return "\u{1F5FF} " + String(t).trim() + bug; }
+  const g = await guide(deps.get);
+  const a = g ? bestAnswer(g, q) : null;
+  if (a && (a.sure || reason !== "listen")) return "\u{1F5FF} " + a.text + "\nMore: " + a.url + bug; /* unasked: only a confident match */
+  if (reason === "listen") return "";
+  return "\u{1F5FF} Not in my notes. The Guide has every rule: xcpets.fun/rules-short.html (search box at the top)." + (bug || "\nStill stuck? Ask the team here.");
+}
+
 /** handle(env, msg, deps): answers when it should. deps = { tg, me, cfg, get, tools, client, tip, now }. Returns what it did (for tests/logs). */
 export async function handle(env, msg, deps) {
   const cfg = Object.assign({}, DEFAULTS, deps.cfg || {});
   if (!cfg.on) return { skip: "off" };
-  if (!env.ANTHROPIC_API_KEY && !deps.client) return { skip: "no_key" };
+  /* engine "claude" (off by default, Jake Dec 4 2026: no API costs) needs the ANTHROPIC_API_KEY secret; otherwise the free Guide answerer */
+  const ai = cfg.engine === "claude" && !!(env.ANTHROPIC_API_KEY || deps.client);
   const reason = why(msg, deps.me, cfg);
   if (!reason) return { skip: "not_for_me" };
   const now = deps.now || Date.now(), age = msg.date ? Math.floor(now / 1e3) - msg.date : 0;
@@ -250,6 +343,12 @@ export async function handle(env, msg, deps) {
   }
   const lim = await limited(env, msg, reason, cfg, now);
   if (lim) return { skip: "limited", lim };
+  if (!ai) {
+    let out = ""; try { out = await freeAnswer(msg, reason, deps); } catch (e) { console.log("ask (guide) failed", e && e.message); }
+    const t = clean(out);
+    if (!t) return { skip: "nothing_to_say", raw: out };
+    await send(t); return { sent: t, reason, engine: "guide" };
+  }
   try { await deps.tg(env, "sendChatAction", { chat_id: msg.chat.id, action: "typing" }); } catch (e) { }
   let out = "";
   try {
