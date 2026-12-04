@@ -144,6 +144,25 @@
   function toData(img, src) { var d = new Uint8ClampedArray(4096); for (var i = 0; i < 1024; i++) { d[i * 4] = img[i][0]; d[i * 4 + 1] = img[i][1]; d[i * 4 + 2] = img[i][2]; d[i * 4 + 3] = src ? (src[i * 4 + 3] || 255) : 255; } return d; }
   function silOf(a, b) { var on = new Array(1024); for (var i = 0; i < 1024; i++) { var j = i * 4; on[i] = a[j] === b[j] && a[j + 1] === b[j + 1] && a[j + 2] === b[j + 2] && a[j + 3] > 0; } return on; }
   function eyesOf(p, fi) { try { var v = V(); if (v._dynastAnchor && p.art) { var r = v._dynastAnchor(p.art, { stage: p.stage, frame: fi }); if (r && r.eyes) return r.eyes.map(function (e) { return e.px || []; }); } } catch (e) {} return []; }
+  /* ---------- FALLEN GOD (Eternal War, Jake Dec 4 2026: "red eyes, a cracked black halo, horns, a dark aura"; display only) ----------
+   * A Mythic God usurped from its Pantheon seat or pledged to the Doom (V2Rules.warFallen) loses its seat shine: a dark red aura, a darker body,
+   * horns on its head, a black halo with a crack and a red ember in it, and glowing red eyes. Redeemed by the Light = its normal God look again. */
+  var FALLEN_P = { hi: [255, 84, 84], mid: [150, 18, 40], lo: [52, 8, 26], eye: [255, 70, 60], eye2: [255, 16, 16] }, HORN = [36, 18, 22], HORN_HI = [96, 40, 44], HORN_TIP = [230, 40, 40], BLK = [18, 16, 22], BLK2 = [58, 54, 66];
+  function horns(img, A, f) { var on = A.on, top = A.ht, dx = Math.max(2, Math.min(6, Math.floor(A.hw / 2) - 1));
+    [-1, 1].forEach(function (sd) { var bx = A.hx + sd * dx; [[0, 0], [0, -1], [sd, -2], [sd, -3]].forEach(function (d, k) { var x = bx + d[0], y = top + d[1];
+      if (x >= 0 && x < 32 && y >= 0 && y < 32 && !badge(x, y)) img[y * 32 + x] = k === 3 ? (f % 4 < 2 ? HORN_TIP : FALLEN_P.mid) : k === 2 ? HORN_HI : HORN; }); }); }
+  function crackedHalo(img, A, f) { var on = A.on, bob = [0, 0, 1, 1, 1, 1, 0, 0][f % NF], cy = A.ht - 5 + bob, hx = A.hx, rw = Math.max(3, Math.min(6, Math.floor(A.hw / 2) - 1)), crack = hx + 1, x;
+    for (x = hx - rw + 1; x < hx + rw; x++) { if (x === crack) continue; put(img, on, x, cy - 1, BLK2); put(img, on, x, cy + 1, BLK); }
+    put(img, on, hx - rw, cy, BLK); put(img, on, hx + rw, cy, BLK); put(img, on, crack, cy, f % 4 < 2 ? FALLEN_P.eye2 : FALLEN_P.mid); /* the crack glows like an ember */
+    if (f % NF < 2) put(img, on, crack + 1, cy - 2, FALLEN_P.hi); }
+  function fallenFrames(fr, KA, KB, p) { var out = [];
+    for (var f = 0; f < NF; f++) { var src = fr[f % fr.length], a = KA[f % KA.length], b = KB[f % KB.length]; if (!src || !src.data || src.data.length !== 4096 || !a || !b) return null;
+      var on = silOf(a.data, b.data), n = 0, i; for (i = 0; i < 1024; i++) if (on[i]) n++; if (n < 8 || n > 900) return null;
+      var E = eyesOf(p, f % fr.length); if (!E.length && f % fr.length) E = eyesOf(p, 0); var A = anat(on, E), img = toImg(src.data);
+      for (i = 0; i < 1024; i++) if (on[i]) img[i] = mix(img[i], [34, 12, 30], 0.32); /* the body darkens */
+      shineAura(img, A, f, FALLEN_P, true); crackedHalo(img, A, f); horns(img, A, f); eyesFx(img, A, f, FALLEN_P);
+      var g = { width: 32, height: 32, data: toData(img, src.data) }; if (src.pid != null) g.pid = src.pid; g.godLook = true; g.fallen = true; out.push(g); }
+    return out; }
   function godFrames(fr, KA, KB, p, look) { var P = PAL[look.pal] || PAL.gold, fx = look.fx, my = !!look.mythic, out = [], spots = null, seed = look.seed || ((p.id | 0) % 997) + 1;
     for (var f = 0; f < NF; f++) { var src = fr[f % fr.length], a = KA[f % KA.length], b = KB[f % KB.length]; if (!src || !src.data || src.data.length !== 4096 || !a || !b) return null;
       var on = silOf(a.data, b.data), n = 0; for (var i = 0; i < 1024; i++) if (on[i]) n++; if (n < 8 || n > 900) return null;
@@ -244,9 +263,11 @@
     return false; }
   /* ---------- which look a pet gets ---------- */
   function isZ(p) { return !!(p && p.zombie && !p.zombie.end); }
+  function fallenOf(p, w) { var v = V(); try { return !!(w && v.warFallen && v.warFallen(w, p)); } catch (e) { return false; } } /* ETERNAL WAR: usurped or pledged, not redeemed */
   function godBorn(w, p) { var v = V(); try { return !!(v.godBornOf && v.godBornOf(w, p)); } catch (e) { return false; } }
   function lookOf(p, w) { if (!p) return null;
     if (isZ(p)) { if (fedOf(p, w)) return { z: 'fed' }; if (p.mgDead) return { z: 'mythic' }; return null; }
+    if (p.mythicGod && fallenOf(p, w)) return { fallen: true };
     if (p.mythicGod) return seatLook(p.mythicGod.seat || 1);
     if (!gateOn(w)) return null;
     if (p.resurrected || godBorn(w, p)) return godMix(p.id);
@@ -258,7 +279,7 @@
     R.petFrames = function (p, w, extra) { var fr = pf0.apply(this, arguments), lk; try { lk = lookOf(p, w); } catch (e) { lk = null; } if (!lk || !DONE || !fr || !fr.length || !fr[0] || !fr[0].data) return fr;
       var key = JSON.stringify(lk) + (lk.z === 'fed' ? '|' + badgeMode() : ''), hit = DONE.get(fr); if (hit && hit.__k === key) return hit; var out = null;
       try { var zz = !!lk.z, KA = keyed(pf0, p, w, extra, '#ff00fe', zz), KB = keyed(pf0, p, w, extra, '#00ff01', zz);
-        out = zz ? zFrames(fr, KA, KB, lk.z, p) : godFrames(fr, KA, KB, p, lk); } catch (e) { if (window.console) console.warn('mythic god look failed #' + (p && p.id), e); out = null; }
+        out = zz ? zFrames(fr, KA, KB, lk.z, p) : lk.fallen ? fallenFrames(fr, KA, KB, p) : godFrames(fr, KA, KB, p, lk); } catch (e) { if (window.console) console.warn('mythic god look failed #' + (p && p.id), e); out = null; }
       if (!out) out = fr; try { out.__k = key; } catch (e) {} DONE.set(fr, out); return out; };
     if (typeof R.paint === 'function') { var paint0 = R.paint; R.paint = function (c, img) { var r = paint0.apply(this, arguments); try { syncCured(c, img); } catch (e) {} return r; }; } }
   /* ---------- chips and lines (labels only) ---------- */
