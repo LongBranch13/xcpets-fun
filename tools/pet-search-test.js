@@ -53,4 +53,6 @@ const t0 = Date.now(); const big = PS.idQuery(many.join(',')); const m = PS.matc
 bag.forEach(p => m(p)); const ms = Date.now() - t0;
 ok(big && big.capped && big.ids.length === PS.ID_CAP && big.pasted === 6000, 'a longer paste keeps the first 5,000 ids');
 ok(ms < 250, 'parsing 6,000 ids stays cheap (' + ms + 'ms)');
+{ const u = pets.find(x => x.tier === 1 && !/(^|[^a-z])common([^a-z]|$)/.test(PS.haystack(x, w))); const com = new Set(f('common'));
+  ok(u && !com.has(u) && f('uncommon').includes(u) && f('common').some(x => x.tier === 0), "'common' finds Common pets, not Uncommon ones (whole word); 'uncommon' still finds them"); }
 console.log('pet-search-test: ' + pass + ' passed, ' + fail + ' failed (' + pets.length + ' pets)'); process.exit(fail ? 1 : 0);

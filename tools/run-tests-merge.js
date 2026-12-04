@@ -4,10 +4,10 @@
  *   node tools/run-tests-merge.js N DIR OUT.json      (DIR holds tests-report-1.json ... tests-report-N.json) */
 'use strict';
 const fs = require('fs'), path = require('path');
-function merge(n, dir) { const out = { bad: 0, failing: [], tests: 0, parts: [], at: new Date().toISOString() };
+function merge(n, dir) { const out = { bad: 0, failing: [], tests: 0, known: 0, skips: 0, parts: [], at: new Date().toISOString() };
   for (let k = 1; k <= n; k++) { let r = null; try { r = JSON.parse(fs.readFileSync(path.join(dir, 'tests-report-' + k + '.json'), 'utf8')); } catch (e) {}
     if (!r) { out.bad++; out.failing.push({ test: 'run-tests part ' + k + '/' + n, lines: ['the part did not finish (no report): see the run'] }); out.parts.push(null); continue; }
-    out.bad += r.bad | 0; out.failing = out.failing.concat(r.failing || []); out.tests += r.tests | 0; out.parts.push({ bad: r.bad | 0, tests: r.tests | 0 }); }
+    out.bad += r.bad | 0; out.failing = out.failing.concat(r.failing || []); out.tests += r.tests | 0; out.known += r.known | 0; out.skips += r.skips | 0; out.parts.push({ bad: r.bad | 0, tests: r.tests | 0 }); }
   return out; }
 /* Dec 4 2026: test-times.json went stale whenever threads added tests (21 new ones failed every PR's shard check). Main's runs now keep
  * the times themselves: the parts' reports carry each test's seconds, laid over the last known times and saved in the Actions cache.

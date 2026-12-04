@@ -4,10 +4,16 @@
  * Buttons are added to cards as they are rendered (chunked) by one MutationObserver on #pets. */
 (function () {
   'use strict';
-  var CLS = 'pet-discard', DW = 'Discard: free, only hidden in this browser, Undo anytime, no burn. Starred pets are never discarded.', RW = 'Release: on-chain burn, permanent, you sign it in your wallet.', RC = 'pet-release', RT = 'Release: on-chain burn, permanent, signed in your wallet';
+  /* discard-words (Dec 3 2026, My Pets audit): every discard prompt said "free, only hidden in this browser, no burn", written before the owner's
+   * Nov 22 2026 decision that Discard is permanent (one tiny on-chain pet:hd burn is offered right after). dw() is the one sentence for every
+   * discard prompt (cards, Discard selected, Discard never fed, the pet pop-up and the pet page); the old words only while on-chain discard is off. */
+  function hdOn() { try { var V = window.V2Rules, M = window.V2Mock, S = M && M.state && M.state(); return !!(V && V.hdOn && V.hdOn(((S && S.tip) || 0) + 1)); } catch (e) { return false; } }
+  function dw(short) { return hdOn() ? (short ? 'Discard: one tiny burn (1 dander) makes it permanent' : 'Discard: hidden at once, then one tiny on-chain burn (1 dander plus the Bitcoin fee, however many pets) makes it permanent on every device. Cancel the burn and it stays only in this browser. Add back any time. Starred pets are never discarded.')
+    : 'Discard: free, only hidden in this browser, Undo anytime, no burn. Starred pets are never discarded.'; }
+  var CLS = 'pet-discard', DW = dw(), RW = 'Release: on-chain burn, permanent, you sign it in your wallet.', RC = 'pet-release', RT = 'Release: on-chain burn, permanent, signed in your wallet';
   function addBtn(d) {
     if (!d || !d.classList || !d.classList.contains('card') || !d.dataset || !d.dataset.pid || d.classList.contains('dead') || d.querySelector('.' + CLS)) return;
-    var b = document.createElement('button'); b.type = 'button'; b.className = CLS; b.dataset.discard = d.dataset.pid; b.title = DW;
+    var b = document.createElement('button'); b.type = 'button'; b.className = CLS; b.dataset.discard = d.dataset.pid; b.title = dw();
     b.setAttribute('aria-label', 'Discard #' + d.dataset.pid); b.textContent = '🗑️'; d.appendChild(b);
     if ((window.V2Rules && V2Rules.retiredUI && window.V2UI && V2UI.world && V2Rules.retiredUI(V2UI.world()))) return; /* pet:rel retired at ACTIVATE_RETIRE_TAGS_BLOCK: Discard only */
     var r = document.createElement('button'); r.type = 'button'; r.className = RC; r.dataset.release = d.dataset.pid; r.title = RT; r.setAttribute('aria-label', 'Release #' + d.dataset.pid + ' (on-chain burn)'); r.textContent = '🔥 Release'; d.appendChild(r);
@@ -20,7 +26,7 @@
     e.stopPropagation(); e.preventDefault();
     var id = Number(b.dataset.discard); if (!id) return;
     if (D.isKept && D.isKept(id)) { D.discardIds([id]); return; } /* starred: discardIds skips it and says why (never discarded) */
-    if (!window.confirm('Discard pet #' + id + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + DW)) return;
+    if (!window.confirm('Discard pet #' + id + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + dw())) return;
     D.discardIds([id]);
   }
   function init() {
@@ -30,12 +36,12 @@
     document.head.appendChild(st);
     var rel = document.getElementById('bulkAnchor');  /* anchor for the bulk Discard buttons (Release is still a game action: owner decision 2026-10-19, the per-pet Release button stays; pet:rel replay untouched) */
     /* '🗑️ Discard selected' (bulk): confirm with the count -> the same free local discard (Undo toast) -> selection cleared. Disabled with 0 selected. */
-    if (rel && !document.getElementById('bDiscSel')) { var ds = document.createElement('button'); ds.type = 'button'; ds.className = 'q'; ds.id = 'bDiscSel'; ds.textContent = '🗑️ Discard selected'; ds.title = DW;
+    if (rel && !document.getElementById('bDiscSel')) { var ds = document.createElement('button'); ds.type = 'button'; ds.className = 'q'; ds.id = 'bDiscSel'; ds.textContent = '🗑️ Discard selected'; ds.title = dw();
       var hn = document.getElementById('relHint'); rel.parentNode.insertBefore(ds, (hn || rel).nextSibling);
       var upd = function () { var n = D.S().sel.length; ds.disabled = !n; ds.textContent = '🗑️ Discard selected' + (n ? ' (' + n + ')' : ''); };
       ds.onclick = function () { var ids = D.S().sel.slice(); if (!ids.length) return; var n = ids.length;
         var kk = D.isKept ? ids.filter(D.isKept) : [], go = n - kk.length; if (!go) { D.discardIds(ids); return; } /* favorite-star-restore: starred pets skipped (as before 8ef7007) */
-        if (!window.confirm('Discard ' + go + ' selected pet' + (go > 1 ? 's' : '') + '? (' + D.idList(ids.filter(function (id) { return kk.indexOf(id) < 0; })) + ')' + (kk.length ? '\n\n' + kk.length + ' starred pet' + (kk.length > 1 ? 's are' : ' is') + ' skipped (' + D.idList(kk) + '): starred pets are never discarded.' : '') + '\n\nThey move to the Discard pile at the bottom of My Pets. Free, only hidden in this browser, Undo anytime, no burn.')) return;
+        if (!window.confirm('Discard ' + go + ' selected pet' + (go > 1 ? 's' : '') + '? (' + D.idList(ids.filter(function (id) { return kk.indexOf(id) < 0; })) + ')' + (kk.length ? '\n\n' + kk.length + ' starred pet' + (kk.length > 1 ? 's are' : ' is') + ' skipped (' + D.idList(kk) + '): starred pets are never discarded.' : '') + '\n\nThey move to the Discard pile at the bottom of My Pets.\n' + dw())) return;
         D.discardIds(ids); var S = D.S(); S.sel = []; D.selUi(); upd(); };
       var sc = document.getElementById('selCount'); if (sc && window.MutationObserver) new MutationObserver(upd).observe(sc, { childList: true, characterData: true, subtree: true }); upd();
       window.V2PetDiscard && (window.V2PetDiscard.updDiscSel = upd); }
@@ -43,6 +49,6 @@
     box.querySelectorAll('.pet.card[data-pid]').forEach(addBtn);
     if (window.MutationObserver) new MutationObserver(function (ms) { ms.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) addBtn(m.addedNodes[i]); }); }).observe(box, { childList: true });
   }
-  window.V2PetDiscard = { DW: DW, RW: RW, init: init, addBtn: addBtn, onClick: onClick };
+  window.V2PetDiscard = { DW: DW, dw: dw, RW: RW, init: init, addBtn: addBtn, onClick: onClick };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
