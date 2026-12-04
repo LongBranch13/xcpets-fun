@@ -84,7 +84,7 @@
     function g(t, i) { var k = 'g' + t + 'x' + i; if (!made[k]) { made[k] = 1; items[k] = { gid: k, owner: Z.owner, tier: t }; } return { gid: k }; }
     return function (pts) { if (!V.cemResInfo) return null; pts = Math.max(0, pts | 0); if (memo[pts] !== undefined) return memo[pts];
       var rpl = [], r = pts; for (var t = 3; t >= 0; t--) { var n = Math.floor(r / P[t]); for (var i = 0; i < n; i++) rpl.push(g(t, i)); r -= n * P[t]; }
-      var c = null; try { var I = V.cemResInfo(Fw, { id: Z.id, owner: Z.owner, tier: Z.tier, mgDead: Z.mgDead, zombie: { rpl: rpl } }, o.b); c = I && I.points === pts && typeof I.chance === 'number' ? I.chance : null; } catch (e) { c = null; }
+      var c = null; try { var I = V.cemResInfo(Fw, { id: Z.id, owner: Z.owner, tier: Z.tier, mgDead: Z.mgDead, zombie: { rpl: rpl } }, o.b); c = I && (I.raw != null ? I.raw : I.points) === pts && typeof I.chance === 'number' ? I.chance : null; /* ONE SACRIFICE: points stop at 100 (I.points), the pieces still add up (I.raw) */ } catch (e) { c = null; }
       memo[pts] = c; return c; }; }
   /** powerFn(o, Z): the zombie's power after it eats these meals: the zfeed keep step of cemHandle (s = min(0.95, MEAL_SHARE[tier] × (ripe ? 1.5 : 1)
    * × GRAVE_FACTOR[zombie tier]); keep = round6(keep × (1 − s))), then V2Rules.cemExact per stat. Same maths as the My Pets zombie card (zMealGain). */
@@ -95,7 +95,7 @@
     var L = candidates(o), bo = browserOnly(o), sel = o.sel || {}, confirm = false, nm = esc(Z.name || '#' + Z.id), res = V.cemResInfo ? V.cemResInfo(w, Z, o.b) : { points: 0, min: C.RES_MIN || 25 }, min = res.min || C.RES_MIN || 25;
     var filt = o.filt || 'all', fresh = !o.sel;
     var bg = document.createElement('div'); bg.className = 'csac-bg'; bg.id = 'cemSac'; bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
-    var intro = halo ? 'Every pet you sacrifice adds <b>halo points</b>: Common ' + P[0] + ', Uncommon ' + P[1] + ', Rare ' + P[2] + ', Legendary ' + P[3] + '. More points, better odds. ' + nm + ' has <b>' + fmt(res.points) + '</b> (it needs ' + min + ' to try). The pets are used up when the Resurrection is tried, win or lose.'
+    var intro = halo ? 'Every pet you sacrifice adds <b>halo points</b>: Common ' + P[0] + ', Uncommon ' + P[1] + ', Rare ' + P[2] + ', Legendary ' + P[3] + '. More points, better odds. ' + nm + ' has <b>' + fmt(res.points) + '</b> (it needs ' + min + ' to try). ' + (V.oneSacOn && V.oneSacOn(o.b) ? 'Each pet is eaten now: hunger full, more power and its halo points. The bar stops at ' + (res.full || 100) + ' (the best odds), so the slider stops there too.' : 'The pets are used up when the Resurrection is tried, win or lose.')
       : 'Every pet you sacrifice is <b>eaten for good</b>. One meal resets its hunger, so it is safe from hunters for another ' + (window.V2CemGuide ? V2CemGuide.time(C.FERAL || 432) : '3 days') + '. Rarer pets make it stronger; a starving (ripe) pet counts 1.5 times.';
     var kinds = KINDS.filter(function (k) { return !(halo && k[0] === 'ripe'); });
     bg.innerHTML = '<div class="csac" role="dialog" aria-modal="true" aria-labelledby="csacH"><div class="csac-h"><b id="csacH">' + (halo ? '😇 Add halo points to ' : '🍖 Feed ') + nm + '</b><button type="button" class="csac-x" aria-label="Close">✕</button></div><div class="csac-b">' +

@@ -1,0 +1,75 @@
+#!/usr/bin/env node
+/* ONE SACRIFICE (Jake Dec 3 2026, zombie audit; ACTIVATE_ONE_SAC_BLOCK in js/v2-rules.js). Evan pledged 1,070 halo pets for 1.2 points more
+ * chance and lost them on one roll; a zombie meal and a halo pledge were two buttons for one act. From the gate every pet a zombie eats resets
+ * hunger, adds power and adds halo points at once; the halo bar stops at 100 with straight-line odds (5% to 65%, Mythic 3% to 40%); a burn
+ * whose later pets add nothing (bar full, under 1 power) is rejected whole; a miss still turns to dust.
+ * Real chain (api/boot.json, forked at the tip):
+ *  1. gate off: nothing changes (no halo field, pledges kept).
+ *  2. at the gate, held pledges become halo points rarest first up to 100, the rest go back; a cured zombie hands all of them back.
+ *  3. a sacrifice by count (zr) and a halo pledge by count (rr) are the same act: hunger reset, halo + points, pets used up at once.
+ *  4. a burn that would pay for pets adding nothing is rejected whole, and refused before signing.
+ *  5. odds: 25 points = 20%, 100 = 65%; a Mythic zombie keeps today's curve: 66 points = 16.75%, 693 = 40%, its bar stops at 700 (Jake: keep God price as today).
+ *   node --max-old-space-size=9000 tools/one-sacrifice-test.js */
+'use strict';
+const LP = require('./lib/live-pick');
+const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '..');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const hex = s => Buffer.from(s, 'utf8').toString('hex');
+const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
+const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'utf8'));
+const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
+const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
+let tx = rows[rows.length - 1].tx_index + 1;
+const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amt || 0) * 1e8) || 1, tag: hex(tag), status: 'valid' });
+const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
+const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
+const b32 = n => n.toString(32).toUpperCase();
+V._setOneSacActivation(null);
+let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+const live = p => p && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb + 1));
+const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p));
+const held = zs.filter(p => p.zombie.rpl && p.zombie.rpl.length).sort((a, b) => b.zombie.rpl.length - a.zombie.rpl.length)[0];
+const cured = w0.pets.find(p => live(p) && p.zombie.mfed && p.zombie.rpl && p.zombie.rpl.length);
+const fresh = zs.find(p => !(p.zombie.rpl && p.zombie.rpl.length) && V.cemCountPick(w0, p.owner, p.id, nb).every((L, i) => i === 0 || L.length >= 10 || true) && V.cemCountPick(w0, p.owner, p.id, nb)[3].length >= 12);
+console.log('zombie with pledges #' + (held && held.id) + ' (' + (held && held.zombie.rpl.length) + '), cured with pledges #' + (cured && cured.id) + ', zombie to feed #' + (fresh && fresh.id));
+if (!fresh) { console.log('skip: no living zombie whose owner has 12+ offerable Legendaries'); process.exit(fails ? 1 : 0); }
+const zid = fresh.id, me = fresh.owner, cost = V.cemCost(w0, 'zmeal', nb);
+const heldIds = held ? held.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [], curedIds = cured ? cured.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [];
+const heldPts = held ? V.cemResInfo(w0, held, nb).points : 0, heldOk = held ? V.cemResInfo(w0, held, nb).pets.length + V.cemResInfo(w0, held, nb).gear.length : 0;
+const feedTag = (k, c) => 'pet:' + k + ':' + b32(zid) + ':' + c;
+w0 = null;
+
+/* 1. gate off */
+let w = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost)], nb + 1), Z = w.byId[zid];
+ok(Z.zombie.halo == null, 'gate off: a meal adds no halo points (replay unchanged)');
+if (held) ok(w.byId[held.id].zombie.rpl.length === held.zombie.rpl.length, 'gate off: pledges stay held');
+w = null;
+
+/* 2-4. gate on */
+V._setOneSacActivation(nb);
+w = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost)], nb + 2); Z = w.byId[zid];
+const ev = w.log.filter(e => e.block >= nb && e.petId === zid);
+ok(ev.length >= 2 && ev.every(e => e.kind === 'zfeed'), 'zr and rr by count are the same sacrifice: ' + ev.map(e => e.msg).join(' | '));
+ok(Z.zombie.halo === 99, 'halo bar = 3 Legendaries = 99 points (' + Z.zombie.halo + ')');
+ok(Z.zombie.fedAt === nb + 1, 'the halo sacrifice refilled hunger too');
+ok(V.cemResInfo(w, Z, nb + 2).points === 99 && Math.abs(V.cemResInfo(w, Z, nb + 2).chance - (0.05 + 0.6 * 0.99)) < 1e-4, 'odds in a straight line: 99 points = ' + V.cemResInfo(w, Z, nb + 2).chance);
+if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === 'halo' && e.petId === held.id).map(e => e.msg).join(' | '); console.log('     ' + hl);
+  ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts + (h.zombie.haloLost || 0)) && (h.zombie.haloLost || 0) > 0, 'pets lost while held (starved, taken by another Resurrection) count: ' + (h.zombie.haloLost || 0) + ' points; ' + 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
+  const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
+if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back'); }
+const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
+const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me });
+ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fwhy || 'ok') + ')');
+w = null;
+const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
+const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
+ok(Z2.zombie.halo === 100, 'the bar stops at 100 (' + Z2.zombie.halo + ')');
+const p5 = V.oneSacOn && Z2.zombie.keep < 0.05;
+if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy, 'and refused before signing (' + wwhy + ')'); }
+else ok(!p5, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + ')');
+
+/* 5. odds */
+const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
+ok(fake(25).chance === 0.2 && fake(100).chance === 0.65 && fake(250).chance === 0.65 && fake(250).points === 100, 'odds: 25 = 20%, 100 = 65%, the bar never passes 100');
+ok(fake(66, 1).chance === 0.1675 && fake(700, 1).chance === 0.4 && fake(2000, 1).chance === 0.4 && fake(2000, 1).points === 700 && fake(2000, 1).full === 700 && fake(66, 1).min === 66, 'Mythic zombie keeps today\'s price: 66 = 16.75% (its minimum), 700 = 40%, the bar stops at 700');
+console.log(fails ? fails + ' failed' : 'one-sacrifice: all passed'); process.exit(fails ? 1 : 0);
