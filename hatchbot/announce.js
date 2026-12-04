@@ -206,6 +206,14 @@ function collect(V, w, tip, from) {
     if (tw && tw.mutation && tw.id < p.id) return; let lab = p.mutation.kind === 'glitch' ? 'Glitch mutation' : 'mutation'; try { if (V.mutationLabel) lab = V.mutationLabel(p.mutation); } catch (e) {}
     const both = tw && tw.mutation, odds = p.jackpot ? 'a Jackpot Egg (1 in 5)' : 'a breed (about 1 in 100)';
     add('mutant-' + p.id, p.hatchBlock, '🧬 MUTATION!! ' + petName(w, p.id, V) + (both ? ' and its twin ' + petName(w, tw.id, V) + ' both' : '') + ' hatched with a ' + lab.replace(/^\w/, c => c.toLowerCase()) + ' out of ' + odds + '. ' + (p.mutation.kind === 'glitch' ? 'The pixels are BROKEN and it loves it. Built different. 👾' : 'A colour no other pet has. Nobody else gets this one. 🎨') + '\n' + link(p.id), 4, { kind: 'hatch', id: p.id }); });
+  /* 2a2) breed mutants + Shiny Legendaries (Dec 3 2026, Jake: "Looks only, no stats" and "1 in 200 hatch Shiny"). A mutant (1 in 25 breeds, a few a
+     week) posts at prio 4 like the other mutants. Shinies: about 1 in 200 Legendaries, so a busy box day makes 10-20 of them: prio 2, inside the small-news
+     caps (8/day, 3/hour), so they never flood the chat. */
+  (w.pets || []).forEach(p => { if (!p || !(p.hatchBlock > from) || p.hatchBlock > tip || p.dead || p.released || !p.art) return;
+    const rh = p.art.rareHatch;
+    if (rh && rh.origin === 'mutation') { const nm = rh.kind;
+      add('bmut-' + p.id, p.hatchBlock, '🧬 BREED MUTATION! ' + petName(w, p.id, V) + ' came out of the Motel ' + String(nm).replace(/-/g, ' ').toUpperCase() + '. 1 in 25 breeds does this. Same stats, way weirder. 🌀\n' + link(p.id), 4, { kind: 'hatch', id: p.id }); }
+    else if (p.art.shiny) add('shiny-' + p.id, p.hatchBlock, '✨ SHINY! ' + petName(w, p.id, V) + ' hatched as a SHINY Legendary. 1 in 200. It sparkles. You do not. ✨\n' + link(p.id), 2, { kind: 'hatch', id: p.id }); });
   /* 2) Legendary hatches: no posts since Nov 25 2026 (Jake: "Legendary haul can go"). Legendaries are common now (4,566 of the
      57,185 pets born on Nov 24 2026), so they were a third of HatchBot's ~90 posts a day. Season legends below still post. */
   /* Chip damage is floor(burn x CHIP_PCT%) (js/v2-rules.js raidChip), so a burn under 100 / CHIP_PCT XCPETS does 0 damage: after the
