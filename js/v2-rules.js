@@ -3710,6 +3710,8 @@
       (o.pending || []).forEach(function (g, i) { var pt = parseTag(g); if (!pt) return; var pa = dryPendAmt(w, g, pt, b); if (pa == null) return; np++; /* my burns still on their way land first */
         try { handle(W, { block_index: b, source: o.me, tx_hash: sha('XCPETS:dry-run:pending:' + i + ':' + g), tag: g, amount: pa }, pt, pa, bh, Lx); } catch (e) { } });
       var r = { block_index: b, source: o.me, tx_hash: sha('XCPETS:dry-run:' + tag + ':' + o.me + ':' + b), tag: tag, amount: Number(plan.amount) }, res = handle(W, r, t, Number(plan.amount), bh, Lx);
+      if (res && res.kind === 'seance' && W.cem && W.cem.pend) { /* a seance is held to the end of its block: finish it, as the replay will (Evan's #3559 seance, Dec 4 2026). The held log entry is read back through the dry world (its copy, not res) */
+        var heldA = W.cem.pend.filter(function (A) { return A && A.pend && A.pend.tx === r.tx_hash; })[0], heldE = heldA && heldA.pend.e; cemFlush(W, b, true); if (heldE && heldE.kind === 'rejected') res = heldE; }
       if (!res || res.kind !== 'rejected') return null; var msg = String(res.msg || 'the game would reject this burn');
       if (np && /^one move per pet per block: #(\d+)/.test(msg)) return '#' + RegExp.$1 + ' already has a burn waiting to confirm; if both land in the same block only the first counts (one move per pet per block): wait for it to confirm';
       return msg; }
@@ -4918,7 +4920,7 @@
       o.by = z.by; o.prevOwner = z.prevOwner; o.givers = z.givers; o.hw = z.hw; o.firstRise = !!z.firstRise; o.meals = z.meals; o.res = cemResInfo(w, p, b); return o; }
     o.grave = !!p.dead && !p.community && !p.released; o.state = p.graveState || (p.resurrected ? 'halo' : null); var rest = huntRulesOn(b) && huntRest(p); if (rest) { o.rest = rest; o.state = 'resting'; }
     var hs = o.grave ? mythicHeadStart(w, p, b) : null; if (hs) o.headStart = hs; o.why = o.grave ? cemGraveWhy(w, p, rest ? rest.owner : (hs ? hs.owner : CEM_OWNER_ADDR), b) : null;
-    if (o.grave) { o.ageFactor = cemAgeFactor(p, b); o.graveFactor = CEM_GRAVE_FACTOR[cemTier(p.tier)]; o.need = Math.max(0, cemTier(p.tier) - 1); o.crumbles = p.zCrumbles || 0; var A = w.cem && w.cem.altars[p.id]; if (A && A.status === 'open') { var ck = cemCheck(w, A, b); o.altar = { closesAt: A.closesAt, closesIn: Math.max(0, A.closesAt - b), top: ck.top, givers: ck.givers, seance: seanceOn(b), legacy: !seanceOn(A.opened) }; } }
+    if (o.grave) { o.ageFactor = cemAgeFactor(p, b); o.graveFactor = p.mgDead ? MG.GRAVE_FACTOR : CEM_GRAVE_FACTOR[cemTier(p.tier)]; o.need = p.mgDead ? MG.NEED_TIER : Math.max(0, cemTier(p.tier) - 1); /* Dec 4 2026: a Mythic grave's need and factor, as cemMinWhy / cemRaise read them (the altar told Evan a Rare would do for #3559) */ o.crumbles = p.zCrumbles || 0; var A = w.cem && w.cem.altars[p.id]; if (A && A.status === 'open') { var ck = cemCheck(w, A, b); o.altar = { closesAt: A.closesAt, closesIn: Math.max(0, A.closesAt - b), top: ck.top, givers: ck.givers, seance: seanceOn(b), legacy: !seanceOn(A.opened) }; } }
     if (p.zPast && p.zPast.length) { var last = p.zPast[p.zPast.length - 1]; o.lastEnd = last.end; o.raisedBy = last.by; }
     return o; }
   /** cemHeld(w, gid, me, b): SEANCE ALWAYS RAISES. My own pieces still held on grave gid's altar (UI only): { pets, gear, n, closesAt } or null. */
@@ -4953,18 +4955,30 @@
   function cemHuntPlan(w, hunter, zombie, b) { b = b != null ? b : (w.tip || 0) + 1; var q = huntQuote(w, hunter, zombie, b); return { credit: q.credit, grudge: q.bonus, tag: 'pet:fight:' + hunter + ':' + zombie, amount: q.amount, label: 'Hunt #' + zombie + ' with #' + hunter }; }
   /** cemSendWhy(w, t, me, b, pend): the send guard for cemetery tags and hunts (UI only, mirrors cemHandle / cemHunt; never read by replay).
    * Returns words for a burn the replay would reject, or null. pend = parsed tags of my unconfirmed burns. */
+  /** cemRiseWhy(w, G, A, me, b, pend, pets, gear): would a seance (or the raise that finishes one) by me on grave G rise at the end of its block?
+   * Dec 4 2026 (Evan, Mythic #3559 at 978,694: a 72-Rare seance on a Mythic grave burned 654.75 XCPETS for nothing): a seance is held to
+   * the end of its block and only then checks the grave's minimum offering (cemMinWhy in cemRaise), so the check before signing and its dry
+   * run saw a held seance and let it through. Counts the pieces the rise would use: my parts already held on the altar, my parts and seance
+   * burns still on their way to this grave, the pieces of this burn, and the grave's own gear. Same words as the rules. UI only. */
+  function cemRiseWhy(w, G, A, me, b, pend, ids, gids) { var pets = [], gear = [], seenP = {}, seenG = {};
+    function addP(id) { var p = w.byId[id]; if (!p || seenP[id] || cemOfferWhy(w, p, me, b, false)) return; seenP[id] = 1; pets.push({ p: p }); }
+    function addG(gid) { var g = w.items[gid]; if (!g || seenG[gid] || g.spent || g.owner !== me) return; seenG[gid] = 1; gear.push({ g: g }); }
+    if (A) A.pledges.forEach(function (pl) { if (pl.src !== me) return; pl.pets.forEach(function (e) { var p = w.byId[e.id]; if (p && p.pledge === A.grave) addP(e.id); }); pl.gear.forEach(function (e) { var g = w.items[e.gid]; if (g && g.pledge === A.grave) addG(e.gid); }); });
+    (pend || []).forEach(function (q) { if (!q || q.grave !== G.id) return; if (q.action === 'alt' || q.action === 'seance') (q.ids || []).forEach(addP); else if (q.action === 'altg') (q.ids || []).forEach(function (id) { addG('g' + id); }); });
+    (ids || []).forEach(addP); (gids || []).forEach(function (id) { addG('g' + id); });
+    return cemMinWhy(G, { pets: pets, gear: gear }, cemGraveGear(w, G).offer); }
   function cemSendWhy(w, t, me, b, pend) { if (!cemOn(b)) return 'the cemetery loop opens at block ' + (ACTIVATE_CEMETERY_LOOP_BLOCK == null ? '(not set yet)' : ACTIVATE_CEMETERY_LOOP_BLOCK);
     pend = (pend || []).map(function (q) { return q && q.action === 'cemr' ? cemRunsResolve(w, me, q, b) : q; }); var k = t.action, C = cemW(w), ids = cemIds(t), dup = {}, i, y;
     function busy(id) { return pend.some(function (q) { return q !== t && CEM_ACTIONS[q.action] && q.action !== 'altg' && q.action !== 'rplg' && (q.ids || []).indexOf(id) >= 0; }); }
     if (k === 'seance' || k === 'alt' || k === 'altg' || k === 'raise') { var G = w.byId[t.grave], gw = cemGraveWhy(w, G, me, b); if (gw) return gw;
       var A = C.altars[G.id]; if (A && A.status !== 'open') A = null;
       if (k === 'raise') { var pq = pend.some(function (q) { return (q.action === 'alt' || q.action === 'altg' || q.action === 'seance') && q.grave === G.id; });
-        if (seanceOn(b)) { if (!pq && !(A && A.pledges.some(function (pl) { return pl.src === me; }))) return 'nothing of yours is held on #' + G.id + ': hold a seance'; return null; } /* SEANCE ALWAYS RAISES: finish your own seance */
+        if (seanceOn(b)) { if (!pq && !(A && A.pledges.some(function (pl) { return pl.src === me; }))) return 'nothing of yours is held on #' + G.id + ': hold a seance'; return cemRiseWhy(w, G, A, me, b, pend, [], []); } /* SEANCE ALWAYS RAISES: finish your own seance */
         if (!A && !pq) return 'no open altar on #' + G.id; return null; }
       for (i = 0; i < ids.length; i++) { if (dup[ids[i]]) return 'listed twice'; dup[ids[i]] = 1;
         if (k === 'altg') { y = cemGearWhy(w, w.items['g' + ids[i]], me, b); if (y) return 'gear g' + ids[i] + ': ' + y; }
         else { if (ids[i] === G.id) return 'the grave itself cannot be offered'; y = cemOfferWhy(w, w.byId[ids[i]], me, b); if (y) return '#' + ids[i] + ': ' + y; if (busy(ids[i])) return '#' + ids[i] + ' is already in a burn of yours that is not confirmed yet'; } }
-      if (!ids.length) return 'nothing offered'; return null; }
+      if (!ids.length) return 'nothing offered'; return k === 'seance' ? cemRiseWhy(w, G, A, me, b, pend, ids, []) : null; }
     if (k === 'zfeed' || k === 'rpl' || k === 'rplg' || k === 'resurrect') { var Z = w.byId[t.zombie]; if (Z) liveAt(w, Z, b); if (!Z) return 'no such zombie'; if (!isZ(Z)) return 'not a zombie'; if (Z.owner !== me) return 'only the zombie owner can do this';
       /* Dec 1 2026 (found by tools/hd-tier-runs-test.js): the rules reject every meal, pledge and Resurrection of a Mythic-fed (cured) zombie,
        * an already pledged pet or gear, a Resurrection below its own minimum (I.min) or one a Mythic zombie may not try (mgResurrectWhy), but
