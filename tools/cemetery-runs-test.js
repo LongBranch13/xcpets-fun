@@ -87,7 +87,7 @@ const mid = res.filter(r => r.n >= 300).sort((a, b) => a.n - b.n)[0]; [big, mid]
       '   zombie meal ' + zl + ' / ' + r8(zl * U.zmeal) + ' -> ' + Math.min(zl, zr.length) + ' / ' + r8(sum(zr)) + (zl < zr.length ? ' (list/mask is fewer here, priced per pet)' : '') + '   Resurrection pledge -> ' + rr.length + ' / ' + r8(sum(rr)));
     ok(r8(sum(sr)) === r8(U.raise + ids.length * U.pledge) && r8(sum(zr)) === r8(ids.length * U.zmeal) && r8(sum(rr)) === r8(ids.length * U.rpl), '  ' + name + ': totals are exactly per pet'); }); });
 /* 3. engine: synthetic zombie meal through the real handle (zombie = a pet of the owner marked as zombie) */
-const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner);
+const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner && !(V.isMythicFed && V.isMythicFed(p))); /* Dec 4 2026: zombie #93723 was Mythic-fed (cured forever: no zombie meals), so a meal at it is refused; pick a zombie that can still eat */
 console.log('\nzombies in the live world: ' + Zs.length);
 const zo = Zs.find(Z => (owners[Z.owner] || []).length >= 3);
 if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, 40), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
