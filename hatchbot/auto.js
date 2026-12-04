@@ -405,7 +405,27 @@ export function swampReport(d) {
   if (W && W.cm && W.cm.current) { const s = W.cm.stage, hiT = s < 5 ? CM_T[s + 1] : null; if (hiT) L.push("\u{1F451} " + (d.cmName || "The community pet") + ": " + fmt(Math.max(0, hiT - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1]); }
   L.push("", SWAMP_CLOSERS[h32(d.label + lo) % SWAMP_CLOSERS.length] + "\nxcpets.fun/live.html");
   let text = noQuotes(L.join("\n")); if (text.length > 1000) text = text.slice(0, 990).replace(/\n[^\n]*$/, "") + "\nxcpets.fun";
-  return { text, photoId: best && (best[3] | 0) >= 2 ? best[0] : null };
+  const g = t.raised + t.eaten + t.back, mood = t.gods ? "grave" : myth ? "hatch" : R && t.raids ? "fight" : g >= 3 ? "grave" : fights.length >= 2 ? "fight" : n <= 2 ? "quiet" : born >= 20 ? "hatch" : "hour";
+  return { text, photoId: best && (best[3] | 0) >= 2 ? best[0] : null, mood };
+}
+/* ---------------------------------------------------------------- memes on update posts (Dec 4 2026, Jake: "use the memes in my ALLMEMES folder
+   for hatchbot update posts"). hatchbot/meme-moods.json (worker.js hands it in as opt.memes) sorts his memes by mood. The Swamp Report, the daily
+   recap and Keeper of the Week carry one that fits what happened; when Telegram refuses the meme, sendOne falls back to the pet picture, then text.
+   No new posts: the same posts, now with a picture. The last 40 picks are skipped so the group does not see the same meme twice in a few days. */
+export const MOOD_POOLS = { hour: ["burn", "feed", "update"], recap: ["update", "burn", "hatch", "flex"], keeper: ["keeper", "flex"] };
+export function memeFor(M, mood, seed, recent) {
+  if (!M || !M.moods) return null;
+  const pool = [].concat(...(MOOD_POOLS[mood] || [mood]).map((k) => M.moods[k] || []));
+  if (!pool.length) return null;
+  const skip = new Set(recent || []), fresh = pool.filter((f) => !skip.has(f)), list = fresh.length ? fresh : pool, file = list[h32(String(seed)) % list.length];
+  return { file, url: (M.base || SITE + "/hb-memes/") + file };
+}
+/* withMeme(it, M, mood, st): puts a fitting meme on a post (it.photo) and remembers it in st.mm so it is not picked again soon */
+export function withMeme(it, M, mood, st) {
+  const m = memeFor(M, mood, (it.keys && it.keys[0]) || it.type || "", st && st.mm);
+  if (!m) return it;
+  if (st) st.mm = (st.mm || []).concat([m.file]).slice(-40);
+  return Object.assign(it, { photo: m.url, meme: m.file });
 }
 function swampDue(st, nowMs) { const p = ctParts(nowMs); if (p.h < SWAMP_HOURS[0] || p.h > SWAMP_HOURS[1]) return null; const key = "swamp:" + p.date + ":" + p.h; return (st.swamp || {}).last === key ? null : { key, label: (p.h % 12 || 12) + " " + (p.h < 12 ? "AM" : "PM") + " CT" }; }
 export function routinePosts(P, W, st, C, nowMs, force, boot) {
@@ -723,7 +743,7 @@ export async function watch(st, C, nowMs, opt) {
     let boot = null; if (wantKeeper && P) try { boot = await getJson(SITE + "/api/boot.json", 60); } catch (e) { out.keeperError = e.message; } /* boot.json only on the one Sunday hour */
     const rp = routinePosts(P, W, st, C, nowMs, opt.forceRoutines, boot);
     if (!st.rtInit && !opt.forceRoutines) { st.rtInit = nowMs; rp.forEach((x) => { st.rt.sent[x.keys[0]] = nowMs; }); out.routinesBaseline = rp.length; } /* first look: posts nothing */
-    else out.posts.push(...rp);
+    else out.posts.push(...rp.map((x) => x.type === "keeper" ? withMeme(x, opt.memes, "keeper", st) : x));
   }
   if (C.recap === true) {
     const p = ctParts(nowMs);
@@ -731,7 +751,7 @@ export async function watch(st, C, nowMs, opt) {
     if (p.h >= (C.recap_hour_ct || 8) && p.h < 12 && st.recapDay !== p.date) {
       const boot = await getJson(SITE + "/api/boot.json", 60), rlog = await loadRecentLog(W);
       const r = await recapFor(prevDay(nowMs), P, W, meta, boot, rlog, { noLog: p.h >= 11 }); /* last hour of the window: post without the log's lines */
-      if (r.text) { st.recapDay = p.date; out.posts.push({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }); }
+      if (r.text) { st.recapDay = p.date; out.posts.push(withMeme({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }, opt.memes, "recap", st)); }
       else out.recapWait = r.wait;
     }
   }
@@ -743,7 +763,7 @@ export async function watch(st, C, nowMs, opt) {
       st.swamp = { last: due.key, tip: Math.max(tip, (st.swamp || {}).tip || 0) };
       if (tip > lo) { const rlog = await loadRecentLog(W); let raids = []; try { raids = (await getJson(W.folder + "view/summary.json", 60)).raids || []; } catch (e) { }
         const r = swampReport({ lo, hi: tip, rows: boot.rows, P, W, log: rlog ? rlog.log : [], raids, bosses: (opt.fastNames || {}).bosses, label: due.label, cmName: cmName(meta, W) });
-        if (r) out.swamp = Object.assign({ type: "swamp", keys: [due.key] }, r); else out.swampQuiet = due.key; }
+        if (r) out.swamp = withMeme(Object.assign({ type: "swamp", keys: [due.key] }, r), opt.memes, r.mood, st); else out.swampQuiet = due.key; }
     } catch (e) { out.swampError = String(e && e.message || e); }
   }
   if (C.fomo !== false) withFomo(out.posts, fomoState(W, P, st));
@@ -782,7 +802,7 @@ export async function preview(C, opts) {
   add(lagPosts({ blockHeight: meta.blockHeight }, meta.blockHeight + 20, { lag: { state: "ok", n: 1 } }, lagC), "sample: feed 20 blocks behind");
   add(lagPosts({ blockHeight: meta.blockHeight }, meta.blockHeight, { lag: { state: "behind", n: 3 } }, lagC), "sample: caught up");
   out.push({ type: "feed_lag_now", note: "live check", lag: (await chainTip()) - meta.blockHeight });
-  add(routinePosts(P, W, {}, C, now, true), "routines, forced now (normally at their CT hour)");
-  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot, await loadRecentLog(W)); if (r.text) add([{ type: "recap", text: r.text, photoId: r.photoId }], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
+  const pst = {}; add(routinePosts(P, W, {}, C, now, true).map((x) => x.type === "keeper" ? withMeme(x, opts.memes, "keeper", pst) : x), "routines, forced now (normally at their CT hour)");
+  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot, await loadRecentLog(W)); if (r.text) add([withMeme({ type: "recap", keys: ["recap:preview"], text: r.text, photoId: r.photoId }, opts.memes, "recap", pst)], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
   return { tips: { meta: meta.blockHeight, pets: P.tip, world: W.tip }, communityPet: cmName(meta, W), posts: out };
 }
