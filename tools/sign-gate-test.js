@@ -57,6 +57,12 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   const oldPick = f => Math.max(0.1, Math.min(f.economyFee, f.hourFee)); /* the pre-PR-482 default: min(economy, hour) */
   chk('stuck-burns class: the old default (0.2 sat/vB while the hour rate was 3) is refused', code({ rate: oldPick(BUSY) }) === 'fee-low', code({ rate: oldPick(BUSY) }));
   chk('a little under the hour rate (mempool moved during a batch) still goes', code({ rate: 2.5 }) === null);
+  /* Dec 3 2026 replay audit (truth check B2): fees unreadable used to skip the whole fee check */
+  chk('fees unreadable, nothing remembered: a saved 0.1 sat/vB Custom fee is refused', code({ rate: 0.1, tier: 'custom', raw: { unread: true, none: true } }) === 'fee-unread');
+  chk('fees unreadable, nothing remembered: the 2 sat/vB fallback still goes', code({ rate: 2, raw: { unread: true, none: true } }) === null);
+  chk('fees unreadable: the last market seen still stops a far-too-low Custom fee', code({ rate: 0.2, tier: 'custom', raw: Object.assign({ unread: true }, BUSY) }) === 'fee-custom');
+  chk('red team: a fee answer with no hourFee no longer skips the check (0.2 sat/vB refused)', code({ rate: 0.2, raw: { fastestFee: 6, halfHourFee: 4, economyFee: 3 } }) === 'fee-low');
+  chk('red team: a fee answer with no usable rate counts as unread', code({ rate: 0.2, raw: { fastestFee: 'x' } }) === 'fee-unread' && code({ rate: 2, raw: {} }) === null);
   chk('a quiet mempool (hour 0.12) lets 0.12 go', code({ rate: 0.12, raw: { fastestFee: 1, halfHourFee: 0.5, hourFee: 0.12, economyFee: 0.1, minimumFee: 0.1 } }) === null);
   chk('below the network minimum is refused', code({ rate: 0.1, raw: { fastestFee: 3, halfHourFee: 2, hourFee: 0.1, economyFee: 0.1, minimumFee: 1 } }) === 'fee-low');
   chk('a saved Custom fee far below the hour rate is stopped with a way out', code({ tier: 'custom', rate: 0.2 }) === 'fee-custom' && /Economy/.test(G(at({ tier: 'custom', rate: 0.2 })).text));
@@ -80,6 +86,16 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   r = rig({ state: { view: true }, split: { checkPlans: () => Promise.resolve({ ok: true, plans: [{}], skip: [] }), checkNote: () => '' } });
   x = await r.W.send({ tag: 'pet:hatch', amount: 69, label: 'Hatch' }, ME).then(v => v, e => e);
   chk('fast page: a check that does not say its block is refused', x && x.gate === 'judge' && !r.signs.length, x && (x.gate || x.message));
+  /* Dec 3 2026 replay audit (red team #4): a second tap while the first burn is still being checked opens no second wallet window */
+  { let rel; r = rig({ state: { view: true }, split: { checkPlans: () => new Promise(res => { rel = () => res({ ok: true, plans: [{}], skip: [], server: TIP }); }), checkNote: () => '' } });
+    const a = r.W.send({ tag: 'pet:quest:1', amount: 50, label: 'Quest' }, ME).then(v => v, e => e);
+    const b = await r.W.send({ tag: 'pet:quest:1', amount: 50, label: 'Quest' }, ME).then(v => v, e => e);
+    chk('the same burn tapped twice while its check runs: the second is refused, nothing new sent', b && b.dupTap === true, b && b.message);
+    rel(); const a1 = await a; chk('the first one still goes on to the wallet window', a1 && a1.code === 4001 && r.signs.length === 1, a1 && (a1.gate || a1.message));
+    const c2 = await r.W.send({ tag: 'pet:quest:1', amount: 50, label: 'Quest' }, ME).then(v => v, e => e);
+    chk('once the first is done the same burn can be sent again', c2 && !c2.dupTap, c2 && c2.message); }
+  /* red team #5: Cancel lets go of the signing lock (a wallet window that never answered used to block every burn for 10 minutes) */
+  { r = rig({ rules: { sendBlock: () => null } }); r.W.cancel(); chk('Cancel clears the signing lock', r.W._signLock() === 0); }
   /* full page: the gate runs the rules itself for every caller */
   let seen = null;
   r = rig({ rules: { sendBlock: (w, p, tip, o) => { seen = { tip, me: o && o.me }; return 'not enough XCPETS for The Ark at block ' + (tip + 1); } } });

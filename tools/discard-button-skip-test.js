@@ -38,10 +38,10 @@ const V = { hdOn: () => true, ACTIVATE_ONCHAIN_DISCARD_BLOCK: 1, hdPlan: (w, me,
   return { ok: !!go.length, one: false, plans: [{ tag: 'pet:hd:A', amount: 1e-8, petIds: go.slice(0, 1) }, { tag: 'pet:hd:B', amount: 1e-8, petIds: go.slice(1) }], left,
     why: 'This selection does not fit in one 34-byte burn. These 2 burns are exact.' }; } };
 const ctx = vm.createContext({ console, ME, V, V2Own: own.V2Own, S: { tip: 977600 }, world: () => w, fmt: n => Number(n).toLocaleString('en-US'),
-  hdSettleThen: () => false, myPendingTags: () => pendTags, loadResume: () => saved, saveResume: (t, r) => { saved = r && r.length ? { title: t, plans: r } : null; }, toast: m => toasts.push(m), confirmPlans: (t, plans) => { sheet = { t, plans }; }, noteHuSent() {}, window: {},
+  hdSettleThen: () => false, runLiveElsewhere: () => false, ME: 'me', S: { rows: [] }, myPendingTags: () => pendTags, loadResume: () => saved, saveResume: (t, r) => { saved = r && r.length ? { title: t, plans: r } : null; }, toast: m => toasts.push(m), confirmPlans: (t, plans) => { sheet = { t, plans }; }, noteHuSent() {}, window: {},
   hiddenIds: () => JSON.parse(st['xcpets-hidden-mainnet-' + ME]), isKept: () => false, onChainDiscarded: p => own.V2Own.onChain(p, ME),
   document: { createElement: () => ({ querySelector: () => null, set innerHTML(h) { ctx.__html = h; } }) } });
-vm.runInContext(['hdConfirming', 'hdWaitNote', 'chainDiscardIds', 'chainDiscardBar', 'resumeGo', 'zBrowserOnly', 'zPermHtml'].map(fn).join('\n') + '\nthis.cd = chainDiscardIds; this.bar = chainDiscardBar; this.resumeGo = resumeGo; this.zbo = zBrowserOnly; this.zperm = zPermHtml;', ctx);
+vm.runInContext(['hdConfirming', 'hdWaitNote', 'chainDiscardIds', 'chainDiscardBar', 'resumeGo', 'resumeLeft', 'pendTx', 'hexTag', 'zBrowserOnly', 'zPermHtml'].map(fn).join('\n') + '\nthis.cd = chainDiscardIds; this.bar = chainDiscardBar; this.resumeGo = resumeGo; this.zbo = zBrowserOnly; this.zperm = zPermHtml;', ctx);
 
 /* 1 + 3: Jake's selection: 2,000 on chain + 2 browser-only + 1 confirming */
 ctx.cd(pets.map(p => p.id), false);
