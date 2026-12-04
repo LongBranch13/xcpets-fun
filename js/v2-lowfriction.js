@@ -56,9 +56,12 @@
   function vo() { var u = U(); return !!(u && u.viewOnly && u.viewOnly()); }
   /* why pet p can't check in at the motel right now (null = it can). One breedPicker call per state (was one per pet). */
   var WC = { k: '', m: null, pa: null };
+  /* tap-robot-1204: only .mine is read here, and mine = the wallet's own living pets, so the rules' picker gets a view of the world holding just
+   * those (the same answers; it used to walk every pet in the game, partners included, on each Parent 1 tap: ~0.4 s at 4x CPU) */
+  function mineOnly(w, me) { if (!me || !window.V2Own || !V2Own.ownerPets) return w; var v = Object.create(w); v.pets = V2Own.ownerPets(w, me); return v; }
   function whys(w) { var a = ($('bA') || {}).value || '', b = ($('bB') || {}).value || '', k = a + '|' + b + '|' + tip(w) + '|' + (w.pets ? w.pets.length : 0) + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + Object.keys(pend() || {}).join(',') + '|' + (U().ME || ''); if (WC.k === k && WC.m) return WC;
     var Vr = V(); WC = { k: k, m: {}, pa: null, a: a, b: b }; if (!Vr || !Vr.breedPicker) return WC;
-    try { Vr.breedPicker(w, U().ME, tip(w), '', pend()).mine.forEach(function (x) { WC.m[x.p.id] = x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only'); }); } catch (e) { }
+    try { Vr.breedPicker(mineOnly(w, U().ME), U().ME, tip(w), '', pend()).mine.forEach(function (x) { WC.m[x.p.id] = x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only'); }); } catch (e) { }
     if (a && !b) { WC.pa = {}; WC.pl = []; var A = w.byId && w.byId[a], T = tip(w) + 1, rx = function (p) { return !!(A && Vr.resPairWhy && Vr.resPairWhy(A, p, T)); };
       try { Vr.breedPicker(w, U().ME, tip(w), a, pend()).partners.forEach(function (x) { WC.pa[x.p.id] = x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only');
         if (String(x.p.id) !== a && !x.p.dead && !x.p.released && !rx(x.p)) WC.pl.push(x.p); /* motel-partner-1103: the date pool (yours + other players'), never a mixed God / non-God pair */ }); } catch (e) { } }
