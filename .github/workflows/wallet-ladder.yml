@@ -13,9 +13,18 @@ on:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  # Merge line (Dec 4 2026): main is checked after merges (one waiting run at a time, so merges that land meanwhile are checked
+  # together) and every night, with the report-only big-wallet jobs that pull requests no longer run.
+  push:
+    branches: [main]
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  schedule:
+    - cron: '47 8 * * *'
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'wallet-ladder-${{ github.ref }}', cancel-in-progress: true }
+concurrency:
+  group: wallet-ladder-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
   # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
@@ -46,14 +55,10 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
+      # The report-only rungs (big: huge, biggest; never block a merge) run on main and nightly only (Dec 4 2026). The blocking big-wallet
+      # checks (bigload, cemetery) still run on every pull request.
       matrix:
-        include:
-          - { name: small, lane: 16, rungs: 'new,gone,one,small', big: false }
-          - { name: middle, lane: 17, rungs: 'hundred,keen', big: false }
-          - { name: huge, lane: 18, rungs: 'huge', big: true }
-          - { name: biggest, lane: 16, rungs: 'biggest', big: true }
-          - { name: bigload, lane: 17, rungs: 'huge,biggest', big: false, load: true }
-          - { name: cemetery, lane: 18, rungs: 'owner', big: false, cem: true }
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":true},{"name":"biggest","lane":16,"rungs":"biggest","big":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]') }}
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
