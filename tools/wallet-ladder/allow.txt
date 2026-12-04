@@ -3,3 +3,8 @@
 # Dec 4 2026, owner: the "Make GitHub checks fast" thread (merging the Today "Do it all in one burn" button into Daily chores, after PR 510).
 # Daily Loot's button counts every hungry pet itself; Daily chores signs its own plan (first Mythic hold, discards). Remove this line with that fix.
 numbers-differ | Daily chores (one burn)
+# Dec 4 2026, owner: tap-robot thread (follow-up "draw pet pictures off the main thread"). These presses redraw a list of pet pictures in one
+# task (pet-core.js render / the rules' hybridRender, rule files): ~1.1-1.4 s at 4x CPU on gmoney's wallet. The fix is a drawing worker or a
+# picture cache, not a page change; remove each line when its press passes.
+biggest | breed.html | tap-freeze | ⭐ Score
+biggest | rare-room.html | tap-freeze | Sort direction
