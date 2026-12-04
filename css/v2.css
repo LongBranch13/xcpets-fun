@@ -596,6 +596,7 @@ a.prarlink{text-decoration:none;color:inherit}a.prarlink .chip.prar{cursor:point
 /* rare-discover-1107: Legend / weird hatch badges (text flow, never over the art; no dropdowns) */
 .rare-badge{display:inline-flex;vertical-align:middle;align-items:center;gap:5px;box-sizing:border-box;max-width:100%;padding:4px 7px;margin:3px 2px;border:2px solid #b58cff;background:#2a1450;color:#f3e8ff;box-shadow:2px 2px 0 #090b13;font:bold 10px/1.4 monospace;letter-spacing:.3px;animation:rareShine 2.4s steps(6) infinite}
 .rare-badge.rare-legend{border-color:#ffcf3a;background:#3a2a06;color:#fff3b0}.rare-badge.rare-god{border-color:#7fe8ff;background:#0d1f3d;color:#e6fbff}.rare-badge.rare-weird{border-color:#7dff9a;background:#13351f;color:#dfffe8}
+.rare-badge.rare-shiny{border-color:#ffd166;background:linear-gradient(90deg,#3a2a06,#4a1f5c,#0d2f3d);color:#fff6c8}
 @keyframes rareShine{0%,80%{filter:none}90%{filter:brightness(1.45)}}
 @media(prefers-reduced-motion:reduce){.rare-badge{animation:none}}
 .pcard .rare-badge{font-size:11px}@media(max-width:520px){.rare-badge{font-size:9px;padding:3px 5px}}
@@ -636,6 +637,7 @@ body[data-split]:not([data-split="play"]) main>#topBar{order:1}
 @media (max-width:520px){.htray .htgo{padding:6px 8px;gap:8px}.htray .htn{font-size:8px}.htray .htbits{font-size:11px}.htray .htcta{font-size:15px;padding:2px 6px}}
 @media (prefers-reduced-motion:reduce){.htray,.htray .hticon{animation:none}}
 #packBox .pkluck{margin:0 auto 8px;padding:5px 10px;max-width:760px;background:#140f24;border:2px solid #000;box-shadow:3px 3px 0 #000;color:#e6ddff;line-height:1.5;text-align:center}#packBox .pkluck b{color:#ffd166}
+#packBox .pkdry{margin:-4px auto 8px;padding:4px 10px;max-width:760px;background:#1d1030;border:2px solid #000;box-shadow:3px 3px 0 #000;color:#f3e6ff;line-height:1.5;text-align:center}#packBox .pkdry b{color:#c99bff}
 #packBox .pkbest{margin:0 0 10px;padding:8px;background:linear-gradient(180deg,#22163a,#140f24);border:3px solid #000;box-shadow:4px 4px 0 #000}
 #packBox .pkbh{font-family:var(--meme,Bangers,Impact,sans-serif);font-size:22px;letter-spacing:1px;color:#ffd166;text-shadow:2px 2px 0 #000;text-align:center;margin-bottom:6px}
 #packBox .pkbrow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;justify-content:safe center;scrollbar-width:thin}
