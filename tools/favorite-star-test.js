@@ -12,7 +12,7 @@ const toasts = [], hidden = [];
 const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout, clearTimeout, TextEncoder, TextDecoder };
 win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
 win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win;
-const ctx = vm.createContext(win); for (const f of ['js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js']) vm.runInContext(rd(f), ctx, { filename: f });
+const ctx = vm.createContext(win); for (const f of ['js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/v2-own.js']) vm.runInContext(rd(f), ctx, { filename: f });
 const V = ctx.V2Rules, src = rd('js/v2.js');
 const a = src.indexOf('  function keepKey()');
 const endDisc = src.indexOf('\n', src.indexOf('hideLocal(ids); }', src.indexOf('  function discardIds(ids)')));

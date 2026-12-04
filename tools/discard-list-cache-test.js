@@ -23,6 +23,6 @@ ok(JSON.stringify(Object.keys(O.pileIds(ME))) === '["5"]', 'a changed list is re
 const h = O.pileIds(ME); h[99] = 1; ok(!O.pileIds(ME)[99], 'a caller changing its answer does not change the kept list');
 ok(Object.keys(O.pileIds('bc1qother')).length === 0, 'another wallet has its own list');
 const v2 = fs.readFileSync(path.join(ROOT, 'js/v2.js'), 'utf8');
-ok(/function hiddenIds\(\)[^\n]*hidC\.raw !== raw[^\n]*hidC\.a\.slice\(\)/.test(v2), 'js/v2.js hiddenIds keeps its parse the same way (a copy each call)');
+ok(/function hidRO\(\)[^\n]*hidC\.raw !== raw[^\n]*return hidC\.a;/.test(v2) && /function hiddenIds\(\) \{ return hidRO\(\)\.slice\(\); \}/.test(v2), 'js/v2.js keeps one parse of the hidden list (hidRO, read-only) and hiddenIds hands out a copy'); // stale-pin-ok: the parse cache is the thing under test
 console.log('discard-list-cache: ' + (fail ? fail + ' failure(s)' : 'all good'));
 process.exit(fail ? 1 : 0);

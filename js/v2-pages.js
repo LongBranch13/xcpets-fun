@@ -255,6 +255,9 @@
     return ARCHIVE.map(function (e) { var done = e.done(c, w); if (e.stats && !done && preview !== e.id && preview !== true) return null; if (!done && !preview) return null;
       var blk = done ? e.block(c, w) : null, tot = {}, sum = 0;
       if (e.stats) { var st = e.stats(w); return { e: e, done: done, block: blk, tx: done ? e.tx(c, w) : null, total: done ? st.total : (c.wizardFed || 0), feeders: done ? st.feeders : 0, top: st.top, row: done ? rows.filter(function (r) { return r.tx_hash === e.tx(c, w); })[0] : null }; }
+      /* a fast page holds no burn list (or only the newest burns): totals counted from it would read 0 (Dec 3 2026: Nakamoto '0 XCPETS burned, 0 feeders'),
+       * so they read unknown unless the list reaches back past the entry's block */
+      if (!rows.length || (blk != null && rows.reduce(function (m, r) { return Math.min(m, r.block_index); }, Infinity) > blk)) return { e: e, done: done, block: blk, tx: done ? e.tx(c, w) : null, total: null, feeders: null, top: [], row: null };
       rows.forEach(function (r) { if (blk != null && r.block_index > blk) return; var a = burnAmt(r); sum += a; tot[r.source] = (tot[r.source] || 0) + a; });
       var all = Object.keys(tot).map(function (k) { return { address: k, amount: tot[k] }; }).sort(function (x, y) { return y.amount - x.amount; });
       return { e: e, done: done, block: blk, tx: done ? e.tx(c, w) : null, total: sum, feeders: all.length, top: all.slice(0, 5), row: done ? rows.filter(function (r) { return r.tx_hash === e.tx(c, w); })[0] : null }; }).filter(Boolean); }
@@ -280,8 +283,12 @@
   function toggleKept(id) { var l = []; try { l = JSON.parse(localStorage.getItem(keepKey()) || '[]'); } catch (e) { } var i = l.indexOf(Number(id)); if (i >= 0) l.splice(i, 1); else l.push(Number(id)); try { localStorage.setItem(keepKey(), JSON.stringify(l)); } catch (e) { } return i < 0; }
   /* feed-return (Nov 2 2026): a feed started here returns as pet.html?id=ID&fed=<block>. Until the burn confirms the pet still reads hungry, so the
    * Feed button becomes '⏳ Feed sent' (no double meal) with a note; once confirmed it says fed. The note ends ~2 h (12 blocks) after the send. Display only. */
-  function fedSent(w, p) { var f = +(new URLSearchParams(location.search).get('fed') || 0), t = w.tip || 0; if (!f || Number(new URLSearchParams(location.search).get('id')) !== p.id || t > f + 12) return '';
+  function fedSent(w, p) { var f = +(new URLSearchParams(location.search).get('fed') || 0), t = w.tip || 0; if (!f || pagePetId() !== p.id || t > f + 12) return '';
     return p.hungry ? 'pending' : 'fed'; }
+  /* pet-id-one (Dec 3 2026, pet card audit): the pet's number for ?id=N, /pet/N share links and the 404 loader (__XCPETS_PET_ID). ☆ Keep and
+   * the fed note read ?id= alone, so on /pet/N links Keep did nothing and the fed note never showed. */
+  function pagePetId() { var q = +(new URLSearchParams(location.search).get('id') || 0); if (q >= 1) return q; var m = String(location.pathname || '').match(/\/pet\/(\d+)\/?$/); if (m) return +m[1]; return window.__XCPETS_PET_ID >= 1 ? +window.__XCPETS_PET_ID : 0; }
+  function viewOnlyHere() { return !!(window.V2View && V2View.viewOnly && V2View.viewOnly()); }
   function fedNote(w, p) { var s = fedSent(w, p); return !s ? '' : '<p class="small fed-note" id="fedNote">' + (s === 'pending' ? '⏳ Feed sent for #' + p.id + '. It shows as fed here once the burn confirms in a block (usually about 10 minutes).' : '✓ #' + p.id + ' is fed: the meal burn confirmed.') + '</p>'; }
   /* Nov 27 2026 (G Money: "the 3 Homers said on chain and were discards ... now I can't find those"). A pet in your Discard pile was hidden from
    * My Pets, its search and Last hatch, and this page still offered Feed (the pre-sign check refuses a meal for a discarded pet, so the button
@@ -293,37 +300,43 @@
     return '<div class="pilenote" id="pileNote" role="status"><p><b>🗑️ #' + p.id + ' is in your Discard pile' + (d === 'chain' ? ' (⛓ discarded on chain)' : d === 'pending' ? ' (your discard burn is still confirming)' : ' (only in this browser)') + '.</b> ' +
       (d === 'pending' ? 'Once the burn confirms (about 10 minutes) you can add it back from here or from 🗑️ Discard pile in My Pets.' : 'It is hidden from My Pets' + (d === 'chain' ? ', is never fed, and zombies or the Meat Grinder can use it' : '') + '. Add it back to keep it.') + '</p>' +
       '<div class="row petacts" id="petActs">' + (d === 'pending' ? '' : back + ' ') + '<a class="q" href="play.html#pile-' + p.id + '">Open my Discard pile</a></div></div>'; }
-  function petActs(w, p) { var pd = pileState(p); if (pd) return pileNote(p, pd); var zb = !!(p.zombie && !p.zombie.end), myth = zb || !!p.mythicCare || p.stage >= 5, /* pet-page-zombies: a zombie eats pets (🧟 Zombie care), never a meal */ sent = fedSent(w, p) === 'pending', a = function (k, label, title, cls) { return '<a class="btn ' + (cls || '') + ' ico-flame" href="play.html#act-' + k + '-' + p.id + '" title="' + esc(title) + '">' + label + '</a> '; },
+  function petActs(w, p) { var pd = pileState(p); if (pd) return pileNote(p, pd); var zb = !!(p.zombie && !p.zombie.end), myth = zb || !!p.mythicCare || p.stage >= 5, /* pet-page-zombies: a zombie eats pets (🧟 Zombie care), never a meal */ sent = fedSent(w, p) === 'pending', vo = viewOnlyHere() /* view-only: no Feed link that Play would refuse */, a = function (k, label, title, cls) { return '<a class="btn ' + (cls || '') + ' ico-flame" href="play.html#act-' + k + '-' + p.id + '" title="' + esc(title) + '">' + label + '</a> '; },
       fr = V.freeRolls ? V.freeRolls(w, ME, []) : null, of = V.overflowRolls ? V.overflowRolls(w, p, []) : null;
-    return '<div class="row petacts" id="petActs">' + (myth ? '' : '<a class="btn ico-flame' + (p.hungry && !sent ? '' : ' disabled') + '"' + (p.hungry && !sent ? ' href="play.html#act-feed-' + p.id + '-pet"' : ' aria-disabled="true"') + ' title="One meal per chain day">' + (sent ? '⏳ Feed sent' : p.hungry ? 'Feed (' + fmt(p.nextMeal || 0) + ')' : p.fedToday ? 'Fed today ✓' : 'Full') + '</a> ') +
+    return '<div class="row petacts" id="petActs">' + (myth ? '' : '<a class="btn ico-flame' + (p.hungry && !sent && !vo ? '' : ' disabled') + '"' + (p.hungry && !sent && !vo ? ' href="play.html#act-feed-' + p.id + '-pet"' : ' aria-disabled="true"') + ' title="' + (vo ? 'View only: connect the owner wallet on Play to feed' : 'One meal per chain day') + '">' + (sent ? '⏳ Feed sent' : p.hungry ? 'Feed (' + fmt(p.nextMeal || 0) + ')' : p.fedToday ? 'Fed today ✓' : 'Full') + '</a> ') +
       /* pet-card-page (owner 2026-10-24 5:08 AM CT): no Pepe Wheel spin / gear roll links here any more; the card's Rare Room / Breed / Battle buttons (js/v2-pet-card.js) go to play.html */
       /* favorite-star-restore (owner Oct 29 2026): the ☆ Keep / ★ Kept favorite button is back (same xcpets-keep list as My Pets) */
       '<button type="button" class="q keepbtn" id="petKeep" aria-pressed="' + kept(p.id) + '" title="Star this pet as a favorite. Starred pets are never discarded">' + (kept(p.id) ? '★ Kept' : '☆ Keep') + '</button>' + (zb ? '' : ' <a class="q" href="play.html#pet-' + p.id + '">More in the game</a>') + '</div>' + (myth ? '' : nextCycleNote(w)); }
   /* feed-countdown-1103 (player ask, display only): when the next chain day (one meal per pet per 144 blocks) starts; about 10 minutes per block */
   function nextCycleNote(w) { var t = +(w && w.tip) || 0; if (!t) return ''; var V = window.V2Rules, n = V && V.day && V.dayStart ? V.dayStart(V.day(t) + 1) : Math.ceil((t + 1) / 144) * 144, hr = (n - t) * 10 / 60, x = hr < 10 ? Math.round(hr * 10) / 10 : Math.round(hr);
     return '<p class="small muted feed-next" id="feedNext" title="One meal per pet per chain day (144 blocks). About 10 minutes per block.">⏳ Next feed cycle: block <b>' + fmt(n) + '</b> (about ' + x + (x === 1 ? ' hour' : ' hours') + ')</p>'; }
-  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#petKeep'); if (!b) return; var m = /id=(\d+)/.exec(location.search); if (!m) return; var on = toggleKept(m[1]); b.textContent = on ? '★ Kept' : '☆ Keep'; b.setAttribute('aria-pressed', String(on)); });
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#petKeep'); if (!b) return; var pid = pagePetId(); if (!pid) return; var on = toggleKept(String(pid)); b.textContent = on ? '★ Kept' : '☆ Keep'; b.setAttribute('aria-pressed', String(on)); });
   function archive() {
     var w = M.world(), c = w.community, preview = /preview=return/.test(location.search) ? 'nakamoto' : /preview=wizard/.test(location.search) ? 'wizard' : /preview=kek/.test(location.search) ? 'kek' : false, list = archiveEntries(w, preview), box = $('archList');
     if (!list.length) { box.innerHTML = '<p class="muted archive-empty">No community pets in the archive yet.</p>'; return; }
     var items = list.map(function (x) { return { kind: 'done', x: x, id: x.e.id, name: x.e.name, done: x.done }; });
-    if (c.returned && !w.wizardMythic) items.push({ kind: 'live', id: 'wizard', name: 'Bitcoin Wizard · community pet', done: false });
+    /* the community pet being fed now (Dec 3 2026: this was hard-coded to the Bitcoin Wizard, so from Lord Kek on Cold Storage said
+     * 'In progress (0)' while the home page showed the White Rabbit eating). c.current is the rules' own answer; numbers come from the same
+     * readout as the home page (V2Render.communityStats). */
+    var liveE = c.returned && ARCHIVE.filter(function (e) { return e.id === (c.current || 'wizard'); })[0];
+    if (liveE && !liveE.done(c, w)) items.push({ kind: 'live', id: liveE.id, name: liveE.name + ' · community pet', done: false });
+    function liveStage() { return liveSt; } var liveSt = (c.petStage != null ? c.petStage : c.wizardStage) || 0, liveFed = R && R.communityStats ? R.communityStats(w, 0).fed : Math.floor(c.wizardFed || 0);
+    function num(n) { return n == null ? '<span title="Not in this page\'s burn list">unknown</span>' : fmt(Math.floor(n)); }
     var filt = 'all', sel = items[0].id;
-    function sprites(it) { return it.kind === 'live' ? (c.wizardStage > 0 ? (R && R.communityFrames ? R.communityFrames(w) : WizardSprite.frames(c.wizardStage, '#2a3a2e', { head: WizardSprite.WIZARD_HAT }, { community: true })) : null) : it.x.e.sprites(); }
+    function sprites(it) { return it.kind === 'live' ? (liveStage() > 0 ? (R && R.communityFrames ? R.communityFrames(w) : WizardSprite.frames(liveStage(), '#2a3a2e', { head: WizardSprite.WIZARD_HAT }, { community: true })) : null) : it.x.e.sprites(); }
     function feat(it) {
-      if (it.kind === 'live') return '<div class="archive-player"><span class="archive-cap">COMMUNITY PET · IN PROGRESS</span>' + (c.wizardStage > 0 ? '<canvas class="archive-fsprite" width="32" height="32" id="archFeatCv"></canvas>' : '') +
-        '</div><div class="archive-fdesc"><span class="archive-tag live">IN PROGRESS</span> <span class="archive-tag myth">' + esc(V.STAGE_NAMES[c.wizardStage].toUpperCase()) + '</span>' +
-        '<h2 class="archive-name">Community pet</h2><p>The community pet grows with every XCPETS burn, from anyone.</p><div class="archive-stats"><div class="archive-stat"><b>' + fmt(Math.floor(c.wizardFed)) + '</b><span>XCPETS burned so far</span></div><div class="archive-stat"><b>' + esc(V.STAGE_NAMES[c.wizardStage]) + '</b><span>Stage</span></div></div>' + (R && R.communityWearing ? '<p class="small muted">' + esc(R.communityWearing(w)) + '</p>' : '') + '</div>';
+      if (it.kind === 'live') return '<div class="archive-player"><span class="archive-cap">COMMUNITY PET · IN PROGRESS</span>' + (liveSt > 0 ? '<canvas class="archive-fsprite" width="32" height="32" id="archFeatCv"></canvas>' : '') +
+        '</div><div class="archive-fdesc"><span class="archive-tag live">IN PROGRESS</span> <span class="archive-tag myth">' + esc(V.STAGE_NAMES[liveSt].toUpperCase()) + '</span>' +
+        '<h2 class="archive-name">Community pet</h2><p>The community pet grows with every XCPETS burn, from anyone.</p><div class="archive-stats"><div class="archive-stat"><b>' + fmt(liveFed) + '</b><span>XCPETS burned so far</span></div><div class="archive-stat"><b>' + esc(V.STAGE_NAMES[liveSt]) + '</b><span>Stage</span></div></div>' + (R && R.communityWearing ? '<p class="small muted">' + esc(R.communityWearing(w)) + '</p>' : '') + '</div>';
       var x = it.x, dt = x.row && x.row.block_time ? new Date(x.row.block_time * 1000).toISOString().slice(0, 10) : '';
       return '<div class="archive-player"><span class="archive-cap">▶ REPLAY · ' + esc(x.e.name.toUpperCase()) + '</span><canvas class="archive-fsprite" width="32" height="32" id="archFeatCv"></canvas>' +
         (x.e.play ? '<div class="archive-play"><button class="btn archive-watch archplay" type="button">▶ ' + esc(x.e.watch || 'Watch the replay') + '</button></div>' : '') + '</div><div class="archive-fdesc"><span class="archive-tag done">' + (x.done ? 'COMPLETED' : 'PREVIEW') + '</span> <span class="archive-tag myth">MYTHIC</span>' +
         '<h2 class="archive-name">' + esc(x.e.name) + '</h2>' + (x.e.story ? '<p class="archive-story-lead">' + esc(x.e.story[0]) + '</p><p><button type="button" class="q archive-storybtn" id="archStoryBtn" aria-haspopup="dialog">📜 Read the story</button></p>' : '<p>The community cycle came full circle.</p>') + '<div class="archive-stats">' +
         '<div class="archive-stat"><b>' + (x.done ? '#' + fmt(x.block) : '—') + '</b><span>Completed at block</span></div><div class="archive-stat"><b class="archdate">' + (dt || '—') + '</b><span>Date (UTC)</span></div>' +
-        '<div class="archive-stat"><b>' + fmt(Math.floor(x.total)) + '</b><span>XCPETS burned total</span></div><div class="archive-stat"><b>' + fmt(x.feeders) + '</b><span>Feeders</span></div></div>' +
+        '<div class="archive-stat"><b>' + num(x.total) + '</b><span>XCPETS burned total</span></div><div class="archive-stat"><b>' + num(x.feeders) + '</b><span>Feeders</span></div></div>' +
         (x.tx ? '<p class="small archive-tx">Triggering tx <code>' + esc(x.tx) + '</code></p>' : '') + '<h3 class="archive-h3">Top feeders</h3><ol class="archive-feed">' + x.top.map(function (t) { return '<li title="' + esc(t.address) + '">' + esc(shortAddr(t.address)) + ' · <span>' + fmt(Math.floor(t.amount)) + '</span></li>'; }).join('') + '</ol></div>'; }
     function card(it, i) { return '<button type="button" class="archive-card' + (it.id === sel ? ' sel' : '') + '" data-id="' + it.id + '">' + (sprites(it) ? '<canvas class="archive-csprite" width="32" height="32" id="archCv' + i + '"></canvas>' : '<div class="archive-csprite archive-nosprite"></div>') +
-      '<h3>#' + (i + 1) + ' ' + esc(it.name) + '</h3><p>' + (it.kind === 'live' ? '<span class="archive-tag live">LIVE</span> The community pet grows with every XCPETS burn, from anyone.</p><p>' + fmt(Math.floor(c.wizardFed)) + ' burned' :
-        '<span class="archive-tag done">' + (it.done ? 'DONE' : 'PREVIEW') + '</span> ' + fmt(Math.floor(it.x.total)) + ' burned') + '</p></button>'; }
+      '<h3>#' + (i + 1) + ' ' + esc(it.name) + '</h3><p>' + (it.kind === 'live' ? '<span class="archive-tag live">LIVE</span> The community pet grows with every XCPETS burn, from anyone.</p><p>' + fmt(liveFed) + ' burned' :
+        '<span class="archive-tag done">' + (it.done ? 'DONE' : 'PREVIEW') + '</span> ' + num(it.x.total) + ' burned') + '</p></button>'; }
     function draw() {
       var vis = items.filter(function (it) { return filt === 'all' || (filt === 'done' ? it.kind === 'done' : it.kind === 'live'); });
       if (!vis.some(function (it) { return it.id === sel; }) && vis.length) sel = vis[0].id;
@@ -564,14 +577,20 @@
       if (B.id === 'burn') return ' Only wallets with a living ' + nm + '. The total is everything that wallet has burned.';
       return ' ' + crewName(st.sp) + ' only.'; }
     var icoMemo = {};
-    function speciesFrame(id) { if (icoMemo[id]) return icoMemo[id]; var G = window.GenPetCore || window.PetCore, p = null, best = -1;
-      (w.pets || []).forEach(function (q) { if (q.dead || q.released || !speciesMatch(q, id)) return; var s = q.stage || 0, sc = (s >= 2 && s <= 4 ? 20 : 0) + s; if (!p || sc > best) { p = q; best = sc; } });
+    /* rank-pick-1203 (Dec 3 2026, fresh-eyes replay audit: picking Wojak froze ranking.html ~0.9 s on a phone): each species icon walked
+     * every pet (30 icons x 243k pets once the full board loaded), even on phones where the icon strip is hidden. Now one walk per world
+     * picks the icon pet of every species, and hidden icons are not drawn. */
+    var icoPick = null, icoPickW = null;
+    function icoPets() { if (icoPick && icoPickW === w) return icoPick; var m = {}, sc = {};
+      (w.pets || []).forEach(function (q) { if (!q || q.dead || q.released) return; var k = spOf(q); if (!k) return; var s = q.stage || 0, v = (s >= 2 && s <= 4 ? 20 : 0) + s; if (!m[k] || v > sc[k]) { m[k] = q; sc[k] = v; } });
+      icoPick = m; icoPickW = w; return m; }
+    function speciesFrame(id) { if (icoMemo[id]) return icoMemo[id]; var G = window.GenPetCore || window.PetCore, p = icoPets()[id] || null;
       try { if (p && R.petFrames) { var fr = R.petFrames(p, { items: {}, byId: w.byId || {}, tip: w.tip }); if (fr && fr[0] && fr[0].data && fr[0].data.length === 4096) { icoMemo[id] = fr[0]; return fr[0]; } } } catch (e) { }
       try { if (id !== 'hybrid' && G && G.characterPet && G.render) { var art = Object.assign(G.characterPet(id, { tier: 'rare', bgColor: '#0e1612' }), { band: 'none', crown: 'none', armor: 'none', cape: 'none', weapon: 'none', background: 'solid', bgColor: '#0e1612', pattern: 'none' });
         var img = G.render(art, { stage: id === 'wojak' ? 4 : 3, frame: 0, gearCap: 0, gearOverride: {} }); if (img && img.data) { icoMemo[id] = img; return img; } } } catch (e2) { }
       return null; }
     function paintSpecies(root) { var nodes = Array.prototype.slice.call(root.querySelectorAll('canvas[data-spico]')), i = 0;
-      function step() { var c = nodes[i++]; if (!c || !c.isConnected) { if (c) return step(); return; } var id = c.getAttribute('data-spico');
+      function step() { var c = nodes[i++]; if (!c || !c.isConnected || !c.offsetParent) { if (c) return step(); return; } var id = c.getAttribute('data-spico');
         if (c.getAttribute('data-done') !== id) { var fr = speciesFrame(id); if (fr) { try { R.paint(c, fr); c.setAttribute('data-done', id); } catch (e) { } } }
         if (i < nodes.length) (window.requestAnimationFrame || setTimeout)(step); }
       step(); }
@@ -588,7 +607,11 @@
      * Every board still draws its tabs into #board (render, Hall of Fame, Trait rarity); this lifts them into #rkTabsHost once drawn. */
     function liftTabs() { var t = $('board') && $('board').querySelector('.rktabs'); if (!t) return; var h = $('rkTabsHost');
       if (!h) { h = document.createElement('div'); h.id = 'rkTabsHost'; var a = $('status'); a.parentNode.insertBefore(h, a); }
-      h.innerHTML = ''; h.appendChild(t); var on = t.querySelector('.on'); if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, on.offsetLeft - t.offsetLeft - 16); }
+      h.innerHTML = ''; h.appendChild(t); var on = t.querySelector('.on'), prev = on && on.previousElementSibling;
+      /* rank-tabs-edge-1203: the chosen tab lands whole with the tab before it peeking in under the ‹ fade, never sliced at the edge */
+      if (on && t.scrollWidth > t.clientWidth) t.scrollLeft = Math.max(0, (prev ? prev.offsetLeft + prev.offsetWidth - 40 : on.offsetLeft) - t.offsetLeft);
+      function edge() { h.classList.toggle('rk-l', t.scrollLeft > 4); h.classList.toggle('rk-r', t.scrollLeft + t.clientWidth < t.scrollWidth - 4); }
+      t.addEventListener('scroll', edge, { passive: true }); edge(); }
     if (window.MutationObserver && !ranking.mo) { ranking.mo = new MutationObserver(liftTabs); ranking.mo.observe($('board'), { childList: true }); }
     function render() {
       /* lead-1123: a view the lead file cannot answer (a species, Show more past it, Battle wins this week, Hall of Fame, Trait rarity, Rare finds) reads every pet first */
@@ -720,9 +743,8 @@
   }
   function pet() {
     $('page').style.display = 'block';
-    var id = Number(new URLSearchParams(location.search).get('id')), w = M.world();
-    if (!(id >= 1)) { var rm = String(location.pathname || '').match(/\/pet\/(\d+)\/?$/); if (rm) id = Number(rm[1]); else if (window.__XCPETS_PET_ID >= 1) id = Number(window.__XCPETS_PET_ID); }
-    if (!(id >= 1)) { var mineP = w.pets.filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
+    var id = pagePetId(), w = M.world();
+    if (!(id >= 1)) { var mineP = V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && !p.released; }); id = mineP.length ? mineP[0].id : 1; history.replaceState(null, '', 'pet.html?id=' + id); }
     var p = w.byId[id];
     if (!p) {
       /* smooth (Nov 26 2026): ask the server once per id. A pet it does not have (or #1765, which ensurePet leaves out) resolved null and pet() asked
@@ -736,7 +758,7 @@
     }
     function draw(msg) {
       w = M.world(); p = w.byId[id];
-      $('title').textContent = '#' + p.id + ' ' + p.name; document.title = 'XCPETS ' + $('title').textContent;
+      $('title').textContent = ($('pcNum') ? '' : '#' + p.id + ' ') + p.name; document.title = 'XCPETS #' + p.id + ' ' + p.name; /* card-banner (Dec 3 2026): the card's banner shows the number on its right (#pcNum), so the name stands alone (it read '#63120 Yuzepop  #63120') */
       var deadShow = !!(p.dead && p.id !== 1765); /* Sabo #1765 is never drawn dead */
       R.animate($('cv'), R.petFrames(p, w)); $('cv').style.filter = deadShow ? 'grayscale(1) brightness(.75)' : ''; if (R.giantStrip) try { R.giantStrip($('cv').parentNode, p, w); } catch (eXg) {} /* giant-look-1128 */
       var T = 0; $('stats').innerHTML = PetCore.STAT_KEYS.map(function (k) { var v = p.stats[k]; T += v; var sk = (p.shards && p.shards[k]) || 0; return '<div class="stat"><span class="sk">' + k.toUpperCase() + '</span><span class="sbar"><i style="width:' + Math.min(100, 100 * v / 31).toFixed(0) + '%"></i></span><b>' + v + '</b>' + (sk ? '<small class="shd" title="' + sk + ' of these are shard points from quests">💠+' + sk + '</small>' : '') + '</div>'; }).join('') + '<div class="stat tot"' + ptA(p) + '><span class="sk">TOTAL</span><b>' + T + '</b>' + (shardTot(p) ? '<small class="shd">💠 ' + shardTot(p) + ' shard pts</small>' : '') + '</div>';
@@ -747,7 +769,7 @@
       /* Rug Me (branch rug-me): a small 'On Rug Me' marker when the pet has an open ad; owner-only 'Post on Rug Me' link to the game page (one wallet confirm there; nothing is signed here) */ if (V.onRug && V.rugOn && V.rugOn((w.tip || 0) + 1) && !(V.retireOn && V.retireOn((w.tip || 0) + 1)) && !p.dead && !p.released && !(p.zombie && !p.zombie.end)) { /* nezu-card-fix: no Rug Me post link for a risen zombie (zombies cannot breed) */ var rmOn = V.onRug(w, p, (w.tip || 0) + 1); $('chips').insertAdjacentHTML('beforeend', (rmOn ? ' <span class="rm-mark" title="This pet has an open Rug Me ad">💘 On Rug Me</span>' : '') + (!rmOn && ME && p.owner === ME && p.stage >= 3 && !(window.V2View && V2View.viewOnly()) ? ' <a class="btn ghost rm-postlink" href="play.html#rugpost-' + p.id + '" title="Owner only: opens the Rug Me post form on the game page">📌 Post on Rug Me</a>' : '')); }
       if (window.V2Rivals) { var rvEl = $('rivals'); if (!rvEl) { rvEl = document.createElement('div'); rvEl.id = 'rivals'; $('chips').parentNode.insertBefore(rvEl, $('chips').nextSibling); } rvEl.innerHTML = V2Rivals.strip(w, p.id, function (fid) { return 'fight.html#replay-' + fid; }); } /* rivals strip (battle-arena DRAFT, off-chain) */
       $('facts').innerHTML = (deadShow ? '<p class="deathnote" id="deathNote"><canvas class="gstone big" id="graveStone" width="60" height="74" role="img" aria-label="the gravestone of #' + p.id + '"></canvas>🪦 Died of neglect at block ' + fmt(p.deathBlock) + ' and rests in the <a href="cemetery.html">Pet Cemetery</a>. ' + (R.graveCount(w, p) ? 'Its ' + R.graveCount(w, p) + ' gear piece' + (R.graveCount(w, p) === 1 ? '' : 's') + ' stay' + (R.graveCount(w, p) === 1 ? 's' : '') + ' on its grave (the owner chose this on chain).' : 'Its gear went back to the owner\'s stash.') + '</p>' : '') +
-        'Owner <code class="addr" tabindex="0" role="button" title="' + esc(p.owner) + '" data-full="' + esc(p.owner) + '" data-short="' + esc(String(p.owner).length > 16 ? String(p.owner).slice(0, 6) + '…' + String(p.owner).slice(-4) : p.owner) + '" onclick="this.textContent=this.textContent===this.dataset.full?this.dataset.short:this.dataset.full;this.classList.toggle(\'open\')">' + esc(String(p.owner).length > 16 ? String(p.owner).slice(0, 6) + '…' + String(p.owner).slice(-4) : p.owner) + '</code>' + (p.owner === ME ? ' (you)' + (p.dead || pileState(p) ? '' : ' <a class="btn" href="play.html#discard-' + p.id + '" title="Free: hides it in your browser; restore from My Pets">🗑️ Discard</a>') : '') + (p.burnedTo ? ' <b>🔥 sent to a burn address in block ' + fmt(p.burnedTo.block) + ' (out of play)</b>' : '') + ' · ' + esc(R.originOf ? R.originOf(w, p).line : 'hatched in block ' + fmt(p.hatchBlock)) + ' (tx ' + esc(String(p.hatchTx).slice(0, 12)) + '…) · care ' + fmt(p.care) + (R.careTarget(w, p, w.tip).done ? ' · Mythic for good' /* MYTHIC NEVER EATS (Nov 29 2026) */ : ' / ' + fmt(R.careTarget(w, p, w.tip).mythic) + (R.careTarget(w, p, w.tip).discount ? ' (Mythic shortcut)' : '')) + (p.parents && !p.jackpot ? ' · child of #' + p.parents.join(' × #') : '') +
+        'Owner <code class="addr" tabindex="0" role="button" title="' + esc(p.owner) + '" data-full="' + esc(p.owner) + '" data-short="' + esc(String(p.owner).length > 16 ? String(p.owner).slice(0, 6) + '…' + String(p.owner).slice(-4) : p.owner) + '" onclick="this.textContent=this.textContent===this.dataset.full?this.dataset.short:this.dataset.full;this.classList.toggle(\'open\')">' + esc(String(p.owner).length > 16 ? String(p.owner).slice(0, 6) + '…' + String(p.owner).slice(-4) : p.owner) + '</code>' + (p.owner === ME ? ' (you)' + (p.dead || pileState(p) || viewOnlyHere() ? '' : ' <a class="btn" href="play.html#discard-' + p.id + '" title="' + esc(window.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw(true) : 'Moves it to your Discard pile') + '">🗑️ Discard</a>') : '') + (p.burnedTo ? ' <b>🔥 sent to a burn address in block ' + fmt(p.burnedTo.block) + ' (out of play)</b>' : '') + ' · ' + esc(R.originOf ? R.originOf(w, p).line : 'hatched in block ' + fmt(p.hatchBlock)) + ' (tx ' + esc(String(p.hatchTx).slice(0, 12)) + '…) · care ' + fmt(p.care) + (R.careTarget(w, p, w.tip).done ? ' · Mythic for good' /* MYTHIC NEVER EATS (Nov 29 2026) */ : ' / ' + fmt(R.careTarget(w, p, w.tip).mythic) + (R.careTarget(w, p, w.tip).discount ? ' (Mythic shortcut)' : '')) + (p.parents && !p.jackpot ? ' · child of #' + p.parents.join(' × #') : '') +
         (p.owner === ME && !p.dead ? fedNote(w, p) + petActs(w, p) : '');
       if (deadShow && $('graveStone')) withStone(function () { var gs = $('graveStone'), A = w.cem && w.cem.altars && w.cem.altars[p.id]; if (gs) V2Gravestone.draw(gs, { art: p.art, stage: p.stage, tier: Math.max(0, Math.min(3, p.tier | 0)), state: p.graveState || (p.resurrected ? 'halo' : null), crumbles: p.zCrumbles || 0, open: !!(A && A.status === 'open'), mythic: !!p.mgDead }); });
       var g = $('gear');
@@ -800,7 +822,9 @@
       function typing() { try { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT|XC-SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'checkbox') return true; return !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])'); } catch (e) { return false; } }
       function redraw() { if (document.hidden || typing()) return; var nw = M.peek ? M.peek() : null; if (!nw || nw === shown || nw.pending || !nw.byId || !nw.byId[id]) return;
         shown = nw; try { draw(); fam(); document.body.setAttribute('data-pet-redrawn', String(nw.tip || '')); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }
-      window.addEventListener('xcpets-world-fresh', function () { setTimeout(redraw, 0); }); setInterval(redraw, 2500);
+      /* redraw-once (Dec 3 2026, pet card audit): pet() runs again when missing parents arrive (fast worlds), and each run added one more listener +
+       * 2.5 s timer, so every new world drew the card and family tree twice or more. One listener and one timer per page call the latest redraw. */
+      pet.redraw = redraw; if (!pet.loop) { pet.loop = 1; window.addEventListener('xcpets-world-fresh', function () { setTimeout(function () { if (pet.redraw) pet.redraw(); }, 0); }); setInterval(function () { if (pet.redraw) pet.redraw(); }, 2500); }
       /* card-tidy: the Dress drawer (js/v2-dress.js) changes gear in place on this page's world, so it asks for a repaint (same draw, no replay) */
       window.__xcPetRedraw = function () { try { var nw = M.peek ? M.peek() : null; if (nw && nw.byId && nw.byId[id]) shown = nw; draw(); fam(); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }; })();
     if (window.V2InscribeEnv && window.V2InscribeUI) { var gs1 = $('gear').closest('section') || $('gear').parentNode, h1 = document.createElement('section'); h1.className = 'panel'; h1.id = 'inscPanel'; gs1.parentNode.insertBefore(h1, gs1.nextSibling); V2InscribeUI.petSection(h1, p, w, p.owner === ME); return; } // TEST LINK only (?inscribe=test)
@@ -831,7 +855,7 @@
     $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them.' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
     /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
      * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
-    var HYB_STEP = 40, upto = HYB_STEP;
+    var HYB_STEP = 40, upto = HYB_STEP, hybGen = 0;
     function draw() { list = sorted(); var more = list.length - upto, mb = $('hybMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
       mb.onclick = function () { upto += HYB_STEP; draw(); };
@@ -840,8 +864,10 @@
         return '<div class="hybitem' + (my ? ' hybmine' : '') + '" data-hyb="' + esc(e.key) + '"><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
           (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
-      Array.prototype.forEach.call(grid.querySelectorAll('canvas[data-i]'), function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
-        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); });
+      /* paint in ~12 ms slices (Dec 4 2026, tap robot: a stage tab froze 0.5-9 s at 4x CPU while ~120 bodies were drawn in one task); a newer draw stops an older pass */
+      var cs = grid.querySelectorAll('canvas[data-i]'), ci = 0, gen = hybGen = hybGen + 1;
+      (function slice() { if (gen !== hybGen) return; var t0 = Date.now(); while (ci < cs.length && Date.now() - t0 < 12) { var c = cs[ci++], e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
+        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); } if (ci < cs.length) setTimeout(slice, 0); })();
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }
