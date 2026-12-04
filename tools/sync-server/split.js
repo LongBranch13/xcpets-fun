@@ -462,6 +462,34 @@ function liveOf(world, meta, wornBy, tables, opt) {
     return { ev: out.ev, pets: pets, window: out.window };
   } catch (e) { console.error('live feed: ' + String(e && e.message || e).split('\n')[0]); return null; }
 }
+/* Gooby's guest book (Dec 4 2026, Jake's screenshot: "?" boxes where the parents should be). The book listed the bred pets a fast page
+ * happened to load (61 of every stay on Evan's page) and drew a "?" for every parent it had not loaded. The whole game's stays ride here
+ * (view/p/99904.json, summary.book): one small row per stay [kid, parent A, parent B, flags, hatch block, kid owner, A owner, B owner]
+ * (owners as indexes into owners[]; flags 1 hybrid, 2 first ever of its species, 4 lucky = rarer than both parents, 8 God), the first
+ * pet of every hybrid species (Wall of Firsts), and the view records of the newest BOOK_FULL stays' kids and parents plus every first and
+ * its parents, so the first pages and the Wall paint at once. Older pages ask for their few missing pets (V2Split.ensurePet). Display only. */
+const BOOK_SHARD = '99904', BOOK_FULL = 120;
+function bookOf(world, V, wornBy, tables, opt) {
+  const all = (world && world.pets) || [], by = (world && world.byId) || {};
+  const first = new Map();
+  all.forEach(p => { if (!p || p.species == null) return; const o = first.get(p.species); if (!o || (p.hatchBlock || 0) < (o.hatchBlock || 0) || ((p.hatchBlock || 0) === (o.hatchBlock || 0) && p.id < o.id)) first.set(p.species, p); });
+  const firstId = new Set(); first.forEach(p => firstId.add(p.id));
+  const isHy = sp => !!(V && V.isHybrid && V.isHybrid(sp));
+  const stays = all.filter(p => p && p.parents && p.parents.length === 2 && !((p.id | 0) === 1765 && p.dead));
+  stays.sort((a, b) => (b.hatchBlock || 0) - (a.hatchBlock || 0) || b.id - a.id);
+  const owners = [], om = new Map(), own = a => { if (!a) return -1; let i = om.get(a); if (i == null) { i = owners.length; owners.push(a); om.set(a, i); } return i; };
+  const rows = stays.map(c => { const A = by[c.parents[0]], B = by[c.parents[1]];
+    const f = (isHy(c.species) ? 1 : 0) | (firstId.has(c.id) ? 2 : 0) | (A && B && (c.tier || 0) > Math.max(A.tier || 0, B.tier || 0) ? 4 : 0) | (c.resurrected ? 8 : 0);
+    return [c.id, c.parents[0], c.parents[1], f, c.hatchBlock || 0, own(c.owner), own(A && A.owner), own(B && B.owner)]; });
+  const firsts = []; first.forEach(p => { if (isHy(p.species) && p.parents && p.parents.length === 2) firsts.push(p.id); });
+  firsts.sort((a, b) => ((by[a] && by[a].hatchBlock) || 0) - ((by[b] && by[b].hatchBlock) || 0) || a - b);
+  const want = new Set();
+  stays.slice(0, BOOK_FULL).forEach(c => { want.add(c.id); want.add(c.parents[0]); want.add(c.parents[1]); });
+  firsts.forEach(id => { const c = by[id]; want.add(id); if (c && c.parents) c.parents.forEach(x => want.add(x)); });
+  const pets = [];
+  want.forEach(id => { const p = by[id]; if (!p || ((p.id | 0) === 1765 && p.dead)) return; const rec = viewPet(p, wornBy.get(p.id) || [], tables, opt); rec.owner = p.owner || ''; pets.push(rec); });
+  return { rows: rows, owners: owners, firsts: firsts, pets: pets };
+}
 /* Recent burn lines (Nov 28 2026, same cause as the Live feed): a fast page's log was raw tag text from /xp/v1/sync (js/v2-view-log.js),
  * with no pet ids, gear ids or results, so the "while you were away" feed and cemetery animations (FIRST_WINDOW 432 blocks), the gear
  * "new" marks, the last Pepe Wheel spin and the burn log saw little or nothing. The replay's own lines for the last 432 blocks ride here
@@ -580,6 +608,7 @@ function write(dir, world, meta) {
   const st = stateOf(world, tip);
   const looksBy = looksByHolder(world);
   const live = liveOf(world, meta, wornBy, tables, opt);
+  let gbook = null; try { gbook = bookOf(world, meta && meta.ctx && meta.ctx.V2Rules, wornBy, tables, opt); } catch (e) { console.error('guest book: ' + String(e && e.message || e).split('\n')[0]); }
   let recent = null; try { recent = recentOf(world, tip); } catch (e) { console.error('recent log: ' + String(e && e.message || e).split('\n')[0]); }
   return spill().then(() => {
   const summary = {
@@ -622,6 +651,8 @@ function write(dir, world, meta) {
     live: live ? 'view/p/' + LIVE_SHARD + '.json' : undefined,
     /* the replay's burn lines of the last RECENT_BLOCKS blocks (see recentOf) */
     recentLog: recent ? 'view/p/' + RECENT_SHARD + '.json' : undefined,
+    /* Gooby's guest book: every stay and the Wall of Firsts (see bookOf) */
+    book: gbook ? 'view/p/' + BOOK_SHARD + '.json' : undefined,
     /* FAST WORLD STATE (see STATE_OWN / STATE_SKIP / STATE_SLIM): every other rules table, so a page reads what a replay reads */
     state: st.state,
     stateBig: st.big.length ? st.big : undefined
@@ -739,6 +770,11 @@ function write(dir, world, meta) {
     files++;
     bytes += writeJson(path.join(dir, 'owners.json'), owners); files++;
     if (recent) { bytes += writeJson(path.join(dir, 'p', RECENT_SHARD + '.json'), { v: 1, tip: tip, rsig: rsig, from: tip - RECENT_BLOCKS + 1, log: recent }); files++; }
+    if (gbook) {
+      const used = [], map = new Map();
+      gbook.pets.forEach(rec => { if (rec._h == null) return; const bh = hashes[rec._h]; let ix = map.get(bh); if (ix == null) { ix = used.length; used.push(bh); map.set(bh, ix); } rec._h = ix; });
+      bytes += writeJson(path.join(dir, 'p', BOOK_SHARD + '.json'), { v: 1, tip: tip, rsig: rsig, hashes: used, owners: gbook.owners, rows: gbook.rows, firsts: gbook.firsts, pets: gbook.pets }); files++;
+    }
     if (live) {
       const used = [], map = new Map();
       live.pets.forEach(rec => { if (rec._h == null) return; const bh = hashes[rec._h]; let ix = map.get(bh); if (ix == null) { ix = used.length; used.push(bh); map.set(bh, ix); } rec._h = ix; });
@@ -795,4 +831,4 @@ function writeShop(dir, world, meta) {
    * need a server repair; the p/ shard name works today, like the lead file (p/99900.json). Pet shards hold 2,000 ids each. */
   return { file: 'view/p/' + SHOP_SHARD + '.json', bytes: writeJson(path.join(dir, 'p', SHOP_SHARD + '.json'), pack), listings: pack.listings.length, open: pack.open };
 }
-module.exports = { genCounter, stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };
+module.exports = { bookOf, BOOK_SHARD, genCounter, stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };
