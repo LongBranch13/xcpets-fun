@@ -35,10 +35,18 @@ const shardArg = opt('--shard'), shard = shardArg ? shardArg.split('/').map(Numb
 if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { console.log('bad --shard ' + shardArg + ' (want K/N, 1 <= K <= N)'); process.exit(2); }
 /* Dec 4 2026: --times FILE lays newer CI times over the fixture (workflow tests: main's runs keep them fresh in the Actions cache, and one
  * 'times' job hands every part of a run the SAME file, so the parts always split the same list). */
+/* AFTER (Dec 4 2026): a test that reads what another test leaves in the run's shared folder (XP_FORK_DISK) starts only after that test
+ * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay;
+ * pantry-interactions-full reads pantry-interactions' live checkpoint. Each one still works alone (it builds what it misses). */
+const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js',
+  'pantry-interactions-full-test.js': 'pantry-interactions-test.js' };
 function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
   if (opt('--times')) try { Object.assign(ct, JSON.parse(fs.readFileSync(opt('--times'), 'utf8'))); } catch (e) {}
   const v = Object.values(ct).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 30, load = Array(n).fill(0), out = {}; if (opt('--replay-base')) load[0] = 900; /* part 1 also runs the 3 replay checks */
-  list.slice().sort((a, b) => (ct[b] || med) - (ct[a] || med) || (a < b ? -1 : 1)).forEach(f => { let k = 0; for (let i = 1; i < n; i++) if (load[i] < load[k]) k = i; load[k] += ct[f] || med; out[f] = k + 1; });
+  const has = new Set(list), lead = f => (AFTER[f] && has.has(AFTER[f]) ? lead(AFTER[f]) : f);
+  const wt = {}; list.forEach(f => { wt[lead(f)] = (wt[lead(f)] || 0) + (ct[f] || med); }); /* a leader carries its followers' time */
+  Object.keys(wt).sort((a, b) => wt[b] - wt[a] || (a < b ? -1 : 1)).forEach(f => { let k = 0; for (let i = 1; i < n; i++) if (load[i] < load[k]) k = i; load[k] += wt[f]; out[f] = k + 1; });
+  list.forEach(f => { out[f] = out[lead(f)]; });
   return out; }
 const SHARD_OF = shard ? shardOf(allTests, shard[1]) : null;
 const tests = shard ? allTests.filter(f => SHARD_OF[f] === shard[0]) : allTests;
@@ -90,7 +98,9 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
    * on CI three times on Dec 2 2026 next to the replays, on main and on PRs that change no page code. */
   const SOLO = new Set(['rare-unequip-perf-test.js', 'places-perf-test.js']);
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
-  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); } }));
+  const waitsOn = new Set(q.map(t => t.f)); /* AFTER: a follower waits until its leader (if in this run) has finished */
+  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f]));
+  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); waitsOn.delete(t.f); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
   const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = [];
   for (const r of results) {

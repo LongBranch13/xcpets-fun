@@ -69,8 +69,29 @@ function fullHash(ctx, rows, hashes, tip, dex, ops) {
   if ((ops || []).length) { const w = ctx.V2Rules.replay(rows, hashes, ops, { tip: tip, live: ctx.LiveEngine.RealCore, dex: dex || undefined }); return { h: stateHash(w), n: w.pets.length }; }
   let m = fullMemo.get(rows); if (!m) fullMemo.set(rows, m = new Map());
   const k = tip + '|' + (dex ? (m.dexIds = m.dexIds || new WeakMap()).get(dex) || (m.dexIds.set(dex, (m.nd = (m.nd || 0) + 1)), m.nd) : 0);
-  if (!m.has(k)) { const w = ctx.V2Rules.replay(rows, hashes, [], { tip: tip, live: ctx.LiveEngine.RealCore, dex: dex || undefined }); m.set(k, { h: stateHash(w), n: w.pets.length }); }
+  if (!m.has(k)) {
+    const f = refFile(rows, hashes, tip, dex); let got = null;
+    if (f) try { got = JSON.parse(fs.readFileSync(f, 'utf8')); if (!(got && typeof got.h === 'string' && got.n > 0)) got = null; } catch (e) { got = null; }
+    if (got) console.log('reference full replay read from this run\'s disk (' + path.basename(f) + ')');
+    else {
+      const w = ctx.V2Rules.replay(rows, hashes, [], { tip: tip, live: ctx.LiveEngine.RealCore, dex: dex || undefined }); got = { h: stateHash(w), n: w.pets.length };
+      if (f) try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.' + process.pid, JSON.stringify(got)); fs.renameSync(f + '.' + process.pid, f); } catch (e) { }
+    }
+    m.set(k, got);
+  }
   return m.get(k);
+}
+/* Dec 4 2026: the live parts (resume-equiv-live / -half / -back) each replayed the same live list in full with the plain rules for the
+ * same reference hash (~150 s each; -half and -back reached 600 s on a busy CI part). The hash goes in the run's shared folder
+ * (XP_FORK_DISK, set by tools/run-tests), keyed by every file the replay loads and its exact inputs, and tools/run-tests starts -half and
+ * -back only after -live (AFTER), so they read it. Run alone, a part replays it itself as before. Only the plain rules' answer is shared:
+ * every resumed (patched) replay still runs in its own test. */
+function refFile(rows, hashes, tip, dex) {
+  const d = process.env.XP_FORK_DISK; if (!d || d === '0') return null;
+  const h = crypto.createHash('sha256');
+  ['js/v2-resume.js'].concat(SCRIPTS).forEach(f => { h.update(f + '\0'); h.update(fs.readFileSync(path.join(ROOT, f))); });
+  h.update(JSON.stringify([tip, rows, Object.keys(hashes).sort().map(k => [k, hashes[k]]), dex || null]));
+  return path.join(d, 'resume-ref-' + h.digest('hex').slice(0, 40) + '.json');
 }
 const cpMemo = new WeakMap();
 function capture(ctx, w, seen, tip) {
