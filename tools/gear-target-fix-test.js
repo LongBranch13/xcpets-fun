@@ -115,7 +115,10 @@ if (rwPlan) { const R = w._rw[OWNER_TX], set = new Set(R.gids.concat((w._rw[GMON
    * its prize looked like a piece the re-wear created. */
   const rwTx = new Set([rwr, rw2, rwg].concat(rwgm).map(t => t.tx_hash)), w0 = play(extra.map(t => rwTx.has(t.tx_hash) ? Object.assign({}, t, { tag: hex('pet:hi') }) : t), G + 6), k0 = Object.keys(w0.items), k2 = Object.keys(w2.items);
   ok(k0.length === k2.length && k0.every(k => w2.items[k] && w2.items[k].owner === w0.items[k].owner) && Object.keys(w.items).every(k => w.items[k].owner === w2.items[k].owner), 're-wear: no piece created, destroyed or moved to another wallet (' + k2.length + ' pieces, same as without the re-wear burns)');
-  ok(Object.keys(w.items).filter(k => !set.has(k) && w.items[k].on !== w2.items[k].on).every(k => w2.items[k].on == null && (rwPick.indexOf(w.items[k].on) >= 0 && w.items[k].owner === OWNER || gmFed.indexOf(w.items[k].on) >= 0 && w.items[k].owner === GMONEY) || w.items[k].owner === W), 're-wear: other pieces touched only when a better noted piece took their slot on a picked pet');
+  /* Dec 4 2026 (red on a PR that touched no gear): compared with the tip world, a piece a pet lost in those blocks for the chain's own
+   * reasons (the pet died or was retired) looked like a piece the re-wear moved. Compare with the same blocks played without the burns. */
+  const offBy = Object.keys(w0.items).filter(k => !set.has(k) && w2.items[k] && w0.items[k].on !== w2.items[k].on);
+  ok(offBy.every(k => w2.items[k].on == null && (rwPick.indexOf(w0.items[k].on) >= 0 && w0.items[k].owner === OWNER || gmFed.indexOf(w0.items[k].on) >= 0 && w0.items[k].owner === GMONEY) || w0.items[k].owner === W), 're-wear: other pieces touched only when a better noted piece took their slot on a picked pet' + (offBy.length ? ' (' + offBy.length + ' moved)' : ''));
   const wornBy = {}; Object.keys(w2.items).forEach(k => { const g = w2.items[k]; if (g.on != null && rwPick.indexOf(g.on) >= 0) { const key = g.on + ':' + g.slot; wornBy[key] = (wornBy[key] || 0) + 1; } });
   ok(Object.values(wornBy).every(n => n === 1), 're-wear: one piece per slot on every picked pet');
   ok(lg(rwg).kind === 'rejected' && /no re-wear grant/.test(lg(rwg).msg), 're-wear: a wallet with no grant is refused [' + lg(rwg).msg + ']');
