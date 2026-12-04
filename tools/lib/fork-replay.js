@@ -68,7 +68,13 @@ function diskStore(rulesText) {
   const dir = process.env.XP_FORK_DISK || path.join(os.tmpdir(), 'xcp-fork-cache');
   const base = crypto.createHash('sha256').update(rulesText).update('\0').update(SCRIPTS.filter(f => f !== '@LIVE' && f !== 'js/v2-rules.js').map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
   const KEYS = ['tip', 'live', 'dex', '_forkSave'];
+  const WAIT_MS = (+process.env.XP_FORK_WAIT_S || 300) * 1000, held = new Set(), stats = { hits: 0, builds: 0, waits: 0 };
+  const sleep = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+  const release = lf => { if (held.delete(lf)) try { fs.unlinkSync(lf); } catch (e) { } };
+  process.on('exit', () => { [...held].forEach(release); });
   return {
+    stats,
     key(rows, hashes, opts, gates) {
       if (!Object.keys(opts).every(k => KEYS.indexOf(k) >= 0 || opts[k] === undefined)) return null;
       const h = crypto.createHash('sha256').update(base).update(JSON.stringify(gates)).update(String(opts.tip) + '|' + (opts.live ? 1 : 0) + '|')
@@ -76,18 +82,32 @@ function diskStore(rulesText) {
       const hk = Object.keys(hashes || {}).sort(); h.update(JSON.stringify(hk.map(k => [k, hashes[k]])));
       return h.digest('hex').slice(0, 40);
     },
+    /* Dec 3 2026: one builder per checkpoint. tools/run-tests runs 4 test files at once and they used to start together, all miss,
+     * and all replay the same chain side by side. Now the first one takes <key>.lock and builds; the others wait for its .v8 (sleeping,
+     * so the builder gets the CPU) and read it. A builder that dies (timeout, crash) is seen by its pid, and the next one builds. */
     get(k) {
-      try { const o = v8.deserialize(fs.readFileSync(path.join(dir, k + '.v8'))); if (!o || !o.snap) return null;
-        return { tip: o.tip, seen: o.seen, dex: o.dex, grand: o.grand, w: () => v8.deserialize(o.snap) }; } catch (e) { return null; }
+      const read = () => { try { const o = v8.deserialize(fs.readFileSync(path.join(dir, k + '.v8'))); if (!o || !o.snap) return null;
+        return { tip: o.tip, seen: o.seen, dex: o.dex, grand: o.grand, w: () => v8.deserialize(o.snap) }; } catch (e) { return null; } };
+      let got = read(); if (got) { stats.hits++; return got; }
+      const lf = path.join(dir, k + '.lock'), until = Date.now() + WAIT_MS;
+      while (Date.now() < until) {
+        try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(lf, String(process.pid), { flag: 'wx' }); held.add(lf); if ((got = read())) { release(lf); stats.hits++; return got; } stats.builds++; return null; }
+        catch (e) { if (e.code !== 'EEXIST') return null; }
+        let pid = 0; try { pid = +fs.readFileSync(lf, 'utf8'); } catch (e) { continue; }
+        if (!pid || !alive(pid)) { try { fs.unlinkSync(lf); } catch (e) { } continue; }
+        stats.waits++; sleep(1000); if ((got = read())) { stats.hits++; return got; }
+      }
+      stats.builds++; return null;
     },
     put(k, o) {
       try {
         fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, k + '.v8'), t = f + '.' + process.pid + '.tmp';
         fs.writeFileSync(t, v8.serialize(o)); fs.renameSync(t, f);
-        /* keep the 4 newest checkpoints (each is a few hundred MB) */
+        /* keep the 6 newest checkpoints (each is a few hundred MB) */
         const all = fs.readdirSync(dir).filter(x => x.endsWith('.v8')).map(x => ({ x, t: fs.statSync(path.join(dir, x)).mtimeMs })).sort((a, b) => b.t - a.t);
-        all.slice(4).forEach(a => { try { fs.unlinkSync(path.join(dir, a.x)); } catch (e) { } });
+        all.slice(6).forEach(a => { try { fs.unlinkSync(path.join(dir, a.x)); } catch (e) { } });
       } catch (e) { }
+      release(path.join(dir, k + '.lock'));
     }
   };
 }
