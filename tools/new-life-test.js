@@ -30,10 +30,14 @@ const V = load().V2Rules; /* read the gate without a replay */
  * differs rose or was Resurrected after the switch, so with the switch past the tip nothing can differ. Not mined: the real gate is replayed. */
 const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip;
 ok(GATE === 977500, 'gate is 977500 (' + (mined ? 'mined before' : 'ahead of') + ' the feed tip ' + tip + ')');
-const off = run(null).w;
+/* Dec 4 2026: two whole replays took up to 597 of the 600 s on CI. "Off" is now the world under the real gates (977,500, mined), read
+ * from fork-replay's shared disk checkpoint that other tests in the run already built (~1 s on a hit; a miss is one replay, as before).
+ * The early switch still differs from it only on pets that rose or were Resurrected after EARLY, which is what is checked below. */
+const FR = require('./lib/fork-replay'), ctxF = FR.load(), VF = ctxF.V2Rules, EF = ctxF.LiveEngine;
+const off = VF.replay(rows, Object.assign({}, ctxF.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: EF && EF.RealCore, dex: boot.dex, _forkSave: true });
 const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; delete o.hdH; /* hdH = the discard flag's history (anchored discards, 977,550): it records the same hd change */ return JSON.stringify(o); };
-if (!mined) { const at = run().w;
-  ok(JSON.stringify(at.pets) === JSON.stringify(off.pets) && JSON.stringify(at.log) === JSON.stringify(off.log), 'gate at its real block: replay identical to the gate switched off'); }
+if (!mined) { const at = run().w, off0 = run(null).w;
+  ok(JSON.stringify(at.pets) === JSON.stringify(off0.pets) && JSON.stringify(at.log) === JSON.stringify(off0.log), 'gate at its real block: replay identical to the gate switched off'); }
 const EARLY = 973772; /* the cemetery opened here: every raise and Resurrection in history comes after it */
 const on = run(EARLY).w;
 const rose = p => (p.zombie && p.zombie.raisedAt >= EARLY) || (p.zPast || []).some(z => z.raisedAt >= EARLY) || (p.resurrected && p.resurrected.block >= EARLY);
