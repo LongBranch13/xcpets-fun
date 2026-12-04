@@ -26,7 +26,7 @@
   var STAGES = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'], SKIN = { G: 1, g: 1, h: 1 }, SUIT = { K: 1, k: 1 };
   /* Keep Hatchling/Juvenile large enough that shades + lips still read */
   var SCALE = [0.6, 0.72, 0.82, 0.92, 0.98, 1.0];
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function el(x, y, cx, cy, rx, ry) { var a = (x - cx) / rx, b = (y - cy) / ry; return a * a + b * b; }
 
   /* Adult-space key. Ground ~28.5. Frame 3 = scratch (right hand slides). */
