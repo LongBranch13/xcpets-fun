@@ -53,8 +53,13 @@
   html body .fv3-tick{font-size:12px}
   html body .fv3-go{font-size:26px;white-space:nowrap;gap:10px}
   html body .fv3-egg{width:22px;height:26px}
+  /* new-player audit (Dec 3 2026): on a small phone the hatch belt pushed the one button below the first screen (iPhone SE: button top 618 of 568).
+     Title and button first, the live belt right under them. */
+  html body .hero.fv3{display:flex;flex-direction:column}
+  html body .hero.fv3>.fv3-belt{order:2;margin:14px auto 4px;width:100%}
   html.hd3 body #ccBar .cc-t{font-size:13px;margin:4px 0}
 }
+@media (max-width:390px){html body .fv3-go{font-size:22px;padding:12px 14px}}
 @media (prefers-reduced-motion:reduce){.fv3-go,.fv3-egg,.fv3-dot{animation:none}}
 /* one start on Home: the hero's button. The older start cards stay on Play. */
 body[data-v2page="front"] #uxpStart,body[data-v2page="front"] .uxp-quick,body[data-v2page="front"] #tutEntry{display:none!important}
@@ -64,3 +69,6 @@ html body .fv3-go.fv3-back{font-size:24px;padding:10px 22px;gap:10px;width:auto;
 html body .fv3-go.fv3-back .fv3-egg{width:20px;height:24px}
 html.fv3-quiet .fv3-dot{background:#9aa0a6;animation:none}html.fv3-quiet .fv3-tick b{color:#9aa0a6}
 @keyframes fv3New{0%{background:#ffd23f33}100%{background:transparent}}.fv3-tick.fv3-new{animation:fv3New 2s ease-out}
+/* first-home (Dec 3 2026): a brand-new visitor sees the game and its button first (js/boot-look.js sets html.fv-new) */
+html.fv-new #statusLine,html.fv-new #mainTop{display:none}
+html.fv-new #halvingRibbon{display:none}

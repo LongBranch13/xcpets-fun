@@ -12,7 +12,8 @@ import MEME_MOODS from './meme-moods.json'; /* Jake's memes by mood for the Swam
 import { autoTick, claimKeys, preview as autoPreview } from './auto.js';
 import { statusLines } from './fast.mjs';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
-import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeOf, realHeight } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */
 import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
@@ -495,7 +496,7 @@ async function cmdBurns(env) {
   let boot = null;
   try { const r = await fetch(SITE + "/api/boot.json", { cf: { cacheTtl: 120 } }); if (r.ok) boot = await r.json(); } catch (e) { console.log("boot load failed", e && e.message); }
   if (!boot || !Array.isArray(boot.rows)) return { text: "I could not load the burn numbers right now. Please try again shortly. " + SITE };
-  const feedTip = Number(boot.tip) || 0, chainTip = Math.max(feedTip, Number(await tipNow()) || 0);
+  const feedTip = Number(boot.tip) || 0, nowTip = Number(await realHeight()) || 0, /* the outside chain (tipNow falls back to the feed itself, which hides the lag) */ chainTip = Math.max(feedTip, nowTip);
   const s = burnStats(boot.rows, chainTip);
   let supplySats = 0n;
   try { const m = await (await fetch(SITE + "/api/meta.json", { cf: { cacheTtl: 120 } })).json(); if (m && m.supplyXCPETS != null) supplySats = BigInt(Math.round(Number(m.supplyXCPETS) * 1e8)) + s.allSats; } catch (e) {}
@@ -509,6 +510,8 @@ async function cmdBurns(env) {
     "\u26D3\uFE0F Today = chain day " + fmt(s.day) + ", since block " + fmt(s.dayStart) + "."
   ];
   if (chainTip - feedTip > 12) L.push("\u26A0\uFE0F The burn feed is " + fmt(chainTip - feedTip) + " blocks behind, so the newest burns may be missing.");
+  /* Dec 3 2026 (truth audit): with no chain height the lag can't be checked; say so instead of implying the feed is current */
+  else if (!nowTip) L.push("\u2754 I couldn't read the chain height just now, so I can't tell whether the newest burns are in yet.");
   L.push("As of block " + fmt(feedTip) + ". Every one of them gone forever. On purpose. \u{1F5FF} " + SITE);
   return { text: L.join("\n") };
 }
@@ -703,7 +706,7 @@ async function pageError(raw, env) {
   if (!raw || raw.length > 4000) return;
   let o; try { o = JSON.parse(raw); } catch (e) { return; }
   if (!o || typeof o !== 'object') return;
-  const r = { k: o.k === 'rejection' ? 'rejection' : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
+  const r = { k: ['rejection', 'caught', 'freeze'].indexOf(o.k) >= 0 ? o.k : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
   if (!r.m) return;
   const sigTxt = [r.k, r.m, r.f, r.l, r.b].join('|'), d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigTxt));
   const sig = Array.from(new Uint8Array(d).slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -717,7 +720,10 @@ async function pageError(raw, env) {
   const key = 'err:' + new Date(now).toISOString().slice(0, 10) + ':' + sig;
   let cur = null; try { cur = JSON.parse(await env.BUGS.get(key) || 'null'); } catch (e) { cur = null; }
   const pages = (cur && cur.pages) || []; if (pages.indexOf(r.p) < 0 && pages.length < 8) pages.push(r.p);
-  await env.BUGS.put(key, JSON.stringify(Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString() })), { expirationTtl: 21 * 86400 });
+  const row = Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString(), alerted: !!(cur && cur.alerted) });
+  const tell = PageAlert.due(cur, row); if (tell) row.alerted = true;
+  await env.BUGS.put(key, JSON.stringify(row), { expirationTtl: 21 * 86400 });
+  if (tell) for (const chat of await alertChats(env, storeOf(env))) { try { await tg(env, "sendMessage", { chat_id: chat, text: PageAlert.text(row), disable_web_page_preview: true }); } catch (e) { } }
 }
 
 const worker = {

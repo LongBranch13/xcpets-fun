@@ -74,16 +74,24 @@
     var holders = {}; st.list.forEach(function (e) { if (e.owner) holders[e.owner] = 1; });
     $('status').textContent = fmt(st.list.length) + ' living tokenized pet' + (st.list.length === 1 ? '' : 's') + ' from ' + fmt(Object.keys(holders).length) + ' holder' + (Object.keys(holders).length === 1 ? '' : 's') + '.';
     $('tgCount').textContent = show.length === st.list.length ? 'Showing all ' + fmt(show.length) + '.' : 'Showing ' + fmt(show.length) + ' of ' + fmt(st.list.length) + '.';
-    $('tgGrid').innerHTML = show.length ? show.map(tile).join('') : '<p class="muted small">No tokenized pets match.</p>';
+    /* pages of tiles (Dec 4 2026, tap robot: Newest first / Oldest first froze 1.1-1.8 s at 4x CPU as gmoney): every tap rebuilt all ~600 tiles.
+     * Now TG_STEP tiles and a Show more button that adds the next TG_STEP; a filter or order change starts again at the top. Display only. */
+    var grid = $('tgGrid'), more = $('tgMore'), left = show.length - st.n;
+    if (!more) { more = document.createElement('button'); more.type = 'button'; more.id = 'tgMore'; more.className = 'btn small'; more.style.margin = '12px auto'; more.style.display = 'block'; grid.parentNode.insertBefore(more, grid.nextSibling);
+      more.onclick = function () { st.n += TG_STEP; render(); }; }
+    more.style.display = left > 0 ? 'block' : 'none'; more.textContent = 'Show more (' + fmt(Math.max(0, left)) + ' left)';
+    grid.innerHTML = show.length ? show.slice(0, st.n).map(tile).join('') : '<p class="muted small">No tokenized pets match.</p>';
     swapArt();
   }
+  var TG_STEP = 60;
+  function again() { st.n = TG_STEP; render(); }
   function wire() {
     var sel = $('tgRarity'); RAR.forEach(function (r) { if (st.list.some(function (e) { return e.rarity === r; })) { var o = document.createElement('option'); o.value = r; o.textContent = r; sel.appendChild(o); } });
-    sel.onchange = function () { st.rarity = sel.value; render(); };
+    sel.onchange = function () { st.rarity = sel.value; again(); };
     var sp = $('tgSpecies'); st.list.map(function (e) { return e.species; }).filter(function (x, i, a) { return x && a.indexOf(x) === i; }).sort().forEach(function (x) { var o = document.createElement('option'); o.value = x; o.textContent = x; sp.appendChild(o); });
-    sp.onchange = function () { st.species = sp.value; render(); };
-    $('tgHolder').oninput = function () { st.holder = this.value; render(); };
-    var b = $('tgOrder'); b.onclick = function () { st.newest = !st.newest; b.setAttribute('aria-pressed', String(st.newest)); b.textContent = st.newest ? '⬇️ Newest first' : '⬆️ Oldest first'; render(); };
+    sp.onchange = function () { st.species = sp.value; again(); };
+    $('tgHolder').oninput = function () { st.holder = this.value; again(); };
+    var b = $('tgOrder'); b.onclick = function () { st.newest = !st.newest; b.setAttribute('aria-pressed', String(st.newest)); b.textContent = st.newest ? '⬇️ Newest first' : '⬆️ Oldest first'; again(); };
   }
   load().then(function (feed) {
     var went = 0; /* board-stall-1123: go() runs once, from the board read or from the 45 s safety below, and a failure shows on screen instead of a frozen 'Reading…' */

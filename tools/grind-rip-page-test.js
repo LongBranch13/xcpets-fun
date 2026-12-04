@@ -21,6 +21,7 @@ function chromium() { for (const p of [process.env.PW, 'playwright-core', 'playw
     const graves = [pet(3, { dead: true, neglected: true, deathBlock: Math.floor((V.clock(tip) - 300) / 144) * 144 }), pet(4, { dead: true, neglected: true, deathBlock: Math.floor((V.clock(tip) - 300) / 144) * 144, tier: 3 })];
     const w = { tip, pets: live.slice(), byId: {}, items: {}, itemList: [], log: [], grind: {}, cem: {}, fights: [], listings: [], swaps: [], quests: {} }; live.forEach(p => { w.byId[p.id] = p; });
     window.__w = w; window.__graves = graves; window.__sent = [];
+    try { localStorage.setItem('xcpets-grind-keep', '3'); } catch (e) { } /* 🥩 Everything: the default became 'Keep Legendaries' (Jake Dec 3 2026), and this test grinds both starved pets */
     window.V2Mock = { ME: A, world: () => w, state: () => ({ tip }) };
     window.V2Own = { pileIds: () => ({ 2: 1 }), isLiving: p => !p.dead, discarded: () => 'browser' };
     window.V2UI = { viewOnly: () => false, toast() {} };

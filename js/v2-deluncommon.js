@@ -18,7 +18,7 @@
   function init() {
     var D = window.__demo, rel = $('bulkAnchor'); if (!D || !rel || $('bDiscUnfed')) return;
     var b = document.createElement('button'); b.className = 'q'; b.id = 'bDiscUnfed'; b.type = 'button'; b.textContent = '🗑️ Discard unfed';
-    b.title = 'Discard every pet you have never fed. Free, only hidden in this browser, Undo anytime, no burn.'; rel.parentNode.insertBefore(b, rel.nextSibling);
+    b.title = 'Discard every pet you have never fed. ' + (window.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : 'Free, only hidden in this browser, Undo anytime, no burn.'); /* discard-words (Dec 3 2026): one sentence, V2PetDiscard.dw */ rel.parentNode.insertBefore(b, rel.nextSibling);
     var box = document.createElement('div'); box.className = 'reveal'; box.id = 'discUnfedBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'duTitle');
     box.innerHTML = '<div class="box"><h2 id="duTitle" class="sec">Discard unfed</h2><div id="duBody"></div><div class="row" style="justify-content:center"><button class="btn" id="duYes">🗑️ Discard these pets</button><button class="q" id="duNo">Cancel</button></div></div>';
     document.body.appendChild(box);
@@ -27,7 +27,7 @@
       var S = D.S(); prevSel = S.sel.slice(); S.sel = ids.slice(); D.selUi();
       $('duBody').innerHTML = '<p><b>Discard ' + ids.length.toLocaleString('en-US') + ' never-fed pet' + (ids.length > 1 ? 's' : '') + '?</b></p>' +
         '<div class="du-list">' + L.map(function (p) { return '<span class="du-pet" title="' + esc(p.name) + '"><canvas width="32" height="32" data-du="' + p.id + '"></canvas>#' + p.id + '</span>'; }).join('') + '</div>' +
-        '<p class="small"><b>Free, only hidden in this browser, Undo anytime, no burn.</b> They stay on chain; restore them from the <i>🗑️ Discard pile</i> at the bottom of My Pets.' + (D.keptIds && D.keptIds().length ? ' Starred pets are never discarded.' : '') + '</p>';
+        '<p class="small"><b>' + esc((window.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : 'Free, only hidden in this browser, Undo anytime, no burn.')) + '</b> Restore them from the <i>🗑️ Discard pile</i> at the bottom of My Pets.</p>';
       box.classList.add('on'); var w = D.world();
       if (R) box.querySelectorAll('[data-du]').forEach(function (c) { var p = w.byId[c.getAttribute('data-du')]; if (p) R.lazy(c, function () { return R.petFrames(p, w); }, true); }); };
     $('duNo').onclick = function () { box.classList.remove('on'); if (prevSel) { D.S().sel = prevSel; prevSel = null; D.selUi(); } };

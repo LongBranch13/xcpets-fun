@@ -159,19 +159,36 @@
     for (var r = 0; r < 2; r++) { var ry = 140 + r * 22; px(x, '#000', 16, ry, 22, 2); px(x, '#000', W - 38, ry, 22, 2); }
     for (var s = 0; s < 3; s++) { px(x, '#000', 20 + s * 7, 132, 2, 48); px(x, '#000', W - 34 + s * 7, 132, 2, 48); px(x, '#000', 19 + s * 7, 130, 4, 2); px(x, '#000', W - 35 + s * 7, 130, 4, 2); } }
   /* cem-raise-easy (Nov 24 2026): the REST sign hangs over the right gate post (it sat on the fence rails and looked cut off at the edge) */
-  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); px(x, '#000', bx - 1, by - 1, 26, 15); px(x, '#6b4a2a', bx, by, 24, 13); x.font = '4px "Press Start 2P", monospace'; x.textAlign = 'center'; x.fillStyle = '#f3e2b8';
-    x.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), bx + 12, by + 6); x.fillText('REST', bx + 12, by + 11); x.textAlign = 'left'; }
+  /* the sign is drawn once into its own small canvas and copied each frame (Dec 3 2026, G Money's 30k-pet wallet: drawing its two lines of
+   * text every frame was the scene's biggest cost, ~16% of the main thread at 4x CPU, the whole time the page was open) */
+  function board(x) { var bx = 282, by = 98; px(x, '#3e2a18', bx + 11, by + 12, 2, 7); var k = S.k || 1, key = S.total + '|' + k, B = S.board;
+    if (!B || B._key !== key) { B = S.board = document.createElement('canvas'); B._key = key; B.width = Math.ceil(26 * k); B.height = Math.ceil(15 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(0, 0, 26, 15); y.fillStyle = '#6b4a2a'; y.fillRect(1, 1, 24, 13); y.font = '4px "Press Start 2P", monospace'; y.textAlign = 'center'; y.fillStyle = '#f3e2b8';
+      y.fillText(S.total > 999 ? Math.round(S.total / 100) / 10 + 'K' : String(S.total), 13, 7); y.fillText('REST', 13, 12);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.boardWait) { S.boardWait = 1; document.fonts.ready.then(function () { S.board = null; }); } }
+    x.drawImage(B, 0, 0, B.width, B.height, bx - 1, by - 1, 26, 15); }
   /* tap tags: a small pixel label that bobs under the altar and the candle circle, so both read as things to press */
-  function tag(x, s, cx, y, t, hv, col) { x.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 6, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
-    px(x, '#000', a - 1, b - 1, w + 2, 9); px(x, hv ? '#ffc93c' : col, a, b, w, 7); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, hv ? '#ffc93c' : col, Math.round(cx), b - 2, 1, 2);
-    x.fillStyle = '#140f24'; x.textAlign = 'center'; x.fillText(s, Math.round(cx), b + 5.5); x.textAlign = 'left'; }
+  /* the label is drawn once per text, colour and scale into a small canvas and copied each frame (Dec 3 2026: text every frame was the scene's
+   * biggest cost on G Money's page, see board) */
+  function tagImg(s, bg) { var k = S.k || 1, key = s + '|' + bg + '|' + k, T = S.tags || (S.tags = {}), C = T[key]; if (C) return C;
+    var m = document.createElement('canvas').getContext('2d'); m.font = '4px "Press Start 2P", monospace'; var w = Math.ceil(m.measureText(s).width) + 6;
+    C = document.createElement('canvas'); C.w = w; C.width = Math.ceil((w + 2) * k); C.height = Math.ceil(9 * k); var y = C.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+    y.fillStyle = '#000'; y.fillRect(0, 0, w + 2, 9); y.fillStyle = bg; y.fillRect(1, 1, w, 7); y.font = '4px "Press Start 2P", monospace'; y.fillStyle = '#140f24'; y.textAlign = 'center'; y.fillText(s, 1 + w / 2, 6.5);
+    T[key] = C; if (document.fonts && document.fonts.status !== 'loaded' && !S.tagWait) { S.tagWait = 1; document.fonts.ready.then(function () { S.tags = {}; S.board = null; }); } return C; }
+  function tag(x, s, cx, y, t, hv, col) { var bg = hv ? '#ffc93c' : col, C = tagImg(s, bg), w = C.w, a = Math.round(cx - w / 2), b = y + (reduced() || hv ? 0 : Math.round(Math.sin(t / 380)));
+    x.drawImage(C, 0, 0, C.width, C.height, a - 1, b - 1, w + 2, 9); px(x, '#000', Math.round(cx) - 1, b - 3, 3, 2); px(x, bg, Math.round(cx), b - 2, 1, 2); }
   function outline(x, a, b, w, h) { x.strokeStyle = '#ffc93c'; x.lineWidth = 1; x.strokeRect(a + 0.5, b + 0.5, w - 1, h - 1); }
   function mort(x, t) { var m = MORT, sw = reduced() ? 0 : Math.round(Math.sin(t / 500)), hv = S.hov === 'mort' || S.sel === 'mort';
     px(x, '#000', m.x - 5, m.y - 26, 12, 27); px(x, '#3a3046', m.x - 4, m.y - 16, 10, 15); px(x, '#c9a27a', m.x - 3, m.y - 23, 8, 7); px(x, '#000', m.x - 1, m.y - 20, 1, 1); px(x, '#000', m.x + 3, m.y - 20, 1, 1); px(x, '#8c8c96', m.x - 3, m.y - 17, 8, 2);
     px(x, '#1c1824', m.x - 5, m.y - 26, 12, 3); px(x, '#1c1824', m.x - 3, m.y - 29, 8, 3); px(x, '#2a2232', m.x - 4, m.y - 1, 4, 2); px(x, '#2a2232', m.x + 2, m.y - 1, 4, 2);
     var lx = m.x + 9, ly = m.y - 12 + sw; px(x, '#000', lx - 1, ly - 1, 6, 8); px(x, '#ffd166', lx, ly + 1, 4, 5); px(x, '#fff3b0', lx + 1, ly + 2, 2, 2); x.save(); x.globalAlpha = 0.1; px(x, '#ffd166', lx - 4, ly - 4, 12, 14); x.restore();
     if (hv) outline(x, m.x - 7, m.y - 31, 22, 33); S.hits.push({ x: m.x - 7, y: m.y - 31, w: 22, h: 33, k: 'mort' }); }
-  function bubble(x, s, bx, by) { x.font = '5px "Press Start 2P", monospace'; var w = Math.ceil(x.measureText(s).width) + 8; bx = Math.max(2, Math.min(W - w - 2, bx)); px(x, '#000', bx + 1, by + 1, w, 11); px(x, '#fff8e1', bx, by, w, 11); px(x, '#fff8e1', bx + 4, by + 11, 3, 3); x.fillStyle = '#1b1b1b'; x.fillText(s, bx + 4, by + 8); return { x: bx, y: by, w: w + 1, h: 14 }; }
+  function bubble(x, s, bx, by) { var k = S.k || 1, B = S.bub; /* drawn once per line and scale, copied each frame (see tagImg) */
+    if (!B || B._key !== s + '|' + k) { var m = document.createElement('canvas').getContext('2d'); m.font = '5px "Press Start 2P", monospace'; var w0 = Math.ceil(m.measureText(s).width) + 8;
+      B = S.bub = document.createElement('canvas'); B._key = s + '|' + k; B.w = w0; B.width = Math.ceil((w0 + 1) * k); B.height = Math.ceil(14 * k); var y = B.getContext('2d'); y.setTransform(k, 0, 0, k, 0, 0); y.imageSmoothingEnabled = false;
+      y.fillStyle = '#000'; y.fillRect(1, 1, w0, 11); y.fillStyle = '#fff8e1'; y.fillRect(0, 0, w0, 11); y.fillRect(4, 11, 3, 3); y.font = '5px "Press Start 2P", monospace'; y.fillStyle = '#1b1b1b'; y.fillText(s, 4, 8);
+      if (document.fonts && document.fonts.status !== 'loaded' && !S.bubWait) { S.bubWait = 1; document.fonts.ready.then(function () { S.bub = null; }); } }
+    var w = B.w; bx = Math.max(2, Math.min(W - w - 2, bx)); x.drawImage(B, 0, 0, B.width, B.height, bx, by, w + 1, 14); return { x: bx, y: by, w: w + 1, h: 14 }; }
   /* the seance circle (restored Oct 29 2026 from the earlier scene art, drawing unchanged; moved right of the path so the REST sign stays clear): six candles round a moon stone, lit while a seance panel is open */
   /* shared 8-bit candle bits: a flickering flame (3 shapes), a stepped glow and a smoke thread that drifts up and fades */
   function flame(x, cx, top, t, i, col, core, big) { var rm = reduced(), k = rm ? 0 : Math.floor(t / 110 + rnd(i) * 7 + Math.sin(t / 370 + i) * 1.5) % 3, sw = rm ? 0 : [0, -1, 1][Math.floor(t / 190 + i * 3) % 3], fh = 3 + (k === 1 ? 1 : 0) + (big || 0);
@@ -217,7 +234,17 @@
       flame(x, cx, cy - h, t, j + 31, col, lit || fl > 0.1 ? '#e6ffd8' : '#fff3b0', big); smoke(x, cx, cy - h - 4 - big, t, j + 21, 2); });
     if (lit && !rm) { for (var s = 0; s < 6; s++) { var k = (t / 900 + s / 6) % 1, sx = a.x + a.w / 2 - 6 + ((s * 7) % 12) + Math.round(Math.sin(t / 300 + s) * 2); x.save(); x.globalAlpha = (1 - k) * 0.6; px(x, s % 2 ? '#7dff6a' : '#c9ffb0', sx, Math.round(a.y + 4 - k * 22), 1, 1); x.restore(); } }
     if (hv) outline(x, a.x - 3, a.y - 9, a.w + 6, a.h + 10); tag(x, 'RAISE', a.x + a.w / 2, a.y + 34, t, hv, '#fff3b0'); S.hits.push({ x: a.x - 3, y: a.y - 9, w: a.w + 6, h: a.h + 10, k: 'altar' }); }
-  function draw(t) { var x = S.x; if (!x) return; if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
+  /* SCENE BUDGET (Dec 3 2026, place audit 4: on Evan's wallet at 4x CPU the scene's frames were ~40% of the main thread while the altar and the
+   * zombie feed sheet were busy, so their taps froze ~1 s): the pixel scene draws at most ~24 frames a second (FRAME_MS; its motion is slow sine
+   * bobbing, so nobody sees the difference), and not at all while a full-screen sheet (#cemSac) covers it: it looks again twice a second. */
+  var FRAME_MS = 40;
+  /* also while the altar is open (Dec 3 2026, Jake's cemetery freeze report): with a big Discard pile the scene behind the altar took ~25% of the
+   * main thread at 4x CPU while the altar's own canvas, tiles and slider were working. */
+  function covered() { var e = document.getElementById('cemSac'), a = document.getElementById('cemAltar'); return !!(e && e.isConnected) || !!(a && !a.hidden && a.firstChild); }
+  function draw(t) { var x = S.x; if (!x) return;
+    if (S.drawn && t - S.drawn < FRAME_MS && S.raf) { S.raf = !reduced() && !S.off && !S.hid ? requestAnimationFrame(draw) : 0; return; }
+    if (covered()) { S.raf = 0; if (!S.cw) S.cw = setTimeout(function () { S.cw = 0; kick(); }, 500); return; } S.drawn = t;
+    if (window.V2Sharp) V2Sharp.begin(x, S.k); else x.imageSmoothingEnabled = false; S.hits = [];
     if (!S.sky) S.sky = buildSky(); if (!S.layer) S.layer = buildLayer();
     sky(x, t); x.drawImage(S.layer, 0, HZ, W, H - HZ, 0, HZ, W, H - HZ); fog(x, t); wisps(x, t); gate(x); board(x); seance(x, t); altar(x, t); mort(x, t);
     if (!reduced() && t - S.lt > 12000) { S.lt = t; S.line = (S.line + 1) % LINES.length; } var top = []; if (S.say || (!reduced() && t - S.lt < 4000)) top.push(bubble(x, S.say || LINES[S.line], MORT.x - 6, MORT.y - 64));
@@ -300,6 +327,8 @@
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
     var FER = CE.FERAL || 432, CRU = CE.CRUMBLE || 432, food = v.mfed ? 100 : v.feral ? Math.round(100 * Math.max(0, v.crumbleIn) / CRU) : Math.round(100 * Math.max(0, v.hungerLeft) / FER);
     var foodTxt = v.mfed ? 'Never hungry' : v.feral ? 'Starving · dust (gone forever) in ' + tm(v.crumbleIn) : 'Feral in ' + tm(v.hungerLeft);
+    /* the bar's own label is 7px pixel type in a ~200px bar (cut off on tablets): keep it short; the full line stays in its title and aria label */
+    var foodBar = v.feral && !v.mfed ? 'Dust in ' + tm(v.crumbleIn) : foodTxt;
     var pts = res.points + (res.bonus || 0), ready = res.points >= min, haloPct = Math.min(100, Math.round(100 * res.points / min));
     /* ONE SACRIFICE (rules gate V.oneSacOn): one button feeds, powers and fills the halo bar (0 to 100); the bar shows 100, not the minimum */
     var one = !!(V.oneSacOn && V.oneSacOn(b)), FULL = res.full || 100; if (one) haloPct = Math.min(100, Math.round(100 * res.points / FULL));
@@ -309,7 +338,10 @@
     var resB = function (main) { return '<button type="button" class="btn' + (main ? ' cv2-gold' : ' ghost cv2-small') + '" data-res="' + p.id + '"' + (ready ? '' : ' disabled title="Needs ' + min + ' halo points"') + '>😇 Resurrect · ' + Math.round(res.chance * 100) + '%' + (main ? ' <small>' + fmt(V.cemCost(w, 'resurrect', b)) + '</small>' : '') + '</button>'; };
     var acts = '', why = '';
     if (on && mine) {
-      if (v.feral || (!v.mfed && v.hungerLeft <= 144)) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
+      /* CURED (Dec 3 2026, place audit 4: Evan's cured zombies showed "Add halo points" and "Resurrect 62%"): the rules refuse every meal,
+       * halo pledge and Resurrection of a Mythic-fed zombie (cemHandle / cemSendWhy 'cured forever'), so its card offers none of them. */
+      if (v.mfed) { acts = ''; why = '<b>Cured by a Mythic meal.</b> It never gets hungry and can never be hunted. A cured zombie takes no halo points and can\'t try a Resurrection: it stays your zombie for good.'; }
+      else if (v.feral || v.hungerLeft <= 144) { acts = feed(true) + halo(false) + (ready ? resB(false) : ''); why = v.feral ? '<b>Anyone can hunt it now.</b> If their pet wins, the zombie becomes theirs. Feed it to make it safe.' : 'Feed it within ' + tm(v.hungerLeft) + ' or it goes feral and can be hunted.'; }
       else if (ready) { acts = resB(true) + halo(false) + (v.mfed ? '' : feed(false));
         /* honest-mg-copy + mg-odds-ceiling: on a violet (Mythic) grave the roll is one try and the odds stop at the rules' ceiling. */
         var cl = p.mgDead && window.V2MgRoad ? V2MgRoad.capLine(w, p, b) : '';
@@ -320,7 +352,7 @@
       if (mv && mv.unleash) why += '<br>💜 <b>Unleashed:</b> it eats one of your Mythics in ' + tm(mv.unleash.left) + '.';
       /* mg-fast-world: without w.cem.mg this page cannot see a pending unleash or the 30-day wallet gap, so it must not
        * offer the burn (the rules would reject it and the XCPETS would be spent for nothing). */
-      else if (mv && v.feral && (!mv.unleashWhy || (/no Mythic it could eat/.test(mv.unleashWhy) && V.mgSafeOn && V.mgSafeOn(b) && w.pets.some(function (q) { return q.owner === ME && q.mgSafe === ME && V.mgEdibleWhy(w, q, ME, b) === 'kept safe by you'; }))) && !(window.V2MgRoad && !V2MgRoad.mgReady(w))) { acts += '<a class="btn ghost cv2-small cv2-violet" href="play.html#act-unleash-' + p.id + '" title="It eats one of your Mythics held 30 days, is cured for good, and the Mythic leaves a violet grave you can raise into a Mythic God. ' + (V.mgSafeOn && V.mgSafeOn(b) ? 'Tick 🛡️ Safe on the Mythics you want to keep.' : 'Once every 30 days.') + ' Opens the Unleash check on Play.">💜 Unleash on a Mythic</a>'; } }
+      else if (mv && v.feral && (!mv.unleashWhy || (/no Mythic it could eat/.test(mv.unleashWhy) && V.mgSafeOn && V.mgSafeOn(b) && V2Own.ownerPets(w, ME).some(function (q) { return q.owner === ME && q.mgSafe === ME && V.mgEdibleWhy(w, q, ME, b) === 'kept safe by you'; }))) && !(window.V2MgRoad && !V2MgRoad.mgReady(w))) { acts += '<a class="btn ghost cv2-small cv2-violet" href="play.html#act-unleash-' + p.id + '" title="It eats one of your Mythics held 30 days, is cured for good, and the Mythic leaves a violet grave you can raise into a Mythic God. ' + (V.mgSafeOn && V.mgSafeOn(b) ? 'Tick 🛡️ Safe on the Mythics you want to keep.' : 'Once every 30 days.') + ' Opens the Unleash check on Play.">💜 Unleash on a Mythic</a>'; } }
     else if (on && !mine) {
       if (ME && v.feral && !v.mfed) { acts = '<button type="button" class="btn cv2-red" data-hunt="' + p.id + '">⚔️ Hunt it <small>' + fmt(V.cemCost(w, 'hunt', b)) + '</small></button>'; why = '<b>Feral:</b> win the fight and this zombie is yours.'; }
       else why = v.mfed ? 'Cured by a Mythic meal: it can never be hunted.' : v.feral ? 'Feral: connect a wallet to hunt it.' : 'Fed, so it can’t be hunted. It goes feral in ' + tm(v.hungerLeft) + ' unless its owner feeds it.'; }
@@ -329,7 +361,7 @@
       '<div class="cv2-zrow"><span class="cv2-state s-' + st0[0] + '">' + st0[1] + '</span> <span class="cv2-lvl">' + esc(String(v.milestone || '').toUpperCase()) + ' · ⚡ ' + fmt(v.power) + '</span></div>' +
       '<div class="small muted" title="Power compared with when it died; it can grow to ' + v.cap + ' times">' + v.times.toFixed(2) + '× its death power (max ' + v.cap + '×)</div>' +
       (R.eraChip ? R.eraChip(w, p) : '') +
-      '<div class="cv2-bar cv2-food' + (v.feral ? ' bad' : st0[0] === 'hungry' ? ' warn' : '') + '" role="img" aria-label="' + esc(foodTxt) + '" title="' + esc(foodTxt) + (v.mfed ? '' : ' (' + fmt(v.feral ? v.crumbleIn : v.hungerLeft) + ' blocks)') + '"><i style="width:' + food + '%"></i><em>' + esc(foodTxt) + '</em></div>' +
+      '<div class="cv2-bar cv2-food' + (v.feral ? ' bad' : st0[0] === 'hungry' ? ' warn' : '') + '" role="img" aria-label="' + esc(foodTxt) + '" title="' + esc(foodTxt) + (v.mfed ? '' : ' (' + fmt(v.feral ? v.crumbleIn : v.hungerLeft) + ' blocks)') + '"><i style="width:' + food + '%"></i><em>' + esc(foodBar) + '</em></div>' +
       (v.mfed && !res.min ? '' : '<div class="cv2-bar cv2-halobar" role="img" aria-label="Halo points ' + res.points + ' of ' + min + '"><i style="width:' + haloPct + '%"></i><em>Halo ' + res.points + (res.bonus ? ' + ' + res.bonus : '') + ' / ' + (one ? FULL + (res.points >= FULL ? ' · full' : ready ? ' · can try' : ' · try from ' + min) : min + (ready ? ' · ready' : '')) + '</em></div>') +
       (why ? '<p class="small cv2-why">' + why + '</p>' : '') + (acts ? '<div class="cv2-zact">' + acts + '</div>' : '') +
       '<div class="small muted cv2-zown">owner ' + esc(sa(p.owner)) + (mine ? ' (you)' : '') + (v.by && v.by !== p.owner ? ' · raised by ' + esc(sa(v.by)) : '') + (v.meals ? ' · ' + v.meals + ' meal' + (v.meals === 1 ? '' : 's') : '') + '</div></div>'; }
@@ -377,7 +409,12 @@
       var t = $('cemStage'), c2 = t.value; t.innerHTML = '<option value="">All stages</option>' + Object.keys(sg).sort(function (a, c) { return a - c; }).map(function (k) { return '<option value="' + k + '">' + esc(sg[k]) + '</option>'; }).join(''); t.value = c2; if (t.value !== c2) t.value = ''; }
     function gateLine() { return on ? (pub ? '' : ' 🧪 Owner test: until launch only grave #' + CE.OWNER_GRAVE + ' can be raised, by the owner wallet.') : ' 🕯️ Raising the dead opens at block ' + (gate == null ? '(set at launch)' : fmt(gate)) + '; until then the finder is read-only.'; }
     function graveCount() { return st.total || (st.index ? st.index.length : 0); }
-    function status() { $('status').textContent = fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.' + gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : ''); }
+    /* FLOW (Dec 3 2026, place audit 4, Jake: "offer better UI and flow"): on a phone the "Do this next" card (a feral zombie, a Resurrection
+     * that's ready) sat ~1,500 px down, under the scene, the guide and a long paragraph of rules. The paragraph is now one line with the rules
+     * folded under "Fine print", and "Do this next" sits right under the scene (see nextBox below). */
+    function status() { var el = $('status'), fine = (gateLine() + (V.retireDeadBanner ? ' ' + V.retireDeadBanner(b) : '')).trim();
+      el.innerHTML = esc(fmt(graveCount()) + ' grave' + (graveCount() === 1 ? '' : 's') + ' from every player. Any of them can be raised as your zombie.') + (fine ? ' <button type="button" class="linkish cv2-fine" aria-expanded="false">Fine print ▾</button><span class="cv2-fine-t" hidden> ' + esc(fine) + '</span>' : '');
+      var fb = el.querySelector('.cv2-fine'); if (fb) fb.onclick = function () { var t = el.querySelector('.cv2-fine-t'), op = !!t.hidden; t.hidden = !op; fb.setAttribute('aria-expanded', String(op)); fb.textContent = op ? 'Fine print ▴' : 'Fine print ▾'; }; }
     function canRaise(p) { if (!on || !p || !p.raisable) return false; var wp = w.byId && w.byId[p.id]; if (p.restOwner) return !!(ME === p.restOwner && wp && !V.cemGraveWhy(w, wp, ME, b)); if (!pub) return p.id === CE.OWNER_GRAVE && ME === CE.OWNER; if (wp && V.cemGraveWhy && V.cemGraveWhy(w, wp, ME, b)) return false; return true; }
     /* grave-engrave: "you can afford it" = you can raise this grave and your Discard pile holds a living pet of the rarity it needs.
      * The pile's best rarity is worked out once per page paint (myBest), never per card. */
@@ -421,7 +458,7 @@
     var door = (function () { try { return sessionStorage.getItem('xcpets-cem-door') || ''; } catch (e) { return ''; } })();
     var doorBar = document.createElement('div'); doorBar.className = 'cv2-doors'; doorBar.id = 'cemDoors'; doorBar.setAttribute('role', 'tablist'); doorBar.setAttribute('aria-label', 'What do you want to do?');
     var nextBox = document.createElement('div'); nextBox.className = 'cv2-next'; nextBox.id = 'cemNext'; nextBox.hidden = true;
-    zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs);
+    var sc0 = $('cemCard') || $('cemScene'); if (sc0 && sc0.parentNode) sc0.parentNode.insertBefore(nextBox, sc0.nextSibling); else zs.parentNode.insertBefore(nextBox, zs); zs.parentNode.insertBefore(doorBar, zs); /* FLOW: the one most urgent thing right under the scene */
     function setDoor(k, user) { door = k; if (user) { try { sessionStorage.setItem('xcpets-cem-door', k); } catch (e) {} }
       var raise = k === 'raise'; zombies(); }
     function into(el) { if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start', behavior: reduced() ? 'auto' : 'smooth' }); }
@@ -490,8 +527,9 @@
       else if ((z = t.getAttribute('data-res'))) go([V.cemPlan(w, 'resurrect', +z, null, b)], resTitle(w, V, +z, b)); });
     function pager(el, pages) { if (pages <= 1) { el.innerHTML = ''; return; } var bt = function (k, t, dis) { return '<button type="button" class="q" data-pg="' + k + '"' + (dis ? ' disabled' : '') + '>' + t + '</button>'; };
       el.innerHTML = bt('first', '⏮ First', !st.page) + bt('prev', '◀ Prev', !st.page) + '<label class="small">Page <input type="number" min="1" max="' + pages + '" value="' + (st.page + 1) + '" data-pgin aria-label="Page number"> of ' + fmt(pages) + '</label>' + bt('next', 'Next ▶', st.page >= pages - 1) + bt('last', 'Last ⏭', st.page >= pages - 1); }
+    function emptyMsg() { var on = onFilters(); return '<p class="muted small">No grave matches' + (on.length ? ' these filters: <b>' + esc(on.join(' + ')) + '</b>.' : '.') + ' Try a pet number, a name, a species or a full owner address' + (on.length || st.q ? ', or <button type="button" class="btn ghost cv2-small" id="cemAll">Show every grave</button>' : '') + '</p>'; }
     function paint() { var pages = Math.max(1, Math.ceil((st.matched || 0) / PER)); st.page = Math.max(0, Math.min(st.page, pages - 1)); var L = st.list || [];
-      st.best = myBest(); tombs.innerHTML = L.length ? L.map(tomb).join('') : '<p class="muted small">No grave matches. Try a pet number, a name, a species or a full owner address, or clear a filter.</p>';
+      st.best = myBest(); tombs.innerHTML = L.length ? L.map(tomb).join('') : emptyMsg();
       /* stones-in-slices (Dec 2 2026): the 60 stones of a page were drawn in one task (~0.2-0.6 s at laptop speed, on every sort, filter, page
        * and world update). They are drawn top first in ~10 ms slices now; a newer paint stops an older one. */
       var tok = st.paintTok = (st.paintTok || 0) + 1;
@@ -500,9 +538,14 @@
         if (i < L.length) setTimeout(slice, 0); })(); });
       pager(pTop, pages); pager(pBot, pages); }
     function ask() { var dd = st.days ? st.days.split('-') : null, q = { page: st.page, per: PER, sort: st.sort, tier: st.tier, stage: st.stage, diff: st.diff, raisable: !!st.raisable, open: !!st.open, mine: !!st.mine, owner: ME || '', sp: st.sp, meals: st.q.trim() ? '' : st.meals, text: st.q };
-      if (dd) { q.minDays = +dd[0]; if (dd[1] !== '') q.maxDays = +dd[1]; } return q; }
+      if (dd) { q.minDays = +dd[0]; if (dd[1] !== '') q.maxDays = +dd[1]; }
+      /* a grave asked for by its number (#127721, a link to a tomb) is found whatever the filters say (Easy hid a Legendary grave's own link) */
+      if (/^#\d+$/.test(st.q.trim())) { q.tier = q.stage = q.diff = q.sp = q.meals = ''; q.raisable = q.open = q.mine = false; delete q.minDays; delete q.maxDays; }
+      return q; }
     function showPage(out) { st.list = out.rows || []; st.matched = out.matched || 0; if (out.page != null) st.page = out.page; if (out.total != null) st.total = out.total; S.total = st.total || st.matched;
-      var q = st.q.trim(); $('cemMsg').innerHTML = fmt(st.matched) + ' grave' + (st.matched === 1 ? '' : 's') + (q ? ' for "' + esc(q) + '"' : '') + ' · sorted ' + esc((SORTS.filter(function (s) { return s[0] === st.sort; })[0] || SORTS[0])[1].replace(/^[^A-Za-z]+/, '').toLowerCase()) + (st.matched > PER ? ' · page ' + fmt(st.page + 1) + ' of ' + fmt(Math.ceil(st.matched / PER)) : '');
+      var q = st.q.trim(); $('cemMsg').innerHTML = fmt(st.matched) + ' grave' + (st.matched === 1 ? '' : 's') + (q ? ' for "' + esc(q) + '"' : '') + ' · sorted ' + esc((SORTS.filter(function (s) { return s[0] === st.sort; })[0] || SORTS[0])[1].replace(/^[^A-Za-z]+/, '').toLowerCase()) + (st.matched > PER ? ' · page ' + fmt(st.page + 1) + ' of ' + fmt(Math.ceil(st.matched / PER)) : '') +
+        /* the door counts every grave; the list says which filters make its number smaller (gmoney: door 166,457, list 80,275) */
+        (function () { var on = onFilters(); return on.length && st.total && st.matched < st.total ? ' · of ' + fmt(st.total) + ', filtered: ' + esc(on.join(' + ')) : ''; })();
       quick(); paint(); }
     function apply(keepPage, done) { if (!keepPage) st.page = 0; var q = ask();
       function finish(out) { showPage(out); if (done) done(); }
@@ -520,13 +563,23 @@
       var base = !st.tier && !st.stage && !st.days && !st.sp && !st.meals && !st.q;
       set('cemPower', st.sort === 'strongest' && base && !st.diff && !st.open && !st.mine); set('cemRarest', st.sort === 'rarest' && st.raisable && base && !st.diff && !st.mine); set('cemEasiest', st.sort === 'strongest' && st.diff === 'easy' && st.raisable && base && !st.mine); set('cemFresh', st.sort === 'newest' && st.days === '0-1' && !st.mine); set('cemOpen', !!st.open); set('cemMine', !!st.mine); }
     function sync() { $('cemSort').value = st.sort; $('cemTier').value = st.tier; $('cemStage').value = st.stage; $('cemDays').value = st.days; $('cemDiff').value = st.diff; $('cemRaisable').checked = st.raisable; $('cemSp').value = st.sp; $('cemMeals').value = st.meals; $('cemFind').value = st.q; }
+    /* filters-never-contradict (Dec 3 2026, Jake: "there are now zero legendary and zero rare graves"): the page opens on Easiest
+     * (Difficulty Easy = a Common or Uncommon grave), so picking Rare or Legendary in the Rarity box matched nothing while 50k+ such graves
+     * were there. A Rarity pick now drops a Difficulty it can't meet and the other way round (Easy = Common/Uncommon, Medium = Rare,
+     * Hard = Legendary or a Mythic grave), and an empty list says which filters are on with one tap to show every grave. */
+    function clash() { if (st.tier === '' || st.tier == null || !st.diff || st.diff === 'closed') return false; var t = +st.tier;
+      return st.diff === 'easy' ? t >= 2 : st.diff === 'medium' ? t !== 2 : st.diff === 'hard' ? t < 2 : false; }
+    function onFilters() { var on = [], o = function (id) { var e = $(id), x = e && e.querySelector && e.querySelector('option[value="' + e.value + '"]'); return x ? x.textContent.replace(/\s*\(.*$/, '') : ''; };
+      if (st.tier !== '') on.push('Rarity ' + o('cemTier')); if (st.diff) on.push('Difficulty ' + o('cemDiff')); if (st.stage !== '') on.push('Stage ' + o('cemStage')); if (st.days) on.push('Days dead ' + o('cemDays'));
+      if (st.sp) on.push('Species ' + o('cemSp')); if (st.meals) on.push(o('cemMeals')); if (st.raisable) on.push('Raisable only'); if (st.open) on.push('Open graves'); if (st.mine) on.push('My pets');
+      return on.filter(Boolean); }
     function reset() { st.tier = st.stage = st.days = st.diff = st.sp = st.meals = st.q = ''; st.raisable = false; st.open = false; st.mine = false; }
     function onPager(e) { var t = e.target.closest('[data-pg]'); if (!t) return; var pages = Math.ceil((st.matched || 0) / PER) || 1, k = t.getAttribute('data-pg'); st.page = k === 'first' ? 0 : k === 'last' ? pages - 1 : k === 'prev' ? st.page - 1 : st.page + 1; apply(true); if (this === pBot) pTop.scrollIntoView({ block: 'start' }); }
     function onPgIn(e) { if (!e.target.hasAttribute('data-pgin')) return; var v = parseInt(e.target.value, 10); if (v > 0) { st.page = v - 1; apply(true); } }
     [pTop, pBot].forEach(function (el) { el.addEventListener('click', onPager); el.addEventListener('change', onPgIn); });
     /* "Raise at the altar": load the altar module on first use, then open the seance panel for that grave (hidden until the gate; owner test: grave #2, owner wallet) */
     /* owner's raise flow (Oct 29 2026 8:35 PM CT), step 1: click a gravestone to begin raising that dead pet (the whole stone, not only the button) */
-    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; return p && p.dead ? { id: p.id, raisable: 1, owner: p.owner, name: p.name } : null; }
+    function graveById(id) { var i, L = st.list || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; L = st.index || []; for (i = 0; i < L.length; i++) if (+L[i].id === +id) return L[i]; var p = w.byId && w.byId[id]; if (!p || !p.dead) return null; /* the same grave row the list uses (rarity, species, Mythic), so a grave opened from 'Unsent offering saved' is not shown as 'undefined' (Dec 3 2026) */ var r = null; try { r = window.V2GraveIndex && V2GraveIndex.compactPet ? V2GraveIndex.compactPet(p, b, V, w) : null; } catch (e) { r = null; } if (r) { r.raisable = r.raisable == null ? 1 : r.raisable; return r; } return { id: p.id, raisable: 1, owner: p.owner, name: p.name, tier: p.tier | 0, spl: V.petSpeciesLabel ? V.petSpeciesLabel(p) : (p.species || '') }; }
     /* never-grade-in-a-tap (Dec 2 2026): the 💎 rarity of a grave comes from PetScore, which grades a big world in the background now; the
      * open grave's line is drawn again when that grading lands (it froze 5.4 s per tap at laptop speed when the page held the whole game) */
     document.addEventListener('xcpets-score-ready', function () { var bx = $('cemDetail'); if (bx && bx.isConnected && st.detailId) showDetail(st.detailId, 1); });
@@ -551,12 +604,13 @@
     $('cemFresh').onclick = function () { reset(); st.sort = 'newest'; st.days = '0-1'; sync(); apply(); };
     $('cemOpen').onclick = function () { var o = !st.open; reset(); st.open = o; st.sort = 'rarest'; sync(); apply(); };
     $('cemClear').onclick = best;
-    $('cemSort').onchange = function () { st.sort = this.value; apply(); }; $('cemSp').onchange = function () { st.sp = this.value; apply(); }; $('cemTier').onchange = function () { st.tier = this.value; apply(); }; $('cemMeals').onchange = function () { st.meals = this.value; apply(); };
-    $('cemStage').onchange = function () { st.stage = this.value; apply(); }; $('cemDays').onchange = function () { st.days = this.value; apply(); }; $('cemDiff').onchange = function () { st.diff = this.value; apply(); }; $('cemRaisable').onchange = function () { st.raisable = this.checked; apply(); };
+    tombs.addEventListener('click', function (e) { if (!e.target.closest('#cemAll')) return; reset(); st.sort = 'strongest'; inp.value = ''; sync(); apply(); });
+    $('cemSort').onchange = function () { st.sort = this.value; apply(); }; $('cemSp').onchange = function () { st.sp = this.value; apply(); }; $('cemTier').onchange = function () { st.tier = this.value; if (clash()) { st.diff = ''; sync(); } apply(); }; $('cemMeals').onchange = function () { st.meals = this.value; apply(); };
+    $('cemStage').onchange = function () { st.stage = this.value; apply(); }; $('cemDays').onchange = function () { st.days = this.value; apply(); }; $('cemDiff').onchange = function () { st.diff = this.value; if (clash()) { st.tier = ''; sync(); } apply(); }; $('cemRaisable').onchange = function () { st.raisable = this.checked; apply(); };
     function deep() { var d = (location.hash.match(/^#tomb-(\d+)$/) || [])[1] || new URLSearchParams(location.search).get('id'); if (!d) return false;
       inp.value = '#' + d; st.q = '#' + d; apply(true, function () { var e = $('tomb-' + d); if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('flash'); } showDetail(+d); }); return true; }
     window.addEventListener('hashchange', deep);
-    function afterIndex() { opts(); status(); zombies(); st.ready = true; resumeNote(); window.__cemV2 = { src: st.source, n: graveCount(), page: PER, block: b - 1, on: on, pub: pub, indexMs: st.indexMs || 0 };
+    function afterIndex() { opts(); try { sync(); } catch (e) {} /* the boxes show the filters really on (it opened on Easy while Difficulty read Any) */ status(); zombies(); st.ready = true; resumeNote(); window.__cemV2 = { src: st.source, n: graveCount(), page: PER, block: b - 1, on: on, pub: pub, indexMs: st.indexMs || 0 };
       /* rest() publishes owner pages and would drop zombies loaded first. Load them after the living pets settle. */
       function zLoad() { if (!(window.V2Split && V2Split.loadZombies)) return; V2Split.loadZombies(function (got, total) { var s = $('status'); if (s) s.textContent = 'Reading risen zombies… ' + got + (total ? ' / ' + total : ''); }).then(function () { syncWorld(); status(); zombies(); }, function () {}); }
       /* hunt-fast (Nov 24 2026): zombies load right away. They used to wait for every page of the wallet's living pets first (a minute or more

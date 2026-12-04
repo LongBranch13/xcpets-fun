@@ -37,6 +37,20 @@ const L = M.myPending();
 ok(JSON.stringify(L.map(e => e.tx)) === '["a","d"]', 'myPending: tracker + own mempool, no confirmed, no other wallets, no doubles -> ' + L.map(e => e.tx).join(','));
 ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from another device (mempool only) is on the list');
 
+/* Dec 3 2026: a burn that confirmed in a block the shown (published) world has not reached yet is still on its way: the robot's challenge
+ * confirmed and the same FIGHT button stayed live, because the burn was neither pending nor in the world. */
+{ const hex = s => Buffer.from(s, 'utf8').toString('hex');
+  const M2 = load(ME, [{ txid: 'g', tag: 'pet:feed:7', status: 'confirmed', block: 11 }, { txid: 'h', tag: 'pet:feed:8', status: 'confirmed', block: 9 }]);
+  const S2 = M2.state(); S2.view = true; S2.mempool = [];
+  S2.rows = [{ tx_hash: 'f', block_index: 11, source: ME, tag: hex('pet:fight:1:2') }, { tx_hash: 'x', block_index: 11, source: OTHER, tag: hex('pet:feed:5') }, { tx_hash: 'h', block_index: 9, source: ME, tag: hex('pet:feed:8') }];
+  let L2 = M2.myPending(); ok(JSON.stringify(L2.map(e => e.tx)) === '[]', 'no shown world yet: confirmed burns are landed -> ' + L2.map(e => e.tx).join(','));
+  M2.setViewWorld({ tip: 10, pets: [], byId: {} });
+  L2 = M2.myPending(); const tx2 = L2.map(e => e.tx).sort().join(',');
+  ok(tx2 === 'f,g', 'shown world at 10: my burns confirmed at 11 stay on the list, older and other wallets do not -> ' + tx2);
+  const f = L2.find(e => e.tx === 'f'); ok(f && f.tag === 'pet:fight:1:2' && f.from === 'landing', 'a landing row carries its tag as text');
+  M2.setViewWorld({ tip: 11, pets: [], byId: {} });
+  L2 = M2.myPending(); ok(!L2.length, 'shown world reaches 11: nothing left -> ' + L2.map(e => e.tx).join(',')); }
+
 (async () => {
   /* spam: page 1 is 1,000 other-token burns, this wallet's burn is on page 2 */
   const spam = []; for (let i = 0; i < 1000; i++) spam.push({ tx_hash: 's' + i, params: { asset: 'SPAMTOKEN', source: OTHER, tag: '', quantity: 1, status: 'valid' } });
@@ -52,5 +66,14 @@ ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from an
   const cap = { getJson: p => { const c = /cursor=(\d+)/.exec(p); return Promise.resolve({ result: spam, next_cursor: (c ? +c[1] : 0) + 1 }); } }; const n2 = [];
   await M.readMempool({ getJson: p => { n2.push(p); return cap.getJson(p); } });
   ok(n2.length === 5, 'readMempool: at most 5 pages');
+  /* Dec 3 2026 replay audit (truth check A3): a failed mempool read is not "nothing waiting" */
+  const down = await M.readMempool({ getJson: () => Promise.reject(new Error('node down')) });
+  ok(down.unread === true && down.length === 0, 'readMempool: a failed read is marked unread, not an empty mempool');
+  S.mempool = [{ tx_hash: 'd', source: ME, tag: 'pet:breed:4:5' }]; M.takeMempool(down);
+  ok(M.myPending().some(e => e.tx === 'd') && S.mempoolUnread === true, 'a failed read keeps the waiting burns already known (the check before signing still sees them)');
+  const half = await M.readMempool({ getJson: p => /cursor/.test(p) ? Promise.reject(new Error('page 2 failed')) : Promise.resolve({ result: [mine], next_cursor: 2 }) });
+  M.takeMempool(half); ok(S.mempool.some(x => x.tx_hash === 'd') && S.mempool.some(x => x.tx_hash === 'm1'), 'a half-read keeps the known rows and adds the new ones');
+  M.takeMempool(await M.readMempool({ getJson: () => Promise.resolve({ result: [], next_cursor: null }) }));
+  ok(S.mempool.length === 0 && S.mempoolUnread === false, 'a full read that finds nothing really clears the list');
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
