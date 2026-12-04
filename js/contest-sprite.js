@@ -96,7 +96,7 @@
   function rect(g, x0, y0, w, h, k) { for (var y = y0; y < y0 + h; y++) for (var x = x0; x < x0 + w; x++) set(g, x, y, k); }
   function hline(g, x0, x1, y, k) { for (var x = x0; x <= x1; x++) set(g, x, y, k); }
   function vline(g, x, y0, y1, k) { for (var y = y0; y <= y1; y++) set(g, x, y, k); }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function outline(g) { var o = g.map(function (r) { return r.slice(); }); for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (!g[y][x] &&
       [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { var X = x + d[0], Y = y + d[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X] && g[Y][X] !== 'n' && g[Y][X] !== 's'; })) o[y][x] = 'n'; return o; }
   function mythicRim(o) { var o2 = o.map(function (r) { return r.slice(); }); for (var y = 0; y < 31; y++) for (var x = 0; x < N; x++) if (!o[y][x] &&
