@@ -61,10 +61,17 @@
     var own = !!mine && !viewOnly(), can = own && window.V2Quests && typeof V2Quests.start === 'function', busy = V.questWhy ? V.questWhy(w, p, me() || p.owner, V.QUEST_CODES[0], 1e12, b) : null;
     if (window.V2QuestClarity) h += V2QuestClarity.lastLine(w, p); /* quest-clarity-1103 */
     if (I.napUntil) h += '<p class="small">💤 Nap Time until block ' + fmt(I.napUntil) + '.</p>';
+    var best = null, bs = 0; if (V.questOdds) V.QUEST_CODES.forEach(function (c) { var o = V.questOdds(w, p, c, b); if (o && o.shift > bs) { bs = o.shift; best = c; } });
     h += (I.freeQuest ? '<p class="small"><b>🎟️ Free first quest</b> (0.00000001 XCPETS burn).</p>' : '') + '<div class="pc-qlist">' + V.QUEST_CODES.map(function (c) {
       var Q = V.QUESTS[c], pl = V.questPlan ? V.questPlan(p.id, c, w, b) : null, cost = I.freeQuest ? 'free' : pl ? fmt(pl.amount) + ' XCPETS' : '', dis = !can || !!busy;
-      return '<div class="pc-q"><span class="pc-mb" title="Mythic quest">MYTHIC</span><b>' + esc(Q.name) + '</b><small>' + fmt(Q.len) + ' blocks · ' + cost + '</small>' +
-        '<button type="button" class="btn pc-qgo" data-pcq="' + esc(c) + '"' + (dis ? ' disabled title="' + esc(!own ? 'Only the owner wallet can send this pet' : busy || 'Quest module not loaded') + '"' : '') + '>Start</button>' + (window.V2QuestClarity ? V2QuestClarity.outcomes(w, p, c, b) : '') + '</div>'; }).join('') + '</div>' +
+      /* quest cards (place audit Dec 3 2026, Jake: better UI and flow): the quest's badge, time in hours, price, this pet's odds as one bar
+       * and what a good trip brings, on the card itself (it hid behind 'What it can bring home'); the pet's best fit is starred. */
+      var od = V.questOdds ? V.questOdds(w, p, c, b) : null, hd = window.V2QuestClarity && V2QuestClarity.headline ? V2QuestClarity.headline(c, b) : null, pc = function (x) { return Math.round(x / 100) + '%'; };
+      var art = window.V2Quests && V2Quests.badgeImg ? V2Quests.badgeImg(c, 2) : '';
+      return '<div class="pc-q pc-q2' + (c === best ? ' pc-qbest' : '') + '">' + (art ? '<span class="pc-qart" aria-hidden="true">' + art + '</span>' : '') + '<span class="pc-qmid"><b>' + esc(Q.name) + (c === best ? ' <em class="pc-qstar" title="This pet\u2019s stats or gear raise its odds most here">\u2b50 best fit</em>' : '') + '</b><small>' + hrs(Q.len) + ' away · ' + cost + '</small>' +
+        (od ? '<span class="pc-odds" title="Chances for this pet: Legendary Haul ' + pc(od.haul) + ', Solid Loot ' + pc(od.loot) + ', Came Home Empty ' + pc(od.empty) + '"><i class="pc-oh" style="width:' + od.haul / 100 + '%"></i><i class="pc-ol" style="width:' + od.loot / 100 + '%"></i><i class="pc-oe" style="width:' + od.empty / 100 + '%"></i></span>' +
+          '<small class="pc-qwin"><span>\ud83c\udfc6 <b>' + pc(od.haul) + '</b>' + (hd ? ' ' + esc(hd.haul) : '') + '</span><span>\ud83c\udf92 <b>' + pc(od.loot) + '</b>' + (hd ? ' ' + esc(hd.loot) : '') + '</span></small>' : '') + '</span>' +
+        '<button type="button" class="btn pc-qgo" data-pcq="' + esc(c) + '"' + (dis ? ' disabled title="' + esc(!own ? 'Only the owner wallet can send this pet' : busy || 'Quest module not loaded') + '"' : '') + '>Go</button>' + (window.V2QuestClarity ? V2QuestClarity.outcomes(w, p, c, b) : '') + '</div>'; }).join('') + '</div>' +
       (busy ? '<p class="small muted">Can\'t start a quest now: ' + esc(busy) + '.</p>' : !own ? '<p class="small muted">Only the owner wallet can send this pet.</p>' : '');
     return h;
   }

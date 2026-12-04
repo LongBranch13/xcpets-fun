@@ -97,20 +97,21 @@
   var st = { sort: 'either', all: false }, lastKey = '', jumped = false;
   try { var sv = localStorage.getItem('xcpets-cooldowns-sort'); if (SORTS[sv]) st.sort = sv; } catch (e) {}
   function key(t, k) { var x = k === 'either' ? [t.breed, t.quest].filter(function (v) { return v != null; }) : [t[k]]; x = x.filter(function (v) { return v != null; }); return x.length ? Math.min.apply(null, x) : Infinity; }
+  var ALL_MAX = 500;
   function paint(force) { var R = V(), w = world(), host = $('breedPanel'); if (!R || !w || !w.pets || !host) return; var b = tip() + 1, a = me();
     var k = [w.tip, b, a, st.sort, st.all, Object.keys(dipPending()).join(',')].join('|'); if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
     var el = $('myCooldowns'); if (!el) { el = document.createElement('div'); el.id = 'myCooldowns'; el.className = 'qc-cool'; var at = $('motelBook') || $('motelDesk'); if (at && at.parentNode) at.parentNode.insertBefore(el, at.nextSibling); else host.appendChild(el); }
     var h = '<h3 class="qc-h">⏱️ My cooldowns</h3>';
     if (!a) { el.innerHTML = h + '<p class="small muted">Connect a wallet to see when each of your pets can breed or quest again.</p>'; return; }
-    var pets = w.pets.filter(function (p) { return V2Own.isLiving(p, a); }).map(function (p) { return { p: p, t: timers(w, p, b) }; });
+    var pets = V2Own.ownerPets(w, a).filter(function (p) { return V2Own.isLiving(p, a); }).map(function (p) { return { p: p, t: timers(w, p, b) }; });
     if (!pets.length) { el.innerHTML = h + '<p class="small muted">No living pets in this wallet. <a href="play.html">🥚 Hatch a pet</a></p>'; return; }
     pets.sort(function (x, y) { if (st.sort === 'id') return x.p.id - y.p.id; return key(x.t, st.sort) - key(y.t, st.sort) || x.p.id - y.p.id; });
-    var nB = pets.filter(function (r) { return r.t.breed === 0; }).length, nQ = pets.filter(function (r) { return r.t.quest === 0; }).length, live = pets.filter(function (r) { return key(r.t, 'either') < Infinity; }), nNo = pets.length - live.length, list = st.all ? pets : live, show = st.all ? pets : live.slice(0, 25);
+    var nB = pets.filter(function (r) { return r.t.breed === 0; }).length, nQ = pets.filter(function (r) { return r.t.quest === 0; }).length, live = pets.filter(function (r) { return key(r.t, 'either') < Infinity; }), nNo = pets.length - live.length, list = st.all ? pets : live, show = st.all ? pets.slice(0, ALL_MAX) : live.slice(0, 25); /* place audit Dec 3 2026: 'Show all' drew a row per pet (~70k rows for the biggest wallets) */
     h += '<p class="small">' + fmt(pets.length) + ' pets · <b>' + fmt(nB) + '</b> can breed now · <b>' + fmt(nQ) + '</b> can quest now. Block ' + fmt(b - 1) + '; 6 blocks is about an hour.</p>' +
       '<label class="small">Sort: <select id="qcSort">' + Object.keys(SORTS).map(function (s) { return '<option value="' + s + '"' + (s === st.sort ? ' selected' : '') + '>' + SORTS[s] + '</option>'; }).join('') + '</select></label>' +
       '<div class="qc-wrap"><table class="qc-tab"><thead><tr><th>Pet</th><th>Breed</th><th>Breeds left</th><th>Quest</th></tr></thead><tbody>' + show.map(function (r) { var p = r.p, t = r.t;
         return '<tr><td><a href="pet.html?id=' + p.id + '">#' + p.id + ' ' + esc(p.name || '') + '</a>' + (R.isMythic(p) ? ' <span class="qc-m">MYTHIC</span>' : '') + '</td><td>' + cell(t.breed, t.bWhy) + dipBtn(w, p, b, t) + '</td><td>' + (t.left ? t.left.left + ' of ' + t.left.cap : '—') + '</td><td>' + cell(t.quest, t.qWhy) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      (list.length > show.length || nNo ? '<p class="small muted">' + (st.all ? 'Showing all ' + fmt(pets.length) + ' pets.' : 'Showing ' + fmt(show.length) + ' of ' + fmt(live.length) + ' pets with a timer' + (nNo ? '; ' + fmt(nNo) + ' more can\u2019t breed or quest yet (not Adult or not Mythic)' : '') + '.') + '</p><button type="button" class="q" id="qcAll">' + (st.all ? 'Show only pets with a timer' : 'Show all ' + fmt(pets.length)) + '</button>' : '');
+      (list.length > show.length || nNo ? '<p class="small muted">' + (st.all ? (pets.length > show.length ? 'Showing the first ' + fmt(show.length) + ' of ' + fmt(pets.length) + ' pets (change Sort to see others).' : 'Showing all ' + fmt(pets.length) + ' pets.') : 'Showing ' + fmt(show.length) + ' of ' + fmt(live.length) + ' pets with a timer' + (nNo ? '; ' + fmt(nNo) + ' more can\u2019t breed or quest yet (not Adult or not Mythic)' : '') + '.') + '</p><button type="button" class="q" id="qcAll">' + (st.all ? 'Show only pets with a timer' : 'Show all ' + fmt(pets.length)) + '</button>' : '');
     el.innerHTML = h;
     if (!jumped && location.hash === '#myCooldowns') { jumped = true; el.scrollIntoView({ block: 'start' }); } /* from the Today card's "ready now" line on play.html */
     var s = $('qcSort'); if (s) s.onchange = function () { st.sort = s.value; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} paint(true); };
@@ -127,6 +128,10 @@
     '@media (max-width:480px){.qc-tab th:nth-child(3),.qc-tab td:nth-child(3){display:none}.qc-tab{font-size:11px}}';
     document.head.appendChild(s); }
   css();
-  window.V2QuestClarity = { outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
+  /* short prize words for the pet card's quest row (place audit Dec 3 2026): the long text stays in outcomes() */
+  function headline(code, b) { var short = { spam: ['2 gear', '1 gear'], kek: ['2 rare gear', '1 rare gear'], mine: ['2 gold gear', '1 gold gear'], wiz: ['6 spins', '3 spins'], cold: ['Jackpot Egg', '1 spin'] }[code];
+    if (!short) return null; var R = V(); if (shardsOn(b)) { var n = R.QUEST_SHARDS[code]; return { haul: short[0] + ' + ' + n[0] + '\ud83d\udca0', loot: (code === 'cold' ? '' : short[1] + ' + ') + n[1] + '\ud83d\udca0' }; }
+    return { haul: short[0], loot: short[1] }; }
+  window.V2QuestClarity = { headline: headline, outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
   if (document.body && $('breedPanel')) { setTimeout(paint, 600); setInterval(paint, 3000); }
 })();

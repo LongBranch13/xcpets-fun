@@ -29,7 +29,7 @@ const LADDER = path.join(__dirname, 'ladder.json');
  * tapMs: ticking one pet on My Pets (grid view) must answer within this, at this machine's speed (a phone is ~4x slower). */
 const BUDGET = { longestTaskMs: 1500, blockedMs: 6000, elements: 16000, canvases: 400, animations: 150, tapMs: 250 };
 const SIZES = { phone: { width: 390, height: 844, mobile: true }, desktop: { width: 1440, height: 900 } };
-const PAGES = ['index.html', 'play.html', 'fight.html', 'breed.html', 'rare-room.html', 'raid.html', 'cemetery.html', 'shop.html', 'pantheon.html',
+const PAGES = ['index.html', 'play.html', 'fight.html', 'breed.html', 'rare-room.html', 'raid.html', 'quests.html', 'cemetery.html', 'shop.html', 'pantheon.html',
   'petdex.html', 'petdex.html?tab=gear', 'pet.html?id=MINE', 'ranking.html', 'live.html', 'hybrids.html', 'tg/'];
 const GAME = /^(play|fight|breed|rare-room|raid|cemetery|shop|pantheon|petdex|pet)\.html/;
 

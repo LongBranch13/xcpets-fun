@@ -30,7 +30,7 @@
     var mine = mineLive(w, ME), ready = 0, won = 0, lost = 0, open = 0, mineIds = {}; mine.forEach(function (p) { mineIds[p.id] = 1; if (V.fightable && !V.fightable(p, b)) ready++; });
     (w.fights || []).forEach(function (f) { if (f.status === 'done') { var W = f.winners || (f.winner != null ? [f.winner] : []), L = f.losers || (f.loser != null ? [f.loser] : []);
         W.forEach(function (id) { if (mineIds[id]) won++; }); L.forEach(function (id) { if (mineIds[id]) lost++; }); }
-      else if (f.status === 'open' && !mineIds[f.a] && (V.FIGHT_WINDOW == null || b - 1 - f.block <= V.FIGHT_WINDOW)) open++; });
+      else if (f.status === 'open' && !mineIds[f.a] && (V.FIGHT_WINDOW == null || (V.span ? V.span(b, f.block) : b - f.block) <= V.FIGHT_WINDOW)) open++; });
     paint(el, { what: 'Burn to fight another keeper’s pet. The winner takes the pot.', chips: ['<b>' + fmt(ready) + '</b> ready', 'record <b>' + fmt(won) + '-' + fmt(lost) + '</b>', '<b>' + fmt(open) + '</b> open challenge' + (open === 1 ? '' : 's')],
       btn: ready ? 'PICK A FIGHT' : null, on: function () { go('#faceoff'); } }); }
   function breed(w, ME, b) { var el = mount('#motelScene', 'pbBreed'); if (!el) return;

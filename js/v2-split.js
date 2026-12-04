@@ -831,6 +831,11 @@
    * next owner-page batch republished from the owner list alone and dropped them. Nov 24 2026: this is now the one shared merge step in
    * js/v2-merge.js (V2Merge.pin here, V2Merge.carry in V2Mock.setViewWorld), the same for every source; a fresher copy still wins. */
   function keepExtra(list) { if (window.V2Merge) V2Merge.pin(list, me()); }
+  /* fights-by-id (Dec 3 2026, place audit: fights): the check service and the verify worker send only this wallet's fights, packed with no gaps,
+   * but the rules and the pages look a fight up as w.fights[id - 1] (accept, battleBlock, acceptCost, replay links). Packed, 'Accept' said
+   * "no such fight" and replays opened someone else's fight. Each fight goes back to its own place; the gaps are holes, which forEach / filter /
+   * some / map skip. */
+  function fightsById(list) { var out = []; (list || []).forEach(function (f) { if (f && f.id > 0) out[f.id - 1] = f; }); return out; }
   function publishOwner(pets, pages, fights, done) {
     if (!lastSummary || !window.V2Mock || !V2Mock.setViewWorld) return;
     var who = me(), one = {};
@@ -839,7 +844,7 @@
     v._pages = pages || null;
     v._full = done ? 1 : 0;
     if (done) viewHold.roster = null;
-    v.fights = fights || [];
+    v.fights = fightsById(fights);
     V2Mock.setViewWorld(v);
     if (viewOwners) fillWorld();
     if (done) rememberRoster(v);
@@ -1558,7 +1563,7 @@
     w.byId = byId;
     w.wagmi = (cur && cur.wagmi) || w.wagmi;
     w.community = (cur && cur.community) || w.community;
-    w.fights = (cur && cur.fights) || [];
+    w.fights = fightsById(cur && cur.fights);
     w.items = {};
     w._counts = (cur && cur._counts) || w._counts;
     w._view = 1;
@@ -1792,7 +1797,7 @@
   /* Mythic God table (Nov 25 2026): zombies.json now carries w.cem.mg (Pantheon seats, meals, the unleash list and the
    * per-wallet clocks). Keep it exactly as published; a world without it must stay without it, so V2MgRoad.mgReady can
    * tell "no seats yet" from "not loaded on this page" and no page offers an unleash the rules would then reject. */
-  function cemMg(c, mg) { if (mg && mg.unleash) { c.mg = { seats: mg.seats || [], meals: mg.meals || [], unleash: mg.unleash || [], byWallet: mg.byWallet || {}, godBy: mg.godBy || {} }; delete c._slim; } return c; }
+  function cemMg(c, mg) { if (mg && mg.unleash) { c.mg = Object.assign({}, mg, { seats: mg.seats || [], meals: mg.meals || [], unleash: mg.unleash || [], byWallet: mg.byWallet || {}, godBy: mg.godBy || {}, battles: mg.battles || [] }); /* every table: seat battles too (place audit Dec 3 2026) */ delete c._slim; } return c; }
   var zombieP = null;
   function applyZombies(z) {
     if (!z || !z.pets) return 0;
@@ -1837,5 +1842,5 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { fightsById: fightsById, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();
