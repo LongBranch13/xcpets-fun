@@ -639,6 +639,38 @@
       floor: !claimed && nx >= LOOT_FLOOR_DAY, toGold: LOOT_GOLD_EVERY - (claimed ? live : nx) % LOOT_GOLD_EVERY, toLucky: LOOT_LUCKY_EVERY - (claimed ? live : nx) % LOOT_LUCKY_EVERY,
       meal: prizeMeal(w, nb), n: R ? R.n : 0, meals: R ? R.meals : 0, eggs: R ? R.eggs.slice() : [], gold: R ? R.gold : 0, lucky: R ? R.lucky : 0, goblin: R ? R.goblin : null, last: R ? R.last : null }; }
   function lootPlan() { return { tag: 'pet:loot', amount: LOOT_COST, label: 'Open today’s Daily Loot chest' }; }
+  /* GEAR CRATES (Jake Dec 4 2026: "Yes, after gear clean-up"; gear plan "Better Gear Drops" options 4 + 6). From ACTIVATE_GEAR_CRATE_BLOCK
+   * (null = off; the daily rules bundle sets it), with no new tag and no new price:
+   *  - DAILY CRATE: every Daily Loot claim also cracks one small gear crate (same pet:loot burn). Roll sha(hash + tx + 'XCPETS:v2:crate') % 100:
+   *    under CRATE_PIECE_PCT a piece for the wallet's strongest living hatched pet, in a slot it has empty (else a random open slot; pickItem
+   *    on that pet, the same pool as a roll), into the stash (new pieces wait there, never put on a pet); otherwise CRATE_DUST Gear Dust,
+   *    times CRATE_CHEST_X on a Gold or Lucky Chest day. A wallet with no hatched pet gets the Dust.
+   *  - BOSS CRATE: when a raid boss falls (raidSettle, result won), the owner of each of the top 3 pets by damage gets one Rare-or-better piece
+   *    for that pet (luckPick, the lucky meter's Rare+ pool, which holds Legendaries too; a sure Legendary when sha(hash + raid + rank) % 100 <
+   *    BOSS_CRATE_LEG_PCT), into the stash. The picked slot first, then the pet's other open slots, until one has a piece it can wear.
+   *    Rumble is off (ACTIVATE_RUMBLE_OFF_BLOCK), so there are no Rumble crates.
+   * Below the gate nothing changes (replay SAME). Numbers are Jake's to tap before the bundle ships. */
+  var ACTIVATE_GEAR_CRATE_BLOCK = null, CRATE_PIECE_PCT = 10, CRATE_DUST = 10, CRATE_CHEST_X = 3, BOSS_CRATE_TOP = 3, BOSS_CRATE_LEG_PCT = 25;
+  function crateOn(b) { return ACTIVATE_GEAR_CRATE_BLOCK != null && b != null && Number(b) >= ACTIVATE_GEAR_CRATE_BLOCK; }
+  /** cratePet(w, a): the wallet's strongest living hatched pet (petPower, then the lowest id), or null */
+  function cratePet(w, a) { var best = null; (w.pets || []).forEach(function (p) { if (p.owner !== a || p.dead || p.released || p.community || !(p.stage >= 1)) return;
+    if (!best || petPower(p) > petPower(best) || (petPower(p) === petPower(best) && p.id < best.id)) best = p; }); return best; }
+  /** crateSlot(w, p, hex): an open slot p has nothing in (first in V2_SLOTS order from a hash-picked start), else a hash-picked open slot */
+  function crateSlot(w, p, hex) { var open = (p.openSlots || []).filter(function (sl) { return V2_SLOTS.indexOf(sl) >= 0; }); if (!open.length) return null; var k = parseInt(hex.slice(8, 16), 16);
+    for (var i = 0; i < open.length; i++) { var sl = open[(k + i) % open.length]; if (!wornIn(w, p.id, sl)) return sl; } return open[k % open.length]; }
+  /** dailyCrate(w, a, b, bh, tx, chest) -> { kind: 'piece', gid, item, petId, slot } | { kind: 'dust', dust } (applied to the world) */
+  function dailyCrate(w, a, b, bh, tx, chest) { var h = sha(bh + tx + 'XCPETS:v2:crate'), v = parseInt(h.slice(0, 8), 16) % 100;
+    if (v < CRATE_PIECE_PCT) { var p = cratePet(w, a), sl = p && crateSlot(w, p, h), it = sl ? pickItem(h, sl, p.species, p.tier, dedupFor(w, b, a), bodyOf(p)) : null;
+      if (it) { var g = newItem(w, it, a, 'crate'); g.stashed = 1; g.crateFor = p.id; return { kind: 'piece', gid: g.gid, item: it.id, label: it.label, petId: p.id, slot: sl }; } }
+    var d = CRATE_DUST * (chest ? CRATE_CHEST_X : 1); w.dust = w.dust || {}; w.dust[a] = dustOf(w, a) + d; return { kind: 'dust', dust: d }; }
+  /** bossCrates(w, R, h, at): one Rare-or-better piece for each top-3 pet's owner, into the stash (raid won, from the gate) */
+  function bossCrates(w, R, h, at) { var out = []; raidRank(R).slice(0, BOSS_CRATE_TOP).forEach(function (id, i) { var p = w.byId[id]; if (!p || p.dead || p.released || !p.owner) return;
+      var hx = sha(h + 'XCPETS:v2:boss-crate:' + R.n + ':' + i), sl0 = crateSlot(w, p, hx), fl = parseInt(hx.slice(0, 8), 16) % 100 < BOSS_CRATE_LEG_PCT ? 3 : 2, it = null, sl = sl0;
+      /* the picked slot first, then the pet's other open slots in V2_SLOTS order, until one has a piece this pet can wear at that rarity (Legendary, else Rare+) */
+      var tryS = sl0 ? [sl0].concat((p.openSlots || []).filter(function (x) { return x !== sl0 && V2_SLOTS.indexOf(x) >= 0; })) : [];
+      [fl, 2].forEach(function (f) { for (var k = 0; k < tryS.length && !it; k++) { it = luckPick(hx, tryS[k], p, f); if (it) sl = tryS[k]; } });
+      if (!it) return; var g = newItem(w, it, p.owner, 'bosscrate'); g.stashed = 1; g.crateFor = p.id; g.raid = R.n; out.push({ petId: p.id, owner: p.owner, gid: g.gid, item: it.id, label: it.label, rank: i + 1 }); });
+    R.crates = out; if (out.length) w.log.push({ block: at, tx: 'raid:' + R.n + ':crates', kind: 'raid', msg: 'Raid ' + R.n + ' boss crates: ' + out.map(function (c) { return '#' + c.petId + ' ' + c.label; }).join(', '), raid: R.n }); return out; }
   /* ===== HOLDER WELCOME GIFT (Jake Nov 28 2026: "a plan to get XCPETS holders that have not played ... to start playing", he picked the one-time free
    *  starter pack). 97 wallets held 1+ XCPETS at block 977,947 and had never burned for the game (Counterparty balances vs every game burn; the fixed
    *  list below, so new wallets can't farm it; wallets left with under 1 XCPETS from DEX trades are not on it).
@@ -4567,7 +4599,7 @@
       var tot = R.order.reduce(function (a, id) { return a + R.dmg[id]; }, 0), lucky = null;
       if (tot > 0) { var x = parseInt(sha(h + 'XCPETS:raid:lucky:' + R.n).slice(0, 12), 16) % tot; for (var i = 0; i < R.order.length; i++) { x -= R.dmg[R.order[i]]; if (x < 0) { lucky = R.order[i]; break; } } }
       R.lucky = lucky; var lp = P(lucky); if (lp) { (lp.raidRelics = lp.raidRelics || []).push(tag); if (spinsOn(at)) earnSpin(w, lp.owner, at, 'raid:' + R.n, 'raid', RAID_RELIC_SPINS); }
-      R.top = rk.slice(0, 3);
+      R.top = rk.slice(0, 3); if (crateOn(at)) bossCrates(w, R, h, at); /* GEAR CRATES: boss crates for the top 3 (nothing below the gate) */
       if (R.v2) { var wl = [], ws = {}; R.hits.forEach(function (x) { if (x.owner && !ws[x.owner]) { ws[x.owner] = 1; wl.push(x.owner); } }); R.chipOrder.forEach(function (a) { if (!ws[a]) { ws[a] = 1; wl.push(a); } });
         if (R.boss === RAID_KRAMPUS.id && kxOn(at)) krampusLoot(w, R, wl, lucky != null && P(lucky) ? P(lucky).owner : null, at);
         R.spinWallets = wl.length; if (spinsOn(at)) wl.forEach(function (a) { earnSpin(w, a, at, 'raid:' + R.n + ':' + a, 'raid', RAID_V2_SPINS); });
@@ -5642,9 +5674,12 @@
         if (lml) { var lmc = prizeMeal(w, b); lcr = r8(lmc * lml); var LP = pantryRec(w, src); LP.bal = r8(LP.bal + lcr); LP.won = r8((LP.won || 0) + lcr); }
         if (!LOOT_MEALS[lpz]) { var lea = lootEggArt(bh, r.tx_hash, b, lpz); lpet = mk(w, src, lea.art, b, lootBorn(b), lea.id); lpet.loot = lpz; LR.eggs.push(lpet.id); token(lpet, 'stageUp'); }
         LR.day = LD; LR.streak = lst; LR.best = Math.max(LR.best, lst); LR.n++; LR.meals += lml; if (lch === 'gold') LR.gold++; if (lch === 'lucky') { LR.lucky++; if (LR.goblin == null) LR.goblin = b; }
+        var lcrate = crateOn(b) ? dailyCrate(w, src, b, bh, r.tx_hash, lch) : null; /* GEAR CRATES: the daily crate rides on the same claim (null below the gate) */
         LR.last = { day: LD, block: b, tx: r.tx_hash, prize: lpz, chest: lch, meals: lml, credit: lcr, petId: lpet ? lpet.id : null, tier: lpet ? lpet.tier : null, streak: lst };
-        return L(r, 'loot', 'Daily Loot day ' + lst + (lch ? ' (' + (lch === 'gold' ? 'Gold' : 'Lucky') + ' Chest)' : '') + ': ' + LOOT_LABEL[lpz] + (lpet ? ' #' + lpet.id + ' (' + TIER_LABELS[lpet.tier] + ' ' + speciesLabel(lpet.species) + ')' : '') + (lml ? (lpet ? ' + ' : ' = ') + lml + ' meal' + (lml === 1 ? '' : 's') + ' (' + lcr + ' XCPETS) into the Pantry' : ''),
-          { prize: lpz, chest: lch, streak: lst, meals: lml, credit: lcr, petId: lpet ? lpet.id : null }); }
+        if (lcrate) LR.last.crate = lcrate;
+        return L(r, 'loot', 'Daily Loot day ' + lst + (lch ? ' (' + (lch === 'gold' ? 'Gold' : 'Lucky') + ' Chest)' : '') + ': ' + LOOT_LABEL[lpz] + (lpet ? ' #' + lpet.id + ' (' + TIER_LABELS[lpet.tier] + ' ' + speciesLabel(lpet.species) + ')' : '') + (lml ? (lpet ? ' + ' : ' = ') + lml + ' meal' + (lml === 1 ? '' : 's') + ' (' + lcr + ' XCPETS) into the Pantry' : '') +
+          (lcrate ? ' · gear crate: ' + (lcrate.kind === 'piece' ? lcrate.label + ' for #' + lcrate.petId + ' (in the stash)' : lcrate.dust + ' Gear Dust') : ''),
+          lcrate ? { prize: lpz, chest: lch, streak: lst, meals: lml, credit: lcr, petId: lpet ? lpet.id : null, crate: lcrate } : { prize: lpz, chest: lch, streak: lst, meals: lml, credit: lcr, petId: lpet ? lpet.id : null }); }
       case 'welcome': { /* HOLDER WELCOME GIFT: once per listed wallet (see ACTIVATE_WELCOME_BLOCK) */
         if (!(amt >= WELCOME_COST)) return L(r, 'rejected', 'below the welcome gift cost 1 dander');
         var wwhy = welcomeWhy(w, src, b); if (wwhy) return L(r, 'rejected', 'welcome gift: ' + wwhy);
@@ -7410,6 +7445,7 @@
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, jxGate: function () { return ACTIVATE_JX_BLOCK; }, jxOn: jxOn, JX_ORDER: JX_ORDER, JX_TO: JX_TO, _setJxActivation: function (b) { ACTIVATE_JX_BLOCK = b == null ? null : Number(b); }, _grantJx: grantJx, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
+    crateGate: function () { return ACTIVATE_GEAR_CRATE_BLOCK; }, crateOn: crateOn, _setGearCrateActivation: function (b) { ACTIVATE_GEAR_CRATE_BLOCK = b == null ? null : Number(b); }, CRATE: { PIECE_PCT: CRATE_PIECE_PCT, DUST: CRATE_DUST, CHEST_X: CRATE_CHEST_X, BOSS_TOP: BOSS_CRATE_TOP, BOSS_LEG_PCT: BOSS_CRATE_LEG_PCT }, _dailyCrate: dailyCrate, _bossCrates: bossCrates, cratePet: cratePet,
     ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
     graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
