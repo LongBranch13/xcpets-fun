@@ -93,11 +93,12 @@ const base = hdOf(w0);
 const k1 = 'keep Rare & Legendary in 70% of hatches', tierQ = sent[k1].neu.plans.filter(q => P(q.tag).tiers);
 if (tierQ.length) {
   ok(tierQ.every(q => /open at block|not open yet/.test(V.sendBlock(w0, q, tip, { me: who }) || '')), 'gate off: the pre-sign check refuses a tier-run tag');
-  const wOff = run(tierQ.map(q => row(who, q.tag, nb)), nb); ok(diff(base, hdOf(wOff)).length === 0, 'gate off: replaying the tier-run tags changes no discard'); }
+  const wOff = run(tierQ.map(q => row(who, q.tag, nb)), nb); ok(diff(hdOf(run([], nb)), hdOf(wOff)).length === 0, 'gate off: replaying the tier-run tags changes no discard'); }
 /* gate on: each pick replayed at the next block discards exactly the picked pets */
 V._setHdTierRunsActivation(nb);
 let wD = null; /* the 70% discard world is reused for the add back (one fork fewer) */
-['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(base, hdOf(wOn)); if (k === k1) wD = wOn;
+const baseN = hdOf(run([], nb)); /* the same blocks with none of our burns: a pet the chain itself changes at nb (dies, leaves by tier) is not ours (CI went red at 295 of 294, Dec 4 2026) */
+['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(baseN, hdOf(wOn)); if (k === k1) wD = wOn;
   ok(want(d) === want(s.ids), k + ': replay at the next block discards exactly the ' + s.ids.length + ' picked pets (changed ' + d.length + ')'); });
 /* add back: after the 70% discard, add back its Uncommons (scattered among discarded Commons) */
 const s1 = sent[k1];
@@ -107,7 +108,7 @@ w0 = save;
 console.log('     add back ' + back.length + ' Uncommons: ' + bo.plans.length + ' burns before, ' + bn.plans.length + ' burns now');
 ok(bn.ok && bn.exact && bn.plans.length <= bo.plans.length && bn.plans.every(q => /^pet:hu:/.test(q.tag)), 'add back: exact pet:hu plan, never more burns than before');
 V._setHdTierRunsActivation(nb);
-const wB = run(s1.neu.plans.map(q => row(who, q.tag, nb)).concat(bn.plans.map(q => row(who, q.tag, nb + 1))), nb + 1), dB = diff(base, hdOf(wB));
+const baseB = hdOf(run([], nb + 1)), wB = run(s1.neu.plans.map(q => row(who, q.tag, nb)).concat(bn.plans.map(q => row(who, q.tag, nb + 1))), nb + 1), dB = diff(baseB, hdOf(wB));
 const left = s1.ids.filter(id => back.indexOf(id) < 0);
 ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commons stay discarded (' + dB.length + ' of ' + left.length + ')');
 
