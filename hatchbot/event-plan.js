@@ -16,6 +16,7 @@ const PLAN = {
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
+  warage: P(),                                         /* ETERNAL WAR: an Age won (Jake: a HatchBot post per Age win) */
   breed: P('motel'),                                   /* held for the Motel roundup every ~6 h (PR 283) */
   gift: P('gifts'), swap: P('gifts'),                  /* tools/hatchbot-gifts.js: Legendary / Mythic gifts and swaps */
   /* ---- the Cloudflare bot */
@@ -30,6 +31,7 @@ const PLAN = {
   mgsafe: Q('a Mythic marked safe from unleash'), mgcancel: Q('an unleash called off: nothing happened'), mythicKeep: Q('housekeeping'),
   zfeed: Q('zombie meals'), zsteal: Q('zombie battle steal (fight result)'), cfeed: Q('community pet meal (its Mythic posts)'),
   grind: Q('Meat Grinder runs: many a day'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
+  war: Q('Eternal War orders: sides, enlisting, switches, pledges'), warclash: Q('the daily Eternal War Clash: one a day; the Age win posts'), warduel: Q('Champion Duels: the Swamp Report and the Age win carry them; keeps the daily post count'),
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),
   raid: Q('raid hits: the raid table posts boss in / HP / kill / escape'), season: Q('season steps: the season table posts'),
   breedReq: Q('a breed request; the breed posts'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
