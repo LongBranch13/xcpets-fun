@@ -65,6 +65,11 @@ R.LIST.forEach(s => {
   let g = null; try { g = S.draw(3, 0, {}); } catch (e) { }
   ok(g && g.length === 32, s.id + ': ' + s.sprite.g + '.draw(3, 0, {}) must return 32 rows');
   if (s.sprite.pal) ok(S[s.sprite.pal], s.id + ': ' + s.sprite.g + '.' + s.sprite.pal + ' (sprite.pal) is missing');
+  /* SPRITE FACES (Dec 3 2026): a hybrid's face parts (the Viking beard) are fitted to the body from these letters; without them they were pasted at a guess */
+  const K = s.sprite.faceKeys;
+  ok(K && K.skin && K.mouth && K.eyes, s.id + ': sprite.faceKeys { skin, mouth, eyes[, beard] } is missing (the grid letters of its face skin, mouth, eyes and own beard)');
+  if (K && g) { const seen = {}; for (let st = 1; st <= 5; st++) { let gg = null; try { gg = S.draw(st, 0, {}); } catch (e) { } (gg || []).forEach(r => (r || []).forEach(c => { if (c) seen[c] = 1; })); }
+    ['skin', 'mouth', 'eyes', 'beard'].forEach(k => String(K[k] || '').split('').forEach(c => ok(seen[c], s.id + ': faceKeys.' + k + " letter '" + c + "' is never drawn by " + s.sprite.g + '.draw'))); }
 });
 /* every species draws as itself through the site's renderer (not the plain fallback egg-pet) */
 (function () {

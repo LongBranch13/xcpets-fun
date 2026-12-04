@@ -1,0 +1,43 @@
+{
+ "_note": "Written by node tools/hatchbot-fast-test.js --write from the rules (raid boss names, Pantheon seat titles). The Cloudflare bot cannot load the rules.",
+ "bosses": {
+  "burnschild": "Baron Von Burnschild",
+  "moloch": "Moloch",
+  "nightking": "Night King",
+  "kekdragon": "Dragonkek",
+  "harvester": "Grim Reaper",
+  "frogfather": "Infernal Frogfather",
+  "mash": "The Tower of Terrors",
+  "titan": "Titan",
+  "colossus": "The Grinning Colossus",
+  "bailiff": "The Night Shift Grinner",
+  "pyramid": "The All-Seeing Kek",
+  "necrofrog": "Necrofrog the Undying",
+  "vader": "Dark Pepe the Endless Coil",
+  "blockschild": "Lord Blockschild",
+  "krampus": "Krampus"
+ },
+ "seats": [
+  "Keeper of the Genesis Block",
+  "Herald of Kek",
+  "Oracle of the Halving",
+  "Lord of the Longest Chain",
+  "Warden of the Mempool",
+  "Titan of the Hashrate",
+  "Herald of the Lightning",
+  "Weaver of the Timechain",
+  "Seeker of the Golden Nonce",
+  "Guardian of the Proof of Burn",
+  "Muse of the Rare Pepes",
+  "Forger of Assets",
+  "Sentinel of the Cold Wallet",
+  "Sage of the Merkle Root",
+  "Bringer of the Block Reward",
+  "Lord of the Sacred Swamp",
+  "Keeper of the 21 Million",
+  "The Unshaken Hodler",
+  "Lantern of the Node Runners",
+  "Steward of the Difficulty",
+  "Keeper of the Final Block"
+ ]
+}
