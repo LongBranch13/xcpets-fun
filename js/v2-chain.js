@@ -370,11 +370,17 @@
    * Every page that asks "what have I already sent?" (the check before signing, roll/spin counts, breed requests, cemetery raises)
    * reads it here; tools/pending-one-list-test.js fails if a copy comes back. myPending(me?) -> [{ tx, tag, at, from }] */
   var confC = { rows: null, n: -1, m: {} };
-  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
-  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {};
-    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || conf[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
-    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { }
+  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = x.block_index || 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
+  /* Dec 3 2026 (play-through robot: after a challenge confirmed, the same "FIGHT! · burn 86.25" button stayed live for 75 s+): a burn in a block
+   * the shown world has not reached yet (a fast page shows the published world until it catches up) was neither pending (it confirmed) nor in
+   * the world, so every check before signing forgot it for that gap. A burn counts as landed only once the shown world holds its block;
+   * until then it stays on this list ('landing'). */
+  function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
+  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T)) add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
+    if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }
   /* nav-cache-1102: the background re-read asks only for what is new. Burns come newest first, 1,000 a page (3,017 burns = 4 pages). When the
    * burns shown came from a FULL read (all pages) less than 30 min ago (S.fullAt: this tab's read, the saved copy's, or api/boot.json's CI read),

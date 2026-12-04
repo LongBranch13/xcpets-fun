@@ -1753,6 +1753,15 @@
         var B = w.byId[r.b], A = w.byId[r.a];
         [[B, r.b], [A, r.a]].forEach(function (x) { if (!x[0] && !reqAsked[x[1]] && (r.owner === me0 || (B && B.owner === me0) || !B)) { var id = x[1]; reqAsked[id] = 1; ensurePet(id).then(function (p) { if (!p) delete reqAsked[id]; }, function () { delete reqAsked[id]; }); } }); /* a failed fetch is tried again on the next publish */
       });
+      /* Dec 3 2026: the same for X Circus challenges. A challenge to one of my pets names the challenger's pet (and one I sent names theirs);
+       * a slim world did not hold it, and the fight picker crashed on it (tapping your own fighter did nothing after the block check). */
+      var T0 = w.tip || 0, FW = (window.V2Rules && V2Rules.FIGHT_WINDOW) || 144;
+      (w.fights || []).forEach(function (f) {
+        if (f.status !== 'open' || (T0 && T0 - f.block > FW)) return;
+        var B = w.byId[f.b], A = w.byId[f.a];
+        if (!(f.challenger === me0 || (A && A.owner === me0) || (B && B.owner === me0))) return;
+        [[A, f.a], [B, f.b]].forEach(function (x) { if (!x[0] && !reqAsked[x[1]]) { var id = x[1]; reqAsked[id] = 1; ensurePet(id).then(function (p) { if (!p) delete reqAsked[id]; }, function () { delete reqAsked[id]; }); } });
+      });
     }, 1200);
   }
   /* Live feed (Nov 28 2026, Jake: the Live place showed "0 events"): the world builder publishes the last 14 days of events with the pets

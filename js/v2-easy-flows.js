@@ -124,11 +124,18 @@
     keep(el, function () { paintFight(el, w); }); }
   /* page-unresponsive-fix (2026-10-27): the fighter picker re-sorted all ~1,600 of your pets and every opponent on each tap. Lists are now sorted once
    * per world (and tip / address / sort) and reused; a new world (new block or burn) starts fresh. Display only, same lists in the same order. */
+  var ASKED = {};
+  function needPets(ids) { var S = window.V2Split; ids = ids.filter(function (id) { return !ASKED[id]; }); if (!ids.length || !S || !S.ensurePet) return; ids.forEach(function (id) { ASKED[id] = 1; });
+    Promise.all(ids.map(function (id) { return Promise.resolve(S.ensurePet(id)).catch(function () { }); })).then(function () { return S.dress ? S.dress(ids) : 0; }).then(function () { var u = U(); if (u && u.world) fight(u.world()); }, function () { }); }
   var MEMO = typeof WeakMap === 'function' ? new WeakMap() : null;
   function memo(w, k, fn) { if (!MEMO || !w || typeof w !== 'object') return fn(); var m = MEMO.get(w); if (!m) MEMO.set(w, m = {}); if (!Object.prototype.hasOwnProperty.call(m, k)) { var ks = Object.keys(m); if (ks.length > 40) delete m[ks[0]]; m[k] = fn(); } return m[k]; }
   function paintFight(el, w) { var UI = U(), ME = UI.ME, FO = UXB.faceoff(), why = UXB.whyNot, T = tip(w), s = ST.f, view = UI.viewOnly && UI.viewOnly(), PK = window.V2Pick;
     var A = FO.a && w.byId[FO.a], B = FO.b && w.byId[FO.b], IGN = UXB.fightIgnored ? UXB.fightIgnored() : [];
     var inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && T + 1 - f.block <= V().FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0; });
+    /* Dec 3 2026 (play-through robot: tapping your fighter did nothing ~15 s after load): the challenger is another player's pet, and a fast
+     * world may not hold it yet. pow(undefined) threw inside this paint, so every later paint died and the picker froze on its last frame.
+     * A challenge waits until its challenger is loaded (fetched here, then repainted); it never breaks the picker. */
+    var away = inc.filter(function (f) { return !w.byId[f.a]; }).map(function (f) { return f.a; }); if (away.length) needPets(away); inc = inc.filter(function (f) { return !!w.byId[f.a]; });
     if (s.inc && !inc.some(function (f) { return f.id === s.inc; })) s.inc = null;
     var rec = function (p) { return '🏆 ' + (p.wins || 0) + '-' + (p.losses || 0); };
     if (!ME) { el.innerHTML = '<div class="ez-box"><p class="ez-lead">⚔️ Pick your fighter, pick an opponent, burn. Connect your ' + (window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet') + ' to start.</p><button type="button" class="btn ico-flame ez-go" id="ezFGo">🔌 Connect ' + (window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet') + '</button></div>';
