@@ -1182,11 +1182,13 @@
    * head piece changes no pixel, a small version is drawn on the pet's own top on every frame, measured on that frame, so it bobs with the pet:
    * crowns/tiaras/laurels sit where the top first gets wide enough (a crowned Wizard hat, a crown on the hair), bands wrap that row, other hats
    * get a small cone. Display only. */
+  /* tap-robot-1204: the two key renders below carry no rare-tier mark. With it, each ran the mark's own two silhouette renders again (a hybrid with a
+   * rare tier and a hat was drawn 9 times; the Breed picker froze 4 s for gmoney), and a seraph beam on the magenta key read as the pet's top. */
   var hatBusy = false;
   function keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo) {
     var heads = (itemIds || []).filter(function (id) { var it = V.GEAR_BY_ID[id]; return it && it.slot === 'head' && id !== 'wizard-hat'; }); if (!heads.length || !fr || !fr.length || (fr[0].width || 32) !== 32) return fr;
     hatBusy = true; try {
-      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
+      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none', rareTier: null }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
       var id = heads[0], it = V.GEAR_BY_ID[id] || {}, lab = String(it.label || id).toLowerCase(), cols = itemCols(id), m = /\b(gold|golden|silver|brown|black|white|red|green|blue|midnight|purple|pink|orange|iron|wooden|denim)\b/i.exec(lab); if (m) cols = [WORD_COL[m[1].toLowerCase()]].concat(cols);
       var keptTop = ((art.hybrid && art.hybrid.parts) || []).some(function (q) { var d0 = V.partDef && V.partDef(q.sp, q.part); return (d0 && d0.kind === 'top') || q.part === 'hat' || q.part === 'nemes'; });
       var K0 = framesWith(key, stage, rest, extraOv, cap, baseGo), K1 = framesWith(key, stage, itemIds, extraOv, cap, baseGo), hits = 0, diff = 0, f, i, pal = cols.slice(0, 4).map(hexRgbR);
@@ -1873,7 +1875,7 @@
     EGG_FR = [{ data: d }, { data: d }]; return EGG_FR; }
   function artless(p) { if (p && p.id != null && !artAsked[p.id] && window.V2Split && V2Split.dress) { artAsked[p.id] = 1; try { V2Split.dress([p.id]); } catch (e) { } } return eggFrames(); }
   function petFrames(p, w, extra) { if (!p || !p.art) return artless(p); var fr = petFrames0(p, w, extra);
-    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra); fr = V.lookFx(fr, mk2, p); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
+    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra), pre0 = fr; fr = V.lookFx(fr, mk2, p); if (p.shows === 'oddeyes') fr = oddEyeGlint(pre0, fr, p.mutation ? V.lookFx(pre0, mk2, Object.assign({}, p, { mutation: null })) : fr); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
     /* smooth-select (Nov 26 2026): a Mythic with looks drew the same two keyed sprites (magenta / green background, no mutation) twice, once for
      * the Mythic outline and once for the looks. They are made once per petFrames call now and shared: same inputs, same pixels. */
     var KEYED = {}; function keyed0(bg) { return KEYED[bg] || (KEYED[bg] = petFrames0(Object.assign({}, p, { mutation: null, shows: null, art: Object.assign({}, p.art, { background: 'solid', bgColor: bg, pattern: 'none' }) }), w, extra)); }
@@ -1918,6 +1920,19 @@
         put(cx, cy, [255, 255, 255], 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], big ? [255, 255, 255] : SHINY_HOT, 1); put(cx + 2 * o[0], cy + 2 * o[1], SHINY_GOLD, big ? 1 : 0.5); if (big) put(cx + 3 * o[0], cy + 3 * o[1], SHINY_GOLD, 0.5); });
         if (big) [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], SHINY_GOLD, 0.6); }); });
       return Object.assign({}, f, { data: d }); }); }
+  /* odd-eye-glint (Dec 3 2026, Jake: "This hybrid doesn't look great", Pehubook #317725, a Vikbo with Odd eyes): the rules' Odd eyes look (V2Rules.lookFx)
+   * paints the odd eye one flat colour with a darker pupil. Where the hand-placed spot has no glint ('g'), as on Bobo bodies, the eye read as a flat pink
+   * block next to a normal eye. Display only: when the recoloured eye has 6+ pixels and no white in it, its top-left odd pixel becomes a white glint, so it
+   * reads as a shiny eye. pre = frames before the look, odd = the frames with only the Odd eyes look (no mutation), fr = the frames shown. */
+  function oddEyeGlint(pre, fr, odd) {
+    try { return fr.map(function (F, f) { var a = pre[f] && pre[f].data, b = odd[f] && odd[f].data; if (!a || !b || a.length !== 4096 || b.length !== 4096) return F; var S = [], j, q;
+      for (j = 0; j < 1024; j++) { q = j * 4; if (a[q] !== b[q] || a[q + 1] !== b[q + 1] || a[q + 2] !== b[q + 2]) S.push(j); }
+      if (S.length < 6 || S.length > 60) return F; /* nothing recoloured, or not an eye */
+      if (S.some(function (i) { return Math.min(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]) > 225; })) return F; /* it already has a glint */
+      var lum = function (i) { return b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]; }, top = 99; S.forEach(function (i) { top = Math.min(top, i >> 5); });
+      var row = S.filter(function (i) { return (i >> 5) === top; }), bright = Math.max.apply(null, row.map(lum)), g = row.filter(function (i) { return lum(i) === bright; })[0];
+      var d = new Uint8ClampedArray(F.data); q = g * 4; if (d[q] !== b[q] || d[q + 1] !== b[q + 1] || d[q + 2] !== b[q + 2]) return F; /* something else drew over the eye */
+      d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = 255; return Object.assign({}, F, { data: d }); }); } catch (e) { return fr; } }
   /* GEAR SETS glow (Jake Nov 28 2026, display only): a pet that shows all 3 pieces of a set (V2Rules.GEAR_SETS) gets a 1-pixel rim in the set's colour
    * just OUTSIDE its silhouette, blended into the background like the old Mythic rim, so it never covers the pet. Silhouette = pixels that are the same
    * on the magenta and the green keyed render. Two sets: the first set's colour. Off before the gate (V2Rules.stashOn). */

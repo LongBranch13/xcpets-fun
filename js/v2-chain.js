@@ -363,18 +363,31 @@
       res.forEach(function (e) { var x = e.params || {}, t = x.tag;
         if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
         if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
-      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { return out; }); }
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { out.unread = true; return out; }); }
     return go(null); }
+  /* Dec 3 2026 replay audit (truth check A3): a failed mempool read used to replace the list with [] (or a partial page), so "my burns still on
+   * their way" lost a burn this wallet had already sent and the check before signing could allow a second one. A failed read keeps the rows
+   * already known and adds the ones it did read; S.mempoolAt is the time of the last full read, S.mempoolUnread is set while reads fail. */
+  function takeMempool(mp) { if (!mp) mp = Object.assign([], { unread: true });
+    if (mp.unread) { var have = {}, keep = (S.mempool || []).slice(); keep.forEach(function (x) { if (x) have[x.tx_hash] = 1; }); mp.forEach(function (x) { if (x && !have[x.tx_hash]) keep.push(x); });
+      S.mempool = keep; S.mempoolUnread = true; return; }
+    S.mempool = mp; S.mempoolUnread = false; S.mempoolAt = Date.now(); }
   /* Dec 2 2026 audit (C2): THE list of this wallet's burns still on their way: this browser's sent-burn tracker (not confirmed yet)
    * plus the node mempool rows this wallet signed, minus every burn already in the confirmed list, one entry per transaction.
    * Every page that asks "what have I already sent?" (the check before signing, roll/spin counts, breed requests, cemetery raises)
    * reads it here; tools/pending-one-list-test.js fails if a copy comes back. myPending(me?) -> [{ tx, tag, at, from }] */
   var confC = { rows: null, n: -1, m: {} };
-  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
-  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {};
-    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || conf[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
-    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { }
+  function confirmedSet() { var r = S.rows || []; if (confC.rows !== r || confC.n !== r.length) { var m = {}; r.forEach(function (x) { if (x && x.tx_hash) m[x.tx_hash] = x.block_index || 1; }); confC = { rows: r, n: r.length, m: m }; } return confC.m; }
+  /* Dec 3 2026 (play-through robot: after a challenge confirmed, the same "FIGHT! · burn 86.25" button stayed live for 75 s+): a burn in a block
+   * the shown world has not reached yet (a fast page shows the published world until it catches up) was neither pending (it confirmed) nor in
+   * the world, so every check before signing forgot it for that gap. A burn counts as landed only once the shown world holds its block;
+   * until then it stays on this list ('landing'). */
+  function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
+  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T)) add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
+    if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }
   /* nav-cache-1102: the background re-read asks only for what is new. Burns come newest first, 1,000 a page (3,017 burns = 4 pages). When the
    * burns shown came from a FULL read (all pages) less than 30 min ago (S.fullAt: this tab's read, the saved copy's, or api/boot.json's CI read),
@@ -430,7 +443,7 @@
     var fullAt = null;
     /* boot.json hashes are trusted, so a block it already lists is not fetched again. A page that has not read the feed yet reads it once first. */
     function begin() { return bootNoted ? Promise.resolve() : fetchStatic().then(function () {}, function () {}); }
-    return begin().then(function () { return Promise.all([readRows(chain), tp, mp]); }).then(function (r) { S.mempool = r[2] || [];
+    return begin().then(function () { return Promise.all([readRows(chain), tp, mp]); }).then(function (r) { takeMempool(r[2]);
       var rows = r[0].rows, tip = r[1], fullAt0 = r[0].fullAt, blocks = {}; /* chain-read-fix-1102: 'blocks' declared again (nav-cache-1102 turned it into an undeclared assignment, a ReferenceError in strict mode, so no chain read ever verified and every burn and token step was refused) */ rows.forEach(function (x) { blocks[x.block_index] = 1; }); var FG = V.ACTIVATE_FIRESALE_BLOCK; if (FG != null && tip >= FG) for (var fb = FG; fb <= tip; fb++) blocks[fb] = 1; /* fire sales: every block's hash from the gate decides the schedule */
       var QG = V.questGate ? V.questGate() : null; if (QG != null && tip >= QG) for (var qb = QG; qb <= tip; qb++) blocks[qb] = 1; /* Mythic quests (2026-10-24): every block from the quest gate on, so each Homecoming block's hash is there even with no burn in it; inert while the gate is null */
       var RG = V.raidGate ? V.raidGate() : null; if (RG != null && tip >= RG) for (var rb = RG; rb <= tip; rb++) blocks[rb] = 1; /* raids: every block from the raid gate on (raid opening + kill block hashes); inert while the gate is null */
@@ -770,7 +783,7 @@
     if (!S.verified || !S.tip || Date.now() - lastFull > 600e3) { lastFull = Date.now(); return refreshFull(cb); }
     var chain = new E.Chain(), m0 = (S.mempool || []).map(function (x) { return x.tx_hash; }).join();
     return chain.tip().then(function (t) { if (t !== S.tip) { lastFull = Date.now(); return refreshFull(cb); }
-      return readMempool(chain).then(function (mp) { S.mempool = mp || []; if (S.mempool.map(function (x) { return x.tx_hash; }).join() !== m0) { toSession(); cb(); } }); }, function () {}); }
+      return readMempool(chain).then(function (mp) { takeMempool(mp); if (S.mempool.map(function (x) { return x.tx_hash; }).join() !== m0) { toSession(); cb(); } }); }, function () {}); }
   function refreshFull(cb) { var n = S.rows.length, t = S.tip, sig = function () { return (S.mempool || []).map(function (x) { return x.tx_hash; }).join(); }, m = sig(); return load(true).then(fromIdb).then(workerReplay).then(function () { if (S.rows.length !== n || S.tip !== t || sig() !== m) cb(); }, function () {}); }
   var viewPaint = 0;
   /* one merge step (js/v2-merge.js): every view world keeps the pets the page already had (a pet never leaves the real world), except the
@@ -791,5 +804,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, readMempool: readMempool, takeMempool: takeMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

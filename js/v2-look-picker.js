@@ -98,7 +98,7 @@
     el.querySelector('[data-send]').onclick = function () { send(p.id, ops, function (ok) { if (ok) { st.want = {}; } }); };
     return { owned: owned.length, ops: ops }; }
   /* one-tap move row for My Looks: a pet menu (pets this look is not on) + Move, and Off when it is on a pet */
-  function moveRow(w, ME, L, i) { var V = window.V2Rules, open = V.lookPickOn(tip(w) + 1), pets = w.pets.filter(function (q) { return V2Own.isLiving(q, ME) && L.on.indexOf(q.id) < 0; }).sort(function (a, b) { return a.id - b.id; });
+  function moveRow(w, ME, L, i) { var V = window.V2Rules, open = V.lookPickOn(tip(w) + 1), pets = V2Own.ownerPets(w, ME).filter(function (q) { return V2Own.isLiving(q, ME) && L.on.indexOf(q.id) < 0; }).sort(function (a, b) { return a.id - b.id; });
     if (!pets.length && !L.on.length) return '';
     var full = L.kind === 'flame' && L.cap > 1 && L.on.length >= L.cap;
     /* label only: the burn really moves the look only when it is on as many pets as it can be (flame limit 1, or every copy placed); otherwise it goes on as well */
@@ -113,7 +113,7 @@
         '<p class="lp-note">Pick a pet and tap ' + NAMES.wear + ' or ' + NAMES.move + ' (one burn). ' + NAMES.move + ' shows when the look is already on as many pets as it can be, so it comes off a pet it is on now. ' + NAMES.off + ' takes it off every card it is on (one burn per card). For several changes at once use a pet\'s ' + NAMES.panel + ' or the ' + NAMES.station + ' in The Rare Room.</p>' : '<p class="lp-note">No looks yet. Go earn some!</p>') + '</details>';
     el.querySelectorAll('[data-mv]').forEach(function (b) { b.onclick = function () { var L = owned[+b.dataset.mv], sel = el.querySelector('xc-select[data-mvs="' + b.dataset.mv + '"]'), to = sel && +sel.value; if (!to) return; send(to, [{ code: L.code, on: true }]); }; });
     el.querySelectorAll('[data-off]').forEach(function (b) { b.onclick = function () { var L = owned[+b.dataset.off]; send(offAll(L)); }; }); /* one window for every card it is on */
-    var first = null; el.querySelectorAll('canvas[data-i]').forEach(function (c) { var L = owned[+c.dataset.i], p = w.byId[L.on[0]] || first || (first = w.pets.filter(function (q) { return V2Own.isLiving(q, ME); })[0]); if (p) previewSoon(c, w, p, lookFx(L)); }); }
+    var first = null; el.querySelectorAll('canvas[data-i]').forEach(function (c) { var L = owned[+c.dataset.i], p = w.byId[L.on[0]] || first || (first = V2Own.ownerPets(w, ME).filter(function (q) { return V2Own.isLiving(q, ME); })[0]); if (p) previewSoon(c, w, p, lookFx(L)); }); }
   /* shownLooks() asks copyList() to sort every look copy in the world. Doing that inside a sort of every living pet
    * (about 9k for the owner wallet, each comparison sorting the copies again) was one long task of tens of seconds
    * and Chrome's "Page Unresponsive" on the Rare Room: the room had already painted, so it showed up when you
@@ -171,7 +171,10 @@
     var p = w.byId[S.pid]; if (p) panel($('lpBody'), w, p, ME, { id: 'lpStation' }); else $('lpBody').innerHTML = '<p class="lp-note">No living pets to dress up in this wallet.</p>'; }
   var keys = {}, olMemo = { w: null, me: null, tip: null, s: '' };
   /* playfreeze-1113: the change key only moves when the world object, tip or wallet does */
-  function ownedSig(V, w, ME) { if (!ME) return ''; if (olMemo.w === w && olMemo.me === ME && olMemo.tip === w.tip) return olMemo.s; var s = V.ownedLooks(w, ME).map(function (L) { return L.code + L.on.join('.'); }).join(); olMemo = { w: w, me: ME, tip: w.tip, s: s }; return s; }
+  /* tap-robot-1203: a page that swaps in a rebuilt world at the same tip (fast load finishing, a sync) made this walk every pet in the game once per
+   * flame look again (345 ms in a Breed tap for gmoney). Same tip, same wallet, same number of own pets and look copies = same looks. */
+  function ownedSig(V, w, ME) { if (!ME) return ''; var n = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME).length : -1, lc = w.lookCopies ? Object.keys(w.lookCopies).length : -1;
+    if ((olMemo.w === w || (n >= 0 && olMemo.n === n && olMemo.lc === lc)) && olMemo.me === ME && olMemo.tip === w.tip) return olMemo.s; var s = V.ownedLooks(w, ME).map(function (L) { return L.code + L.on.join('.'); }).join(); olMemo = { w: w, me: ME, tip: w.tip, n: n, lc: lc, s: s }; return s; }
   function tick() { var V = window.V2Rules, w = world(), ME = me(); if (!V || !V.ownedLooks || !w || !w.byId) return;
     var k = [w.tip, ME, w.lookCopies ? Object.keys(w.lookCopies).length : 0, !!window.V2Looks, ownedSig(V, w, ME)].join('|'), page = document.body.getAttribute('data-split'), id = Number(new URLSearchParams(location.search).get('id'));
     if (/pet\.html/.test(location.pathname) && id) { var p = w.byId[id], anchor = $('questCard') || $('starveWarn') || $('facts'), el = $('lookPanel');
