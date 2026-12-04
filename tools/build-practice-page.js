@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Builds practice.html from play.html (practice-fun-1102). Practice is the REAL play page (same screens, rules, renderer and reveal) with:
- *  - js/practice-guard.js first (storage prefix 'xcpets-practice-', fetch answered by the pretend node, no IndexedDB / Worker),
+ *  - the script-heal snippet (tools/build-script-heal.js, kept from the source page) first, then js/practice-guard.js (storage prefix 'xcpets-practice-', fetch answered by the pretend node, no IndexedDB / Worker),
  *  - js/practice-engine.js (the pretend chain + boosted luck), js/v2-practice-wallet.js after js/v2-wallet.js (pretend, free burns),
  *  - the real-chain extras left out (prefetch, block-hash seed, cached game feed, Casa connect, address viewer, Electric Eggs, community feed),
  *  - a PRACTICE bar (pretend balance, Grow a day, Next day, Refill, Reset practice pet) and "Hatch a real pet" / "Play for real".
@@ -22,7 +22,7 @@ function common(src) { let h = LG.strip(fs.readFileSync(path.join(ROOT, src), 'u
   h = h.replace(/<link rel="preconnect" href="https:\/\/api\.counterparty\.io[^>]*>/g, '').replace(/<link rel="prefetch"[^>]*>/g, '');
   sub(/<script>\/\* smooth-perf:[\s\S]*?<\/script>/, '', 'smooth-perf prefetch');
   h = h.replace(/<script src="js\/maintenance\.js\?v=[^"]*"><\/script>/g, '');
-  sub(/<meta charset="utf-8">/, '<meta charset="utf-8"><script src="js/maintenance.js?v=' + MAINT + '"></script><script src="js/practice-guard.js?v=' + b + '"></script><script src="js/practice-engine.js?v=' + ENG + '"></script>', 'charset');
+  sub(/<meta charset="utf-8">((?:<!--script-heal-1203-->[\s\S]*?<!--script-heal-1203-->)?)/, '<meta charset="utf-8">$1<script src="js/maintenance.js?v=' + MAINT + '"></script><script src="js/practice-guard.js?v=' + b + '"></script><script src="js/practice-engine.js?v=' + ENG + '"></script>', 'charset');
   sub(/(<link rel="stylesheet" href="css\/v2\.css\?v=[^"]*">)/, '$1<link rel="stylesheet" href="css/practice.css?v=' + b + '">', 'v2.css');
   sub(/(<script src="js\/v2-wallet\.js\?v=[^"]*"><\/script>(?:<script>XG\("[^"]+","V2Wallet"\)<\/script>)?)/, '$1<script src="js/v2-practice-wallet.js?v=' + b + '"></script>', 'v2-wallet.js');
   sub(/(<script src="js\/v2-rules\.js\?v=[^"]*"><\/script>)/, '$1<script>XcpPractice.wrapRules(window.V2Rules);</script>', 'v2-rules.js');
@@ -51,7 +51,7 @@ function build(src, title) {
   sub(/<script>\/\* smooth-perf:[\s\S]*?<\/script>/, '', 'smooth-perf prefetch');
   h = h.replace(/<link rel="prefetch"[^>]*>/g, '');
   h = h.replace(/<script src="js\/maintenance\.js\?v=[^"]*"><\/script>/g, '');
-  sub(/<meta charset="utf-8">/, '<meta charset="utf-8"><script src="js/maintenance.js?v=' + MAINT + '"></script><script src="js/practice-guard.js?v=' + B + '"></script><script src="js/practice-engine.js?v=' + ENG + '"></script>', 'charset');
+  sub(/<meta charset="utf-8">((?:<!--script-heal-1203-->[\s\S]*?<!--script-heal-1203-->)?)/, '<meta charset="utf-8">$1<script src="js/maintenance.js?v=' + MAINT + '"></script><script src="js/practice-guard.js?v=' + B + '"></script><script src="js/practice-engine.js?v=' + ENG + '"></script>', 'charset');
   sub(/(<link rel="stylesheet" href="css\/v2\.css\?v=[^"]*">)/, '$1<link rel="stylesheet" href="css/practice.css?v=' + B + '">', 'v2.css');
   sub(/<body class="/, '<body data-practice="1" class="practice ', 'body');
   /* scripts */
