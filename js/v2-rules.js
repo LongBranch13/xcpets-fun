@@ -3380,10 +3380,7 @@
     function maybeRumbles(b) { Object.keys(w.rumbles).forEach(function (wk) { var R = w.rumbles[wk]; if (!R.done && b >= R.seedBlock && blockHashes[R.seedBlock]) resolveRumble(w, R, blockHashes[R.seedBlock]); }); }
     if (!opts._resume) { w.burnedBy = {}; w.questsOut = []; w.questFeed = []; preRows.forEach(function (r) { var x = r.raw || r, a = Number(r.amount != null ? r.amount : x.quantity / 1e8); if (a > 0) w.burnedBy[x.source] = (w.burnedBy[x.source] || 0) + a; });
     w.freeRolls = {}; w.overflowUsed = {}; w.mythicOwners = {}; w.founderSeen = {}; preRows.forEach(function (r) { w.founderSeen[r.raw ? r.raw.tx_hash : r.tx_hash] = 1; }); }
-    if (opts._resume) { var __opFrom = opts._resume.opsFrom || 0, __elig = null; ev = ev.filter(function (e) { var keep = e.op ? e.i >= __opFrom : e.b > opts._resume.tip; if (!keep) __elig = e.op ? (e.op.kind === 'equip' ? e.op.block_index : __elig) : e.r.block_index; return keep; });
-      ELIG_B = __elig; } else ELIG_B = null; /* RESUME = FULL REPLAY (Dec 3 2026, snapshot-resume went red): gear pools read ELIG_B, the block of the last burn (or equip) handled, and the
-     * sweeps before a block's burns (quests coming home, ...) still see the previous one. A resumed replay starts from that same value, never from
-     * null or another replay's leftover: a Kek quest at 975,482 rolled a Flame crown on the resumed world and a Black-feather crown on the full one. */
+    if (opts._resume) { var __opFrom = opts._resume.opsFrom || 0; ev = ev.filter(function (e) { if (e.op) return e.i >= __opFrom; return e.b > opts._resume.tip; }); }
     ROLL_BH = null;
     ev.forEach(function (e) {
       ROLL_BH = null; /* SHINY: only a burn's own pets roll with its block hash */
