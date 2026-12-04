@@ -142,7 +142,9 @@ else { const z = zOf(cw), tier = p => p.tier | 0;
     const zr = cp.map(q => Object.assign(row(cw, q.tag, nb), { quantity: Math.round(q.amount * 1e8) })), hs = new Set(zr.map(r => r.tx_hash));
     const wz = run(zr, nb), used = pick.filter(id => wz.byId[id].released), rej = wz.log.filter(e => hs.has(e.tx) && e.kind === 'rejected');
     ok(!rej.length && used.length === pick.length, 'gate on: replayed, the zombie eats exactly the ' + pick.length + ' picked pets (' + used.length + ' used up' + (rej.length ? ', rejected: ' + rej[0].msg : '') + ')');
-    const other = w0.pets.filter(p => p.owner === cw && !p.released && wz.byId[p.id].released && pick.indexOf(p.id) < 0).length;
+    /* Dec 4 2026: the chain itself can retire a pet at nb (gone from the world): compare with the same block replayed without our burns */
+    const gone = (w, id) => !w.byId[id] || !!w.byId[id].released, wz0 = run([], nb);
+    const other = w0.pets.filter(p => p.owner === cw && !p.released && gone(wz, p.id) && !gone(wz0, p.id) && pick.indexOf(p.id) < 0).length;
     ok(other === 0, 'gate on: no other pet is used up (' + other + ')'); } }
 V._setHdTierRunsActivation(null);
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

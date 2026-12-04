@@ -34,7 +34,7 @@ const fresh = zs.find(p => !(p.zombie.rpl && p.zombie.rpl.length) && V.cemCountP
 console.log('zombie with pledges #' + (held && held.id) + ' (' + (held && held.zombie.rpl.length) + '), cured with pledges #' + (cured && cured.id) + ', zombie to feed #' + (fresh && fresh.id));
 if (!fresh) { console.log('skip: no living zombie whose owner has 12+ offerable Legendaries'); process.exit(fails ? 1 : 0); }
 const zid = fresh.id, me = fresh.owner, cost = V.cemCost(w0, 'zmeal', nb);
-const heldIds = held ? held.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [], curedIds = cured ? cured.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [];
+const heldIds = held ? held.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [], curedIds = cured ? cured.zombie.rpl.filter(e => e.id != null && w0.byId[e.id] && !w0.byId[e.id].released).map(e => e.id) : []; /* Dec 4 2026: a pledge another zombie's Resurrection already used up (#166732 at 978,433) is gone before the gate, nothing to hand back */
 const heldPts = held ? V.cemResInfo(w0, held, nb).points : 0, heldOk = held ? V.cemResInfo(w0, held, nb).pets.length + V.cemResInfo(w0, held, nb).gear.length : 0;
 const feedTag = (k, c) => 'pet:' + k + ':' + b32(zid) + ':' + c;
 w0 = null;
@@ -56,7 +56,7 @@ ok(V.cemResInfo(w, Z, nb + 2).points === 99 && Math.abs(V.cemResInfo(w, Z, nb + 
 if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === 'halo' && e.petId === held.id).map(e => e.msg).join(' | '); console.log('     ' + hl);
   ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts + (h.zombie.haloLost || 0)) && (h.zombie.haloLost || 0) > 0, 'pets lost while held (starved, taken by another Resurrection) count: ' + (h.zombie.haloLost || 0) + ' points; ' + 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
   const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
-if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back'); }
+if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back' + (function () { const bad = curedIds.filter(id => !(w.byId[id] && !w.byId[id].released)); return bad.length ? ' (not back: ' + bad.map(id => '#' + id + (w.byId[id] ? ' released ' + w.byId[id].released + ' used ' + w.byId[id].usedUp + ' dead ' + w.byId[id].dead : ' gone')).join(', ') + ')' : ''; })()); }
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
 const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me });
 ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fwhy || 'ok') + ')');
