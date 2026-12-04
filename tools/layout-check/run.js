@@ -73,6 +73,9 @@ async function responsive(pg) { const t0 = Date.now(); try { await Promise.race(
     for (const page of pages) {
       const pg = await cx.newPage(), errs = [], t0 = Date.now();
       pg.on('pageerror', e => errs.push(String(e.message || e).slice(0, 160)));
+      /* Dec 3 2026: a script that failed to download (pet.html on tablet once lost rjs/config.js: "reading 'read'") is printed with its
+       * reason, so the next CI failure says which file and why */
+      pg.on('requestfailed', q => { if (q.url().startsWith(BASE) && /\.(js|css)(\?|$)/.test(q.url())) console.log('  download failed: ' + page + ' ' + q.url().replace(BASE, '') + ' ' + ((q.failure() || {}).errorText || '')); });
       const tag = (page.replace(/[^a-z0-9]+/gi, '-').replace(/-html/, '').replace(/^-|-$/g, '') || 'home') + '-' + sz;
       const game = GAME.test(page) || /^pet\.html/.test(page);
       let probs = [];

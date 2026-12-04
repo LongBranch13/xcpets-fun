@@ -31,7 +31,7 @@
   function both(g, x, y, k) { set(g, x, y, k); set(g, mir(x), y, k); }
   function outline(g) { var o = g.map(function (r) { return r.slice(); }); for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (!g[y][x]) {
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { var X = x + d[0], Y = y + d[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X]; })) o[y][x] = 'n'; } return o; }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   /* round shield centred (x, y), radius 2 (small) or 3; quartered red / wood, steel boss, frost rune at Mythic */
   function shield(g, x, y, R, myth) { for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) { var d2 = dx * dx + dy * dy; if (d2 > R * R + R) continue;
       var rim = d2 > (R - 1) * (R - 1) + (R - 1); set(g, x + dx, y + dy, rim ? 'I' : (dx < 0) === (dy < 0) ? 'K' : (dx + dy) % 2 ? 'w' : 'W'); }

@@ -36,6 +36,9 @@ fs.writeFileSync(path.join(d, 'tests-report-1.json'), JSON.stringify({ bad: 0, f
 const m = merge(3, d); ok(m.bad === 2 && m.tests === 220 && m.failing.some(f => /part 3\/3/.test(f.test)) && m.failing.some(f => f.test === 'x-test.js'), 'merge: failures add up and a part with no report is a failure');
 fs.writeFileSync(path.join(d, 'tests-report-2.json'), JSON.stringify({ bad: 0, failing: [], tests: 120 })); fs.writeFileSync(path.join(d, 'tests-report-3.json'), JSON.stringify({ bad: 0, failing: [], tests: 119 }));
 ok(merge(3, d).bad === 0 && merge(3, d).tests === 339, 'merge: all parts green = green'); fs.rmSync(d, { recursive: true, force: true });
-const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8'), N = (/shard: \[([^\]]*)\]/.exec(wf) || [, ''])[1].split(',').length;
-ok(N >= 2 && new RegExp('--shard \\$\\{\\{ matrix.shard \\}\\}/' + N).test(wf) && new RegExp('run-tests-merge.js ' + N + ' ').test(wf), 'tests.yml: ' + N + ' parts, each told it is K/' + N + ', merged as ' + N);
+const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
+/* smart checks (Dec 4 2026): the number of parts comes from the times job (tools/ci-scope.js, 1-3), with 3 when it has none */
+const N = +((/needs\.times\.outputs\.shards \|\| ''\[([\d,]+)\]''/.exec(wf) || [, ''])[1].split(',').length) || 0;
+ok(N === 3 && /--shard \$\{\{ matrix\.shard \}\}\/\$N/.test(wf) && /N: '\$\{\{ needs\.times\.outputs\.parts \|\| 3 \}\}'/.test(wf) && /run-tests-merge\.js \$\{\{ needs\.times\.outputs\.parts \|\| 3 \}\} /.test(wf),
+  'tests.yml: parts from the times job (3 when it has none), each told it is K/N, merged as N');
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
