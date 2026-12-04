@@ -74,7 +74,7 @@
     hiddenSet(); return [tip, u && u.ME, hsC.k, pt].join('|'); }
   function planMemo(u, tip) { var w = u && u.world && u.world(), k = memoKey(u, tip); if (pm.w === w && pm.k === k) return pm.P; var P = plan(); pm = { k: k, w: w, P: P }; if (P) whyLater(u, P); return P; }
   var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 200); };
-  function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }, { timeout: 3000 }); }
+  function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }); } /* Dec 4 2026 (tap robot): only when the page is really idle; a 3 s timeout forced this 0.2-0.5 s check into a busy page, under the player's taps. go() works it out itself if it is not ready */
   function ready(u) { var w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!pm.P || pm.w !== w || pm.k !== memoKey(u, tip)) return null; return pm.P; }
   function feedLine(P) { var n = P.feedTotal != null ? P.feedTotal : P.parts.feed; return n ? '✓ feed ' + fmt(n) + ' pet' + (n === 1 ? '' : 's') : '– no pet needs food'; }
   function goneLine(P) { var g = P.discardedSkipped || 0; return g ? '– ' + fmt(g) + ' discarded pet' + (g === 1 ? '' : 's') + ' left out (not fed)' : ''; }

@@ -100,13 +100,16 @@
    * (wallet-ladder, Nov 28 2026: the next-step line and the spins badge recounted 40,000 pets every 1.2-3 s, ~100 ms each at phone speed). */
   var SW = typeof WeakMap === 'function' ? new WeakMap() : null, swN = 0;
   function stamp(w, me) { if (!w || !me) return ''; var P = w.pets || [], wi = SW && SW.get(w), pi = SW && SW.get(P); if (SW && !wi) { wi = ++swN; SW.set(w, wi); } if (SW && !pi) { pi = ++swN; SW.set(P, pi); }
-    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(',')].join('|'); }
+    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(','), w._rev || 0].join('|'); }
+  /* w._rev (Dec 4 2026): bumped when the world's pets are changed in place (a block's changed pets, js/v2-split.js diffInPlace / sideOnly): same
+   * world object, same list, same count, so the stamp could not see it and every answer kept per stamp stayed old. */
+  function touch(w) { if (w) w._rev = (w._rev || 0) + 1; }
   /* memo(w, me, key, fn) (Dec 3 2026, tap robot): a whole-wallet answer kept until the world, its pets, the block, the wallet, the pile or the
    * waiting discards change (stamp). For rules answers that walk every pet (spinsLeft walks the whole game), asked on every repaint. */
   var MM = typeof WeakMap === 'function' ? new WeakMap() : null;
   function memo(w, me, key, fn) { if (!w || !MM) return fn(); var st = stamp(w, me), c = MM.get(w); if (!c || c.st !== st) { c = { st: st, v: {} }; MM.set(w, c); }
     if (Object.prototype.hasOwnProperty.call(c.v, key)) return c.v[key]; return (c.v[key] = fn()); }
   function spinsLeft(w, me, tip, pend) { var R = root.V2Rules; pend = pend || []; return memo(w, me, 'spins|' + tip + '|' + pend.join(','), function () { return R.spinsLeft(w, me, tip, pend); }); }
-  var api = root.V2Own = { eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  var api = root.V2Own = { touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);
