@@ -46,6 +46,9 @@ process.on('uncaughtException', e => console.error('rig: ' + String(e && e.messa
   const RV = require(path.join(ROOT, 'tools/lib/load-rules')).load().V2Rules;
   const gates = { fire: RV.ACTIVATE_FIRESALE_BLOCK != null ? RV.ACTIVATE_FIRESALE_BLOCK : null, quest: RV.questGate ? RV.questGate() : null, raid: RV.raidGate ? RV.raidGate() : null };
   const state = { tip, coreHeight: tip, lag: 0, ready: true, upstream: 'public', world: { tip }, rows: boot.rows, hashes, dex: boot.dex, tipHash: hashes[tip] || '', gates };
+  /* Dec 3 2026: the live server keeps a ring of recent tips, so a page that already has the world's tip gets a small 'delta' sync answer.
+   * Without it the rig answered every /xp/v1/sync with the whole chain ('full', ~730 KB gzipped) and slow-phone measurements were wrong. */
+  require(path.join(ROOT, 'tools/sync-server/follow')).fillRing(state);
   createServer({ getState: () => state, dataDir: DATA, ratePer10s: 1e6 }).server.listen(SPORT, '127.0.0.1');
   const T = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', png: 'image/png', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp', woff2: 'font/woff2', woff: 'font/woff', ttf: 'font/ttf', mp3: 'audio/mpeg', ico: 'image/x-icon', txt: 'text/plain' };
   http.createServer((q, r) => {

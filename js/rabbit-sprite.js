@@ -16,7 +16,7 @@
   var WR_WATCH = { slot: 'hand', item: 'wr-pocket-watch', label: 'Gold pocket watch', tier: 'legendary', legendary: true, signature: true, exclusive: 'rabbit' };
   var WRC = { G: '#ffd23f', g: '#c98a00', H: '#fff1a8', F: '#fffbe8', h: '#1a1020', V: '#ffd23f', v: '#c98a00', K: '#5a2d1a', D: '#1a1020', d: '#2b3a2b', L: '#39ff14', Q: '#7fd0ff', q: '#3a7bd5', T: '#fff1d6', X: '#5a2d82', x: '#3a1a5a' };
   var SCALE = [0.62, 0.62, 0.74, 0.86, 0.94, 1.0], EARLEN = [0, 0.7, 0.82, 0.92, 1.0, 1.0];
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function el(x, y, cx, cy, rx, ry) { var a = (x - cx) / rx, b = (y - cy) / ry; return a * a + b * b; }
   /* ear: a slanted capsule from base (bx,by) up to tip; returns 0 none, 1 fur, 2 pink inside */
   function ear(x, y, bx, by, tx, ty, w) { var dx = tx - bx, dy = ty - by, L2 = dx * dx + dy * dy, t = ((x - bx) * dx + (y - by) * dy) / L2; if (t < -0.1 || t > 1.08) return 0;
