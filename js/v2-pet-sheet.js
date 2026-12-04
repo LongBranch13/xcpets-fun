@@ -83,8 +83,11 @@
     var gWhy = own ? (zb ? 'not for zombies' : null) : 'owner only';
     var t = function (href, label, sub, off) { return off ? '<span class="ps-off" aria-disabled="true" title="' + esc(off) + '">' + label + '<small>' + esc(off) + '</small></span>' : '<a href="' + href + '">' + label + '<small>' + esc(sub) + '</small></a>'; };
     var gear = root.V2Render && V2Render.worn ? V2Render.worn(w, p.id).length : null;
-    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', "Gooby's", bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy);
+    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', coolWhy(p, nb) || "Gooby's", bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy);
     P.own = own; P.mine = mine; return P; }
+  /* breed cooldown in plain words on the Breed tile (Evan, Dec 4 2026): the tile stays a link (the Motel's Pool Dip can shorten a cooldown),
+   * its small line says 'ready in about 3 hours' instead of "Gooby's" */
+  function coolWhy(p, nb) { var c = root.V2Render && V2Render.breedCool ? V2Render.breedCool(p, nb - 1) : null; return c ? 'ready in ' + c.text : null; }
   function chips(w, p) { var h = [], pw = null; try { pw = root.UXB && UXB.power ? UXB.power(p) : null; } catch (e) { pw = null; }
     var sc = null; try { sc = root.PetScore && PetScore.peek ? PetScore.peek(w, p) : null; } catch (e) { sc = null; }
     if (pw != null && isFinite(pw)) h.push('Power ' + fmt(Math.round(pw)));
