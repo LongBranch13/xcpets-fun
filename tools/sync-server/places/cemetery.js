@@ -6,11 +6,14 @@
  *   view=grave&id=G               one grave: the grave, its altar, what I already hold on it, and my offerable pets in the exact order a
  *                                 count burn (pet:sr:G:R12L40) takes them, each with the share of power it adds
  *   view=zombie&id=Z              one of my zombies: hunger, power, halo chance, and my pets in meal / halo order
+ *   view=moments                  my confirmed Cemetery moments of the last week, to animate with the old page's own scenes (cem-anim.js)
  *   view=plan&kind=K&id=X&cnt=C.U.R.L   the exact burn(s) for that many pets of each rarity (the rules' own cemCountPlan), priced, with the
  *                                 rules' own dry run (sendBlock) and preview. Kinds: seance, zfeed, rpl, resurrect, raise.
  * Display and planning only: it reads the world and never changes it. Every burn still passes the sign gate (js/v2-wallet.js), which asks
  * POST /xp/v1/check before the wallet window opens. Test: node tools/place-cem-test.js. */
 
+const Anim = require('./cem-anim');
+const PICS = 8; /* per rarity: pets the altar draws as they are thrown (lean-stage, js/v2-cemetery-altar.js) */
 const LIST_MAX = 600; /* per rarity: far past where one more pet still adds power (shares shrink as keep falls) */
 const KINDS = { seance: 'seance', zfeed: 'zfeed', rpl: 'rpl' };
 function tierOf(x) { return Math.max(0, Math.min(3, x | 0)); }
@@ -56,7 +59,8 @@ function slimView(v) {
 }
 function grave(env, q) {
   const V = env.V, w = env.w, b = env.b, G = w.byId[q.id];
-  if (!G || !G.dead || G.community || G.released || V.isZ(G)) return { error: 'not a grave' };
+  if (G && V.isZ(G)) return { error: 'not a grave', risen: G.id }; /* it rose: the page opens its zombie screen */
+  if (!G || !G.dead || G.community || G.released) return { error: 'not a grave' };
   const v = slimView(V.cemView(w, G, b)), need = G.mgDead ? V.MG.NEED_TIER : Math.max(0, tierOf(G.tier) - 1);
   const held = env.me ? V.cemHeld(w, G.id, env.me, b) : null;
   const L = env.me ? pickLists(env, G.id, 'seance') : [0, 1, 2, 3].map(() => ({ n: 0, list: [] }));
@@ -65,7 +69,8 @@ function grave(env, q) {
   const pv = V.cemPreview(w, G, flat, [], b);
   let i = 0; const shares = e => r6(e.share);
   const heldS = heldPets.map(() => shares(pv.list[i++]));
-  const lists = L.map(x => ({ n: x.n, s: x.list.map(() => shares(pv.list[i++])), ripe: x.list.map(p => (p.neglected ? 1 : 0)) }));
+  const lists = L.map(x => ({ n: x.n, s: x.list.map(() => shares(pv.list[i++])), ripe: x.list.map(p => (p.neglected ? 1 : 0)),
+    pics: x.list.slice(0, PICS).map(p => ({ id: p.id, tier: tierOf(p.tier), stage: p.stage | 0, art: p.art || null, name: p.name || null })) })); /* the first few in burn order, so the altar can throw the real pets */
   const graveGear = pv.list.slice(i).map(shares); /* the grave's own gear always goes in (cemGraveGear) */
   const rest = !!(v && v.state === 'resting');
   /* cemView answers "can anyone raise it"; a head start or a rested zombie belongs to one wallet, so say it for the wallet asking */
@@ -73,7 +78,7 @@ function grave(env, q) {
   if (!whyMe && v && v.headStart && v.headStart.owner !== env.me) whyMe = 'the last owner has a head start on this Mythic grave for ' + v.headStart.left + ' more block' + (v.headStart.left === 1 ? '' : 's') + ' (about ' + Math.max(1, Math.round(v.headStart.left / 6)) + ' h)';
   if (!whyMe && v && v.rest && v.rest.owner !== env.me) whyMe = 'only its owner can raise this rested zombie';
   return { grave: card(V, G), view: v, whyMe: whyMe, need: need, needLabel: V.TIER_LABELS[need], held: held ? { n: held.n, pets: heldPets.map(p => ({ id: p.id, tier: tierOf(p.tier) })), gear: held.gear.length, s: heldS, closesAt: held.closesAt } : null,
-    lists: lists, graveGear: graveGear, gf: r6(pv.gf), deathPower: pv.deathPower, cap: pv.deathPower ? r6(pv.ceiling / pv.deathPower) : (G.mgDead ? V.MG.ZCAP : 3), flat: rest, costs: costs(env) };
+    lists: lists, graveGear: graveGear, gf: r6(pv.gf), deathPower: pv.deathPower, cap: pv.deathPower ? r6(pv.ceiling / pv.deathPower) : (G.mgDead ? V.MG.ZCAP : 3), flat: rest, costs: costs(env), miles: ((V.CEM && V.CEM.MILESTONES) || []).map(m => [m.at, m.name]) };
 }
 function zombie(env, q) {
   const V = env.V, w = env.w, b = env.b, Z = w.byId[q.id];
@@ -122,4 +127,6 @@ function plan(env, q) {
   if (kind === 'seance') { const G = w.byId[id], h = V.cemHeld(w, id, env.me, b), pets = ids.concat(h ? h.pets : []).map(x => w.byId[x]).filter(Boolean); const pv = V.cemPreview(w, G, pets, [], b); preview = { times: pv.times, power: pv.power, milestone: pv.milestone, deathPower: pv.deathPower }; }
   return { plans: out, why: why, total: out.reduce((a, p) => a + (+p.amount || 0), 0), n: ids.length, preview: preview };
 }
-module.exports = { views: { home, grave, zombie, plan }, LIST_MAX, _card: card };
+/* view=moments: my confirmed Cemetery moments (raises, rolls, meals, pledges, hunts, feral, Mythic God) for the page to animate (cem-anim.js) */
+function moments(env) { return { anim: env.me ? Anim.events(env.w, env.V, env.me, env.w.tip) : null }; }
+module.exports = { views: { home, grave, zombie, plan, moments }, LIST_MAX, _card: card };

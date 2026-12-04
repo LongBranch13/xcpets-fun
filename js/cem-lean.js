@@ -1,5 +1,6 @@
 /* The lean Pet Cemetery (Dec 4 2026, Jake: "I think the cemetery needs totally rebuilt. Its nearly unplayable. Freezes constantly").
- * The old page loaded the whole game, drew a big animated scene and rebuilt burn plans over every pet on each tap; big wallets froze.
+ * The old page loaded the whole game and rebuilt burn plans over every pet on each tap; big wallets froze. Jake played the old page in a
+ * clean browser and said "it was so fun. dont lose it in the re write!", so the fun stays, with the old page's own code (see "the fun" below).
  * This page holds no world at all. It shows one screen at a time and asks the game server for that screen only (js/xcp-lean.js,
  * tools/sync-server/places/cemetery.js):
  *   home        my zombies, seances I hold, my discard pile, and the grave finder (24 graves a page from GET /xp/v1/graves)
@@ -51,7 +52,7 @@
   }
   /* ---------- the sheet (every burn goes through here) ---------- */
   function sheet(o) {
-    var S = $('clSheet'); S.hidden = false; document.documentElement.classList.add('cl-sheet-open');
+    var S = $('clSheet'); S.hidden = false; document.documentElement.classList.add('cl-sheet-open'); if (stageApi) stageApi.hold(true); /* one draw loop, and none behind the sheet */
     var warn = (o.warns || []).filter(Boolean), big = o.total >= BIG_BURN;
     S.innerHTML = '<div class="cl-sheet-card" role="dialog" aria-modal="true" aria-labelledby="clSheetT"><h2 id="clSheetT" class="meme">' + esc(o.title) + '</h2>' +
       '<p class="cl-what">' + o.what + '</p>' +
@@ -63,7 +64,7 @@
       '<p class="small muted">Nothing is sent until you approve it in your wallet. The game server checks this exact burn against the rules first.</p></div>';
     try { if (window.V2Wallet && V2Wallet.mountFeePicker) V2Wallet.mountFeePicker($('clFee')); } catch (e) { }
     var armed = !big, i = 0, st = $('clSheetSt'), yes = $('clYes'), stop = false;
-    function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); }
+    function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); if (stageApi) stageApi.hold(false); setTimeout(playNext, 300); }
     $('clNo').onclick = close; S.onclick = function (e) { if (e.target === S) close(); };
     function step(k, n, what, x) { st.textContent = what === 'precheck' ? 'The game server is checking this burn…' : what === 'wallet' ? 'Opening your wallet…' : what === 'fee' ? 'Working out the network fee…' : what === 'sign' ? 'Approve it in your wallet (' + ((x && x.text) || '') + ')' : st.textContent; }
     function next() {
@@ -80,10 +81,64 @@
     if (j.why) { flash('⚠️ The rules would refuse this burn: ' + j.why + '. Nothing was sent.'); return; }
     cb(j); }); }
   function flash(t) { var f = $('clFlash'); if (!f) return; f.innerHTML = esc(t); f.hidden = false; clearTimeout(flash.t); flash.t = setTimeout(function () { f.hidden = true; }, 9000); }
+  /* ---------- the fun, with the old page's own code (Dec 4 2026, Jake after playing the old page: "it was so fun. dont lose it in the re write!") ----------
+   * the graveyard scene with Mort (js/v2-cemetery-scene.js mount: generic stones, it needs no world), the altar with the knife, gore and the
+   * rise (js/v2-cemetery-altar.js stage), and the confirmed moments (js/v2-cem-anim.js play: raises, rolls, meals, pledges, hunts, Mythic God).
+   * Only one of them draws at a time: the scene shows on the home screen, the altar on a grave, and each loop stops off screen. */
+  var FUN = {}, funQ = {};
+  function funJs(key, fn) { if (FUN[key]) return fn(); if (funQ[key]) { funQ[key].push(fn); return; } funQ[key] = [fn];
+    var el = $('clFun'), all = el ? el.textContent.trim().split(/\s+/) : [], list = all.filter(function (u) { return u.split('#')[1] === key; }).map(function (u) { return u.split('#')[0]; }), left = list.length;
+    function done() { if (--left > 0) return; FUN[key] = 1; var q = funQ[key]; funQ[key] = null; q.forEach(function (f) { try { f(); } catch (e) { if (window.console) console.warn('cem fun', e); } }); }
+    if (!left) { left = 1; done(); return; }
+    list.forEach(function (src) { if (/\.css(\?|$)/.test(src)) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src; document.head.appendChild(l); done(); return; }
+      var t = document.createElement('script'); t.src = src; t.async = false; t.onload = done; t.onerror = done; document.body.appendChild(t); }); }
+  var sceneOn = false;
+  function scene(show) { var box = $('cemScene'), card = $('cemCard'); if (!box) return; box.hidden = !show; if (!show) { if (card) card.hidden = true; return; }
+    if (sceneOn) return; sceneOn = true;
+    funJs('scene', function () { if (!window.V2CemeteryScene) return; var S = V2CemeteryScene._state();
+      S.cemOn = true; S.openAltar = function () { var g = document.querySelector('#clGraves [data-g]'); if (g) location.hash = 'g=' + g.getAttribute('data-g'); };
+      S.act = { altar: function () { var f = document.querySelector('.cl-find'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+        seance: function () { var c = $('clCrypt'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, mort: function () { } };
+      V2CemeteryScene.mount(null, { length: 0 });
+      var b = L.base(); if (b) fetch(b + '/xp/v1/graves/counts', { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; }).then(function (j) { if (j && j.dead > 0) { S.total = j.dead; if (V2CemeteryScene._select) V2CemeteryScene._select(S.sel); } }); }); }
+  /* confirmed moments: the server finds them with the old page's own code (places/cem-anim.js); each plays once per browser, with the same
+   * seen list the old page keeps (a moment seen there is not shown again), first visit only the last 432 blocks */
+  var MOM = { q: [], busy: false, ask: 0 };
+  function moments() { var me = L.me(); if (!me) return; var my = ++MOM.ask;
+    L.place('cem', { view: 'moments' }).then(function (j) { if (my !== MOM.ask || !j || !j.ok || !j.anim || !Array.isArray(j.anim.events) || !j.anim.events.length) return;
+      var k = 'xcpets-cem-anim-seen-' + me, seen = null; try { seen = JSON.parse(localStorage.getItem(k)); } catch (e) { } var first = !seen, dirty = first; seen = seen || {};
+      var w = { byId: j.anim.pets || {}, pets: [], log: [], tip: j.tip };
+      j.anim.events.forEach(function (ev) { if (!ev || !ev.key || seen[ev.key]) return; seen[ev.key] = 1; dirty = true; if (first && j.tip - (ev.block || j.tip) > 432) return; MOM.q.push({ ev: ev, w: w }); });
+      if (dirty) try { localStorage.setItem(k, JSON.stringify(seen)); } catch (e) { }
+      playNext(); }); }
+  function playNext() { if (MOM.busy || !MOM.q.length || !$('clSheet').hidden) return; MOM.busy = true;
+    art(function () { funJs('anim', function () { var x = MOM.q.shift(); if (!x || !window.V2CemAnim) { MOM.busy = false; return; }
+      behind(true); try { V2CemAnim.play(x.ev, { w: x.w, done: function () { MOM.busy = false; behind(false); setTimeout(playNext, 400); } }); } catch (e) { MOM.busy = false; behind(false); if (window.console) console.warn('cem moment', e); } }); }); }
+  /* a moment plays over the page: the scene and the altar under it stop drawing until it ends (one draw loop at a time) */
+  function behind(on) { if (stageApi) stageApi.hold(on); if (window.V2CemeteryScene && V2CemeteryScene._state) { var S = V2CemeteryScene._state(); S.hid = on ? true : !!document.hidden; if (on) { cancelAnimationFrame(S.raf); S.raf = 0; } else V2CemeteryScene.hooks(S.hook); } }
+  /* the altar on a grave screen: the real pets in burn order fly onto the slab as the counts go up (the first 8 of each rarity the server sent) */
+  var stageApi = null, stageFor = 0, thrown = null, keepWrap = null, lastMile = -1;
+  function altarStage(G) { var box = $('clAltar'); if (!box) return;
+    if (keepWrap && stageApi && stageFor === +G.grave.id) { box.appendChild(keepWrap); keepWrap = null; altarBtns(); throwTo(G, cur.cnt || [0, 0, 0, 0]); return; } /* a new block repainted the screen: the same altar stays */
+    keepWrap = null;
+    art(function () { funJs('altar', function () { if (!window.V2CemeteryAltar || !V2CemeteryAltar.stage || !cur || cur.G !== G || !$('clAltar')) return;
+      var g = G.grave, by = {}; G.lists.forEach(function (Lk) { (Lk.pics || []).forEach(function (p) { by[p.id] = p; }); });
+      stageApi = V2CemeteryAltar.stage($('clAltar'), { grave: Object.assign({}, g, { state: g.graveState || null }), byId: by, risen: function () { var m = raiseMath(G, cur.cnt || [0, 0, 0, 0]); return { name: g.name, total: m.power, times: m.times }; } });
+      stageFor = +g.id; thrown = [0, 0, 0, 0]; lastMile = -1; throwTo(G, cur.cnt || [0, 0, 0, 0]); altarBtns(); }); }); }
+  function altarBtns() {
+      var snd = $('clSnd'); if (snd && stageApi) { var sh = function () { var on = stageApi.sound(); snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-pressed', on ? 'true' : 'false'); }; snd.hidden = false; sh(); snd.onclick = function () { stageApi.sound(!stageApi.sound()); sh(); }; }
+      var see = $('clSee'); if (see && stageApi) { see.hidden = false; see.onclick = function () { stageApi.rise(); }; } }
+  function throwTo(G, cnt) { if (!stageApi || !thrown || stageFor !== +G.grave.id) return; var m = raiseMath(G, cnt), lv = Math.max(0, Math.min(1, (m.times - 1) / Math.max(0.01, G.cap - 1))), fly = [], k, j;
+    for (k = 0; k < 4; k++) { var had = thrown[k], want = cnt[k], pics = G.lists[k].pics || [];
+      if (want < had) for (j = 0; j < Math.min(3, had - want); j++) stageApi.take();
+      for (j = had; j < want && fly.length < 6; j++) fly.push(pics.length ? pics[j % pics.length] : { id: -1 - k, tier: k }); thrown[k] = want; }
+    stageApi.level(lv); var add = fly.length ? '⚡' + fmt(m.power) : '';
+    var mi = -1; (G.miles || []).forEach(function (x, i) { if (m.times + 1e-9 >= x[0]) mi = i; }); if (mi > lastMile && m.n) setTimeout(function () { if (stageApi) stageApi.mile(mi); }, fly.length * 140 + 420); lastMile = m.n ? mi : -1;
+    fly.forEach(function (p, i) { setTimeout(function () { if (stageApi) stageApi.offer(p, i === fly.length - 1 ? add : ''); }, i * 140); }); }
   /* ---------- home ---------- */
   var finder = { q: '', diff: '', sort: 'easiest', page: 0, mine: false };
   function showHome() {
-    cur = { kind: 'home' }; var me = L.me();
+    cur = { kind: 'home' }; var me = L.me(); scene(true);
     root.innerHTML = '<section class="cl-crypt" id="clCrypt"><p class="muted">' + (me ? 'Reading your crypt…' : '') + '</p></section>' +
       '<section class="cl-find"><h2 class="meme">⚰️ Raise a grave</h2><p class="small muted">Dead pets can come back as zombies. Pick a grave, feed it your discarded pets, and it rises with up to 3 times its old power.</p>' +
       '<div class="cl-search"><input id="clQ" type="search" placeholder="Pet #, name or species" autocomplete="off" value="' + esc(finder.q) + '"><button type="button" class="btn" id="clGo">Find</button></div>' +
@@ -148,6 +203,14 @@
   }
   function gain(G, cnt, k) { if (cnt[k] >= G.lists[k].s.length) return 0; var a = raiseMath(G, cnt); var c2 = cnt.slice(); c2[k]++; return raiseMath(G, c2).power - a.power + (raiseMath(G, c2).times - a.times) * 1e-3; }
   function meetsNeed(G, cnt) { if (G.held && G.held.pets.some(function (p) { return p.tier >= G.need; })) return true; for (var k = G.need; k < 4; k++) if (cnt[k] > 0) return true; return false; }
+  /* the old altar's milestones (the rules' CEM.MILESTONES: Shambler 1.5x, Ghoul 2x, Revenant 2.5x, Dread 2.8x): the rank a raise reaches, and
+   * "To Ghoul" picks like the old altar's buttons: the needed rarity first, then the lowest rarity (ripe first), until it gets there */
+  function rankOf(G, m) { if (!m.n && !(G.held && G.held.n)) return 'NOT RISEN YET'; var r = 'Risen'; (G.miles || []).forEach(function (x) { if (m.times + 1e-9 >= x[0]) r = x[1]; }); return r; }
+  function toMile(G, at) { if (G.flat || at > G.cap + 1e-9) return null; var cnt = preset(G, 'cheap'); if (!cnt) return null; var keep = raiseMath(G, cnt).keep, want = 1 - (at - 1) / 2 + 1e-12, k;
+    if (keep <= want) return cnt;
+    var pw = function (kp) { return G.deathPower * Math.min(G.cap, 1 + 2 * (1 - kp)); }; /* like the old altar: a pet that adds under 1 power is left out with the rest of its rarity */
+    for (k = 0; k < 4; k++) while (cnt[k] < G.lists[k].s.length) { var k2 = keep * (1 - G.lists[k].s[cnt[k]]); if (pw(k2) - pw(keep) < 1) break; keep = k2; cnt[k]++; if (keep <= want) return cnt; }
+    return null; }
   /* presets: cheapest (one pet of the needed rarity), best value (stop when the next pet adds under a quarter of what the first one did), max power (stop under 1 power) */
   function preset(G, how) {
     var cnt = [0, 0, 0, 0], k, first = 0;
@@ -162,36 +225,39 @@
     return cnt;
   }
   function showGrave(id) {
-    cur = { kind: 'grave', id: id }; root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>';
+    cur = { kind: 'grave', id: id }; scene(false); root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>';
     var my = ++req.screen; L.place('cem', { view: 'grave', id: id }).then(function (G) {
       if (my !== req.screen || !cur || cur.id !== id) return;
+      if (G && G.risen) { location.hash = 'z=' + G.risen; return; } /* it rose (maybe our own raise): its zombie screen */
       if (!G || !G.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← All graves</a></p>' + trouble(G, 'This grave could not be read.'); root.querySelector('[data-retry]').onclick = function () { showGrave(id); }; return; }
       cur.G = G; paintGrave(G);
     });
   }
   function paintGrave(G) {
-    var g = G.grave, v = G.view || {}, me = L.me(), why = G.whyMe || v.why, A = v.altar, held = G.held, cnt = cur.cnt || preset(G, 'value') || [0, 0, 0, 0];
+    keepWrap = stageApi && stageFor === +G.grave.id ? document.querySelector('#clAltar .alt-cvwrap') : null;
+    var g = G.grave, v = G.view || {}, me = L.me(), why = G.whyMe || v.why, A = v.altar, held = G.held, cnt = cur.cnt || [0, 0, 0, 0]; /* starts empty, as the old altar did: the player throws the pets */
     cur.cnt = cnt; var total0 = G.lists.reduce(function (a, x) { return a + x.n; }, 0);
-    root.innerHTML = '<p><a href="#" class="btn ghost">← All graves</a></p><section class="cl-grave-hero"><div class="cl-pics"><canvas id="clStone" width="104" height="124"></canvas><canvas id="clGhost" width="32" height="32" class="cl-ghost"></canvas></div>' +
-      '<div><h1 class="meme cl-h">🩸 ' + esc(petName(g)) + '</h1><p>' + tierChip(g.tier) + ' ' + esc(g.spl || g.species) + (g.mgDead ? ' · <b class="cl-myth">Mythic grave</b>' : '') + (g.owner ? ' · was ' + (g.owner === me ? 'yours' : esc(short(g.owner))) : '') + '</p>' +
+    root.innerHTML = '<p><a href="#" class="btn ghost">← All graves</a></p><section class="cl-grave-hero">' + (why || !me ? '<div class="cl-pics"><canvas id="clStone" width="104" height="124"></canvas><canvas id="clGhost" width="32" height="32" class="cl-ghost"></canvas></div>' : '') + /* a grave you can raise shows on the altar below */
+      '<div><h1 class="meme cl-h">🩸 ' + (why || !me ? esc(petName(g)) : 'Sacrifice for ' + esc(g.name || ('#' + g.id))) + '</h1><p>' + tierChip(g.tier) + ' ' + esc(g.spl || g.species) + (g.mgDead ? ' · <b class="cl-myth">Mythic grave</b>' : '') + (g.owner ? ' · was ' + (g.owner === me ? 'yours' : esc(short(g.owner))) : '') + '</p>' +
       '<p class="small">Power at death ⚡' + fmt(G.deathPower) + ' · a raise makes it up to ' + G.cap + '× stronger' + (v.ageFactor && v.ageFactor < 1 ? ' (an old grave gives ' + pct(v.ageFactor) + ' of the power per pet)' : '') + '.</p>' +
       (A ? '<p class="small">🕯️ An altar is open here (closes in ' + days(A.closesIn) + ').</p>' : '') + '</div></section>' +
       (why ? '<div class="cl-card cl-closed"><p>🔒 This grave can not be raised: ' + esc(why) + '.</p></div>' : !me ? '<div class="cl-card"><p>Connect your wallet to raise this grave.</p><button type="button" class="btn" id="clConnect">Connect wallet</button></div>' :
-        '<section class="cl-raise"><div class="cl-meter"><div class="cl-meter-top"><span>Zombie power</span><b id="clPow"></b></div><div class="cl-blood"><i id="clFill"></i></div><p class="small" id="clTimes"></p></div>' +
+        '<section class="cl-raise"><div id="clAltar" class="cl-altar"></div><div class="cl-altar-btns"><button type="button" class="btn ghost" id="clSee" hidden>👁️ See the rise</button><button type="button" class="btn ghost cl-snd" id="clSnd" aria-label="Altar sounds" aria-pressed="false" hidden>🔇</button></div><div class="cl-meter"><div class="cl-meter-top"><b class="meme cl-rank" id="clRank"></b><b id="clPow"></b></div><div class="cl-blood"><i id="clFill"></i><em>BLOOD SPILLED</em>' + (G.miles || []).filter(function (x) { return x[0] < G.cap; }).map(function (x) { var at = Math.round((x[0] - 1) / Math.max(0.01, G.cap - 1) * 1000) / 10; return '<span class="cl-mile" style="left:' + at + '%" title="' + esc(x[1]) + ' at ' + x[0] + '×"><small>' + esc(x[1]) + '</small></span>'; }).join('') + '</div><p class="small" id="clTimes"></p></div>' +
         '<p class="cl-need' + (G.need >= 2 ? ' hard' : '') + '">' + (G.held && G.held.n ? '⏳ ' + G.held.n + ' of your offerings already wait here and count. ' : '') + 'Needs at least 1 <b>' + esc(G.needLabel) + '</b> or better.</p>' +
-        '<div class="cl-presets" role="group" aria-label="Quick picks"><button type="button" class="cl-chip" data-pre="cheap">Cheapest</button><button type="button" class="cl-chip" data-pre="value">⭐ Best value</button><button type="button" class="cl-chip" data-pre="max">Max power</button></div>' +
+        '<div class="cl-presets" role="group" aria-label="Quick picks"><button type="button" class="cl-chip" data-pre="cheap">Cheapest</button>' + (G.miles || []).map(function (x, i) { var c = toMile(G, x[0]); return c ? '<button type="button" class="cl-chip" data-mile="' + i + '">To ' + esc(x[1]) + ' <small>' + fmt(c[0] + c[1] + c[2] + c[3]) + '</small></button>' : ''; }).join('') + '<button type="button" class="cl-chip" data-pre="value">⭐ Best value</button><button type="button" class="cl-chip" data-pre="max">Max power</button></div>' +
         '<div class="cl-rows">' + [0, 1, 2, 3].map(function (k) { var n = G.lists[k].n; return '<div class="cl-row' + (n ? '' : ' empty') + '" style="--tc:' + TC[k] + '"><span class="cl-rl">' + TIERS[k] + (k >= G.need ? ' ✓' : '') + '<small>' + fmt(n) + ' in your pile</small></span><button type="button" class="cl-step" data-k="' + k + '" data-d="-1" aria-label="one less ' + TIERS[k] + '">−</button><input type="number" inputmode="numeric" min="0" max="' + G.lists[k].s.length + '" value="0" data-n="' + k + '" aria-label="' + TIERS[k] + ' pets"' + (n ? '' : ' disabled') + '><button type="button" class="cl-step" data-k="' + k + '" data-d="1" aria-label="one more ' + TIERS[k] + '">+</button></div>'; }).join('') + '</div>' +
         '<p class="small muted">' + (total0 ? 'Only pets you discarded (🗑️ on chain) go in, ripe ones first (they count 1.5×). Mythics and tokenized pets never do.' : 'Your discard pile is empty. Discard pets you do not want on My Pets, then come back.') + '</p>' +
-        '<div class="cl-dock"><div id="clSum" class="small"></div><button type="button" class="btn cl-go" id="clRaise">🩸 RAISE IT</button></div></section>');
-    stone($('clStone'), { id: g.id, art: g.art || { species: g.species }, stage: g.stage, tier: g.tier, state: g.graveState, crumbles: g.crumbles, open: !!A, mythic: !!g.mgDead });
-    petPic($('clGhost'), g, false);
+        '<div class="cl-dock"><div id="clSum" class="small"></div><button type="button" class="btn cl-go" id="clRaise">🔪 SACRIFICE</button></div></section>');
+    if ($('clStone')) stone($('clStone'), { id: g.id, art: g.art || { species: g.species }, stage: g.stage, tier: g.tier, state: g.graveState, crumbles: g.crumbles, open: !!A, mythic: !!g.mgDead });
+    if ($('clGhost')) petPic($('clGhost'), g, false);
     if ($('clConnect')) $('clConnect').onclick = connect;
     if (why || !me) return;
     root.querySelectorAll('[data-pre]').forEach(function (b) { b.onclick = function () { var c = preset(G, b.getAttribute('data-pre')); if (!c) { flash('You have no ' + G.needLabel + ' or better pet in your discard pile, and this grave needs one.'); return; } cur.cnt = c; upd(); }; });
+    root.querySelectorAll('[data-mile]').forEach(function (b) { b.onclick = function () { var c = toMile(G, G.miles[+b.getAttribute('data-mile')][0]); if (c) { cur.cnt = c; upd(); } }; });
     root.querySelectorAll('.cl-step').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-k'); cur.cnt[k] = Math.max(0, Math.min(G.lists[k].s.length, cur.cnt[k] + Number(b.getAttribute('data-d')))); upd(); }; });
     root.querySelectorAll('[data-n]').forEach(function (inp) { inp.oninput = function () { var k = +inp.getAttribute('data-n'); cur.cnt[k] = Math.max(0, Math.min(G.lists[k].s.length, Math.floor(Number(inp.value) || 0))); upd(true); }; });
     $('clRaise').onclick = function () { raise(G); };
-    upd();
+    upd(); altarStage(G);
   }
   function upd(typing) {
     var G = cur.G, cnt = cur.cnt, m = raiseMath(G, cnt), c = G.costs, cost = m.n ? c.seance0 + m.n * c.pledge : 0, ok = meetsNeed(G, cnt) && m.n > 0;
@@ -199,10 +265,13 @@
     $('clPow').innerHTML = '⚡' + fmt(G.deathPower) + ' → <span class="cl-big">' + fmt(m.power) + '</span>';
     $('clFill').style.width = Math.round(Math.max(0, (m.times - 1) / Math.max(0.01, G.cap - 1)) * 100) + '%';
     $('clTimes').textContent = (m.n ? m.times.toFixed(2) + '× its old power' : 'Pick pets to see how strong it rises') + (m.times >= G.cap - 0.01 ? ' (the top!)' : '');
+    $('clRank').textContent = rankOf(G, m); var nx = (G.miles || []).filter(function (x) { return x[0] > m.times + 1e-9 && x[0] <= G.cap; })[0];
+    if (nx && m.n) $('clTimes').textContent += ' · +' + fmt(Math.max(1, Math.round(G.deathPower * nx[0]) - m.power)) + ' power to reach ' + nx[1];
     var nextG = 0, k; for (k = 0; k < 4; k++) nextG = Math.max(nextG, gain(G, cnt, k));
     var burns = Math.max(1, Math.ceil(m.n / 2000));
     $('clSum').innerHTML = m.n ? '<b>' + fmt(m.n) + ' pet' + (m.n === 1 ? '' : 's') + '</b> · ' + burns + ' burn' + (burns === 1 ? '' : 's') + ' · <b class="cl-xcp">' + xcp(cost) + '</b><br><span class="muted">' + (ok ? (nextG < 1 ? 'One more pet would add almost nothing.' : 'One more pet adds about ⚡' + fmt(nextG) + '.') : 'Add at least 1 ' + esc(G.needLabel) + ' or better.') + '</span>' : 'Pick some discards above.';
-    var r = $('clRaise'); r.disabled = !ok; r.textContent = ok ? '🩸 RAISE IT · ' + xcp(cost) : '🩸 RAISE IT';
+    throwTo(G, cnt);
+    var r = $('clRaise'); r.disabled = !ok; r.textContent = ok ? '🔪 SACRIFICE ' + fmt(m.n) + ' PET' + (m.n === 1 ? '' : 'S') + ' · ' + xcp(cost) : '🔪 SACRIFICE';
   }
   function raise(G) {
     var cnt = cur.cnt.slice(), m = raiseMath(G, cnt), id = G.grave.id;
@@ -217,7 +286,7 @@
   }
   /* ---------- one zombie ---------- */
   function showZombie(id) {
-    cur = { kind: 'zombie', id: id }; root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>';
+    cur = { kind: 'zombie', id: id }; scene(false); root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>';
     var my = ++req.screen; L.place('cem', { view: 'zombie', id: id }).then(function (Z) {
       if (my !== req.screen || !cur || cur.id !== id) return;
       if (!Z || !Z.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← Cemetery</a></p>' + trouble(Z, 'This zombie could not be read.'); root.querySelector('[data-retry]').onclick = function () { showZombie(id); }; return; }
@@ -256,6 +325,7 @@
   }
   /* ---------- routing + new blocks ---------- */
   function route() {
+    if (stageApi && !/^#g=/.test(String(location.hash || ''))) { stageApi.stop(); stageApi = null; stageFor = 0; }
     var h = String(location.hash || ''), m;
     if ((m = /^#g=(\d+)$/.exec(h))) { if (!cur || cur.kind !== 'grave' || cur.id !== m[1]) { showGrave(m[1]); window.scrollTo(0, 0); } return; }
     if ((m = /^#z=(\d+)$/.exec(h))) { if (!cur || cur.kind !== 'zombie' || cur.id !== m[1]) { showZombie(m[1]); window.scrollTo(0, 0); } return; }
@@ -263,13 +333,13 @@
   }
   function onBlock() { if (!$('clSheet').hidden) return; /* never repaint under an open burn sheet */
     if (cur && cur.kind === 'grave') { var keep = cur.cnt; showGrave(cur.id); cur.cnt = keep; } else if (cur && cur.kind === 'zombie') showZombie(cur.id); else crypt();
-    var t = $('clTip'); if (t) t.textContent = 'Block ' + fmt(L._last.tip); }
+    var t = $('clTip'); if (t) t.textContent = 'Block ' + fmt(L._last.tip); moments(); }
   function start() {
     root = $('clMain'); if (!root || !L) return;
     window.addEventListener('hashchange', function () { route(); });
     root.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#"]'); if (a) { e.preventDefault(); history.pushState(null, '', location.pathname + location.search); cur = null; route(); } });
     L.onBlock(onBlock);
-    route();
+    route(); moments();
   }
   window.CemLean = { _raiseMath: raiseMath, _preset: preset, _state: function () { return cur; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

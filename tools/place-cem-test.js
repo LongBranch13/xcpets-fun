@@ -6,7 +6,8 @@
  *      wallet's zombie with the power the screen promised (no burn for nothing)
  *   4. a Mythic grave asks for a Legendary (Evan's 654.75 XCPETS, Dec 4 2026): need = Legendary on the screen
  *   5. halo points: best value first (rarest first), the chance curve only climbs, and the rules' plan for the picked counts is accepted
- *   6. bad asks: unknown view, not a grave, no wallet -> a plain error, never a throw */
+ *   6. moments: the old page's animation code finds a wallet's confirmed raises / rolls / meals on the server (small, quick)
+ *   7. bad asks: unknown view, not a grave, no wallet -> a plain error, never a throw */
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
@@ -70,7 +71,18 @@ if (zw) {
   const n = Math.min(3, z.halo.tiers.length), c = [0, 0, 0, 0]; for (let i = 0; i < n; i++) c[z.halo.tiers[i]]++;
   if (n) { const hp = ask(zw, { view: 'plan', kind: 'rpl', id: String(zid), cnt: c.join('.') }); ok(hp.ok && /^pet:rr:/.test(hp.plans[0].tag) && hp.why === null, 'halo plan ' + (hp.plans && hp.plans[0] && hp.plans[0].tag) + ' accepted by the dry run' + (hp.why ? ' (refused: ' + hp.why + ')' : '')); }
 } else console.log('skip halo: no wallet with a hungry-capable zombie and discards');
-/* 6. bad asks */
+/* 6. moments (Dec 4 2026, Jake: "it was so fun. dont lose it in the re write!"): the old page's own animation code finds a wallet's
+ * confirmed raises / rolls / meals / pledges on the server, with the pets they draw, small and quick */
+{ const act = {}; w.log.forEach(l => { if (tip - l.block < 1008 && /^(raise|zfeed|resurrect|rpl)$/.test(l.kind)) { const p = w.byId[l.petId]; if (p && p.owner) act[p.owner] = (act[p.owner] || 0) + 1; } });
+  const mw = Object.keys(act).sort((a, b) => act[b] - act[a])[0];
+  if (mw) { const m = ask(mw, { view: 'moments' }), E = (m.anim && m.anim.events) || [];
+    ok(m.ok && E.length > 0 && E.every(e => e.key && e.kind && m.anim.pets[e.id] && m.anim.pets[e.id].art), 'moments for the busiest Cemetery wallet: ' + E.length + ' (' + E.map(e => e.kind).slice(0, 8).join(', ') + '), every one with its pet\'s art, ' + m._ms + ' ms, ' + m._kb + ' KB');
+    ok(m._ms < 3000 && m._kb < 200 && E.length <= 16, 'moments are quick and small');
+    ok(E.every(e => e.block == null || tip - e.block <= 1008), 'moments: only the last week'); }
+  else console.log('skip moments: no Cemetery activity in the last week');
+  ok(ask('', { view: 'moments' }).anim === null, 'moments with no wallet: none');
+  ok(g.lists.every(L => Array.isArray(L.pics) && L.pics.length === Math.min(L.n, 8) && L.pics.every(p => p.art)), 'grave: the first 8 pets of each rarity carry their art for the altar'); }
+/* 7. bad asks */
 ok(ask(me, { view: 'nope' }).ok === false, 'unknown view: plain error');
 ok(ask(me, { view: 'grave', id: '1' }).ok === false || ask(me, { view: 'grave', id: '1' }).error, 'not a grave: plain error');
 ok(ask('', { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '1.0.0.0' }).error === 'connect a wallet first', 'plan with no wallet: asks to connect');

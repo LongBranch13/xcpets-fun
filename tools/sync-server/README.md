@@ -145,6 +145,13 @@ Add a place: a module in `places/` with `views: { name(env, q) }`, register it i
 view / id / kind / cnt / page. Needs a server-repair run (code update) to reach the VPS. Tests: `node tools/place-cem-test.js`
 (real chain: plan -> dry run -> replay raises the grave with the promised power), `node tools/lean-wallet-test.js` (sign gate).
 Local: `node tools/playtest/rig.js --check` also runs the check service, so `/xp/v1/check` and `/xp/v1/place/*` answer locally.
+Keep the fun (Jake, Dec 4 2026: "it was so fun. dont lose it in the re write!"): a lean page reuses the old page's own display code, never a
+redraw. The Cemetery: Mort's scene (`V2CemeteryScene.mount`), the sacrifice altar (`V2CemeteryAltar.stage`: knife, gore, CARNAGE, blood sky,
+milestone banners, rise, sounds; it throws the real pets, the grave pack sends the first 8 of each rarity with their art) and the confirmed
+moments (`view=moments`: `places/cem-anim.js` runs `js/v2-cem-anim.js` + `js/v2-mg-anim.js` on the check world; the page plays them with
+`V2CemAnim.play`, once per browser, same seen list as the old page). Those two js files ride in the server-repair install. One draw loop at a
+time, none behind a sheet or a moment. On the live site the page's server is node.xcpets.fun (or `?sync=` to another `*.xcpets.fun`, for that
+tab only): saved site data can never point it elsewhere.
 
 ## Pet share links (Nov 24 2026)
 

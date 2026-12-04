@@ -69,3 +69,18 @@ html.cl-sheet-open body{overflow:hidden}
 .cl-zcard{grid-template-columns:56px 1fr}.cl-zcard canvas{width:56px;height:56px}.cl-zcard .cl-tier{justify-self:start}
 .cl-zbig{border-radius:14px;box-shadow:0 0 0 3px #2f4a35,0 0 18px #5fd06855}.cl-zcard canvas{border-radius:8px}
 .cl-card input[type=range]{width:100%;accent-color:#c3122f;min-height:36px}
+/* the old page's fun (Dec 4 2026): Mort's graveyard on the home screen, the sacrifice altar on a grave (js/v2-cemetery-altar.js stage) */
+.cl-panel .cem-scene{margin:4px 0 12px}
+.cl-panel .cem-card{margin:-4px 0 12px}
+.cl-altar{margin:0 0 6px}
+.cl-altar:empty{min-height:0}
+.cl-altar .alt-cvwrap{max-width:640px;margin:0 auto}
+.cl-altar-btns{display:flex;gap:8px;justify-content:center;margin:0 0 10px}
+.cl-altar-btns .btn{padding:6px 12px;font-size:14px}
+.cl-rank{font-size:clamp(20px,4vw,28px);color:#ffc93c;letter-spacing:.5px}
+.cl-blood{position:relative;overflow:visible;margin:22px 0 6px}
+.cl-blood i{border-radius:9px}
+.cl-blood em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:8px/1 "Press Start 2P",monospace;color:#f4e9e9;letter-spacing:1px;text-shadow:1px 1px 0 #000;pointer-events:none;font-style:normal}
+.cl-mile{position:absolute;top:-2px;bottom:-2px;width:2px;background:#e9e3d0;opacity:.8}
+.cl-mile small{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font:7px/1 "Press Start 2P",monospace;color:#ffc93c;white-space:nowrap}
+.cl-mile:nth-of-type(even) small{bottom:auto;top:100%;margin:3px 0 0;color:#c8ccd4}

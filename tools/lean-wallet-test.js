@@ -84,6 +84,16 @@ const PLAN = { tag: 'pet:sr:6LB0:U3R2', amount: 76.875, label: 'seance #218464' 
   r = rig({ full: true }); await r.L.place('cem', {});
   await r.W.send(PLAN, ME).then(v => v, e => e);
   chk('a full page (V2Mock) never asks the lean judge', r.posts.length === 0);
+  /* 6. which server judges (Dec 4 2026): saved data never moves a live page for good, and a link can never point it at a stranger's server */
+  function baseFor(host, search, local, session) {
+    const st = m => ({ getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } });
+    const w = { location: { hostname: host, search: search || '' }, localStorage: st(local || {}), sessionStorage: st(session || {}), URLSearchParams, console }; w.window = w;
+    vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/xcp-lean.js'), 'utf8'), w); return w.XcpLean.base(); }
+  chk('live site: the game server by default', baseFor('xcpets.fun') === 'https://node.xcpets.fun');
+  chk('live site: a saved override (old site data) is ignored', baseFor('xcpets.fun', '', { 'xcpets-sync': 'https://node.xcpets.fun.old.example' }) === 'https://node.xcpets.fun' && baseFor('xcpets.fun', '', { 'xcpets-sync': 'https://other.xcpets.fun' }) === 'https://node.xcpets.fun');
+  chk('live site: ?sync= to a stranger\'s server is refused', baseFor('xcpets.fun', '?sync=https://evil.test') === 'https://node.xcpets.fun' && baseFor('xcpets.fun', '?sync=https://xcpets.fun.evil.test') === 'https://node.xcpets.fun');
+  chk('live site: ?sync= to another game server works for this tab', baseFor('xcpets.fun', '?sync=https://node2.xcpets.fun') === 'https://node2.xcpets.fun' && baseFor('xcpets.fun', '', {}, { 'xcpets-sync': 'https://node2.xcpets.fun' }) === 'https://node2.xcpets.fun');
+  chk('a test rig (not the live site) reads the saved server', baseFor('127.0.0.1', '', { 'xcpets-sync': 'http://127.0.0.1:8125' }) === 'http://127.0.0.1:8125');
   /* static: the lean page loads the wallet, never signs itself */
   const page = fs.readFileSync(path.join(__dirname, '../js/cem-lean.js'), 'utf8');
   chk('cem-lean.js sends burns only through XcpLean.burn (V2Wallet.send + sign gate)', /L\.burn\(/.test(page) && !/signAndBroadcast|xcp_sign|compose\//.test(page));

@@ -16,12 +16,16 @@
   'use strict';
   var W = window, SERVER_MS = 12000, CHECK_MS = 15000, last = { tip: 0, chainTip: 0, mempool: [], at: 0 }, subs = [], es = null, poll = null, esFails = 0;
   function q(k) { try { return new URLSearchParams(location.search).get(k); } catch (e) { return null; } }
+  /* the server is a lean page's only judge before signing, so on the live site it can only be one of the game's own servers */
+  function isLive() { try { var h = String(location.hostname || '').toLowerCase(); return h === 'xcpets.fun' || h === 'www.xcpets.fun'; } catch (e) { return false; } }
+  function okBase(u, live) { u = String(u || '').replace(/\/+$/, ''); return (live ? /^https:\/\/([a-z0-9-]+\.)*xcpets\.fun$/i : /^https?:\/\/[^\s\/]+$/i).test(u) ? u : ''; }
   function base() {
-    var s = q('sync'); if (s === '0' || s === 'off') return '';
-    if (s) return String(s).replace(/\/+$/, '');
-    try { var f = localStorage.getItem('xcpets-sync'); if (f) return String(f).replace(/\/+$/, ''); } catch (e2) { }
-    try { var h = String(location.hostname || '').toLowerCase(); if (h === 'xcpets.fun' || h === 'www.xcpets.fun') return 'https://node.xcpets.fun'; } catch (e3) { }
-    return '';
+    var live = isLive(), s = q('sync'); if (s === '0' || s === 'off') return '';
+    if (s && okBase(s, live)) { try { sessionStorage.setItem('xcpets-sync', okBase(s, live)); } catch (e1) { } return okBase(s, live); }
+    /* saved data must never push this page into another mode for good (Dec 4 2026: Jake's freeze lived in his saved site data, not in
+     * the code). On the live site a saved server override is ignored: ?sync= is the only override and it lasts this tab (sessionStorage). */
+    try { var f = okBase((live ? sessionStorage : localStorage).getItem('xcpets-sync'), live); if (f) return f; } catch (e2) { }
+    return live ? 'https://node.xcpets.fun' : '';
   }
   function me() { var a = q('addr'); if (a) return a; try { return localStorage.getItem('xcpets-v2-me') || ''; } catch (e) { return ''; } }
   function getJson(url, ms, init) {
