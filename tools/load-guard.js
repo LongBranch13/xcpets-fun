@@ -8,7 +8,7 @@
  *     unchanged) AND the browser never received the file, the same file is asked for again at once, before the scripts that need it;
  *     a file that arrived but did not set its global is never run twice;
  *   - onerror on the scripts the boot loaders add later (js/v2.js, js/v2-render.js ...);
- *   - if anything is still missing when the page is parsed, or a later script fails: a plain "did not load" bar with a Reload button.
+ *   - if anything is still missing when the page is parsed, or a later script fails: a "Could not load the game ... Retry" bar (same words as v2-chain.js's own missing-rules panel, so tools/chain-deps-browser-test.js reads one message).
  * Idempotent: run it after adding a page or a guarded script. tools/load-guard-test.js fails when a page is not up to date.
  *   node tools/load-guard.js [--check] */
 'use strict';
@@ -22,8 +22,8 @@ const GUARD = {
   'js/species-registry.js': 'XcpSpecies', 'js/v2-boot-sync.js': 'V2BootSync', 'js/v2-resume.js': 'XcpResume', 'js/block-hashes.js': 'XCPETS_BLOCK_HASHES',
   'js/v2-own.js': 'V2Own', 'js/v2-sales.js': 'V2Sales', 'js/v2-view.js': 'V2View', 'js/v2-merge.js': 'V2Merge'
 };
-const BAR = 'var b=document.getElementById("v2boot"),m=document.createElement("div");m.id="loadMissing";m.setAttribute("role","alert");m.style.cssText="position:sticky;top:0;z-index:99999;background:#3a1010;color:#fff;font:700 15px system-ui,sans-serif;text-align:center;padding:10px";m.innerHTML="Part of the page did not load (weak connection?). <button type=\\"button\\" onclick=\\"location.reload()\\" style=\\"font:inherit;margin-left:8px\\">Reload</button>";if(b){b.textContent="";b.appendChild(m);}else if(document.body)document.body.insertBefore(m,document.body.firstChild);';
-const HELPER = '<script>/* load-guard (Dec 3 2026, tools/load-guard.js): an engine script that failed to download is asked for again at once; still missing = a Reload bar */' +
+const BAR = 'var b=document.getElementById("v2boot"),m=document.createElement("div");m.id="loadMissing";m.setAttribute("role","alert");m.style.cssText="position:sticky;top:0;z-index:99999;background:#3a1010;color:#fff;font:700 15px system-ui,sans-serif;text-align:center;padding:10px";m.innerHTML="Could not load the game: part of the page did not arrive (weak connection?). <button type=\\"button\\" onclick=\\"location.reload()\\" style=\\"font:inherit;margin-left:8px\\">Retry</button>";if(b){b.textContent="";b.appendChild(m);}else if(document.body)document.body.insertBefore(m,document.body.firstChild);';
+const HELPER = '<script>/* load-guard (Dec 3 2026, tools/load-guard.js): an engine script that failed to download is asked for again at once; still missing = a Retry bar */' +
   '(function(w,d){var L=[],shown=0;function bar(){if(shown)return;shown=1;function go(){' + BAR + '}if(d.readyState==="loading")d.addEventListener("DOMContentLoaded",go);else go();}' +
   'function got(src){try{var e=performance.getEntriesByName(new URL(src,location.href).href);for(var i=0;i<e.length;i++)if(e[i].decodedBodySize>0)return true;}catch(x){}return false;}' +
   'w.XG=function(src,g){var r=g.charAt(0)==="!",n=r?g.slice(1):g,k="__xg_"+n,p=w[k],miss=!w[n]||(r&&w[n]===p);if(miss){L.push([n,r?p:null]);if(!got(src))d.write(\'<script src="\'+src+\'"><\\/script><script>XGc()<\\/script>\');else w.XGc();}w[k]=w[n];};' +

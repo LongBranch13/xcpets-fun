@@ -5,7 +5,7 @@
  *   - every page is what tools/load-guard.js writes (helper before the first engine script, XG(...) after each one, onerror on loader scripts);
  *   - a missing file is asked for again once, before the scripts after it; a file that arrived is never run twice; a present one asks nothing;
  *   - js/pet-core.js and js/bonus-gear.js (which replace the rjs/ objects) are caught when they did not replace them;
- *   - anything still missing, or a loader script that failed, shows the Reload bar;
+ *   - anything still missing, or a loader script that failed, shows the Retry bar;
  *   - sw.js asks a failed download once more.
  *   node tools/load-guard-test.js */
 'use strict';
@@ -23,7 +23,7 @@ for (const f of LG.pages()) {
   const helperAt = h.indexOf('<script>/* load-guard (Dec 3 2026');
   ok(helperAt >= 0 && helperAt < firstAt && !bad.length, f + ': helper first, every engine script followed by its guard' + (bad.length ? ' (missing: ' + bad.join(', ') + ')' : ''));
   const loaders = (h.match(/t\.async=false;/g) || []).length, safe = (h.match(/t\.async=false;t\.onerror=function\(\)\{window\.XGfail&&XGfail\(\)\};/g) || []).length;
-  if (loaders) ok(loaders === safe, f + ': every boot-loader script shows the Reload bar if it fails (' + safe + '/' + loaders + ')');
+  if (loaders) ok(loaders === safe, f + ': every boot-loader script shows the Retry bar if it fails (' + safe + '/' + loaders + ')');
 }
 ok(guarded >= 24 && scripts >= 400, guarded + ' pages guarded, ' + scripts + ' engine scripts');
 ok(Object.keys(LG.GUARD).every(k => fs.existsSync(path.join(ROOT, k))), 'every guarded file exists');
@@ -40,8 +40,8 @@ function page(opt) {
 }
 { const p = page({}); p.run('rjs/config.js?v=1', 'XCPETS_CONFIG');
   ok(p.writes.length === 1 && p.writes[0].startsWith('<script src="rjs/config.js?v=1"></script><script>XGc()'), 'config.js missing: the same file is asked for again at once');
-  p.w.XCPETS_CONFIG = {}; ok(!p.done(), 'it arrived on the second try: no Reload bar'); }
-{ const p = page({}); p.run('rjs/config.js?v=1', 'XCPETS_CONFIG'); ok(p.done(), 'still missing after the second try: the Reload bar shows'); }
+  p.w.XCPETS_CONFIG = {}; ok(!p.done(), 'it arrived on the second try: no Retry bar'); }
+{ const p = page({}); p.run('rjs/config.js?v=1', 'XCPETS_CONFIG'); ok(p.done(), 'still missing after the second try: the Retry bar shows'); }
 { const p = page({ globals: { XCPETS_CONFIG: {} } }); p.run('rjs/config.js?v=1', 'XCPETS_CONFIG'); ok(!p.writes.length && !p.done(), 'config.js loaded: nothing asked, no bar'); }
 { const p = page({ got: ['js/v2-rules.js?v=1'] }); p.run('js/v2-rules.js?v=1', 'V2Rules');
   ok(!p.writes.length, 'a file that arrived but set nothing is never run twice'); ok(p.done(), '... and the page says it did not load'); }
@@ -54,7 +54,7 @@ function page(opt) {
   ok(p.w.XCPETS_LOAD_FAILED === 'Chain' && p.done(), 'the second try failed too: the page is marked failed at once (no game boot) and the bar shows'); }
 const v2c = fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8');
 ok(/function boot\(then\) \{[\s\S]{0,400}if \(window\.XCPETS_LOAD_FAILED\)[^\n]*return; \}/.test(v2c), 'js/v2-chain.js does not boot a game whose engine scripts are missing');
-{ const p = page({}); vm.runInContext('window.XGfail()', p.ctx); ok(p.done(), 'a boot-loader script that failed shows the Reload bar'); }
+{ const p = page({}); vm.runInContext('window.XGfail()', p.ctx); ok(p.done(), 'a boot-loader script that failed shows the Retry bar'); }
 const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), cf = /function cacheFirst[\s\S]*?\n}\n/.exec(sw);
 ok(!!cf && /fetch\(req\)\.catch\(function \(\) \{[\s\S]*fetch\(req\)/.test(cf[0]), 'sw.js cacheFirst asks a failed download once more');
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

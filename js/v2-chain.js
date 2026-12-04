@@ -694,7 +694,7 @@
   function boot(then) {
     /* Dec 3 2026 (tools/load-guard.js): an engine script never arrived, even on the second try. Booting without it froze the page
      * (rjs/chain.js missing); the page already shows "did not load" with a Reload button, so start nothing. */
-    if (window.XCPETS_LOAD_FAILED) { var stF = document.getElementById('v2boot'); if (stF) stF.textContent = ''; return; }
+    if (window.XCPETS_LOAD_FAILED) { var stF = document.getElementById('v2boot'); if (stF && !document.getElementById('loadMissing')) stF.textContent = ''; return; } /* the load guard's bar (Could not load the game ... Retry) stays */
     if (window.XCPETS_MAINTENANCE) {
       wkBusy++;
       lastW = { pets: [], byId: {}, items: {}, itemList: [], community: { burned: 0 }, log: [], fights: [], tip: 0, pending: true };
