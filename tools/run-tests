@@ -7,6 +7,7 @@
  *                            if unknown) plus the growth left in the running ones and $XCPETS_TEST_RESERVE_MB (default 1500) to spare;
  *                            the box is shared and has no swap, so more jobs never OOM-kill other agents. One test always may run.
  *   --shard K/N              run part K of N (balanced by tools/fixtures/test-times.json); the replay checks run in part 1
+ *   --times FILE             newer per-test seconds laid over tools/fixtures/test-times.json for --shard (CI: from main's runs)
  *   --list                   print the test files this run would start (with --shard / --only) and exit
  *   --only a,b               run only the named test files (e.g. --only feed-all-test.js,raids-test.js)
  *   --report FILE            write {bad, failing: [{test, lines}], at} as JSON (the main-red alert reads it, Nov 29 2026)
@@ -25,26 +26,45 @@ const T = __dirname, ROOT = path.resolve(T, '..'), A = process.argv.slice(2), op
 const T0 = Date.now();
 const made = require('./lib/fixtures').ensure(); if (made.length) console.log('fixtures: built ' + made.join(', '));
 const KNOWN = new Set(fs.readFileSync(path.join(T, 'fixtures', 'known-failures.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')));
-const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean) : null;
+/* --only a,b or --only-file FILE (one name per line; smart checks, tools/ci-scope.js: a pull request runs only the tests its files can affect) */
+const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean)
+  : opt('--only-file') ? fs.readFileSync(opt('--only-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : null;
 const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
 /* --shard K/N (Dec 2 2026: the whole suite took ~90 min on one machine, near its 2 h limit, and every rules PR waited behind it): run only
  * this machine's part. Parts are balanced by each test's time on CI (tools/fixtures/test-times.json, refresh with --times-from LOG);
  * a test not in that file counts as the median. Same split for any K, so the N parts together run every test exactly once. */
 const shardArg = opt('--shard'), shard = shardArg ? shardArg.split('/').map(Number) : null;
 if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { console.log('bad --shard ' + shardArg + ' (want K/N, 1 <= K <= N)'); process.exit(2); }
+/* Dec 4 2026: --times FILE lays newer CI times over the fixture (workflow tests: main's runs keep them fresh in the Actions cache, and one
+ * 'times' job hands every part of a run the SAME file, so the parts always split the same list). */
+/* AFTER (Dec 4 2026): a test that reads what another test leaves in the run's shared folder (XP_FORK_DISK) starts only after that test
+ * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay and -tip its tip checkpoint;
+ * pantry-interactions-full reads pantry-interactions' live checkpoint. Each one still works alone (it builds what it misses). */
+const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js', 'resume-equiv-tip-test.js': 'resume-equiv-live-test.js',
+  'pantry-interactions-full-test.js': 'pantry-interactions-test.js' };
 function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
+  if (opt('--times')) try { Object.assign(ct, JSON.parse(fs.readFileSync(opt('--times'), 'utf8'))); } catch (e) {}
   const v = Object.values(ct).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 30, load = Array(n).fill(0), out = {}; if (opt('--replay-base')) load[0] = 900; /* part 1 also runs the 3 replay checks */
-  list.slice().sort((a, b) => (ct[b] || med) - (ct[a] || med) || (a < b ? -1 : 1)).forEach(f => { let k = 0; for (let i = 1; i < n; i++) if (load[i] < load[k]) k = i; load[k] += ct[f] || med; out[f] = k + 1; });
+  const has = new Set(list), lead = f => (AFTER[f] && has.has(AFTER[f]) ? lead(AFTER[f]) : f);
+  const wt = {}; list.forEach(f => { wt[lead(f)] = (wt[lead(f)] || 0) + (ct[f] || med); }); /* a leader carries its followers' time */
+  Object.keys(wt).sort((a, b) => wt[b] - wt[a] || (a < b ? -1 : 1)).forEach(f => { let k = 0; for (let i = 1; i < n; i++) if (load[i] < load[k]) k = i; load[k] += wt[f]; out[f] = k + 1; });
+  list.forEach(f => { out[f] = out[lead(f)]; });
   return out; }
 const SHARD_OF = shard ? shardOf(allTests, shard[1]) : null;
 const tests = shard ? allTests.filter(f => SHARD_OF[f] === shard[0]) : allTests;
-if (A.includes('--list')) { tests.forEach(f => console.log(f)); process.exit(0); }
+/* written in one synchronous write: console.log to a busy pipe followed by process.exit dropped the tail of the list (Dec 4 2026:
+ * run-tests-shard-test saw 171 of 358 names when other tests loaded the machine) */
+if (A.includes('--list')) { fs.writeSync(1, tests.map(f => f + '\n').join('')); process.exit(0); }
 if (shard) console.log('shard ' + shard[0] + '/' + shard[1] + ': ' + tests.length + ' of ' + allTests.length + ' test files' + (shard[0] === 1 ? ' + the replay checks' : ''));
 const jobs = Math.max(1, +(opt('--jobs') || Math.min(4, os.cpus().length || 2)) | 0), keepTmp = A.includes('--keep-tmp');
 const failLine = l => !/^\s*PASS\b/.test(l) && (/^\s*(FAIL|not ok)\b/.test(l) || /\b[1-9]\d* (FAILED|failed)\b/.test(l) || /^\s*(AssertionError|Error:|TypeError|ReferenceError)/.test(l));
 /* Chrome's singleton socket must fit in 108 bytes. A long test name under os.tmpdir() overflows it
  * (wallet-false-disconnect-test.js). Keep both directory names short. */
 const RUN_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'xt-'));
+/* Dec 3 2026: each test gets its own TMPDIR, so tools/lib/fork-replay.js's on-disk checkpoint (default $TMPDIR/xcp-fork-cache) was
+ * never shared: every forked test file replayed the whole chain itself (~90 s, 20 files took 88% of a CI part). One folder for the
+ * run lets the first test build each checkpoint and the rest read it. XP_FORK_DISK=0 still turns it off. */
+if (!process.env.XP_FORK_DISK) process.env.XP_FORK_DISK = path.join(RUN_TMP, 'xcp-fork-cache');
 const CACHE = process.env.XCPETS_CACHE || path.join(os.homedir(), '.cache', 'xcpets'), TIMES = path.join(CACHE, 'run-times.json');
 let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch (e) {}
 const MEMF = path.join(CACHE, 'run-mem.json'); let mem = {}; try { mem = JSON.parse(fs.readFileSync(MEMF, 'utf8')); } catch (e) {}
@@ -82,7 +102,9 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
    * on CI three times on Dec 2 2026 next to the replays, on main and on PRs that change no page code. */
   const SOLO = new Set(['rare-unequip-perf-test.js', 'places-perf-test.js']);
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
-  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); } }));
+  const waitsOn = new Set(q.map(t => t.f)); /* AFTER: a follower waits until its leader (if in this run) has finished */
+  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f]));
+  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); waitsOn.delete(t.f); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
   const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = [];
   for (const r of results) {
@@ -101,7 +123,7 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
     console.log((same ? 'ok   ' : 'FAIL ') + 'replay ' + s + ' vs ' + base + ': ' + (same ? 'SAME' : 'DIFFERENT (exit ' + r.code + ')\n' + o.split('\n').slice(-20).join('\n')));
   }
   try { fs.mkdirSync(CACHE, { recursive: true }); done.forEach(r => { times[r.f] = r.ms; }); [[TIMES, times], [MEMF, mem]].forEach(([F, o]) => { const tf = F + '.' + process.pid; fs.writeFileSync(tf, JSON.stringify(o)); fs.renameSync(tf, F); }); } catch (e) {}
-  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, tests: results.length, at: new Date().toISOString() }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
+  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, tests: results.length, at: new Date().toISOString(), times: Object.fromEntries(results.filter(r => !/timeout after/.test(r.out)).map(r => [r.f, Math.round(r.ms / 1000)])) }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
   if (keepTmp) console.log('\ntemp dirs kept in ' + RUN_TMP); else fs.rmSync(RUN_TMP, { recursive: true, force: true });
   console.log('\n' + (bad ? bad + ' problem(s)' : 'all ' + results.length + ' test files pass' + (base ? ', replay SAME' : '')) + '  [--jobs ' + jobs + ', wall ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s]');
   process.exit(bad ? 1 : 0);

@@ -16,7 +16,7 @@
   'use strict';
   var N = 32, RIM = '#ffc93c', STAGES = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   var DATA = __DATA__;
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function make(id) {
     var D = DATA[id], PAL = Object.assign({}, D.pal), EGG = Object.assign({}, D.pal, D.egg), SKIN = {}, SUIT = {}, CACHE = {};
     D.skin.split('').forEach(function (k) { SKIN[k] = 1; }); D.suit.split('').forEach(function (k) { SUIT[k] = 1; });
