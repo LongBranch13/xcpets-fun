@@ -108,7 +108,10 @@ function chromium() { for (const p of [process.env.PW, 'playwright', 'playwright
     const R = L.rungs[rung]; console.log('\n== ' + rung + ': ' + R.addr.slice(0, 12) + '… ' + R.alive + ' alive, ' + R.gone + ' gone (' + R.why + ')');
     for (const sz of sizes) {
       const S = SIZES[sz];
-      const cx = await browser.newContext({ viewport: { width: S.width, height: S.height }, deviceScaleFactor: 1, isMobile: !!S.mobile, hasTouch: !!S.mobile });
+      /* serviceWorkers 'block' (Dec 4 2026): the rig is offline, but requests a service worker makes skip cx.route. On CI (internet on) sw.js
+       * handed pages the live Cloudflare world copy's latest.json whenever the rig's world was 6+ blocks behind the real chain and had the
+       * same rules, the copy's files were then refused, and Shop fell back to rebuilding every pet (633-755 MB, 5 s freeze) on huge/biggest. */
+      const cx = await browser.newContext({ viewport: { width: S.width, height: S.height }, deviceScaleFactor: 1, isMobile: !!S.mobile, hasTouch: !!S.mobile, serviceWorkers: 'block' });
       await cx.addInitScript(INIT, { me: R.addr, sync: SYNC });
       await cx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('data:') || u.startsWith('blob:') || origins.some(o => u.startsWith(o))) return r.continue(); return r.abort(); });
       for (const page0 of pages) {
