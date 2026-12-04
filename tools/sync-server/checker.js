@@ -180,6 +180,26 @@ function liveNote(w, tip, rsig) {
   }
   if (tip > LIVE.tip) LIVE.tip = tip;
 }
+/* LIVE WALLET STATE (Dec 3 2026 flow audit: a Daily Loot chest sat on OPENING, gear rolls, Fire Sale spins, Pantry money and the community
+ * pet's totals stayed as they were until the next world build, so most burns landed with no result on screen). Every top-level world table
+ * keyed by address (loot, spins, dust, pantry, grind, seasons, wagmi...) sends this wallet's entry, plus the community pet's record; the page
+ * puts them over its published world (js/v2-split.js walInto). Tables the split never sends (STATE_SKIP) stay out, spins without its log,
+ * and an entry over WAL_KEY_MAX is left to the next world build. Display only: burns keep their own check before signing. */
+const WAL_KEY_MAX = 64 * 1024, WAL_NOT = { pets: 1, byId: 1, items: 1, itemList: 1, log: 1, fights: 1, deeds: 1, mythicOwners: 1, breedReqs: 1, lookCopies: 1, cem: 1, tokens: 1 };
+let splitKinds = null;
+function walOf(w, me) {
+  const wal = {}; let community = null;
+  if (!splitKinds) { try { splitKinds = require('./split').stateKind; } catch (e) { splitKinds = () => 'carry'; } }
+  for (const k of Object.keys(w)) {
+    if (WAL_NOT[k] || k.charAt(0) === '_' || splitKinds(k) === 'skip') continue;
+    const v = w[k]; if (!v || typeof v !== 'object' || Array.isArray(v) || !Object.prototype.hasOwnProperty.call(v, me)) continue;
+    let e = v[me]; if (k === 'spins' && e && typeof e === 'object') { e = Object.assign({}, e); delete e.log; }
+    let n = 0; try { n = JSON.stringify(e === undefined ? null : e).length; } catch (x) { continue; }
+    if (n <= WAL_KEY_MAX) wal[k] = e === undefined ? null : e;
+  }
+  try { if (w.community && JSON.stringify(w.community).length <= WAL_KEY_MAX) community = w.community; } catch (x) { community = null; }
+  return { wal: wal, community: community };
+}
 /* { id, me, since } -> the 'mine' diff the check worker sends (js/v2-verify-worker.js syncMine), for pets changed after `since` */
 function mine(m) {
   if (!world || !ctx) return { id: m.id, ok: false, error: 'not ready' };
@@ -211,7 +231,8 @@ function mine(m) {
   if (world.mythicOwners && world.mythicOwners[me] != null) mythicOwners[me] = world.mythicOwners[me];
   const fights = []; for (const f of world.fights || []) if (f && (ids[f.a] || ids[f.b] || f.challenger === me)) fights.push(f);
   const reqs = []; for (const r0 of world.breedReqs || []) if (r0 && !r0.used && world.tip - (r0.block | 0) <= 192) reqs.push({ a: r0.a, b: r0.b, block: r0.block, tx: r0.tx || null, owner: r0.owner || null });
-  return { id: m.id, ok: true, tip: world.tip, since: since, floor: LIVE.floor, rsig: loaded.rsig, pets: out, fights: fights, deeds: deeds, mythicOwners: mythicOwners, breedReqs: reqs, n: pets.length, alive: alive };
+  const w2 = walOf(world, me);
+  return { id: m.id, ok: true, tip: world.tip, since: since, floor: LIVE.floor, rsig: loaded.rsig, pets: out, fights: fights, deeds: deeds, mythicOwners: mythicOwners, breedReqs: reqs, n: pets.length, alive: alive, wal: w2.wal, community: w2.community };
 }
 process.on('message', m => {
   if (!m || typeof m !== 'object') return;

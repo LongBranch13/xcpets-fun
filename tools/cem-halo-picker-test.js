@@ -79,18 +79,19 @@ function chanceCheck(ok) { const Lr = require('./lib/load-rules'), vm = require(
     ok(/Yes, sacrifice all 10 Legendary/.test(sent.warn), 'Sacrifice with Legendaries asks once more (' + sent.warn + ')');
     ok(sent.ok && !sent.open, 'the burns carry exactly the 10 Legendaries picked (' + sent.title + ')');
 
-    /* 3. All: lowest rarity first, a kind stops once it no longer raises the chance */
+    /* 3. All: the most halo points per XCPETS first (Legendary first; every pet costs the same), a kind stops once it adds under 0.05% chance; chips show the price */
     const all = await page.evaluate(() => { window.openSheet('rpl'); const S = V2CemSacrifice._sheet(), Q = S.build(), w = window.T.w, t = Q.list.map(p => p.tier);
-      let sorted = true; for (let i = 1; i < t.length; i++) if (t[i] < t[i - 1]) sorted = false; let up = true; for (let n = 1; n < Q.c.length; n++) if (!(Q.c[n] > Q.c[n - 1])) up = false;
-      const myth = Q.list.some(p => p.mythicCare); return { n: Q.list.length, pool: Q.pool, first: t[0], sorted, up, myth, full: Q.full, note: document.getElementById('csacNote').textContent }; });
-    ok(all.first === 0 && all.sorted, 'All: Commons first, then rarer (' + all.n + ' in reach of ' + all.pool + ')');
+      let sorted = true; for (let i = 1; i < t.length; i++) if (t[i] > t[i - 1]) sorted = false; let up = true; for (let n = 1; n < Q.c.length; n++) if (!(Q.c[n] > Q.c[n - 1])) up = false;
+      const myth = Q.list.some(p => p.mythicCare); const top = Math.max(...Q.list.map(p => p.tier)), chips = [...document.querySelectorAll('#csacChips [data-qn]')].map(b => b.textContent); return { n: Q.list.length, pool: Q.pool, first: t[0], top, sorted, up, myth, full: Q.full, chips, note: document.getElementById('csacNote').textContent }; });
+    ok(all.first === all.top && all.sorted, 'All: most points per XCPETS first, Legendary down (' + all.n + ' in reach of ' + all.pool + ')');
+    ok(all.chips.length && all.chips.every(c => /XCPETS/.test(c)), 'every chip shows its XCPETS price (' + all.chips.join(' | ') + ')');
     ok(all.up && all.n < all.pool, 'All: every pet in reach raises the chance; the rest stay out (' + all.note + ')');
     ok(!all.myth && leg.allLeg, 'no Mythic is ever in reach');
 
     /* 5. Feed */
     const fd = await page.evaluate(() => { window.openSheet('zfeed'); const S = V2CemSacrifice._sheet(), Q = S.build(); let small = 0; for (let n = 2; n < Q.v.length; n++) if (Q.v[n] - Q.v[n - 1] < 1) small++;
-      const I = S.ids(), p = window.T.w.byId[I[0]]; return { n: Q.list.length, ticked: I.length, first: p && (p.tier + (p.neglected ? 'r' : '')), small, btn: document.getElementById('csacGo').textContent, pw: document.getElementById('csacG1').textContent }; });
-    ok(fd.ticked === 1 && fd.first === '0r', 'Feed: one meal is ready, a ripe Common first (' + fd.btn + ')');
+      const I = S.ids(), p = window.T.w.byId[I[0]], MS = V2Rules.CEM.MEAL_SHARE, sh = q => MS[q.tier | 0] * (q.neglected ? 1.5 : 1), best = Math.max(...Q.list.map(sh)); return { firstBest: !!p && sh(p) === best, n: Q.list.length, ticked: I.length, first: p && (p.tier + (p.neglected ? 'r' : '')), small, btn: document.getElementById('csacGo').textContent, pw: document.getElementById('csacG1').textContent }; });
+    ok(fd.ticked === 1 && fd.firstBest, 'Feed: one meal is ready, the biggest meal per XCPETS first (' + fd.first + ', ' + fd.btn + ')');
     ok(fd.n > 1 && fd.small === 0, 'Feed: every extra pet in reach adds 1+ power (' + fd.n + ' in reach, power ' + fd.pw + ')');
     if (SHOTS) { await page.screenshot({ path: path.join(SHOTS, 'feed-phone.png') }); await page.setViewportSize({ width: 1280, height: 860 }); await page.evaluate(() => { window.openSheet('rpl'); document.querySelector('[data-k="3"]').click(); V2CemSacrifice._sheet().setN(60); }); await page.screenshot({ path: path.join(SHOTS, 'halo-desktop.png') }); }
     ok(!errors.length, 'no script errors (' + errors.join('; ') + ')');

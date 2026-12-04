@@ -7,10 +7,12 @@
 const ROUTES = require('./bug-routes.js');
 const CF = process.env.CLOUDFLARE_API_TOKEN, ACC = process.env.CLOUDFLARE_ACCOUNT_ID, GH = process.env.GITHUB_TOKEN, REPO = process.env.GITHUB_REPOSITORY;
 const cf = (p, o) => fetch('https://api.cloudflare.com/client/v4/accounts/' + ACC + '/storage/kv/namespaces' + p, Object.assign({ headers: { Authorization: 'Bearer ' + CF } }, o || {}));
+/* Dec 3 2026 (truth audit): a Cloudflare API error used to read as "0 new reports" and still mark the day done. cfList throws instead. */
+const cfList = async (p) => { const r = await cf(p), j = await r.json().catch(() => null); if (!r.ok || !j || j.success === false) throw new Error('Cloudflare API ' + r.status + ' on ' + p.split('?')[0].replace(/[0-9a-f]{32}/, '<ns>')); return j; };
 const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { method: 'POST', headers: { Authorization: 'Bearer ' + GH, 'content-type': 'application/json', accept: 'application/vnd.github+json' }, body: JSON.stringify(body) });
 (async () => {
   if (!CF || !ACC || !GH || !REPO) { console.log('bug inbox: not set up, skipping'); return; }
-  const ns = ((await (await cf('?per_page=100')).json()).result || []).find(n => n.title === 'hatchbot-bugs');
+  const ns = ((await cfList('?per_page=100')).result || []).find(n => n.title === 'hatchbot-bugs');
   if (!ns) { console.log('bug inbox: no KV namespace yet (deploy hatchbot-worker first)'); return; }
   /* Nov 28 2026 (Cloudflare: KV at 50% of the free plan's 1,000 writes/deletes/LISTS a day): a key list counts like a write, reading
    * one key does not. The worker sets 'inbox' when it saves a /bug report, so the bug keys are listed only then (the marker is
@@ -22,7 +24,7 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
   let keys = [];
   if (inbox || daily) {
     if (inbox) await cf('/' + ns.id + '/values/inbox', { method: 'DELETE' });
-    keys = ((await (await cf('/' + ns.id + '/keys?prefix=bug:&limit=100')).json()).result || []).map(k => k.name).sort();
+    keys = ((await cfList('/' + ns.id + '/keys?prefix=bug:&limit=100')).result || []).map(k => k.name).sort();
   }
   await gh('/labels', { name: 'player-bug', color: 'd73a4a', description: 'Reported by a player with /bug in Telegram' }).catch(() => {});
   /* Dec 4 2026: every report is routed to its area (hatchbot/bug-routes.js); the labels are made once, when there is a report to file */
@@ -47,7 +49,7 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
    * ONE issue labelled 'page-errors' (most frequent first), then its keys are deleted. No wallets, query strings or IPs are ever stored. */
   if (!daily) return;
   const ek = [];
-  for (let cur = ''; ;) { const j = await (await cf('/' + ns.id + '/keys?prefix=err:&limit=1000' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''))).json();
+  for (let cur = ''; ;) { const j = await cfList('/' + ns.id + '/keys?prefix=err:&limit=1000' + (cur ? '&cursor=' + encodeURIComponent(cur) : ''));
     (j.result || []).forEach(k => ek.push(k.name)); cur = j.result_info && j.result_info.cursor; if (!cur) break; }
   const days = {}; ek.forEach(k => { const d = k.split(':')[1]; if (d && d < today) (days[d] = days[d] || []).push(k); });
   if (Object.keys(days).length) await gh('/labels', { name: 'page-errors', color: 'fbca04', description: 'Daily digest of errors players hit on xcpets.fun pages' }).catch(() => {});
@@ -66,4 +68,4 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
     console.log('error digest: ' + d + ', ' + rows.length + ' kind(s)');
   }
   await cf('/' + ns.id + '/values/daily:last', { method: 'PUT', body: today });
-})().catch(e => { console.log('bug inbox failed: ' + (e && e.message)); });
+})().catch(e => { console.log('::error::bug inbox failed (nothing marked done; the next run tries again): ' + (e && e.message)); process.exitCode = 1; });

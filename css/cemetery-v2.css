@@ -176,3 +176,5 @@ html.hw .tomb.gtomb::after{display:none}
 .cemv2bar{min-width:0;max-width:100%}.cemv2bar>*{min-width:0;max-width:100%}.cemv2bar .cv2-search input{min-width:0}
 @media (max-width:640px){.cv2-how3{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.cv2-how3 li{flex-direction:column;text-align:center;gap:2px;padding:4px 2px;font-size:14px}.cv2-how3 li>b{display:none}.cv2-how3 small{font-size:11px}.cemv2bar .cv2-fh{font-size:22px}#cemPagerTop{display:none}}
 .tomb.gtomb.tomb-ready:nth-child(3n+2) .gs-wrap{animation-delay:-1.1s}.tomb.gtomb.tomb-ready:nth-child(3n) .gs-wrap{animation-delay:-2.2s}
+/* place audit 4 (Dec 3 2026): the status line keeps its rules under "Fine print" */
+#status .cv2-fine{background:none;border:0;padding:0 2px;color:#9fe8ff;text-decoration:underline;cursor:pointer;font:inherit}

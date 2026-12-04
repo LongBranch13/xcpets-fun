@@ -48,7 +48,7 @@ const V = { CEM: { CAP, MILESTONES: [{ at: 1.5, name: 'Shambler' }, { at: 2, nam
   cemPetAmount: (w, p) => p };
 const rows = new Proxy([], { get: (t, k) => { if (k === 'forEach') count.rows++; return t[k]; } });
 const M = { state: () => ({ rows }), world: () => w, updating: () => false };
-win.V2Own = { isLiving: (p, who) => p.owner === who && !p.dead, discardSet: () => { const h = {}; pets.forEach(p => { if (p.hd === ME) h[p.id] = 1; }); return h; } };
+win.V2Own = { ownerPets: (w, who) => w.pets.filter(p => p.owner === who), isLiving: (p, who) => p.owner === who && !p.dead, discardSet: () => { const h = {}; pets.forEach(p => { if (p.hd === ME) h[p.id] = 1; }); return h; } };
 win.xcpLivingFill = () => Promise.resolve();
 const ctx = vm.createContext(win);
 vm.runInContext(rd('js/v2-cemetery-altar.js'), ctx);
