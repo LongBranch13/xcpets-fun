@@ -1,0 +1,208 @@
+#!/usr/bin/env node
+/* HatchBot answers player questions (hatchbot/ask.js, Dec 4 2026). No network, sends nothing, no Anthropic key needed.
+ *   node tools/hatchbot-ask-test.js
+ * Checks: when it answers (mention, reply, private, clear game question) and when it stays out (other people's talk, price chat,
+ * commands, forwards, other bots); limits (per player, per chat, unasked answers, per day, KV writes); the Guide text (amounts as they
+ * cost now, links per heading); the reply guard (no price talk, no full addresses, no @mentions, no outside links); the tool loop
+ * against a fake Claude; no key = silent; and the Worker still runs commands and stays quiet without the key. */
+import { register, createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const fails = []; const ok = (name, cond, extra) => { console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond || extra == null ? '' : ' (' + extra + ')')); if (!cond) fails.push(name); };
+
+register('data:text/javascript,' + encodeURIComponent(`
+export async function resolve(s, c, next) {
+  if (/(memes|tokens)\\.json$/.test(s)) return { url: 'data:text/javascript,export default []', shortCircuit: true };
+  return next(s, c);
+}
+export async function load(u, c, next) {
+  if (u.endsWith('.json')) { const fs = await import('node:fs'); return { format: 'module', source: 'export default ' + fs.readFileSync(new URL(u), 'utf8'), shortCircuit: true }; }
+  return next(u, c);
+}`));
+const A = await import('../hatchbot/ask.js');
+const CFG = Object.assign({}, A.DEFAULTS, JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot/auto-config.json'), 'utf8')).ask || {});
+ok('config: ask block present, Opus 5.5 by default', CFG.model === 'claude-opus-5-5' && CFG.per_day > 0 && CFG.unasked_per_hour <= 6);
+
+/* ---------------- when to answer */
+const ME = 'XcpHatchBot';
+let mid = 100;
+const M = (text, o) => Object.assign({ message_id: ++mid, date: Math.floor(Date.now() / 1e3), chat: { id: -1001, type: 'supergroup' }, from: { id: 7, first_name: 'Evan' }, text }, o || {});
+const bot = { id: 1, is_bot: true, username: ME }, human = { id: 8, first_name: 'Jacob' };
+const W = (m) => A.why(m, ME, CFG);
+ok('private chat: any text', W(M('hey', { chat: { id: 7, type: 'private' } })) === 'private');
+ok('reply to HatchBot', W(M('and how much is a meal?', { reply_to_message: { from: bot, text: 'Feed with pet:feed:ID' } })) === 'reply');
+ok('reply to another bot: not for me', W(M('ok', { reply_to_message: { from: { id: 2, is_bot: true, username: 'OtherBot' }, text: 'x' } })) === null);
+ok('@mention', W(M('@' + ME + ' what does halving do', { entities: [{ type: 'mention', offset: 0, length: ME.length + 1 }] })) === 'mention');
+ok('name "hatchbot" + a question counts as a mention', W(M('hatchbot whats a seance')) === 'mention' && W(M('yo hatchbot, how do zombies work')) === 'mention');
+ok('name "hatchbot" in chatter: not a question', W(M('hatchbot is spamming lol')) === null);
+ok('clear game question in the group', W(M('how do I breed two pets?')) === 'listen');
+ok('question word, no "?": still a question', W(M('anyone know when the raid boss comes back')) === 'listen');
+ok('not a question', W(M('just hatched 12 eggs lol')) === null);
+ok('question, not about the game', W(M('anyone watching the game tonight?')) === null);
+ok('reply to another player: their conversation', W(M('how do you feed it?', { reply_to_message: { from: human, text: 'my pet is hungry' } })) === null);
+ok('price chat in the group: stay out', W(M('wen moon? is xcpets price going up?')) === null);
+ok('commands are not questions', W(M('/pet 12')) === null);
+ok('forwarded messages skipped', W(M('how do I hatch?', { forward_date: 1 })) === null);
+ok('bots skipped', W(M('how do I hatch?', { from: { id: 3, is_bot: true } })) === null);
+ok('listen off: only asked', A.why(M('how do I breed two pets?'), ME, Object.assign({}, CFG, { listen: false })) === null);
+
+/* ---------------- limits */
+function kvMock() { const m = new Map(), n = { read: 0, write: 0 }; return { m, n, get: async (k) => (n.read++, m.has(k) ? m.get(k) : null), put: async (k, v) => { n.write++; m.set(k, String(v)); } }; }
+{
+  A.resetLimits(); const env = { HB_STATE: kvMock() }; let t = Date.parse('2026-12-04T15:00:00Z');
+  const q = (o) => M('hatchbot how do I hatch?', o);
+  ok('first answer allowed', await A.limited(env, q(), 'mention', CFG, t) === null);
+  ok('same player again within the gap: held', await A.limited(env, q(), 'mention', CFG, t + 5e3) === 'user_gap');
+  ok('another player: allowed', await A.limited(env, q({ from: { id: 9 } }), 'mention', CFG, t + 5e3) === null);
+  ok('unasked answer allowed', await A.limited(env, q({ from: { id: 10 } }), 'listen', CFG, t + 6e3) === null);
+  ok('second unasked answer within 2 min: held', await A.limited(env, q({ from: { id: 11 } }), 'listen', CFG, t + 60e3) === 'unasked_gap');
+  let n = 1; for (let i = 0; i < 20; i++) if (await A.limited(env, q({ from: { id: 100 + i } }), 'listen', CFG, t + (i + 1) * 130e3) === null) n++;
+  ok('unasked answers capped per hour', n === CFG.unasked_per_hour, n);
+  /* a whole day: per_day caps every answer; KV writes at most one per 5 answers */
+  A.resetLimits(); const env2 = { HB_STATE: kvMock() }; let sent = 0; t = Date.parse('2026-12-05T00:00:00Z');
+  for (let i = 0; i < 1000; i++) if (await A.limited(env2, M('hatchbot rules?', { from: { id: 1000 + i }, chat: { id: -(i % 40) - 1, type: 'group' } }), 'mention', CFG, t + i * 60e3) === null) sent++;
+  ok('per_day caps answers', sent <= CFG.per_day && sent >= CFG.per_day - 5, sent);
+  ok('KV writes bounded (one per 5 answers)', env2.HB_STATE.n.write <= Math.ceil(CFG.per_day / 5) + 1, env2.HB_STATE.n.write);
+  A.resetLimits(); const broken = { HB_STATE: { get: async () => { throw new Error('429'); }, put: async () => { throw new Error('429'); } } };
+  ok('KV failing: still answers', await A.limited(broken, M('hatchbot hi?'), 'mention', CFG, t) === null);
+}
+
+/* ---------------- the Guide */
+const local = async (url, kind) => {
+  const u = new URL(url), f = path.join(ROOT, u.pathname.replace(/^\//, ''));
+  if (u.pathname === '/api/meta.json') return { community: Object.assign(JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}, { halvingsDone: 3 }) };
+  const s = fs.readFileSync(f, 'utf8'); return kind === 'text' ? s : JSON.parse(s);
+};
+A.resetGuide();
+const G = await A.guide(local);
+ok('Guide: all four pages', ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'].every((f) => G.includes('(https://xcpets.fun/' + f + ')')));
+ok('Guide: headings link to their part of the page', /## 1\. Hatch \(https:\/\/xcpets\.fun\/rules-short\.html#g-/.test(G), (G.match(/## 1\. Hatch[^\n]*/) || [])[0]);
+ok('Guide: opens with the live community pet line', /^LIVE .*community pet/.test(G) && A.communityLine({ current: { name: 'White Rabbit', the: 'the ', no: 6 }, egg: { name: 'Homer Pepe', plural: 'Homer Pepes' }, cold: [] }) === 'The community pet now is the White Rabbit (#6). The 1 in 777 egg hatches Homer Pepes. ');
+ok('Guide: amounts as they cost now (base 69 / 2^3 = 8.625)', /pet:hatch 8\.625/.test(G), (G.match(/pet:hatch [^ ]+/) || [])[0]);
+const G5 = A.pageText('<main><h2 id="g-x">Feed</h2><p>Meal <span data-cost="4140">999</span></p><script>alert(1)</script></main>', 'rules.html', 5);
+ok('Guide: amount follows the halvings', /Meal 129\.375/.test(G5), G5);
+ok('Guide: heading carries its link, no script', /## Feed \(https:\/\/xcpets\.fun\/rules\.html#g-x\)/.test(G5) && !/alert/.test(G5));
+ok('Guide: no page code left', !/<script|<style|function\s*\(|\{display:/.test(G), (G.match(/<script|<style|function\s*\(|\{display:/) || [])[0]);
+ok('Guide size fits the prompt (under ~40k tokens)', G.length < 160e3, G.length);
+console.log('  guide: ' + G.length + ' chars, about ' + Math.round(G.length / 4 / 1e3) + 'k tokens');
+
+/* ---------------- the reply guard */
+ok('guard: plain answer passes', A.clean('Feed it with pet:feed:123. 🗿 xcpets.fun/rules.html#g-feed') === 'Feed it with pet:feed:123. 🗿 xcpets.fun/rules.html#g-feed');
+ok('guard: SKIP posts nothing', A.clean('SKIP') === null);
+ok('guard: price talk never posts', A.clean('XCPETS is undervalued, could 10x gains soon') === null && A.clean('Market cap is tiny, invest now') === null);
+ok('guard: in-game costs are fine', A.clean('A meal costs 517.5 XCPETS now, less in a Fire Sale.') != null);
+ok('guard: outside links never post', A.clean('Check https://evil.com/claim') === null && A.clean('See t.me/somebot') === null);
+ok('guard: xcp.fun/XCPETS link allowed for getting tokens', A.clean('Get XCPETS at xcp.fun/XCPETS then hatch.') != null);
+ok('guard: full addresses shortened', !/bc1pfvkpmllrqqqqqqqqqqqqqqqqqqqqqqqqqq3gqd/.test(A.clean('Your wallet bc1pfvkpmllrqqqqqqqqqqqqqqqqqqqqqqqqqq3gqd has 3 pets')));
+ok('guard: no @mentions', !/@/.test(A.clean('Ask @someone about it')));
+ok('guard: no server details', A.clean('the node runs on start9 at 10.0.0.2') === null);
+ok('guard: markdown stripped', A.clean('**Feed** it') === 'Feed it');
+
+/* ---------------- handle() with a fake Claude */
+function fakeClaude(script) {
+  const calls = [];
+  const create = async (body) => { calls.push(JSON.parse(JSON.stringify(body))); const s = script[calls.length - 1]; if (!s) throw new Error('no more'); return s; };
+  return { calls, beta: { messages: { create } }, messages: { create } };
+}
+const sentTg = []; const tg = async (env, method, body) => { sentTg.push({ method, body }); return { ok: true }; };
+const toolsUsed = [];
+const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { id: 12, name: 'Sabo', stage: 'Adult', status: 'alive' }), game_now: async () => 'Chain block: 978764.' };
+{
+  A.resetLimits(); sentTg.length = 0;
+  const client = fakeClaude([
+    { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 't1', name: 'pet_lookup', input: { query: '12' } }], usage: {} },
+    { stop_reason: 'end_turn', content: [{ type: 'text', text: '#12 Sabo is an Adult. Breed it with pet:breed:12:B. 🗿' }], usage: {} }
+  ]);
+  const r = await A.handle({}, M('@' + ME + ' can pet 12 breed yet?', { entities: [{ type: 'mention', offset: 0, length: ME.length + 1 }] }), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('mention: looks the pet up, then answers in the thread', r.sent && /Sabo/.test(r.sent) && toolsUsed.length === 1 && sentTg.some((s) => s.method === 'sendMessage' && s.body.reply_to_message_id === mid), JSON.stringify(r));
+  const c0 = client.calls[0];
+  ok('request: model, low effort, fallbacks on', c0.model === 'claude-opus-5-5' && c0.output_config.effort === 'low' && c0.fallbacks === 'default' && c0.betas[0].startsWith('server-side-fallback'));
+  ok('request: Guide is the cached system part, rules first', c0.system.length === 2 && c0.system[0].text === A.RULES && c0.system[1].cache_control && c0.system[1].text.includes('pet:hatch'));
+  ok('request: the tool result went back', client.calls[1].messages[2].content[0].type === 'tool_result' && /Sabo/.test(client.calls[1].messages[2].content[0].content));
+  ok('request: prompt forbids price talk and secrets', /price/.test(A.RULES) && /seed phrase/.test(A.RULES) && /SKIP/.test(A.RULES));
+}
+{
+  A.resetLimits(); sentTg.length = 0; const client = fakeClaude([]);
+  const r = await A.handle({}, M('hatchbot should i buy more xcpets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('price question: canned answer, no Claude call', r.canned && client.calls.length === 0 && /price talk/.test(sentTg[0].body.text));
+  A.resetLimits(); sentTg.length = 0;
+  const r2 = await A.handle({}, M('hatchbot someone asked for my seed phrase to fix my pets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('seed phrase: scam warning, no Claude call', r2.canned && /Never share/.test(sentTg[0].body.text) && client.calls.length === 0);
+}
+{
+  A.resetLimits(); sentTg.length = 0; const client = fakeClaude([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'SKIP' }], usage: {} }]);
+  const r = await A.handle({}, M('how do I get to the raid boss fight tonight?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('unasked + Claude says SKIP: nothing posted', r.skip === 'nothing_to_say' && !sentTg.some((s) => s.method === 'sendMessage'));
+  ok('unasked: Claude is told it was not addressed', /\(not addressed to you\)/.test(client.calls[0].messages[0].content));
+}
+{
+  A.resetLimits(); sentTg.length = 0; const client = fakeClaude([{ stop_reason: 'end_turn', content: [{ type: 'text', text: 'XCPETS will moon, invest now! https://scam.io' }], usage: {} }]);
+  const r = await A.handle({}, M('hatchbot what does feeding do?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('asked + guarded answer: safe line instead', r.sent === 'guarded' && !/scam|moon/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
+}
+{
+  A.resetLimits(); sentTg.length = 0; const client = fakeClaude([]);
+  client.beta.messages.create = async () => { const e = new Error('overloaded'); e.status = 529; throw e; };
+  const r = await A.handle({}, M('hatchbot what is a seance?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('Claude down, asked: short sorry with the Guide link', r.error && /rules-short/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
+  A.resetLimits(); sentTg.length = 0;
+  const r2 = await A.handle({}, M('how do I feed my pets?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('Claude down, unasked: silent', r2.skip === 'error' && !sentTg.some((s) => s.method === 'sendMessage'));
+}
+{
+  A.resetLimits(); sentTg.length = 0; let n = 0; const client = fakeClaude([]);
+  client.beta.messages.create = async () => { n++; const e = new Error('fallbacks not allowed'); e.status = 400; throw e; };
+  client.messages.create = async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Feed with pet:feed:ID.' }], usage: {} });
+  const r = await A.handle({}, M('hatchbot feeding?'), { tg, me: ME, cfg: CFG, get: local, tools, client });
+  ok('fallback option refused: plain request still answers', n === 1 && r.sent === 'Feed with pet:feed:ID.');
+}
+{
+  A.resetLimits(); sentTg.length = 0;
+  const r = await A.handle({}, M('hatchbot how do I hatch?'), { tg, me: ME, cfg: CFG, get: local, tools });
+  ok('no ANTHROPIC_API_KEY: silent', r.skip === 'no_key' && sentTg.length === 0);
+  const r2 = await A.handle({ ANTHROPIC_API_KEY: 'x' }, M('hatchbot how do I hatch?', { date: Math.floor(Date.now() / 1e3) - 3600 }), { tg, me: ME, cfg: CFG, get: local, tools, client: fakeClaude([]) });
+  ok('old message (webhook backlog): skipped', r2.skip === 'late');
+}
+
+/* ---------------- the real SDK builds the request we expect (when hatchbot/node_modules is installed) */
+try {
+  const req = createRequire(path.join(ROOT, 'hatchbot/sdk/package.json'));
+  const { default: Anthropic } = await import(req.resolve('@anthropic-ai/sdk'));
+  let seen = null;
+  const client = new Anthropic({ apiKey: 'test', maxRetries: 0, fetch: async (url, init) => { seen = { url: String(url), headers: init.headers, body: JSON.parse(init.body) }; return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } }); } });
+  const out = await A.reply(client, CFG, 'GUIDE', 'Evan asks: hi', tools);
+  const hdr = (k) => { const h = seen.headers; return h instanceof Headers ? h.get(k) : (h[k] || h[k.toLowerCase()]); };
+  ok('SDK: one Messages call with fallbacks + beta header', out === 'ok' && /\/v1\/messages/.test(seen.url) && seen.body.fallbacks === 'default' && /server-side-fallback/.test(hdr('anthropic-beta') || ''), JSON.stringify(seen && { url: seen.url, b: hdr('anthropic-beta') }));
+  ok('SDK: no unknown fields reach the API', !('betas' in seen.body));
+} catch (e) {
+  if (/Cannot find|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/.test(String(e && (e.code || e.message)))) console.log('SKIP SDK request check (run npm ci --prefix hatchbot/sdk to include it)');
+  else ok('SDK request check', false, e && e.message);
+}
+
+/* ---------------- the Worker: commands still work, quiet without the key, /whosthat guesses stay guesses */
+{
+  const fetched = [];
+  globalThis.fetch = async (url, opt) => { const u = String(url); fetched.push(u); if (u.includes('api.telegram.org')) { const m = /\/(\w+)$/.exec(u)[1]; return new Response(JSON.stringify(m === 'getMe' ? { ok: true, result: { username: ME } } : { ok: true, result: { message_id: 1 } }), { headers: { 'content-type': 'application/json' } }); } return new Response('{}', { status: 404 }); };
+  const { default: worker } = await import('../hatchbot/worker.js');
+  const crypto = await import('node:crypto');
+  const TOKEN = '123:abc', secret = crypto.createHash('sha256').update('hatchbot:' + TOKEN).digest('hex').slice(0, 48);
+  const kv = kvMock(); const env = { TELEGRAM_BOT_TOKEN: TOKEN, BUGS: kv, HB_STATE: kvMock() };
+  const post = (msg) => worker.fetch(new Request('https://hb/tg', { method: 'POST', headers: { 'X-Telegram-Bot-Api-Secret-Token': secret, 'content-type': 'application/json' }, body: JSON.stringify({ message: msg }) }), env, { waitUntil: (p) => p });
+  fetched.length = 0; await post(M('/help', { chat: { id: 7, type: 'private' } }));
+  const helpSent = fetched.some((u) => /sendMessage/.test(u));
+  ok('Worker: /help still answers', helpSent);
+  fetched.length = 0; await post(M('hatchbot how do I hatch?'));
+  ok('Worker: no key = no answer, no Claude call', !fetched.some((u) => /sendMessage|anthropic/.test(u)), fetched.join(' '));
+  kv.m.set('rounds', JSON.stringify({ '-1001': { chat_id: -1001, pet_id: 5, species: 'pepe', name: 'x', ends: Date.now() + 60e3 } }));
+  env.ANTHROPIC_API_KEY = 'x'; fetched.length = 0;
+  await post(M('doge?', { reply_to_message: { from: bot, photo: [{}] } }));
+  ok('Worker: a wrong /whosthat guess is not sent to Claude', !fetched.some((u) => /anthropic|sendChatAction/.test(u)), fetched.join(' '));
+  const src = fs.readFileSync(path.join(ROOT, 'hatchbot/worker.js'), 'utf8');
+  ok('no new /command (Jake, Dec 3)', !/"\/ask"|"\/ai"|"\/q"/.test(src));
+}
+
+if (fails.length) { console.log('\n' + fails.length + ' failed: ' + fails.join(', ')); process.exit(1); }
+console.log('\nall HatchBot question checks passed');
+process.exit(0);

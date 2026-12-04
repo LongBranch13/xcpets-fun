@@ -13,12 +13,13 @@ import { autoTick, claimKeys, preview as autoPreview } from './auto.js';
 import { statusLines } from './fast.mjs';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
 import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
-import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
+import { burnWatch } from './burnwatch.js';
+import { handle as askHandle } from './ask.js'; /* answers player questions with Claude, from the Guide + live lookups (Dec 4 2026) */ /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
 var SITE = "https://xcpets.fun";
-var HELP = "\u{1F5FF} HatchBot. Here's what I do:\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/status \xB7 is the game up, the raid boss, the community pet and what comes next\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\nThe chain remembers everything. Make sure it remembers you. xcpets.fun";
+var HELP = "\u{1F5FF} HatchBot. Here's what I do:\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/status \xB7 is the game up, the raid boss, the community pet and what comes next\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\n\u{1F9E0} Got a game question? Mention HatchBot or reply to me and I'll answer from the rules. No price talk.\n\nThe chain remembers everything. Make sure it remembers you. xcpets.fun";
 var BOT_COMMANDS = [["play", "Open the XCPETS app inside Telegram"], ["pet", "Pet card: /pet, /pet 123, /pet <name>, /pet <species>"], ["burns", "XCPETS burned all time and today"], ["whosthat", "Guess the pet from its silhouette"], ["breed", "A real breed from the chain (/breed <pet>)"], ["battle", "A real arena battle (/battle <pet>)"], ["meme", "A random XCPETS meme"], ["chainday", "Current 144-block game day and blocks left"], ["stickers", "XCPETS stickers and emoji of every pet"], ["status", "Game up? Raid boss, community pet, what's next"], ["bug", "Report a bug to the XCPETS team"], ["help", "List HatchBot commands"]];
 var RATE_ON = !!(AUTO.commands && AUTO.commands.rate === true);
 if (RATE_ON) { HELP = HELP.replace("\n/meme ", "\n/rate \xB7 HatchBot rates a pet (/rate 42, /rate <name>)\n/meme "); BOT_COMMANDS.splice(5, 0, ["rate", "HatchBot rates a pet (/rate <pet>)"]); }
@@ -666,13 +667,54 @@ async function command(env, msg) {
   if (r.ids) return sendCard(env, chat, msg.message_id, pre + r.text, r.ids);
   return reply(r.text);
 }
-async function handleUpdate(env, up) {
+async function handleUpdate(env, up, ctx) {
   const msg = up && (up.message || up.channel_post);
   if (!msg || typeof msg.text !== "string") return;
   if (msg.text.charAt(0) === "/") return command(env, msg);
   // /whosthat guesses: in groups (privacy mode) Telegram only delivers replies to the bot; in DMs any text.
-  const isReplyToBot = msg.reply_to_message && msg.reply_to_message.from && msg.reply_to_message.from.is_bot;
-  if (isReplyToBot || msg.chat.type === "private") return checkGuess(env, msg);
+  const me = await botUsername(env), rt = msg.reply_to_message;
+  const isReplyToMe = !!(rt && rt.from && rt.from.is_bot && (!me || !rt.from.username || rt.from.username.toLowerCase() === me.toLowerCase()));
+  if (isReplyToMe || msg.chat.type === "private") {
+    if (await checkGuess(env, msg)) return;
+    /* a wrong guess at a running /whosthat round is not a question */
+    if ((isReplyToMe && rt.photo || msg.text.trim().split(/\s+/).length <= 3) && await roundGet(env, msg.chat.id).catch(() => null)) return;
+  }
+  /* Player questions (hatchbot/ask.js): mention, reply to HatchBot, private chat, or a clear game question in the group. */
+  const job = askHandle(env, msg, askDeps(env, me)).then((r) => { if (r && (r.sent || r.lim || r.skip === "error")) console.log("ask", JSON.stringify({ reason: r.reason, skip: r.skip, lim: r.lim, chars: r.sent && r.sent.length })); })
+    .catch((e) => console.log("ask failed", e && e.message));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
+}
+/* read-only lookups the question answerer may call (hatchbot/ask.js TOOLS) */
+async function getUrl(url, kind) {
+  const r = await fetch(url, { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return kind === "text" ? r.text() : r.json();
+}
+function askDeps(env, me) {
+  return {
+    tg, me, cfg: AUTO.ask || {}, get: getUrl,
+    tools: {
+      pet_lookup: async ({ query }) => {
+        const S = await loadPets(), rows = findRows(S, String(query || "").slice(0, 40));
+        if (!rows.length) return "No pet with that number or exact name in the latest feed (block " + S.tip + ").";
+        const p = view(S, rows[0]);
+        return { feedBlock: S.tip, matches: rows.length, id: p.id, name: p.name, species: p.speciesLabel, hybrid: p.hybrid, tier: p.tier, stage: p.stage, status: p.status, communityPet: p.community, owner: short(p.owner), generation: p.generation, parents: p.parents, gear: p.gear, stats: p.stats, arena: p.wins + "-" + p.losses, hatchBlock: p.hatchBlock, page: link(p.id) };
+      },
+      wallet_pets: async ({ address }) => {
+        const S = await loadPets(), a = String(address || "").trim(), idx = (S.d.owner || []).indexOf(a);
+        if (idx < 0) return "No pets for " + short(a) + " in the latest feed (block " + S.tip + "). Check the address, or the pets may be newer than the feed.";
+        const mine = S.rows.filter((r) => r[11] === idx).map((r) => view(S, r)), by = (k) => mine.reduce((o, p) => (o[p[k]] = (o[p[k]] || 0) + 1, o), {});
+        return { wallet: short(a), feedBlock: S.tip, pets: mine.length, byStage: by("stage"), byTier: by("tier"), byStatus: by("status"),
+          some: mine.slice(-15).reverse().map((p) => "#" + p.id + " " + p.name + " (" + p.tier + " " + p.speciesLabel + ", " + p.stage + (p.status !== "alive" ? ", " + p.status : "") + ")") };
+      },
+      game_now: async () => {
+        let halv = ""; try { const m = await getUrl(SITE + "/api/meta.json"), c = m.community || {}; halv = "\nHalvings so far: " + (c.halvingsDone || 0) + (c.nextHalving ? ", next at block " + c.nextHalving : "") + "."; } catch (e) { }
+        return "Chain block: " + (await tipNow() || "?") + ".\n" + await statusText() + await gameNow() + halv;
+      },
+      burn_totals: async () => (await cmdBurns(env)).text,
+      season: () => cmdSeason()
+    }
+  };
 }
 async function scheduled(env) {
   for (const g of await roundsDue(env)) { try { await revealRound(env, g); } catch (e) { console.log("reveal failed", e && e.message); } }
@@ -766,7 +808,7 @@ const worker = {
       return new Response("ok");
     }
     try {
-      await handleUpdate(env, up);
+      await handleUpdate(env, up, ctx);
     } catch (e) {
       console.log("command failed", e && e.message);
     }

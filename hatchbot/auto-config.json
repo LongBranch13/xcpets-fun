@@ -30,6 +30,8 @@
   "recap": true,
   "recap_hour_ct": 8,
   "commands": { "rate": false },
+  "_ask": "Dec 4 2026 (Jake: HatchBot should answer players' game questions like an AI). hatchbot/ask.js answers when someone mentions HatchBot, replies to it, writes to it privately, or (listen) asks a clear game question in the group. Answers come from the Guide pages + live lookups, never price talk. Does nothing until the ANTHROPIC_API_KEY secret is set. Unasked answers: at most 1 per 2 min and 6 an hour per chat. per_day caps every answer.",
+  "ask": { "on": true, "listen": true, "model": "claude-opus-5-5", "effort": "low", "user_gap_s": 20, "user_per_hour": 12, "chat_per_hour": 40, "unasked_gap_s": 120, "unasked_per_hour": 6, "per_day": 200, "max_age_s": 300 },
   "custom_emoji": true,
   "fomo": true
 }
