@@ -348,7 +348,8 @@
     var hb = document.getElementById('heroHatch'); if (hb) { pointAt(hb); return; }
     /* Place pages (Circus, Motel, Raid): a small chip instead of the big card, so the place's scene stays in view. Tap to open the full welcome. */
     var sp = document.body && document.body.dataset.split;
-    if (!onPlay) { /* front-v3: every page but Play gets the small chip (was Circus, Motel and Raid only) */
+    if (true) { /* front-v3: every page gets the small chip. Play too since Dec 3 2026 (fresh-eyes replay: the big card came up ~20 s in on top of the
+       * first-visit welcome and covered the buttons a new player was about to tap); the chip opens the full card with "Show me around" */
       var c = el('button', 'tut-tip tut-chip', '🐸 New here? 2-min tour'); c.type = 'button'; c.setAttribute('aria-label', 'Coach Peepo: new here? Open the 2-minute tour');
       var x = el('span', 'tut-chip-x', '✕'); x.setAttribute('aria-label', 'Dismiss'); x.onclick = function (e) { e.stopPropagation(); c.remove(); }; c.appendChild(x);
       c.onclick = function () { c.remove(); full(); }; document.body.appendChild(c); return;

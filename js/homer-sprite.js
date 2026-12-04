@@ -17,7 +17,12 @@
   var HP_DONUT = { slot: 'hand', item: 'hp-donut', label: 'Pink sprinkle donut', tier: 'legendary', legendary: true, signature: true, exclusive: 'homer' };
   var HPC = { K: '#ff7fbf', k: '#d94fa0', D: '#c8955a', d: '#8a5a2b', s1: '#7fd0ff', s2: '#ffffff', s3: '#ffe14f', R: '#9ef01a', r: '#5cc000', Rg: '#d8f8a0', M: '#8d96a8', S: '#e8d23c', s: '#b39a1e', Q: '#55306a', V: '#7a4a8c', T: '#f0e6d8', H: '#ffc93c', h: '#c49a1a' };
   var SCALE = [0.62, 0.64, 0.78, 0.9, 0.96, 1.0];
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  /* cheap-phone audit (Dec 3 2026): a Homer hybrid's first picture took ~1.1 s on a fast PC (4.4 s on a phone: the Motel froze on it). Every
+   * hybrid picture redraws each parent's body many times (hybrid parts, then three more passes to keep the hair on the bob), and each pass
+   * rebuilt Homer's body pixel by pixel and parsed every colour again. base() and anchors() depend only on (stage, frame), and a colour only
+   * on its text, so each is worked out once and handed out as a copy. Same pixels. */
+  var RGB = {};
+  function hexRgb(c) { var v = RGB[c]; if (v) return v; return (RGB[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); }
   function el(x, y, cx, cy, rx, ry) { var a = (x - cx) / rx, b = (y - cy) / ry; return a * a + b * b; }
   /* key at an ADULT-space point (ground 28.5); later rules overwrite earlier ones */
   /* HEAD: silhouette traced from design/ref/homer-pepe-card.jpg (v5, Oct 26 2026): card crop (95,75)-(235,250), 6.25 card px per sprite unit,
@@ -58,7 +63,13 @@
   function outline(g, nm) { var o = g.map(function (r) { return r.slice(); });
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (!g[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (q) { var X = x + q[0], Y = y + q[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X] && g[Y][X] !== 'n' && !(nm && nm[Y][X]); })) o[y][x] = 'n';
     return o; }
-  function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, g, nm = null;
+  /* tap-robot-1204: base() depends only on (stage, frame) but was traced again for every picture (2-3 times per Homer hybrid drawing; the Breed
+   * picker spent ~0.8 s of a 3.4 s freeze here as gmoney). Kept per stage/frame; each caller gets its own copy because draw() writes into it. */
+  var BASE_C = {};
+  function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, k = s + '|' + f, b = BASE_C[k];
+    if (s > 0) HX2 = 3.6 + HSX[s] / SCALE[s]; /* the same side effect base0 has, for code that reads HX2 after it */
+    if (!b) b = BASE_C[k] = base0(s, f); return b.map(function (r) { return r.slice(); }); }
+  function base0(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, g, nm = null;
     if (s === 0) g = egg(f);
     else { var t = SCALE[s], dy = f === 1 ? -1 : 0; g = []; nm = []; HX2 = 3.6 + HSX[s] / t; /* v11: whole-pixel head shift per stage, so the face raster is unchanged */
       for (var y = 0; y < N; y++) { g.push([]); nm.push([]); for (var x = 0; x < N; x++) { var sx = 15 + (x + 0.5 - 15) / t, sy = 28.5 + (y - dy + 0.5 - 28.5) / t; g[y].push(y - dy > 29 ? null : keyAt(sx, sy, s, f === 2)); nm[y].push(y - dy <= 29 && !head(HX + (sx - HX2) / HK, HY + (sy - HY2) / HK) && inNose(HX + (sx - HX2) / HK, HY + (sy - HY2) / HK)); } }
@@ -73,7 +84,9 @@
       o = o2; }
     return o; }
   /** anchors(stage, frame): measured on his own frame (face, eyes, shirt, ground), so gear lands on him at every stage. */
-  function anchors(stage, frame) { var g = base(stage, frame === 2 ? 0 : frame), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ey1: -1, ex0: 99, ex1: -1, top: 99 };
+  var ANCH = {};
+  function anchors(stage, frame) { var k = (stage | 0) + ':' + frame, a = ANCH[k] || (ANCH[k] = anchors0(stage, frame)); return Object.assign({}, a); }
+  function anchors0(stage, frame) { var g = base(stage, frame === 2 ? 0 : frame), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ey1: -1, ex0: 99, ex1: -1, top: 99 };
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var k = g[y][x]; if (!k || k === 'A') continue; a.top = Math.min(a.top, y);
       if (SKIN[k] && y < 20) { a.fy0 = Math.min(a.fy0, y); a.fy1 = Math.max(a.fy1, y); a.fx0 = Math.min(a.fx0, x); a.fx1 = Math.max(a.fx1, x); }
       if (SUIT[k]) { a.by0 = Math.min(a.by0, y); a.by1 = Math.max(a.by1, y); a.bx0 = Math.min(a.bx0, x); a.bx1 = Math.max(a.bx1, x); }

@@ -16,7 +16,7 @@ export const CP = ["https://node.xcpets.fun/v2", "https://api.counterparty.io:40
 export const MEMPOOL = "https://mempool.space/api";
 export const EVERY_MS = 10 * 60 * 1000, CONFIRM = 2, REMIND_MS = 3 * 60 * 60 * 1000;
 export const STUCK_MIN = 90, STUCK_N = 2, STUCK_ALONE_MIN = 180, TX_LOOKS = 5;
-export const BASE_BLOCKS = 144, QUIET_MIN_BLOCKS = 6, QUIET_P = 0.002;
+export const BASE_BLOCKS = 144, QUIET_MIN_BLOCKS = 6, QUIET_P = 0.002, BLIND_N = 3;
 
 async function timed(url, ms, as) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
@@ -26,19 +26,28 @@ async function timed(url, ms, as) {
     return as === "text" ? await r.text() : await r.json(); } finally { clearTimeout(t); }
 }
 async function cp(path, get) { for (const b of CP) { try { const j = await (get || timed)(b + path, 15000); if (j && Array.isArray(j.result)) return j; } catch (e) { } } return null; }
-/* the mempool from EVERY node, joined (Dec 3 2026): the first answer used to win, and one node answering an empty list made the watch say
- * "Nothing is waiting in the mempool" while 15 burns from 6 wallets sat there at 0.2 sat/vB (one for 11 h). null only when no node answered. */
-async function cpAll(path, get) { const all = await Promise.all(CP.map(b => (get || timed)(b + path, 15000).then(j => j && Array.isArray(j.result) ? j.result : null, () => null)));
-  const ok = all.filter(Boolean); if (!ok.length) return null; const seen = new Set(), out = [];
-  for (const list of ok) for (const e of list) { const k = (e && (e.tx_hash || (e.params && e.params.tx_hash))) + ':' + (e && e.event); if (seen.has(k)) continue; seen.add(k); out.push(e); }
-  return { result: out }; }
+/* Dec 3 2026 replay audit (B6): the pages read up to 5 mempool pages so spam can't hide a player's waiting burn; this watch read one.
+ * A page that fails after the first leaves the result marked partial (still a real read of what it got).
+ * Dec 3 2026 evening: EVERY node is paged and the lists are joined. The first answer used to win, and one node answering an empty list made
+ * the watch say "Nothing is waiting in the mempool" while 15 burns from 6 wallets sat there at 0.2 sat/vB (one for 11 h). null only when no node answered. */
+export const MP_PAGES = 5;
+async function pagesOf(base, get) { const P = base + "/mempool/events/ASSET_DESTRUCTION?limit=1000";
+  const ok = j => j && Array.isArray(j.result) ? j : null;
+  const first = ok(await get(P, 15000).catch(() => null)); if (!first) return null;
+  let all = first.result.slice(), cur = first.next_cursor, k = 1; const seen = {};
+  while (cur != null && k < MP_PAGES && !seen[cur]) { seen[cur] = 1; const j = ok(await get(P + "&cursor=" + encodeURIComponent(cur), 15000).catch(() => null)); if (!j) { all.partial = true; break; } if (!j.result.length) break; all = all.concat(j.result); cur = j.next_cursor; k++; }
+  return all; }
+async function mempoolPages(get) { const lists = (await Promise.all(CP.map(b => pagesOf(b, get || timed)))).filter(Boolean); if (!lists.length) return null;
+  const seen = new Set(), out = []; let partial = false;
+  for (const list of lists) { if (list.partial) partial = true; for (const e of list) { const k = (e && (e.tx_hash || (e.params && e.params.tx_hash))) + ':' + (e && e.event); if (seen.has(k)) continue; seen.add(k); out.push(e); } }
+  if (partial) out.partial = true; return { result: out }; }
 function hexTag(t) { if (typeof t === "string" && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, "%$1")); } catch (e) { } } return t; }
 
 /* everything the judge needs, from public URLs. Any part that fails is null (the judge then skips that check). */
 export async function readBurns(get, now) {
   now = now || Date.now(); get = get || timed;
   const [mp, ds, fees, tipT] = await Promise.all([
-    cpAll("/mempool/events?event_name=ASSET_DESTRUCTION&limit=1000", get),
+    mempoolPages(get),
     cp("/assets/XCPETS/destructions?limit=1000", get),
     get(MEMPOOL + "/v1/fees/precise", 10000).catch(() => null),
     get(MEMPOOL + "/blocks/tip/height", 10000, "text").catch(() => null)]);
@@ -81,7 +90,7 @@ export function judgeBurns(d, now) {
     const from = d.real - BASE_BLOCKS, blocks = new Set(d.rows.filter(b => b > from && b <= d.real)), last = Math.max(...d.rows), gap = d.real - last;
     const p = blocks.size / BASE_BLOCKS;
     if (gap >= QUIET_MIN_BLOCKS && p > 0 && Math.pow(1 - p, gap) < QUIET_P)
-      return { code: "quiet", text: "No XCPETS burn has confirmed for " + gap + " blocks (last one at block " + last + ", the chain is at " + d.real + "). Over the last day " + Math.round(p * 100) + "% of blocks had a burn, so a gap this long is very unusual: players may be unable to burn (a page, wallet or node problem)." + (Array.isArray(d.waiting) && d.waiting.length ? " " + d.waiting.length + " burn" + (d.waiting.length === 1 ? " is" : "s are") + " waiting in the mempool." : (Array.isArray(d.waiting) ? " Nothing is waiting in the mempool either." : " The mempool could not be read.")) };
+      return { code: "quiet", text: "No XCPETS burn has confirmed for " + gap + " blocks (last one at block " + last + ", the chain is at " + d.real + "). Over the last day " + Math.round(p * 100) + "% of blocks had a burn, so a gap this long is very unusual: players may be unable to burn (a page, wallet or node problem)." + (!Array.isArray(d.waiting) ? " The mempool could not be read, so it's unknown whether burns are waiting." : d.waiting.length ? " " + d.waiting.length + " burn" + (d.waiting.length === 1 ? " is" : "s are") + " waiting in the mempool." : " Nothing is waiting in the mempool either.") };
   }
   return null;
 }
@@ -98,7 +107,16 @@ export async function burnWatch(env, tg, now, opts) {
   if (!opts.force && now - Math.max(st.at || 0, LAST.at) < EVERY_MS - 20000) return { skip: true };
   const before = JSON.stringify(Object.assign({}, st, { at: 0 }));
   LAST.at = now; st.at = now;
-  const bad = judgeBurns(await readBurns(opts.get, now), now), out = { bad: bad && bad.code, sent: 0 };
+  const d = await readBurns(opts.get, now), bad0 = judgeBurns(d, now), out = { bad: bad0 && bad0.code, sent: 0 };
+  /* Dec 3 2026 replay audit (B4): a check that could not read the chain is not an all clear. With either check unread, nothing is
+   * cleared; with both unread for BLIND_N checks in a row (30 min) the watch says it is blind instead of staying quiet. */
+  const stuckRead = Array.isArray(d.waiting), quietRead = Array.isArray(d.rows) && !!d.real;
+  /* blindSince is written once when the reads start failing and once when they come back (a counter written every check cost 144 KV writes a day) */
+  if (!stuckRead && !quietRead) { if (!st.blindSince) st.blindSince = now; } else if (st.blindSince) delete st.blindSince;
+  const blindMs = st.blindSince ? now - st.blindSince : 0;
+  const bad = bad0 || (blindMs >= (BLIND_N - 1) * EVERY_MS - 60000 ? { code: "blind", text: "The burn watch could not read the chain for " + ago(blindMs + EVERY_MS) + " (the Counterparty nodes and mempool.space did not answer), so stuck or missing burns can't be seen right now." } : null);
+  if (!bad && (!stuckRead || !quietRead)) { out.unread = true; if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("bw:state", JSON.stringify(st)); out.saved = true; } catch (e) { } } return out; }
+  out.bad = bad && bad.code;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
   if (bad) {
     if (st.bad) st.seen = Math.min(CONFIRM, (st.seen || 0) + 1); else { st.seen = 1; st.since = now; }

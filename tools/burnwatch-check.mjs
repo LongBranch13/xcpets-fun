@@ -44,6 +44,10 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   chk('a normal day (fresh burns, one 85 min old) -> no alert', judgeBurns(await readBurns(c.get, NOW), NOW) === null);
   c = chain({ waiting: [{ age: 200, rate: 0.15 }], rows: busyRows(TIP) });
   chk('one burn stuck 3+ hours -> alert', (judgeBurns(await readBurns(c.get, NOW), NOW) || {}).code === 'stuck');
+  { const q = chain({ waiting: [], rows: busyRows(TIP, TIP - 12) }); const qd = await readBurns(q.get, NOW); qd.waiting = null; const qb = judgeBurns(qd, NOW);
+    chk('quiet with the mempool unread never says "nothing is waiting"', qb && qb.code === 'quiet' && !/Nothing is waiting/.test(qb.text) && /could not be read/.test(qb.text), qb); }
+  { let calls = 0; const pg = async (u) => { if (/mempool\/events/.test(u) && !/node\.xcpets/.test(u)) throw new Error('down'); /* count one node's pages */ if (/mempool\/events/.test(u)) { calls++; const n = calls; return { result: [{ timestamp: Math.floor((NOW - 200 * MIN) / 1000), tx_hash: 'p' + n, params: { asset: n === 3 ? 'XCPETS' : 'SPAM', source: 'x', tag: '', status: 'valid', tx_hash: ('p' + n).padEnd(64, '0') } }], next_cursor: n < 9 ? 'c' + n : null }; } return chain({ rows: busyRows(TIP) }).get(u); };
+    const pd = await readBurns(pg, NOW); chk('a player burn on mempool page 3 behind spam is still seen (up to 5 pages)', pd.waiting && pd.waiting.length === 1 && calls === 5, { calls, w: pd.waiting }); }
   c = chain({ waiting: [{ age: 95, confirmed: true }, { age: 100, confirmed: true }], rows: busyRows(TIP) });
   chk('the node lagging (mempool.space says confirmed) is not "stuck"', judgeBurns(await readBurns(c.get, NOW), NOW) === null);
   c = chain({ waiting: [{ age: 95, gone: true }, { age: 100, gone: true }], rows: busyRows(TIP) });
@@ -76,6 +80,15 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   chk('second sighting: one alert to the alert chat', r.alert && sent.length === 1 && /XCPETS burns/.test(sent[0]), sent);
   const w0 = writes.length; t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: stuck.get });
   chk('still stuck: no repeat alert and no KV write', !r.alert && sent.length === 1 && writes.length === w0, { r, writes: writes.length - w0 });
+  /* Dec 3 2026 replay audit (B4): a failed read is never an all clear */
+  const dark = { get: async () => { throw new Error('down'); } };
+  t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: dark.get });
+  chk('every read fails while stuck: no all clear', !r.clear && !sent.some(x => /normally again/.test(x)), { r, sent });
+  const mpDown = { get: async (u) => { if (/mempool\/events/.test(u)) throw new Error('down'); return stuck.get(u); } };
+  t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: mpDown.get });
+  chk('mempool unread while stuck: no all clear', !r.clear && !sent.some(x => /normally again/.test(x)), { r, sent });
+  for (let i = 0; i < 4; i++) { t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: dark.get }); }
+  chk('blind for 30+ min: the watch says it is blind', sent.some(x => /could not read the chain/.test(x)), sent);
   const fine = chain({ waiting: [], rows: busyRows(TIP) }); t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: fine.get });
   chk('burns confirm again: an all clear', r.clear && /normally again/.test(sent[sent.length - 1]), sent);
   const w1 = writes.length; for (let i = 0; i < 20; i++) { t += EVERY_MS; await burnWatch(env, tg, t, { store, get: fine.get }); }

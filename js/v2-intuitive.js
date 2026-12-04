@@ -72,7 +72,7 @@
       roadBar(S, max, got ? care : null, got, 'Short road', fmt(S[5]) + ' care · ' + fmt(N[5] - S[5]) + ' less', false) +
       (care != null ? '<p class="small ip-mp-you"><b class="ip-mp-me ip-mp-dot"></b> #' + p.id + ' is here: ' + fmt(care) + ' care.</p>' : '');
     if (got) { var m = care != null ? mealsTo(R, care, sp, tip, S) : null; if (m) h += '<p class="small">#' + p.id + ' is ' + m + ' meal' + (m === 1 ? '' : 's') + ' from Mythic.</p>'; }
-    else if (mine && w && w.pets) { var best = null; w.pets.forEach(function (q) { if (V2Own.isLiving(q, who) && q.stage < 5 && (!R.raisedBy || !w.mythicGot || R.raisedBy(w, q)) && (!best || q.care > best.care)) best = q; });
+    else if (mine && w && w.pets) { var best = null; V2Own.ownerPets(w, who).forEach(function (q) { if (V2Own.isLiving(q, who) && q.stage < 5 && (!R.raisedBy || !w.mythicGot || R.raisedBy(w, q)) && (!best || q.care > best.care)) best = q; });
       if (best) { var bm = mealsTo(R, best.care, best.species, tip, R.petThresholds({}, best, tip)); h += '<p class="small ip-mp-tip">🎯 <b>Closest to unlocking it:</b> #' + best.id + (best.name ? ' ' + esc(best.name) : '') + ', ' + fmt(best.care) + ' / ' + fmt(N[5]) + ' care' + (bm ? ', about ' + bm + ' meal' + (bm === 1 ? '' : 's') + ' (one a day)' : '') + '.</p>'; } }
     if (full) h += '<ul class="ip-list small"><li><b>Raise it yourself.</b> It counts if the Mythic never left your wallet, or you fed more than half its care. A Mythic you bought, swapped or were gifted doesn\'t unlock the short road.</li>' +
       '<li><b>No stages skipped.</b> On the short road every stage comes sooner: Juvenile ' + fmt(S[2]) + ', Adult ' + fmt(S[3]) + ', Elder ' + fmt(S[4]) + '. Meals cost the same.</li>' +
@@ -229,7 +229,7 @@
     if (!box) { box = d.createElement('p'); box.id = 'ipNba'; box.className = 'small ip-nba'; var tabs = pp.querySelector('.pettabs'); pp.insertBefore(box, tabs ? tabs.nextSibling : pp.firstChild.nextSibling);
       box.addEventListener('click', function (e) { var a = e.target.closest('[data-ipnba]'), x = e.target.closest('.ip-x'); if (x) { ls('xcpets-ip-nba', String(day)); box.remove(); return; } if (!a) return; e.preventDefault();
         if (a.getAttribute('data-ipnba') === 'urgent') { var s = $('fSort'); s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); }
-        else { var fb = $('bFeedHungry'); if (fb) { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } }); }
+        else { var fb = $('bFeedHungry'); if (fb) { if (!fb.getClientRects().length) { if (!fb.disabled) fb.click(); } else { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } /* hungry-tile (Dec 3 2026 flow audit): Feed all hungry lives in the folded ⚙️ More, so scrolling to it was a dead tap; a hidden button is pressed instead (its Sign sheet shows the cost and Cancel) */ } }); }
     box.innerHTML = line + ' <button type="button" class="q ip-x" aria-label="Hide until tomorrow">✕</button>'; }
 
   // ------------------------------------------------------------------ item 3 + 4: chips and care line on the cards (+ detail)
@@ -280,7 +280,7 @@
   function cemeteryLink() { if (!/cemetery\.html/.test(location.pathname)) return; var m = me(), st = $('status'); if (!m || $('ipCemMine') || !st) return;
     var p = d.createElement('p'); p.className = 'small'; p.id = 'ipCemMine'; p.innerHTML = '<a href="play.html?sort=urgent#petsPanel">🪦 My pets closest to dying ▸</a>'; st.parentNode.insertBefore(p, st.nextSibling); }
   function rankingMine() { var f = $('uxpFind'), go = $('uxpFindGo'), m = me(); if (!f || !go || $('ipMine') || !m) return; var a = d.createElement('button'); a.type = 'button'; a.id = 'ipMine'; a.className = 'q'; a.textContent = 'Jump to mine';
-    a.onclick = function () { var w = window.V2Mock && V2Mock.world ? V2Mock.world() : W(), best = null; if (w && w.pets) w.pets.forEach(function (p) { if (p.owner === m && !p.dead && (!best || p.care > best.care)) best = p; });
+    a.onclick = function () { var w = window.V2Mock && V2Mock.world ? V2Mock.world() : W(), best = null; if (w && w.pets) V2Own.ownerPets(w, m).forEach(function (p) { if (p.owner === m && !p.dead && (!best || p.care > best.care)) best = p; });
       if (!best) return; f.value = '#' + best.id; go.click(); }; go.insertAdjacentElement('afterend', a); }
   function coldQ() { if (!/archive\.html/.test(location.pathname)) return; var h = d.querySelector('main h1, main h2'); if (h && !h.querySelector('[data-ip=cold]')) h.insertAdjacentHTML('beforeend', ' ' + q('cold', null, 'What happens to them now?')); }
   function reloadTip() { var r = $('reload'); if (r && !r._ip) { r._ip = 1; r.title = 'Refresh from Bitcoin (new blocks every ~10 min)'; r.setAttribute('aria-label', 'Refresh from Bitcoin (new blocks every ~10 min)'); } }
