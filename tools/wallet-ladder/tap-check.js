@@ -126,7 +126,7 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
   profile.nodes.forEach(nd => { const f = nd.callFrame; nm[nd.id] = (f.functionName || '(anon)') + ' ' + (f.url.split('/').pop().split('?')[0] || '-') + ':' + (f.lineNumber + 1); (nd.children || []).forEach(c => { par[c] = nd.id; }); });
   profile.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (profile.timeDeltas[i] || 0); });
   profile.nodes.forEach(nd => { const k = nm[nd.id]; if (/^\((idle|program|garbage collector|root)\)/.test(k)) return; const t = dt[nd.id] || 0; self[k] = (self[k] || 0) + t;
-    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id], c = '', hop = 0; while (p && hop < 6) { if (!/^(\(anon\)|wrapped0?|render|orig|apply|call) /.test(nm[p]) || !par[p]) { c += (c ? ' <- ' : '') + nm[p]; if (c.split(' <- ').length >= 2) break; } p = par[p]; hop++; } (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
+    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id], c = '', hop = 0; while (p && hop < 12) { if (!/^(\(anon\)|wrapped0?|render|orig|apply|call) /.test(nm[p]) || !par[p]) { c += (c ? ' <- ' : '') + nm[p]; if (c.split(' <- ').length >= 5) break; } p = par[p]; hop++; } (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
   return Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => { const c = Object.entries(from[k] || {}).sort((a, b) => b[1] - a[1])[0]; return Math.round(v / 1000) + ' ms ' + k + (c && c[0] ? '  <- ' + c[0] : ''); }); }
 (async () => {
   const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'ladder.json'), 'utf8'));
