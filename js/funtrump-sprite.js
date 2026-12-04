@@ -13,8 +13,13 @@
   /** FT_SPRAY: FUNTRUMP's signature Grip idea (display record only; NOT in any gear pool or BY_ID): a can of Golden Hairspray, mist puff on top. */
   var FT_SPRAY = { slot: 'hand', item: 'ft-hairspray', label: 'Golden Hairspray', tier: 'legendary', legendary: true, signature: true, exclusive: 'funtrump' };
   var SKIN = { O: 1, t: 1, i: 1, z: 1 }, SUIT = { N: 1, v: 1, Q: 1, q: 1, x: 1 }, HAIR = { '2': 1, '3': 1, '4': 1, '5': 1 };
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
-  function base(stage, frame, look) { var SET = look === 'hoodie' ? FH : F; var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4; return SET[s][f].map(function (r) { return r.split('').map(function (k) { return k === '.' ? null : k; }); }); }
+  /* cheap-phone audit (Dec 3 2026): each colour is parsed once (render() parsed it again for every pixel of every pass of a hybrid's picture) */
+  var RGB = {};
+  function hexRgb(c) { var v = RGB[c]; if (v) return v; return (RGB[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); }
+  var BASES = {}; /* the split rows for (look, stage, frame), split once; each caller gets its own copy */
+  function base(stage, frame, look) { var SET = look === 'hoodie' ? FH : F; var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, k = (SET === FH ? 'h' : 's') + (s * 4 + f);
+    var b = BASES[k] || (BASES[k] = SET[s][f].map(function (r) { return r.split('').map(function (k2) { return k2 === '.' ? null : k2; }); }));
+    return b.map(function (r) { return r.slice(); }); }
   /** anchors(stage, frame): measured on his own frame (face, eyes, suit, ground), so gear always lands on him at every stage. */
   function anchors(stage, frame, look) { var g = base(stage, frame === 2 ? 0 : frame, look), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ex0: 99, ex1: -1, top: 99 };
     if (frame === 2) g = base(stage, 0, look); var dy = frame === 1 ? -1 : 0;
