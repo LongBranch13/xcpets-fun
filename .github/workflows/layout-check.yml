@@ -14,14 +14,31 @@ on:
 permissions: { contents: read }
 concurrency: { group: 'layout-check-${{ github.ref }}', cancel-in-progress: true }
 jobs:
-  screens:
+  # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
+  # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
+  world:
     if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs: { key: '${{ steps.w.outputs.key }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - id: w
+        uses: ./.github/actions/test-world
+        with: { build: 'true' }
+  screens:
+    needs: world
+    # !cancelled(): a failed world job never skips the checks (they build their own world); a cancelled run still stops them
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
     # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "lane-11", queue: max }
+    concurrency: { group: "slot-${{ (matrix.size == 'phone' || matrix.size == 'laptop') && '22' || '23' }}", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 2   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
@@ -29,13 +46,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 1 }
-      - uses: ./.github/actions/use-feed
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
+      - uses: ./.github/actions/test-world
+        with: { key: '${{ needs.world.outputs.key }}' }
       - run: npm install --no-save --no-package-lock playwright-core@1
       - name: Build the world and serve it locally
         run: |
-          node --max-old-space-size=6000 tools/layout-check/rig.js > rig.log 2>&1 &
+          node --max-old-space-size=6000 tools/layout-check/rig.js --data /tmp/xcpets-world > rig.log 2>&1 &
           for i in $(seq 1 120); do grep -q '^ready' rig.log && break; sleep 5; done; cat rig.log; grep -q '^ready' rig.log
       - name: Check every page and sheet
         run: CHROME=$(which google-chrome || which chromium) node tools/layout-check/run.js --sync http://127.0.0.1:8125 --sizes ${{ matrix.size }} --shots --out layout-${{ matrix.size }}

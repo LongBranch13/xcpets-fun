@@ -165,13 +165,17 @@
    * (a number, at least the 0.1 sat/vB relay floor and at least minimumFee). Floor 0.1 sat/vB, no rounding up to 1. If precise fails or looks
    * wrong, fall back to /recommended; if both fail, 2 sat/vB as before. Cached 60 s so a 16-burn chain does not ask 16 times. Fee only, rules unchanged. */
   var FEE_FLOOR = 0.1, FEE_CAP = 500, FEE_FALLBACK = 2, FEE_CACHE_MS = 60000, FEE_KEY = 'xcpets-v2-fee', BURN_VB = 155, BURN_VB_P2PKH = 240, feeCache = null; /* casatookan-wallet: a legacy 1... input is ~148 vB vs ~68 (segwit); Casa Tookan's default address is legacy */
-  /* network-fee picker: Economy is the current default (pickFee). Normal = halfHourFee, Fast = fastestFee, Custom = a saved sat/vB.
+  /* network-fee picker: Economy is the current default (pickFee: the hour rate). Normal = halfHourFee, Fast = fastestFee, Custom = a saved sat/vB.
    * The choice is remembered in this browser. A batch pins the resolved rate so every burn or order in that run uses the same sat/vB. */
   var batchOpen = false, batchPin = null;
   function feeNum(x) { x = Number(x); return isFinite(x) && x > 0 ? x : NaN; }
+  /* stuck-burns (Dec 3 2026, "ya cant even play this morning"): the default used to be the LOWER of economyFee and hourFee. mempool.space's
+   * precise economyFee is the bottom of the whole backlog (0.2 sat/vB while blocks took 1.2-3.4), so on a busy morning every burn sat
+   * unconfirmed for hours (10 burns from 6 wallets, one wallet's 5 chained burns from 13:05 UTC) and players could not play. The default
+   * is now hourFee: the cheapest rate that usually confirms within about an hour (6 blocks). On a quiet mempool hourFee is as low as
+   * economy (0.1-0.2), so quiet days stay cheap; on a busy one burns still land. economyFee is used only when hourFee is missing. */
   function pickFee(f) { if (!f || typeof f !== 'object') return NaN; var eco = feeNum(f.economyFee), hr = feeNum(f.hourFee), min = feeNum(f.minimumFee);
-    var floor = Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR), x = isFinite(eco) ? eco : hr;
-    if (isFinite(hr) && hr >= floor && (!isFinite(x) || hr < x)) x = hr;
+    var floor = Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR), x = isFinite(hr) ? hr : eco;
     if (!isFinite(x)) return NaN; x = Math.max(floor, Math.min(FEE_CAP, x)); return Math.round(x * 1000) / 1000; }
   function feeFloor(f) { var min = f && feeNum(f.minimumFee); return Math.max(FEE_FLOOR, isFinite(min) ? min : FEE_FLOOR); }
   function clampRate(x, floor) { if (!isFinite(x)) return NaN; return Math.round(Math.max(floor, Math.min(FEE_CAP, x)) * 1000) / 1000; }
@@ -318,6 +322,62 @@
    * whenFresh then waits for the fresh world and answers same:false if it differs from the one the action was built from (recheck or stop). */
   function upd() { try { return !!(window.V2Mock && window.V2Mock.updating && window.V2Mock.updating()); } catch (e) { return false; } }
   function mockState() { try { return window.V2Mock && window.V2Mock.state && window.V2Mock.state(); } catch (e) { return null; } }
+  /* ONE SIGN GATE (Dec 3 2026, Jake: "We cannot have these issues anymore. Please find a way to fix all future bugs that haven't happened").
+   * Three bugs reached players on one day, each a different screen but the same kind of hole: a burn was signed while the page was wrong
+   * about something it never double-checked. Burns sat for hours at 0.2 sat/vB (the fee picker chose the bottom of the backlog); a big wallet's
+   * Ark showed 500,000 instead of 62,500 (prices worked out at block 0 while loading, the Nov 23 Shock Box bug's root); a halo slider sold
+   * 8,625 XCPETS with no cost shown. So every burn and every order now passes ONE last check right before the wallet window, on every page:
+   *   block   the game knows the current block (never block 0 / a loading placeholder)
+   *   judge   a trusted check (the game server, this device's full replay, or this full page's verified world) approved this exact burn,
+   *           at most GATE_LAG blocks behind Bitcoin. The judge runs the real rules (sendBlock: the dry run at the next block, the overpay
+   *           check, starving pets), so a price worked out at the wrong block is refused even when the screen showed it.
+   *   fee     an automatic network fee is never below about the hour rate the mempool reports (burns that would sit for hours) and never
+   *           far above its fastest rate; a saved Custom fee far below the hour rate is stopped with a plain way out.
+   * It never changes a burn; it refuses with a plain message, nothing signed, and reports the refusal (xcErr 'signgate.<code>'), so a
+   * refusal that many players hit reaches Jake as a page alert. Other checks belong here, in signGate, never in a second gate.
+   * Test: node tools/sign-gate-test.js (each of today's three bugs is replayed against it). */
+  var GATE_MIN_TIP = 970000, GATE_LAG = 1, GATE_LOW = 0.8, GATE_CUSTOM_LOW = 1 / 3, GATE_HIGH = 2, GATE_RAW_MS = 60000, gateRaw = null;
+  function gateMarket() { var now = Date.now(); if (gateRaw && now - gateRaw.at < GATE_RAW_MS) return Promise.resolve(gateRaw.raw);
+    if (feeCache && feeCache.raw && now - feeCache.at < GATE_RAW_MS) return Promise.resolve(feeCache.raw);
+    return getFees('/v1/fees/precise').catch(function () { return getFees('/v1/fees/recommended'); }).then(function (g) { gateRaw = { at: Date.now(), raw: g.raw }; return g.raw; }, function () { return null; }); }
+  function gateNo(code, text) { return { code: code, text: text }; }
+  function fmtN(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  /** signGate(c) -> null (go) or {code, text} (refuse). Pure. c: { prod, kind 'burn'|'dex', tip, chainTip, judge {tip, by}, rate, tier, raw } */
+  function signGate(c) { c = c || {}; if (!c.prod) return null;
+    var tip = Number(c.tip) || 0, ch = Number(c.chainTip) || 0, j = c.judge || null, jt = j ? Number(j.tip) || 0 : 0, top = Math.max(tip, ch, jt);
+    if (!(tip >= GATE_MIN_TIP)) return gateNo('block', 'The game has not read the latest Bitcoin block yet, so prices on this page could be wrong. Nothing was signed. Wait a moment, then press Retry.');
+    if (c.kind !== 'dex') {
+      if (!j) return gateNo('judge', 'This burn was not checked against the game rules yet. Nothing was signed. Press Retry.');
+      if (!(jt >= GATE_MIN_TIP)) return gateNo('judge', 'The safety check did not say which block it checked this burn at, so the price could be wrong. Nothing was signed. Press Retry.');
+      if (top - jt > GATE_LAG) return gateNo('behind', 'The safety check on this burn is ' + (top - jt) + ' blocks behind Bitcoin (checked at block ' + fmtN(jt) + ', the chain is at ' + fmtN(top) + '), so prices or pets may have changed. Nothing was signed. Press Retry in a moment.');
+    }
+    var rate = Number(c.rate), raw = c.raw, hr = raw && feeNum(raw.hourFee), fast = raw && feeNum(raw.fastestFee), min = raw && feeNum(raw.minimumFee);
+    if (!(rate > 0) || !isFinite(rate)) return gateNo('fee', 'The network fee for this could not be worked out. Nothing was signed. Press Retry.');
+    if (raw && isFinite(hr)) { var need = Math.max(hr, isFinite(min) ? min : 0);
+      if (c.tier === 'custom') { if (need >= 1 && rate < need * GATE_CUSTOM_LOW) return gateNo('fee-custom', 'Your saved Custom network fee (' + rateText(rate) + ') is far below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so this could sit unconfirmed for hours or days. Nothing was signed. Pick Economy in the fee picker (or a higher Custom fee) and press Retry.'); }
+      else if (rate < need * GATE_LOW - 1e-9) { batchPin = null; feeCache = null; return gateNo('fee-low', 'The network fee picked for this (' + rateText(rate) + ') is below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so it could sit unconfirmed for hours. Nothing was signed. Press Retry to use the current rate.'); }
+      if (c.tier !== 'custom' && isFinite(fast) && rate > Math.max(fast * GATE_HIGH, fast + 5)) { batchPin = null; feeCache = null; return gateNo('fee-high', 'The network fee picked for this (' + rateText(rate) + ') is far above the fastest rate Bitcoin needs right now (' + rateText(fast) + '). Nothing was signed. Press Retry to use the current rate.'); } }
+    return null; }
+  function gateErr(no) { var e = new Error(no.text); e.gate = no.code; e.retry = true; e.unverified = no.code === 'block' || no.code === 'judge' || no.code === 'behind';
+    try { if (typeof xcErr === 'function') xcErr('signgate.' + no.code, new Error(no.code + ': ' + no.text.slice(0, 160))); } catch (x) { }
+    try { var VM = win.V2Mock; if (e.unverified && VM && typeof VM.whenFresh === 'function') VM.whenFresh().then(null, function () {}); } catch (x2) { } /* start the re-read the Retry needs */
+    return e; }
+  /** the gate with the market read: Promise that rejects with the refusal, or resolves */
+  function gateCheck(kind, judge, fee) { var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve();
+    var ch = feeChoice(); return gateMarket().then(function (raw) {
+      var no = signGate({ prod: true, kind: kind, tip: VS.tip, chainTip: VS.chainTip, judge: judge, rate: fee, tier: ch.mode, raw: raw });
+      if (no) throw gateErr(no); }); }
+  /** the trusted judge on a full page: this page's own verified world runs the real rules on this exact burn (every caller, not only the
+   * confirm sheet: the shop, quests, looks, deeds, the Pantheon and the altar used to send without it). -> {tip, by} or throws. */
+  function pageJudge(plan, me) { var VS = mockState(), M = win.V2Mock, R = win.V2Rules, w = null;
+    try { w = M && M.world ? M.world() : null; } catch (e0) { w = null; }
+    if (!w || w.pending || !w.byId || !(VS && VS.verified) || VS.provisional) { var el = new Error('Your pets are still loading, so this burn can not be checked yet. Nothing was signed. Wait a moment, then press Retry.'); el.unverified = true; el.retry = true; el.gate = 'loading'; return { err: el }; }
+    var tip = Math.max(Number(w.tip) || 0, Number(VS.tip) || 0);
+    if (!R || typeof R.sendBlock !== 'function') return { err: gateErr(gateNo('judge', 'The game rules did not load on this page, so this burn can not be checked. Nothing was signed. Reload the page.')) };
+    var pend = []; try { pend = (M.myPending ? M.myPending(me) : []).map(function (x) { return x.tag; }); } catch (e1) { pend = []; }
+    var why; try { why = R.sendBlock(w, plan, tip, { me: me, pending: pend }); } catch (e2) { return { err: gateErr(gateNo('judge', 'The safety check hit an error on this burn (' + String(e2 && e2.message || e2).slice(0, 100) + '). Nothing was signed. Reload the page and try again.')) }; }
+    if (why) { var e3 = new Error(String(why) + '. Nothing was signed.'); e3.retry = false; e3.gate = 'rules'; return { err: e3 }; }
+    return { judge: { tip: Number(w.tip) || tip, by: 'page' } }; }
   /* chores-fresh-1110: FRESH_MS is only for a read that has not verified. After S.verified, the rest is this device rebuilding pets.
    * That wait is not "the servers did not answer". Cancel (cancelP) still stops a burn that has not reached the wallet. */
   var FRESH_SERVER = 'The Counterparty servers did not answer in time, so the safety check on your pet numbers could not finish. Nothing was signed or sent. Press Retry in a moment.';
@@ -377,8 +437,10 @@
       if (!out || out.ok === false) { var e = new Error((out && out.skip && out.skip[0]) || 'The check did not finish. Nothing was burned.'); e.unverified = true; e.retry = true; throw e; }
       if (out.skip && out.skip.length) { var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
       if (g0 !== cancelGen) throw cancelErr();
-      return send0(plan, viewed, onTry, g0, freshSame, true);
+      return send0(plan, viewed, onTry, g0, freshSame, { tip: Number(out.tip || out.server) || 0, by: out.server ? 'server' : 'device' }); /* the sign gate needs the block the judge checked at */
     }); }
+    var judge = checked && typeof checked === 'object' ? checked : null; /* sign gate: who approved this exact burn, at which block */
+    if (!judge && VS && VS.prod && !VS.view) { var pj = pageJudge(plan, viewed || get(ME_KEY) || ''); if (pj.err) return Promise.reject(pj.err); judge = pj.judge; }
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now();
     function release() { if (signing === mine) signing = 0; }
@@ -388,7 +450,7 @@
       if (viewed && viewed !== w.address) { var e = new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + '). Reload to view the connected wallet.'); e.reload = true; throw e; }
       if (pendingChain() >= CHAIN_CAP) { var ec = new Error(CHAIN_CAP + ' of your burns are still waiting for their first confirmation (Bitcoin allows about 25 unconfirmed in a row). Wait for the next block, then press Continue.'); ec.chainCap = true; throw ec; }
       if (onTry) onTry(0, 0, 'fee');
-      var fee; return feeRate().then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) {
+      var fee; return feeRate().then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) { return gateCheck('burn', judge, fee).then(function () { return res; }); }).then(function (res) {
         var fi = feeInfo(res, fee); if (onTry) onTry(0, 0, 'sign', fi); else feeToast(fi, plan && (plan.label || plan.tag));
         if (g0 !== cancelGen) throw cancelErr(); /* burn-stuck-1101: Cancel pressed while building: the wallet window never opens */
         return w.signAndBroadcast(res).catch(function (we) {
@@ -500,7 +562,7 @@
           return dexFetch(dexUrl(urls[i], w.address, plan, fee) + extra).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.result) throw new Error((j && j.error) || 'empty response');
             var bad = dexCheck(j.result, w.address, plan, fee); if (bad.length) throw new Error('Safety check stopped this before signing (nothing was signed or sent): ' + bad.join(', ')); return j.result; })
             .catch(function (e) { errs.push(String(urls[i]).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ': ' + (e.message || e)); return go(i + 1); }); }
-        return go(0).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).then(function (r) { noteSent(res, r.txid); tracker.add(dexEntry(plan, r.txid)); return { txid: r.txid, composed: res }; }); });
+        return go(0).then(function (res) { return gateCheck('dex', null, fee).then(function () { return res; }); }).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).then(function (r) { noteSent(res, r.txid); tracker.add(dexEntry(plan, r.txid)); return { txid: r.txid, composed: res }; }); });
     }).then(function (x) { release(); return x; }, function (e) { release(); throw e; }); }
   /* player-qol 2026-10-24 (owner relaying a player: "my page will often disconnect from wallet, I'm always checking/reconnecting").
    * Root cause: the connected wallet lived only in this page's memory (var wallet). XCPETS is a multi-page site, so every page load, reload
@@ -602,7 +664,7 @@
     '@media (max-width:600px){.nfee-seg{display:grid;grid-template-columns:1fr 1fr}.nfee-seg .q{width:100%}#nfeePop{left:6px;bottom:calc(48px + env(safe-area-inset-bottom,0px));width:min(360px,calc(100vw - 12px))}}';
   function injectFeeCss() { var doc = win && win.document; if (!doc || !doc.head || doc.getElementById('nfee-css')) return; var st = doc.createElement('style'); st.id = 'nfee-css'; st.textContent = NFEE_CSS; doc.head.appendChild(st); }
   function feeHtml(setting) { return '<div class="nfee"><div class="nfee-h">NETWORK FEE</div><div class="nfee-seg" role="radiogroup" aria-label="Network fee">' +
-    '<button type="button" class="q" data-nmode="economy" title="Cheapest usual rate">Economy</button>' +
+    '<button type="button" class="q" data-nmode="economy" title="Cheapest rate that usually confirms within about an hour">Economy</button>' +
     '<button type="button" class="q" data-nmode="normal" title="About 30 minutes">Normal</button>' +
     '<button type="button" class="q" data-nmode="fast" title="Next block">Fast</button>' +
     '<button type="button" class="q" data-nmode="custom" title="Your own sat/vB">Custom</button></div>' +
@@ -679,6 +741,6 @@
       if (win.addEventListener) win.addEventListener('xcpets:connected', lockHatch);
     }
   } catch (e) {}
-  return { cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
+  return { signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });
