@@ -18,6 +18,7 @@ const ctx = load(), V = ctx.V2Rules;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const S = 979100, A = 'bc1qdryruntesta' + 'x'.repeat(26), B = 'bc1qdryruntestb' + 'x'.repeat(26), BIG = 50000;
 V._setSeasonsActivation && V._setSeasonsActivation(979058);
+V._setRaidSizedActivation && V._setRaidSizedActivation(null); /* boss HP sized to the last raid (ACTIVATE_RAID_SIZED_BLOCK, tools/raid-sized-test.js): on this synthetic chain no raid was fed, so the boss is at its floor and the set-up hit defeats it; this test is about the dry run, not boss HP */
 function play(list, tip) { const hashes = {}; for (let b = S - 1100; b <= tip + 10; b++) hashes[b] = fakeHash(b); for (let b = 973010; b <= tip; b += 1008) hashes[b] = fakeHash(b); /* raids open one by one from the first */ return V.replay(list, hashes, [], { tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore }); }
 function fp(w) { const seen = new WeakSet(), h = crypto.createHash('sha256');
   (function walk(v) { if (v === null || typeof v !== 'object') { h.update(typeof v + ':' + String(v) + ';'); return; } if (seen.has(v)) { h.update('@;'); return; } seen.add(v);
