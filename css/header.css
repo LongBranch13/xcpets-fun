@@ -51,3 +51,11 @@ html.hd3 .hd-panel button.hd-item.hd-sound{display:none!important}
 #topStrip>.ts-in{display:flex;flex-direction:column}
 #topStrip #splitViewBar{order:0}#topStrip #dataLagBar{order:1}#topStrip #halvingRibbon{order:2}#topStrip #statusLine{order:3}
 #topStrip #ccBar{order:-3}#topStrip #v2stale{order:-2}#topStrip #v2upd{order:-1}#topStrip #fireSale{order:1}#topStrip #seasonBar{order:2}
+/* one status chip (Dec 4 2026): on phones the strip's news and status bars fold into one tappable line (js/v2-header.js chip); warnings
+ * (#v2stale, #v2upd, #dataLagBar, a status line that is not plain "Up to date") are never folded. A tap opens them all (html.ts-open). */
+#topStrip .ts-chip{display:none}
+@media (max-width:640px){
+  #topStrip .ts-chip:not([hidden]){display:block;width:calc(100% - 16px);margin:4px 8px;padding:6px 10px;border:2px solid #2b2b2b;border-radius:999px;background:#1d1b2e;color:#ffe27a;font:600 13px/1.35 system-ui,sans-serif;cursor:pointer}
+  #topStrip .ts-chip:not([hidden]){display:flex;align-items:center;gap:6px}#topStrip .ts-chip .ts-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}#topStrip .ts-chip b{flex:none}
+  html:not(.ts-open) #topStrip .ts-in>:is(#ccBar,#splitViewBar,#fireSale,#seasonBar,#halvingRibbon,#statusLine:not(.ts-warn)){display:none!important}
+}
