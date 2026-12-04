@@ -2085,7 +2085,10 @@
   /* community gear roll (2026-10-15, Jake): pet:c:roll, 690, the community pet gets one random gear piece; offered only once the tip reaches ACTIVATE_CROLL_BLOCK */
   $('crollBtn').onclick = function () { if (R.communityGap && R.communityGap(world())) return toast('Community gear rolls open when pet #' + R.COMMUNITY_NEXT_NO + ' arrives.'); if (!V.crollOn(S.tip)) return toast('Community gear roll switches on at block ' + fmt(V.ACTIVATE_CROLL_BLOCK) + ' (chain tip ' + fmt(S.tip) + ').');
     var pl = V.communityRollPlan(); confirmPlans('Community gear roll: the community pet gets one random gear item', [pl], function () { toast('🎲 Community gear roll submitted. The community pet\'s new piece depends on the block your burn lands in.', 9000); }); };
-  $('balRefresh').onclick = render;
+  /* Refresh balance (Dec 4 2026, tap robot: 1.2-1.75 s at 4x CPU on every game page): the ↻ re-drew the whole page from the balance it already
+   * had, so it froze big wallets and never asked the chain again. It now re-reads this wallet's XCPETS balance and repaints only that line. */
+  $('balRefresh').onclick = function () { var b = this; if (b.disabled) return; b.disabled = true; var done = function () { b.disabled = false; try { $('bal').textContent = S.balanceAt ? fmt(S.balance) : '\u2013'; V2Wallet.paint(ME, $); } catch (e) {} };
+    try { (V2Mock.readBalance ? V2Mock.readBalance({ force: true }) : Promise.resolve()).then(done, done); } catch (e) { done(); } };
 
   // ---------------------------------------------------------------- battles
   function fighters(w, owner, not) { var oc = {}; if (!not) { (w.fights || []).forEach(function (f) { if (f.status === 'open' && (S.tip || 0) + 1 - f.block <= V.FIGHT_WINDOW) { oc[f.a] = 1; oc[f.b] = 1; } }); myPendingTags().forEach(function (g) { var t = V.parseTag(g); if (t && t.action === 'fight') { oc[t.a] = 1; oc[t.b] = 1; } }); } /* engine: a challenger may not have an open challenge (sent or received) */
