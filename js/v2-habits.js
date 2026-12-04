@@ -17,7 +17,7 @@
     if (pend && pend[p.id]) return 'a feed burn is still waiting to confirm'; if (!(p.nextMeal > 0) || !p.hungry) return 'no meal due';
     return null; }
   /* the pets a feed-all tag would feed when the plan carries no petIds (an old resume) */
-  function feedAllIds(w, t, me) { var ex = new Set(t.ex || []); return w.pets.filter(function (p) { return p.owner === me && (t.un ? (ex.has(p.id) || p.skipBy !== me) : (!ex.has(p.id) && p.skipBy !== me)); }).map(function (p) { return p.id; }); }
+  function feedAllIds(w, t, me) { var ex = new Set(t.ex || []); return V2Own.ownerPets(w, me).filter(function (p) { return p.owner === me && (t.un ? (ex.has(p.id) || p.skipBy !== me) : (!ex.has(p.id) && p.skipBy !== me)); }).map(function (p) { return p.id; }); }
   /* o = { me, pend, nb, V, idList(ids)->text, queue(ok)->plans }. Returns { plans, skipped, text, blocked } */
   function feedGuardPlans(w, plans, o) { var V = o.V, feedIds = [], other = [], why = {}, hasFeed = false;
     plans.forEach(function (q) { var t = V.parseTag(q.tag), a = t && t.action;

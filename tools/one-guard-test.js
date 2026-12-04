@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const ctx = vm.createContext({ document: { body: null }, location: { pathname: '/play.html' }, localStorage: { getItem: () => null, setItem() {} }, setInterval() {} });
-ctx.window = ctx; vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-one-guard.js'), 'utf8'), ctx);
+ctx.window = ctx; vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-own.js'), 'utf8'), ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-one-guard.js'), 'utf8'), ctx);
 const G = ctx.V2OneGuard; ok(!!G && typeof G.danger === 'function', 'V2OneGuard.danger is there');
 const ME = 'bc1qoneguardtest', TIP = 979000, one = { id: 1, of: 1 };
 const pet = (id, extra) => Object.assign({ id, owner: ME, species: 'pepe', stage: 1, deathBlock: TIP + 100 }, extra);
