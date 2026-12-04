@@ -700,7 +700,7 @@
   var hDbg = { calls: 0, at: 0, got: 0, why: '' }; /* read by V2Held.why() only */
   /* tap-robot-1204: the rules' newHatches reads only w.pets and keeps the owner's pets in world order, so it gets a view holding just this
    * wallet's pets (the wallet index, same order): the same answer without a walk over every pet in the game on each repaint */
-  function ownView(w, me) { if (!w || !me || !window.V2Own || !V2Own.ownerPets) return w; var v = Object.create(w); v.pets = V2Own.ownerPets(w, me); return v; }
+  function ownView(w, me) { if (!w || !me || typeof V2Own === 'undefined' || !V2Own.ownerPets) return w; var v = Object.create(w); v.pets = V2Own.ownerPets(w, me); return v; }
   function notifyHatch(w) { dataSeen(); hDbg.calls++; hDbg.at = Date.now(); hDbg.why = 'start';
     if (!ME || !w || !w.pets) return [];
     /* G Money (Dec 1 2026, ~89,000 pets after 18 Shock Boxes): this runs on every repaint, and each run parsed the saved seen-list, unpacked
