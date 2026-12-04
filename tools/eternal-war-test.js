@@ -72,23 +72,29 @@ ok(/not yours/.test(V.sendBlock(w0, { tag: 'pet:war:D:' + K1.id.toString(32).toU
 const godOwner = god && god.owner !== LA && god.owner !== DA ? god.owner : null;
 const R = [].concat(enl.map(q => row(LA, q.tag, nb, q.amount)), [row(DA, all.tag, nb, all.amount), row(LA, 'pet:war:D', nb), row(LA, 'pet:war:SW', nb)]);
 if (godOwner) R.push(row(godOwner, 'pet:war:D', nb), row(godOwner, 'pet:war:PL:' + god.id, nb));
-R.push(row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'a'), row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'b'));
-let w1 = run(R, b1 + 2), W = w1.war, L1 = warLogs(w1);
+/* the Clash winner comes from the block hash (25-75%), so a Clash + a duel can reach a gate and win an Age (5 + 3 = 8): the Clash checks
+ * run on a world without the duels, and the duel checks on a world without the queued switch, so either outcome is checked the same way */
+const duels = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'a'), row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'b')];
+let w1 = run(R, b1 + 1), W = w1.war, L1 = warLogs(w1);
 ok(W && W.side[LA] === 'L' && W.side[DA] === 'D', 'one side each: ' + LA.slice(0, 8) + ' Light, ' + DA.slice(0, 8) + ' Doom');
 ok(L1.some(l => l.kind === 'rejected' && /fights for the Light/.test(l.msg)), 'a Light wallet can\'t also join the Doom');
 ok(W.next[LA] === 'D', 'a switch waits for the next Age');
 ok((W.ens[LA] || []).length === 1 + lightOther.length && W.ens[DA].length === all.n, 'enlisted: Light ' + W.ens[LA].length + ', Doom ' + W.ens[DA].length);
 if (godOwner) ok(V.warFallen(w1, w1.byId[god.id]) && W.fall[god.id].how === 'pledge', 'a Doom wallet pledged Mythic God #' + god.id + ': now a Fallen God');
+ok(V.warOddsL(154, 21969) === 2500 && V.warOddsL(21969, 154) === 7500, 'Clash odds are capped at 75/25 (154 vs 21,969 -> Light 25%)');
+ok(V.warOddsL(600, 400) === 6000 && V.warOddsL(1, 1) === 5000, 'odds inside the cap follow army size (600 vs 400 -> 60%)');
+ok(V.warOddsL(0, 50) === 0 && V.warOddsL(50, 0) === 10000 && V.warOddsL(0, 0) === 0, 'a side with no soldiers never wins');
 const C = W.clashes[0];
-ok(W.clashes.length === 1 && C.block === b1 && C.L > 0 && C.D > 0 && C.of === C.L + C.D, 'Clash at ' + b1 + ': Light ' + C.L + ' vs Doom ' + C.D + ', the ' + C.win + ' won');
+ok(W.clashes.length === 1 && C.block === b1 && C.L > 0 && C.D > 0 && C.of === 10000 && C.pL === V.warOddsL(C.L, C.D) && C.win === (C.roll < C.pL ? 'L' : 'D'), 'Clash at ' + b1 + ': Light ' + C.L + ' vs Doom ' + C.D + ', the ' + C.win + ' won');
 const winners = Object.keys((C.win === 'L' ? V.warArmy(w1, 'L', b1) : V.warArmy(w1, 'D', b1)).wallets);
 const pan = a => ((w0.pantry || {})[a] || { won: 0 }).won || 0, pan1 = a => ((w1.pantry || {})[a] || { won: 0 }).won || 0;
 ok(winners.length > 0 && winners.every(a => Math.abs(pan1(a) - pan(a) - C.meal) < 1e-8), 'each winning wallet got 1 Pantry meal (' + C.meal + ' XCPETS)');
 ok(C.drop && W.kit[C.drop.a][C.win][C.drop.k] === 1, 'war gear dropped: ' + C.drop.k + ' for ' + C.drop.a.slice(0, 8));
-const Du = W.duels[0];
-ok(W.duels.length === 1 && Du.a === S1.id && Du.b === K1.id && Math.abs(Du.line - Du.from) === 3, 'Champion Duel: #' + Du.winPet + ' won, the line moved ' + Du.from + ' -> ' + Du.line);
-ok(L1.some(l => l.kind === 'rejected' && /already fought today/.test(l.msg)), 'a second Light duel the same game day is refused');
-ok(/already fought today/.test(V.sendBlock(w1, { tag: 'pet:war:DU:' + S1.id + ':' + K1.id, amount: 1e-8 }, b1 + 2, { me: LA }) || ''), 'pre-sign: refuses the second duel too');
+let w2 = run(R.filter(r => r.tag !== hex('pet:war:SW')).concat(duels), b1 + 2); const W2 = w2.war, L2 = warLogs(w2), Du = W2.duels[0];
+ok(W2.duels.length === 1 && Du.a === S1.id && Du.b === K1.id && Math.abs(Du.line - Du.from) === 3, 'Champion Duel: #' + Du.winPet + ' won, the line moved ' + Du.from + ' -> ' + Du.line);
+ok(L2.some(l => l.kind === 'rejected' && /already fought today/.test(l.msg)), 'a second Light duel the same game day is refused' + (W2.ages.length ? ' (after the duel won Age ' + W2.ages[0].n + ' for the ' + W2.ages[0].winner + ')' : ''));
+ok(/already fought today/.test(V.sendBlock(w2, { tag: 'pet:war:DU:' + S1.id + ':' + K1.id, amount: 1e-8 }, b1 + 2, { me: LA }) || ''), 'pre-sign: refuses the second duel too');
+w2 = null;
 const Info = V.warInfo(w1, LA, b1 + 3); ok(Info.on && Info.me.side === 'L' && Info.me.next === 'D' && Info.army.L.n > 0, 'warInfo: side, queued switch and armies for the page');
 
 /* 5. Age win on this world (direct: an Age can take days of clashes) */
