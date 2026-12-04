@@ -1112,11 +1112,13 @@
    * head piece changes no pixel, a small version is drawn on the pet's own top on every frame, measured on that frame, so it bobs with the pet:
    * crowns/tiaras/laurels sit where the top first gets wide enough (a crowned Wizard hat, a crown on the hair), bands wrap that row, other hats
    * get a small cone. Display only. */
+  /* tap-robot-1204: the two key renders below carry no rare-tier mark. With it, each ran the mark's own two silhouette renders again (a hybrid with a
+   * rare tier and a hat was drawn 9 times; the Breed picker froze 4 s for gmoney), and a seraph beam on the magenta key read as the pet's top. */
   var hatBusy = false;
   function keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo) {
     var heads = (itemIds || []).filter(function (id) { var it = V.GEAR_BY_ID[id]; return it && it.slot === 'head' && id !== 'wizard-hat'; }); if (!heads.length || !fr || !fr.length || (fr[0].width || 32) !== 32) return fr;
     hatBusy = true; try {
-      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
+      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none', rareTier: null }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
       var id = heads[0], it = V.GEAR_BY_ID[id] || {}, lab = String(it.label || id).toLowerCase(), cols = itemCols(id), m = /\b(gold|golden|silver|brown|black|white|red|green|blue|midnight|purple|pink|orange|iron|wooden|denim)\b/i.exec(lab); if (m) cols = [WORD_COL[m[1].toLowerCase()]].concat(cols);
       var keptTop = ((art.hybrid && art.hybrid.parts) || []).some(function (q) { var d0 = V.partDef && V.partDef(q.sp, q.part); return (d0 && d0.kind === 'top') || q.part === 'hat' || q.part === 'nemes'; });
       var K0 = framesWith(key, stage, rest, extraOv, cap, baseGo), K1 = framesWith(key, stage, itemIds, extraOv, cap, baseGo), hits = 0, diff = 0, f, i, pal = cols.slice(0, 4).map(hexRgbR);

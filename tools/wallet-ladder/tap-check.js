@@ -34,6 +34,7 @@ const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', ''), WHY =
  *   any-hides   the "Any" / "All ..." option shows fewer items than another option of the same box
  *   empty-no-why an option empties the list and nothing on screen says why (no "no ... match", no way back)
  * --shots DIR saves a phone screenshot of each page after load, of each new dialog, and after the presses, for the look review. */
+const WHY_DEPTH = +opt('--why-depth', 5); /* --why-depth N: longer caller chains */
 const LABELS = A.includes('--labels'), SHOTS = opt('--shots', '');
 const GIANT = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
 const PAGES = opt('--pages', 'play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,rare-room.html,pantheon.html,pet.html?id=MINE,index.html').split(',');
@@ -175,7 +176,7 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
   profile.nodes.forEach(nd => { const f = nd.callFrame; nm[nd.id] = (f.functionName || '(anon)') + ' ' + (f.url.split('/').pop().split('?')[0] || '-') + ':' + (f.lineNumber + 1); (nd.children || []).forEach(c => { par[c] = nd.id; }); });
   profile.samples.forEach((id, i) => { dt[id] = (dt[id] || 0) + (profile.timeDeltas[i] || 0); });
   profile.nodes.forEach(nd => { const k = nm[nd.id]; if (/^\((idle|program|garbage collector|root)\)/.test(k)) return; const t = dt[nd.id] || 0; self[k] = (self[k] || 0) + t;
-    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id], c = '', hop = 0; while (p && hop < 12) { if (!/^(\(anon\)|wrapped0?|render|orig|apply|call) /.test(nm[p]) || !par[p]) { c += (c ? ' <- ' : '') + nm[p]; if (c.split(' <- ').length >= 5) break; } p = par[p]; hop++; } (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
+    /* the caller that spent the most in it (one level up, skipping anonymous wrappers) */ let p = par[nd.id], c = '', hop = 0; while (p && hop < WHY_DEPTH * 3) { if (!/^(\(anon\)|wrapped0?|render|orig|apply|call) /.test(nm[p]) || !par[p]) { c += (c ? ' <- ' : '') + nm[p]; if (c.split(' <- ').length >= WHY_DEPTH) break; } p = par[p]; hop++; } (from[k] || (from[k] = {}))[c] = (from[k][c] || 0) + t; });
   return Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => { const c = Object.entries(from[k] || {}).sort((a, b) => b[1] - a[1])[0]; return Math.round(v / 1000) + ' ms ' + k + (c && c[0] ? '  <- ' + c[0] : ''); }); }
 (async () => {
   const L = JSON.parse(fs.readFileSync(path.join(__dirname, 'ladder.json'), 'utf8'));
