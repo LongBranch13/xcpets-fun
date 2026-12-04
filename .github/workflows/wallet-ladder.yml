@@ -2,8 +2,8 @@
 # new players and old, rich in XCPETS and poor"). Opens the game's pages in VIEW-ONLY mode as real wallets of every size, from a brand-new
 # holder with no pets to the biggest wallet in the game (tools/wallet-ladder/ladder.json), on a real-data world built from api/boot.json,
 # and fails when a page goes over the shared budget (freezes, too many elements / pet pictures / animations, NaN / undefined on screen,
-# a slow tap on My Pets). Nothing is signed or sent. Dec 3 2026 (gmoney, 30,000 pets, "Page Unresponsive"): EVERY job blocks a merge
-# now, the two biggest wallets included (they only reported before, and that is how gmoney's freeze reached him), and the 'giant' job
+# a slow tap on My Pets). Nothing is signed or sent. Dec 3 2026 (gmoney, 30,000 pets, "Page Unresponsive"): the 'giant' job blocks a
+# merge (the 'huge' / 'biggest' rungs report on main and nightly since Dec 4; giant covers gmoney's real wallet on every PR), and it
 # loads a made-up 100,000-pet wallet and gmoney's real one at phone speed with a returning player's Discard pile and an idle wait,
 # against a ratchet (tools/wallet-ladder/giant-baseline.json): no page may get slower; lower the numbers after every fix.
 # Dec 1 2026 (Jake: big wallets are "a constant issue"): the 'bigload' job DOES block. It loads the two biggest wallets at phone speed
@@ -16,9 +16,18 @@ on:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  # Merge line (Dec 4 2026): main is checked after merges (one waiting run at a time, so merges that land meanwhile are checked
+  # together) and every night, with the report-only big-wallet jobs that pull requests no longer run.
+  push:
+    branches: [main]
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  schedule:
+    - cron: '47 8 * * *'
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'wallet-ladder-${{ github.ref }}', cancel-in-progress: true }
+concurrency:
+  group: wallet-ladder-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
   # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
@@ -49,15 +58,10 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
+      # The report-only rungs (big: huge, biggest; never block a merge) run on main and nightly only (Dec 4 2026). The blocking big-wallet
+      # checks (bigload, cemetery) still run on every pull request.
       matrix:
-        include:
-          - { name: small, lane: 16, rungs: 'new,gone,one,small', big: false }
-          - { name: middle, lane: 17, rungs: 'hundred,keen', big: false }
-          - { name: huge, lane: 18, rungs: 'huge', big: false }
-          - { name: biggest, lane: 16, rungs: 'biggest', big: false }
-          - { name: giant, lane: 17, rungs: 'giant,biggest', big: false, giant: true }
-          - { name: bigload, lane: 17, rungs: 'huge,biggest', big: false, load: true }
-          - { name: cemetery, lane: 18, rungs: 'owner', big: false, cem: true }
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":true},{"name":"biggest","lane":16,"rungs":"biggest","big":true},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]') }}
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4

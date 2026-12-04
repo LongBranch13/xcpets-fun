@@ -26,7 +26,9 @@ const T = __dirname, ROOT = path.resolve(T, '..'), A = process.argv.slice(2), op
 const T0 = Date.now();
 const made = require('./lib/fixtures').ensure(); if (made.length) console.log('fixtures: built ' + made.join(', '));
 const KNOWN = new Set(fs.readFileSync(path.join(T, 'fixtures', 'known-failures.txt'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')));
-const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean) : null;
+/* --only a,b or --only-file FILE (one name per line; smart checks, tools/ci-scope.js: a pull request runs only the tests its files can affect) */
+const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean)
+  : opt('--only-file') ? fs.readFileSync(opt('--only-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : null;
 const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
 /* --shard K/N (Dec 2 2026: the whole suite took ~90 min on one machine, near its 2 h limit, and every rules PR waited behind it): run only
  * this machine's part. Parts are balanced by each test's time on CI (tools/fixtures/test-times.json, refresh with --times-from LOG);
@@ -36,9 +38,9 @@ if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { consol
 /* Dec 4 2026: --times FILE lays newer CI times over the fixture (workflow tests: main's runs keep them fresh in the Actions cache, and one
  * 'times' job hands every part of a run the SAME file, so the parts always split the same list). */
 /* AFTER (Dec 4 2026): a test that reads what another test leaves in the run's shared folder (XP_FORK_DISK) starts only after that test
- * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay;
+ * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay and -tip its tip checkpoint;
  * pantry-interactions-full reads pantry-interactions' live checkpoint. Each one still works alone (it builds what it misses). */
-const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js',
+const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js', 'resume-equiv-tip-test.js': 'resume-equiv-live-test.js',
   'pantry-interactions-full-test.js': 'pantry-interactions-test.js' };
 function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
   if (opt('--times')) try { Object.assign(ct, JSON.parse(fs.readFileSync(opt('--times'), 'utf8'))); } catch (e) {}
@@ -50,7 +52,9 @@ function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(p
   return out; }
 const SHARD_OF = shard ? shardOf(allTests, shard[1]) : null;
 const tests = shard ? allTests.filter(f => SHARD_OF[f] === shard[0]) : allTests;
-if (A.includes('--list')) { tests.forEach(f => console.log(f)); process.exit(0); }
+/* written in one synchronous write: console.log to a busy pipe followed by process.exit dropped the tail of the list (Dec 4 2026:
+ * run-tests-shard-test saw 171 of 358 names when other tests loaded the machine) */
+if (A.includes('--list')) { fs.writeSync(1, tests.map(f => f + '\n').join('')); process.exit(0); }
 if (shard) console.log('shard ' + shard[0] + '/' + shard[1] + ': ' + tests.length + ' of ' + allTests.length + ' test files' + (shard[0] === 1 ? ' + the replay checks' : ''));
 const jobs = Math.max(1, +(opt('--jobs') || Math.min(4, os.cpus().length || 2)) | 0), keepTmp = A.includes('--keep-tmp');
 const failLine = l => !/^\s*PASS\b/.test(l) && (/^\s*(FAIL|not ok)\b/.test(l) || /\b[1-9]\d* (FAILED|failed)\b/.test(l) || /^\s*(AssertionError|Error:|TypeError|ReferenceError)/.test(l));
