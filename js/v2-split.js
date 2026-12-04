@@ -175,6 +175,7 @@
       _view: 1, _counts: { n: summary.n, alive: summary.alive, dead: summary.dead, burned: summary.burned, burns: summary.burns }
     };
     if (pack && pack.roster) w._roster = pack.roster;
+    if (pack && pack.held && pack.owner) w._held = { owner: pack.owner, o: pack.held }; /* every piece kind a multi-page wallet holds, worn or spare (gear book, closet counts: tools/sync-server/split.js heldBy) */
     /* FAST WORLD STATE (Nov 25 2026, root fix; see STATE_OWN/STATE_SKIP/STATE_SLIM in tools/sync-server/split.js): every other rules
      * table rides in summary.state (saved spins, player numbers, gift inbox, burn totals, Mythic discount marks, swaps, listings, Rug Me
      * ads, re-wear grants, the cemetery's seats and grudges...). Each world gets its own copy, since the rules write to some of them. */
@@ -414,8 +415,8 @@
           if (!own || !own.page || !own.page.pets || !own.page.pets.length) {
             if (own && own.page && (own.page.deeds || own.page.roster || own.page.mythicAt != null || (own.page.rise && own.page.rise.length))) {
               var mythic0 = {}; if (own.page.mythicAt != null) mythic0[own.page.owner || who] = own.page.mythicAt;
-              var bare = assemble(summary, { deeds: own.page.deeds || null, mythicOwners: mythic0, roster: own.page.roster || null, rise: own.page.rise || null, stash: own.page.stash || null, owner: own.page.owner || who });
-              viewHold = { deeds: bare.deeds, mythicOwners: bare.mythicOwners, roster: bare._roster || null, cem: bare.cem || null, stash: own.page.stash || null, owner: own.page.owner || who };
+              var bare = assemble(summary, { deeds: own.page.deeds || null, mythicOwners: mythic0, roster: own.page.roster || null, rise: own.page.rise || null, stash: own.page.stash || null, held: own.page.held || null, owner: own.page.owner || who });
+              viewHold = { deeds: bare.deeds, mythicOwners: bare.mythicOwners, roster: bare._roster || null, cem: bare.cem || null, stash: own.page.stash || null, held: own.page.held || null, owner: own.page.owner || who };
               return bare;
             }
             return assemble(summary, null);
@@ -428,13 +429,13 @@
         var livingPages = separate ? Math.max(1, Math.ceil((own.page.alive || 0) / (own.page.pageSize || 24)) || 1) : (stop0 ? 1 : own.page.pages);
         var one = {}; one[own.page.owner || who] = living0.concat(own.page.rise || []);
         var mythic = {}; if (own.page.mythicAt != null) mythic[own.page.owner || who] = own.page.mythicAt;
-        var view = assemble(summary, { owners: one, deeds: own.page.deeds || null, mythicOwners: mythic, roster: own.page.roster || null, rise: own.page.rise || null, stash: own.page.stash || null, owner: own.page.owner || who });
+        var view = assemble(summary, { owners: one, deeds: own.page.deeds || null, mythicOwners: mythic, roster: own.page.roster || null, rise: own.page.rise || null, stash: own.page.stash || null, held: own.page.held || null, owner: own.page.owner || who });
         if (!view._roster) view._roster = savedRoster() || {};
         if (view._roster) {
           if (own.page.alive != null) view._roster.alive = own.page.alive;
           if (own.page.dead != null) view._roster.dead = own.page.dead;
         }
-        viewHold = { deeds: view.deeds, mythicOwners: view.mythicOwners, roster: view._roster || null, cem: view.cem || null, stash: own.page.stash || null, owner: own.page.owner || who };
+        viewHold = { deeds: view.deeds, mythicOwners: view.mythicOwners, roster: view._roster || null, cem: view.cem || null, stash: own.page.stash || null, held: own.page.held || null, owner: own.page.owner || who };
         viewFolder = folder;
         view._pages = { n: separate ? own.page.alive : living0.length, pages: livingPages, total: own.page.pages, page: 0, got: 1, key: own.hex, folder: folder, raw: living0, rev: separate ? 1 : 0, ord: idOrder(own.page) };
         if (separate) noteGraves(view._pages, 0, true);
@@ -511,7 +512,7 @@
     return out;
   }
   var pageJob = null, verifiedTakeover = false, viewFolder = '', nextPage = 1, paging = null;
-  var viewHold = { deeds: null, mythicOwners: null, roster: null, cem: null, stash: null, owner: '' };
+  var viewHold = { deeds: null, mythicOwners: null, roster: null, cem: null, stash: null, held: null, owner: '' };
   function rosterKey() { return 'xcpets-v2-roster-' + (me() || '') + '-' + ((lastSummary && lastSummary.tip) || ''); }
   function hybPet(p) { return !!(p && (p.hybrid || (p.art && p.art.hybrid) || (typeof p.species === 'string' && (p.species.indexOf('hyb:') === 0 || p.species.indexOf('hyb3:') === 0)))); }
   function rememberRoster(w) {
@@ -835,7 +836,7 @@
     if (!lastSummary || !window.V2Mock || !V2Mock.setViewWorld) return;
     var who = me(), one = {};
     one[who] = aliveFirst(pets); /* pets from other sources are added back by V2Merge.carry in setViewWorld */
-    var v = assemble(lastSummary, { owners: one, deeds: viewHold.deeds, mythicOwners: viewHold.mythicOwners, roster: done ? null : viewHold.roster, cem: viewHold.cem, keepArt: keepArt(), stash: viewHold.stash, owner: viewHold.owner, breedReqs: viewHold.breedReqs || null });
+    var v = assemble(lastSummary, { owners: one, deeds: viewHold.deeds, mythicOwners: viewHold.mythicOwners, roster: done ? null : viewHold.roster, cem: viewHold.cem, keepArt: keepArt(), stash: viewHold.stash, held: viewHold.held || null, owner: viewHold.owner, breedReqs: viewHold.breedReqs || null });
     v._pages = pages || null;
     v._full = done ? 1 : 0;
     if (done) viewHold.roster = null;
@@ -1559,12 +1560,19 @@
     w.wagmi = (cur && cur.wagmi) || w.wagmi;
     w.community = (cur && cur.community) || w.community;
     w.fights = (cur && cur.fights) || [];
+    /* gear book audit (Dec 3 2026, G Money's Petdex said "0/293 · Naked Chad" with 11,021 pieces): this used to start from an empty gear
+     * table and never rebuild itemList, so every page reading itemList on the ranked world (the Gear Collection book, closet counts) saw
+     * no gear at all, and the wallet's stash (spare pieces, not on any pet) was dropped. Keep the wallet's own pieces, hang the board's
+     * worn gear, then rebuild the list. */
     w.items = {};
+    if (cur && cur.items) Object.keys(cur.items).forEach(function (k) { w.items[k] = cur.items[k]; });
     w._counts = (cur && cur._counts) || w._counts;
+    if (cur && cur._held) w._held = cur._held;
     w._view = 1;
     w._ranked = 1;
     w._pages = cur && cur._pages;
     hangGear(w, list);
+    w.itemList = Object.keys(w.items).map(function (k) { return w.items[k]; });
     if (window.V2Mock && V2Mock.setViewWorld) V2Mock.setViewWorld(w);
     return w;
   }

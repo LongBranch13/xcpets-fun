@@ -160,6 +160,21 @@ async function prove(name) {
 }
 (async () => {
 await many();
+await (async function held() {
+  /* gear book (Dec 3 2026): page 0 of a multi-page wallet lists every piece kind it holds, worn on any page or spare */
+  const pets = []; for (let i = 1; i <= 61; i++) pets.push({ id: i, owner: i === 61 ? 'erin' : 'dan', name: 'P' + i, species: 'pepe', tier: 0, stage: 1, care: i, dead: false, wins: 0, losses: 0, released: false });
+  const items = { a: { gid: 'a', item: 'crown', slot: 'head', tier: 3, owner: 'dan', on: 60 }, b: { gid: 'b', item: 'crown', slot: 'head', tier: 3, owner: 'dan', on: 2 },
+    c: { gid: 'c', item: 'cape', slot: 'back', tier: 2, owner: 'dan', on: null }, d: { gid: 'd', item: 'boots', slot: 'feet', tier: 0, owner: 'erin', on: null } };
+  const world = { tip: 30, pets: pets, items: items, community: { burned: 1, leaderboard: [] }, log: [] };
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'split-held-'));
+  await split.write(out, world, { tip: 30, rsig: 'rtest' });
+  const first = JSON.parse(fs.readFileSync(path.join(out, 'own', split.ownerKey('dan') + '.json'), 'utf8'));
+  ok(first.pages > 1 && first.held && first.held.crown === 2 && first.held.cape === 1 && !first.held.boots, 'page 0 of a multi-page wallet holds every kind it owns (worn on later pages too)');
+  const one = JSON.parse(fs.readFileSync(path.join(out, 'own', split.ownerKey('erin') + '.json'), 'utf8'));
+  ok(!one.held, 'a one-page wallet has its whole list already, no held list');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'js/v2-split.js'), 'utf8');
+  ok(/held: own\.page\.held/.test(src) && /w\._held = \{ owner: pack\.owner/.test(src) && /w\._held = cur\._held/.test(src), 'pages carry it onto the world, the ranked board world too');
+})();
 const a = await prove('snap-971786.json');
 const b = await prove('snap-972901.json');
 console.log('builder-like write tip ' + a.n + ' pets files ' + a.files + ' bytes ' + a.bytes + ' rssMB ' + Math.round(a.rss / 1e6));

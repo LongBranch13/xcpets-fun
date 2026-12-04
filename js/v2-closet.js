@@ -65,7 +65,11 @@
   /** owned(w, addr): { itemId: copies } for every piece the wallet holds, worn or spare (one pass, cached per world) */
   var OWN = { w: null, n: -1, me: null, o: null };
   function owned(w, addr) { var L = (w && w.itemList) || []; if (OWN.w === w && OWN.n === L.length && OWN.me === addr) return OWN.o; var o = {};
-    for (var i = 0; i < L.length; i++) { var g = L[i]; if (g && g.owner === addr) o[g.item] = (o[g.item] || 0) + 1; } OWN = { w: w, n: L.length, me: addr, o: o }; return o; }
+    for (var i = 0; i < L.length; i++) { var g = L[i]; if (g && g.owner === addr) o[g.item] = (o[g.item] || 0) + 1; }
+    /* a big wallet's fast world loads only some owner pages, so pieces worn by pets on the others were missing (Dec 3 2026, "0/293 · Naked
+     * Chad" with 11,021 pieces): page 0 carries every kind the wallet holds (w._held); the larger count wins, loaded pieces may be newer */
+    var H = w && w._held; if (H && H.o && H.owner === addr) Object.keys(H.o).forEach(function (k) { if ((H.o[k] | 0) > (o[k] || 0)) o[k] = H.o[k] | 0; });
+    OWN = { w: w, n: L.length, me: addr, o: o }; return o; }
   /** looksFor(w, me, p, slot): every piece of that slot the wallet owns and the pet can show, rarest first */
   function looksFor(w, me, p, slot) { var V = RL(), o = owned(w, me), by = V.GEAR_BY_ID || {}, out = [];
     Object.keys(o).forEach(function (id) { var it = by[id]; if (it && it.slot === slot && fits(w, me, p, id)) out.push({ id: id, n: o[id], tier: it.tier || 0 }); });
