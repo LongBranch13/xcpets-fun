@@ -10,7 +10,7 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory; else root.XcpPractice = factory(root); })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
   var LKEY = 'xcpets-practice-ledger', VERSION = 3;
-  var START_TIP = 974400, START_BAL = 1000000, BPD = 144, UNIT = 1e8;
+  var START_TIP = 978000, START_BAL = 1000000, BPD = 144, UNIT = 1e8;
   /* practice addresses: valid-looking bech32 (js/v2-wallet.js validAddr), clearly not anyone's wallet */
   function pad(s) { while (s.length < 42) s += 'q'; return s; }
   var ME = pad('bc1qxcpetspractcepets'), NPCS = [pad('bc1qxcpetsrvlpepefan'), pad('bc1qxcpetsrvldegenz'), pad('bc1qxcpetsrvlwagmrc')];

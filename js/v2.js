@@ -1022,6 +1022,7 @@
   function drawReveal() { try { drawReveal0(); } catch (e) { if (window.console) console.warn('hatch review', e); var r = rev; if (r && r.kind === 'eggs') { close('packBox'); rev = null; trayAdd(r.eggs); setTimeout(nextReveal, 250); } else throw e; } }
   function drawReveal0() {
     if (rev) rev._g = null; /* keep-pick: protected-pet answers are cached for one draw (taps reuse them) */
+    if ($('packFeedEggs')) $('packFeedEggs').hidden = true; /* first-10-minutes: shown again below only for a small review of your own new Eggs */
     $('packBox').classList.toggle('pkintro', !!(rev.kind === 'eggs' && rev.intro));
     if (rev.kind === 'eggs' && rev.intro) { var wi = world(); if (rev.eggs.some(function (id) { return wi.byId[id]; })) return drawIntro(wi); rev.intro = false; }
     /* gear-crate (Jake Nov 28 2026): a small batch of your own new gear opens as a crate, one piece at a time, with Wear / Keep / Smash (js/v2-gear-crate.js).
@@ -1118,7 +1119,24 @@
     });
     $('packSkip').style.display = 'none'; $('packDiscard').style.display = gear ? 'none' : ''; $('packClose').textContent = gear ? (where.bag ? 'Wear it in The Rare Room →' : 'Go to The Rare Room →') : 'Done'; /* hatch-review-simple: Later = ✕ (same: keeps every pet) */
     $('packClose').title = gear ? '' : 'Keep the rest and see them in My Pets'; if ($('packX')) { $('packX').textContent = gear ? '✕ Close' : '✕'; $('packX').setAttribute('aria-label', 'Close'); } if (!gear) revCount();
+    revEggBtn(w, gear ? [] : all);
+    try { if (!gear && ME && !viewOnly() && window.XcpIncubator) XcpIncubator.remindInto($('packAfter')); } catch (e) { } /* incubator-1203: "Remind me to feed" (calendar) after a hatch */
   }
+  /* first-10-minutes (Dec 3 2026 audit): from the egg gate a bought egg arrives as an Egg and one meal hatches it, but the review only said
+   * 'One meal hatches it' and offered Hatch more / Close, so a new player's first pet sat there as an egg. A review of 12 or fewer of your own
+   * hungry Eggs now offers that meal right here. It goes through the normal feed sheet (feedAsync: the pre-sign check, the short-of-XCPETS note),
+   * so nothing new can be signed by mistake. Bigger hatches keep the keep-pick flow (feeding 1,000 eggs is never one tap). */
+  var EGG_BTN_MAX = 12;
+  function revEggList(w, all) { if (!ME || viewOnly() || !all || !all.length) return []; var pf = pendingFeedIds(), dz = { set: hiddenSet(), pend: V2Own.pendingHd() };
+    return all.filter(function (x) { return x && V2Own.isLiving(x, ME, { zombies: false }) && (x.stage || 0) === 0 && x.hungry && !pf[x.id] && !V2Own.discarded(x, ME, dz); }); }
+  function revEggBtn(w, all) { var after = $('packAfter'); if (!after) return; var b = $('packFeedEggs'), eggs = [];
+    try { eggs = revEggList(w, all); } catch (e) { eggs = []; }
+    if (!eggs.length || eggs.length > EGG_BTN_MAX) { if (b) b.hidden = true; return; }
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.id = 'packFeedEggs'; after.insertBefore(b, after.firstChild); }
+    var meal = eggs.reduce(function (t, x) { return t + (Number(x.nextMeal) || 0); }, 0), n = eggs.length, ids = eggs.map(function (x) { return x.id; });
+    b.hidden = false; b.textContent = (n === 1 ? '🍖 Hatch it' : '🍖 Hatch all ' + n) + (meal > 0 ? ' · ' + fmt(meal) + ' XCPETS' : '');
+    b.title = n === 1 ? 'One meal hatches your egg into a Hatchling. You see the burn before you sign it.' : 'One meal each hatches these eggs into Hatchlings. You see the burn before you sign it.';
+    b.onclick = function () { packExit(function () { feedAsync(n === 1 ? 'Hatch your egg' : 'Hatch ' + n + ' eggs', ids, true); }); }; }
   function hideIds(ids) { discardIds(ids); }
   /* ONE caption per gear batch, for the best piece (the per-card captions overlapped the cards). Lives here, not in ux-batch.js, because the popup can open
    * on the first render, before ux-batch.js has loaded. */
@@ -1835,7 +1853,7 @@
       $('nwCancel').onclick = function () { close('nwBox'); };
       $('nwConnect').onclick = function () { close('nwBox'); var wc = $('wconnect'); if (wc) wc.click(); };
       $('nwView').onclick = function () { close('nwBox'); var av = $('addrView'), inp = $('avAddr'); if (av) { av.hidden = false; try { av.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { } } if (inp) try { inp.focus({ preventScroll: true }); } catch (e) { } }; }
-    $('nwMsg').innerHTML = msg; open('nwBox'); }
+    var SR = window.XcpStartReal; $('nwMsg').innerHTML = msg + (SR && !ME && !SR.walletIn() ? SR.html() : ''); /* new-player audit (Dec 3 2026): no wallet in this browser yet = the three steps to play for real */ open('nwBox'); }
   function viewOnly() { return !!(ME && window.V2View && window.V2View.viewOnly()); }
   function viewBlock() { if (!viewOnly()) return false;
     nwSheet('👀 Viewing ' + esc(V2View.short(ME)) + ': view only. Connect the ' + (window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet') + ' that owns these pets to feed, equip, battle, breed or roll.');

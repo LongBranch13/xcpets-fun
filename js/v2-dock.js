@@ -56,7 +56,7 @@
    *           They never count as a sheet, queued ones wait for sheetUp() before opening, and an open one steps aside (its own close)
    *           the moment a new sheet opens over it: same z-index overlays stack by when they were first made, not when they opened, so a replay made
    *           later in the page's life sat on top of every sheet opened after it. */
-  var SHEETS = '.reveal.on:not(#animBox), [aria-modal="true"]:not(#animBox), .la-ov, .mgr-bg, .dz-modal, .ip-sheet:not([hidden]), .pk-modal, .qs-modal, .sg-bg, .cp-bg, .csac-bg, .sh-modal, .sh-ov, .mg-dlg-wrap, .xcs-ov, .cs-ov.on, .fpick, .pn-dlg, .ftg-ov, #petdex:not(.pdx-page), #xhOv, #psOv:not([hidden])';
+  var SHEETS = '.reveal.on:not(#animBox), [aria-modal="true"]:not(#animBox), .la-ov, .mgr-bg, .dz-modal, .ip-sheet:not([hidden]), .pk-modal, .qs-modal, .sg-bg, .cp-bg, .csac-bg, .sh-modal, .sh-ov, .mg-dlg-wrap, .xcs-ov, .cs-ov.on, .fpick, .pn-dlg, .ftg-ov, #petdex:not(.pdx-page), #xhOv, #psOv:not([hidden]), #xpRemind';
   var AUTO = '#animBox, .ca-ov, .qa-ov, .wspin, .eggpop, #dlOv';
   function shown(e) { return !!(e && (e.offsetWidth || e.offsetHeight) && !(e.style && e.style.visibility === 'hidden')); } /* a clip being recorded plays in a hidden copy of its scene: not a sheet */
   function upList(except) { var L = d.querySelectorAll(SHEETS), out = [], i, e;
