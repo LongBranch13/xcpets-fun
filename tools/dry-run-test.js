@@ -64,9 +64,9 @@ ok(/but the price at block/.test(V.sendBlock(w, { tag: 'pet:hatch', amount: BIG 
 /* 4) season eggs */
 const sp = n => V.seasonPlan(w, tip + 1, n);
 ok(V.sendBlock(w, sp(3), tip, { me: A, pending: [] }) === null, 'season eggs: 3 eggs with plenty left pass');
-const wc = Object.assign({}, w, { seasons: { 1: { n: 1, sold: 688, bought: {} } } }), e2 = V.sendBlock(wc, sp(3), tip, { me: A, pending: [] });
+const wc = Object.assign({}, w, { seasons: { 1: { n: 1, sold: 23, bought: {} } } }) /* season day 0: 25 eggs on sale so far (daily drip, Dec 3 2026), 2 left */, e2 = V.sendBlock(wc, sp(3), tip, { me: A, pending: [] });
 ok(/only 2 of these 3/.test(e2 || ''), 'season eggs: buying 3 with 2 left is refused (' + e2 + ')');
-const wd = Object.assign({}, w, { seasons: { 1: { n: 1, sold: 100, bought: { [A]: 68 } } } }), e3 = V.sendBlock(wd, sp(1), tip, { me: A, pending: ['pet:hatchs'] });
+const wd = Object.assign({}, w, { seasons: { 1: { n: 1, sold: 10, bought: { [A]: 68 } } } }), e3 = V.sendBlock(wd, sp(1), tip, { me: A, pending: ['pet:hatchs'] });
 ok(/limit/.test(e3 || ''), 'season eggs: the 69 limit counts the buy still on its way (' + e3 + ')');
 const e4 = V.sendBlock(w, { tag: 'pet:hatchs:2', amount: 1 }, tip, { me: A, pending: [] }); ok(/below season egg cost/.test(e4 || ''), 'season eggs: underpaid is refused');
 
