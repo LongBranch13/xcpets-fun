@@ -130,7 +130,8 @@ jobs:
           if-no-files-found: ignore
   # One result for the whole suite: merges the parts' reports (a missing part = it crashed or timed out) and keeps the main-red alert.
   report:
-    if: always() && github.event.action != 'closed'
+    # !cancelled(): a run replaced by a newer push (or a newer merge on main) is not a red result; a failed or timed-out part still is
+    if: ${{ !cancelled() && github.event.action != 'closed' }}
     needs: [times, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 10
