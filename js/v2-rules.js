@@ -449,7 +449,7 @@
    * a pet held for a seance, or one already used up. A RIP grind takes only graves; a plain grind still takes only the discard pile.
    * Only pets that starved in the last GRIND_RIP_DAYS (7) game days (retireDeathClock): a grace week to grind what you let starve, not a way to
    * mine every old grave (at 978,556: 32,579 graves in the window = ~118 Sausage Eggs game-wide; all 132,918 starved graves would be ~546). null = off. */
-  var ACTIVATE_GRIND_RIP_BLOCK = 978780; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
+  var ACTIVATE_GRIND_RIP_BLOCK = 978795; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
   var GRIND_RIP_DAYS = 7;
   function grindRipOn(b) { return ACTIVATE_GRIND_RIP_BLOCK != null && b != null && Number(b) >= ACTIVATE_GRIND_RIP_BLOCK; }
   /** grindRipWhy(w, p, src, b): why this grave can't go in a RIP grind (null = it can). p already brought to block b (liveAt). */
@@ -2182,7 +2182,7 @@
    *     change (fill / expiry / cancel), so a fresh replay met a closed listing only at its close block: 35 real shop orders were dropped and the
    *     server (block by block) and a fresh replay could disagree. Orders placed before this block keep the old date, so the replay before it is
    *     unchanged. null = off. */
-  var ACTIVATE_MOVE_ORDER_FIX_BLOCK = 978780; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
+  var ACTIVATE_MOVE_ORDER_FIX_BLOCK = 978795; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
   function moveOrderFixOn(b) { return ACTIVATE_MOVE_ORDER_FIX_BLOCK != null && b != null && b >= ACTIVATE_MOVE_ORDER_FIX_BLOCK; }
   /** orderBlock(x): the block an order event counts at (its placed block from the gate, else the row's block_index as before). */
   function orderBlock(x) { var bi = Number(x.block_index), pl = Number(x.expire_index) - Number(x.expiration);
@@ -3967,7 +3967,7 @@
    * Every named pet must be able to go (questWhy: one refused = the burn is refused, nothing starts), the burn must cover the sum of their
    * prices (a free first quest = QUEST_FREE_MIN), each pet sets off exactly like pet:quest:ID:CODE (same record, same homecoming roll: the
    * roll hashes the pet number). At most QP_MAX pets. Inert (an unknown tag, community food) below ACTIVATE_PARTY_QUEST_BLOCK. */
-  var ACTIVATE_PARTY_QUEST_BLOCK = 978780 /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */, QP_MAX = 50, QP_PREFIX = 'pet:qp:', QP_CODES = { S: 'spam', C: 'cold', K: 'kek', W: 'wiz', M: 'mine' };
+  var ACTIVATE_PARTY_QUEST_BLOCK = 978795 /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */, QP_MAX = 50, QP_PREFIX = 'pet:qp:', QP_CODES = { S: 'spam', C: 'cold', K: 'kek', W: 'wiz', M: 'mine' };
   function qpOn(b) { return ACTIVATE_PARTY_QUEST_BLOCK != null && b != null && b >= ACTIVATE_PARTY_QUEST_BLOCK && questOn(b); }
   function qpLetter(code) { for (var k in QP_CODES) if (QP_CODES[k] === code) return k; return null; }
   function qpCheck(ids) { var s = 0; for (var i = 0; i < ids.length; i++) s += ids[i]; return s % 32; }
@@ -4245,7 +4245,7 @@
    * earned look off every pet of the signer's that wears one of the signer's copies: each copy goes to the Flex closet (at 0), still the wallet's, and
    * pet:look:ID:CODE:on puts it back on any pet. Flame looks are not copies (1-3 pets each) and keep the per-pet tag. Nothing on = rejected (the check
    * before signing refuses it first). Below ACTIVATE_LOOK_ALL_BLOCK the tag stays unknown, as before. null = off. */
-  var ACTIVATE_LOOK_ALL_BLOCK = 978780; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
+  var ACTIVATE_LOOK_ALL_BLOCK = 978795; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
   function lookAllOn(b) { return ACTIVATE_LOOK_ALL_BLOCK != null && b != null && b >= ACTIVATE_LOOK_ALL_BLOCK; }
   /** lookAllOff(w, a, code) -> { n, ids, name, why }: every copy of look CODE that wallet a holds and that is on one of its living pets goes to the closet. */
   function lookAllOff(w, a, code) { var K = LOOK_CODES[code], D = K && K[0] !== 'flame' ? lookDef(K[0], K[1]) : null, C = w.lookCopies || {}, ids = [];
@@ -4427,7 +4427,7 @@
    * chipped 6,924 and two wallets hit 5 times). From ACTIVATE_RAID_SIZED_BLOCK a raid that opens gets HP = RAID_SIZED_MULT x the feeding damage
    * (chipTotal) of the raid before it, never below RAID_V2_MIN_HP and never above the HP it had before this gate (raidHpV2), so feeding
    * takes about two thirds and players' hits finish it. Raid 7 (Kekmas, 979,058) is the first. */
-  var ACTIVATE_RAID_SIZED_BLOCK = 978780 /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */, RAID_SIZED_MULT = 1.5;
+  var ACTIVATE_RAID_SIZED_BLOCK = 978795 /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */, RAID_SIZED_MULT = 1.5;
   function raidSizedOn(b) { return ACTIVATE_RAID_SIZED_BLOCK != null && b != null && b >= ACTIVATE_RAID_SIZED_BLOCK; }
   function raidHpSized(w, B, open) { var base = raidHpV2(w, B, open), prev = null; (w.raids || []).forEach(function (R) { if (R.open < open && (!prev || R.open > prev.open)) prev = R; });
     if (!prev || !prev.v2 || prev.end >= open) return base; return Math.min(base, Math.max(RAID_V2_MIN_HP, Math.floor((prev.chipTotal || 0) * RAID_SIZED_MULT))); }
@@ -4755,7 +4755,7 @@
    *  - At the gate, pieces already pledged (z.rpl) are used up rarest first until the bar is full and the rest go back to the owner's pile;
    *    a Mythic-fed (cured) zombie, which can never try a Resurrection, hands all of its pledges back. A capture empties the bar (it emptied
    *    the pledges before). Before the gate nothing changes: replay SAME. */
-  var ACTIVATE_ONE_SAC_BLOCK = 978780, ONE_SAC_FULL = 100, ONE_SAC_FULL_MG = 700; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
+  var ACTIVATE_ONE_SAC_BLOCK = 978795, ONE_SAC_FULL = 100, ONE_SAC_FULL_MG = 700; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
   /* Jake Dec 3 2026 ("Keep God price as today"): a Mythic zombie's bar fills at 700 points, where the old curve reached its 40% top (693), so a
    * God try still takes about 21 Legendaries; ordinary zombies fill at 100. */
   function oneSacFull(Z) { return Z && Z.mgDead ? ONE_SAC_FULL_MG : ONE_SAC_FULL; }
