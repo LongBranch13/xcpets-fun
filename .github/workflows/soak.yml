@@ -1,0 +1,31 @@
+# Soak (Dec 3 2026, replay-every-audit thread): leaves LIVE game tabs open for hours (view-only, real big wallets, phone viewport) across
+# deploys, blocks and server rebuilds, and fails on idle freezes, a tab stuck behind the server, a status line that says "Up to date" while
+# the page is behind Bitcoin, a deploy the tab never notices, memory growth and repeated page errors. Read-only: nothing signed or pushed.
+# Run by hand (probes are manual: see CLAUDE.md "Runner budget"). Report: run summary + soak-report artifact.
+name: soak
+on:
+  workflow_dispatch:
+    inputs:
+      hours: { description: 'Hours to keep the tabs open (max 5.5)', required: false, default: '5' }
+      wallets: { description: 'Comma-separated wallets (empty = two biggest players)', required: false, default: '' }
+      pages: { description: 'Pages', required: false, default: 'play.html,cemetery.html' }
+      cpu: { description: 'CPU slowdown (1 = desktop, 4 = phone)', required: false, default: '1' }
+permissions: { contents: read }
+concurrency: { group: soak, cancel-in-progress: false }
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    concurrency: { group: "slot-25", queue: max }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: npm install --no-save --no-package-lock playwright-core@1
+      - name: Keep the tabs open
+        env: { H: '${{ github.event.inputs.hours }}', W: '${{ github.event.inputs.wallets }}', P: '${{ github.event.inputs.pages }}', C: '${{ github.event.inputs.cpu }}' }
+        run: node tools/soak/run.js --out out --hours "${H:-5}" --pages "${P:-play.html,cemetery.html}" --cpu "${C:-1}" ${W:+--wallets "$W"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: soak-report, path: out/, if-no-files-found: ignore }

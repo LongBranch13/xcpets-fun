@@ -52,7 +52,7 @@ ok(/csac-more/.test(rd('js/v2-cem-sacrifice.js')), 'sheet draws a big pile a pag
 
 /* 3. My Pets zombie card (js/v2.js zDiscarded) */
 const src = rd('js/v2.js'), zd = src.slice(src.indexOf('  function zDiscarded(w)'), src.indexOf('\n', src.indexOf('  function zDiscarded(w)')));
-const c2 = vm.createContext({ ME, V: {}, V2Own: O, hiddenIds: () => [], ZB: p => !!(p && p.zombie && !p.zombie.end) });
+const c2 = vm.createContext({ ME, V: {}, V2Own: O, hiddenIds: () => [], hidRO: () => [], ZB: p => !!(p && p.zombie && !p.zombie.end) });
 vm.runInContext(zd + '\nthis.zDiscarded = zDiscarded;', c2);
 const H = c2.zDiscarded(w); ok(H[1] && H[7] && !H[4] && !H[6], 'My Pets zombie card: on-chain discards count as Discarded');
 
