@@ -543,6 +543,7 @@
      * sheet burn signs through this run, never play.html's confirm sheet, so the check lives here. A sheet that already asked marks its plans bigOk. */
     var tot = L.reduce(function (a, p) { return a + Number(p && p.amount || 0); }, 0), nPets = L.reduce(function (a, p) { var t = V.parseTag && p && p.tag ? V.parseTag(p.tag) : null; return a + (t && t.ids ? t.ids.length : 0); }, 0);
     if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; }) && !window.confirm('This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.\n\nSign it?')) return;
+    L = L.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* this run showed its total (and asked at 1,000+): V2Wallet.send's own big-burn ask never asks again */
     A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); }
   function step() { var c = A.ctx, V = c.V, R = A.run; if (!R || R.busy) return; var me = c.ME;
     if (V2Wallet.current && V2Wallet.current() !== me) { connect(step); return; }
