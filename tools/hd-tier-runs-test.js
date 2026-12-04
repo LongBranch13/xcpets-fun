@@ -63,7 +63,10 @@ if (!who) { const n = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.re
 if (!who) { console.log('skip real chain: no wallet with 800+ pets of every rarity'); process.exit(fails ? 1 : 0); }
 const L = place(who), onSale = new Set(V.hdPlan(w0, who, L.map(p => p.id), nb).left.filter(x => x.why === 'listed for sale').map(x => x.id)); /* one plan, not one per pet (CI timeout) */
 console.log('wallet ' + who.slice(0, 10) + '... at block ' + tip + ': ' + L.length + ' pets in its discard list, ' + L.filter(p => p.hd === who).length + ' already discarded on chain');
-const free = L.filter(p => p.hd !== who && !onSale.has(p.id));
+/* picks must stay usable through the add back at nb + 1 (Dec 4 2026: a picked pet that starved or changed between the tip and the
+ * burns' blocks left the add back one pet off, 295 of 294); LP.lasts = alive and not starving by then */
+const lastsTo = LP.until(nb, 2);
+const free = L.filter(p => p.hd !== who && !onSale.has(p.id) && LP.lasts(V, w0.byId[p.id] || p, lastsTo));
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 const blocks = {}; free.forEach(p => { if (!(p.hatchBlock in blocks)) blocks[p.hatchBlock] = rnd() < 0.7; });
 const picks = {
@@ -109,7 +112,9 @@ ok(bn.ok && bn.exact && bn.plans.length <= bo.plans.length && bn.plans.every(q =
 V._setHdTierRunsActivation(nb);
 const wB = run(s1.neu.plans.map(q => row(who, q.tag, nb)).concat(bn.plans.map(q => row(who, q.tag, nb + 1))), nb + 1), dB = diff(base, hdOf(wB));
 const left = s1.ids.filter(id => back.indexOf(id) < 0);
-ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commons stay discarded (' + dB.length + ' of ' + left.length + ')');
+const extra = dB.filter(id => left.indexOf(id) < 0), miss = left.filter(id => dB.indexOf(id) < 0);
+ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commons stay discarded (' + dB.length + ' of ' + left.length + ')' +
+  (extra.length || miss.length ? ' extra ' + extra.slice(0, 5).map(id => '#' + id + ' tier ' + (wB.byId[id] || {}).tier + ' hd ' + (wB.byId[id] || {}).hd + ' dead ' + !!(wB.byId[id] || {}).dead + ' was ' + base[id]).join(', ') + ' missing ' + miss.slice(0, 5).join(',') : ''));
 
 /* 4. cemetery runs name discarded pets: before the gate no offering of discarded pets can be named by runs (the list form, 3-4 pets a burn);
  *    from the gate a big offering is a few run burns, passes the pre-sign check and is used up exactly as picked when replayed. */
