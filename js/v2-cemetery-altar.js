@@ -542,9 +542,12 @@
     /* a big burn asks once more with its price (Dec 3 2026, after a 1,000-pet pledge went out at 8,625 XCPETS). Every altar / seance / zombie
      * sheet burn signs through this run, never play.html's confirm sheet, so the check lives here. A sheet that already asked marks its plans bigOk. */
     var tot = L.reduce(function (a, p) { return a + Number(p && p.amount || 0); }, 0), nPets = L.reduce(function (a, p) { var t = V.parseTag && p && p.tag ? V.parseTag(p.tag) : null; return a + (t && t.ids ? t.ids.length : 0); }, 0);
-    if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; }) && !window.confirm('This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.\n\nSign it?')) return;
-    L = L.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* this run showed its total (and asked at 1,000+): V2Wallet.send's own big-burn ask never asks again */
-    A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); }
+    var go = function () { L = L.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* this run showed its total (and asked at 1,000+): V2Wallet.send's own big-burn ask never asks again */
+      A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); };
+    if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; })) { var txt = 'This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.';
+      /* an in-page sheet (V2Wallet.askBig), not the browser's confirm(): wallet in-app browsers can block native dialogs */
+      (V2Wallet.askBig ? V2Wallet.askBig(txt, '\ud83d\udd25 Yes, burn ' + fmt(Math.round(tot)) + ' XCPETS') : Promise.resolve(window.confirm(txt + '\n\nSign it?'))).then(function (ok) { if (ok) go(); }); return; }
+    go(); }
   function step() { var c = A.ctx, V = c.V, R = A.run; if (!R || R.busy) return; var me = c.ME;
     if (V2Wallet.current && V2Wallet.current() !== me) { connect(step); return; }
     if (R.i >= R.plans.length) return finish();
