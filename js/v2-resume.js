@@ -36,6 +36,7 @@
       '    ev.forEach(function (e) {';
     var burnTo = '    if (!opts._resume) { w.burnedBy = {}; w.questsOut = []; w.questFeed = []; preRows.forEach(function (r) { var x = r.raw || r, a = Number(r.amount != null ? r.amount : x.quantity / 1e8); if (a > 0) w.burnedBy[x.source] = (w.burnedBy[x.source] || 0) + a; });\n' +
       '    w.freeRolls = {}; w.overflowUsed = {}; w.mythicOwners = {}; w.founderSeen = {}; preRows.forEach(function (r) { w.founderSeen[r.raw ? r.raw.tx_hash : r.tx_hash] = 1; }); }\n' +
+      '    if (opts._resume && typeof ELIG_B !== \'undefined\') { ELIG_B = null; ev.forEach(function (e) { if (e.op ? (e.i < (opts._resume.opsFrom || 0) && e.op.kind === \'equip\') : e.b <= opts._resume.tip) ELIG_B = ELIG_B == null ? e.b : Math.max(ELIG_B, e.b); }); }\n' + /* issue 493: the gear-eligibility block a full replay has here */
       '    if (opts._resume) { var __opFrom = opts._resume.opsFrom || 0; ev = ev.filter(function (e) { if (e.op) return e.i >= __opFrom; return e.b > opts._resume.tip; }); }\n' +
       '    ev.forEach(function (e) {';
     var tailFrom = '    cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);';
