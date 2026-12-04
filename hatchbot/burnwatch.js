@@ -103,8 +103,10 @@ export async function burnWatch(env, tg, now, opts) {
   /* Dec 3 2026 replay audit (B4): a check that could not read the chain is not an all clear. With either check unread, nothing is
    * cleared; with both unread for BLIND_N checks in a row (30 min) the watch says it is blind instead of staying quiet. */
   const stuckRead = Array.isArray(d.waiting), quietRead = Array.isArray(d.rows) && !!d.real;
-  st.blind = !stuckRead && !quietRead ? (st.blind || 0) + 1 : 0;
-  const bad = bad0 || (st.blind >= BLIND_N ? { code: "blind", text: "The burn watch could not read the chain for " + ago(st.blind * EVERY_MS) + " (the Counterparty nodes and mempool.space did not answer), so stuck or missing burns can't be seen right now." } : null);
+  /* blindSince is written once when the reads start failing and once when they come back (a counter written every check cost 144 KV writes a day) */
+  if (!stuckRead && !quietRead) { if (!st.blindSince) st.blindSince = now; } else if (st.blindSince) delete st.blindSince;
+  const blindMs = st.blindSince ? now - st.blindSince : 0;
+  const bad = bad0 || (blindMs >= (BLIND_N - 1) * EVERY_MS - 60000 ? { code: "blind", text: "The burn watch could not read the chain for " + ago(blindMs + EVERY_MS) + " (the Counterparty nodes and mempool.space did not answer), so stuck or missing burns can't be seen right now." } : null);
   if (!bad && (!stuckRead || !quietRead)) { out.unread = true; if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("bw:state", JSON.stringify(st)); out.saved = true; } catch (e) { } } return out; }
   out.bad = bad && bad.code;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
