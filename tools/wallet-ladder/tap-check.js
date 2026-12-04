@@ -28,6 +28,13 @@ const ROOT = path.resolve(__dirname, '../..');
 const BASE = opt('--base', 'http://127.0.0.1:8080'), SYNC = opt('--sync', 'http://127.0.0.1:8125'); /* rig.js's own ports */
 const CPU = +opt('--cpu', 4), BUDGET = +opt('--budget', 1000), JUDGE_MS = +opt('--judge-ms', 90000), MAX_TAPS = +opt('--max-taps', 60), PAGE_S = +opt('--page-secs', 300);
 const RETURNING = A.includes('--returning'), JSON_OUT = opt('--json', ''), WHY = A.includes('--why');
+/* --labels (Dec 3 2026, replay-every-audit thread; the Cemetery Difficulty box read "Any" while the list was really on Easy, hiding every Rare
+ * and Legendary grave): after the presses, every filter box (select / xc-select) on the page is checked against what the list shows:
+ *   label-lies  choosing the option the box already shows changes the list (the box is not showing the filter that is really on)
+ *   any-hides   the "Any" / "All ..." option shows fewer items than another option of the same box
+ *   empty-no-why an option empties the list and nothing on screen says why (no "no ... match", no way back)
+ * --shots DIR saves a phone screenshot of each page after load, of each new dialog, and after the presses, for the look review. */
+const LABELS = A.includes('--labels'), SHOTS = opt('--shots', '');
 const GIANT = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
 const PAGES = opt('--pages', 'play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,rare-room.html,pantheon.html,pet.html?id=MINE,index.html').split(',');
 const GAME = /^(play|fight|breed|rare-room|raid|cemetery|shop|pantheon|petdex|pet)\.html/;
@@ -111,6 +118,48 @@ const ENUM = (skipSrc) => {
   return out;
 };
 
+/* runs in the page: how much the list shows (rendered item cards + the biggest "N graves/pets/shown" number on screen) */
+const COUNT = (i) => {
+  const DL = '[role=dialog],dialog[open],[aria-modal=true],.sheet,[class*="sheet"],[class*="modal"],[class*="drawer"]';
+  const box = i == null ? null : document.querySelector('[data-tapf="' + i + '"]'), scope = box && box.closest(DL);
+  const root = scope || document.body;
+  const items = Array.from(root.querySelectorAll('[data-id],[data-pid],[data-gid],[data-raise],[data-cpid],[data-rpid],[data-dpid],[data-wpid]')).filter(e => e.getClientRects().length && (scope || !e.closest(DL))).length;
+  let said = -1; const t = root.innerText || ''; const re = /([\d][\d,]*)\s+(graves?|pets?|shown|results?|matches|zombies?|eggs?|items?|pieces?)\b/gi; let m; while ((m = re.exec(t))) said = Math.max(said, +m[1].replace(/,/g, ''));
+  const why = /no (graves?|pets?|zombies?|results?|matches|items?|eggs?)\b|nothing (here|matches|to show)|show (every|all)|clear (the )?filters?|none match|0 (graves|pets) match|no .{0,30} match/i.test(t);
+  return { items, said, why };
+};
+/* runs in the page: the filter boxes, tagged data-tapf */
+const FILTERS = () => { const out = [];
+  document.querySelectorAll('select,xc-select').forEach((s, i) => { if (!s.getClientRects().length || s.disabled) return; const o = Array.from(s.options || []); if (o.length < 2 || o.length > 40) return;
+    /* settings boxes (page background, theme, sound, language) are not list filters: re-choosing one repaints or reloads the page */
+    if (/background|theme|sound|music|language|fee/i.test((s.getAttribute('aria-label') || '') + ' ' + (s.closest('label') ? s.closest('label').innerText : '') + ' ' + (s.id || ''))) return;
+    s.setAttribute('data-tapf', String(i)); const lab = (s.getAttribute('aria-label') || (s.closest('label') && s.closest('label').innerText.split('\n')[0]) || s.id || 'box').replace(/\s+/g, ' ').trim().slice(0, 30);
+    out.push({ i, key: (s.id || '') + '|' + lab + '|' + o.length, lab, cur: s.value, opts: o.map(x => ({ v: x.value, t: (x.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 30) })) }); });
+  return out; };
+const SETF = ([i, v]) => { const s = document.querySelector('[data-tapf="' + i + '"]'); if (!s) return false; s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); return true; };
+async function labelPass(pg, add, checked) {
+  let boxes = []; try { boxes = await pg.evaluate(FILTERS); } catch (e) { return; }
+  for (const b of boxes.filter(b => !checked.has(b.key)).slice(0, 10)) {
+    checked.add(b.key);
+    const tap = async (v) => { const t = await pg.evaluate(() => performance.now()).catch(() => 0); if (!(await pg.evaluate(SETF, [b.i, v]).catch(() => false))) return null; const ms = await settle(pg, t); const c = await pg.evaluate(COUNT, b.i).catch(() => null); if (c) c.ms = ms; return c; };
+    const base = await pg.evaluate(COUNT, b.i).catch(() => null); if (!base) continue;
+    const again = await tap(b.cur); if (!again) continue;
+    const shown = (b.opts.find(o => o.v === b.cur) || {}).t || b.cur;
+    if (again.items !== base.items || (base.said > 0 && again.said > 0 && again.said !== base.said)) add('label-lies', 'the ' + b.lab + ' box shows "' + shown + '" but choosing "' + shown + '" again changed the list (' + base.items + '/' + base.said + ' -> ' + again.items + '/' + again.said + ')', b.lab);
+    const got = [];
+    for (const o of b.opts.slice(0, 8)) { const c = await tap(o.v); if (!c) continue; got.push({ o, c });
+      if (c.ms > BUDGET) add('tap-freeze', 'choosing "' + o.t + '" in ' + b.lab + ' froze the page ' + c.ms + ' ms', b.lab + ': ' + o.t);
+      if (c.items === 0 && c.said <= 0 && !c.why && (base.items > 0 || base.said > 0)) add('empty-no-why', 'choosing "' + o.t + '" in ' + b.lab + ' empties the list and nothing says why or how to get back', b.lab + ': ' + o.t); }
+    const any = got.find(g => /^(any|all\b|every)/i.test(g.o.t));
+    if (any) { const best = got.filter(g => g !== any).sort((x, y) => Math.max(y.c.items, y.c.said) - Math.max(x.c.items, x.c.said))[0];
+      if (best && Math.max(best.c.items, best.c.said) > Math.max(any.c.items, any.c.said) && /(graves?|pets?|zombies?|eggs?)/i.test(b.lab + ' ' + any.o.t) === /(graves?|pets?|zombies?|eggs?)/i.test(b.lab + ' ' + best.o.t))
+        add('any-hides', '"' + any.o.t + '" in ' + b.lab + ' shows ' + Math.max(any.c.items, any.c.said) + ' but "' + best.o.t + '" shows ' + Math.max(best.c.items, best.c.said), b.lab); }
+    await tap(b.cur);
+  }
+}
+let shotN = 0;
+async function shot(pg, rung, page, what) { if (!SHOTS) return; try { fs.mkdirSync(SHOTS, { recursive: true }); await pg.screenshot({ path: path.join(SHOTS, [rung, page.replace(/[^a-z0-9]+/gi, '_'), String(++shotN).padStart(3, '0'), what.replace(/[^a-z0-9]+/gi, '_').slice(0, 30)].join('-') + '.png') }); } catch (e) {} }
+
 async function steady(pg, page) {
   if (GAME.test(page)) { try { await pg.waitForFunction(() => { try { const w = V2Mock.world(), n = w && w.tip > 0 && w.pets ? w.pets.length : -1; const s = window.__tapSteady || (window.__tapSteady = { n: -2, k: 0 }); s.k = n >= 0 && n === s.n ? s.k + 1 : 0; s.n = n; return s.k >= 3; } catch (e) { return false; } }, null, { timeout: 180000, polling: 1000 }); } catch (e) { return false; } }
   await pg.waitForTimeout(4000); return true;
@@ -150,13 +199,16 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
       let cdp = null; try { cdp = await cx.newCDPSession(pg); if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU }); if (WHY) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); } } catch (e) {}
       const open = async () => { await pg.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 }); return steady(pg, page); };
       try { if (!(await open())) { add('never-loaded', 'the world never arrived (180 s)'); await pg.close(); continue; } } catch (e) { add('load-failed', String(e.message || e).slice(0, 160)); await pg.close(); continue; }
-      const done = new Set(), t0 = Date.now(); let n = 0, worst = { ms: 0 }, escapes = 0;
+      const done = new Set(), t0 = Date.now(); let n = 0, worst = { ms: 0 }, escapes = 0; const dlgSeen = new Set(), checked = new Set();
+      if (LABELS) await labelPass(pg, add, checked);
+      await shot(pg, rung, page, 'loaded');
       while (n < MAX_TAPS && Date.now() - t0 < PAGE_S * 1000) {
         let list = []; try { list = await pg.evaluate(ENUM, SKIP.source); } catch (e) { break; }
         const fresh = list.filter(c => !done.has(c.sig)), top = Math.max(0, ...fresh.map(c => c.dlg));
         const next = fresh.filter(c => c.dlg === top)[0] || fresh[0];
         if (!next) { if (list.some(c => c.dlg) && escapes < 3) { escapes++; await pg.keyboard.press('Escape').catch(() => {}); await pg.waitForTimeout(500); continue; } break; }
         done.add(next.sig); n++;
+        if (next.dlg && !dlgSeen.has(top) && dlgSeen.size < 6) { dlgSeen.add(top); await shot(pg, rung, page, 'dialog ' + next.text); }
         const b0 = await pg.evaluate(() => window.__tap.burns.length).catch(() => 0);
         if (WHY && cdp) await cdp.send('Profiler.start').catch(() => {});
         const t = await pg.evaluate(() => performance.now()).catch(() => 0), w0 = Date.now();
@@ -179,7 +231,9 @@ function topSelf(profile, n) { const dt = {}, self = {}, from = {}, par = {}, nm
         if (ms > BUDGET) add('tap-freeze', 'pressing "' + next.text + '" froze the page ' + ms + ' ms (budget ' + BUDGET + ' ms at ' + CPU + 'x CPU)' + (why ? '; busiest: ' + why.slice(0, 3).join(', ') : ''), next.text);
         if (ms > BUDGET / 2) console.log('    ' + String(ms).padStart(5) + ' ms  ' + next.text + (why ? '\n             ' + why.join('\n             ') : ''));
         if (pg.url().split('#')[0] !== url.split('#')[0]) { try { await open(); } catch (e) { break; } }
+        else if (LABELS) await labelPass(pg, add, checked);
       }
+      await shot(pg, rung, page, 'after');
       errs.slice(0, 4).forEach(e => add('script-error', e));
       console.log('  ' + page.padEnd(22) + String(n).padStart(3) + ' presses, worst ' + worst.ms + ' ms' + (worst.btn ? ' ("' + worst.btn + '")' : ''));
       await pg.close();
