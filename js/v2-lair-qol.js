@@ -36,7 +36,7 @@
       var set = new Set(ids), used = {}, ops = [], cache = {};
       function can(p, itemId) { var one = V.isOneOfOne && V.isOneOfOne(p) ? 1 : 0, body = V.bodyOf ? V.bodyOf(p) : p.species, k = p.species + '\0' + p.tier + '\0' + body + '\0' + one + '\0' + itemId, hit = cache[k];
         if (hit != null) return hit; var c = V.equipCheck(w, owner, p.id, itemId); hit = !!(c && (c.ok || c.worn)); cache[k] = hit; return hit; }
-      w.pets.forEach(function (p) { if (p.owner !== owner || !set.has(p.id) || p.dead) return;
+      V2Own.ownerPets(w, owner).forEach(function (p) { if (p.owner !== owner || !set.has(p.id) || p.dead) return;
         var slots = (p.openSlots || []).concat(p.species === 'wizard' && V.slotOpen && V.slotOpen(p, 'weapon') ? ['weapon'] : []), worn = V.wornOf ? V.wornOf(w, p.id) : [];
         slots.forEach(function (slot) { var cur = null, arr = free[slot] || [], j; for (j = 0; j < worn.length; j++) if (worn[j].slot === slot) { cur = worn[j]; break; }
           var floor = cur ? cur.tier : -Infinity;

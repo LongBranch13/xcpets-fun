@@ -93,6 +93,15 @@ function refFile(rows, hashes, tip, dex) {
   h.update(JSON.stringify([tip, rows, Object.keys(hashes).sort().map(k => [k, hashes[k]]), dex || null]));
   return path.join(d, 'resume-ref-' + h.digest('hex').slice(0, 40) + '.json');
 }
+/* Dec 4 2026: -tip (526 s on CI) resumes from the same checkpoint -live's patched replay captures at the tip. As cpMemo does inside one
+ * process (keyed by burns, tip and dex), -live writes it to the run's folder (v8 bytes) and -tip, which run-tests starts after -live
+ * (AFTER), reads it instead of replaying the whole chain again. */
+function cpFile(rows, tip, dex) { const f = refFile(rows, {}, tip, dex); return f && f.replace(/resume-ref-([0-9a-f]+)\.json$/, 'resume-cp-$1.v8'); }
+function cpPut(rows, tip, dex, cp) { const f = cpFile(rows, tip, dex); if (!f) return;
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.' + process.pid, require('v8').serialize(cp)); fs.renameSync(f + '.' + process.pid, f); } catch (e) { } }
+function cpGet(rows, tip, dex) { const f = cpFile(rows, tip, dex); if (!f) return null;
+  try { const cp = require('v8').deserialize(fs.readFileSync(f)); if (cp && cp.w && cp.tip === tip && Array.isArray(cp.seen)) { console.log('checkpoint read from this run\'s disk (' + path.basename(f) + ')'); return cp; } } catch (e) { }
+  return null; }
 const cpMemo = new WeakMap();
 function capture(ctx, w, seen, tip) {
   const enc = ctx.wsEncode(w), keys = [];
@@ -106,7 +115,7 @@ async function samePair(label, rows, hashes, tip, dex, ops) {
   const a = fullHash(plain, rows, hashes, tip, dex, ops);
   let cp = null;
   const b = patched.V2Rules.replay(rows, hashes, ops || [], { tip: tip, live: patched.LiveEngine.RealCore, dex: dex || undefined, _beforeTail: function (w, seen) { cp = capture(patched, w, seen, tip); } });
-  if (cp && !(ops || []).length) cpMemo.set(rows, Object.assign(cpMemo.get(rows) || {}, { [tip]: { dex: dex, cp: cp } }));
+  if (cp && !(ops || []).length) { cpMemo.set(rows, Object.assign(cpMemo.get(rows) || {}, { [tip]: { dex: dex, cp: cp } })); if (process.env.XP_LIVE_ONLY === 'a') cpPut(rows, tip, dex, cp); }
   const da = a.h, db = stateHash(b);
   ok(da === db && a.n === b.pets.length, label + ' patched full replay matches the unpatched rules');
   return da;
@@ -118,6 +127,7 @@ async function resumeCase(label, rows, hashes, finalTip, dex, baseRows, baseTip,
   let saved = null;
   const memo = !(ops || []).length && cpMemo.get(baseRows) && cpMemo.get(baseRows)[baseTip];
   if (memo && memo.dex === (baseDex || null)) saved = memo.cp; /* the same base replay samePair already ran: reuse its checkpoint */
+  else if (!(ops || []).length && (saved = cpGet(baseRows, baseTip, baseDex || null))) { } /* the one -live wrote in this run */
   else patched.V2Rules.replay(baseRows, hashes, ops || [], { tip: baseTip, live: patched.LiveEngine.RealCore, dex: baseDex || undefined, _beforeTail: function (w, seen) { saved = capture(patched, w, seen, baseTip); } });
   ok(!!saved, label + ' checkpoint captured');
   if (!saved) return;

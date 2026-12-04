@@ -30,7 +30,7 @@
     if (push) try { history.replaceState(history.state, '', '#' + k); } catch (e) { }
     if (k === 'closet' || k === 'forge') closet(); }
   function counts() { var nav = $('rrDoors'); if (!nav || !ok()) return; var u = U(), w = u.world(), V = window.V2Rules, ME = u.ME, sp = '', cl = '';
-    try { var tip = (w.tip || 0) + 1; if (V.spinsLeft) { var n = V.spinsLeft(w, ME, tip, u.myPendingTags ? u.myPendingTags() : []) || 0; sp = n ? fmt(n) + ' free spin' + (n === 1 ? '' : 's') : 'new gear'; } } catch (e) { sp = 'new gear'; }
+    try { var tip = (w.tip || 0) + 1; if (V.spinsLeft) { var n = V2Own.spinsLeft(w, ME, tip, u.myPendingTags ? u.myPendingTags() : []) || 0; sp = n ? fmt(n) + ' free spin' + (n === 1 ? '' : 's') : 'new gear'; } } catch (e) { sp = 'new gear'; }
     try { var L = (w.itemList || []).filter(function (g) { return g.owner === ME; }), f = L.filter(function (g) { return g.on == null; }).length; cl = L.length ? fmt(f) + ' spare of ' + fmt(L.length) : 'your gear'; } catch (e) { cl = 'your gear'; }
     var fg = 'smash · fuse · roll'; try { if (V.dustOf && forgeLive()) fg = fmt(V.dustOf(w, ME) || 0) + ' Gear Dust'; } catch (e) { }
     var t = { spin: sp || 'new gear', closet: cl, forge: fg, flex: 'card looks' }; Object.keys(t).forEach(function (k) { var s = nav.querySelector('[data-door="' + k + '"] .rrd-sub'); if (s && s.textContent !== t[k]) s.textContent = t[k]; }); }

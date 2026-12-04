@@ -731,7 +731,7 @@ function write(dir, world, meta) {
      * Without it a page on the fast world read 0 of 21 seats, lost a pending unleash from the zombie's card and
      * could not check the 30-day unleash / God gaps before a burn. 21 seats + a few dozen unleashes: tiny. */
     const mgSrc = (world.cem && world.cem.mg) || null;
-    const mg = mgSrc ? { seats: mgSrc.seats || [], meals: mgSrc.meals || [], unleash: mgSrc.unleash || [], byWallet: mgSrc.byWallet || {}, godBy: mgSrc.godBy || {} }
+    const mg = mgSrc ? Object.assign({}, mgSrc, { seats: mgSrc.seats || [], meals: mgSrc.meals || [], unleash: mgSrc.unleash || [], byWallet: mgSrc.byWallet || {}, godBy: mgSrc.godBy || {} }) /* every table (battles, gods... place audit Dec 3 2026: seat battles were dropped) */
       : { seats: [], meals: [], unleash: [], byWallet: {}, godBy: {} };
     bytes += writeJson(path.join(dir, 'zombies.json'), { v: 2, tip: tip, rsig: rsig, n: zpets.length, huntedBy: huntedBy, altars: altars, mg: mg, pets: zpets });
     files++;

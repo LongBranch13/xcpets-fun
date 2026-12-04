@@ -116,12 +116,30 @@ async function tgFile(method, field, file, name, caption) {
   return false;
 }
 tgFile.n = 0;
+/* Jake's memes on update posts (Dec 4 2026, "use the memes in my ALLMEMES folder for hatchbot update posts"): hatchbot/meme-moods.json sorts
+ * them by mood (pictures in hb-memes/). A prepared series post takes "meme": a mood, a file under hb-memes/, or false for none (default: a
+ * fresh "update" meme, never the same one twice in a series); a typed update takes --meme MOOD|FILE|none. A post that fits a photo caption
+ * goes out as the picture (uploaded, nothing for Telegram to fetch); a longer one keeps its text and shows the meme as a large preview on top. */
+const MEMES = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot', 'meme-moods.json'), 'utf8')); } catch (e) { return null; } })();
+function memePick(spec, seed, used) {
+  if (spec === false || spec === 'none' || !MEMES || !MEMES.moods) return null;
+  const s = spec == null || spec === true || spec === '' ? 'update' : String(spec);
+  if (/\.png$/i.test(s)) return /^[A-Za-z0-9][A-Za-z0-9._\/-]*\.png$/.test(s) && !s.includes('..') && fs.existsSync(path.join(ROOT, 'hb-memes', s)) ? s : null;
+  const pool = MEMES.moods[s] || MEMES.moods.update || [], fresh = pool.filter(f => !(used && used.has(f))), list = fresh.length ? fresh : pool;
+  if (!list.length) return null;
+  const f = list[h32(String(seed)) % list.length]; if (used) used.add(f); return f;
+}
+async function postMeme(file, text) {
+  if (text.length <= 1000) return tgFile('sendPhoto', 'photo', fs.readFileSync(path.join(ROOT, 'hb-memes', file)), path.basename(file), text);
+  return tg('sendMessage', { text, link_preview_options: { url: (MEMES.base || 'https://xcpets.fun/hb-memes/') + file, prefer_large_media: true, show_above_text: true } });
+}
 async function post(ev, ctx, w) {
   const text = clean(ev.text);
   if (ev.art && ctx && !NO_ART && text.length <= 1000 && Date.now() - T_START < ART_BUDGET_MS) {
     let a = null; try { a = require('./art.js').event(ctx, w, ev.art); } catch (e) { console.log('art skipped for ' + ev.key + ': ' + (e && e.message)); }
     if (a) { const ok = a.type === 'photo' ? await tgFile('sendPhoto', 'photo', a.file, a.name, text) : await tgFile('sendAnimation', 'animation', a.file, a.name, text); if (ok) return true; }
   }
+  if (ev.meme) { console.log('meme: hb-memes/' + ev.meme); const ok = await postMeme(ev.meme, text); if (ok) return ok; }
   return say(text);
 }
 
@@ -344,6 +362,22 @@ function unplanned(w, from, tip) { const plan = require('./event-plan.js'), odd 
   (w.log || []).forEach(x => { if (x && x.block > from && x.block <= tip && x.kind && !plan.planOf(x.kind)) odd[x.kind] = (odd[x.kind] || 0) + 1; });
   Object.keys(odd).forEach(k => console.log('::warning::new kind of game moment "' + k + '" (' + odd[k] + 'x) has no HatchBot plan: add it to hatchbot/event-plan.js (post it, or say why it stays quiet)'));
   return Object.keys(odd); }
+/* Refused burns the safety net missed (Dec 3 2026, alerts audit). From the safety-net gate every burn the rules refuse puts its XCPETS
+ * into the signer's Pantry (rules rejectBack: a 'pantry' row with rejectBack for the same tx). A refused burn in (from, tip] with no such
+ * row is real money gone (top severity), so the alert list (Jake's phone) hears about it at once. Tags that name no pet at all are
+ * left out on purpose by the rules (not a game burn), so they are left out here too. Returns [{ tx, block, msg }]. */
+function lostBurns(V, w, from, tip) {
+  const gate = V && V.safetyNetGate ? V.safetyNetGate() : null; if (gate == null) return [];
+  const back = new Set(); (w.log || []).forEach(x => { if (x && x.kind === 'pantry' && x.rejectBack && x.block > from) back.add(x.tx); });
+  return (w.log || []).filter(x => x && x.kind === 'rejected' && x.block > from && x.block <= tip && x.block >= gate && !back.has(x.tx) && !/^unknown pet: tag/.test(x.msg || ''));
+}
+function lostText(lost, rows) {
+  const by = {}; (rows || []).forEach(r => { if (r && r.tx_hash) by[r.tx_hash] = r; });
+  const amt = x => (by[x.tx] ? +by[x.tx].quantity / 1e8 : 0), short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '?', total = lost.reduce((t, x) => t + amt(x), 0);
+  return '💸 XCPETS: ' + lost.length + ' refused burn' + (lost.length > 1 ? 's' : '') + ' did NOT go back into the player\'s Pantry' + (total ? ' (' + total.toLocaleString('en-US') + ' XCPETS)' : '') + ', so that money is lost:\n' +
+    lost.slice(0, 5).map(x => '• ' + (amt(x) ? amt(x).toLocaleString('en-US') + ' XCPETS ' : '') + 'from ' + short(by[x.tx] && by[x.tx].source) + ' at block ' + x.block + ': ' + String(x.msg).slice(0, 90)).join('\n') +
+    (lost.length > 5 ? '\n…and ' + (lost.length - 5) + ' more.' : '') + '\nSend this to Claude to find out why; you may want to pay them back.';
+}
 /* ---------------------------------------------------------------- main */
 async function main() {
   await loadEmoji();
@@ -352,11 +386,11 @@ async function main() {
     const U = JSON.parse(fs.readFileSync(f, 'utf8')), posts = (U.posts || []).filter(x => x && x.text);
     if (!posts.length) throw new Error('no posts in ' + f);
     if (!DRY && posts.some(x => /\{[A-Z_]+\}/.test(x.text))) throw new Error('unfilled placeholder in ' + f + ' (e.g. {OPEN}): fill it in before posting');
-    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null; let bad = 0;
-    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
+    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null, used = new Set(), name = path.basename(f); let bad = 0;
+    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null, meme: x.art && !NO_ART ? null : memePick(x.meme, name + ':' + i, used) }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
       console.log('post ' + (i + 1) + '/' + posts.length + ': ' + (!ok ? 'FAILED' : UNSURE > u0 ? 'UNSURE (check the group)' : 'sent')); await new Promise(r => setTimeout(r, 2500)); }
     process.exit(bad || UNSURE ? 1 : 0); }
-  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await tg('sendMessage', { text: '📣 XCPETS update\n\n' + t, disable_web_page_preview: true }); process.exit(ok && !UNSURE ? 0 : 1); }
+  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await post({ key: 'update', text: '📣 XCPETS update\n\n' + t, meme: memePick(opt('--meme'), t) }); process.exit(ok && !UNSURE ? 0 : 1); }
   if (!STATE) throw new Error('--state FILE is required');
   const st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : null, first = !st, S = st || { v: 1, posted: [] };
   const t0 = Date.now(), { V, w, tip, ctx } = replay(); console.log('replayed to block ' + tip + ' in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s');
@@ -374,6 +408,8 @@ async function main() {
   if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
   const posts = pickPosts(ev, tip);
   unplanned(w, from, tip);
+  if (!first) try { const lost = lostBurns(V, w, from, tip); if (lost.length) { const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')).rows;
+    console.log('::warning::' + lost.length + ' refused burn(s) missed the Pantry safety net'); if (!DRY) await require('../tools/lib/alert-send').send(lostText(lost, rows)); } } catch (e) { console.log('lost-burn check failed: ' + (e && e.message)); }
   /* Each event posts at most once (Nov 23 2026 double posts): it is written to memory BEFORE it is sent, and memory is
      saved after every post, so a run that crashes, hangs or is cancelled halfway never posts the same thing again. */
   const save = () => { S.posted = Array.from(seen).slice(-5000); S.at = new Date().toISOString(); if (!DRY) fs.writeFileSync(STATE, JSON.stringify(S)); };
@@ -437,4 +473,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

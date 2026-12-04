@@ -74,17 +74,35 @@ function tokenProofProblem(st, tip) { if (!tip) return null; const lb = st && !s
   if (!lb) return 'Could not read the Proof of Pet state (api/token-meta-state.json' + (st && st.__err ? ': ' + st.__err : '') + '). If it stays unreadable, pages refuse every new pet token (Tokenize step 1).';
   const lag = tip - lb; if (lag <= TOKEN_LAG_WARN) return null;
   return 'The Proof of Pet writer (tools/token-meta.js in the feed) last finished at block ' + lb + ', ' + lag + ' blocks ago. ' + (lag > max ? 'Pages refuse EVERY new pet token (Tokenize step 1) until it catches up.' : 'At ' + max + ' blocks pages refuse every new pet token.') + ' Check the feed log for "tokened: ... nodes ok false".'; }
+/* Deploy lag (Dec 3 2026, alerts audit): a site deploy sat queued ~30 min behind PR checks and nothing said so. pages.yml writes
+ * deployed.json { sha, at } into every deploy; when main's newest commit is not the live one after DEPLOY_LAG_MIN, say so (worldwatch.yml
+ * also re-runs the deploy when no deploy is queued or running). A rules deploy held on purpose (no world yet for the new rules) is not lag. */
+const DEPLOY_LAG_MIN = +(process.env.WW_DEPLOY_LAG_MIN || 45);
+function deployLag(o) {
+  if (!o || !o.mainSha || !o.mainAt || !o.liveSha || o.liveSha === o.mainSha || o.held) return null;
+  const m = Math.round((o.now - o.mainAt) / 60e3); if (m < DEPLOY_LAG_MIN) return null;
+  return 'The newest change on main (' + o.mainSha.slice(0, 7) + ') has waited ' + m + ' minutes to reach xcpets.fun; the site still runs ' + o.liveSha.slice(0, 7) +
+    (o.liveAt ? ' (deployed ' + o.liveAt.slice(11, 16) + ' UTC)' : '') + '. Players don\'t have the newest fixes yet. World watch re-runs the deploy when none is waiting; if this stays, look at Actions > pages.';
+}
+function mainHead() { try { const out = require('child_process').execFileSync('git', ['log', '-1', '--format=%H %ct'], { cwd: ROOT, encoding: 'utf8' }).trim().split(' '); return { sha: out[0], at: +out[1] * 1000 }; } catch (e) { return null; } }
 async function check() {
-  const out = { at: new Date().toISOString(), problems: [], notes: [] };
+  const out = { at: new Date().toISOString(), problems: [], notes: [], phone: [] };
+  /* phone: plain-English lines for the Telegram alert. Only what the Cloudflare server watch (hatchbot/serverwatch.js, every 4 min) does
+   * NOT already send, so one problem never buzzes twice: server down / stuck / behind, world behind and feed behind are its job. */
+  const phone = t => out.phone.push(t);
   out.liveRsig = await liveRsig();
   try { out.mainRsig = checkoutRsig(); } catch (e) { out.mainRsig = null; }
   const [h, latest, meta, cache, tms] = await Promise.all([tryGet(NODE + '/xp/v1/health'), tryGet(NODE + '/xp/v1/world/latest.json'), tryGet(SITE + '/api/meta.json'),
     tryGet(NODE + '/v2/assets/XCPETS'), tryGet(SITE + '/api/token-meta-state.json')]);
   /* Nov 22 2026: the node cache (node.xcpets.fun/v2, the pages' first chain read and the feed's) answered 502 while /xp/v1 was fine. */
   out.nodeCache = cache && !cache.__err ? 'ok' : (cache && cache.__err) || 'not answering';
-  if (out.nodeCache !== 'ok') out.problems.push('The node cache (node.xcpets.fun/v2) is ' + out.nodeCache + '. Pages fall back to the slower public Counterparty nodes and the feed and recap cannot be built. Last time the node cache had hung: Actions > server-restart (type RESTART) fixed it.');
+  if (out.nodeCache !== 'ok') out.problems.push('The node cache (node.xcpets.fun/v2) is ' + out.nodeCache + (phone('The game\'s chain cache is not answering, so pages load slower and the burn feed can\'t update. World watch keeps checking; if it lasts an hour, run Actions > server-restart.'), '') + '. Pages fall back to the slower public Counterparty nodes and the feed and recap cannot be built. Last time the node cache had hung: Actions > server-restart (type RESTART) fixed it.');
   if (h.__err) out.problems.push('The game server (node.xcpets.fun) health check is ' + h.__err + '. Pages fall back to the slow load.');
   out.serverTip = h.tip || null; out.realTip = await realHeight();
+  /* Dec 3 2026 (truth audit): with no outside chain height, the server's own tip is not proof of anything (Nov 23 it was frozen). The
+   * check is then "unsure": worldwatch-alert.js keeps an open issue open and closes nothing. */
+  if (!out.realTip) out.unsure = 'could not read the chain height from mempool.space or blockstream.info';
+  if (out.unsure) out.notes.push('Unsure: ' + out.unsure + ', so "behind the chain" could not be checked.');
   out.chainTip = Math.max(h.tip || 0, out.realTip || 0) || null; out.builder = h.builder || null; out.follow = h.rules || null; out.loop = h.loop || null;
   const fp = followProblems(h, out.realTip); fp.forEach(p => out.problems.push(p));
   /* what worldwatch-alert.js may heal by itself when it lasts (a reboot through server-restart): the server not answering at all, or
@@ -97,14 +115,22 @@ async function check() {
   if (world && out.liveRsig && world.rsig !== out.liveRsig) {
     const own = await tryGet(NODE + '/xp/v1/world/' + out.liveRsig + '/latest.json');
     world = own && !own.__err && own.rsig === out.liveRsig ? own : null;
+    if (!world) phone('Every player gets the slow load: the site runs new rules and the server has no world for them yet. It usually builds one within 30 minutes.');
     if (!world) out.problems.push('The published world was built with other rules (' + out.latestRsig + ') than the live site runs (' + out.liveRsig + '), and there is no world for the live rules. Every player gets the slow load until the server builds one.');
     else out.notes.push('latest.json has other rules; pages use the world kept for the live rules (tip ' + world.tip + ').');
   } else if (latest && latest.__err) out.problems.push('The published world (latest.json) is ' + latest.__err + '.');
   out.worldTip = world && world.tip || null;
+  /* Dec 3 2026 (truth audit): pages don't stop at latest.json; they load the world's view/summary.json next. Check that file too. */
+  if (world && (world.manifest || world.url)) {
+    const p = world.manifest || world.url, abs = /^https?:/.test(p) ? p : NODE + (p[0] === '/' ? '' : '/') + p, folder = abs.replace(/[^/]*$/, '');
+    const sum = await tryGet(folder + 'view/summary.json'); out.viewOk = !!(sum && !sum.__err);
+    if (!out.viewOk) { out.problems.push('The published world\'s view/summary.json is ' + ((sum && sum.__err) || 'unreadable') + ' (world tip ' + world.tip + '). Pages fall back to the slow load.'); phone('Every player gets the slow load: the fast-load world\'s files don\'t open. If it lasts, send this to Claude.'); }
+  }
   if (world && out.chainTip) {
     out.behind = out.chainTip - world.tip;
     if (out.behind > BEHIND_MAX) out.problems.push('The published world is ' + out.behind + ' blocks behind the chain (tip ' + world.tip + ', chain ' + out.chainTip + '). At 48 blocks pages stop using it.');
   }
+  if (out.builder && out.builder.fails >= 3) phone('The server failed to build the fast-load world ' + out.builder.fails + ' times in a row, so pages will slowly fall back to the slow load.');
   if (out.builder && out.builder.fails >= 3) out.problems.push('The world builder failed ' + out.builder.fails + ' times in a row (last: ' + (out.builder.lastExit || '?') + ').');
   if (out.follow && out.mainRsig && out.follow.rsig && out.follow.rsig !== out.mainRsig) out.notes.push('The server follows rules ' + out.follow.rsig + ', main has ' + out.mainRsig + ' (it checks main every 3 minutes).');
   if (out.follow && out.follow.fails >= 5 && out.follow.lastError) out.notes.push('The server could not check main ' + out.follow.fails + ' times: ' + out.follow.lastError);
@@ -115,10 +141,16 @@ async function check() {
     out.notes.push('The live site does not serve main\'s rule files yet (a deploy is running, or it is held until the server has a world for them). ' +
       (out.mainWorldTip ? 'The world for main\'s rules exists now (tip ' + out.mainWorldTip + '): the deploy can go out.' : 'No world for main\'s rules yet.'));
   }
+  const dep = await tryGet(SITE + '/deployed.json'), head = mainHead();
+  out.liveSha = dep && !dep.__err ? dep.sha || null : null; out.mainSha = head && head.sha || null;
+  out.held = !!(out.liveRsig && out.mainRsig && out.liveRsig !== out.mainRsig && !out.mainWorldTip);
+  const lag = deployLag({ mainSha: out.mainSha, mainAt: head && head.at, liveSha: out.liveSha, liveAt: dep && dep.at, held: out.held, now: Date.now() });
+  out.deployLag = !!lag; if (lag) { out.problems.push(lag); phone(lag); }
   const feedTip = meta && !meta.__err ? (meta.blockHeight || meta.tip || null) : null;
   out.feedTip = feedTip;
   if (feedTip && out.chainTip && out.chainTip - feedTip > FEED_BEHIND_MAX) out.problems.push('The feed (api/meta.json) is ' + (out.chainTip - feedTip) + ' blocks behind the chain.');
-  const tp = tokenProofProblem(tms, out.chainTip || feedTip); out.tokenProofBlock = tms && !tms.__err ? Number(tms.lastBlock) || null : null; if (tp) out.problems.push(tp);
+  const tp = tokenProofProblem(tms, out.chainTip || feedTip); out.tokenProofBlock = tms && !tms.__err ? Number(tms.lastBlock) || null : null; if (tp) phone('Tokenizing pets will soon stop working: the Proof of Pet list is ' + ((out.chainTip || feedTip) - (out.tokenProofBlock || 0)) + ' blocks behind.');
+  if (tp) out.problems.push(tp);
   return out;
 }
 function report(r) {
@@ -163,5 +195,8 @@ if (require.main === module) (async () => {
   report(r);
   if (opt('--json')) fs.writeFileSync(opt('--json'), JSON.stringify(r, null, 1));
   process.exit(r.problems.length ? 1 : 0);
-})().catch(e => { console.error('worldwatch failed: ' + (e && e.message || e)); if (!A.includes('--wait-for-rsig')) process.exit(1); });
-module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN };
+})().catch(e => { console.error('worldwatch failed: ' + (e && e.message || e));
+  /* Dec 3 2026 (truth audit): a crash while waiting for the new rules' world used to exit 0, and pages.yml then deployed rules with no world.
+   * Now it exits 2 (held): the site stays on the old rules and world watch re-runs the deploy once the world exists. */
+  process.exit(A.includes('--wait-for-rsig') ? 2 : 1); });
+module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN, deployLag, DEPLOY_LAG_MIN };
