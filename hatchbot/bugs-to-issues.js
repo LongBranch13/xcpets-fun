@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /* HatchBot /bug reports -> GitHub issues (Nov 22 2026). Run by .github/workflows/hatchbot.yml (feed pushes + a 10-minute timer).
  * Reads reports the worker saved in the Cloudflare KV namespace 'hatchbot-bugs' (keys 'bug:<time>:<msg>'), opens one GitHub
- * issue per report (label 'player-bug', first name only, no Telegram ids), then deletes the key. Quiet when secrets are missing.
+ * issue per report (label 'player-bug' + its area labels from bug-routes.js, first name only, no Telegram ids), then deletes the key. Quiet when secrets are missing.
  * Env: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, GITHUB_TOKEN, GITHUB_REPOSITORY. */
 'use strict';
+const ROUTES = require('./bug-routes.js');
 const CF = process.env.CLOUDFLARE_API_TOKEN, ACC = process.env.CLOUDFLARE_ACCOUNT_ID, GH = process.env.GITHUB_TOKEN, REPO = process.env.GITHUB_REPOSITORY;
 const cf = (p, o) => fetch('https://api.cloudflare.com/client/v4/accounts/' + ACC + '/storage/kv/namespaces' + p, Object.assign({ headers: { Authorization: 'Bearer ' + CF } }, o || {}));
 /* Dec 3 2026 (truth audit): a Cloudflare API error used to read as "0 new reports" and still mark the day done. cfList throws instead. */
@@ -26,15 +27,18 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
     keys = ((await cfList('/' + ns.id + '/keys?prefix=bug:&limit=100')).result || []).map(k => k.name).sort();
   }
   await gh('/labels', { name: 'player-bug', color: 'd73a4a', description: 'Reported by a player with /bug in Telegram' }).catch(() => {});
+  /* Dec 4 2026: every report is routed to its area (hatchbot/bug-routes.js); the labels are made once, when there is a report to file */
+  if (keys.length) for (const l of ROUTES.labelDefs()) await gh('/labels', l).catch(() => {});
   let made = 0;
   for (const k of keys) {
     const r = await cf('/' + ns.id + '/values/' + encodeURIComponent(k)); if (!r.ok) continue;
     let b; try { b = JSON.parse(await r.text()); } catch (e) { b = null; }
     if (b) {
       const clean = s => String(s || '').replace(/@/g, '@​');
-      const title = '🐞 ' + clean(b.text || b.quoted).replace(/\s+/g, ' ').slice(0, 80);
-      const body = '**From:** ' + clean(b.name) + ' in the XCPETS Telegram group, ' + b.at + '\n\n' + clean(b.text) + (b.quoted ? '\n\n> ' + clean(b.quoted).split('\n').join('\n> ') : '') + (b.photo ? '\n\n_(They replied to a photo; ask in Telegram for the screenshot.)_' : '') + '\n\n<sub>Logged by HatchBot /bug</sub>';
-      const ir = await gh('/issues', { title, body, labels: ['player-bug'] });
+      const rt = ROUTES.route((b.text || '') + '\n' + (b.quoted || ''));
+      const title = (rt.top ? '🔥 ' : '🐞 ') + clean(b.text || b.quoted).replace(/\s+/g, ' ').slice(0, 80);
+      const body = ROUTES.routeNote(rt) + '\n\n---\n\n**From:** ' + clean(b.name) + ' in the XCPETS Telegram group, ' + b.at + '\n\n' + clean(b.text) + (b.quoted ? '\n\n> ' + clean(b.quoted).split('\n').join('\n> ') : '') + (b.photo ? '\n\n_(They replied to a photo; ask in Telegram for the screenshot.)_' : '') + '\n\n<sub>Logged by HatchBot /bug</sub>';
+      const ir = await gh('/issues', { title, body, labels: rt.labels });
       if (!ir.ok) { console.log('issue failed ' + ir.status + ' for ' + k); continue; }
       made++;
     }
