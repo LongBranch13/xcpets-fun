@@ -12,8 +12,8 @@ const M = require('./parts-matrix.js');
 let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const { BODIES, PARTS, V } = M, BLK = 978400;
 const KNOWN = { eye: 1, pupil: 1, white: 1, brow: 1, frame: 1, lens: 1, mouth: 1, body: 1, belly: 1, accent: 1, hair: 1, top: 1, ink: 1, outline: 1, shell: 1, beak: 1, tear: 1, tongue: 1, gear: 1 }, known = x => KNOWN[x] || /^sp\d+$/.test(x);
-/* parts another thread is fitting right now: Chad's / Chud's beard on drawn-sprite bodies (face maps, PR 448). Delete a line here when it draws. */
-const GAPS = { 'homer:hair@5': 'Mythic Homer has no hairs; his Elder hairs looked like a blob on most bodies, needs its own look (sprite audit)', 'chad:beard': 'drawn-sprite bodies: face maps (PR 448)', 'chud:beard': 'drawn-sprite bodies: face maps (PR 448)' };
+/* parts known not to draw yet, each with its reason. Delete a line here when it draws. */
+const GAPS = { 'homer:hair@5': 'Mythic Homer has no hairs; his Elder hairs looked like a blob on most bodies, needs its own look (sprite audit)' };
 /* 1 */
 const odd = [];
 BODIES.concat(PARTS.map(q => q.sp)).filter((v, i, A) => A.indexOf(v) === i).forEach(sp => { let k; try { k = V._keyedRender(sp, M.art('pepe', sp, []), { stage: 3, frame: 0 }); } catch (e) { return; }

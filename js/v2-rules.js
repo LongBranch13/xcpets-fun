@@ -3658,7 +3658,12 @@
         entries: function () { return Array.from(cur().entries(), function (e) { return [isMap ? e[0] : wrap(e[0]), wrap(e[1])]; })[Symbol.iterator](); } };
       P = new Proxy(t, { get: function (o, k) { if (k === 'size') return cur().size; if (k === Symbol.iterator) return isMap ? api.entries : api.values; if (Object.prototype.hasOwnProperty.call(api, k)) return api[k]; return Reflect.get(o, k); } });
       return P; }
-    return wrap(root); }
+    var top = wrap(root); DRYW.add(top); return top; }
+  /* HUNT FREEZE (Dec 3 2026, Jake: "I tried hunting a zombie. game froze, unresponsive"): a hunt (and a raise) runs lookSweep, whose
+   * 'which pets changed' memo is keyed by the world object. The dry world is a new proxy every check, so each check walked EVERY pet of the
+   * page's world through the copy-on-write proxy (1.1 s on a fast machine at 167k pets, many seconds on a laptop: the browser's 'page
+   * unresponsive' box). The sweep only moves cosmetic look copies and never decides whether a burn is accepted, so a dry run skips it. */
+  var DRYW = typeof WeakSet === 'function' ? new WeakSet() : { add: function () {}, has: function () { return false; } };
   function dryRunWhy(w, plan, tip, o) { if (typeof Proxy === 'undefined' || !plan || typeof plan !== 'object' || plan.amount == null || !(Number(plan.amount) > 0) || !w || !w.byId || !o || !o.me) return null;
     var tag = plan.tag, t = parseTag(tag); if (!t || DRY_SKIP[t.action]) return null; var b = (tip || w.tip || 0) + 1, keepE = ELIG_B, keepB = w._b;
     try { var W = dryWorld(w), bh = sha('XCPETS:dry-run:hash:' + b), Lx = function (e, kind, msg) { return { kind: kind, msg: msg }; }, np = 0;
@@ -4077,7 +4082,7 @@
   function lookCode(kind, id) { for (var k in LOOK_CODES) if (LOOK_CODES[k][0] === kind && LOOK_CODES[k][1] === id) return k; return null; }
   function lookSrcIds(p) { return { quest: (p.questLooks || []).slice(), earn: ((p.earn && p.earn.looks) || []).slice() }; }
   /** lookSweep(w, b): from the gate, every quest / earned look not yet a wallet copy becomes one (holder = pet owner now, sitting on that pet). */
-  function lookSweep(w, b) { if (!lookPickOn(b)) return; var C = w.lookCopies || (w.lookCopies = {}), LO = w.lookOwners || (w.lookOwners = {});
+  function lookSweep(w, b) { if (!lookPickOn(b) || DRYW.has(w)) return; /* hunt freeze (Dec 3 2026): never in a dry run, see DRYW */ var C = w.lookCopies || (w.lookCopies = {}), LO = w.lookOwners || (w.lookOwners = {});
     /* Full-rebuild speed: the first sweep of a world checks every pet. Later sweeps check only the pets marked with lookDirty since the last sweep
      * (new pets, owner changes, wallet-look holder writes, new quest / earned looks). An unmarked pet has the same owner as in w.lookOwners and the
      * same looks as last time, so the full check would do nothing for it. Pets are taken in pet-number order, which is w.pets order. */

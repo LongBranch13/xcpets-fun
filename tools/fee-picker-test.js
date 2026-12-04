@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* fee-picker: Economy stays the old default (precise economy, or the hour rate when that is lower and still sane).
+/* fee-picker: Economy is the default = the precise hour rate (Dec 3 2026: precise economy alone left burns stuck for hours).
  * Normal = halfHourFee, Fast = fastestFee, Custom = a saved sat/vB. Floor 0.1 (and minimumFee), cap 500.
  * The choice is remembered in localStorage. One batch pins that rate for every burn and order in the run.
  * Fake fetch + a wallet that rejects every sign: nothing is signed or sent. */
@@ -30,7 +30,7 @@ function rig(o) { o = o || {}; const urls = [], mem = o.mem || {}; let fees = o.
 function sat(u) { const m = /sat_per_vbyte=([0-9.]+)/.exec(u || ''); return m ? m[1] : ''; }
 (async () => {
   let r = rig(), P = r.W._pickTier, C = r.W._parseCustom;
-  chk('economy tier is the old pickFee (hour lower and sane wins)', P({ hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1, halfHourFee: 1, fastestFee: 3 }, 'economy') === 0.2 && r.W._pickFee({ hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1 }) === 0.2);
+  chk('economy tier is pickFee (the hour rate)', P({ hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1, halfHourFee: 1, fastestFee: 3 }, 'economy') === 0.2 && r.W._pickFee({ hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1 }) === 0.2);
   chk('normal is halfHourFee', P(QUIET, 'normal') === 2);
   chk('fast is fastestFee', P(QUIET, 'fast') === 5);
   chk('normal missing halfHour uses hour, then the economy default', P({ hourFee: 0.4, economyFee: 0.4, minimumFee: 0.1 }, 'normal') === 0.4 && P({ economyFee: 0.3, minimumFee: 0.1 }, 'normal') === 0.3);
@@ -98,7 +98,7 @@ function sat(u) { const m = /sat_per_vbyte=([0-9.]+)/.exec(u || ''); return m ? 
   q = await r.W.feeQuote(); chk('economy still falls back to 2 sat/vB when both servers fail', q.src === 'fallback' && q.rate === 2, JSON.stringify(q));
 
   r = rig({ fees: { fastestFee: 8, halfHourFee: 0.05, hourFee: 0.2, economyFee: 0.5, minimumFee: 0.1 } });
-  chk('economy quote still prefers the lower sane hour rate', (await r.W.feeQuote()).rate === 0.2);
+  chk('economy quote is the hour rate', (await r.W.feeQuote()).rate === 0.2);
   r.W.setFeeChoice('normal');
   q = await r.W.feeQuote(); chk('normal below the floor is lifted to 0.1 and says so', q.rate === 0.1 && /minimum/i.test(q.note || ''), JSON.stringify(q));
 
