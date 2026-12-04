@@ -24,9 +24,8 @@ on:
         description: 'Comma-separated pages (empty = every page)'
         required: false
         default: ''
-  push:
-    branches-ignore: [main]
-    paths: ['tools/sitetour/**', '.github/workflows/sitetour.yml']
+  # Dec 3 2026: no push trigger. A branch push that touched this file started it, and every branch that merged main after PR 459
+  # changed it started it again: 28 probe runs filled the CI lanes and PR checks waited 3+ hours. Run it by hand (workflow_dispatch).
 permissions: { contents: read, issues: write }
 # a newer deploy replaces a tour of the older one
 concurrency: { group: 'sitetour-${{ github.ref }}', cancel-in-progress: true }
@@ -63,10 +62,10 @@ jobs:
     if: needs.gate.outputs.go == '1'
     runs-on: ubuntu-latest
     timeout-minutes: 100
-    # CI lanes (Dec 3 2026): heavy check jobs share 10 lanes (ci-lane-1..10) for the WHOLE repo, one job per lane at a time, the rest wait
+    # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
-    # ~10 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "ci-lane-${{ matrix.size == 'phone' && '9' || '10' }}", queue: max }
+    # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
+    concurrency: { group: "slot-24", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026; was 8): see tools/runner-budget-test.js
