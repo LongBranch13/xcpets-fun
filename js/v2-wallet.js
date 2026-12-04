@@ -100,7 +100,7 @@
       var ch = -1; d.outs.forEach(function (x, i) { if (!x.opReturn && (res.btc_change == null || x.value === Number(res.btc_change))) ch = i; });
       lastChange = ch >= 0 && txid ? { u: txid + ':' + ch, at: t } : null; } catch (e) { /* undecodable: keep going, node view only */ } saveSpent();
   }
-  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } }
+  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } try { if (a) document.documentElement.classList.remove('no-me', 'fv-new'); } catch (e) { } } /* boot-look no-me: a wallet now = its pet bars show */
   /* wallet-one-window (2026-10-22): XCP Wallet opens a NEW extension window (chrome.windows.create) for every connect/sign request the page makes;
    * the page cannot name, focus or reuse that window. So never have two wallet requests open at once: concurrent connects share one promise,
    * and a second burn while one is waiting for approval is refused with a hint instead of opening another window. */
@@ -732,8 +732,16 @@
         hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (!b) return; b.disabled = true; b.setAttribute('data-need-wallet', '1'); });
         return false;
       }
+      /* new-player audit (Dec 3 2026): only when a wallet is in this browser. With none, the auto connect failed and the hatch buttons stayed
+       * grey for good; now they stay live (a tap opens the no-wallet sheet with the three steps) and the welcome card shows the same steps.
+       * The hold also ends after its 24 s, giving the buttons back if the player closed the wallet window. */
+      function providerIn() { return !!(win.xcpwallet || win.wonderWallet || win.webXCP || win.web3xcp || win.casaTookan); }
+      function unlockHatch() { hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (b && b.getAttribute('data-need-wallet')) { b.removeAttribute('data-need-wallet'); b.disabled = false; } }); }
       var ticks = 0, asked = false, hold = setInterval(function () {
-        if (lockHatch() || ++ticks > 60) { clearInterval(hold); return; }
+        if (!providerIn() && ticks > 5) { clearInterval(hold); unlockHatch(); return; } /* Casa Tookan attaches its wallet a moment after load */
+        if (++ticks > 60) { clearInterval(hold); unlockHatch(); return; }
+        if (!providerIn()) return;
+        if (lockHatch()) { clearInterval(hold); return; }
         if (asked) return;
         var c = doc.getElementById('wconnect');
         if (c && c._v2) { asked = true; try { c.click(); } catch (e) {} }

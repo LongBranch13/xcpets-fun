@@ -115,11 +115,21 @@
     return { flip: !!F.flip, spKey: function (p) { return isHyb(p) ? '~' + spL(p).toLowerCase() : spL(p).toLowerCase(); }, keep: function (p) { if (p.tier < (F.min || 0)) return false; if (F.origin !== 'all' && originOf(p) !== F.origin) return false; if (F.sp && F.sp !== 'all' && spOf(p) !== F.sp) return false; if (F.sps.length && F.sps.indexOf(spOf(p)) < 0) return false;
       if (SM) return SM(p);
       if (q) { if (/^\d+$/.test(q)) return Number(p.id) === parseInt(q, 10); return String(p.name || '').toLowerCase().indexOf(q) >= 0 || spL(p).toLowerCase().indexOf(q) >= 0; } return true; } }; };
+  /* quick-chips (Dec 3 2026, Jake: "Will it still be easy or be even easier to sort them?"): one tap for the four lists players look for most.
+   * A chip only fills the Find box with a whole-word search (js/v2-pet-search.js), so Sort, ⚙️ More filters and Select all keep working on it. */
+  var CHIPS = [['egg', '🥚 Eggs'], ['hungry', '🍖 Hungry'], ['mythic', '🌕 Mythic'], ['starred', '★ Starred']];
+  function quickChips(upd) { var row = $('ctlRow'); if (!row || !row.parentNode) return; var box = $('petChips');
+    if (!box) { box = document.createElement('div'); box.id = 'petChips'; box.className = 'petchips'; box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', 'Quick filters'); row.parentNode.insertBefore(box, row);
+      box.innerHTML = CHIPS.map(function (c) { return '<button type="button" class="petchip" data-chip="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      box.onclick = function (e) { var b = e.target.closest && e.target.closest('.petchip'); if (!b) return; var q = b.getAttribute('data-chip'); $('fSearch').value = (F.q || '').trim().toLowerCase() === q && q ? '' : q; mark(); upd(); }; }
+    function mark() { var cur = String($('fSearch').value || '').trim().toLowerCase(); Array.prototype.forEach.call(box.querySelectorAll('.petchip'), function (b) { var on = b.getAttribute('data-chip') === cur; b.classList.toggle('on', on); b.title = on ? 'Tap again to show every pet' : ''; b.setAttribute('aria-pressed', String(on)); }); }
+    mark(); if (!box._m) { box._m = 1; $('fSearch').addEventListener('input', mark); } }
   function bindControls() {
     $('fSort').value = F.sort; $('fTier').value = F.tier; $('fMin').value = String(F.min); $('fOrigin').value = F.origin; $('fSearch').value = F.q; $('fHide').value = '-1'; if ($('fSpecies')) $('fSpecies').value = F.sp || 'all';
     function upd() { F.sort = $('fSort').value; F.tier = $('fTier').value; F.min = Number($('fMin').value) || 0; F.origin = $('fOrigin').value; F.q = $('fSearch').value; if ($('fSpecies')) F.sp = $('fSpecies').value; saveF(); (U.renderList || U.render)(); } /* filters only change the list: no full page render */
     ['fSort', 'fTier', 'fMin', 'fOrigin', 'fSpecies'].forEach(function (id) { $(id).onchange = upd; });
     var t; $('fSearch').oninput = function () { clearTimeout(t); t = setTimeout(upd, 200); }; if (window.V2PetSearch && V2PetSearch.bindPaste) V2PetSearch.bindPaste($('fSearch'));
+    quickChips(upd);
     if ($('fSearch') && $('fSearch').placeholder.indexOf('paste') < 0) $('fSearch').placeholder = 'Find: name, species, weird, or paste pet #s';
     $('fDir').onclick = function () { F.flip = !F.flip; saveF(); (U.renderList || U.render)(); };
     $('fReset').onclick = function (e) { e.preventDefault(); F = { q: '', sort: 'num', flip: false, min: 0, tier: 'all', origin: 'all', sp: 'all', sps: [] }; saveF(); bindControls(); U.render(); };

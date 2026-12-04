@@ -37,8 +37,14 @@
         '<p class="small muted pc-note">🧟 Risen zombie: no breeding, quests or XCPETS meals. It eats pets from your Discard pile, wins hunts, and can be resurrected.' + (own ? '' : mine ? ' View only: connect the owner wallet to act.' : '') + '</p>'; }
     var PAGE = function (h) { return /^(battle|kekimus)/.test(h) ? 'fight.html' : /^(breed|gooby|no-tail)/.test(h) ? 'breed.html' : /^rare-room/.test(h) ? 'rare-room.html' : 'play.html'; }; /* species-ranks-split: straight to the place's own page */
     var b = function (href, ico, label, sub, cls) { return '<a class="pc-act ' + cls + '" href="' + PAGE(href) + '#' + href + '"><span class="pc-ico" aria-hidden="true">' + ico + '</span><b>' + label + '</b><small>' + sub + '</small></a>'; };
+    /* card-acts-why (Dec 3 2026, pet card audit): Breed and Battle opened the place with an Egg, a neglected pet or a pet away questing picked,
+     * and the place then showed nothing or refused at send. For your own pet they now say why right on the button (the rules' own reasons). */
+    var V = window.V2Rules, nb = tip() + 1, why = function (f) { try { return f(); } catch (e) { return null; } };
+    var bWhy = own ? why(function () { return (V && V.questBusyWhy && V.questBusyWhy(p, nb)) || (p.community ? 'community pets never breed' : p.stage < 3 ? 'breeds from Adult (stage 3)' : p.neglected ? 'neglected: feed it first' : null); }) : null;
+    var fWhy = own ? why(function () { return (V && V.fightable ? V.fightable(p, nb) : null) || (p.community ? 'community pets never fight' : null); }) : null;
+    var off = function (ico, label, sub, cls) { return '<span class="pc-act ' + cls + ' pc-off" aria-disabled="true" title="' + esc(sub) + '" style="opacity:.55;cursor:not-allowed"><span class="pc-ico" aria-hidden="true">' + ico + '</span><b>' + label + '</b><small>' + esc(sub) + '</small></span>'; };
     return '<div class="pc-actrow">' + b(passRr ? 'rare-room-' + p.id : 'rare-room', '💎', 'Rare Room', passRr ? 'Gear for #' + p.id : 'Gear & spins', 'pc-rr') +
-      b(own ? 'breed-' + p.id : 'gooby-inn', '🏨', 'Breed', "Gooby's Hotel", 'pc-br') + b(own ? 'battle-' + p.id : 'kekimus', '⚔️', 'Battle', 'The arena', 'pc-bt') + '</div>' +
+      (bWhy ? off('🏨', 'Breed', bWhy, 'pc-br') : b(own ? 'breed-' + p.id : 'gooby-inn', '🏨', 'Breed', "Gooby's Hotel", 'pc-br')) + (fWhy ? off('⚔️', 'Battle', fWhy, 'pc-bt') : b(own ? 'battle-' + p.id : 'kekimus', '⚔️', 'Battle', 'The arena', 'pc-bt')) + '</div>' +
       (own ? '' : '<p class="small muted pc-note">' + (mine ? 'View only: connect the owner wallet on Play to act.' : 'Opens the place on Play. Only the owner can pick this pet there.') + '</p>');
   }
 
@@ -141,12 +147,12 @@
     var w = world(), id = routeId(), card = $('petCard'); if (!w || !w.byId || !card) return;
     var p = w.byId[id]; if (!p) return; var ME = me(), known = !!ME, mine = known && p.owner === ME, zb = isZ(p), myth = !zb && isMythic(p), H = zb ? zh(p, w) : null;
     var I = questsOn() ? (window.V2Rules.questInfo(w, p, tip() + 1) || {}) : {};
-    var key = [w.tip, id, ME, !!p.resurrected, (window.V2Rules && V2Rules.godBornOf && V2Rules.godBornOf(w, p)) ? 1 : 0, viewOnly(), p.stage, p.tier, p.dead, questsOn(), I.away && I.away.end, I.napUntil, I.freeQuest, !!(window.V2Quests && V2Quests.start), zb, H && H.pct, H && H.feral].join('|'); if (key === last) return; last = key;
+    var key = [w.tip, id, ME, p.owner, !!p.released, !!p.burnedTo, !!p.neglected, !!p.resurrected, (window.V2Rules && V2Rules.godBornOf && V2Rules.godBornOf(w, p)) ? 1 : 0, viewOnly(), p.stage, p.tier, p.dead, questsOn(), I.away && I.away.end, I.napUntil, I.freeQuest, !!(window.V2Quests && V2Quests.start), zb, H && H.pct, H && H.feral].join('|'); if (key === last) return; last = key;
     card.setAttribute('data-tier', String(p.tier || 0)); card.classList.toggle('pc-myth', myth); card.classList.toggle('pc-dead', !!p.dead && p.id !== 1765); card.classList.toggle('pc-zombie', zb); card.classList.toggle('pc-away', !!I.away); /* Sabo #1765 is never shown dead */
     var sp = window.V2Rules && V2Rules.petSpeciesLabel ? V2Rules.petSpeciesLabel(p) : p.species;
-    $('pcNum').textContent = '#' + p.id; $('pcType').innerHTML = '<span>' + esc(zb ? (H && H.feral ? 'Feral zombie' : 'Zombie') + (H && H.times ? ' · ' + (H.milestone ? H.milestone + ' ' : '') + Number(H.times).toFixed(2) + ' times' : '') : p.resurrected ? 'God' : myth ? 'Mythic' : TIERS[p.tier] || '') + (window.V2Render && V2Render.godBornChip ? ' ' + V2Render.godBornChip(w, p, 'pc-gb') : '') + '</span><span>' + esc(sp) + ' · ' + esc((window.V2Rules && V2Rules.stageLabelOf ? V2Rules.stageLabelOf(p) : p.stageName) || '') + '</span>';
-    $('pcFoot').textContent = 'No. ' + String(p.id).padStart(5, '0') + ' · blk ' + fmt(p.hatchBlock);
-    $('pcBackTxt').innerHTML = 'Pet #' + p.id + '<br>hatched in block ' + fmt(p.hatchBlock) + '<br><span class="muted">burn-to-play on Bitcoin</span>';
+    $('pcNum').textContent = '#' + p.id; $('pcType').innerHTML = '<span>' + esc(zb ? (H && H.feral ? 'Feral zombie' : 'Zombie') + (H && H.times ? ' · ' + (H.milestone ? H.milestone + ' ' : '') + Number(H.times).toFixed(2) + ' times' : '') : p.resurrected ? 'God' : myth ? 'Mythic' : TIERS[p.tier] || '') + (window.V2Render && V2Render.godBornChip ? ' ' + V2Render.godBornChip(w, p, 'pc-gb') : '') + '</span><span>' + esc(sp) + (function (st) { return st && !(myth && !zb && !p.resurrected && /^mythic$/i.test(st)) ? ' · ' + esc(st) : ''; })((window.V2Rules && V2Rules.stageLabelOf ? V2Rules.stageLabelOf(p) : p.stageName) || '') + '</span>'; /* card-banner: 'MYTHIC ... DODO · MYTHIC' said Mythic twice */
+    $('pcFoot').textContent = 'No. ' + String(p.id).padStart(5, '0') + (p.hatchBlock ? ' · blk ' + fmt(p.hatchBlock) : ''); /* no 'blk 0' for pets with no hatch block (community pet, grants) */
+    $('pcBackTxt').innerHTML = 'Pet #' + p.id + (p.hatchBlock ? '<br>hatched in block ' + fmt(p.hatchBlock) : '') + '<br><span class="muted">burn-to-play on Bitcoin</span>';
     $('pcActs').innerHTML = acts(p, mine, known);
     if (window.V2Places && V2Places.stampRare) V2Places.stampRare(p.id, !known || mine);
     $('pcQuests').innerHTML = quests(w, p, mine); $('pcQuests').hidden = zb;

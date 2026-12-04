@@ -99,7 +99,7 @@
     var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
     var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
     (U.mine ? U.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
-      var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return;
+      var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return; if (!I.why && !I.dipped && V.breedsLeft) { var BL = V.breedsLeft(p, b); if (BL && BL.on && !(BL.left > 0)) I = Object.assign({}, I, { why: 'breeding cap reached, a dip can\u2019t help' }); } /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so DIP ALL paid for pets that can never breed again */
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
     var O = { go: 0, wait: 1, dipped: 2, no: 3 }; rows.sort(function (x, y) { return O[x.st] - O[y.st] || y.I.cut - x.I.cut || x.p.id - y.p.id; });
     return rows; }

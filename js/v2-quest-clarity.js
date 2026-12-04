@@ -78,17 +78,19 @@
     if (n == null) return '<span class="qc-no">—</span><small>' + esc(why) + '</small>';
     return '<b>' + fmt(n) + ' blocks</b><small>' + hrs(n) + (why ? ' · ' + esc(why) : '') + '</small>'; }
   /* POOL DIP (Nov 23 2026): pet:dip:ID halves the breed cooldown left, once per cooldown, from ACTIVATE_POOL_DIP_BLOCK. The wallet signs as usual. */
+  /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so a pet that used every lifetime breed gains nothing from one; DIP ALL used to pay for them. */
+  function dipCapWhy(p, b) { var R = V(); if (!R || !R.breedsLeft) return null; var BL = R.breedsLeft(p, b); return BL && BL.on && !(BL.left > 0) ? 'breeding cap reached, a dip can\u2019t help' : null; }
   function dipBtn(w, p, b, t) { var R = V(); if (!R.dipInfo || !(t.breed > 0)) return ''; var I = R.dipInfo(w, p, b); if (!I || !I.on) return '';
     if (I.dipped) return '<small class="qc-dipped">💦 dipped (−' + fmt(p.dipCut || 0) + ' blocks)</small>';
     if (dipPending()[p.id]) return '<small class="qc-dipped">💦 dip waiting to confirm</small>';
-    if (I.why) return ''; return '<button type="button" class="qc-dip" data-dip="' + p.id + '" title="Burn ' + I.cost + ' XCPETS: cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks">🛁 DIP ' + I.cost + '</button>'; }
+    if (I.why || dipCapWhy(p, b)) return ''; return '<button type="button" class="qc-dip" data-dip="' + p.id + '" title="Burn ' + I.cost + ' XCPETS: cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks">🛁 DIP ' + I.cost + '</button>'; }
   /* pets with a pet:dip burn sent but not confirmed yet (sendBlock refuses a second one; the buttons say so before anyone presses) */
   function dipPending() { var o = {}, U = window.V2UI; try { (U && U.myPendingTags ? U.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
   /* dipGo(ids, done): the one Pool Dip path (My cooldowns DIP, the pool sheet in js/v2-motel-match.js, Dip all). Every pet is judged again with
    * dipInfo at the next block; the burns go through V2UI.confirmPlans (sendBlock pre-sign checks, price at the next block). After signing, the pet
    * cannonballs into Gooby's pool (V2Motel.splash). */
   function dipGo(ids, done) { ids = [].concat(ids).map(Number); var R = V(), U = window.V2UI, w = world(); if (!R || !R.dipInfo || !U || !U.confirmPlans || !w || !w.byId) return; var b = tip() + 1, pd = dipPending(), plans = [], bad = [];
-    ids.forEach(function (id) { var p = w.byId[id], I = p ? R.dipInfo(w, p, b) : null; if (p && p.owner !== (U.ME || me())) { bad.push('#' + id + ' is not your pet'); return; } if (pd[id]) { bad.push('#' + id + ' already has a dip waiting to confirm'); return; } if (!I || I.why) { bad.push('#' + id + ': ' + ((I && I.why) || 'not found')); return; }
+    ids.forEach(function (id) { var p = w.byId[id], I = p ? R.dipInfo(w, p, b) : null; if (p && p.owner !== (U.ME || me())) { bad.push('#' + id + ' is not your pet'); return; } if (pd[id]) { bad.push('#' + id + ' already has a dip waiting to confirm'); return; } var cw = I && !I.why && dipCapWhy(p, b); if (!I || I.why || cw) { bad.push('#' + id + ': ' + ((I && I.why) || cw || 'not found')); return; }
       plans.push({ tag: I.tag, amount: R.DIP_COST, petIds: [id], label: 'Dip #' + id + ': cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks' }); });
     if (!plans.length) { if (U.toast) U.toast('🛁 ' + (bad[0] || 'no pet to dip')); return; }
     var first = w.byId[plans[0].petIds[0]], n = plans.length;
@@ -132,6 +134,6 @@
   function headline(code, b) { var short = { spam: ['2 gear', '1 gear'], kek: ['2 rare gear', '1 rare gear'], mine: ['2 gold gear', '1 gold gear'], wiz: ['6 spins', '3 spins'], cold: ['Jackpot Egg', '1 spin'] }[code];
     if (!short) return null; var R = V(); if (shardsOn(b)) { var n = R.QUEST_SHARDS[code]; return { haul: short[0] + ' + ' + n[0] + '\ud83d\udca0', loot: (code === 'cold' ? '' : short[1] + ' + ') + n[1] + '\ud83d\udca0' }; }
     return { haul: short[0], loot: short[1] }; }
-  window.V2QuestClarity = { headline: headline, outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
+  window.V2QuestClarity = { headline: headline, dipCapWhy: dipCapWhy, outcomes: outcomes, lastLine: lastLine, timers: timers, paint: paint, dipGo: dipGo, dipPending: dipPending, MIRROR: MIRROR };
   if (document.body && $('breedPanel')) { setTimeout(paint, 600); setInterval(paint, 3000); }
 })();

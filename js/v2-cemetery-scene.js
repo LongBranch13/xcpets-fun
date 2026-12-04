@@ -323,6 +323,8 @@
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
     var FER = CE.FERAL || 432, CRU = CE.CRUMBLE || 432, food = v.mfed ? 100 : v.feral ? Math.round(100 * Math.max(0, v.crumbleIn) / CRU) : Math.round(100 * Math.max(0, v.hungerLeft) / FER);
     var foodTxt = v.mfed ? 'Never hungry' : v.feral ? 'Starving · dust (gone forever) in ' + tm(v.crumbleIn) : 'Feral in ' + tm(v.hungerLeft);
+    /* the bar's own label is 7px pixel type in a ~200px bar (cut off on tablets): keep it short; the full line stays in its title and aria label */
+    var foodBar = v.feral && !v.mfed ? 'Dust in ' + tm(v.crumbleIn) : foodTxt;
     var pts = res.points + (res.bonus || 0), ready = res.points >= min, haloPct = Math.min(100, Math.round(100 * res.points / min));
     var feed = function (main) { return '<button type="button" class="btn' + (main ? '' : ' ghost cv2-small') + '" data-zsac="zfeed" data-z="' + p.id + '" title="Sacrifice pets from your Discard pile to it, gone for good">🍖 Feed it' + (main ? ' <small>' + fmt(V.cemCost(w, 'zmeal', b)) + '</small>' : '') + '</button>'; };
     var halo = function (main) { return '<button type="button" class="btn' + (main ? '' : ' ghost cv2-small') + '" data-zsac="rpl" data-z="' + p.id + '" title="Sacrifice pets: Common ' + PTS[0] + ', Uncommon ' + PTS[1] + ', Rare ' + PTS[2] + ', Legendary ' + PTS[3] + ' halo points (gear: on its card in My Pets)">' + art('halo', 12) + ' Add halo points' + (main ? ' <small>' + fmt(V.cemCost(w, 'rpl', b)) + '</small>' : '') + '</button>'; };
@@ -352,7 +354,7 @@
       '<div class="cv2-zrow"><span class="cv2-state s-' + st0[0] + '">' + st0[1] + '</span> <span class="cv2-lvl">' + esc(String(v.milestone || '').toUpperCase()) + ' · ⚡ ' + fmt(v.power) + '</span></div>' +
       '<div class="small muted" title="Power compared with when it died; it can grow to ' + v.cap + ' times">' + v.times.toFixed(2) + '× its death power (max ' + v.cap + '×)</div>' +
       (R.eraChip ? R.eraChip(w, p) : '') +
-      '<div class="cv2-bar cv2-food' + (v.feral ? ' bad' : st0[0] === 'hungry' ? ' warn' : '') + '" role="img" aria-label="' + esc(foodTxt) + '" title="' + esc(foodTxt) + (v.mfed ? '' : ' (' + fmt(v.feral ? v.crumbleIn : v.hungerLeft) + ' blocks)') + '"><i style="width:' + food + '%"></i><em>' + esc(foodTxt) + '</em></div>' +
+      '<div class="cv2-bar cv2-food' + (v.feral ? ' bad' : st0[0] === 'hungry' ? ' warn' : '') + '" role="img" aria-label="' + esc(foodTxt) + '" title="' + esc(foodTxt) + (v.mfed ? '' : ' (' + fmt(v.feral ? v.crumbleIn : v.hungerLeft) + ' blocks)') + '"><i style="width:' + food + '%"></i><em>' + esc(foodBar) + '</em></div>' +
       (v.mfed && !res.min ? '' : '<div class="cv2-bar cv2-halobar" role="img" aria-label="Halo points ' + res.points + ' of ' + min + '"><i style="width:' + haloPct + '%"></i><em>Halo ' + res.points + (res.bonus ? ' + ' + res.bonus : '') + ' / ' + min + (ready ? ' · ready' : '') + '</em></div>') +
       (why ? '<p class="small cv2-why">' + why + '</p>' : '') + (acts ? '<div class="cv2-zact">' + acts + '</div>' : '') +
       '<div class="small muted cv2-zown">owner ' + esc(sa(p.owner)) + (mine ? ' (you)' : '') + (v.by && v.by !== p.owner ? ' · raised by ' + esc(sa(v.by)) : '') + (v.meals ? ' · ' + v.meals + ' meal' + (v.meals === 1 ? '' : 's') : '') + '</div></div>'; }

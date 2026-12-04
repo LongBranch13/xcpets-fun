@@ -188,6 +188,7 @@
     if (!w.cem && pack && pack.cem) w.cem = cemFill(pack.cem);
     coldInto(w, cold); /* groyper: Groyper's Cold Storage (community pet #7, Nov 24 2026); older summaries have none */
     topInto(w, summary);
+    walInto(w, summary);
     poolSwitches(w);
     return w;
   }
@@ -203,6 +204,16 @@
   function topInto(w, summary) {
     var T = topHold; if (!w || !T || !summary || !(T.tip > (summary.tip || 0))) return;
     coldInto(w, T.cold); if (T.community) w.community = T.community; if (T.fire) w.fire = T.fire; w._topTip = T.tip;
+  }
+  /* LIVE WALLET STATE (Dec 3 2026 flow audit): /xp/v1/mine also sends this wallet's entry in every address-keyed rules table (loot, spins,
+   * dust, pantry, grind, seasons...) and the community pet's record (tools/sync-server/checker.js walOf), so a Daily Loot prize, a gear roll,
+   * a Pantry top-up or a community feed shows when its block lands, not at the next world build. Laid over any world older than the answer. */
+  var walHold = null;
+  function walInto(w, summary) {
+    var H = walHold; if (!w || !H || !summary || !(H.tip > (summary.tip || 0))) return;
+    Object.keys(H.wal || {}).forEach(function (k) { var t = w[k]; if (t != null && (typeof t !== 'object' || Array.isArray(t))) return; t = Object.assign({}, t || {}); t[H.me] = H.wal[k]; w[k] = t; });
+    if (H.community && typeof H.community === 'object') w.community = H.community;
+    w._walTip = H.tip;
   }
   function topFresh() {
     var root = base(), rsig = last && last.man && last.man.rsig, have = Math.max((lastSummary && lastSummary.tip) || 0, topHold ? topHold.tip : 0);
@@ -1223,6 +1234,7 @@
           pets = pets.filter(function (p) { return p && (have[p.id] || p.art); });
           for (i = 0; i < pets.length; i++) if (!pets[i]) pets.splice(i--, 1);
         }
+        if (j.wal && typeof j.wal === 'object') { walHold = { tip: j.tip, me: me, wal: j.wal, community: j.community || null }; var cw = window.V2Mock && V2Mock.world && V2Mock.world(); if (cw && cw._view) walInto(cw, { tip: Math.min(cw.tip || 0, j.tip - 1) }); }
         takeMine({ mode: 'diff', pets: pets, total: pets.length || 1, last: true, fights: j.fights || [], deeds: j.deeds || {}, mythicOwners: j.mythicOwners || {}, breedReqs: j.breedReqs || null });
         liveTip = j.tip; liveStat.used++; liveStat.last = 'ok';
         noteHealth(j.tip);
@@ -1395,7 +1407,13 @@
     var behind = last && last.tip && view && view.tip ? last.tip - view.tip : 0;
     var lag = behind > 0 ? ' <span class="muted">(' + behind + ' block' + (behind === 1 ? '' : 's') + ' behind the tip)</span>' : '';
     var newRules = last && last.man && last.man.other ? ' <span class="muted">(built just before the latest rules update; the new world is on its way)</span>' : '';
-    bar.innerHTML = 'Published world at block <b id="splitViewTip"></b>' + lag + newRules + '. <button type="button" class="q" id="splitVerify">Verify</button>';
+    /* quiet-status (Dec 3 2026 flow audit, phone play-through): on every page this was a full-width line of server words above the game
+     * ('Published world at block 978632. Verify') under the 'Up to date · block' line that already says the same to a player. When the
+     * world is current it shrinks to one small Verify link; behind or built before a rules update, it says so in full as before. */
+    var quiet = !lag && !newRules; bar.classList.toggle('sv-quiet', quiet);
+    bar.style.padding = quiet ? '0 10px' : '6px 10px'; bar.style.textAlign = quiet ? 'right' : 'center'; bar.style.background = quiet ? 'transparent' : '#1d1b2e';
+    bar.innerHTML = quiet ? '<span class="sv-pub" style="font-size:11px;opacity:.8" title="This page shows the published world at this block. Verify replays the newest burns in your browser to check it.">world <b id="splitViewTip"></b> · <button type="button" class="q" id="splitVerify" style="font-size:11px;padding:0 6px;min-height:0">Verify</button></span>'
+      : 'Published world at block <b id="splitViewTip"></b>' + lag + newRules + '. <button type="button" class="q" id="splitVerify">Verify</button>';
     var t = document.getElementById('splitViewTip');
     if (t) t.textContent = String(view && view.tip || '');
     document.getElementById('splitVerify').onclick = function () { var b = document.getElementById('splitVerify'); if (b) b.disabled = true; startVerify(); };
@@ -1631,21 +1649,33 @@
       for (k = 0; k < n; k++) w.items['hf' + p.id + ':' + k] = { gid: 'hf' + p.id + ':' + k, on: p.id, tier: k ? 0 : t, legendary: 0, item: 'hof', owner: p.owner };
     }
   }
+  var RANK_SLICE = 20000;
   function loadRank(onProg) {
     var folder = viewFolder;
     boardP = getJson(folder + 'view/rank.json', 20000, false).then(function (rank) {
       if (!rank || !rank.pets) return null;
       viewOwners = rank.owners || viewOwners;
       rankHashes = rank.hashes || [];
-      var pets = [], i, row;
-      for (i = 0; i < rank.pets.length; i++) { if ((rank.pets[i].id | 0) === 1765) continue; row = expandRank(rank.pets[i], rank.tip || (lastSummary && lastSummary.tip) || 0); pets.push(row); }
-      boardBytes += 1; boardFiles += 1;
-      if (onProg) onProg(1, pets.length);
-      var w = publishBoard(pets, {});
-      hangHof(w, pets);
-      w._bits = 1;
-      if (window.V2Mock && V2Mock.setViewWorld) V2Mock.setViewWorld(w);
-      return w;
+      /* rank-pick-1203 (Dec 3 2026, fresh-eyes replay audit: picking a species froze ranking.html ~0.9 s on a phone): the ~243k rows are
+       * expanded in slices of RANK_SLICE with a pause between, so the page keeps answering taps and shows the count while it reads. */
+      var pets = [], i = 0, row, tipR = rank.tip || (lastSummary && lastSummary.tip) || 0, src = rank.pets;
+      return new Promise(function (done) {
+        (function slice() {
+          var end = Math.min(src.length, i + RANK_SLICE);
+          for (; i < end; i++) { if ((src[i].id | 0) === 1765) continue; row = expandRank(src[i], tipR); pets.push(row); }
+          if (i < src.length) { if (onProg) onProg(1, pets.length); setTimeout(slice, 0); return; }
+          done();
+        })();
+      }).then(function () {
+        rank = src = null;
+        boardBytes += 1; boardFiles += 1;
+        if (onProg) onProg(1, pets.length);
+        var w = publishBoard(pets, {});
+        hangHof(w, pets);
+        w._bits = 1;
+        if (window.V2Mock && V2Mock.setViewWorld) V2Mock.setViewWorld(w);
+        return w;
+      });
     }, function () { boardP = null; return null; });
     return boardP;
   }

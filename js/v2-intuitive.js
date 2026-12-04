@@ -229,7 +229,7 @@
     if (!box) { box = d.createElement('p'); box.id = 'ipNba'; box.className = 'small ip-nba'; var tabs = pp.querySelector('.pettabs'); pp.insertBefore(box, tabs ? tabs.nextSibling : pp.firstChild.nextSibling);
       box.addEventListener('click', function (e) { var a = e.target.closest('[data-ipnba]'), x = e.target.closest('.ip-x'); if (x) { ls('xcpets-ip-nba', String(day)); box.remove(); return; } if (!a) return; e.preventDefault();
         if (a.getAttribute('data-ipnba') === 'urgent') { var s = $('fSort'); s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); }
-        else { var fb = $('bFeedHungry'); if (fb) { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } }); }
+        else { var fb = $('bFeedHungry'); if (fb) { if (!fb.getClientRects().length) { if (!fb.disabled) fb.click(); } else { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } /* hungry-tile (Dec 3 2026 flow audit): Feed all hungry lives in the folded ⚙️ More, so scrolling to it was a dead tap; a hidden button is pressed instead (its Sign sheet shows the cost and Cancel) */ } }); }
     box.innerHTML = line + ' <button type="button" class="q ip-x" aria-label="Hide until tomorrow">✕</button>'; }
 
   // ------------------------------------------------------------------ item 3 + 4: chips and care line on the cards (+ detail)
