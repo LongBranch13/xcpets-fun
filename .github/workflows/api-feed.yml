@@ -118,11 +118,17 @@ jobs:
       # ~5 min by itself, so each run checks HatchBot's memory against the feed and starts HatchBot when it is behind (tools/hatchbot-watchdog.js).
       - uses: actions/checkout@v4
         if: always() && steps.need.outputs.build != '1'
-        with: { ref: main, sparse-checkout: tools/hatchbot-watchdog.js, sparse-checkout-cone-mode: false }
+        with: { ref: main, sparse-checkout: "tools/hatchbot-watchdog.js\ntools/watch-clock.js", sparse-checkout-cone-mode: false }
       - name: HatchBot watchdog
         if: always()
         env: { GH_TOKEN: '${{ github.token }}' }
         run: node tools/hatchbot-watchdog.js || true
+      # Dec 3 2026 (alerts audit): GitHub's cron barely fires here (world watch ran on its 15-minute timer 4 times in 3 days), so this
+      # loop is also the clock for the watch workflows: anything overdue with nothing queued or running is started (tools/watch-clock.js).
+      - name: Watch clock
+        if: always()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: node tools/watch-clock.js || true
       - name: Keep the backup going while the server's feed is down
         # (Nov 24 2026: the switch is read in the shell. In a GitHub `if:` an unset variable is '' and '' != '0' is false, because
         # both turn into the number 0, so the step was always skipped and the loop never ran.)

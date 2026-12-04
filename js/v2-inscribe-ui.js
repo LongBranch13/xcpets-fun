@@ -27,10 +27,10 @@
   /* ---- canonical render: the ONLY art source (inscribing AND validating others' inscriptions) ---- */
   var wcache = {};
   function worldAt(b, ops) { var k = b + '|' + JSON.stringify(ops); if (!wcache[k]) { if (Object.keys(wcache).length > 24) wcache = {}; wcache[k] = E.replayAt(b, ops); } return wcache[k]; }
-  function canonical(m) { var w0 = worldAt(m.b, []), p0 = w0.byId ? w0.byId[m.pet] : w0.pets.filter(function (q) { return q.id === m.pet; })[0];
+  function canonical(m) { var w0 = worldAt(m.b, []), p0 = w0.byId ? w0.byId[m.pet] : w0.pets.filter(function (q) { return q.id === m.pet; })[0]; /* whole-world-ok: fallback for a world without byId (node tools) */
     if (!p0) return { error: 'pet #' + m.pet + ' does not exist at block ' + m.b }; if (p0.dead || p0.released) return { error: 'pet #' + m.pet + ' is not alive at block ' + m.b };
     var ops = (m.g || []).map(function (x) { return { kind: 'equip', owner: p0.owner, petId: m.pet, slot: x[0], gid: x[1], block_index: m.b }; });
-    var w = ops.length ? worldAt(m.b, ops) : w0, p = w.byId ? w.byId[m.pet] : w.pets.filter(function (q) { return q.id === m.pet; })[0], fr = distinctFrames(R.petFrames(p, w, { noHunger: true }).map(toF));
+    var w = ops.length ? worldAt(m.b, ops) : w0, p = w.byId ? w.byId[m.pet] : w.pets.filter(function (q) { return q.id === m.pet; })[0], fr = distinctFrames(R.petFrames(p, w, { noHunger: true }).map(toF)); /* whole-world-ok: fallback for a world without byId (node tools) */
     if (m.f >= fr.length) return { error: 'frame ' + m.f + ' does not exist' };
     return { pet: p, world: w, frames: fr, frame: I.stampName(fr[m.f], p.name, m.s), owner: E.addrOf(p.owner), ownerKey: p.owner }; }
   function inflate(z) { if (E.inflate) return E.inflate(z); var ds = new DecompressionStream('deflate'), s = new Blob([z]).stream().pipeThrough(ds); return new Response(s).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
@@ -178,7 +178,7 @@
       $('inscPetList').innerHTML = (mineL.length ? mineL.map(function (c) { return '⛓️ <b>Inscription #' + c.n + '</b> (' + c.perPet + ' of this pet) · block ' + c.height + ' · ' + inscLink(c.revealTxid); }).join('<br>') : 'Art: hosted (not inscribed yet).') +
         (pend.length ? '<br>⏳ ' + pend.length + ' pending (unconfirmed)' : ''); }, function (e) { $('inscPetList').textContent = 'Could not read inscriptions: ' + e.message; }); }
   function page() {
-    var w = M.world(), sel = $('inscPet'), mine = w.pets.filter(function (p) { return I.checkRequest({ petId: p.id }, w, M.ME).ok; });
+    var w = M.world(), sel = $('inscPet'), mine = V2Own.ownerPets(w, M.ME).filter(function (p) { return I.checkRequest({ petId: p.id }, w, M.ME).ok; });
     sel.innerHTML = mine.length ? mine.map(function (p) { return '<option value="' + p.id + '">#' + p.id + ' ' + esc(p.name) + ' (' + esc((V.petSpeciesLabel ? V.petSpeciesLabel(p) : V.speciesLabel(p.species))) + ', ' + esc(p.stageName) + ')</option>'; }).join('') : '<option value="">(no pets yet: connect your wallet on Play)</option>';
     $('inscGo').onclick = function () { if (!/^[1-9]\d*$/.test(sel.value)) return fail('Pick one of your pets.'); request({ petId: Number(sel.value) }, function () { regP = null; page(); }); };
     if ($('inscRecover')) recoverPanel($('inscRecover'));
