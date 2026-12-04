@@ -159,7 +159,7 @@
     for (y = 0; y < N; y++) { var row = A[y], L = -1, R = -1; for (x = 0; x < N; x++) if (SUIT[row[x]]) { if (L < 0) L = x; R = x; }
       if (L < 0) continue; for (x = L; x <= R; x++) if (SUIT[row[x]] && (x - L < 3 || R - x < 3)) row[x] = (x - L < 3 ? (x - L === 1 ? 'd' : 'D') : (R - x === 1 ? 'd' : 'D')); } // open hoodie
     return A; }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function stage0(s) { return s >= 4 ? elder() : grid(GRID[s]); }
   var CACHE = {};
   function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, key = s + ':' + f; if (CACHE[key]) return CACHE[key].map(function (r) { return r.slice(); });

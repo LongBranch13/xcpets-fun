@@ -28,7 +28,7 @@
   function both(g, x, y, k) { set(g, x, y, k); set(g, mir(x), y, k); }
   function outline(g) { var o = g.map(function (r) { return r.slice(); }); for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (!g[y][x]) {
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { var X = x + d[0], Y = y + d[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X]; })) o[y][x] = 'n'; } return o; }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   /* scale shading: scallop rows, lit left, shaded right */
   function scale(x, y, x0, x1) { var w = x1 - x0, t = (x - x0) / Math.max(1, w); if (t < 0.18) return 'L'; if (t > 0.8) return 'o';
     return ((y % 3 === 0) && ((x + (y % 6 === 0 ? 0 : 2)) % 4 === 0)) ? 'o' : 'O'; }
