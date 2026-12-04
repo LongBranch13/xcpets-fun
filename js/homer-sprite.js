@@ -58,7 +58,13 @@
   function outline(g, nm) { var o = g.map(function (r) { return r.slice(); });
     for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (!g[y][x] && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (q) { var X = x + q[0], Y = y + q[1]; return X >= 0 && Y >= 0 && X < N && Y < N && g[Y][X] && g[Y][X] !== 'n' && !(nm && nm[Y][X]); })) o[y][x] = 'n';
     return o; }
-  function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, g, nm = null;
+  /* tap-robot-1204: base() depends only on (stage, frame) but was traced again for every picture (2-3 times per Homer hybrid drawing; the Breed
+   * picker spent ~0.8 s of a 3.4 s freeze here as gmoney). Kept per stage/frame; each caller gets its own copy because draw() writes into it. */
+  var BASE_C = {};
+  function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, k = s + '|' + f, b = BASE_C[k];
+    if (s > 0) HX2 = 3.6 + HSX[s] / SCALE[s]; /* the same side effect base0 has, for code that reads HX2 after it */
+    if (!b) b = BASE_C[k] = base0(s, f); return b.map(function (r) { return r.slice(); }); }
+  function base0(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, g, nm = null;
     if (s === 0) g = egg(f);
     else { var t = SCALE[s], dy = f === 1 ? -1 : 0; g = []; nm = []; HX2 = 3.6 + HSX[s] / t; /* v11: whole-pixel head shift per stage, so the face raster is unchanged */
       for (var y = 0; y < N; y++) { g.push([]); nm.push([]); for (var x = 0; x < N; x++) { var sx = 15 + (x + 0.5 - 15) / t, sy = 28.5 + (y - dy + 0.5 - 28.5) / t; g[y].push(y - dy > 29 ? null : keyAt(sx, sy, s, f === 2)); nm[y].push(y - dy <= 29 && !head(HX + (sx - HX2) / HK, HY + (sy - HY2) / HK) && inNose(HX + (sx - HX2) / HK, HY + (sy - HY2) / HK)); } }
