@@ -24,7 +24,7 @@
   function paint(el, o) { var h = '<div class="pb-what">' + o.what + '</div><div class="pb-chips">' + (o.chips || []).map(function (c) { return '<span class="pb-chip">' + c + '</span>'; }).join('') + '</div>' +
       (o.btn ? '<button type="button" class="pb-go">' + esc(o.btn) + '</button>' : '');
     if (el._h !== h) { el.innerHTML = h; el._h = h; } var b = el.querySelector('.pb-go'); if (b) b.onclick = o.on; }
-  function mineLive(w, ME) { var U = window.V2UI; return (U && U.mine ? U.mine(w) : w.pets.filter(function (p) { return p.owner === ME; })).filter(function (p) { return !p.dead && !p.released; }); }
+  function mineLive(w, ME) { var U = window.V2UI; return (U && U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).filter(function (p) { return !p.dead && !p.released; }); }
   function fight(w, ME, b) { var V = window.V2Rules, el = mount('#arStage', 'pbFight'); if (!el) return;
     if (!ME) return paint(el, { what: 'Burn to fight another keeper’s pet. The winner takes the pot. <b>Connect a wallet</b> to pick a fighter, or type an address below to look around.', chips: [] });
     var mine = mineLive(w, ME), ready = 0, won = 0, lost = 0, open = 0, mineIds = {}; mine.forEach(function (p) { mineIds[p.id] = 1; if (V.fightable && !V.fightable(p, b)) ready++; });

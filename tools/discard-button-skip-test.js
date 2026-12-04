@@ -39,7 +39,7 @@ const V = { hdOn: () => true, ACTIVATE_ONCHAIN_DISCARD_BLOCK: 1, hdPlan: (w, me,
     why: 'This selection does not fit in one 34-byte burn. These 2 burns are exact.' }; } };
 const ctx = vm.createContext({ console, ME, V, V2Own: own.V2Own, S: { tip: 977600 }, world: () => w, fmt: n => Number(n).toLocaleString('en-US'),
   hdSettleThen: () => false, runLiveElsewhere: () => false, ME: 'me', S: { rows: [] }, myPendingTags: () => pendTags, loadResume: () => saved, saveResume: (t, r) => { saved = r && r.length ? { title: t, plans: r } : null; }, toast: m => toasts.push(m), confirmPlans: (t, plans) => { sheet = { t, plans }; }, noteHuSent() {}, window: {},
-  hiddenIds: () => JSON.parse(st['xcpets-hidden-mainnet-' + ME]), isKept: () => false, onChainDiscarded: p => own.V2Own.onChain(p, ME),
+  hiddenIds: () => JSON.parse(st['xcpets-hidden-mainnet-' + ME]), hidRO: () => JSON.parse(st['xcpets-hidden-mainnet-' + ME]), isKept: () => false, keptRead: () => ({ raw: '[]', l: [] }), onChainDiscarded: p => own.V2Own.onChain(p, ME),
   document: { createElement: () => ({ querySelector: () => null, set innerHTML(h) { ctx.__html = h; } }) } });
 vm.runInContext(['hdConfirming', 'hdWaitNote', 'chainDiscardIds', 'chainDiscardBar', 'resumeGo', 'resumeLeft', 'pendTx', 'hexTag', 'zBrowserOnly', 'zPermHtml'].map(fn).join('\n') + '\nthis.cd = chainDiscardIds; this.bar = chainDiscardBar; this.resumeGo = resumeGo; this.zbo = zBrowserOnly; this.zperm = zPermHtml;', ctx);
 

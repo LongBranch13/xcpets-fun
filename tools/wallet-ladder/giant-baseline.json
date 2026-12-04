@@ -1,0 +1,124 @@
+{
+ "note": "wallet-ladder giant ratchet: worst accepted numbers per page (tools/wallet-ladder/run.js --write-baseline). Lower them after a fix; never raise one without a reason in why.",
+ "target": {
+  "longestMs": 200
+ },
+ "cpu": 4,
+ "idle": 15,
+ "pages": {
+  "giant | play.html | phone": {
+   "longest": 1810,
+   "blocked": 9039,
+   "idleBusy": 864,
+   "idleLongest": 141,
+   "tapMs": 408,
+   "secs": 43.3
+  },
+  "giant | cemetery.html | phone": {
+   "longest": 974,
+   "blocked": 2016,
+   "idleBusy": 0,
+   "idleLongest": 0,
+   "secs": 28.7
+  },
+  "giant | breed.html | phone": {
+   "longest": 2587,
+   "blocked": 10642,
+   "idleBusy": 169,
+   "idleLongest": 60,
+   "secs": 34.7
+  },
+  "giant | fight.html | phone": {
+   "longest": 2094,
+   "blocked": 8894,
+   "idleBusy": 108,
+   "idleLongest": 57,
+   "secs": 33.4
+  },
+  "giant | raid.html | phone": {
+   "longest": 1961,
+   "blocked": 7499,
+   "idleBusy": 52,
+   "idleLongest": 52,
+   "secs": 31.9
+  },
+  "giant | shop.html | phone": {
+   "longest": 928,
+   "blocked": 1228,
+   "idleBusy": 0,
+   "idleLongest": 0,
+   "secs": 28.7
+  },
+  "giant | index.html | phone": {
+   "longest": 1133,
+   "blocked": 2205,
+   "idleBusy": 315,
+   "idleLongest": 120,
+   "secs": 19.4
+  },
+  "giant | pet.html?id=42 | phone": {
+   "longest": 316,
+   "blocked": 395,
+   "idleBusy": 53,
+   "idleLongest": 53,
+   "secs": 25.4
+  },
+  "biggest | play.html | phone": {
+   "longest": 1374,
+   "blocked": 6377,
+   "idleBusy": 502,
+   "idleLongest": 89,
+   "tapMs": 276,
+   "secs": 39.6
+  },
+  "biggest | cemetery.html | phone": {
+   "longest": 796,
+   "blocked": 1807,
+   "idleBusy": 0,
+   "idleLongest": 0,
+   "secs": 29.7
+  },
+  "biggest | breed.html | phone": {
+   "longest": 1808,
+   "blocked": 7442,
+   "idleBusy": 322,
+   "idleLongest": 65,
+   "secs": 32.4
+  },
+  "biggest | fight.html | phone": {
+   "longest": 1361,
+   "blocked": 7348,
+   "idleBusy": 106,
+   "idleLongest": 54,
+   "secs": 31.8
+  },
+  "biggest | raid.html | phone": {
+   "longest": 1058,
+   "blocked": 4762,
+   "idleBusy": 0,
+   "idleLongest": 0,
+   "secs": 29.4
+  },
+  "biggest | shop.html | phone": {
+   "longest": 1215,
+   "blocked": 2104,
+   "idleBusy": 0,
+   "idleLongest": 0,
+   "secs": 29.5
+  },
+  "biggest | index.html | phone": {
+   "longest": 953,
+   "blocked": 1978,
+   "idleBusy": 277,
+   "idleLongest": 108,
+   "secs": 19.5
+  },
+  "biggest | pet.html?id=1111 | phone": {
+   "longest": 571,
+   "blocked": 1154,
+   "idleBusy": 102,
+   "idleLongest": 52,
+   "secs": 26.3
+  }
+ }
+}

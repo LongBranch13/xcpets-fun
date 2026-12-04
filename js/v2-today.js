@@ -173,7 +173,7 @@
     var m = me(), c = $('todayCard');
     if (!w || !w.pets || !m) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     var dcb = $('dcBtn'), LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (dcb && !dcb.disabled ? 1 : 0) + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
-    var day = Math.floor((w.tip || 0) / BPD), L = w.pets.filter(function (p) { return V2Own.isLiving(p, m); });
+    var day = Math.floor((w.tip || 0) / BPD), L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
     var feedAll = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; return true; } return false; }).length; /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
