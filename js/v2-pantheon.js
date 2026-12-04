@@ -257,7 +257,10 @@
       if (el) { el.classList.add('pn-new'); el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); }
       say((seat.name || ('#' + seat.petId)) + ' took Seat ' + G.ROMAN[seat.n - 1] + ' of XXI. Homer Pepe is singing the new book.');
       setTimeout(function () { reveal(seat, done); }, reduced() ? 0 : 900); }
-    function run(list, animOk) { var i = 0; function next() { if (i >= list.length) { locked = false; var h2 = hashRef(), last = list[list.length - 1]; if (h2 && (!last || h2.n !== last.n)) goHash(h2); return; }
+    /* Dec 3 2026 (fresh-eyes run: the page opened halfway down, at Seat XVIII): the ceremony scrolls to the seat and then to Homer's book far
+     * below, and left the player there. When it ends, the page goes back to where the player was, unless a #seat-N / #book-N link asked for a place. */
+    var y0 = window.scrollY || 0;
+    function run(list, animOk) { var i = 0; function next() { if (i >= list.length) { locked = false; var h2 = hashRef(), last = list[list.length - 1]; if (h2 && (!last || h2.n !== last.n)) goHash(h2); else if (!h2 && list.length) { try { window.scrollTo({ top: y0, behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, y0); } } return; }
       var seat = list[i++]; mark(seat); var ev = { kind: 'mgrise-win', id: seat.petId, seat: seat.n, roll: seat.roll != null ? seat.roll : 1873, need: seat.need != null ? seat.need : 2500, block: seat.block, tx: seat.tx };
       function after() { glowAndVerse(seat, next); } if (animOk) playRise(ev, after); else after(); } next(); }
     function arm() { if (document.prerendering) { document.addEventListener('prerenderingchange', arm, { once: true }); return; } locked = true; whenAnims().then(function (ok) { run(queue, ok); }); }
