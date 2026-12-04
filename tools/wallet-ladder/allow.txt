@@ -1,2 +1,5 @@
 # Known, accepted wallet-ladder findings: one per line, any part of "rung | page | size | kind" (see run.js keyOf).
 # Keep this short: fix the screen instead. Each line says who owns it and why.
+# Dec 4 2026, owner: the "Make GitHub checks fast" thread (merging the Today "Do it all in one burn" button into Daily chores, after PR 510).
+# Daily Loot's button counts every hungry pet itself; Daily chores signs its own plan (first Mythic hold, discards). Remove this line with that fix.
+numbers-differ | Daily chores (one burn)
