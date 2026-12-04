@@ -55,6 +55,8 @@
   if (SND()) SND().sub(function () { paint(); });
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-sfx]'); if (b) { e.preventDefault(); e.stopPropagation(); S.set(!on()); if (on()) S.coin(); return; }
     if (e.target.closest && e.target.closest('#arVoice')) setTimeout(paint, 0); }, true);
-  if (window.V2Wallet && V2Wallet.send && !V2Wallet.send._sfx) { var orig = V2Wallet.send; V2Wallet.send = function () { var p = orig.apply(this, arguments); if (p && p.then) p.then(function (r) { if (r && r.txid) S.coin(); return r; }, function () { }); return p; }; V2Wallet.send._sfx = 1; }
+  /* the coin clink wraps V2Wallet.send; a page may load this file before v2-wallet.js, so try again once the page has loaded */
+  function wrapSend() { if (window.V2Wallet && V2Wallet.send && !V2Wallet.send._sfx && !V2Wallet._sfx) { var orig = V2Wallet.send; V2Wallet.send = function () { var p = orig.apply(this, arguments); if (p && p.then) p.then(function (r) { if (r && r.txid) S.coin(); return r; }, function () { }); return p; }; V2Wallet.send._sfx = 1; V2Wallet._sfx = 1; } }
+  wrapSend(); try { document.addEventListener('DOMContentLoaded', wrapSend); window.addEventListener('load', wrapSend); } catch (e) { }
   window.V2Sfx = S;
 })();
