@@ -12,7 +12,7 @@ const MAPS={
 if(require.main===module)Object.keys(MAPS).forEach(f=>{const [def,map]=MAPS[f];const to=t=>t.indexOf('.html')>0?t:'guide.html#'+t;
 const html=`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>XCPETS Guide</title><link rel="canonical" href="https://xcpets.fun/${to(def)}"><meta name="robots" content="noindex">
+<title>XCPETS Guide</title><link rel="canonical" href="https://xcpets.fun/${to(def)}"><meta name="robots" content="noindex"><meta name="xcpets-redirect" content="${to(def)}">
 <!-- guide-redirect-1205 (Jake Dec 5 2026, "the rules section is confusing and hard to navigate"): this page moved into ONE Guide (guide.html) + Exact rules (rules.html). Old links and their #anchors land on the matching chapter. Made by tools/build-guide-redirects.js. -->
 <script>(function(){var M=${JSON.stringify(map)},h=(location.hash||'').slice(1),t=M[h]||'${def}';location.replace(t.indexOf('.html')>0?t:'guide.html#'+t);})();</script>
 <meta http-equiv="refresh" content="1;url=${to(def)}">
