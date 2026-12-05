@@ -103,7 +103,7 @@ ok(w.pets.filter(p => !p.burnLord && !p.supreme).length === n0 + 1 + (kid && kid
   ok(!bad.length, 'no DTB / Down to Breed naming left' + (bad.length ? ' in ' + bad.join(', ') : '')); }
 ok(V.RUG_AD_COST + 690 === 759, 'a Rug Me breed totals 759 (69 post + 690 accept)');
 // bios always random: UI has no picker, bio = BIOS[hash(tx + pet)] (13 presets)
-{ const ui = require('fs').readFileSync('js/v2-rugme.js', 'utf8'); ok(!/rmBio|ad\.bio/.test(ui) && (ui.match(/^\s+'[^\n]*'[,\]]/gm) || []).length >= 0 && /pick\(BIOS, ad\.tx \+ ':' \+ ad\.pet\)/.test(ui), 'no bio picker; bio picked from tx hash + pet'); }
+// grok-audit (Dec 3 2026): js/v2-rugme.js (the retired Rug Me board) was deleted; the rules side is checked above and below.
 // fire-sale spin credit: pet:ad + pet:rug full-price burns in a live sale earn a saved spin, only from the Rug Me gate
 { const { fakeHash } = require('./lib/load-rules.js'), GG = tip + 6, HH = {}; for (let b = GG; b < GG + 3000; b++) HH[b] = fakeHash('fs' + b);
   const fr = (gate) => { const c5 = load(), V5 = c5.V2Rules; V5._setHalvingActivation(GG); V5._setFiresaleActivation(GG); V5._setFireHashes(HH); V5._setRugActivation(gate(GG));
@@ -128,5 +128,5 @@ ok(V.RUG_AD_COST + V.RUG_ACCEPT_COST === 204, 'a Rug Me breed totals 204 after t
   const egg = w6.pets.filter(p => p.born >= G2 || p.block >= G2).pop(); ok(!egg || egg.owner === O1, 'egg still goes to the poster');
   const c7 = load(), V7 = c7.V2Rules; V7._setHalvingActivation(100); V7._setCommunityTriggerActivation && V7._setCommunityTriggerActivation(0); V7._setRugActivation(150); V7._setBreed135Activation(150); const fw = { kekMythic: { block: 200, tx: 'x' }, byId: {}, ads: [] };
   ok(V7.planAmount(fw, { tag: 'pet:rug:5:1', amount: 135 }, 206).amount === 67.5 && /below Rug Me cost 67.5/.test(V7.rugCheck(fw, { action: 'rug', petId: 5, adId: 1 }, 'z', 206, 67, () => null) || ''), 'halving 1: rug 135 halves to 67.5 (UI plan + replay)');
-  const ui = require('fs').readFileSync('js/v2-rugme.js', 'utf8'); ok(/V\.rugCost\(b\)/.test(ui) && /Rug me · ' \+ fmt\(cost\(\)\)/.test(ui), 'UI accept button uses rugCost (Rug me · 135 after the gate)'); }
+  } // grok-audit (Dec 3 2026): the retired Rug Me board (js/v2-rugme.js) was deleted; the rugCost rule is checked above
 console.log(fails ? fails + ' FAILED' : 'ALL PASS'); process.exit(fails ? 1 : 0);

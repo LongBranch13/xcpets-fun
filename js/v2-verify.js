@@ -56,7 +56,7 @@
         paint(r.p, null, r.tip); }, function () { if (my === pubSeq && !world()) err.textContent = 'Still reading the chain. This pet shows when it is done.'; });
       return; }
     var p = W.byId[id];
-    if (!p) { out.hidden = true; cur.src = null; err.textContent = 'There is no pet #' + id + ' (yet). The newest pet is #' + fmt(W.pets.length ? W.pets[W.pets.length - 1].id : 0) + '.'; return; }
+    if (!p) { out.hidden = true; cur.src = null; err.textContent = 'There is no pet #' + id + ' (yet). The newest pet is #' + fmt(Math.max(W.pets.length ? W.pets[W.pets.length - 1].id : 0, (W._counts && W._counts.n) || 0)) + '.' /* grok-audit (Dec 3 2026): a fast world's last loaded pet is not the newest pet; summary n = every pet ever (ids run 1..n) */; return; }
     paint(p, W, 0); }
   /* w = this tab's own replay; w null = the game server's copy at block pubTip */
   function paint(p, w, pubTip) {
