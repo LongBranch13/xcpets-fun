@@ -30,7 +30,11 @@ const V = ctx.V2Rules, E = ctx.LiveEngine, P = ctx.V2Pantry;
 ok(P && typeof P.canEat === 'function', 'js/v2-pantry.js exports canEat (the picker\'s one "can the Pantry feed it" answer)');
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8'));
-const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip, nb = tip + 1;
+const rows0 = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index);
+/* fixtures age: the list fills at tip+1 and the discard lands at tip+2 before the next serving; when the game day rolls inside that window
+ * the serving comes first and the discard is refused (tip 978,891, Dec 5 2026). Start from a tip whose next 3 blocks share its game day. */
+const tip = require('./lib/live-pick').dayTip(V, boot.tip, 3), rows = rows0.filter(r => r.block_index <= tip), nb = tip + 1;
+if (tip !== boot.tip) console.log('  tip ' + boot.tip + ' is at a game-day roll: testing from ' + tip);
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 const fopts = t => Object.assign(opts(t), { _forkUse: tip });
 let tx = rows[rows.length - 1].tx_index + 1;

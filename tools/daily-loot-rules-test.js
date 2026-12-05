@@ -12,7 +12,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); 
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
-const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
+const rows0 = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip0 = boot.tip || rows0[rows0.length - 1].block_index;
+/* fixtures age: the claim lands at tip+1 and "claimed today" is read at tip+2, one game day; at tip 978,891 the day rolled at 978,893 (Dec 5 2026) */
+const tip = require('./lib/live-pick').dayTip(V, tip0, 3), rows = rows0.filter(r => r.block_index <= tip);
+if (tip !== tip0) console.log('  tip ' + tip0 + ' is at a game-day roll: testing from ' + tip);
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
