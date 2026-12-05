@@ -7,14 +7,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '..');
 let bad = 0; const ok = (c, m) => { if (!c) bad++; console.log((c ? 'ok   ' : 'FAIL ') + m); };
-const rm = fs.readFileSync(path.join(ROOT, 'js/v2-rugme.js'), 'utf8'), lf = fs.readFileSync(path.join(ROOT, 'js/v2-lowfriction.js'), 'utf8'), css = fs.readFileSync(path.join(ROOT, 'css/rugme.css'), 'utf8');
-ok(/V2Motel\.render = function \(\) \{ var r = mr\.apply\(this, arguments\); try \{ mount\(\); setTab\(st\.tab\);/.test(rm), 'rug me: every motel render re-runs setTab (retire gate re-checked once the chain tip is known)');
-ok(/function setTab\(t\) \{ var rt = !!\(V && V\.retireOn && V\.retireOn\(tip\(\) \+ 1\)\); if \(rt && t === 'rug'\) t = 'motel';/.test(rm), 'rug me: a retired Rug Me tab can never be opened (falls back to Check in)');
-ok(/x\.hidden = rt; x\.style\.display = rt \? 'none' : ''/.test(rm), 'rug me: the Rug Me tab is hidden (also against .btn display rules) once retired');
-ok(/if \(t === 'motel'\) goCheckIn\(\);/.test(rm) && /function goCheckIn\(\) \{ var sc = \$\('motelScene'\)/.test(rm) && /scrollIntoView\(\{ block: 'start'/.test(rm), 'check in: the 🛎️ Check in tab scrolls to the motel scene + dock');
-ok(/f\.focus\(\{ preventScroll: true \}\)/.test(rm), 'check in: focus moves to the first pet in the dock (keyboard / screen reader)');
-ok(/\.rm-tabs\.rm-solo \.btn\{opacity:1/.test(css), 'check in: retired bar shows one full-strength Check in button');
-ok(/pick\(BIOS, ad\.tx \+ ':' \+ ad\.pet\)/.test(rm) && /V\.rugCost\(b\)/.test(rm), 'rug me: rule-facing code strings unchanged');
+/* grok-audit (Dec 3 2026): the retired Rug Me board and its Check in tab bar (js/v2-rugme.js, css/rugme.css; the bar was hidden once Rug Me retired) were deleted, so only the dock checks remain. */
+const lf = fs.readFileSync(path.join(ROOT, 'js/v2-lowfriction.js'), 'utf8');
 ok(/function pool\(w\) \{ var a = dateFor\(w\); if \(!a\) return mine\(w\);/.test(lf), 'dock: step 1 lists your own pets, step 2 (guest 1 in) the date pool');
 ok(/Vr\.breedPicker\(w, U\(\)\.ME, tip\(w\), a, pend\(\)\)\.partners\.forEach/.test(lf) && /WC\.pl\.push\(x\.p\)/.test(lf), 'dock: the date pool comes from V2Rules.breedPicker partners (other players\' pets too)');
 ok(/rx = function \(p\) \{ return !!\(A && Vr\.resPairWhy && Vr\.resPairWhy\(A, p, T\)\); \}/.test(lf) && /!rx\(x\.p\)\) WC\.pl\.push/.test(lf), 'dock: never lists a mixed God / non-God pair (gods-breed-gods-1102)');
