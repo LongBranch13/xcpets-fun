@@ -388,7 +388,7 @@
     if (!R || typeof R.sendBlock !== 'function') return { err: gateErr(gateNo('judge', 'The game rules did not load on this page, so this burn can not be checked. Nothing was signed. Reload the page.')) };
     var pend = []; try { pend = (M.myPending ? M.myPending(me) : []).map(function (x) { return x.tag; }); } catch (e1) { pend = []; }
     var why; try { why = R.sendBlock(w, plan, tip, { me: me, pending: pend }); } catch (e2) { return { err: gateErr(gateNo('judge', 'The safety check hit an error on this burn (' + String(e2 && e2.message || e2).slice(0, 100) + '). Nothing was signed. Reload the page and try again.')) }; }
-    if (why) { var e3 = new Error(String(why) + '. Nothing was signed.'); e3.retry = false; e3.gate = 'rules'; return { err: e3 }; }
+    if (why) { presignNote(plan, why); var e3 = new Error(String(why) + '. Nothing was signed.'); e3.retry = false; e3.gate = 'rules'; return { err: e3 }; }
     return { judge: { tip: Number(w.tip) || tip, by: 'page' } }; }
   /* chores-fresh-1110: FRESH_MS is only for a read that has not verified. After S.verified, the rest is this device rebuilding pets.
    * That wait is not "the servers did not answer". Cancel (cancelP) still stops a burn that has not reached the wallet. */
@@ -423,6 +423,13 @@
    * new token was never in it. Every pet:deed burn, from any page, now reads the token's first issuance live here and carries it on the plan
    * (V2Rules.deedIssFields); the rules' dry run checks THAT issuance (creator, locked, 1 unit, description, confirmed). Nothing is signed if
    * the token can't be read. */
+  /* BLOCKED-ACTION WATCH (Dec 5 2026: every tokenize tie was refused before signing for 2 days and nobody knew). Every refusal by the
+   * pre-sign rules check is reported as 'presign.<action>' with numbers, tokens and addresses masked, so the same refusal from any wallet
+   * counts as one. HatchBot's worker alerts when a refusal that reads like missing data / a system fault ('not found', 'not loaded',
+   * 'could not', 'error', 'retry') is reported on two days running (hatchbot/page-alert.js stuckDue). Report only, never changes a burn. */
+  function presignMask(t) { return String(t || '').replace(/\b(bc1|tb1)[a-z0-9]{20,90}\b/gi, '<addr>').replace(/\bA\d{12,21}\b/g, '<token>').replace(/\d[\d,.]*/g, 'N').slice(0, 200); }
+  function presignNote(plan, why) { try { var R = win.V2Rules, t = R && R.parseTag && plan && typeof plan.tag === 'string' ? R.parseTag(plan.tag) : null;
+    if (typeof xcErr === 'function') xcErr('presign.' + (t && t.action ? String(t.action).replace(/[^a-z0-9]/gi, '') : 'other'), new Error(presignMask(why))); } catch (e) { } }
   function tieIss(plan) { var R = win.V2Rules, S = win.V2Sales, t = null;
     try { t = plan && typeof plan.tag === 'string' && R && R.parseTag ? R.parseTag(plan.tag) : null; } catch (e) { t = null; }
     if (!t || t.action !== 'deed' || plan.issAsset === t.asset) return Promise.resolve(plan);
@@ -471,7 +478,7 @@
       var stopTick = function (x) { if (tick) clearTimeout(tick); tick = null; return x; };
       return Promise.race([cancelP(), withTimeout(V2Split.checkPlans([plan]), CHECK_MS, 'The safety check on your pets is taking too long on this device (over ' + Math.round(CHECK_MS / 60000) + ' minutes). Nothing was signed or sent. Press Retry: the check keeps loading in the background, so the next try is quicker.', 'checkTimeout')]).then(stopTick, function (e) { stopTick(); if (e && e.checkTimeout) e.retry = true; throw e; }).then(function (out) {
       if (!out || out.ok === false) { var e = new Error((out && out.skip && out.skip[0]) || 'The check did not finish. Nothing was burned.'); e.unverified = true; e.retry = true; throw e; }
-      if (out.skip && out.skip.length) { var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
+      if (out.skip && out.skip.length) { presignNote(plan, out.skip[0]); var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
       if (g0 !== cancelGen) throw cancelErr();
       return send0(plan, viewed, onTry, g0, freshSame, { tip: Number(out.tip || out.server) || 0, by: out.server ? 'server' : 'device' }); /* the sign gate needs the block the judge checked at */
     }); }
