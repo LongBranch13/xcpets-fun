@@ -3,7 +3,8 @@
  * Every post type has its own switch in hatchbot/auto-config.json, plus the master switch "announce". All are OFF.
  * State lives in KV (binding HB_STATE, or BUGS with the "hb:" prefix): the first run with a switch on records the
  * current state and posts nothing. Read-only toward the game: public feeds only, never signs, burns or touches wallets.
- * Not ported (owner turned them off): HatchBot's own meme posts, Q&A/mention answers, the box video clip handoff.
+ * Not ported (owner turned them off): HatchBot's own meme posts, the box video clip handoff. Q&A/mention answers came back Dec 4 2026
+ * as hatchbot/ask.js (Claude, from the Guide pages + live lookups), wired in worker.js handleUpdate.
  * Already posted by the GitHub Actions announcer (.github/workflows/hatchbot.yml + hatchbot/announce.js), so not
  * repeated here: halving and Fire Sale warnings, Pantheon seats, Legendary/Mythic gifts and swaps, raids, seasons, zombies. */
 import * as FAST from "./fast.mjs"; /* fast lane for the biggest moments (Dec 3 2026) */
