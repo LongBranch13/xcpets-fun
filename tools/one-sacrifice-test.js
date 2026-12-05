@@ -27,7 +27,7 @@ const b32 = n => n.toString(32).toUpperCase();
 V._setOneSacActivation(null);
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const live = p => p && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb + 1));
-const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p));
+const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p) && !V.mgPending(w0, p.id)); /* Dec 5 2026: a zombie unleashed and waiting to eat (Evan's #156431) refuses meals and eats a Mythic meanwhile */
 const held = zs.filter(p => p.zombie.rpl && p.zombie.rpl.length).sort((a, b) => b.zombie.rpl.length - a.zombie.rpl.length)[0];
 const cured = w0.pets.find(p => live(p) && p.zombie.mfed && p.zombie.rpl && p.zombie.rpl.length);
 const fresh = zs.find(p => !(p.zombie.rpl && p.zombie.rpl.length) && V.cemCountPick(w0, p.owner, p.id, nb).every((L, i) => i === 0 || L.length >= 10 || true) && V.cemCountPick(w0, p.owner, p.id, nb)[3].length >= 12);
