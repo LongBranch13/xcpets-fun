@@ -91,9 +91,13 @@ const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner);
 console.log('\nzombies in the live world: ' + Zs.length);
 /* a zombie that can eat right now (Dec 4 2026: the first one with 3+ offerable pets, #93723, stopped accepting meals as the chain moved on
  * (a Mythic-fed or full zombie), so all three engine checks went red with no code change): the rules' own check before signing picks it */
-const zo = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3) return false; const e = L.filter(id => id !== Z.id).slice(0, 40), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
-  return p && p.length === 1 && !V.sendBlock(w, p[0], tip, { me: Z.owner }); }) || Zs.find(Z => (owners[Z.owner] || []).length >= 3);
-if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, 40), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
+/* Dec 5 2026: none of the zombies took 40 pets any more (their halo bars full at the power ceiling: 'would add nothing'), so the fallback
+ * picked #93723 and the engine checks went red again. Try the meal at 40, then 20, then 10 pets, and say why each zombie is skipped. */
+const why0 = {}; let zN = 0, zo = null;
+for (const n of [40, 20, 10]) { zo = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3) return false; const e = L.filter(id => id !== Z.id).slice(0, n), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
+  const y = !p ? 'no runs plan' : p.length !== 1 ? p.length + ' burns' : V.sendBlock(w, p[0], tip, { me: Z.owner }); if (y) why0[String(y).replace(/#\d+/g, '#N').slice(0, 80)] = 1; return !y; }); if (zo) { zN = n; break; } }
+if (!zo) { console.log('  no zombie can eat 10+ pets now: ' + Object.keys(why0).slice(0, 6).join(' | ')); zo = Zs.find(Z => (owners[Z.owner] || []).length >= 3); zN = 40; }
+if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, zN), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
   if (!pl) console.log('  (zombie meal runs plan is null: discarded pets are hidden from the list)'); else {
   const extra = pl.map(q => ({ tx_index: tx++, tx_hash: 'e'.repeat(64 - String(tx).length) + tx, block_index: nb, source: zo.owner, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
   const h2 = Object.assign({}, hashes); if (!h2[nb]) h2[nb] = '0'.repeat(63) + '1';
