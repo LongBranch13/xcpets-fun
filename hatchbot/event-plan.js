@@ -16,6 +16,7 @@ const PLAN = {
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
+  warecl: P(),                                         /* ETERNAL WAR: an eclipse is coming (one per Age, Jake Dec 5 2026) */
   warage: P(),                                         /* ETERNAL WAR: an Age won (Jake: a HatchBot post per Age win) */
   breed: P('motel'),                                   /* held for the Motel roundup every ~6 h (PR 283) */
   gift: P('gifts'), swap: P('gifts'),                  /* tools/hatchbot-gifts.js: Legendary / Mythic gifts and swaps */

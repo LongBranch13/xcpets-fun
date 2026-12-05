@@ -56,7 +56,9 @@ ok(V.warLock(w0, K1) === 'D' && V.warRank(w0, K1).champ, 'Lord Kek is locked to 
 const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community);
 if (zomb) ok(V.warLock(w0, zomb) === 'D' && V.warRank(w0, zomb).n === (zomb.mgDead ? 10 : 5), 'zombie #' + zomb.id + ': locked to the Doom, ' + V.warRank(w0, zomb).label);
 const god = w0.pets.find(p => p.mythicGod && !p.community && V.warFit(w0, p, p.owner, last) && !V.warFallen(w0, p));
-if (god) ok(V.warLock(w0, god) === 'L' && V.warRank(w0, god).k === 'hero', 'Mythic God #' + god.id + ' is locked to the Light: Hero x5');
+if (god) ok(V.warLock(w0, god) === 'L' && V.warRank(w0, god).k === 'archangel' && V.warRank(w0, god).n === 10, 'Mythic God #' + god.id + ' is locked to the Light: Archangel x10');
+const heal = w0.pets.find(p => p.resurrected && !p.mythicGod && !p.community && V.warFit(w0, p, p.owner, last));
+if (heal) ok(V.warRank(w0, heal).k === 'hero' && V.warRank(w0, heal).n === 5, 'a God that is not a Mythic God (#' + heal.id + ') stays Hero x5');
 const fallen = w0.pets.find(p => p.mythicGod && p.mythicGod.fallen);
 if (fallen) ok(V.warFallen(w0, fallen) && V.warLock(w0, fallen) === 'D' && V.warRank(w0, fallen).champ, 'a usurped God #' + fallen.id + ' is Fallen: locked to the Doom, Champion');
 const free = (owners[LA] || []).filter(p => !V.warLock(w0, p)).slice(0, 4).map(p => p.id), dSplit = (owners[DA] || []).filter(p => !V.warLock(w0, p)).slice(0, 3).map(p => p.id);
@@ -156,6 +158,45 @@ const kid = V.breedOne(w1, va, vb, fh(1), 'test:vet1', b1 + 5, LA), kid2 = V.bre
 ok(w1.war.born[kid.id] === b1 + 5 && V.warRank(w1, kid).k === 'veteran', 'two Veterans bred egg #' + kid.id + ': War-born, a Veteran from the egg');
 ok(w1.war.born[kid2.id] == null && V.warRank(w1, kid2).k !== 'veteran', 'a Veteran and a 2-win pet breed an ordinary egg');
 ok(!('warBorn' in kid) && JSON.stringify(Object.keys(kid).sort()) === JSON.stringify(Object.keys(kid2).sort()), 'the War-born egg itself is an ordinary pet: the mark lives only in w.war');
+
+/* 5c. FULL WAR (Jake Dec 5 2026): Butchers, weird powers, eclipses, on this throw-away world */
+{ const W1 = w1.war, bb = b1 + 6, hh = n => crypto.createHash('sha256').update('full' + n).digest('hex');
+  /* Butcher: a living Meat Zombie is Doom x10 */
+  const zb = w1.pets.find(p => p.zombie && !p.zombie.end && !p.community && !p.mgDead && V.warFit(w1, p, p.owner, bb));
+  if (zb) { zb.meatz = { block: bb, tx: 'test', meat: 1000, parts: [] }; W1.joined[zb.owner] = W1.joined[zb.owner] || bb; /* fixture-ok: made-up Meat Zombie on a throw-away world */
+    ok(V.warRank(w1, zb).k === 'butcher' && V.warRank(w1, zb).n === 10 && V.warLock(w1, zb) === 'D', 'a Meat Zombie is a Butcher, Doom x10');
+    ok(!V.warDeathOk(w1, zb), 'a Butcher never goes on the death line (it falls its own way)');
+    /* Butcher kills: each fighting Butcher adds 1 kill to a Doom win */
+    const line = lD.slice(0, 3).filter(id => w1.byId[id] && V.warDeathOk(w1, w1.byId[id])); W1.joined[LW] = W1.joined[LW] || bb; line.forEach(id => { W1.at[id] = LW; W1.ps[id] = 'L'; W1.dl[id] = bb; }); /* fixture-ok: death-line Soldiers from the death test's Light wallet */
+    const AA = V.warArmies(w1, bb); ok(AA.butchers.D.indexOf(zb.id) >= 0, 'the Butcher fights for the Doom');
+    const P0 = { n: 1, wallets: { [DA]: 1 } }, kl = V._warKills(w1, 'L', 'D', bb, hh('k'), P0, AA), want = Math.min(line.length, 1 + AA.butchers.D.length);
+    ok(kl.length === want, 'a Doom win with ' + AA.butchers.D.length + ' Butcher(s) kills ' + kl.length + ' on the Light death line (1 + 1 per Butcher, at most the line)');
+    /* Butcher crumble: a Doom loss crumbles each Butcher 1 in 4, with 250 spare meat back */
+    const ow = zb.owner, sp0 = ((w1.grind || {})[ow] || {}).spare || 0; let got = null;
+    for (let i = 0; i < 80 && !got; i++) { if (!w1.byId[zb.id] || !(w1.byId[zb.id].zombie && !w1.byId[zb.id].zombie.end)) break; const d = 90000 + i; V._warClash(w1, d, bb + i, hh('c' + i)); const C = W1.clashes[W1.clashes.length - 1]; if (C && C.crumbled && C.crumbled.indexOf(zb.id) >= 0) got = C; }
+    ok(got && got.win === 'L' && (((w1.grind || {})[ow] || {}).spare || 0) === sp0 + V.WAR.BUTCHER_MEAT, 'the Doom lost a Clash and Butcher #' + zb.id + ' crumbled: ' + V.WAR.BUTCHER_MEAT + ' spare meat back to its owner');
+    ok(!w1.byId[zb.id] || !(w1.byId[zb.id].zombie && !w1.byId[zb.id].zombie.end), 'a crumbled Butcher no longer fights'); }
+  /* WEIRD POWERS: a wallet's first 10 fighting weird hatches */
+  const wby = {}; w1.pets.forEach(p => { if (p.owner && !p.community && V.warWeird(p) && V.warFit(w1, p, p.owner, bb)) (wby[p.owner] = wby[p.owner] || []).push(p); });
+  const WW = Object.keys(wby).sort((a, b) => wby[b].length - wby[a].length)[0], wp = (wby[WW] || []).sort((a, b) => a.id - b.id);
+  ok(wp.length > V.WAR.WEIRD_MAX, 'weird fixture: wallet ' + (WW || '').slice(0, 10) + ' has ' + wp.length + ' living weird hatches');
+  W1.joined[WW] = W1.joined[WW] || bb; wp.forEach(p => { if (!V.warLock(w1, p)) { W1.at[p.id] = WW; W1.ps[p.id] = 'L'; } });
+  const A2 = V.warArmies(w1, bb, hh('w')), pow = Object.keys(A2.weird).map(Number).filter(id => w1.byId[id].owner === WW);
+  ok(pow.length === V.WAR.WEIRD_MAX && pow.every(id => wp.slice(0, 20).some(p => p.id === id)), 'only the wallet\'s first ' + V.WAR.WEIRD_MAX + ' fighting weird hatches use their power (' + pow.length + ' of ' + wp.length + ')');
+  const g = wp.find(p => A2.weird[p.id] === 'giant' && V.warRank(w1, p).n === 1), y = A2.by[WW];
+  if (g) ok(y.L + y.D >= 3, 'a powered Giant counts x3');
+  const inv = wp.find(p => A2.weird[p.id] === 'inverted' && !V.warLock(w1, p)); if (inv) { const was = W1.age; W1.age = 2; const A3 = V.warArmies(w1, bb); ok(A3.eff[inv.id] === 'D', 'Inverted #' + inv.id + ' flips to the Doom in an even Age'); W1.age = was; }
+  const eg = wp.find(p => A2.weird[p.id] === 'wrong-egg' && !V.warLock(w1, p)); if (eg) { const sides = new Set([1, 2, 3, 4, 5, 6].map(n => { const A = V.warArmies(w1, bb, hh('e' + n)); return A.eff[eg.id] || 'L'; })); ok(sides.size === 2, 'Wrong egg #' + eg.id + '\'s side comes from the block hash (both sides over 6 Clashes)'); }
+  const bk = wp.find(p => A2.weird[p.id] === 'backwards' && !V.warLock(w1, p)); if (bk) { const A = V.warArmies(w1, bb, hh('b')), sd = A.eff[bk.id] || W1.ps[bk.id], ot = sd === 'L' ? 'D' : 'L', nb = V.warRank(w1, bk).n * (A.weird[bk.id] ? 1 : 1);
+    ok(A[sd].n - nb <= A[ot].n + 25, 'Backwards #' + bk.id + ' joined the smaller army (' + sd + ': ' + A[sd].n + ' vs ' + A[ot].n + ')'); }
+  /* ECLIPSE: the powered army counts x1.5 in that day's Clash */
+  W1.ecl = { age: W1.age, day: 95000, block: bb, side: 'D', set: bb }; V._warClash(w1, 95000, bb + 200, hh('ecl')); const CE = W1.clashes[W1.clashes.length - 1];
+  ok(CE.ecl === 'D' && CE.oddsD === Math.floor(CE.D * 3 / 2) && CE.oddsL === CE.L && CE.pL === V.warOddsL(CE.oddsL, CE.oddsD) && W1.ecl.done, 'a Lunar eclipse Clash counted the Doom x1.5 (' + CE.D + ' -> ' + CE.oddsD + ')');
+  const gh = wp.find(p => A2.weird[p.id] === 'ghost' && !V.warLock(w1, p)), ti = wp.find(p => A2.weird[p.id] === 'tiny' && !V.warLock(w1, p));
+  const only = [gh, ti].filter(Boolean); if (only.length) { Object.keys(W1.dl).forEach(id => { delete W1.dl[id]; }); only.forEach(p => { W1.dl[p.id] = bb; });
+    const A = V.warArmies(w1, bb), kl = V._warKills(w1, 'L', 'D', bb, hh('g'), { n: 1, wallets: { [DA]: 1 } }, A);
+    ok(!kl.length, 'powered Ghost / Tiny on the death line are never picked (' + only.map(p => A.weird[p.id] + ' #' + p.id).join(', ') + ')'); }
+}
 w1 = null;
 
 /* 6. Jake's proof: the war changes nothing it doesn't mean to. The same burns with the gate on vs off must give the same pets, items, fights,
@@ -173,6 +214,9 @@ function proof(extra, t, label, check) { V._setWarActivation(nb); let won = run(
   if (hOn !== hOff) console.log('  on ', hOn, '\n  off', hOff);
   ok(hOn === hOff, label + ': every pet, item, fight, cemetery, loot, raid, listing, quest and Pantry list / spending is identical with and without the war'); }
 proof(duelEarly, nb + 3, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'));
-proof([], b2 + 2, '(b) two Clashes', W => ok(W.clashes.length === 2 && !W.duels.length && !W.ages.length, '(b) two Clashes, no Age won'));
+proof([], b2 + 2, '(b) two Clashes', W => { ok(W.clashes.length === 2 && !W.duels.length && !W.ages.length, '(b) two Clashes, no Age won');
+  const E = W.ecl, C1 = W.clashes[0], C2 = W.clashes[1];
+  ok(E && E.age === 1 && E.day > C1.day && E.day <= C1.day + 3 && (E.side === 'L' || E.side === 'D'), 'the first Clash of Age 1 scheduled a ' + (E && V.WAR.ECL_LABEL[E.side]) + ' for game day ' + (E && E.day) + ' (1-3 days ahead)');
+  ok(C1.ecl === null && (E.day !== C2.day ? C2.ecl === null : C2.ecl === E.side && C2[E.side === 'L' ? 'oddsL' : 'oddsD'] === Math.floor(C2[E.side] * 3 / 2)), E.day === C2.day ? 'the eclipse Clash counted the ' + E.side + ' army x1.5' : 'no eclipse yet in the second Clash'); });
 V._setWarActivation(gate0);
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

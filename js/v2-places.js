@@ -21,6 +21,8 @@
     { id: 'grinder', ico: '🥩', name: 'The Meat Grinder', url: 'play.html#grinder', line: 'junk in, sausage out', pages: [] },
     /* pantheon-nav: The Pantheon is a place, same header menu and home card as the cemetery (display only) */
     { id: 'pantheon', ico: '🌕', name: 'The Pantheon', url: 'pantheon.html', line: '21 seats, 21 gods', pages: ['pantheon.html'] },
+    /* war-nav (Jake Dec 5 2026): the Eternal War is a place; ships with its switch-on block */
+    { id: 'war', ico: '⚔️', name: 'The Eternal War', url: 'war.html', line: 'Light vs Doom, forever', pages: ['war.html'] },
     /* merge-pages-1123: Proof Parade now sits under 🏆 Leaderboards (BOARD_PAGES below), not in the Places menu */
     /* live-activity (owner Nov 1 2026): the Live Feed, what just happened, newest first (display only, no wallet) */
     { id: 'live', ico: '📡', name: 'Live', url: 'live.html', line: 'what just happened', pages: ['live.html', 'watch.html'] } /* live-merge-1123: Live Feed + Watch are one page (📺 Big screen switch) */
@@ -142,7 +144,7 @@
         if (linked) { var cv0 = linked.querySelector('canvas'); if (cv0 && !cv0.getAttribute('data-scene') && linked.getAttribute('data-place') !== p.id) { linked.setAttribute('data-place', p.id); sign(cv0, p); } return; }
         if (row.querySelector('[data-place="' + p.id + '"]')) return;
         var a = document.createElement('a'); a.className = 'scard'; a.href = p.url; a.setAttribute('data-place', p.id);
-        a.innerHTML = '<canvas width="320" height="180" role="img" aria-label="' + esc(p.name + ': ' + ({ raid: 'a towering boss and tiny pet raiders in an arena', tokens: 'pets marching with token banners and medals', live: 'a pet news anchor, studio camera and live ticker', grinder: 'a giant red meat grinder eating pets and spitting out sausages', pantheon: 'a moonlit temple of gold pillars and 21 empty seats' }[p.id] || 'pixel scene')) + '"></canvas><span class="sc-t">' + esc(p.name) + '</span><span class="sc-d">' + esc(p.line) + '</span>';
+        a.innerHTML = '<canvas width="320" height="180" role="img" aria-label="' + esc(p.name + ': ' + ({ raid: 'a towering boss and tiny pet raiders in an arena', tokens: 'pets marching with token banners and medals', live: 'a pet news anchor, studio camera and live ticker', grinder: 'a giant red meat grinder eating pets and spitting out sausages', war: 'a golden Light army and a red Doom army clashing on a front line under a split sky', pantheon: 'a moonlit temple of gold pillars and 21 empty seats' }[p.id] || 'pixel scene')) + '"></canvas><span class="sc-t">' + esc(p.name) + '</span><span class="sc-d">' + esc(p.line) + '</span>';
         row.appendChild(a); sign(a.querySelector('canvas'), p); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { row.querySelectorAll('[data-place]').forEach(function (a) { sign(a.querySelector('canvas'), PLACES.filter(function (p) { return p.id === a.getAttribute('data-place'); })[0]); }); }); }
   }
@@ -170,6 +172,13 @@
       R(ink,112,12,96,12);R('#9b1035',115,15,90,6);R('#d0284f',115,15,64,6);
       pet(35,137,2,'#8cc63f');pet(80,146,2,gold,true);pet(219,145,2,'#478001');pet(267,135,2,'#f2d7a0',true);
       [65,244].forEach(function(a){R(ink,a,127,3,34);R('#9aa3b5',a-2,122,7,19);R(gold,a-5,143,13,3);});
+    }else if(id==='war'){
+      R('#ffcf5a',0,0,160,130);R('#3a0610',160,0,160,130);R('#fff6b0',30,20,22,22);R('#e0182e',268,20,22,22);R('#3a0610',274,16,22,22);
+      for(i=0;i<20;i++){R('#fff',(i*37)%150,(i*13)%60,1,1);R('#ff8f8f',165+(i*41)%150,(i*17)%60,1,1);}
+      R('#6b4a1f',0,130,320,50);R(ink,158,40,4,140);R('#96ff5a',158,40,4,8);
+      for(i=0;i<6;i++){pet(20+i*22,140+(i%2)*10,2,gold,i%2===0);pet(184+i*22,140+(i%2)*10,2,'#d0284f',i%2===1);}
+      R(ink,60,62,40,40);R(gold,63,65,34,34);R(cream,72,74,6,6);R(cream,84,74,6,6);R(ink,220,62,40,40);R('#7a0a14',223,65,34,34);R('#ff6b6b',232,74,6,6);R('#ff6b6b',244,74,6,6);
+      T('VS',160,30,10);
     }else if(id==='pantheon'){
       R('#0b0a1f',0,0,320,180);
       for(i=0;i<40;i++)R(cream,(i*61)%320,(i*23)%70,1,1);
