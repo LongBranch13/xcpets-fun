@@ -13,6 +13,11 @@ const CHILD = process.argv[2] === '--child';
 const dir = CHILD ? process.argv[3] : fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-fork-test-')); process.env.XP_FORK_DISK = dir;
 const FR = require('./lib/fork-replay');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+/* Dec 5 2026: pantry-test loaded the rules with its own copy of the loader (fork-replay's patchRules, but no on-disk store), so it and
+ * pantry-full never shared a checkpoint and pantry-full hit the 600 s limit on CI. A test that forks replays loads through fork-replay's load(). */
+if (!CHILD) { const T = require('path').join(__dirname), own = require('fs').readdirSync(T).filter(f => /-test\.js$/.test(f) && f !== 'fork-disk-test.js')
+    .filter(f => { const s = require('fs').readFileSync(require('path').join(T, f), 'utf8'); return /fork-replay['"]\)\.patchRules|\{[^}]*\bpatchRules\b[^}]*\}\s*=\s*require\(['"]\.\/lib\/fork-replay/.test(s); });
+  ok(!own.length, 'every forked test loads through fork-replay load() (on-disk checkpoint): ' + (own.join(', ') || 'none with its own loader')); }
 const boot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'api', 'boot.json'), 'utf8'));
 const all = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), rows = all.slice(0, 600), tip = rows[rows.length - 1].block_index;
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== 'function').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
