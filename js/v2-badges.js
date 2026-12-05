@@ -30,7 +30,7 @@
     ['top-feeder-week', 'SPOON KING (WEEKLY)', 'Fed the most mouths this week.', '#1 feeder of a weekly board (every 1,008 blocks)', 'rare'],
     ['top-feeder-all', 'HAND OF THE FEEDER', 'Feeds the whole server.', 'Top 3 feeder of all time (gold #1, silver #2, bronze #3)', 'top3'],
     ['first-hybrid', 'MAD SCIENTIST', 'Pepe + Dodo? Sure, why not.', 'Own a bred hybrid', 'uncommon', 1],
-    ['bred-true', 'PURE BLOOD', 'Like parent, like pet.', 'Own a baby the same species as both parents', 'uncommon', 1],
+    ['bred-true', 'PURE BLOOD', 'Like parent, like pet.', 'Own a bred pet the same species as both parents', 'uncommon', 1],
     ['breeder', 'BREEDER', 'Gooby keeps your room key on a hook.', '{N} breeds with your pets', [1, 10, 50]],
     ['single-mother', 'SINGLE MOTHER', 'The other wallet went out for sats. Never came back.', 'Own an egg from a two-wallet breed', 'uncommon', 1],
     ['dex', 'GOTTA BURN EM ALL', 'Pok\u00e9dex, but on Bitcoin.', 'Own {N} different species (hybrids don\u2019t count)', [5, 9, 13]],
