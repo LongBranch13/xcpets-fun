@@ -13,7 +13,7 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function V() { return window.V2Rules; }
   /* similar-bugs-fix: the cost the engine charges right now (halvings + Fire Sale), never a hardcoded base */
-  function costNow(k) { var R = V(); if (!R || !R.COSTS) return ''; try { var U = window.V2UI, w = W(), tip = U && U.S ? U.S().tip : null; if (w && tip != null && R.costsAt) { var c = R.costsAt(w, (tip || 0) + 1); if (c[k] != null) return fmt(c[k]); } } catch (e) { } return fmt(R.COSTS[k]); }
+  function costNow(k) { var R = V(); if (!R || !R.COSTS) return ''; try { var M = window.V2Mock, w = W(), tip = M && M.priceTip ? M.priceTip() : 0; if (w && !w.pending && tip > 0 && R.costsAt) { var c = R.costsAt(w, tip + 1); if (c[k] != null) return fmt(c[k]); } } catch (e) { } return R.COSTS.era != null ? fmt(R.COSTS[k]) : '…'; } /* price-block (Dec 3 2026): never the launch price while the page is still loading */
   function W() { try { return window.V2UI && V2UI.world ? V2UI.world() : null; } catch (e) { return null; } }
   function me() { return (window.V2UI && V2UI.ME) || ls('xcpets-v2-me') || ''; }
   function viewOnly() { try { return !!(window.V2UI && V2UI.viewOnly && V2UI.viewOnly()); } catch (e) { return false; } }

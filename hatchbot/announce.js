@@ -116,6 +116,27 @@ async function tgFile(method, field, file, name, caption) {
   return false;
 }
 tgFile.n = 0;
+/* POST AT BLOCK (Dec 3 2026: the 978,570 launch post sat ~1 h behind CI because a prepared update only posts from main, and it could
+   only be merged once Jake approved it at launch time). An update file may carry "atBlock": N. It is merged ahead of time and the
+   regular run posts it itself, once, at the first run whose replay tip is N or later (key 'update-at:<name>' in HatchBot's memory).
+   A file found more than UPDATE_LATE blocks after its block is never posted late (a stale launch post is worse than none);
+   the run logs it. Hand posting (--update) refuses such a file, so it can't go out twice. */
+const UPDATE_LATE = 72;
+function dueUpdates(dir, tip, seen) {
+  const out = []; let names = [];
+  try { names = fs.readdirSync(dir).filter(f => /\.json$/.test(f)).sort(); } catch (e) { return out; }
+  for (const f of names) {
+    let U; try { U = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { console.log('update ' + f + ' unreadable: ' + e.message); continue; }
+    const at = U && Number(U.atBlock), name = f.replace(/\.json$/, ''), key = 'update-at:' + name;
+    if (!(at > 0) || seen.has(key) || tip < at) continue;
+    if (tip > at + UPDATE_LATE) { console.log('update ' + name + ' was due at block ' + at + ', now ' + tip + ': too late, not posted'); continue; }
+    const posts = (U.posts || []).filter(x => x && x.text);
+    if (!posts.length || posts.some(x => /\{[A-Z_]+\}/.test(x.text))) { console.log('update ' + name + ': no posts or an unfilled placeholder, not posted'); continue; }
+    out.push({ name, key, at, posts });
+  }
+  return out;
+}
+
 /* Jake's memes on update posts (Dec 4 2026, "use the memes in my ALLMEMES folder for hatchbot update posts"): hatchbot/meme-moods.json sorts
  * them by mood (pictures in hb-memes/). A prepared series post takes "meme": a mood, a file under hb-memes/, or false for none (default: a
  * fresh "update" meme, never the same one twice in a series); a typed update takes --meme MOOD|FILE|none. A post that fits a photo caption
@@ -386,6 +407,7 @@ async function main() {
     const U = JSON.parse(fs.readFileSync(f, 'utf8')), posts = (U.posts || []).filter(x => x && x.text);
     if (!posts.length) throw new Error('no posts in ' + f);
     if (!DRY && posts.some(x => /\{[A-Z_]+\}/.test(x.text))) throw new Error('unfilled placeholder in ' + f + ' (e.g. {OPEN}): fill it in before posting');
+    if (Number(U.atBlock) > 0 && !process.env.FORCE_UPDATE) throw new Error(f + ' posts itself at block ' + U.atBlock + ' (atBlock): HatchBot\'s regular run sends it once; set FORCE_UPDATE=1 to post it by hand anyway');
     const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null, used = new Set(), name = path.basename(f); let bad = 0;
     for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null, meme: x.art && !NO_ART ? null : memePick(x.meme, name + ':' + i, used) }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
       console.log('post ' + (i + 1) + '/' + posts.length + ': ' + (!ok ? 'FAILED' : UNSURE > u0 ? 'UNSURE (check the group)' : 'sent')); await new Promise(r => setTimeout(r, 2500)); }
@@ -420,6 +442,9 @@ async function main() {
   if (fomoOn) try { const F = await import('./fomo.mjs'), c = w.community || {}, cur = c.current || null;
     const s = { tip, cm: cur ? { current: cur, fed: +(c[cur + 'Fed'] || 0) } : null, hatched: w.pets.reduce((m, p) => (p && p.id > m ? p.id : m), 0) };
     posts.forEach(p => { p.text = F.add(p.text, s, p.key, 1000); }); } catch (e) { console.log('fomo skipped: ' + (e && e.message)); }
+  if (!first) for (const u of dueUpdates(path.join(ROOT, 'hatchbot/updates'), tip, seen)) { /* POST AT BLOCK: before the events, written to memory first */
+    seen.add(u.key); save(); console.log('update ' + u.name + ' (due at block ' + u.at + ')');
+    for (const x of u.posts) { await post({ key: u.key, text: x.text, art: x.art || null }, ctx, w); await new Promise(r => setTimeout(r, 2500)); } }
   /* Posts Telegram REFUSED last time (Dec 3 2026 audit): the result of each send used to be ignored, so a refused post (Telegram
      down with a 5xx, a 429 that outlasted the retries, a caption it would not take) was marked done and lost forever while the run
      stayed green. A refusal means nothing was posted, so it is safe to send again: it waits in S.retry and goes first next run, up
@@ -473,4 +498,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
