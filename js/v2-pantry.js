@@ -21,7 +21,7 @@
     '#pantryCard .pp-fill{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}#pantryCard .pp-fill input{width:130px;min-height:44px;font:inherit;font-weight:700;padding:0 8px;border:2px solid #2b2b2b;border-radius:8px}' +
     '#pantryCard .pp-chip{min-height:44px;padding:0 12px;font:inherit;font-weight:700;border:2px solid #2b2b2b;border-radius:22px;background:#fff;cursor:pointer}#pantryCard .pp-chip.on{background:#3ddc84}' +
     '#pantryCard .pp-save{display:block;width:100%;margin-top:10px;min-height:48px;font:12px/1.5 "Press Start 2P",monospace;border:3px solid #2b2b2b;border-radius:10px;background:#3ddc84;color:#04130a;box-shadow:0 4px 0 #2b2b2b;cursor:pointer}' +
-    '#pantryCard .pp-save[disabled]{opacity:.5;cursor:default}#pantryCard .pp-sum{font-size:13px;margin-top:6px;text-align:center}' +
+    '#pantryCard .pp-save[disabled]{opacity:.5;cursor:default}#pantryCard .pp-sum{font-size:13px;margin-top:6px;text-align:center}#pantryCard .pp-all{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0}' +
     '@media (max-width:520px){#pantryCard .pp-open{margin-left:0;width:100%}}';
     d.head.appendChild(s); }
   function ctx() { var u = U(), v = V(); if (!u || !v || !v.pantryGate || !u.world) return null; var w = u.world(); if (!w || !u.ME) return null;
@@ -42,11 +42,35 @@
   function canEat(v, w, p, me, b) { if (!p || p.community || p.released || p.owner !== me || p.dead || p.ascended || p.mythicCare || p.stage === 5) return false;
     if (v.isZ && v.isZ(p)) return false; if (V2Own.onChain(p, me) && (!v.hdOn || v.hdOn(b))) return false;
     if (v.questOn && v.questAway && v.questOn(b) && v.questAway(p, b)) return false; return true; }
-  function lists(c, I) { var ref = (c.v.refList ? c.v.refList(c.w, c.me, c.w.tip, c.nb) : []).filter(function (p) { return canEat(c.v, c.w, p, c.me, c.nb) || I.ids.indexOf(p.id) >= 0; }), on = new Set(I.ids), eat = new Set(I.eat);
+  function lists(c, I) { var on = new Set(I.ids), eat = new Set(I.eat), ok = new Set(); /* canEat once per pet (Dec 5 2026: three calls a pet made Open slow on giant wallets) */
+    var ref = (c.v.refList ? c.v.refList(c.w, c.me, c.w.tip, c.nb) : []).filter(function (p) { if (canEat(c.v, c.w, p, c.me, c.nb)) { ok.add(p.id); return true; } return on.has(p.id); });
     var item = function (p) { var listed = on.has(p.id), add = st.add.has(p.id), del = st.del.has(p.id), will = (listed && !del) || add;
-      return { p: p, key: p.id, tag: add ? '➕ goes on' : del ? '➖ comes off' : listed ? '🥫 on the list' : '', tagMe: will, line: !canEat(c.v, c.w, p, c.me, c.nb) ? 'can\'t eat from the pantry: take it off' : eat.has(p.id) ? 'eats next serving' : p.hungry ? 'hungry' : '' }; };
-    var L = { list: [], hungry: [], all: [] }; ref.forEach(function (p) { var x = item(p); L.all.push(x); if (on.has(p.id) || st.add.has(p.id)) L.list.push(x); else if (p.hungry) L.hungry.push(x); });
+      return { p: p, key: p.id, tag: add ? '➕ goes on' : del ? '➖ comes off' : listed ? '🥫 on the list' : '', tagMe: will, line: !ok.has(p.id) ? 'can\'t eat from the pantry: take it off' : eat.has(p.id) ? 'eats next serving' : p.hungry ? 'hungry' : '' }; };
+    /* Add all (Jake Dec 5 2026, "Can it feed all hungry?"): canAll / canHungry = pets one tap puts on the list. Only pets the Pantry will really
+     * feed (canEat) and never a discarded pet of any kind (V2Own.discarded: on chain, still confirming or this browser's pile; Jake Dec 4 2026:
+     * discarded pets never show in hungry counts or to-dos), so the Hungry now shelf leaves them out too. */
+    var dz = { set: V2Own.pileIds(c.me), pend: V2Own.pendingHd() };
+    var L = { list: [], hungry: [], all: [], canAll: [], canHungry: [] }; ref.forEach(function (p) { var x = item(p); L.all.push(x); if (on.has(p.id) || st.add.has(p.id)) { L.list.push(x); return; }
+      if (!ok.has(p.id) || V2Own.discarded(p, c.me, dz)) return; L.canAll.push(p.id); if (p.hungry) { L.hungry.push(x); L.canHungry.push(p.id); } });
     return L; }
+  /* after(c, I): the list as Save would leave it, priced by the rules' own pantryInfo (same meal prices, same skips) on a stand-in world whose
+   * only change is this wallet's list. Remembered per change so a tap on a giant wallet prices once. */
+  var aft = { k: null, v: null };
+  function after(c, I) { var k = [c.nb, c.me, I.bal, I.ids.length, I.daily, st.add.size, st.del.size, st.ver].join('|'); if (aft.k === k) return aft.v;
+    var ids = I.ids.filter(function (id) { return !st.del.has(id); }); var had = new Set(I.ids); st.add.forEach(function (id) { if (!had.has(id)) ids.push(id); });
+    var P0 = (c.w.pantry && c.w.pantry[c.me]) || { bal: 0, paid: 0, spent: 0, meals: 0, last: null }, W = Object.create(c.w), pan = Object.assign({}, c.w.pantry || {});
+    pan[c.me] = Object.assign({}, P0, { ids: ids }); W.pantry = pan; var R = null; try { R = c.v.pantryInfo(W, c.me, c.nb); } catch (e) { R = null; }
+    aft = { k: k, v: R && { n: ids.length, daily: R.daily, bal: r8(I.bal + (Number(st.amount) || 0)) } }; return aft.v; }
+  function r8(x) { return Math.round(x * 1e8) / 1e8; }
+  function allHtml(c, I, L) { var h = '<div class="pp-all">';
+    if (L.canHungry.length) h += '<button type="button" class="pp-chip" data-ppall="hungry">➕ Add all hungry (' + fmt(L.canHungry.length) + ')</button>';
+    if (L.canAll.length) h += '<button type="button" class="pp-chip" data-ppall="all">➕ Add all (' + fmt(L.canAll.length) + ')</button>';
+    if (st.add.size || st.del.size) h += '<button type="button" class="pp-chip" data-ppall="clear">↩ Clear picks</button>';
+    h += '</div>'; var A = (st.add.size || st.del.size || Number(st.amount) > 0) ? after(c, I) : null;
+    if (A) { var days = A.daily > 0 ? Math.floor((A.bal + 1e-9) / A.daily) : null;
+      h += '<p class="pp-sum">After saving: <b>' + fmt(A.n) + '</b> pet' + (A.n === 1 ? '' : 's') + ' on the list' + (A.daily > 0 ? ', about <b>' + fmt(A.daily) + '</b> XCPETS a day at today\'s meal price. ' +
+        (days >= 1 ? 'Your ' + fmt(A.bal) + ' XCPETS lasts ~<b>' + days + '</b> day' + (days === 1 ? '' : 's') + '.' : '<span class="pp-warn">Your ' + fmt(A.bal) + ' XCPETS doesn\'t cover one day: pets it can\'t pay for wait, hungriest eat first.</span>') : '. Nobody on it needs a meal right now.') + '</p>'; }
+    return h; }
   function full(c) { return !c.w._view || c.w._full; } /* pet:pp counts places in the full list of your pets: wait until every page is in */
   function paint() { var c = ctx(), box = $('pantryCard'); var sp = d.querySelector('[data-split]'); if (!c || (c.gate == null && !PREVIEW) || window.XcpPractice || (sp && sp.getAttribute('data-split') !== 'play')) { /* Play page only: the place pages share the template */ if (box) box.style.display = 'none'; return; }
     var host = $('todayCard') || d.querySelector('main'); if (!host) return; css();
@@ -75,9 +99,12 @@
       searchList: L.all, onShelf: function (id) { st.shelf = id; st.seen = ''; paint(); }, onRedraw: function () { st.seen = ''; paint(); },
       onPick: function (x) { var id = x.p.id, listed = I.ids.indexOf(id) >= 0;
         if (listed) { if (st.del.has(id)) st.del.delete(id); else st.del.add(id); } else { if (st.add.has(id)) st.add.delete(id); else st.add.add(id); }
-        st.seen = ''; paint(); },
-      extra: '<p class="pp-sum">' + sum + '</p>' + saveHtml(c) }, st.pk);
-    bindSave(c); }
+        st.ver = (st.ver || 0) + 1; st.seen = ''; paint(); },
+      extra: allHtml(c, I, L) + '<p class="pp-sum">' + sum + '</p>' + saveHtml(c) }, st.pk);
+    bindSave(c); bindAll(L); }
+  function bindAll(L) { d.querySelectorAll('#pantryCard [data-ppall]').forEach(function (b) { b.onclick = function () { var k = b.dataset.ppall;
+      if (k === 'clear') { st.add.clear(); st.del.clear(); } else (k === 'all' ? L.canAll : L.canHungry).forEach(function (id) { st.add.add(id); });
+      st.ver = (st.ver || 0) + 1; st.shelf = 'list'; st.seen = ''; paint(); }; }); }
   function changes() { var a = st.add.size, r = st.del.size, amt = Number(st.amount) || 0, bits = [];
     if (amt > 0) bits.push('add ' + fmt(amt) + ' XCPETS'); if (a) bits.push('put ' + a + ' pet' + (a === 1 ? '' : 's') + ' on'); if (r) bits.push('take ' + r + ' off');
     return bits.length ? 'Save will ' + bits.join(', ') + '.' : 'Pick an amount or some pets, then Save.'; }
@@ -94,5 +121,5 @@
     u.confirmPlans('🥫 Pantry', P.plans, function () { u.toast('🥫 Sent. The pantry changes when the burn confirms.'); st.add.clear(); st.del.clear(); st.amount = ''; st.seen = ''; paint(); });
     if (P.skipped.length) u.toast(P.skipped.length + ' pet' + (P.skipped.length === 1 ? '' : 's') + ' left out: they can\'t eat from the pantry.'); }
   setInterval(paint, 2000); setTimeout(paint, 300);
-  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat };
+  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, _lists: lists, _after: after };
 })();
