@@ -14,7 +14,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const SRC = fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8'), LINES = SRC.split('\n');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok  ', m); } else { fail++; console.log('FAIL', m); } };
-const PLACE_LISTS = ['refList', 'hdPlaceList', 'spinList', 'cemRunsList'];
+const PLACE_LISTS = ['refList', 'hdPlaceList', 'spinList', 'cemRunsList', 'qpList' /* party quests (pet:qp), read at frAnchor(b, t.a) */];
 
 /* 1. every call passes an anchor */
 const badCall = [];
