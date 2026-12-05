@@ -3828,8 +3828,8 @@
       return battleBlock(w, tag, tip); }
     if (t.action === 'cemr') { if (!cemRunsOn(b)) return 'cemetery runs open at block ' + (ACTIVATE_CEM_RUNS_BLOCK == null ? '(not set yet)' : ACTIVATE_CEM_RUNS_BLOCK); if (t.tiers && !hdTierOn(b)) return ACTIVATE_HD_TIER_RUNS_BLOCK != null ? 'cemetery runs by rarity open at block ' + ACTIVATE_HD_TIER_RUNS_BLOCK : 'cemetery runs by rarity are not open yet';
       if (t.cnt && !cemCountOn(b)) return ACTIVATE_CEM_COUNT_BLOCK != null ? 'one-burn cemetery offerings open at block ' + ACTIVATE_CEM_COUNT_BLOCK : 'one-burn cemetery offerings are not open yet';
-      var crK = t.kind, crC = t.cnt; t = cemRunsResolve(w, me, t, b); if (!t.ids.length) return crC ? 'none of your discarded pets of those rarities can be offered' : 'no pets at those places';
-      if (crC) { var crBy = cemCountPick(w, me, t.grave != null ? t.grave : t.zombie, b, crK), crShort = []; for (var crq = 0; crq < 4; crq++) if ((crC[crq] || 0) > crBy[crq].length) crShort.push(crBy[crq].length + ' of the ' + crC[crq] + ' ' + TIER_LABELS[crq] + (crC[crq] === 1 ? '' : 's'));
+      var crK = t.kind, crC = t.cnt, crSkip = crC ? cemPendResolve(w, me, pend, b).skip : null; t = cemRunsResolve(w, me, t, b, crSkip); if (!t.ids.length) return crC ? 'none of your discarded pets of those rarities can be offered' : 'no pets at those places';
+      if (crC) { var crBy = cemCountPick(w, me, t.grave != null ? t.grave : t.zombie, b, crK).map(function (l) { return l.filter(function (p) { return !crSkip[p.id]; }); }), crShort = []; for (var crq = 0; crq < 4; crq++) if ((crC[crq] || 0) > crBy[crq].length) crShort.push(crBy[crq].length + ' of the ' + crC[crq] + ' ' + TIER_LABELS[crq] + (crC[crq] === 1 ? '' : 's'));
         if (crShort.length) return 'only ' + crShort.join(', ') + ' asked for can be offered right now (press ↻ refresh and pick again)'; } if (amt != null && below(w, amt, cemRunsBase(crK, t.ids.length, b), b)) return 'below cost ' + cemRunsCost(w, crK, t.ids.length, b) + ' for ' + t.ids.length + ' pet' + (t.ids.length === 1 ? '' : 's') + ' (cemetery runs are priced per pet)'; }
     if (t.action === 'unleash') return mgSendWhy(w, t, me, b, pend); /* MYTHIC GOD send guard (UI only) */
     if (t.action === 'qparty') { if (!qpOn(b)) return 'party quests open at block ' + (ACTIVATE_PARTY_QUEST_BLOCK == null ? '(not set yet)' : ACTIVATE_PARTY_QUEST_BLOCK); if (!me) return null;
@@ -4678,10 +4678,17 @@
    * counts them inside those rarities only. Every check on the pets a run resolves to is unchanged. Before the block: refList, as before. */
   function cemRunsList(w, src, A, b, tiers) { if (!hdTierOn(b)) return refList(w, src, A, b);
     var L = hdPlaceList(w, src, A, b).filter(function (p) { return hdHiddenAt(p, src, A, b); }); return tiers ? L.filter(function (p) { return tiers.indexOf(p.tier | 0) >= 0; }) : L; }
-  function cemRunsIds(w, src, t, b) { if (t && t.action === 'cemr' && t.cnt) return cemCountIds(w, src, t, b); if (!t || t.action !== 'cemr' || !t.runs) return []; var l = cemRunsList(w, src, frAnchor(b, t.a), b, t.tiers), o = [], pos = 0;
+  function cemRunsIds(w, src, t, b, skip) { if (t && t.action === 'cemr' && t.cnt) return cemCountIds(w, src, t, b, skip); if (!t || t.action !== 'cemr' || !t.runs) return []; var l = cemRunsList(w, src, frAnchor(b, t.a), b, t.tiers), o = [], pos = 0;
     for (var q = 0; q < t.runs.length; q++) { if (q % 2 === 0) { pos += t.runs[q]; continue; } for (var j = 0; j < t.runs[q] && pos < l.length; j++) { var p = l[pos++]; if (!cemRunPass(w, p, b, t.target)) o.push(p.id); } } return o; }
   /** cemRunsResolve(w, src, t, b): a parsed run tag turned into the plain cemetery tag it stands for ({action, grave|zombie, ids}); other tags unchanged. */
-  function cemRunsResolve(w, src, t, b) { if (!t || t.action !== 'cemr') return t; var o = { action: t.kind, ids: cemRunsIds(w, src, t, b), cr: true }; if (t.kind === 'zfeed' || t.kind === 'rpl') o.zombie = t.target; else o.grave = t.target; return o; }
+  function cemRunsResolve(w, src, t, b, skip) { if (!t || t.action !== 'cemr') return t; var o = { action: t.kind, ids: cemRunsIds(w, src, t, b, skip), cr: true }; if (t.kind === 'zfeed' || t.kind === 'rpl') o.zombie = t.target; else o.grave = t.target; return o; }
+  /** cemPendResolve(w, me, pend, b) -> { list, skip }: my cemetery burns still on their way, count / run tags resolved IN ORDER (UI only).
+   * Dec 5 2026: a count tag takes "the first N of my pets" when it lands. Resolving every waiting count tag (and the new one) against today's
+   * world gave them the SAME pets, so a second meal or pledge sent before the first confirmed was refused as "already in a burn" (the chain
+   * would have taken the next pets) and the shared halo bar was judged without the first. Each count tag now skips the pets the burns before
+   * it take, as on chain. skip = every pet a waiting cemetery burn takes. */
+  function cemPendResolve(w, me, pend, b) { var skip = {}, list = (pend || []).map(function (q) { if (!q) return q; var r = q.action === 'cemr' ? cemRunsResolve(w, me, q, b, q.cnt ? skip : null) : q;
+      if (r && CEM_ACTIONS[r.action] && r.action !== 'altg' && r.action !== 'rplg') (r.ids || []).forEach(function (id) { skip[id] = 1; }); return r; }); return { list: list, skip: skip }; }
   /** cemRunsPlan(w, kind, id, ids, src, b) -> run-form burn plans (fewest burns) offering exactly the pets ids to grave / zombie id, or null
    * (gate off, or a pet is not in the signer's list: the caller keeps the list form). kind: 'pledge' | 'seance' | 'zfeed' | 'rpl'. Places
    * the rules pass over anyway join the runs on both sides. For 'seance' every burn but the last is a pledge (pet:ar), the last is pet:sr; from ACTIVATE_SEANCE_RAISES_BLOCK those pet:ar burns are the sender's own seance parts (never a pledge to a pool). */
@@ -4689,7 +4696,7 @@
    * cemetery). A run tag counts places in the WHOLE list, so a run written on a part of it names other pets: the check before signing refused
    * it ('different pets than the ones you picked'), the one-burn seance that "doesn't work" (Dec 2 2026). Planners return null then (list form). */
   function placesPartial(w) { var pg = w && w._pages; return !!(pg && !w._full && (pg.got || 1) < (pg.pages || 1)); }
-  function cemRunsPlan(w, kind, id, ids, src, b) { var A = w && w.tip; if (A == null || !ids || !ids.length || !src || placesPartial(w)) return null; b = b != null ? b : A + 1; if (!cemRunsOn(b) || !CEM_RUN_CODE[kind]) return null;
+  function cemRunsPlan(w, kind, id, ids, src, b) { var A = w && w.tip; if (A == null || !ids || !ids.length || !src || placesPartial(w)) return null; b = b != null ? b : A + 1; if (!cemRunsOn(b) || !CEM_RUN_CODE[kind]) return null; if (oneSacPlanWaste(w, kind, id, ids, b)) return null; /* ONE SACRIFICE: never offer a refused meal or pledge */
     if (hdTierOn(b)) return cemRunsPlan2(w, kind, id, ids, src, A, b);
     var want = new Set(ids.map(Number)), ref = refList(w, src, A, b), got = 0;
     var v = ref.map(function (p) { if (want.has(p.id)) { got++; return 1; } return cemRunPass(w, p, b, id) ? 2 : 0; });
@@ -4779,10 +4786,18 @@
   /** oneSacUseless(Z, p, b): the pet p would add nothing to zombie Z (bar full and under 1 power). */
   function oneSacGain(Z, p) { var z = Z.zombie, s = Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * CEM_GRAVE_FACTOR[cemTier(Z.tier)]), k0 = z.keep, a = cemPower(z); z.keep = cemR6(k0 * (1 - s)); var c = cemPower(z); z.keep = k0; return c - a; }
   /** oneSacWasteWhy(w, Z, ids, b): the burn check's copy of oneSacFeed's "adds nothing" rule (read-only). */
-  function oneSacWasteWhy(w, Z, ids, b) { var z = Z.zombie, k0 = z.keep, h = z.halo || 0, gf = CEM_GRAVE_FACTOR[cemTier(Z.tier)], why = null;
-    ids.forEach(function (id, i) { var p = w.byId[id]; if (why || !p) return; if (i && h >= oneSacFull(Z) && oneSacGain(Z, p) < 1) { why = '#' + id + ' would add nothing (the halo bar is full and the zombie is at its power ceiling): pick fewer pets'; return; }
-      z.keep = cemR6(z.keep * (1 - Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * gf))); h = Math.min(oneSacFull(Z), h + cemPts(p)); });
+  function oneSacWasteWhy(w, Z, ids, b, pre) { var z = Z.zombie, k0 = z.keep, h = z.halo || 0, gf = CEM_GRAVE_FACTOR[cemTier(Z.tier)], why = null, seen = {};
+    function eat(p) { z.keep = cemR6(z.keep * (1 - Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * gf))); h = Math.min(oneSacFull(Z), h + cemPts(p)); }
+    /* pre = pets of my own meals / pledges to this zombie still waiting to confirm: they fill the same halo bar first (Dec 5 2026) */
+    (pre || []).forEach(function (id) { var p = w.byId[id]; if (!p || seen[id]) return; seen[id] = 1; eat(p); });
+    ids.forEach(function (id, i) { var p = w.byId[id]; if (why || !p) return; if (i && h >= oneSacFull(Z) && oneSacGain(Z, p) < 1) { why = '#' + id + ' would add nothing (the halo bar is full' + ((pre || []).length ? ' counting your meals and pledges still waiting to confirm' : '') + ' and the zombie is at its power ceiling): pick fewer pets'; return; }
+      eat(p); });
     z.keep = k0; return why; }
+  /** oneSacPlanWaste(w, kind, id, ids, b): ONE SACRIFICE planners (Dec 5 2026, Ark thread: the Resurrection planner offered L5 / L10 / L20 on
+   * zombies at halo 0 that the check before signing then refused, the bar fills at 4 Legendaries). A planner never offers a meal or pledge
+   * the rules would refuse as paying for nothing: the same test the burn gets (oneSacWasteWhy), pets in the order the burn takes them. */
+  function oneSacPlanWaste(w, kind, id, ids, b) { if (!oneSacOn(b) || (kind !== 'zfeed' && kind !== 'rpl')) return null; var Z = w.byId && w.byId[id]; if (!Z || !isZ(Z) || !Z.zombie || Z.zombie.mfed) return null;
+    return oneSacWasteWhy(w, Z, ids.map(Number).sort(function (x, y) { return x - y; }), b); }
   function cemCountOn(b) { return ACTIVATE_CEM_COUNT_BLOCK != null && b != null && Number(b) >= ACTIVATE_CEM_COUNT_BLOCK && cemRunsOn(b); }
   /** cemRplHeld(w): pet numbers held for the Resurrection of a living zombie. */
   function cemRplHeld(w) { var o = {}, C = w.cem; ((C && C.zombies) || []).forEach(function (id) { var Z = w.byId[id], z = Z && Z.zombie; if (!z || z.end || !z.rpl) return; z.rpl.forEach(function (e) { if (e.id != null) o[e.id] = 1; }); }); return o; }
@@ -4794,11 +4809,11 @@
       if (cemOfferWhy(w, p, src, b) || cemRunPass(w, p, b, target)) continue; by[cemTier(p.tier)].push(p); }
     by.forEach(function (L) { L.sort(function (x, y) { return rl * ((y.neglected ? 1 : 0) - (x.neglected ? 1 : 0)) || (x.stage | 0) - (y.stage | 0) || x.id - y.id; }); }); return by; }
   /** cemCountIds(w, src, t, b): the pet numbers a parsed count tag takes if it lands at block b. */
-  function cemCountIds(w, src, t, b) { var by = cemCountPick(w, src, t.target, b, t.kind), o = []; for (var k = 0; k < 4; k++) by[k].slice(0, t.cnt[k] || 0).forEach(function (p) { o.push(p.id); }); return o.sort(function (x, y) { return x - y; }); }
+  function cemCountIds(w, src, t, b, skip) { var by = cemCountPick(w, src, t.target, b, t.kind), o = []; if (skip) by = by.map(function (l) { return l.filter(function (p) { return !skip[p.id]; }); }); for (var k = 0; k < 4; k++) by[k].slice(0, t.cnt[k] || 0).forEach(function (p) { o.push(p.id); }); return o.sort(function (x, y) { return x - y; }); }
   function cemCountText(cnt) { var s = ''; for (var k = 0; k < 4; k++) if (cnt[k] > 0) s += HD_TIERS.charAt(k) + cnt[k]; return s; }
   /** cemCountPlan(w, kind, id, ids, src, b) -> one-burn plans (UI only): when the picked pets ids are exactly the ones a count burn takes at
    * block b on this world (as the raise and halo sliders pick them), [the count burn]; for a seance over CEM_COUNT_MAX pets, parts first. Else null. */
-  function cemCountPlan(w, kind, id, ids, src, b) { b = b != null ? b : (w && w.tip || 0) + 1; if (!w || !ids || !ids.length || !src || !cemCountOn(b) || !CEM_RUN_CODE[kind]) return null;
+  function cemCountPlan(w, kind, id, ids, src, b) { b = b != null ? b : (w && w.tip || 0) + 1; if (!w || !ids || !ids.length || !src || !cemCountOn(b) || !CEM_RUN_CODE[kind]) return null; if (oneSacPlanWaste(w, kind, id, ids, b)) return null; /* ONE SACRIFICE: never offer a refused count */
     var by = cemCountPick(w, src, id, b, kind), want = {}, cnt = [0, 0, 0, 0], n = 0; ids.forEach(function (x) { if (!want[+x]) { want[+x] = 1; n++; } });
     for (var k = 0; k < 4; k++) by[k].forEach(function (p) { if (want[p.id]) cnt[k]++; });
     if (cnt[0] + cnt[1] + cnt[2] + cnt[3] !== n) return null;
@@ -5156,8 +5171,12 @@
   /** cemSendWhy(w, t, me, b, pend): the send guard for cemetery tags and hunts (UI only, mirrors cemHandle / cemHunt; never read by replay).
    * Returns words for a burn the replay would reject, or null. pend = parsed tags of my unconfirmed burns. */
   function cemSendWhy(w, t, me, b, pend) { if (!cemOn(b)) return 'the cemetery loop opens at block ' + (ACTIVATE_CEMETERY_LOOP_BLOCK == null ? '(not set yet)' : ACTIVATE_CEMETERY_LOOP_BLOCK);
-    if (oneSacOn(b) && (t.action === 'zfeed' || t.action === 'rpl') && t.zombie != null) { var osZ = w.byId[t.zombie], osW = osZ && isZ(osZ) && osZ.zombie && !osZ.zombie.mfed ? oneSacWasteWhy(w, osZ, t.ids || [], b) : null; if (osW) return osW; } /* ONE SACRIFICE: never pay for pets that add nothing */
-    pend = (pend || []).map(function (q) { return q && q.action === 'cemr' ? cemRunsResolve(w, me, q, b) : q; }); var k = t.action, C = cemW(w), ids = cemIds(t), dup = {}, i, y;
+    if (oneSacOn(b) && (t.action === 'zfeed' || t.action === 'rpl') && t.zombie != null) { var osZ = w.byId[t.zombie], osPre = [];
+      /* ONE SACRIFICE shared bar (Dec 5 2026): a meal (zf) and a pledge (rr) fill the same halo bar, so a second burn to the same zombie sent
+       * before the first confirms was passed here on its own and refused on chain. My waiting meals and pledges to this zombie count first. */
+      cemPendResolve(w, me, pend, b).list.forEach(function (q) { if (q === t || !q) return; if ((q.action === 'zfeed' || q.action === 'rpl') && q.zombie === t.zombie) osPre = osPre.concat((q.ids || []).map(Number).sort(function (x, y) { return x - y; })); });
+      var osW = osZ && isZ(osZ) && osZ.zombie && !osZ.zombie.mfed ? oneSacWasteWhy(w, osZ, t.ids || [], b, osPre) : null; if (osW) return osW; } /* ONE SACRIFICE: never pay for pets that add nothing */
+    pend = cemPendResolve(w, me, pend, b).list; var k = t.action, C = cemW(w), ids = cemIds(t), dup = {}, i, y;
     function busy(id) { return pend.some(function (q) { return q !== t && CEM_ACTIONS[q.action] && q.action !== 'altg' && q.action !== 'rplg' && (q.ids || []).indexOf(id) >= 0; }); }
     if (k === 'seance' || k === 'alt' || k === 'altg' || k === 'raise') { var G = w.byId[t.grave], gw = cemGraveWhy(w, G, me, b); if (gw) return gw;
       var A = C.altars[G.id]; if (A && A.status !== 'open') A = null;
@@ -5173,6 +5192,10 @@
        * an already pledged pet or gear, a Resurrection below its own minimum (I.min) or one a Mythic zombie may not try (mgResurrectWhy), but
        * this check let them through, so the XCPETS of such a burn were lost. Same words as cemHandle. UI only. */
       if (isMythicFed(Z)) return 'a Mythic-fed zombie is cured forever: no zombie meals, no Resurrection';
+      /* UNLEASHED (Dec 5 2026: Evan's zombie #156431 passed this check for a meal at the tip, then ate its Mythic in the 978,897 sweep and was
+       * cured before the meal landed: refused, saved only by the Pantry net). While an unleash waits, the meal sweep can cure the zombie in any
+       * block before this burn confirms, so every meal, pledge and Resurrection waits until the Mythic meal has happened (or was called off). */
+      var mgU = mgPending(w, Z.id); if (mgU) return '#' + Z.id + ' is unleashed: it eats a Mythic at block ' + mgU.mealAt + ' and is then cured forever (no meals, pledges or Resurrection). Wait until that block has passed';
       if (k === 'zfeed' && isMythicZ(Z) && !mythicZfeedOn(b)) return 'a Mythic zombie never eats'; /* same words as cemHandle, until ACTIVATE_MYTHIC_ZFEED_BLOCK; UI only */
       if (k === 'resurrect') { if (Z.zombie.gen > 1 && Z.zPast && Z.zPast.some(function (x) { return x.end && x.end.kind === 'resurrected'; })) return 'never twice'; var I = cemResInfo(w, Z, b), rmin = I.min || CEM_RES_MIN; if (I.points < rmin) return 'needs ' + rmin + ' points, has ' + I.points; return isMythicZ(Z) ? mgResurrectWhy(w, Z, me, b) || null : null; }
       for (i = 0; i < ids.length; i++) { if (dup[ids[i]]) return 'listed twice'; dup[ids[i]] = 1;
