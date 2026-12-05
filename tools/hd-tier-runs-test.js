@@ -127,7 +127,7 @@ const zAll = o => w0.pets.filter(p => p.owner === o && V.isZ(p) && !p.dead && LP
  * living zombie of the wallet had reached that, so two checks went red with no code change. Take the first zombie a small meal of the
  * wallet's discards can still feed (the rules' own pre-sign check decides; gate on for the probe, restored after). */
 const zOf = o => { const L = zAll(o); if (L.length < 2) return L[0]; V._setHdTierRunsActivation(nb);
-  const food = w0.pets.filter(p => p.owner === o && p.hd === o && !p.dead && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, o, nb)).slice(0, 3).map(p => p.id);
+  const food = w0.pets.filter(p => p.owner === o && p.hd === o && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, o, nb)).slice(0, 3).map(p => p.id);
   const z = L.find(Z => { const q = V.cemRunsPlan(w0, 'zfeed', Z.id, food.filter(id => id !== Z.id), o, nb); return q && q.length && !V.sendBlock(w0, q[0], tip, { me: o }); }) || L[0];
   V._setHdTierRunsActivation(null); return z; };
 /* the pre-sign check used to let a meal for a Mythic-fed (cured) zombie through; the rules reject it and the XCPETS are lost */
