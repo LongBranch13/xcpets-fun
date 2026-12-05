@@ -38,12 +38,13 @@ function patchRules(name, text) {
       else if (__dk) opts = Object.assign({}, opts, { __forkKey: __dk });
     }`);
   next = swap(next, '    ev.forEach(function (e) {\n',
-`    var __resume = !!(opts && opts._forkUse && FORK && opts._forkUse === FORK.tip);
+`    if (opts && opts._forkUse && !(FORK && opts._forkUse === FORK.tip)) throw new Error('fork-replay: _forkUse ' + opts._forkUse + ' with no checkpoint saved at that tip (replay once with _forkSave first): every forked run would silently be a full replay (look-all-off and grind-rip hit 600 s on CI this way, Dec 3 2026)');
+    var __resume = !!(opts && opts._forkUse && FORK && opts._forkUse === FORK.tip);
     if (__resume) {
       w = reindex(FORK.w());
       if (FORK.dex != null) Object.defineProperty(w, '_dexPos', { value: FORK.dex, enumerable: false, writable: true, configurable: true });
       if (FORK.grand) Object.defineProperty(w, '_grand', { value: FORK.grand, enumerable: false, writable: true, configurable: true });
-      seen = Object.assign({}, FORK.seen); w.tip = tip;
+      seen = Object.assign({}, FORK.seen); w.tip = tip; ELIG_B = eligAfter(ev, opts._forkUse, 0); /* as a native resume does (issue 493) */
     }
     ev.forEach(function (e) {
       if (__resume && e.b <= opts._forkUse && !e.op) return;
@@ -130,4 +131,4 @@ function load(o) {
   return c;
 }
 
-module.exports = { load, patchRules };
+module.exports = { load, patchRules, diskStore };

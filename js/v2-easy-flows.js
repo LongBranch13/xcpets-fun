@@ -30,7 +30,11 @@
   function sortSel(id, k, title) { return window.PetSort ? '<label class="ez-so">Sort <xc-select id="' + id + '" aria-label="Sort ' + esc(title) + '">' + (PetSort.hotelOptions ? PetSort.hotelOptions(k) : PetSort.options(k)) + '</xc-select></label>' : ''; }
   /* hotel-breed-power 2026-10-24 (preview, display only): egg Power for Parent 1 + each mate from js/egg-power.js (the real breedChild math, no hash, so a spread not one egg) */
   var EGGK = [['mate', '🥚 Best mate for Power', 'best first'], ['egg', '🥚 Egg Power', 'high to low'], ['egg-', '🥚 Egg Power', 'low to high'], ['pass', '🧬 Traits passed', 'most first']];
-  function eggOf(A, B, b) { try { return A && B && A.id !== B.id && window.EggPower ? EggPower.preview(A, B, b) : null; } catch (e) { return null; } }
+  /* giant wallets (Dec 3 2026, tap robot: Breed's partner list worked the egg preview out for every partner again on each press, 1-1.4 s at
+   * phone speed): one answer per pet pair per block, kept while both pet objects are the same (a changed pet is a new object or a new block) */
+  var EGG = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eggOf(A, B, b) { try { if (!(A && B && A.id !== B.id && window.EggPower)) return null; var m = EGG && EGG.get(A), h = m && m.get(B.id);
+    if (h && h.B === B && h.b === b) return h.e; var e = EggPower.preview(A, B, b); if (EGG) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGG.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
   function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggOf(A, pet(x), b); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
     m.sort(function (p, q) { for (var j = 0; j < 2; j++) if (p.v[j] !== q.v[j]) return dir * (q.v[j] - p.v[j]); return p.i - q.i; }); return m.map(function (o) { return o.x; }); }
   function sortSelMate(id, k, A) { var base = sortSel(id, EGGK.some(function (e) { return e[0] === k; }) ? 'x' : k, 'Mate'); if (!base || !A || !window.EggPower) return base;
@@ -124,11 +128,18 @@
     keep(el, function () { paintFight(el, w); }); }
   /* page-unresponsive-fix (2026-10-27): the fighter picker re-sorted all ~1,600 of your pets and every opponent on each tap. Lists are now sorted once
    * per world (and tip / address / sort) and reused; a new world (new block or burn) starts fresh. Display only, same lists in the same order. */
+  var ASKED = {};
+  function needPets(ids) { var S = window.V2Split; ids = ids.filter(function (id) { return !ASKED[id]; }); if (!ids.length || !S || !S.ensurePet) return; ids.forEach(function (id) { ASKED[id] = 1; });
+    Promise.all(ids.map(function (id) { return Promise.resolve(S.ensurePet(id)).catch(function () { }); })).then(function () { return S.dress ? S.dress(ids) : 0; }).then(function () { var u = U(); if (u && u.world) fight(u.world()); }, function () { }); }
   var MEMO = typeof WeakMap === 'function' ? new WeakMap() : null;
   function memo(w, k, fn) { if (!MEMO || !w || typeof w !== 'object') return fn(); var m = MEMO.get(w); if (!m) MEMO.set(w, m = {}); if (!Object.prototype.hasOwnProperty.call(m, k)) { var ks = Object.keys(m); if (ks.length > 40) delete m[ks[0]]; m[k] = fn(); } return m[k]; }
   function paintFight(el, w) { var UI = U(), ME = UI.ME, FO = UXB.faceoff(), why = UXB.whyNot, T = tip(w), s = ST.f, view = UI.viewOnly && UI.viewOnly(), PK = window.V2Pick;
     var A = FO.a && w.byId[FO.a], B = FO.b && w.byId[FO.b], IGN = UXB.fightIgnored ? UXB.fightIgnored() : [];
     var inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && T + 1 - f.block <= V().FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0; });
+    /* Dec 3 2026 (play-through robot: tapping your fighter did nothing ~15 s after load): the challenger is another player's pet, and a fast
+     * world may not hold it yet. pow(undefined) threw inside this paint, so every later paint died and the picker froze on its last frame.
+     * A challenge waits until its challenger is loaded (fetched here, then repainted); it never breaks the picker. */
+    var away = inc.filter(function (f) { return !w.byId[f.a]; }).map(function (f) { return f.a; }); if (away.length) needPets(away); inc = inc.filter(function (f) { return !!w.byId[f.a]; });
     if (s.inc && !inc.some(function (f) { return f.id === s.inc; })) s.inc = null;
     var rec = function (p) { return '🏆 ' + (p.wins || 0) + '-' + (p.losses || 0); };
     if (!ME) { el.innerHTML = '<div class="ez-box"><p class="ez-lead">⚔️ Pick your fighter, pick an opponent, burn. Connect your ' + (window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet') + ' to start.</p><button type="button" class="btn ico-flame ez-go" id="ezFGo">🔌 Connect ' + (window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet') + '</button></div>';
@@ -223,7 +234,7 @@
   function breed(w) { var bp = $('breedPanel'), UI = U(); if (!bp || !UI || !w) return; if (window.V2Motel && V2Motel.placeOn && !V2Motel.placeOn()) return; var el = $('ezBreed');
     if (!el) { el = document.createElement('div'); el.id = 'ezBreed'; el.className = 'ez ez-breed'; var sc = $('motelScene'), at = $('motelReqs') || $('motelDesk'); if (sc && sc.parentNode) sc.parentNode.insertBefore(el, sc.nextSibling); else bp.insertBefore(el, at); bp.classList.add('ez-on'); document.body.classList.add('pk2-motel'); }
     keep(el, function () { paintBreed(el, w); }); }
-  function incoming(w, ME, T) { var win = V().BREED_WINDOW || 144; return (w.breedReqs || []).filter(function (r) { var X = w.byId[r.b]; return !r.used && !(T && T - r.block > win) && X && X.owner === ME && r.owner !== ME; }).sort(function (a, b) { return b.block - a.block; }); }
+  function incoming(w, ME, T) { var win = V().BREED_WINDOW || 144; return (w.breedReqs || []).filter(function (r) { var X = w.byId[r.b]; return (window.V2UI && V2UI.reqLive ? V2UI.reqLive(r, T) : !r.used && !(T && T - r.block > win)) && X && X.owner === ME && r.owner !== ME; }) /* motel audit: the rules' window */.sort(function (a, b) { return b.block - a.block; }); }
   function paintBreed(el, w) { var UI = U(), Vr = V(), ME = UI.ME, T = tip(w), s = ST.b, view = UI.viewOnly && UI.viewOnly(), M = window.V2Motel, PK = window.V2Pick;
     var a = $('bA').value, b = $('bB').value, pick = M && M.picker ? M.picker : Vr.breedPicker.bind(Vr), L = pick(w, ME, T, a, UI.pendingBreedIds ? UI.pendingBreedIds() : null), v2 = !!(Vr.breedV2On && Vr.breedV2On(T + 1));
     if (!ME) { el.innerHTML = '<div class="ez-box"><p class="ez-lead">💞 Pick your pet, pick a date. The check-in button is next to the motel.</p></div>';
@@ -357,7 +368,7 @@
     /* 3 · one button (the motel bell / the desk Accept, unchanged) */
     var label, ok = false, hint = '';
     if (s.req) { var acc = document.querySelector('#motelReqs [data-bracc="' + s.req + '"]'), no = document.querySelector('#motelReqs [data-mrk="' + s.req + '"] .mr-no');
-      ok = !!acc; label = acc ? '💞 Accept request · burn ' + (window.V2Rules && V2Rules.uiBreedFeeStr ? V2Rules.uiBreedFeeStr() : '690') + ' XCPETS' : '🚫 ' + (no ? no.textContent.replace(/^🚫\s*/, '') : 'Can’t accept this request right now'); hint = 'The egg goes to the requester. Your pet gets the stat carry, not the egg.'; }
+      ok = !!acc; label = acc ? '💞 Accept request · burn ' + (window.V2Rules && V2Rules.uiBreedFee ? Number(V2Rules.uiBreedFee()).toLocaleString('en-US', { maximumFractionDigits: 8 }) : '690') /* every decimal (motel audit) */ + ' XCPETS' : '🚫 ' + (no ? no.textContent.replace(/^🚫\s*/, '') : 'Can’t accept this request right now'); hint = 'The egg goes to the requester. Your pet gets the stat carry, not the egg.'; }
     else if (!A) label = 'Pick your pet';
     else if (!Bp) label = 'Pick a date';
     else { var bell = $('bGo'); ok = bell && !bell.disabled; label = '🛎️ ' + (bell ? bell.textContent.replace(/^🛎️\s*/, '') : 'Check in · 690') + ' XCPETS';

@@ -13,17 +13,29 @@
  *
  * XcpDock.busy() (Nov 26 2026, play-test robot: the "13 eggs hatched" box reveal opened a few seconds after load, right as the player
  * tapped "Open" on a pet, and swallowed the tap): true while the player is touching the page (a tap, key, wheel or touch in the last
- * 2.5 s; not 'scroll', which pages also fire on their own) or picking pets. Every pop-up that opens ON ITS OWN (box reveal, fight replay, community pet arrivals) waits until it is false;
+ * 6 s; not 'scroll', which pages also fire on their own) or picking pets. Every pop-up that opens ON ITS OWN (box reveal, fight replay, community pet arrivals) waits until it is false;
  * pop-ups the player asked for (a tap on the pill, Last hatch, Replay) open at once. One answer, so a new pop-up does not need its own. */
 (function (win) {
   'use strict';
   var d = win.document; if (!d || win.XcpDock) return;
   var BARS = '#bulkRow, [data-dock]', root = d.documentElement, last = -1, q = 0;
-  var ro = win.ResizeObserver ? new win.ResizeObserver(sched) : null, lastIn = 0, QUIET = 2500;
+  var ro = win.ResizeObserver ? new win.ResizeObserver(sched) : null, lastIn = 0, QUIET = 6000;
   function touched() { lastIn = Date.now(); }
   ['pointerdown', 'keydown', 'wheel', 'touchstart', 'touchmove'].forEach(function (ev) { try { win.addEventListener(ev, touched, { capture: true, passive: true }); } catch (e) { } });
-  /** the player is busy: touched the page in the last ms (default 2.5 s) or is picking pets (My Pets select mode) */
-  function busy(ms) { var b = d.body; return Date.now() - lastIn < (ms || QUIET) || !!(b && b.classList && (b.classList.contains('selmode') || b.classList.contains('mpc-sel'))); }
+  /** the player is busy: touched the page in the last ms (default 6 s; a hidden tab is busy too) or is picking pets (My Pets select mode) */
+  /* Dec 4 2026 (flow audit: a White Rabbit arrival and Coach "Lucky drop!" tips opened on top of the pet card 15-50 s after load; ideas inventory #3):
+   * 2.5 s of quiet was too short (a player reading a card does not tap for a few seconds), and a hidden tab counted as idle, so a scene
+   * "played" and was marked seen while nobody looked. Now 6 s of quiet, and a hidden tab is busy. */
+  function busy(ms) { var b = d.body; return !!d.hidden || Date.now() - lastIn < (ms || QUIET) || !!(b && b.classList && (b.classList.contains('selmode') || b.classList.contains('mpc-sel'))); }
+  /** idle(ms): nothing the player is doing would be covered: not busy (above) and no sheet up. The one test for a pop-up that opens on its own. */
+  function idle(ms) { return !busy(ms) && !sheetUp(); }
+  /** whenIdle(fn, o): run fn once the page is idle (o.quiet ms of no input, default 6 s; o.every ms between looks, default 1.2 s;
+   *  o.max ms: run anyway after this long, but never over an open sheet; o.cancel(): stop waiting when true). Every pop-up that
+   *  opens ON ITS OWN goes through this (tools/idle-popups-test.js lists them); one the player asked for opens at once. */
+  function whenIdle(fn, o) { o = o || {}; var t0 = Date.now();
+    (function look() { try { if (o.cancel && o.cancel()) return; } catch (e) { return; }
+      if (idle(o.quiet) || (o.max && Date.now() - t0 > o.max && !sheetUp())) { try { fn(); } catch (e) { if (win.console) win.console.warn('whenIdle', e); } return; }
+      setTimeout(look, o.every || 1200); })(); }
   /** height (px) of the pinned bars covering the bottom of the screen; 0 when none */
   function dockHeight() {
     var vh = win.innerHeight || root.clientHeight || 0, h = 0;
@@ -56,7 +68,7 @@
    *           They never count as a sheet, queued ones wait for sheetUp() before opening, and an open one steps aside (its own close)
    *           the moment a new sheet opens over it: same z-index overlays stack by when they were first made, not when they opened, so a replay made
    *           later in the page's life sat on top of every sheet opened after it. */
-  var SHEETS = '.reveal.on:not(#animBox), [aria-modal="true"]:not(#animBox), .la-ov, .mgr-bg, .dz-modal, .ip-sheet:not([hidden]), .pk-modal, .qs-modal, .sg-bg, .cp-bg, .csac-bg, .sh-modal, .sh-ov, .mg-dlg-wrap, .xcs-ov, .cs-ov.on, .fpick, .pn-dlg, .ftg-ov, #petdex:not(.pdx-page), #xhOv';
+  var SHEETS = '.reveal.on:not(#animBox), [aria-modal="true"]:not(#animBox), .la-ov, .mgr-bg, .dz-modal, .ip-sheet:not([hidden]), .pk-modal, .qs-modal, .sg-bg, .cp-bg, .csac-bg, .sh-modal, .sh-ov, .mg-dlg-wrap, .xcs-ov, .cs-ov.on, .fpick, .pn-dlg, .ftg-ov, #petdex:not(.pdx-page), #xhOv, #psOv:not([hidden]), #xpRemind';
   var AUTO = '#animBox, .ca-ov, .qa-ov, .wspin, .eggpop, #dlOv';
   function shown(e) { return !!(e && (e.offsetWidth || e.offsetHeight) && !(e.style && e.style.visibility === 'hidden')); } /* a clip being recorded plays in a hidden copy of its scene: not a sheet */
   function upList(except) { var L = d.querySelectorAll(SHEETS), out = [], i, e;
@@ -70,6 +82,6 @@
   function watchAside() { asides = asides.filter(function (a) { if (!a.el.isConnected || !shown(a.el)) return false; a.had = a.had.filter(shown); /* a sheet closed and opened again is new */
       if (upList(a.el).some(function (e) { return a.had.indexOf(e) < 0; })) { try { a.close(); } catch (x) { } return false; } return true; });
     if (!asides.length) { clearInterval(asideT); asideT = 0; } }
-  win.XcpDock = { BARS: BARS, SHEETS: SHEETS, AUTO: AUTO, refresh: sched, height: dockHeight, busy: busy, sheetUp: sheetUp, stepAside: stepAside, _watchAside: watchAside };
+  win.XcpDock = { BARS: BARS, SHEETS: SHEETS, AUTO: AUTO, refresh: sched, height: dockHeight, busy: busy, idle: idle, whenIdle: whenIdle, QUIET: QUIET, sheetUp: sheetUp, stepAside: stepAside, _watchAside: watchAside };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);

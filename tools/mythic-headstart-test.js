@@ -5,13 +5,13 @@
  * ACTIVATE_MYTHIC_HEADSTART_BLOCK (live at 975529, tip 975523 + 6) replay of history is unchanged, including
  * the seance on grave #1765 at block 975499. Later burns (meals, a token, a resurrect) may change that pet;
  * the rule must not. Dev only. Nothing is signed or sent.
- *   node tools/mythic-headstart-test.js
+ *   node tools/mythic-headstart-test.js [--full]   (--full: only the full-history replay check, as tools/mythic-headstart-full-test.js)
  */
 'use strict';
 const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const L = require('./lib/load-rules');
-const ROOT = path.resolve(__dirname, '..');
+const ROOT = path.resolve(__dirname, '..'), FULL = process.argv.includes('--full');
 const S = L.snap('snap-972901.json');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -36,6 +36,7 @@ const H = () => { const h = {}; h[R + 446] = MEAL_H; return h; };
 const SEANCE = row(R, SB, 100000, 'pet:seance:18846:' + b32(4133));
 const UNL = row(R + 440, SB, 100000, 'pet:unleash:18846');
 const base = [SEANCE, UNL];
+if (!FULL) { /* the scenarios (the full-history check below runs alone with --full) */
 
 /* ---------- the shipped block ---------- */
 { const V = L.load().V2Rules;
@@ -107,8 +108,12 @@ const gid = gPiece ? +String(gPiece.gid).slice(1) : 0;
   const { V, w } = W(rows, death + 4, { hashes: H(), hs: death + 200 }), G = w.byId[E];
   ok(!V.mythicHeadstartOn(death + 4) && V.mythicHeadStart(w, G, death + 4) == null && G.zombie && G.zombie.by === OW && w.byId[otherLeg.id].released && rej(w, death + 4, /head start/).length === 0, 'a burn before the activation block still lets another wallet raise the Mythic'); }
 
-/* ---------- all existing history, including Sabo #1765 at block 975499, replays the same ---------- */
-{ const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'utf8'));
+} /* end of the scenarios */
+
+/* ---------- all existing history, including Sabo #1765 at block 975499, replays the same ----------
+ * Two full replays of the live chain: only with --full (tools/mythic-headstart-full-test.js). Together with the scenarios above they
+ * passed the 600 s limit on CI twice on Dec 4 2026 (513 s on main that morning), as dip, pantry and cemetery-runs did before. */
+if (FULL) { const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'utf8'));
   const feed = require(path.join(ROOT, 'js', 'pets-feed.js')).expand(JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'pets.json'), 'utf8')));
   const saboTx = boot.rows.map(r => Object.assign({}, r, { tag: Buffer.from(r.tag, 'hex').toString('utf8') })).find(r => r.block_index === 975499 && r.tag.indexOf('pet:seance:1765') === 0);
   ok(!!saboTx, 'boot.json has the seance on grave #1765 at block 975499');

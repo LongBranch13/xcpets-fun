@@ -168,7 +168,9 @@
   var MAX_LIVE = 8, FPS = 24, live = typeof Set !== 'undefined' ? new Set() : null, ptr = null, tilt = null, raf = 0, last = 0, listening = false;
   var vis = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(function (es) { es.forEach(function (e) { var o = e.target._lkx; if (o) { o._vis = e.isIntersecting; if (o._vis) kick(); } }); }) : null;
   var ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(function (es) { es.forEach(function (e) { place(e.target); }); }) : null;
-  function place(c) { var o = c._lkx; if (!o) return; var w = c.offsetWidth, h = c.offsetHeight; o.style.display = w ? '' : 'none'; if (!w) return; o.style.left = c.offsetLeft + 'px'; o.style.top = c.offsetTop + 'px'; o.style.width = w + 'px'; o.style.height = h + 'px';
+  function imp(o, k, v) { var st = o.style; if (st.setProperty) st.setProperty(k, v, 'important'); else st[k] = v; }
+  function place(c) { var o = c._lkx; if (!o) return; var w = c.offsetWidth, h = c.offsetHeight; o.style.display = w ? '' : 'none'; if (!w) return; /* guest-book-smear (Dec 4 2026): page rules like the guest book's picture-box canvas rule (100% width, !important) hit this overlay too and stretched it across the
+   * whole row; inline !important beats any stylesheet rule, so the overlay always sits exactly on its pet */ imp(o, 'left', c.offsetLeft + 'px'); imp(o, 'top', c.offsetTop + 'px'); imp(o, 'width', w + 'px'); imp(o, 'height', h + 'px');
     var cs = root.getComputedStyle ? getComputedStyle(c) : null; if (cs) { o.style.borderRadius = cs.borderRadius; o.style.borderLeftWidth = cs.borderLeftWidth; o.style.borderTopWidth = cs.borderTopWidth; o.style.borderRightWidth = cs.borderRightWidth; o.style.borderBottomWidth = cs.borderBottomWidth; o.style.borderStyle = 'solid'; o.style.borderColor = 'transparent'; o.style.boxSizing = cs.boxSizing; o.style.padding = cs.padding; }
     var dpr = Math.min(2, root.devicePixelRatio || 1), cap = w >= 240 ? 320 : 192, S = Math.max(64, Math.min(cap, Math.round(w * dpr / 32) * 32)); if (o.width !== S) { o.width = o.height = S; o._id = null; o._dirty = 1; } o._pos = c.offsetLeft + ',' + c.offsetTop + ',' + w; }
   function detach(c) { var o = c._lkx; if (!o) return; if (o.parentNode) o.parentNode.removeChild(o); c._lkx = null; if (ro) ro.unobserve(c); if (vis) vis.unobserve(c); if (live) live.delete(c); }
@@ -176,7 +178,7 @@
   function attach(c, img) { if (!c || c.nodeType !== 1 || typeof document === 'undefined') return; var info = infoOf(img);
     if (!info) { if (c._lkx) detach(c); return; } if (!c.parentNode) return;
     var o = c._lkx; if (!o || !o.isConnected || o.parentNode !== c.parentNode) { if (o) detach(c); o = document.createElement('canvas'); o.className = 'lkx'; o.setAttribute('aria-hidden', 'true');
-      o.style.cssText = 'position:absolute;pointer-events:none;image-rendering:auto;margin:0;background:transparent;box-shadow:none;outline:0;'; c.parentNode.insertBefore(o, c.nextSibling); c._lkx = o; o._c = c; o._vis = !vis; place(c); if (ro) ro.observe(c); if (vis) vis.observe(c); if (live) live.add(c); listen(); }
+      o.style.cssText = 'position:absolute!important;pointer-events:none;image-rendering:auto;margin:0!important;padding:0!important;border:0!important;max-width:none!important;max-height:none!important;background:transparent;box-shadow:none;outline:0;'; c.parentNode.insertBefore(o, c.nextSibling); c._lkx = o; o._c = c; o._vis = !vis; place(c); if (ro) ro.observe(c); if (vis) vis.observe(c); if (live) live.add(c); listen(); }
     else if (o._pos !== c.offsetLeft + ',' + c.offsetTop + ',' + c.offsetWidth) place(c);
     if (o._img !== img) { o._img = img; o._info = info; o._dirty = 1; } kick(); }
   function draw(o, t) { var S = o.width; if (!S || !o._img) return; var x = o.getContext('2d'); if (!o._id) o._id = x.createImageData(S, S);
