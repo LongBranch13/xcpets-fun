@@ -44,7 +44,10 @@ if (!V.cemRunsOn(nb) || !V.hdOn(nb)) { console.log('skip real chain: cemetery ru
 const hdN = {}; w0.pets.forEach(p => { if (p.hd && p.hd === p.owner && !p.dead && !p.released && !V.isZ(p)) hdN[p.owner] = (hdN[p.owner] || 0) + 1; });
 const who = Object.keys(hdN).sort((x, y) => hdN[y] - hdN[x])[0];
 const grave = w0.pets.find(p => LP.graveLasts(V, w0, p, LP.until(nb)) && p.dead && !p.released && !p.community && !V.isZ(p) && !(w0.cem && w0.cem.altars && w0.cem.altars[p.id] && w0.cem.altars[p.id].status === 'open') && !V.cemGraveWhy(w0, p, who, nb));
-const zomb = w0.pets.find(p => p.owner === who && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb)) && p.zombie && !p.zombie.end && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
+const zombs = w0.pets.filter(p => p.owner === who && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb)) && p.zombie && !p.zombie.end && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
+/* fixtures age: a zombie whose halo bar is already full refuses any more pledges ('would add nothing'), so take one with room for a 20-Legendary pledge */
+const rplOk = z => { V._setCemCountActivation(nb); try { return rplOk0(z); } finally { V._setCemCountActivation(null); } }, rplOk0 = z => { const L = V.cemCountPick(w0, who, z.id, nb, 'rpl')[3]; if (L.length < 20) return false; const P = V.cemCountPlan(w0, 'rpl', z.id, L.slice(0, 20).map(p => p.id), who, nb); return !!(P && P.length === 1 && !V.sendBlock(w0, P[0], tip, { me: who })); };
+const zRoom = zombs.find(rplOk), zomb = zRoom || zombs[0];
 console.log('wallet ' + who.slice(0, 10) + '... ' + hdN[who] + ' discarded on chain; grave #' + (grave && grave.id) + '; zombie #' + (zomb && zomb.id));
 const want = ids => V.pickWant(ids);
 const by = V.cemCountPick(w0, who, grave.id, nb), slider = (k, n) => by[k].slice(0, n).map(p => p.id);
@@ -87,15 +90,21 @@ ok(want(used) === want(pick), 'gate on: exactly the ' + pick.length + ' picked p
 /* 3b. zombie meal + Resurrection pledge by count */
 if (!zomb) console.log('skip zombie meal: the wallet has no living zombie');
 else { const bz = V.cemCountPick(w0, who, zomb.id, nb), meal = bz[0].slice(0, 30).map(p => p.id).concat(bz[1].slice(0, 5).map(p => p.id));
-  const zp = V.cemCountPlan(w0, 'zfeed', zomb.id, meal, who, nb), rp = V.cemCountPlan(w0, 'rpl', zomb.id, bz[3].slice(0, 20).map(p => p.id), who, nb);
+  const zp = V.cemCountPlan(w0, 'zfeed', zomb.id, meal, who, nb), br = V.cemCountPick(w0, who, zomb.id, nb, 'rpl'), rp = V.cemCountPlan(w0, 'rpl', zomb.id, br[3].slice(0, 20).map(p => p.id), who, nb); /* the pledge's own pick order (kind 'rpl'), as the planner reads it: the meal's order can differ */
   ok(zp && zp.length === 1 && /:C30U5$/.test(zp[0].tag) && !V.sendBlock(w0, zp[0], tip, { me: who }), 'zombie meal of 30 Commons + 5 Uncommons = one burn ' + (zp && zp[0].tag) + ', passes the check');
-  ok(rp && rp.length === 1 && /^pet:rr:.*:L20$/.test(rp[0].tag) && !V.sendBlock(w0, rp[0], tip, { me: who }), 'Resurrection pledge of 20 Legendaries = one burn ' + (rp && rp[0].tag) + ', passes the check');
+  ok(rp && rp.length === 1 && /^pet:rr:.*:L20$/.test(rp[0].tag), 'Resurrection pledge of 20 Legendaries = one burn ' + (rp && rp[0].tag));
+  if (!zRoom) { /* every living zombie of this wallet has a full halo bar: the check must refuse the pledge, and the replay part is skipped */
+    ok(/add nothing|full/.test(V.sendBlock(w0, rp[0], tip, { me: who }) || ''), 'a pledge to a zombie with a full halo bar is refused before signing (every zombie of this wallet is full now)');
+    const zr = row(who, zp[0].tag, nb, zp[0].amount), wz = run([zr], nb), ez = wz.log.find(x => x.tx === zr.tx_hash), eaten = meal.filter(id => wz.byId[id].released);
+    ok(ez && ez.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the zombie eats exactly the 35 pets (' + (ez && ez.msg.slice(0, 60)) + ')');
+  } else {
+  ok(!V.sendBlock(w0, rp[0], tip, { me: who }), 'the pledge passes the check');
   const zr = row(who, zp[0].tag, nb, zp[0].amount), rr = row(who, rp[0].tag, nb, rp[0].amount), wz = run([zr, rr], nb);
   const ez = wz.log.find(x => x.tx === zr.tx_hash), er = wz.log.find(x => x.tx === rr.tx_hash), eaten = meal.filter(id => wz.byId[id].released);
   ok(ez && ez.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the zombie eats exactly the 35 pets (' + (ez && ez.msg.slice(0, 60)) + ')');
   ok(er && er.kind === 'rpl' && want(wz.byId[zomb.id].zombie.rpl.slice(-20).map(x => x.id)) === want(rp[0].ids), 'replayed: the 20 Legendaries are pledged to the Resurrection (' + (er && er.msg) + ')');
   const after = V.cemCountPick(wz, who, grave.id, nb + 1)[3].map(p => p.id);
-  ok(rp[0].ids.every(id => after.indexOf(id) < 0), 'a pet held for a Resurrection is never taken by a later count burn'); }
+  ok(rp[0].ids.every(id => after.indexOf(id) < 0), 'a pet held for a Resurrection is never taken by a later count burn'); } }
 V._setCemCountActivation(null);
 console.log(fails ? fails + ' FAILED' : 'all ok');
 process.exit(fails ? 1 : 0);
