@@ -2548,8 +2548,13 @@
     var label = e.name + ' era';
     var tip = label + '. Born in block ' + e.birth.toLocaleString('en-US') + '. Community pet era: ' + e.name +
       (e.start ? ' (from block ' + e.start.toLocaleString('en-US') + ')' : '') + '. The hand-off block belongs to the new era. Looks only.';
-    return '<span class="era-badge" data-era="' + esc(e.id) + '" role="img" title="' + esc(tip) + '" aria-label="' + esc(label) + '">' + eraIcon(e) + '</span>';
+    return '<span class="era-badge" data-era="' + esc(e.id) + '" role="img" title="' + esc(tip) + '" aria-label="' + esc(label) + '">' + eraIcon(e) + '</span>' + mythicEraChip(w, p);
   }
+  /* MYTHIC ERA (fairness check Dec 3 2026, Jake: "We have an era badge"): a Mythic also shows the era it REACHED Mythic in, as words beside its
+   * birth-era face, so a Mythic raised when it cost 69,069 XCPETS reads differently from one raised at 2,625. Reads w.everMythic. Display only. */
+  function mythicEraChip(w, p) { var C = window.V2Community, m = C && C.mythicEraOf && C.mythicEraOf(w, p); if (!m) return '';
+    var tip = 'Reached Mythic at block ' + m.birth.toLocaleString('en-US') + ', in the ' + m.name + ' era' + (m.start ? ' (from block ' + m.start.toLocaleString('en-US') + ')' : '') + '. Each halving makes Mythics cheaper, so an early era means it cost more to raise.';
+    return '<span class="era-badge mythic-era" data-mythic-era="' + esc(m.id) + '" title="' + esc(tip) + '">' + eraIcon(m) + '<span class="mythic-era-t">Mythic \u00b7 ' + esc(m.name) + ' era</span></span>'; }
   /** genChip(w, p): 'Gen N' chip (Gen 0 = hatched) plus 'n/6 breeds' for cards. Display only. */
   function genChip(w, p) { var V2 = window.V2Rules; if (!V2 || !V2.genOf) return ''; var bl = V2.breedsLeft(p, w && w.tip);
     return '<span class="chip gen" title="Generation: Gen 0 = hatched or granted; a baby is one more than its older parent (a quest jackpot egg is one more than its one parent)">Gen ' + genOf(w, p) + '</span>' + (p.stage >= 3 && !p.dead ? '<span class="chip brk" title="Lifetime breeds used (cap ' + bl.cap + ')">💞 ' + bl.used + '/' + bl.cap + '</span>' : ''); }
