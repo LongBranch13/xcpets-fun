@@ -510,7 +510,7 @@
       : stt === 'ended' ? '<br>Unlocked by the burn at block ' + blk(S.endBlock) + '.' : '<br>The pet or its token moved, so this listing ended.'; }
   /* shop-safety: "You have N open listings" for the connected wallet, on every tab (amount, coin, expiry, the existing cancel action). */
   /* sell sheet: a listing stopped half way (token made, tie or order not sent yet) shows a "pick up where you stopped" line on every tab. */
-  function resumeLine() { if (!ME || !W) return ''; var a = pendAll(), L = Object.keys(a).map(function (k) { return W.byId[k]; }).filter(function (p) { return p && p.owner === ME && !p.dead && !p.released && V.sellStep(W, p, ME) !== 'list' && !V.saleListing(W, p.id, TIP + 1); });
+  function resumeLine() { if (!ME || !W) return ''; var a = pendAll(), L = Object.keys(a).map(function (k) { return W.byId[k]; }).filter(function (p) { return p && window.V2Own && V2Own.isLiving(p, ME) && V.sellStep(W, p, ME) !== 'list' && !V.saleListing(W, p.id, TIP + 1); });
     if (!L.length) return ''; var p = L[0], pd = a[p.id];
     return '<p class="sh-resume">⏸️ You stopped listing <b>' + esc(p.name || spName(p)) + ' #' + p.id + '</b> at step ' + (pd && pd.tieTx ? '3 (the DEX order)' : '2 (after the token)') + (L.length > 1 ? ' (+' + (L.length - 1) + ' more)' : '') + '. <button type="button" class="sh-btn" data-resume="' + p.id + '">Pick up here</button></p>'; }
   function openBanner(b) { if (!ME) return ''; var L = V.openListings(W, b).filter(function (S) { return S.seller === ME; }); if (!L.length) return '';
