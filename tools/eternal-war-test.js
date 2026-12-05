@@ -124,13 +124,13 @@ const deathR = [].concat(V.warPlans(w0, 'enlist', { side: 'L', ids: lD, death: t
   V.warPlans(w0, 'enlist', { side: 'D', ids: dD, death: true }, nb).map(q => row(DA, q.tag, nb, q.amount)),
   [row(LW, 'pet:war:H:' + lD[5].toString(32).toUpperCase(), nb + 1)]);
 const dustAt = (w, a) => (w.dust && w.dust[a]) || 0;
-let wd = run(deathR, b1 + 1); const WD = wd.war, CD = WD.clashes[0], kl = CD.killed || [], loseD = CD.win === 'L' ? 'D' : 'L', lineIds = (loseD === 'L' ? lD.slice(0, 5) : dD);
+let wd = run(deathR, b1 + 1); const WD = wd.war, CD = WD.clashes[0], kl = (CD.killed || []).filter(k => !k.zombie) /* Doom zombies may fall too: checked in 5c */, loseD = CD.win === 'L' ? 'D' : 'L', lineIds = (loseD === 'L' ? lD.slice(0, 5) : dD);
 ok(lD.slice(0, 5).every(id => WD.dl[id] || kl.some(k => k.id === id)) && !WD.dl[lD[5]], 'death line set by LX/DX; sending #' + lD[5] + ' home took it off at once');
 ok(kl.length === 1 && lineIds.indexOf(kl[0].id) >= 0, 'the ' + CD.win + ' won the Clash: 1 of the ' + loseD + ' death line\'s ' + lineIds.length + ' fell (#' + (kl[0] || {}).id + ')');
 const dead = kl[0] && wd.byId[kl[0].id];
 if (!(lD.slice(0, 5).every(id => WD.dl[id]) && !WD.dl[lD[5]])) console.log('  dl', lD.map(id => [id, WD.dl[id], WD.ps[id], WD.at[id] && WD.at[id].slice(0, 6)]), warLogs(wd).filter(l => l.kind === 'rejected').slice(-3).map(l => l.msg));
 ok(dead && dead.dead && dead.deathBlock === V.clock(b1) && dead.warKill.block === b1 && !WD.ps[dead.id] && !WD.at[dead.id] && !WD.dl[dead.id], 'the fallen Soldier is dead from the Clash block (a normal grave) and left the army');
-ok(kl[0] && kl[0].by && dustAt(wd, kl[0].by) === dustAt(w0, kl[0].by) + 1 && V.warHalf(V.warArmies(wd, b1).by[kl[0].by] || { L: 0, D: 0 }, CD.win) !== undefined, 'the kill gave 1 Gear Dust to winning wallet ' + ((kl[0] || {}).by || '').slice(0, 10));
+ok(kl[0] && kl[0].by && dustAt(wd, kl[0].by) === dustAt(w0, kl[0].by) + (CD.killed || []).filter(k => k.by === kl[0].by).length && V.warHalf(V.warArmies(wd, b1).by[kl[0].by] || { L: 0, D: 0 }, CD.win) !== undefined, 'the kill gave 1 Gear Dust to winning wallet ' + ((kl[0] || {}).by || '').slice(0, 10));
 ok((loseD === 'L' ? dD : lD.slice(0, 5)).every(id => !wd.byId[id].dead), 'the winning side\'s death line lost nobody');
 ok(warLogs(wd).some(l => /fell on the .* death line/.test(l.msg)), 'the Clash log names the fallen');
 const iD = V.warInfo(wd, DA, b1 + 2); if (iD.me.deathLine.D !== dD.filter(id => !wd.byId[id].dead).length) console.log('  info', iD.me.deathLine, iD.me.enlisted, dD.map(id => [WD.dl[id], WD.ps[id], (WD.at[id] || '').slice(0, 6), (WD.ens[DA] || []).indexOf(id)])); ok(iD.kills.pct === 2 && iD.kills.max === 20 && iD.me.deathLine.D === dD.filter(id => !wd.byId[id].dead).length, 'warInfo shows the death line (' + iD.me.deathLine.D + ' Doom) and the kill rules');
@@ -176,6 +176,19 @@ ok(!('warBorn' in kid) && JSON.stringify(Object.keys(kid).sort()) === JSON.strin
     for (let i = 0; i < 80 && !got; i++) { if (!w1.byId[zb.id] || !(w1.byId[zb.id].zombie && !w1.byId[zb.id].zombie.end)) break; const d = 90000 + i; V._warClash(w1, d, bb + i, hh('c' + i)); const C = W1.clashes[W1.clashes.length - 1]; if (C && C.crumbled && C.crumbled.indexOf(zb.id) >= 0) got = C; }
     ok(got && got.win === 'L' && (((w1.grind || {})[ow] || {}).spare || 0) === sp0 + V.WAR.BUTCHER_MEAT, 'the Doom lost a Clash and Butcher #' + zb.id + ' crumbled: ' + V.WAR.BUTCHER_MEAT + ' spare meat back to its owner');
     ok(!w1.byId[zb.id] || !(w1.byId[zb.id].zombie && !w1.byId[zb.id].zombie.end), 'a crumbled Butcher no longer fights'); }
+  /* ZOMBIES CAN DIE (Jake Dec 5 2026 "I say yes they can die"): a Doom loss sends 2% of its fighting plain zombies (min 1) back to the grave */
+  { const zs = w1.pets.filter(p => V.warZombieDies(w1, p) && V.warFit(w1, p, p.owner, bb)); /* fixture-ok: living zombies on a throw-away world, joined by hand */
+    ok(zs.length > 0, 'zombie fixture: ' + zs.length + ' plain zombie(s) can fight');
+    zs.forEach(p => { W1.joined[p.owner] = W1.joined[p.owner] || bb; });
+    const mz = w1.pets.find(p => p.zombie && !p.zombie.end && p.mgDead); if (mz) ok(!V.warZombieDies(w1, mz), 'a Demon (Mythic zombie) #' + mz.id + ' never falls as a zombie');
+    Object.keys(W1.dl).forEach(id => { delete W1.dl[id]; });
+    const A = V.warArmies(w1, bb), zl = A.zombies.D.filter(id => A.weird[id] !== 'tiny' && A.weird[id] !== 'ghost'), want = Math.min(zl.length, V.WAR.KILL_MAX, Math.max(1, Math.floor(zl.length * V.WAR.KILL_PCT / 100)));
+    ok(zl.length > 0 && zl.every(id => V.warRank(w1, w1.byId[id]).k === 'zombie'), A.zombies.D.length + ' plain zombie(s) fight for the Doom and can fall');
+    const dust0 = Object.assign({}, w1.dust || {}), kl = V._warKills(w1, 'D', 'L', bb, hh('z'), { n: 1, wallets: { [LW]: 1 } }, A), zk = kl.filter(k => k.zombie);
+    ok(zk.length === want, 'a Doom loss sent ' + zk.length + ' of ' + zl.length + ' zombie(s) back to the grave (2%, at least 1)');
+    zk.forEach(k => { const p = w1.byId[k.id], last = p.zPast && p.zPast[p.zPast.length - 1], end = last && last.end;
+      ok(!(p.zombie && !p.zombie.end) && end && end.kind === 'warfell' && p.dead && p.warKill && p.warKill.zombie && p.graveState !== 'dust', 'zombie #' + k.id + ' fell back into a raisable grave (dead, zombie life ended "warfell")'); });
+    ok(zk.every(k => !k.by || k.by === LW) && (w1.dust[LW] || 0) - (dust0[LW] || 0) === zk.filter(k => k.by).length * V.WAR.KILL_DUST, 'each fallen zombie paid the Light winners ' + V.WAR.KILL_DUST + ' Gear Dust'); }
   /* WEIRD POWERS: a wallet's first 10 fighting weird hatches */
   const wby = {}; w1.pets.forEach(p => { if (p.owner && !p.community && V.warWeird(p) && V.warFit(w1, p, p.owner, bb)) (wby[p.owner] = wby[p.owner] || []).push(p); });
   const WW = Object.keys(wby).sort((a, b) => wby[b].length - wby[a].length)[0], wp = (wby[WW] || []).sort((a, b) => a.id - b.id);
@@ -203,14 +216,16 @@ w1 = null;
  *    cemetery, loot, raids, listings and quests. (a) a Champion Duel (before the first Clash: the line moves 3 from 4, it can't reach a gate);
  *    (b) two daily Clashes and no duel (the line moves at most 2). The war meals are the one intended effect: a winning wallet's Pantry list
  *    may feed more, so those wallets' listed pets and Pantry rows are left out of (b) and their meals checked above. */
-const strip = (w, skip) => { const o = {}; ['items', 'fights', 'cem', 'loot', 'raids', 'listings', 'quests'].forEach(k => { o[k] = w[k]; });
-  o.pets = w.pets.filter(p => !(skip && skip[p.owner] && w.pantry && w.pantry[p.owner] && w.pantry[p.owner].ids.indexOf(p.id) >= 0));
+const strip = (w, skip, gone) => { const o = {}; ['items', 'fights', 'cem', 'loot', 'raids', 'listings', 'quests'].forEach(k => { o[k] = w[k]; });
+  o.pets = w.pets.filter(p => !(gone && gone[p.id]) && !(skip && skip[p.owner] && w.pantry && w.pantry[p.owner] && w.pantry[p.owner].ids.indexOf(p.id) >= 0));
   /* balances differ on purpose: the war meals, and with the gate off each pet:war burn is an unknown tag whose dander the safety net hands back */
   o.pantry = Object.keys(w.pantry || {}).filter(a => !(skip && skip[a])).sort().map(a => { const q = Object.assign({}, w.pantry[a]); delete q.bal; delete q.back; delete q.won; return [a, q]; });
   const hs = {}; Object.keys(o).forEach(k => { hs[k] = crypto.createHash('sha256').update(JSON.stringify(o[k]) || '').digest('hex').slice(0, 12); }); return JSON.stringify(hs); };
 const joins = R.filter(r => r.block_index <= nb + 1 && r.tag !== hex('pet:war:D:' + mover.toString(32).toUpperCase())), duelEarly = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, nb + 2, 1e-8, 'p')];
-function proof(extra, t, label, check) { V._setWarActivation(nb); let won = run(joins.concat(extra), t); const W = won.war, skip = Object.assign({}, W.meals); check(W);
-  const hOn = strip(won, skip); won = null; V._setWarActivation(null); let woff = run(joins.concat(extra), t); const hOff = strip(woff, skip); woff = null;
+function proof(extra, t, label, check) { V._setWarActivation(nb); let won = run(joins.concat(extra), t); const W = won.war, skip = Object.assign({}, W.meals), gone = {}; check(W);
+  /* zombies that fell back to the grave in a lost Clash are the other intended effect (Jake Dec 5 2026): left out, checked in 5c */
+  W.clashes.forEach(c => (c.killed || []).forEach(k => { if (k.zombie) gone[k.id] = 1; }));
+  const hOn = strip(won, skip, gone); won = null; V._setWarActivation(null); let woff = run(joins.concat(extra), t); const hOff = strip(woff, skip, gone); woff = null;
   if (hOn !== hOff) console.log('  on ', hOn, '\n  off', hOff);
   ok(hOn === hOff, label + ': every pet, item, fight, cemetery, loot, raid, listing, quest and Pantry list / spending is identical with and without the war'); }
 proof(duelEarly, nb + 3, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'));
