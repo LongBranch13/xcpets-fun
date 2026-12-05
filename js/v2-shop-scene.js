@@ -208,7 +208,7 @@
     sfx('wrap'); if (reduced()) return go(); ST.wrap = 900; kick(); setTimeout(go, 750); }
   function cagePick(p) { var d = D(), ok = d.sellable ? d.sellable(p) : true, m = ov('csPick', 'cs-pov'), V = window.V2Rules, tk = !!(V && V.sellStep && d.W && V.sellStep(d.W, p, d.ME) === 'list'), G = !!window.V2Gift && tk, pz = !tk && SC().pressable && SC().pressable(p);
     m.innerHTML = '<div class="box cs-pick"><h3>' + esc(p.name || 'Pet') + ' #' + p.id + '</h3><div class="cs-pickrow">' + SC().card(p) + '<div><p class="sh-hint">What should ' + esc(p.name || 'this pet') + ' do?</p>' +
-      '<button type="button" class="sh-btn" data-cssell="' + p.id + '"' + (ok ? '' : ' disabled title="Locked right now (fight, breed, Rug Me ad or a pending gift)"') + '>🏷️ List it</button> ' +
+      '<button type="button" class="sh-btn" data-cssell="' + p.id + '"' + (ok ? '' : ' disabled title="Locked right now (in a fight, a breed request or a pending gift)"') + '>🏷️ List it</button> ' +
       '<button type="button" class="sh-btn" data-csgift="' + p.id + '"' + (G ? '' : ' disabled') + (tk ? '' : ' title="No token yet: press one first"') + '>🎁 Gift it</button> ' + (pz ? '<button type="button" class="sh-btn" data-cspress="' + p.id + '">🏭 Press its token</button> ' : '') + '<button type="button" class="sh-btn sh-ghost" data-csclose>Back</button>' + (ok ? '' : '<p class="sh-warn">This pet is locked right now, so it can’t list.</p>') + '</div></div></div>';
     paintArt(); m.classList.add('on'); }
   function act(id) { var d = D(), m;
