@@ -307,6 +307,7 @@
 "species-registry-test.js": 1,
 "split-keep-test.js": 0,
 "split-world-test.js": 15,
+"stale-anchor-test.js": 8,
 "stale-copy-test.js": 0,
 "stale-pin-guard-test.js": 0,
 "stentor-box-test.js": 203,
