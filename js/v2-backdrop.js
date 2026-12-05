@@ -37,7 +37,7 @@
     el.querySelectorAll('[data-bd]').forEach(function (bt) { bt.onclick = function () { if (bt.disabled) return; var c = bt.getAttribute('data-bd') || null, why = V.backdropWhy(w, p, me(), c, b);
       if (why) { alert('Not sent: ' + why); return; } confirmSend(V.backdropPlan(p.id, c), c ? 'Show the ' + V.BACKDROPS[c].name + ' backdrop on #' + p.id + '?' : 'Take the backdrop off #' + p.id + '?'); }; }); }
   var key = '';
-  function tick() { var V = window.V2Rules, w = world(), ME = me(); if (!V || !V.backdropOn || !w || !w.byId || !/pet\.html/.test(location.pathname)) return;
+  function tick() { var V = window.V2Rules, w = world(), ME = me(); if (!V || !V.backdropOn || !w || !w.byId || !/(^|\/)pet(\.html)?$/.test(location.pathname)) return;
     var id = Number(new URLSearchParams(location.search).get('id')), p = w.byId[id], b = (tip(w) || 0) + 1, el = $('bdPanel');
     if (!p || !ME || p.owner !== ME || p.dead || p.released || p.community || !V.backdropOn(b)) { if (el) el.remove(); key = ''; return; }
     var anchor = $('lookPanel') || $('questCard') || $('starveWarn') || $('facts'); if (!anchor) return;
