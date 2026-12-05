@@ -125,7 +125,7 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   const root = path.join(__dirname, '..'), wsrc = fs.readFileSync(path.join(root, 'js/v2-wallet.js'), 'utf8');
   const signCalls = wsrc.split('\n').filter(l => /\.signAndBroadcast\(res\)/.test(l));
   chk('v2-wallet.js signs in exactly 2 places (burn, order)', signCalls.length === 2, signCalls.length);
-  const burnAt = wsrc.indexOf('return w.signAndBroadcast(res).catch'), dexAt = wsrc.indexOf('return w.signAndBroadcast(res).then');
+  const burnAt = wsrc.indexOf('return w.signAndBroadcast(res)', wsrc.indexOf('function send0(')), dexAt = wsrc.indexOf('return w.signAndBroadcast(res)', wsrc.indexOf('function sendDex0(')); /* Dec 3 2026: both paths now .catch a 'maybe sent' broadcast first (wallet audit), so find each call inside its own function */
   chk('the burn path passes gateCheck(\'burn\') right before signing', burnAt > 0 && wsrc.lastIndexOf("gateCheck('burn'", burnAt) > wsrc.lastIndexOf('function send0', burnAt));
   chk('the order path passes gateCheck(\'dex\') right before signing', dexAt > 0 && wsrc.lastIndexOf("gateCheck('dex'", dexAt) > wsrc.lastIndexOf('function sendDex0', dexAt));
   const ALLOW = { 'js/v2-wallet.js': 'the gate', 'js/v2-inscribe-ui.js': 'inscriptions: bitcoin-only, no XCPETS burned (own fee checks)' };
