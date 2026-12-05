@@ -90,17 +90,20 @@ Object.keys(picks).forEach(k => { const ids = picks[k].map(p => p.id), old = pla
   sent[k] = { ids, neu }; });
 ok(Object.keys(sent).some(k => sent[k].neu.plans.some(q => P(q.tag).tiers)), 'the new tier-run tags are really used');
 const hdOf = w => { const o = {}; w.pets.forEach(p => { if (p.hd) o[p.id] = p.hd; }); return o; };
-const diff = (a, b) => { const s = new Set(Object.keys(a).concat(Object.keys(b))), d = []; s.forEach(id => { if (a[id] !== b[id]) d.push(+id); }); return d.sort((x, y) => x - y); };
+/* Dec 4 2026 (CI at block 978,729): a later world can drop another wallet's released pet (#208438, released at 977,706, discarded) in a
+ * time sweep. That is not a discard change: a pet the later world no longer holds counts only when it is the test wallet's. */
+const diff = (a, b, wb) => { const s = new Set(Object.keys(a).concat(Object.keys(b))), d = []; s.forEach(id => { if (wb && !wb.byId[id] && !(w0.byId[id] && w0.byId[id].owner === who)) return; if (a[id] !== b[id]) d.push(+id); }); return d.sort((x, y) => x - y); };
 const base = hdOf(w0);
 /* gate off: the tier tags change nothing and the check refuses them */
 const k1 = 'keep Rare & Legendary in 70% of hatches', tierQ = sent[k1].neu.plans.filter(q => P(q.tag).tiers);
 if (tierQ.length) {
   ok(tierQ.every(q => /open at block|not open yet/.test(V.sendBlock(w0, q, tip, { me: who }) || '')), 'gate off: the pre-sign check refuses a tier-run tag');
-  const wOff = run(tierQ.map(q => row(who, q.tag, nb)), nb); ok(diff(base, hdOf(wOff)).length === 0, 'gate off: replaying the tier-run tags changes no discard'); }
+  const wOff = run(tierQ.map(q => row(who, q.tag, nb)), nb); ok(diff(hdOf(run([], nb)), hdOf(wOff)).length === 0, 'gate off: replaying the tier-run tags changes no discard'); }
 /* gate on: each pick replayed at the next block discards exactly the picked pets */
 V._setHdTierRunsActivation(nb);
 let wD = null; /* the 70% discard world is reused for the add back (one fork fewer) */
-['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(base, hdOf(wOn)); if (k === k1) wD = wOn;
+const baseN = hdOf(run([], nb)); /* the same blocks with none of our burns: a pet the chain itself changes at nb (dies, leaves by tier) is not ours (CI went red at 295 of 294, Dec 4 2026) */
+['keep Rare & Legendary', k1].forEach(k => { const s = sent[k], wOn = run(s.neu.plans.map(q => row(who, q.tag, nb)), nb), d = diff(baseN, hdOf(wOn)); if (k === k1) wD = wOn;
   ok(want(d) === want(s.ids), k + ': replay at the next block discards exactly the ' + s.ids.length + ' picked pets (changed ' + d.length + ')'); });
 /* add back: after the 70% discard, add back its Uncommons (scattered among discarded Commons) */
 const s1 = sent[k1];
@@ -110,7 +113,7 @@ w0 = save;
 console.log('     add back ' + back.length + ' Uncommons: ' + bo.plans.length + ' burns before, ' + bn.plans.length + ' burns now');
 ok(bn.ok && bn.exact && bn.plans.length <= bo.plans.length && bn.plans.every(q => /^pet:hu:/.test(q.tag)), 'add back: exact pet:hu plan, never more burns than before');
 V._setHdTierRunsActivation(nb);
-const wB = run(s1.neu.plans.map(q => row(who, q.tag, nb)).concat(bn.plans.map(q => row(who, q.tag, nb + 1))), nb + 1), dB = diff(base, hdOf(wB));
+const baseB = hdOf(run([], nb + 1)), wB = run(s1.neu.plans.map(q => row(who, q.tag, nb)).concat(bn.plans.map(q => row(who, q.tag, nb + 1))), nb + 1), dB = diff(baseB, hdOf(wB));
 const left = s1.ids.filter(id => back.indexOf(id) < 0);
 const extra = dB.filter(id => left.indexOf(id) < 0), miss = left.filter(id => dB.indexOf(id) < 0);
 ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commons stay discarded (' + dB.length + ' of ' + left.length + ')' +
@@ -141,7 +144,9 @@ else { const z = zOf(cw), tier = p => p.tier | 0;
     const zr = cp.map(q => Object.assign(row(cw, q.tag, nb), { quantity: Math.round(q.amount * 1e8) })), hs = new Set(zr.map(r => r.tx_hash));
     const wz = run(zr, nb), used = pick.filter(id => wz.byId[id].released), rej = wz.log.filter(e => hs.has(e.tx) && e.kind === 'rejected');
     ok(!rej.length && used.length === pick.length, 'gate on: replayed, the zombie eats exactly the ' + pick.length + ' picked pets (' + used.length + ' used up' + (rej.length ? ', rejected: ' + rej[0].msg : '') + ')');
-    const other = w0.pets.filter(p => p.owner === cw && !p.released && wz.byId[p.id].released && pick.indexOf(p.id) < 0).length;
+    /* Dec 4 2026: the chain itself can retire a pet at nb (gone from the world): compare with the same block replayed without our burns */
+    const gone = (w, id) => !w.byId[id] || !!w.byId[id].released, wz0 = run([], nb);
+    const other = w0.pets.filter(p => p.owner === cw && !p.released && gone(wz, p.id) && !gone(wz0, p.id) && pick.indexOf(p.id) < 0).length;
     ok(other === 0, 'gate on: no other pet is used up (' + other + ')'); } }
 V._setHdTierRunsActivation(null);
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

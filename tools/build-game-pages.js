@@ -6,12 +6,13 @@
  *   node tools/build-game-pages.js --check  exit 1 if any page differs from the template (used by tools/game-pages-test.js) */
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-const PANELS = { fight: 'arenaPanel', rare: 'invPanel', breed: 'breedPanel', raid: 'raidPanel' };
+const PANELS = { fight: 'arenaPanel', rare: 'invPanel', breed: 'breedPanel', raid: 'raidPanel', quests: 'questPanel' };
 const PAGES = {
   play: { file: 'play.html', nav: null, title: 'XCPETS: Play', desc: null },
   fight: { file: 'fight.html', nav: 'navfight', title: 'XCPETS: X Circus Kekimus', desc: 'Battle your 8-bit XCPETS pets on the sand of X Circus Kekimus. Every fight is a Counterparty burn.' },
   rare: { file: 'rare-room.html', nav: 'navrare', title: 'XCPETS: The Rare Room', desc: 'The Rare Room: your gear, framed. Try on the drip, equip your pets and spin the Pepe Wheel to roll new gear.' },
   raid: { file: 'raid.html', nav: 'navraid', title: 'XCPETS: Raid Boss', desc: 'Raid the boss with your XCPETS pets. Every attack is a Counterparty burn; if the boss falls, every attacker is rewarded.' },
+  quests: { file: 'quests.html', nav: 'navquests', title: 'XCPETS: The Quest Board', desc: 'Send your Mythic XCPETS pets on quests together: Spam City, Cold Storage, Lord Kek\u2019s Swamp, the Wizard\u2019s Tower and the Burning Mines. Every quest is a Counterparty burn.' },
   breed: { file: 'breed.html', nav: 'navbreed', title: 'XCPETS: Gooby\u2019s No-Tail Motel', desc: 'Check in two XCPETS pets at Gooby\u2019s No-Tail Motel and breed an egg. Every stay is a Counterparty burn.' }
 };
 /* park <section id=ID> on a page that is not its place: kept in the DOM (v2.js wires its buttons at load, so removing it

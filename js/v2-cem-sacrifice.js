@@ -22,23 +22,38 @@
   function tierOf(p) { return Math.max(0, Math.min(3, (p && p.tier) | 0)); }
   function myth(p) { return !!(p && (p.mythicCare || p.stage >= 5)); }
   /** candidates(o): living Discarded pets of o.ME the rules accept for this zombie, weakest first. */
-  function candidates(o) { var w = o.w, V = o.V, me = o.ME, b = o.b, hid = {}, kept = {}, n = net();
+  /* ONE WALK PER BLOCK (Dec 3 2026, Evan: "your server is sifting through 39000 pets i discarded ... rather than just knowing I have 70,000 meat"):
+   * the list was rebuilt from every pet in the page (the whole game on a full page) on each open and each pick. It now reads only the wallet's
+   * own pets (V2Own.ownerPets, one index per world) and keeps the answer for the same world, tip, pet count, wallet, zombie, kind and block. */
+  var CAND = null;
+  function candidates(o) { var w = o.w, k = [o.ME, o.z, o.kind, o.b, w && w.tip, w && w.pets ? w.pets.length : 0, (function () { try { return localStorage.getItem('xcpets-keep-' + net() + '-' + o.ME) || ''; } catch (e) { return ''; } })().length].join('|');
+    if (CAND && CAND.w === w && CAND.k === k) return CAND.L.slice(); var L = candidates0(o); CAND = { w: w, k: k, L: L }; return L.slice(); }
+  function candidates0(o) { var w = o.w, V = o.V, me = o.ME, b = o.b, hid = {}, kept = {}, n = net();
+    /* the rules' own count pick (memoized per world, block and wallet; the same walk a count burn's plan already made) is the list: one walk
+     * of the Discard pile per block for the sheet, its slider and its burn plan together, instead of three */
+    if (V.cemCountPickUI) { ls('xcpets-keep-' + n + '-' + me).forEach(function (id) { kept[id] = 1; }); var by = V.cemCountPickUI(w, me, o.z, b, o.kind === 'rpl' ? 'rpl' : 'zfeed'), out = [];
+      by.forEach(function (L) { L.forEach(function (a) { if (!kept[a.id] && !(V.isZ && V.isZ(a))) out.push(a); }); });
+      return out.sort(function (a, c) { return tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }); }
+    var mine = V2Own.ownerPets ? V2Own.ownerPets(w, me) : (w.pets || []);
     ls('xcpets-keep-' + n + '-' + me).forEach(function (id) { kept[id] = 1; });
     /* Nov 25 2026 (G Money discarded ~17,000 pets on chain and this sheet said "No pets in your Discard pile"): pets discarded ON CHAIN are in the
      * pile on every device. The rules accept only those (cemOfferWhy 'only a discarded pet can be offered'); the browser list alone was never enough.
      * Nov 26 2026: the pile is V2Own.discardSet (browser list + on-chain), the one answer every screen uses. */
     hid = V2Own.discardSet(w, me); var rh = V.cemRplHeld ? V.cemRplHeld(w) : {}; /* never quietly take a pet from a Resurrection */
-    if (!(V.retiredUI && V.retiredUI(w))) (w.pets || []).forEach(function (a) { if (a.skipBy === me) hid[a.id] = 1; });
-    return (w.pets || []).filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !rh[a.id] && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
+    if (!(V.retiredUI && V.retiredUI(w))) mine.forEach(function (a) { if (a.skipBy === me) hid[a.id] = 1; });
+    return mine.filter(function (a) { return a.owner === me && hid[a.id] && !kept[a.id] && !a.dead && !a.released && !(V.isZ && V.isZ(a)) && a.id !== o.z && !rh[a.id] && !(V.cemOfferWhy && V.cemOfferWhy(w, a, me, b)); })
       .sort(function (a, c) { return tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }); }
   /** browserOnly(o): pets only in this browser's Discard pile (not discarded on chain). The rules refuse them, so the sheet says how to fix it. */
   function browserOnly(o) { var w = o.w, me = o.ME, n = 0, set = V2Own.pileIds(me); Object.keys(set).forEach(function (id) { var a = w.byId && w.byId[id]; if (a && V2Own.isLiving(a, me, { zombies: false }) && V2Own.discarded(a, me, { set: set, pend: null }) === 'browser') n++; }); return n; }
   /** plans(o, ids): the fewest burns for these pets (run form or packed id lists), each priced per pet. */
   function plans(o, ids) { var w = o.w, V = o.V, b = o.b, kind = o.kind, z = o.z, s = ids.slice().sort(function (a, c) { return a - c; }), list = [], cur = [];
+    /* COUNT FIRST (Dec 3 2026, place audit 4: Evan's feed sheet froze ~0.8-1.3 s per chip at 4x CPU building all three forms): a slider pick is
+     * one count burn, and no form has fewer than one burn, so the id lists and the run form (both walk the wallet) are only built when it is not. */
+    var c1 = s.length && V.cemCountPlan ? V.cemCountPlan(w, kind, z, s, o.ME, b) : null; if (c1 && c1.length === 1) return c1.map(function (p) { return V.cemPetAmount ? V.cemPetAmount(w, p, b) : p; });
     var fits = function (g) { var p = V.cemPlan(w, kind, z, g, b); return p && p.tag && p.tag.length <= MAXB ? p : null; };
     s.forEach(function (id) { var g = cur.concat([id]); if (cur.length && !fits(g)) { list.push(fits(cur)); cur = [id]; } else cur = g; }); if (cur.length) list.push(fits(cur));
     if (list.some(function (p) { return !p; })) list = null;
-    var cn = V.cemCountPlan ? V.cemCountPlan(w, kind, z, s, o.ME, b) : null; if (cn && cn.length && (!list || cn.length <= list.length)) list = cn; /* CEMETERY BY COUNT: what the slider picked = one burn (pet:zr:Z:C30U5) */
+    var cn = c1; if (cn && cn.length && (!list || cn.length <= list.length)) list = cn; /* CEMETERY BY COUNT: what the slider picked = one burn (pet:zr:Z:C30U5) */
     var runs = V.cemRunsPlan ? V.cemRunsPlan(w, kind, z, s, o.ME, b) : null, pick = runs && runs.length && (!list || runs.length < list.length) ? runs : list;
     return (pick || []).map(function (p) { return V.cemPetAmount ? V.cemPetAmount(w, p, b) : p; }); }
   function css() { if (document.getElementById('cemSacCss')) return; var s = document.createElement('style'); s.id = 'cemSacCss';
@@ -76,7 +91,19 @@
   function inKind(p, f) { return f === 'all' || (f === 'ripe' ? !!p.neglected : tierOf(p) === +f); }
   /** order(halo): which pets go in first. Lowest rarity first (the valuable ones stay). A meal takes ripe (starving) pets first: they count
    * 1.5 times and would die anyway. A halo pledge takes them LAST: a pledged pet that dies before the Resurrection stops counting (cemResInfo). */
-  function order(halo) { return function (a, c) { var ra = a.neglected ? 1 : 0, rc = c.neglected ? 1 : 0; return (halo ? ra - rc : rc - ra) || tierOf(a) - tierOf(c) || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }; }
+  /* VALUE FIRST (Dec 3 2026, Jake: "Why would 1000 go in at once. No reason for that"): every pet costs the same XCPETS (cemCost per pet) but a
+   * Legendary gives 33 halo points and a Common 1, so lowest-rarity-first spent the most XCPETS per point: Evan pledged 1,000 pets for 8,625 XCPETS
+   * where ~30 Legendaries from the same Discard pile gave the same chance. The slider now takes the most points (halo) or the biggest meal share
+   * per pet first. Inside one rarity the order is unchanged (ripe first for a meal, ripe last for a pledge, then lowest stage, then lowest number),
+   * the same order the rules' count burns use (cemCountPick), so one count burn still carries the whole pick. Only Discard pile pets are listed. */
+  function order(halo) { return function (a, c) { var ra = a.neglected ? 1 : 0, rc = c.neglected ? 1 : 0;
+    if (halo) return ra - rc || tierOf(c) - tierOf(a) || (a.stage | 0) - (c.stage | 0) || a.id - c.id;
+    return (MS ? MS[tierOf(c)] * (rc ? 1.5 : 1) - MS[tierOf(a)] * (ra ? 1.5 : 1) : 0) || tierOf(c) - tierOf(a) || rc - ra || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }; }
+  var MS = null; /* V2Rules.CEM.MEAL_SHARE, set by open() */
+  /* a pet goes on the halo slider only if it adds at least this much chance (0.05 points of a percent: one more percent never costs more than
+   * 20 pets' XCPETS). It used to be 'anything above 0', so Best odds crept along the top of the curve for thousands of XCPETS. */
+  var HALO_MIN_GAIN = 0.0005;
+  var BIG_X = 1000; /* XCPETS: a pledge or meal at or above this asks 'Yes, burn N XCPETS' once more before signing */
   /** chanceFn(o, Z): the Resurrection chance at P halo points, from the rules' own V2Rules.cemResInfo (never a copy of the odds). Points depend
    * only on rarity (cemPts reads CEM.POINTS for pets and gear alike), so the rules are asked about a stand-in zombie whose pledges are P points
    * of stand-in gear in a scratch world. Memoised per P. Returns null when the rules can't be asked (the slider then stops only at its size). */
@@ -84,18 +111,18 @@
     function g(t, i) { var k = 'g' + t + 'x' + i; if (!made[k]) { made[k] = 1; items[k] = { gid: k, owner: Z.owner, tier: t }; } return { gid: k }; }
     return function (pts) { if (!V.cemResInfo) return null; pts = Math.max(0, pts | 0); if (memo[pts] !== undefined) return memo[pts];
       var rpl = [], r = pts; for (var t = 3; t >= 0; t--) { var n = Math.floor(r / P[t]); for (var i = 0; i < n; i++) rpl.push(g(t, i)); r -= n * P[t]; }
-      var c = null; try { var I = V.cemResInfo(Fw, { id: Z.id, owner: Z.owner, tier: Z.tier, mgDead: Z.mgDead, zombie: { rpl: rpl } }, o.b); c = I && I.points === pts && typeof I.chance === 'number' ? I.chance : null; } catch (e) { c = null; }
+      var c = null; try { var I = V.cemResInfo(Fw, { id: Z.id, owner: Z.owner, tier: Z.tier, mgDead: Z.mgDead, zombie: { rpl: rpl } }, o.b); c = I && (I.raw != null ? I.raw : I.points) === pts && typeof I.chance === 'number' ? I.chance : null; /* ONE SACRIFICE: points stop at 100 (I.points), the pieces still add up (I.raw) */ } catch (e) { c = null; }
       memo[pts] = c; return c; }; }
   /** powerFn(o, Z): the zombie's power after it eats these meals: the zfeed keep step of cemHandle (s = min(0.95, MEAL_SHARE[tier] × (ripe ? 1.5 : 1)
    * × GRAVE_FACTOR[zombie tier]); keep = round6(keep × (1 − s))), then V2Rules.cemExact per stat. Same maths as the My Pets zombie card (zMealGain). */
   function powerFn(o, Z) { var V = o.V, C = V.CEM || {}, z = Z && Z.zombie, ok = !!(z && z.death && z.keep != null && V.cemExact && C.MEAL_SHARE && C.GRAVE_FACTOR), gf = ok ? C.GRAVE_FACTOR[tierOf(Z)] : 0;
     function at(keep) { if (!ok) return 0; var c = Object.assign({}, z, { keep: keep }); return Object.keys(z.death).reduce(function (s, k) { return s + V.cemExact(c, k); }, 0); }
     return { ok: ok, keep0: ok ? z.keep : 1, at: at, step: function (keep, p) { if (!ok) return keep; var s = Math.min(0.95, C.MEAL_SHARE[tierOf(p)] * (p.neglected ? 1.5 : 1) * gf); return Math.round(keep * (1 - s) * 1e6) / 1e6; } }; }
-  function open(o) { close(); css(); var w = o.w, V = o.V, R = o.R, Z = w.byId && w.byId[o.z]; if (!Z) return; var halo = o.kind === 'rpl', C = V.CEM || {}, P = C.POINTS || [1, 3, 10, 33];
-    var L = candidates(o), bo = browserOnly(o), sel = o.sel || {}, confirm = false, nm = esc(Z.name || '#' + Z.id), res = V.cemResInfo ? V.cemResInfo(w, Z, o.b) : { points: 0, min: C.RES_MIN || 25 }, min = res.min || C.RES_MIN || 25;
+  function open(o) { close(); css(); var w = o.w, V = o.V, R = o.R, Z = w.byId && w.byId[o.z]; if (!Z) return; var halo = o.kind === 'rpl', C = V.CEM || {}, P = C.POINTS || [1, 3, 10, 33]; if (Z.zombie && Z.zombie.mfed) return; MS = C.MEAL_SHARE || null; /* cured (Mythic-fed): no meals, halo points or Resurrection (place audit 4) */
+    var L = candidates(o), bo = browserOnly(o), sel = o.sel || {}, confirm = false, bigOk = false, nm = esc(Z.name || '#' + Z.id), res = V.cemResInfo ? V.cemResInfo(w, Z, o.b) : { points: 0, min: C.RES_MIN || 25 }, min = res.min || C.RES_MIN || 25;
     var filt = o.filt || 'all', fresh = !o.sel;
     var bg = document.createElement('div'); bg.className = 'csac-bg'; bg.id = 'cemSac'; bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
-    var intro = halo ? 'Every pet you sacrifice adds <b>halo points</b>: Common ' + P[0] + ', Uncommon ' + P[1] + ', Rare ' + P[2] + ', Legendary ' + P[3] + '. More points, better odds. ' + nm + ' has <b>' + fmt(res.points) + '</b> (it needs ' + min + ' to try). The pets are used up when the Resurrection is tried, win or lose.'
+    var intro = halo ? 'Every pet you sacrifice adds <b>halo points</b>: Common ' + P[0] + ', Uncommon ' + P[1] + ', Rare ' + P[2] + ', Legendary ' + P[3] + '. More points, better odds. ' + nm + ' has <b>' + fmt(res.points) + '</b> (it needs ' + min + ' to try). ' + (V.oneSacOn && V.oneSacOn(o.b) ? 'Each pet is eaten now: hunger full, more power and its halo points. The bar stops at ' + (res.full || 100) + ' (the best odds), so the slider stops there too.' : 'The pets are used up when the Resurrection is tried, win or lose.')
       : 'Every pet you sacrifice is <b>eaten for good</b>. One meal resets its hunger, so it is safe from hunters for another ' + (window.V2CemGuide ? V2CemGuide.time(C.FERAL || 432) : '3 days') + '. Rarer pets make it stronger; a starving (ripe) pet counts 1.5 times.';
     var kinds = KINDS.filter(function (k) { return !(halo && k[0] === 'ripe'); });
     bg.innerHTML = '<div class="csac" role="dialog" aria-modal="true" aria-labelledby="csacH"><div class="csac-h"><b id="csacH">' + (halo ? '😇 Add halo points to ' : '🍖 Feed ') + nm + '</b><button type="button" class="csac-x" aria-label="Close">✕</button></div><div class="csac-b">' +
@@ -117,13 +144,16 @@
     function build() { var k = filt + '|' + L.length; if (Q.key === k) return Q; var pl = pool(), lst = [], dead = {}, full = false, mx = QMAX[halo ? 'rpl' : 'zfeed'];
       if (halo) { var v = [res.points], c = [chance(res.points)];
         for (var i = 0; i < pl.length; i++) { var q = pl[i], kd = tierOf(q) + (q.neglected ? 'r' : ''); if (dead[kd]) continue; if (lst.length >= mx) { full = true; break; }
-          var np = v[v.length - 1] + P[tierOf(q)], nc = chance(np); if (nc != null && c[c.length - 1] != null && nc <= c[c.length - 1]) { dead[kd] = 1; continue; } lst.push(q); v.push(np); c.push(nc); }
+          var np = v[v.length - 1] + P[tierOf(q)], nc = chance(np); if (nc != null && c[c.length - 1] != null && nc - c[c.length - 1] < HALO_MIN_GAIN) { dead[kd] = 1; continue; } lst.push(q); v.push(np); c.push(nc); }
         Q = { key: k, list: lst, v: v, c: c, pool: pl.length, full: full }; }
       else { var keep = pow.keep0, pw = [pow.at(keep)];
         for (var j = 0; j < pl.length; j++) { var m = pl[j], kd2 = tierOf(m) + (m.neglected ? 'r' : ''); if (dead[kd2]) continue; if (lst.length >= mx) { full = true; break; }
           var k2 = pow.step(keep, m), p2 = pow.at(k2); if (lst.length && p2 - pw[pw.length - 1] < 1) { dead[kd2] = 1; continue; } keep = k2; lst.push(m); pw.push(p2); }
         Q = { key: k, list: lst, v: pw, pool: pl.length, full: full }; }
       return Q; }
+    /* what n pets cost (the rules' own price for one burn of n, V2Rules.cemRunsCost); shown on every chip so the price of the last few percent is in sight */
+    function costOf(n) { if (!(n > 0) || !V.cemRunsCost) return null; try { var x = V.cemRunsCost(w, halo ? 'rpl' : 'zfeed', n, o.b); return x > 0 ? x : null; } catch (e) { return null; } }
+    function fmtX(x) { return x >= 100 ? fmt(Math.round(x)) : String(Math.round(x * 100) / 100); }
     function pct(x) { return x == null ? '-' : (Math.round(x * 1000) / 10) + '%'; }
     /* the chips: halo = the fewest pets that can try, that reach each 10% of chance, and the most that still help; meal = 1 meal and max power */
     function chips() { var out = [], seen = {}, mx = Q.list.length, add = function (n, t) { if (n > 0 && !seen[n]) { seen[n] = 1; out.push([n, t]); } };
@@ -136,15 +166,15 @@
     function paint(n) { var rng = bg.querySelector('#csacN'); if (!rng) return; build(); var mx = Q.list.length; n = Math.max(0, Math.min(mx, n | 0));
       rng.max = Math.max(1, mx); rng.disabled = !mx; if (+rng.value !== n) rng.value = n;
       var hand = !isPrefix() && tickedIds().length, out = bg.querySelector('#csacOut'); out.textContent = hand ? fmt(tickedIds().length) + ' picked' : fmt(n);
-      bg.querySelector('#csacChips').innerHTML = chips().map(function (c) { return '<button type="button" data-qn="' + c[0] + '" aria-pressed="' + (!hand && c[0] === n) + '">' + esc(c[1]) + ' <small>' + fmt(c[0]) + '</small></button>'; }).join('');
+      bg.querySelector('#csacChips').innerHTML = chips().map(function (c) { var x = costOf(c[0]); return '<button type="button" data-qn="' + c[0] + '" aria-pressed="' + (!hand && c[0] === n) + '">' + esc(c[1]) + ' <small>' + fmt(c[0]) + (x != null ? ' · ' + fmtX(x) + ' XCPETS' : '') + '</small></button>'; }).join('');
       var by = [0, 0, 0, 0], rp = 0; Q.list.slice(0, n).forEach(function (p) { by[tierOf(p)]++; if (p.neglected) rp++; });
       bg.querySelector('#csacTiers').innerHTML = by.map(function (c, i) { return c ? '<span class="t' + i + '">' + fmt(c) + ' ' + TL[i] + '</span>' : ''; }).join('') + (rp ? '<span>🍂 ' + fmt(rp) + ' ripe</span>' : '');
       var g1 = bg.querySelector('#csacG1'), g2 = bg.querySelector('#csacG2'), g3 = bg.querySelector('#csacG3');
       if (halo) { g1.textContent = fmt(Q.v[n]) + (Q.v[n] < min ? ' / ' + min : ''); g2.textContent = pct(Q.c[n]); g3.textContent = '+' + fmt(Q.v[n] - Q.v[0]); }
       else { g1.textContent = fmt(Math.round(Q.v[n] || 0)); g2.textContent = n ? 'FULL' : '-'; g3.textContent = '+' + fmt(Math.max(0, Math.round(Q.v[n] || 0) - Math.round(Q.v[0] || 0))); }
       var all = Q.pool, why = !mx ? (all ? (halo ? 'More pets would not raise the chance any more. Keep them.' : 'No pet here adds anything.') : 'No pets of this kind in your Discard pile.') :
-        (filt === 'all' ? 'The lowest rarity goes in first. ' : '') + (halo ? (filt === 'all' ? 'Ripe pets go in last: a pledged pet that dies before the Resurrection stops counting. ' : '') : (filt === 'all' ? 'Ripe 🍂 pets go first: they count 1.5 times. ' : '') + 'One pet refills its hunger; more pets add power. ') +
-        (Q.full ? 'Up to ' + fmt(QMAX[halo ? 'rpl' : 'zfeed']) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would ' + (halo ? 'add under 0.01% chance each' : 'add under 1 power each') + ', so they stay out (no pets burned for nothing).' : '');
+        (filt === 'all' ? (halo ? 'The most halo points per XCPETS go in first (Legendary 33, Common 1, same price). ' : 'The biggest meals per XCPETS go in first. ') : '') + (halo ? (filt === 'all' ? 'Ripe pets go in last: a pledged pet that dies before the Resurrection stops counting. ' : '') : (filt === 'all' ? 'Ripe 🍂 pets go first: they count 1.5 times. ' : '') + 'One pet refills its hunger; more pets add power. ') +
+        (Q.full ? 'Up to ' + fmt(QMAX[halo ? 'rpl' : 'zfeed']) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would ' + (halo ? 'add under 0.05% chance each (one more percent would cost over 20 pets)' : 'add under 1 power each') + ', so they stay out (no pets burned for nothing).' : '');
       if (halo && window.V2MgRoad && Z.mgDead) { var cl = ''; try { cl = V2MgRoad.capLine(w, Z, o.b); } catch (e) { cl = ''; } if (cl) why += ' ' + cl; }
       bg.querySelector('#csacNote').textContent = why; }
     function counts() { var c = { all: 0, ripe: 0, 0: 0, 1: 0, 2: 0, 3: 0 }; L.forEach(function (p) { if (myth(p)) return; c.all++; if (p.neglected) c.ripe++; c[tierOf(p)]++; });
@@ -178,7 +208,7 @@
       if (add.length) { if (!L.length) { o.sel = sel; o.filt = filt; return open(o); } add.forEach(function (p) { seen[p.id] = 1; L.push(p); }); refreshMore(); counts(); var keepN = isPrefix() ? tickedIds().length : -1; build(); if (keepN >= 0) paint(keepN); else paint(+(bg.querySelector('#csacN') || {}).value || 0); }
       note(ls); if (ls.on && Date.now() - t0 < 600000) setTimeout(poll, 2500); else note({ on: false }); }
     var costT = 0; function ids() { return Object.keys(sel).map(Number); }
-    function sum() { var I = ids(), n = I.length, go = bg.querySelector('#csacGo'), s = bg.querySelector('#csacSum'); confirm = false; go.classList.remove('warn');
+    function sum() { var I = ids(), n = I.length, go = bg.querySelector('#csacGo'), s = bg.querySelector('#csacSum'); confirm = false; bigOk = false; go.classList.remove('warn');
       bg.querySelectorAll('.csac-t').forEach(function (t) { t.setAttribute('aria-pressed', sel[+t.getAttribute('data-id')] ? 'true' : 'false'); });
       if (!n) { go.disabled = true; go.textContent = halo ? '😇 Sacrifice' : '🍖 Feed'; s.textContent = 'Pick how many with the slider.'; return; }
       var pts = I.reduce(function (a, id) { return a + P[tierOf(w.byId[id])]; }, 0), big = I.filter(function (id) { var p = w.byId[id]; return tierOf(p) >= 3 || myth(p); }).length;
@@ -201,8 +231,10 @@
       if (qn) { setN(+qn.getAttribute('data-qn')); return; }
       if (t) { var id = +t.getAttribute('data-id'); if (sel[id]) delete sel[id]; else sel[id] = 1; sum(); paint(isPrefix() ? tickedIds().length : +bg.querySelector('#csacN').value); return; }
       if (q) { if (q.getAttribute('data-q') === 'none') setN(0); return; } });
-    function sendIds(I) { var PL = plans(o, I); if (!PL.length) return; close(); o.send(PL, (halo ? '😇 Halo points for ' : '🍖 Zombie meal for ') + (Z.name || '') + ' #' + Z.id + ' (' + I.length + ' pet' + (I.length === 1 ? '' : 's') + ')'); }
+    function sendIds(I) { var PL = plans(o, I); if (!PL.length) return; if (bigOk) PL = PL.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* the sheet already asked 'Yes, burn N XCPETS' */ close(); o.send(PL, (halo ? '😇 Halo points for ' : '🍖 Zombie meal for ') + (Z.name || '') + ' #' + Z.id + ' (' + I.length + ' pet' + (I.length === 1 ? '' : 's') + ')'); }
     bg.querySelector('#csacGo').addEventListener('click', function () { var I = ids(); if (!I.length) return;
+      /* a big burn asks once more, with the price on the button (Dec 3 2026: a 1,000-pet pledge went out at 8,625 XCPETS in one tap) */
+      if (!bigOk) { var PX = plans(o, I), ax = PX.reduce(function (a, p) { return a + Number(p.amount || 0); }, 0); if (ax >= BIG_X) { bigOk = true; this.classList.add('warn'); this.textContent = '⚠ Yes, burn ' + fmtX(ax) + ' XCPETS for ' + fmt(I.length) + ' pet' + (I.length === 1 ? '' : 's'); return; } }
       if (window.V2SacGuard) return V2SacGuard.check({ w: w, ids: I, me: o.ME, verb: halo ? 'give them as halo points to ' + (Z.name || '#' + Z.id) : 'feed them to ' + (Z.name || 'the zombie'), onGo: function (keep) { /* sac-guard (Nov 23 2026): special pets named, the easy way leaves them out */
         I.forEach(function (id) { if (keep.indexOf(id) < 0) delete sel[id]; }); sum(); if (keep.length) sendIds(keep); } });
       var big = I.filter(function (id) { var p = w.byId[id]; return tierOf(p) >= 3 || myth(p); });

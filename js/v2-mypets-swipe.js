@@ -44,9 +44,15 @@
     return '<div class="mps-gear">🎒 ' + g.map(function (x) { return esc((x.slot ? x.slot + ': ' : '') + (x.label || x.item || x.gid)); }).join(' · ') + '</div>'; }
   function acts(u, w, p) { var V = window.V2Rules, me = u.ME, own = !!me && V2Own.isLiving(p, me), h = '';
     if (own) { h += '<button type="button" class="btn ico-flame" data-m="feed"' + (p.hungry ? '' : ' disabled title="Not hungry right now"') + '>🍼 Feed' + (p.hungry && p.nextMeal ? ' (' + Number(p.nextMeal).toLocaleString() + ')' : '') + '</button>';
-      var canF = $('fMine') && [].some.call($('fMine').options, function (o) { return o.value === String(p.id); }); h += '<button type="button" class="btn ghost" data-m="fight"' + (canF ? '' : ' disabled title="Not eligible to fight right now"') + '>⚔️ Fight</button>';
+      /* swipe-places (Dec 3 2026, My Pets audit): on play.html the arena and the hotel are parked (split-off, hidden), so #fMine was never filled
+       * (Fight always greyed) and Breed scrolled to a hidden panel. Where the panel is not on this page, Fight and Breed open the place's own page
+       * with this pet picked (fight.html#battle-ID, breed.html#breed-ID, as the pet page does), greyed with the rules' own reason. */
+      var here = function (id) { var el = $(id); return !!(el && !el.hidden); }, tipB = (w.tip || u.S().tip || 0) + 1, fw = null;
+      if (here('arenaPanel')) fw = $('fMine') && [].some.call($('fMine').options, function (o) { return o.value === String(p.id); }) ? null : 'Not eligible to fight right now';
+      else { try { fw = (V.fightable ? V.fightable(p, tipB) : null) || (p.community ? 'community pets cannot fight' : null) || (p.fightDays && V.day && p.fightDays[V.day(tipB)] ? 'already fought this game day' : null); } catch (e) { fw = null; } }
+      h += here('arenaPanel') || fw ? '<button type="button" class="btn ghost" data-m="fight"' + (fw ? ' disabled title="' + esc(fw) + '"' : '') + '>⚔️ Fight</button>' : '<a class="btn ghost" data-m="go" href="fight.html#battle-' + p.id + '">⚔️ Fight</a>';
       var bw = null; try { var L = V.breedPicker({ pets: [p], byId: {} }, me, w.tip || u.S().tip, '', u.pendingBreedIds ? u.pendingBreedIds() : []); /* Dec 1 2026 (instant load): only this pet's row is read, and breedPicker builds each 'mine' row from that pet alone, so a one-pet list gives the same answer without scanning all 40,000 pets per redraw */ var m = L.mine.filter(function (x) { return x.p.id === p.id; })[0]; bw = m ? m.why || null : 'Not eligible to breed'; } catch (e) { bw = null; }
-      h += '<button type="button" class="btn ghost" data-m="breed"' + (bw ? ' disabled title="' + esc(bw) + '"' : '') + '>💞 Breed</button>'; }
+      h += here('breedPanel') || bw ? '<button type="button" class="btn ghost" data-m="breed"' + (bw ? ' disabled title="' + esc(bw) + '"' : '') + '>💞 Breed</button>' : '<a class="btn ghost" data-m="go" href="breed.html#breed-' + p.id + '">💞 Breed</a>'; }
     h += '<button type="button" class="btn ghost" data-m="detail">🔎 Details &amp; gear</button><a class="btn ghost" data-m="page" href="pet.html?id=' + p.id + '">Pet page →</a>';
     return '<div class="mps-acts">' + h + '</div>'; }
   function draw(dir) { var u = U(), box = $('mpsBox'); if (!u || !box || !u.cardFor) return; var w = u.world(), L = list();
@@ -57,7 +63,7 @@
     var c = $('mpsCard'), d = u.cardFor(p, w); if (!d) return; c.appendChild(d);
     var ex = document.createElement('div'); ex.className = 'mps-extra'; ex.innerHTML = '<div class="statbox rm-stats">' + (u.statBars ? u.statBars(p) : '') + '</div>' + gearHtml(u, w, p) + acts(u, w, p); d.appendChild(ex);
     ex.addEventListener('click', function (e) { e.stopPropagation(); var b = e.target.closest('[data-m]'); if (!b || b.disabled) return; var m = b.getAttribute('data-m');
-      if (m === 'page') return; e.preventDefault();
+      if (m === 'page' || m === 'go') return; e.preventDefault();
       if (m === 'feed') return u.feed(p.id); if (m === 'detail') return u.detail(p.id);
       if (m === 'fight') { $('fMine').value = String(p.id); $('fMine').dispatchEvent(new Event('change', { bubbles: true })); return $('arenaPanel').scrollIntoView({ behavior: 'smooth' }); }
       if (m === 'breed') { $('bA').value = String(p.id); u.render(); return $('breedPanel').scrollIntoView({ behavior: 'smooth' }); } });
