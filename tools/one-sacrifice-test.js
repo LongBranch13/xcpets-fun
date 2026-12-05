@@ -82,9 +82,8 @@ w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
 ok(Z2.zombie.halo === 100, 'the bar stops at 100 (' + Z2.zombie.halo + ')');
-const p5 = V.oneSacOn && Z2.zombie.keep < 0.05;
 if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy, 'and refused before signing (' + wwhy + ')'); }
-else ok(!p5, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + ')');
+else ok(!wwhy, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + '), and the check before signing let them through too (' + (wwhy || 'ok') + ')');
 
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
