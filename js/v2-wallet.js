@@ -414,10 +414,41 @@
    * CHECK_MS on a fast page) with nothing on screen, and the signing lock was only taken after that check, so a second tap ran a second check
    * and could open a second wallet window for the same burn. The same burn (tag + amount) can now be on its way only once per tab. */
   var inflight = {};
+  /* Big-burn ask for EVERY burn (Dec 4 2026, flow audit + red-team replay): the confirm sheet's 'Yes, burn N' second tap (js/v2.js confirmPlans)
+   * only covered burns that go through that sheet; the altar, quests, Pantheon, looks, the market and deeds call send() directly and stayed one
+   * tap. Here, before anything else, a burn of BIG_MIN+ XCPETS that is BIG_SHARE+ of the wallet (V2Spend.big, js/v2-spend.js) asks once more.
+   * Burns sent one after another (a look picker's chain, five quest taps) count together over BIG_RUN_MS, so a run of small burns that adds up
+   * to a big one asks too. A sheet that already asked marks its plans bigOk and is never asked twice; a 'yes' starts a new run. Display only. */
+  var BIG_RUN_MS = 10 * 60e3, bigRun = [];
+  function bigRunSum(now) { bigRun = bigRun.filter(function (x) { return now - x.at < BIG_RUN_MS; }); return bigRun.reduce(function (a, x) { return a + x.amount; }, 0); }
+  function fmtX(n) { n = Number(n) || 0; return n.toLocaleString('en-US', { maximumFractionDigits: n >= 100 ? 0 : 3 }); }
+  /* the ask is an in-page sheet, never the browser's confirm(): native dialogs read badly on phones and some wallet in-app browsers block or
+   * auto-dismiss them, which would cancel a real burn with no word. A page without a body (tests) falls back to win.confirm. */
+  function bigSheet(text, yes) { var doc = win.document; if (!doc || !doc.body || !doc.createElement) { var conf = win.confirm; return Promise.resolve(conf ? !!conf.call(win, text) : true); }
+    return new Promise(function (res) { var bg = doc.createElement('div'); bg.id = 'bigBurnAsk'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
+      bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+      var box = doc.createElement('div'); box.style.cssText = 'max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
+      var p = doc.createElement('p'); p.style.cssText = 'margin:0 0 14px;white-space:pre-line'; p.textContent = text; box.appendChild(p);
+      var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end';
+      function btn(label, css, v) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + css;
+        b.onclick = function () { try { bg.remove(); } catch (e) { } res(v); }; row.appendChild(b); return b; }
+      btn('Cancel', 'background:#2b2440;color:#FAFAF5', false); var y = btn(yes, 'background:#ff5a3c;color:#100E14;box-shadow:3px 3px 0 #000', true);
+      box.appendChild(row); bg.appendChild(box); bg.addEventListener('click', function (e) { if (e.target === bg) { try { bg.remove(); } catch (x) { } res(false); } }); doc.body.appendChild(bg); try { y.focus(); } catch (e) { } }); }
+  /* bigAsk(plan) -> Promise<boolean>: true = go on (not big, already asked, or the player said yes) */
+  function bigAsk(plan) { var amt = Number(plan && plan.amount) || 0, Sp = win.V2Spend || (typeof V2Spend !== 'undefined' ? V2Spend : null);
+    if (!(amt > 0) || !plan || plan.bigOk || !Sp || (win.XcpHandoff && win.XcpHandoff.on())) return Promise.resolve(true);
+    var before = bigRunSum(Date.now()), S = mockState(), bal = S && S.balanceAt ? Number(S.balance) || 0 : 0, g = Sp.big(before + amt, bal ? bal + before : 0);
+    if (!g) return Promise.resolve(true);
+    var what = plan.label || plan.tag || 'this burn', text = '\ud83d\udd25 Big burn: ' + fmtX(amt) + ' XCPETS for ' + what + '.' +
+      (before > 0 ? '\nWith your last few burns that is ' + fmtX(before + amt) + ' XCPETS in ' + Math.max(1, Math.round(BIG_RUN_MS / 60e3)) + ' minutes.' : '') +
+      (g.pct ? '\nThat is ' + g.pct + '% of your wallet.' : '') + '\nBurned XCPETS are gone for good.';
+    return bigSheet(text, '\ud83d\udd25 Yes, burn ' + fmtX(amt) + ' XCPETS').then(function (ok) { if (ok) bigRun = []; return ok; }); }
+  function bigSent(plan) { var amt = Number(plan && plan.amount) || 0; if (amt > 0 && !(plan && plan.bigOk)) bigRun.push({ at: Date.now(), amount: amt }); }
   function send(plan, viewed, onTry, recheck) { var key = plan ? String(plan.tag) + '|' + String(plan.amount) : '';
     if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
     var at = Date.now(); if (key) inflight[key] = at; function off(x) { if (key && inflight[key] === at) delete inflight[key]; return x; }
-    return sendInner(plan, viewed, onTry, recheck).then(off, function (e) { off(); throw e; }); }
+    return bigAsk(plan).then(function (yes) { if (!yes) { var eb = cancelErr(); eb.bigNo = true; throw eb; } return sendInner(plan, viewed, onTry, recheck); })
+      .then(function (r) { bigSent(plan); return off(r); }, function (e) { off(); throw e; }); }
   function sendInner(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     /* phone plan mode (js/handoff.js): no wallet on this phone, so show the code to finish on the computer. Nothing is signed or sent here. */
     if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan));
@@ -772,6 +803,6 @@
       if (win.addEventListener) win.addEventListener('xcpets:connected', lockHatch);
     }
   } catch (e) {}
-  return { signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
+  return { askBig: bigSheet, _bigAsk: bigAsk, _bigSent: bigSent, signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });
