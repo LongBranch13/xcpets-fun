@@ -273,7 +273,7 @@ function ckStart() {
     if (m.cmd === 'loaded') { CK.busy = false; CK.rssMB = m.rssMB || 0;
       if (m.ok) { CK.tip = m.tip; CK.hashAt = CK.pendFp || ''; CK.loads++; CK.crashes = 0; CK.lastMs = m.ms || 0; CK.state = 'ready'; CK.why = ''; CK.rsig = CK.pendRsig || ''; CK.loadedAt = Date.now(); } else { CK.fails++; CK.tip = 0; CK.manifest = ''; CK.state = 'failed'; CK.why = String(m.error || '').slice(0, 60); CK.restAt = Date.now(); } return; }
     if (m.cmd === 'mem') { if (m.rssMB) CK.rssMB = m.rssMB; return; }
-    if (m.cmd === 'checked' || m.cmd === 'shopped' || m.cmd === 'carded' || m.cmd === 'mined') { const fn = CK.pend.get(m.id); if (fn) { CK.pend.delete(m.id); fn(m); } }
+    if (m.cmd === 'checked' || m.cmd === 'shopped' || m.cmd === 'carded' || m.cmd === 'mined' || m.cmd === 'placed') { const fn = CK.pend.get(m.id); if (fn) { CK.pend.delete(m.id); fn(m); } }
   });
   child.on('exit', (code, sig) => { if (child !== CK.proc) return; CK.crashes++; CK.why = sig ? 'signal ' + sig : 'exit ' + code; CK.restAt = Date.now(); ckStop('crashed'); });
   child.on('error', () => { if (child !== CK.proc) return; CK.crashes++; CK.restAt = Date.now(); ckStop('crashed'); });
@@ -378,6 +378,21 @@ function ckAsk(state, body) {
     const id = ++CK.seq, t = setTimeout(() => { CK.pend.delete(id); res({ ok: false, error: 'slow' }); }, 2500);
     CK.pend.set(id, m => { clearTimeout(t); res(m); });
     try { CK.proc.send({ cmd: 'check', id: id, plans: body.plans, me: body.me, pending: body.pending }); } catch (e) { clearTimeout(t); CK.pend.delete(id); res({ ok: false, error: 'not ready' }); }
+  });
+}
+/* Lean pages (Dec 4 2026, GET /xp/v1/place/<name>, places.js): one screen's data from the check service's world at the follower's tip.
+ * The wallet's own burns still in the mempool ride along (the follower already reads them), so the page needs no chain reads of its own
+ * and the planner counts them like the check does. */
+const PLACE = { asked: 0, ok: 0 };
+function ckPlace(state, name, q, me) {
+  return new Promise(res => {
+    PLACE.asked++;
+    if (CK.state !== 'ready' || !CK.proc || CK.busy || CK.tip < (state.tip || 0)) { res({ ok: false, error: 'not ready', state: CK.state }); return; }
+    const mp = me ? (state.mempool || []).filter(r => r && r.source === me && typeof r.tag === 'string').slice(0, 200) : [];
+    const id = ++CK.seq, t = setTimeout(() => { CK.pend.delete(id); res({ ok: false, error: 'slow' }); }, 5000);
+    CK.pend.set(id, m => { clearTimeout(t); const out = Object.assign({}, m); delete out.cmd; delete out.id; if (out.ok) PLACE.ok++;
+      out.mempool = mp.map(r => ({ tx: r.tx_hash, tag: r.tag, amount: r.amount })); res(out); });
+    try { CK.proc.send({ cmd: 'place', id: id, name: name, q: q, me: me, pending: mp.map(r => r.tag) }); } catch (e) { clearTimeout(t); CK.pend.delete(id); res({ ok: false, error: 'not ready' }); }
   });
 }
 /* Spam City's order book from the check service's world (GET /xp/v1/shop). One answer per checker world, kept in this process. */
@@ -509,7 +524,7 @@ function main() {
   state.loop = loopInfo; state.check = ckInfo; state.mem = memInfo; state.snap = snapState;
   /* listen first: the published world on disk is served again within a second of a restart, before the rules (a few seconds) load */
   const httpd = createServer({ getState: () => state, dataDir: dataDir, check: body => ckAsk(state, body), shop: () => ckShop(state), card: id => ckCard(id),
-    mine: (me, since) => ckMine(state, me, since), live: () => liveInfo(state) });
+    mine: (me, since) => ckMine(state, me, since), live: () => liveInfo(state), place: (name, q, me) => ckPlace(state, name, q, me) });
   const port = +(process.env.XP_PORT || 8787);
   httpd.server.listen(port, '127.0.0.1');
   const rules = follower(dataDir);
@@ -575,4 +590,4 @@ function main() {
   return { server: httpd.server, state, stop() { clearInterval(timer); clearInterval(guard); httpd.server.close(); } };
 }
 if (require.main === module) main();
-module.exports = { main, makeIo, salesIo, rulesRestartDue, ckLatest, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, liveInfo, ckBuildRoom, _snap: startSnapshot };
+module.exports = { main, makeIo, salesIo, rulesRestartDue, ckLatest, ckFirst, hasRsigWorld, heapMB, SNAP_HEAP_MIN, CHECK_HEAP_MIN, errHint, backoffMs, loopInfo, stallCheck, errCode, saveFollow, readFollow, recordStart, _LOOP: LOOP, chainFns, seedHashes, writeLatest, backfillRsigLatest, PUBLIC, memInfo, ckInfo, _CK: CK, ckTick, ckAsk, ckShop, ckCard, ckStop, ckMine, ckPlace, liveInfo, ckBuildRoom, _snap: startSnapshot };
