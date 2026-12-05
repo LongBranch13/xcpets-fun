@@ -81,3 +81,5 @@ html.fv-new #halvingRibbon{display:none}
 .scard canvas[data-scene="motel"]{background-image:url(../img/places/poster-motel.png)}
 .scard canvas[data-scene="spamcity"]{background-image:url(../img/places/poster-spamcity.png)}
 .scard canvas[data-scene="cemetery"]{background-image:url(../img/places/poster-cemetery.png)}
+/* the whole top strip waits on a first-visit Home (Dec 5 2026): with no saved height, each late bar (the Season bar landed at ~24 s on slow 4G) pushed the page down 69 px */
+html.fv-new #topStrip{display:none}
