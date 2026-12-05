@@ -4132,6 +4132,7 @@
       if (pend.some(function (q) { return STASH_ACTIONS[q.action] || q.action === 'gearup'; })) return 'a gear burn is already waiting to confirm: wait for it, then press again';
       if (me) { var spv = stashPreview(w, me, t.action, t.action === 'gearoff' ? t.ids : { petId: t.petId, gids: t.gids }, b); if (!spv.ok) return spv.why; } return null; } /* GEAR STASH: never sign a burn that would do nothing */
     if (t.action === 'grind') { if (!grindOn(b)) return 'The Meat Grinder opens at a later block'; if (amt != null && below(w, Number(amt), GRIND_COST, b)) return 'below grind cost ' + costAt(w, GRIND_COST, b); if (pend.some(function (q) { return q.action === 'grind'; })) return 'a grind is already waiting to confirm'; if (t.maxT != null && !grind2On(b)) return 'the keep-rarity choice opens at block ' + ACTIVATE_GRIND2_BLOCK; if (t.rip && !grindRipOn(b)) return 'grinding starved pets opens at block ' + ACTIVATE_GRIND_RIP_BLOCK; return me ? grindPreview(w, me, b, t.n, t.maxT, t.rip).why : null; }
+    if (t.action === 'war') return warSendWhy(w, t, me, b, amt, pend); /* THE ETERNAL WAR: never sign a war order the rules would reject */
     if (t.action === 'loot') { if (!lootOn(b)) return 'Daily Loot prizes open at block ' + (ACTIVATE_LOOT_BLOCK == null ? '(not set yet)' : ACTIVATE_LOOT_BLOCK); if (amt != null && !(Number(amt) >= LOOT_COST)) return 'below Daily Loot cost 1 dander';
       if (pend.some(function (q) { return q.action === 'loot'; })) return 'your chest claim is already waiting to confirm';
       if (me && w.loot && w.loot[me] && w.loot[me].day === day(b)) return 'You already opened today’s chest. A new one unlocks next game day.'; return null; } /* DAILY LOOT: never sign a second claim the same game day */
@@ -5826,6 +5827,7 @@
     if (t.action === 'unleash' && !mgOn(b)) t = { action: 'invalid' }; /* MYTHIC GOD OFF: same as before (unknown tag) */
     if (t.action === 'throne') { if (!seatBattleOn(b)) t = { action: 'invalid' }; /* SEAT BATTLES OFF: same as before (unknown tag) */ else return mgThrone(w, r, t, amt, bh, L); }
     if (t.action === 'mgsafe') { if (!mgSafeOn(b)) t = { action: 'invalid' }; /* SAFE TICKS OFF: same as before (unknown tag) */ else return mgSafeRun(w, r, t, L); }
+    if (t.action === 'war') { if (!warOn(b)) t = { action: 'invalid' }; /* ETERNAL WAR OFF: same as before (unknown tag, community food) */ else return warHandle(w, r, t, amt, bh, L); }
     if (t.action === 'qparty') { if (!qpOn(b)) t = { action: 'invalid' }; /* PARTY QUESTS OFF: same as before (unknown tag) */ else { var qpI = qpIds(w, src, t, b); if (!qpI) return L(r, 'rejected', 'party quest: the list of your Mythics changed since this plan (check digit)'); t = Object.assign({}, t, { ids: qpI }); } }
     if (cemOn(b)) { if (t.action === 'unleash') return mgUnleash(w, r, t, amt, L); if (CEM_ACTIONS[t.action]) return cemHandle(w, r, t, amt, bh, L); /* zombies: no burns for care, no raids / quests / breeding */
       var zid = t.action === 'feed' || t.action === 'raid' || t.action === 'quest' || t.action === 'aura' ? [t.petId] : t.action === 'breed' ? [t.a, t.b] : t.action === 'qparty' ? t.ids : [];

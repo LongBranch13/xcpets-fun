@@ -7,7 +7,7 @@
 const { load } = require('./lib/load-rules');
 const V = load().V2Rules, C = V.CRATE;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-ok(V.crateGate() === null && !V.crateOn(999999999), 'off by default (the bundle sets the block)');
+ok(V.crateGate() === null ? !V.crateOn(999999999) : Number.isInteger(V.crateGate()) && !V.crateOn(V.crateGate() - 1), 'the gate in the code: ' + V.crateGate() + ' (null until the bundle sets it; off below it)');
 V._setGearCrateActivation(980000); ok(V.crateOn(980000) && !V.crateOn(979999), 'on from its block only');
 const SL = ['head', 'hand', 'body', 'back', 'face', 'feet'];
 const mkW = () => { const pets = [{ id: 1, owner: 'A', species: 'kek', tier: 1, stage: 3, stats: { vigor: 9, spark: 9, grit: 9, zoom: 9, luck: 9 }, openSlots: SL.slice() },

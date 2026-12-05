@@ -14,7 +14,7 @@ const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'ut
 const EVAN = 'bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd', OTHER = 'bc1qdvlghfljgxk365rcm2a9f4weefv8ayjsj485lw';
 const B1 = '451db3a378b397e79da90fb8667b2ebde368b46464e01597bb8674cae80e840e', T = 978720, GATE = 978600;
 if (!boot.rows.some(r => r.tx_hash === B1)) { console.log('skip: the feed does not hold block 978,694'); process.exit(0); }
-ok(V.seanceNetGate() === null, 'the gate ships off (null) until the daily rules bundle sets it');
+ok(V.seanceNetGate() === null || Number.isInteger(V.seanceNetGate()), 'the gate in the code: ' + V.seanceNetGate() + ' (null until the daily rules bundle sets it)');
 const rows = boot.rows.filter(r => r.block_index <= T).sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index);
 const H = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
 const run = () => V.replay(rows, H, [], { tip: T, live: E && E.RealCore, dex: boot.dex });

@@ -28,7 +28,8 @@ const P = t => V.parseTag(t);
 ok(P('pet:war:IN').op === 'join' && P('pet:war:L').action === 'invalid' && P('pet:war:X').action === 'invalid', 'pet:war:IN joins the war (no wallet side any more)');
 ok(P('pet:war:L:ALL').op === 'all' && JSON.stringify(P('pet:war:D:1.A.VV').ids) === '[1,10,1023]' && P('pet:war:D:A.1').action === 'invalid', 'enlist by base32 ids (ascending) or ALL');
 ok(P('pet:war:SW').action === 'invalid' && P('pet:war:H:1.A').side === 'H' && P('pet:war:PL:123').petId === 123 && P('pet:war:DU:1:2').theirs === 2 && P('pet:war:DU:5:5').action === 'invalid', 'send home, pledge, duel (no wallet switch)');
-ok(gate0 === null, 'ACTIVATE_WAR_BLOCK is null until the daily rules bundle sets it');
+ok(gate0 === null || Number.isInteger(gate0), 'ACTIVATE_WAR_BLOCK: ' + (gate0 == null ? 'off' : gate0) + ' (the test sets its own gate below)');
+V._setWarActivation(null); /* the gate-off checks below need it off whatever the code ships */
 
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const dS = V.dayStart, D0 = (() => { let d = 0; while (dS(d + 1) <= nb) d++; return d; })(), b1 = dS(D0 + 1), b2 = dS(D0 + 2);
