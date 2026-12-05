@@ -599,7 +599,7 @@
    * Fire Sales like a hatch). The egg is made exactly like pet:hatch (same art from the block hash and tx), then gets the hatching meal exactly like
    * pet:feed (care to the Hatchling threshold, free of the daily limit, lastFed = this block, feed streak). One kind 'hatch' log line.
    * Before the gate pet:hatchfed is an unknown tag (rejected 'unknown pet: tag', community food, no Pantry refund): replay unchanged. */
-  var ACTIVATE_HATCHFED_BLOCK = 978935; /* <<< BUY AND HATCH GATE (set at merge, a few hours out) */
+  var ACTIVATE_HATCHFED_BLOCK = 978955; /* <<< BUY AND HATCH GATE (set at merge, a few hours out) */
   var HATCHFED_COST = 138; /* COSTS.hatch + the egg's first meal (THRESHOLDS[1] = 69) */
   function hatchFedOn(b) { return ACTIVATE_HATCHFED_BLOCK != null && b != null && Number(b) >= ACTIVATE_HATCHFED_BLOCK && eggHatchOn(b); }
   var ACTIVATE_GEAR_FORGE_BLOCK = 977675;
@@ -658,7 +658,7 @@
    *    BOSS_CRATE_LEG_PCT), into the stash. The picked slot first, then the pet's other open slots, until one has a piece it can wear.
    *    Rumble is off (ACTIVATE_RUMBLE_OFF_BLOCK), so there are no Rumble crates.
    * Below the gate nothing changes (replay SAME). Numbers are Jake's to tap before the bundle ships. */
-  var ACTIVATE_GEAR_CRATE_BLOCK = 978935, CRATE_PIECE_PCT = 10, CRATE_DUST = 10, CRATE_CHEST_X = 3, BOSS_CRATE_TOP = 3, BOSS_CRATE_LEG_PCT = 25;
+  var ACTIVATE_GEAR_CRATE_BLOCK = 978955, CRATE_PIECE_PCT = 10, CRATE_DUST = 10, CRATE_CHEST_X = 3, BOSS_CRATE_TOP = 3, BOSS_CRATE_LEG_PCT = 25;
   function crateOn(b) { return ACTIVATE_GEAR_CRATE_BLOCK != null && b != null && Number(b) >= ACTIVATE_GEAR_CRATE_BLOCK; }
   /** cratePet(w, a): the wallet's strongest living hatched pet (petPower, then the lowest id), or null */
   function cratePet(w, a) { var best = null; (w.pets || []).forEach(function (p) { if (p.owner !== a || p.dead || p.released || p.community || !(p.stage >= 1)) return;
@@ -1196,7 +1196,7 @@
    * unanswered ask never burns for nothing. The asker's own pet stays locked against gifts / listing while its ask is open; the ASKED pet is no
    * longer locked (a stranger's ask could otherwise freeze someone's pet for a week): an accept is always signed by that pet's owner.
    * Requests carry their own window (q.win); requests before the gate keep 144 and the old locks. null = off, replay unchanged. */
-  var ACTIVATE_BREED_ASK_BLOCK = 978935, BREED_ASK_WINDOW = 1008;
+  var ACTIVATE_BREED_ASK_BLOCK = 978955, BREED_ASK_WINDOW = 1008;
   function breedAskOn(b) { return ACTIVATE_BREED_ASK_BLOCK != null && b != null && b >= ACTIVATE_BREED_ASK_BLOCK; }
   function reqWin(q) { return (q && q.win) || BREED_WINDOW; }
   function breedWinAt(b) { return breedAskOn(b) ? BREED_ASK_WINDOW : BREED_WINDOW; }
@@ -2076,7 +2076,7 @@
    * species (kxArt, like a Season 1 find: not a 1 of 1, no p.supreme; Jacob's two stay the Top Burner Originals) with Rare Find Power in the kekmas band
    * (141-150, below the Originals' 160-170); its babies keep the root as a HYBRID (kxChild under jxOn, unchanged). p.arkFind = species.
    * The pet's hatchTx is the egg's first sub-id '<tx>:5i'. Gate null = OFF: replay unchanged. */
-  var ACTIVATE_ARK_ALIENS_BLOCK = 978935, ARK_ALIEN_ODDS = 7777, ARK_ALIENS = ['greypepe', 'starman'];
+  var ACTIVATE_ARK_ALIENS_BLOCK = 978955, ARK_ALIEN_ODDS = 7777, ARK_ALIENS = ['greypepe', 'starman'];
   function arkAliensOn(b) { return ACTIVATE_ARK_ALIENS_BLOCK != null && b != null && Number(b) >= ACTIVATE_ARK_ALIENS_BLOCK; }
   function arkAlien(bh, tx, i, b) { if (!arkAliensOn(b)) return null; var r = parseInt(sha(bh + tx + ':' + i + 'XCPETS:v2:ark7777').slice(0, 12), 16) % ARK_ALIEN_ODDS; return ARK_ALIENS[r] || null; }
   /** stentorArt(bh, tx, i, b) -> { id, art[, ark] }: Stentorian Egg i of the burn tx (see STENTORIAN SHRIEK ARK, ARK ALIENS). */
@@ -2525,7 +2525,7 @@
    * after rejectBack has already looked at it as a held seance, so the safety net never paid it back. From ACTIVATE_SEANCE_NET_BLOCK the end-of-block
    * refusal goes to the sender's Pantry like any refused burn (same log row: kind 'pantry', rejectBack), and the two seances refused this way
    * before the gate (the only two in history: 978,694 and 978,710, both a Mythic grave that needed 1 Legendary) are paid back once at the gate. */
-  var ACTIVATE_SEANCE_NET_BLOCK = 978935;
+  var ACTIVATE_SEANCE_NET_BLOCK = 978955;
   function seanceNetOn(b) { return ACTIVATE_SEANCE_NET_BLOCK != null && b != null && b >= ACTIVATE_SEANCE_NET_BLOCK && safetyNetOn(b) && pantryOn(b); }
   var SEANCE_REFUNDS = { "bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd": 654.75, "bc1qdvlghfljgxk365rcm2a9f4weefv8ayjsj485lw": 370.125 };
   function seanceBack(w, src, amt, b, tx) { if (!seanceNetOn(b) || !(amt >= 1e-8)) return; var KP = pantryRec(w, src), back = r8(amt); if (w.pantryDay == null) w.pantryDay = day(b);
@@ -2554,7 +2554,7 @@
    * raid is settled (won or escaped), and both sides of a finished fight get one (one per wallet per fight). A meal = prizeMeal (today's minimum
    * feed price), credited like Daily Loot meals (pantry bal + won). A fight costs 10 meals and a raid hit at least 1, so nothing can be farmed.
    * Records: R.prized / F.prized = wallets paid. Before the gate (and while null) nothing changes. */
-  var ACTIVATE_PLAY_PRIZE_BLOCK = 978935, PLAY_PRIZE_MEALS = 1;
+  var ACTIVATE_PLAY_PRIZE_BLOCK = 978955, PLAY_PRIZE_MEALS = 1;
   function playPrizeOn(b) { return ACTIVATE_PLAY_PRIZE_BLOCK != null && b != null && b >= ACTIVATE_PLAY_PRIZE_BLOCK && pantryOn(b); }
   /** playPrize(w, owners, b): credit PLAY_PRIZE_MEALS Pantry meals to each distinct wallet in owners; returns the wallets paid. */
   function playPrize(w, owners, b) { var paid = [], seen = {}, cr = r8(prizeMeal(w, b) * PLAY_PRIZE_MEALS); (owners || []).forEach(function (a) { if (!a || seen[a] || isBurnAddr(a)) return; seen[a] = 1; var P = pantryRec(w, a); P.bal = r8(P.bal + cr); P.won = r8((P.won || 0) + cr); paid.push(a); }); return paid; }
@@ -5742,7 +5742,7 @@
    * held most of the 21 seats. From ACTIVATE_ONE_SEAT_BLOCK a wallet that already holds a seat (a seated God it owns now) gets its next God with no
    * seat (like a God rising into a full Pantheon: every God power, no seat), and none of its Gods can challenge for a second seat. Seats taken before
    * the gate stay where they are. Before the gate (and while null) nothing changes. */
-  var ACTIVATE_ONE_SEAT_BLOCK = 978935;
+  var ACTIVATE_ONE_SEAT_BLOCK = 978955;
   function oneSeatOn(b) { return ACTIVATE_ONE_SEAT_BLOCK != null && b != null && b >= ACTIVATE_ONE_SEAT_BLOCK && seatBattleOn(b); }
   function _setOneSeatActivation(b) { ACTIVATE_ONE_SEAT_BLOCK = b == null ? null : Number(b); }
   /** mgWalletSeat(w, src, b): the seat number a God owned by src sits in now (0 = none). */
