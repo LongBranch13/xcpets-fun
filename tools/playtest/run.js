@@ -419,7 +419,8 @@ FLOWS.grinder = async (H, T, ctx) => {
     if (!(await H.open('play.html'))) return; await H.settled();
     const hd = await H.pg.evaluate((me) => { try { const V = window.V2Rules, w = V2Mock.world(), nb = (w.tip || 0) + 1, star = new Set(((window.V2UI && V2UI.starIds && V2UI.starIds()) || []).map(Number));
       if (!V.grindOn || !V.grindOn(nb) || !V.hdPlan) return { why: 'the Grinder or on-chain discards are not open at block ' + nb };
-      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)).map(p => p.id).sort((a, b) => a - b).slice(0, 30);
+      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)
+        && !(window.V2SacGuard && V2SacGuard.flags && V2SacGuard.flags(w, p, me).length)).map(p => p.id).sort((a, b) => a - b).slice(0, 30); /* plain = nothing the safety sheet would flag (Dec 5 2026: on a newer feed the first 30 Commons had all been fed in the last 2 days, so the sheet came up and the robot pressed a button under it) */
       if (!ids.length) return { why: 'no plain Common to discard' };
       const pl = V.hdPlan(w, me, ids, nb); if (!pl || !pl.ok) return { why: (pl && pl.why) || 'no exact pet:hd burn' };
       return { ids, burns: pl.plans.map(q => ({ tag: q.tag, amount: q.amount })) }; } catch (e) { return { why: String(e) }; } }, ctx.me);
@@ -450,7 +451,10 @@ FLOWS.grinder = async (H, T, ctx) => {
 const go = H.pg.locator('.mgr-bg button.mgr-go').first();
   if (await go.count()) { await go.click({ timeout: 5000 }).catch(e => problem('button-blocked', 'GRIND: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(1500);
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
-    if (!(await H.sheet())) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
+    if (!(await H.sheet()) && await H.pg.locator('.sg-bg').count()) { /* the sheet asks for a tick before its go button works: tick, then press the button inside it */
+      await H.pg.locator('.sg-bg #sgSure').check({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet tick: ' + e.message.split('\n')[0]));
+      await H.pg.locator('.sg-bg [data-sg=all]').click({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(500); }
+    else if (!(await H.sheet())) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
