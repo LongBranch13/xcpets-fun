@@ -7,7 +7,7 @@
  *    change in the rules turns this red until the Guide changes too. (The page shows BASE at today's halvings; HatchBot does the same.)
  * 2. Every other rules number the Guide states as a fact sits in <span data-rv="EXPR">text</span>: the number in the text must equal EXPR.
  * 3. Every switch-on gate (ACTIVATE_*_BLOCK) in the rules is covered: its block number appears in a Guide page, or
- *    tools/fixtures/guide-gates.json says what the Guide calls it ("guide: <words the pages must contain>") or why players need no
+ *    tools/guide-gates.json says what the Guide calls it ("guide: <words the pages must contain>") or why players need no
  *    Guide text ("skip: <reason>", e.g. a replay fix that changes nothing a player does). A NEW gate turns this red until the Guide
  *    covers it. `--gaps` lists the gates that need one.
  * 4. Every data-cp line has a builder in js/v2-community.js (pages and HatchBot rebuild them from the live community state).
@@ -16,7 +16,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const PAGES = ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'];
-const FIX = path.join(ROOT, 'tools', 'fixtures', 'guide-gates.json');
+const FIX = path.join(ROOT, 'tools', 'guide-gates.json');
 const V = require('./lib/load-rules').load().V2Rules;
 const B = 99e6; /* "today" for the rules' price helpers: far past every gate */
 const C = V.costsAt({}, B); /* base prices (no halving, no sale) */
@@ -71,7 +71,7 @@ Object.keys(gates).forEach((g) => {
   if (later) { if (new Date(later[1] + 'T23:59:59Z') >= new Date()) { owed.push(g + ' (by ' + later[1] + '): ' + later[2]); return; } bad(g + ': the Guide text owed by ' + later[1] + ' (' + later[2] + ') is late: write it, then make the entry "guide: <words>"'); return; }
   if (e && /^guide: /.test(e)) { const w = e.slice(7).trim(); if (text.toLowerCase().includes(w.toLowerCase())) return; bad(g + ': guide-gates.json says the Guide calls it "' + w + '", but no Guide page has those words'); return; }
   if (e) { bad(g + ': guide-gates.json entry must start "guide: ", "skip: " or "later YYYY-MM-DD: "'); return; }
-  if (!said) { gaps.push(g + ' = ' + b); bad(g + ' (block ' + b + ') is not in the Guide: describe it there, or add it to tools/fixtures/guide-gates.json ("guide: <words>" or "skip: <why players need no Guide text>")'); }
+  if (!said) { gaps.push(g + ' = ' + b); bad(g + ' (block ' + b + ') is not in the Guide: describe it there, or add it to tools/guide-gates.json ("guide: <words>" or "skip: <why players need no Guide text>")'); }
 });
 Object.keys(fix).forEach((g) => { if (g[0] !== '_' && !(g in gates)) bad('guide-gates.json names ' + g + ', which is not in js/v2-rules.js any more (remove it)'); });
 /* 4. data-cp builders */
