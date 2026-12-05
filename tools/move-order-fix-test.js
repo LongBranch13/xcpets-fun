@@ -12,7 +12,11 @@ const boot = require(path.join(ROOT, 'api/boot.json'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
 const G0 = V.moveOrderFixGate();
-ok(G0 == null || G0 > tip, 'the gate is off or still ahead of the feed tip (' + G0 + ')');
+/* Dec 5 2026: the gate went live at 978,830 (Dec 4 rules bundle) and the feed tip passed it, so "still ahead of the tip" aged out. Every
+ * scenario below sets the gate itself; the base replay runs with it off when it is already behind the tip, so the gate-off and gate-on
+ * branches share the same past (the gate-on branch turns it on at tip + 1). */
+ok(G0 == null || Number.isSafeInteger(G0), 'the gate is off or a block (' + G0 + (G0 != null && G0 <= tip ? ', live' : '') + ')');
+const GT = G0 != null && G0 <= tip ? null : G0; V._setMoveOrderFixActivation(GT);
 
 /* 2a) orderBlock: placed block only for orders placed at or after the gate */
 V._setMoveOrderFixActivation(500);
@@ -37,7 +41,7 @@ const H = Object.assign({}, hashes); H[b] = '0'.repeat(56) + b.toString(16).padS
 function run(gate) { V._setMoveOrderFixActivation(gate); const extra = [row('pet:breed:' + A.id + ':' + C.id, cost - 0.001), row('pet:breed:' + A.id + ':' + C.id, cost)];
   const w2 = V.replay(rows.concat(extra), H, [], { tip: b, live: E && E.RealCore, dex: boot.dex, _forkUse: tip });
   const k = extra.map(r => w2.log.filter(x => x.tx === r.tx_hash && x.kind !== 'pantry'));
-  V._setMoveOrderFixActivation(G0); return k; }
+  V._setMoveOrderFixActivation(GT); return k; }
 const off = run(null), on = run(b);
 ok(off[0][0] && off[0][0].kind === 'rejected', 'gate off: the underpaid breed is refused');
 ok(off[1][0] && off[1][0].kind === 'rejected' && /one move per pet per block/.test(off[1][0].msg), 'gate off: the corrected retry is refused "one move" (the bug)');
@@ -48,7 +52,7 @@ ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the correc
 
 /* 2b) real chain: with the gate on from the shop's first block, the orders a fresh replay dropped as already expired come back */
 if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
-  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
+  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(GT);
     const n = { listings: (W.listings || []).length, expired: W.log.filter(x => x.kind === 'rejected' && /already expired/.test(x.msg || '')).length + (W.shopSkips || []).filter(s => /already expired/.test(s.why || '')).length }; return n; };
   const before = count(null), after = count(V.salesGate());
   console.log('     gate off:', before, ' gate on from the shop start:', after);
