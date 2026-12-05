@@ -25,6 +25,9 @@ function bad(line) {
     if (new RegExp('(=>\\s*|&&\\s*)' + v + '\\.dead\\s*&&').test(body)) return 'picks a grave with no horizon (LP.graveLasts)';
   }
   if (/\b(byId|pets)\[\s*\d{3,}\s*\]/.test(line)) return 'names a live pet by a fixed number';
+  /* Dec 5 2026: an assert that a gate is still ahead of the feed tip turns red on its own at every switch-on (move-order-fix at 978,830) */
+  const ac = /\bok\((.*?),\s*['"`]/.exec(line); /* the asserted condition: ok(cond, 'label' ...) */
+  if (ac && /(Gate\(\)|\bG0|\bgate0?)\s*>=?\s*tip\b(?!\s*[-+])/.test(ac[1])) return 'asserts a gate is still ahead of the tip (red at its switch-on)';
   return null;
 }
 const files = fs.readdirSync(DIR).filter(f => /-test\.(js|mjs)$/.test(f) && f !== path.basename(__filename));
@@ -38,6 +41,7 @@ found.forEach(x => console.log('   ' + x));
 ok('a bare living pick is caught', !!bad("const P = w0.pets.find(p => p.owner === me && !p.dead && !p.released);"));
 ok('a bare grave pick is caught', !!bad("const g = w.pets.find(p => p.dead && !p.released);"));
 ok('a hard-coded pet is caught', !!bad("const ned = w.byId[205414];"));
+ok('a gate-ahead assert is caught', !!bad("ok(G0 == null || G0 > tip, 'gate ahead');") && !bad("ok(Number.isFinite(V.dipGate()), 'set' + (V.dipGate() > tip ? ' above' : ''));"));
 ok('LP.lasts passes', !bad("const P = w0.pets.find(p => p.owner === me && LP.lasts(V, p, LP.until(nb)));") && !bad("const P = w0.pets.find(p => !p.dead && LP.lasts(V, p, end));"));
 ok('fixture-ok passes, .every is not a pick', !bad("const n = w.pets.filter(p => !p.dead).length; // fixture-ok: a count") && !bad("ok(P.every(p => !p.dead), 'alive');"));
 /* the helper */

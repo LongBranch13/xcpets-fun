@@ -165,7 +165,7 @@
    * It wraps V2Render when it loads, so it must come AFTER js/v2-render.js, and a page that loads it itself (most game pages, from the
    * boot list) must be left to do so: injecting the same src early made the boot loader skip it and broke the page (cemetery, Dec 2 2026).
    * So: wait for the page's own copy when the page names it anywhere; fetch it only on pages that never do, and only once V2Render is up. */
-  var GOD_JS = 'js/v2-mythic-god.js?v=a1126d80';
+  var GOD_JS = 'js/v2-mythic-god.js?v=d61af001bc';
   function pageLoadsGod(doc) { try { if (doc.querySelector('script[src*="v2-mythic-god.js"]')) return true;
       var ss = doc.getElementsByTagName('script'); for (var i = 0; i < ss.length; i++) if (!ss[i].src && (ss[i].textContent || '').indexOf('v2-mythic-god.js') >= 0) return true; } catch (e) { } return false; }
   function needGod(cb, o) { o = o || {}; var doc = root.document, T0 = Date.now(), fired = false, ask = false;
