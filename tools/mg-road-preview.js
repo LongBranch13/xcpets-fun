@@ -74,7 +74,7 @@ const css = ['css/style.css', 'css/game.css', 'css/v2.css'].map(f => fs.readFile
 const road = fs.readFileSync(path.join(ROOT, 'js/v2-mg-road.js'), 'utf8');
 const page = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
   '<title>Road to Mythic God: the panel at every step</title>' +
-  '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&family=Comic+Neue:wght@400;700&family=Press+Start+2P&display=swap">' +
+  '<link rel="stylesheet" href="' + 'file://' + path.join(ROOT, 'css/fonts.css') + '">' +
   '<style>' + css + '</style><style>body{background:#100e14;color:#FAFAF5;font-family:"Comic Neue",system-ui,sans-serif;margin:0;padding:14px}' +
   'h1{font-family:Bangers,cursive;font-size:30px;margin:0 0 4px;color:#E8B33A}.pv-sub{margin:0 0 14px;color:#b9b0d6;font-size:13px}' +
   '.pv{border:3px solid #000;background:#14101f;box-shadow:3px 3px 0 #000;padding:9px;margin:0 0 12px}' +

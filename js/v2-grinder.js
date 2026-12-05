@@ -34,7 +34,11 @@
   /* every pet that isn't a normal egg species glows pink in the result list (community pets, 1 of 1s, special eggs: Aspie and later ones too) */
   var SPECIAL_SP = window.XcpSpecies ? XcpSpecies.specialMap() : { homer: 1, rabbit: 1, groyper: 1, funtrump: 1, kek: 1, wizard: 1, aspie: 1 };
   var KEEP = [[3, '🥩 Everything'], [2, '⭐ Keep Legendaries'], [1, '💎 Keep Rares + Legendaries'], [0, '🪨 Commons only']], KEEP_KEY = 'xcpets-grind-keep';
-  function keepGet() { try { var r = localStorage.getItem(KEEP_KEY), k = +r; return r != null && k >= 0 && k <= 3 ? k : 3; } catch (e) { return 3; } }
+  /* default 'Keep Legendaries' (Jake Dec 3 2026: discarded Legendaries are opt-in; a player's remembered choice stays) */
+  /* grind-rip (Dec 3 2026): from V2Rules.grindRipOn the Grinder can also take your pets that starved in the last 7 game days (pet:grind:N:RIP).
+   * SRC = what this open of the Grinder feeds it: 'pile' (living pets discarded on chain) or 'rip' (starved pets). Not stored. */
+  var SRC = 'pile', DEAD_ASK = 0; /* DEAD_ASK: the wallet's graves were asked for (V2Split.ensureDead): a fast page holds only living pets until then */
+  function keepGet() { try { var r = localStorage.getItem(KEEP_KEY), k = +r; return r != null && k >= 0 && k <= 3 ? k : 2; } catch (e) { return 2; } }
   function keepSet(k) { try { localStorage.setItem(KEEP_KEY, String(k)); } catch (e) { } }
 
   function css() { if ($('mgrCss')) return; var s = document.createElement('style'); s.id = 'mgrCss';
@@ -43,6 +47,10 @@
       '.mgr.wide{max-width:860px}.mgr-cols{display:block}@media (min-width:760px){.mgr.wide .mgr-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}}' +
       '.mgr h3{margin:0;font-family:Bangers,Impact,sans-serif;font-weight:400;font-size:42px;line-height:.95;letter-spacing:2px;color:#ff6b6b;text-shadow:3px 3px 0 #000}.mgr h3 sup{font-size:.4em;color:#ffd166}.mgr .mgr-sub{margin:4px 0 10px;font-size:15px}' +
       '.mgr-meatchip{position:absolute;top:14px;right:14px;font:9px "Press Start 2P",monospace;color:#ffd166;border:2px solid #000;background:#2a2210;padding:6px 8px}' +
+      /* place audit 4 (Dec 3 2026): on a phone the title ran under the MEAT chip and GRIND sat two screens down. The chip flows above the title,
+       * and a GRIND dock stays at the bottom of the sheet until the real button scrolls into view. */
+      '@media (max-width:520px){.mgr-x+.mgr-meatchip{position:static;display:inline-block;margin:0 0 8px}}' +
+      '.mgr-dock{position:sticky;bottom:-14px;margin:10px -14px -14px;padding:8px 14px 10px;background:linear-gradient(rgba(14,22,16,0),#0e1610 30%);z-index:4}.mgr-dock[hidden]{display:none}.mgr-dock .mgr-go{margin:0;font-size:24px;min-height:50px}@media (min-width:760px){.mgr.wide .mgr-dock{display:none}}' +
       '.mgr-x{position:absolute;top:10px;right:10px;width:36px;height:36px;font:700 20px sans-serif;color:#f3ecd8;background:#243328;border:3px solid #000;box-shadow:2px 2px 0 #000;cursor:pointer;line-height:1}.mgr-x+.mgr-meatchip{right:56px}' +
       /* the machine: hopper with the real pets, the red GRIND-O-MATIC 9000 body, crank, chute and sausages */
       '.mgr-mach{position:relative;height:250px;background:linear-gradient(#1b2b20 0 70%,#2a1c14 70%);border:3px solid #000;box-shadow:0 0 0 3px #3ddc84,5px 5px 0 #000;overflow:hidden;margin:6px 0 10px}' +
@@ -164,53 +172,67 @@
     var R = (w.grind && a && w.grind[a]) || { meat: 0 }, meat = R.meat || 0;
     var mx = g2(b) ? keepGet() : 3, keepArg = mx < 3 ? mx : undefined, sp = specialName(w);
     var pv = on && a ? v.grindPreview(w, a, b, 0, keepArg) : { ok: false, n: 0, meat: 0, byTier: [0, 0, 0, 0], ids: [], why: on ? 'Connect your wallet to use the Grinder.' : 'The Meat Grinder opens soon.' };
-    var ids = (pv.ids || []).slice(), max = ids.length, bo = a ? browserOnly(w) : 0, cost = v.grindPlan && on && a && pv.ok ? v.grindPlan(w, a, b, 0, keepArg).amount : G.COST;
+    var ripOn = !!(on && a && v.grindRipOn && v.grindRipOn(b)), rpv = ripOn ? v.grindPreview(w, a, b, 0, keepArg, 1) : null, ripN = rpv && rpv.ok ? rpv.n : 0, pileN = pv.ok ? pv.n : 0;
+    if (SRC === 'rip' && !ripN) SRC = 'pile'; if (SRC === 'pile' && !pv.ok && ripN) SRC = 'rip'; var rip = SRC === 'rip' ? 1 : 0; if (rip) pv = rpv;
+    var ids = (pv.ids || []).slice(), max = ids.length, bo = a ? browserOnly(w) : 0, cost = v.grindPlan && on && a && pv.ok ? v.grindPlan(w, a, b, 0, keepArg, rip).amount : G.COST;
     var can = pv.ok && !viewOnly() && !PREVIEW, n = max;
     var nextEgg = (Math.floor(meat / G.EGG_EVERY) + 1) * G.EGG_EVERY;
-    var chips = [100, 500, 1000].filter(function (k) { return k < max; });
+    var chips = [100, 500, 1000].filter(function (k) { return k < max; }), GMAX = 2000, discN = 0 /* every on-chain discard (the grind takes 2,000 at most); not pileN, the FROM WHERE? count */;
+    if (max >= GMAX && a && window.V2Own && V2Own.ownerPets) V2Own.ownerPets(w, a).forEach(function (p) { if (!p.dead && !p.released && V2Own.onChain && V2Own.onChain(p, a)) discN++; });
     box.innerHTML = '<button type="button" class="mgr-x" aria-label="Close">✕</button><span class="mgr-meatchip">MEAT ' + fmt(meat) + '</span>' +
       '<h3 id="mgT">THE MEAT <br>GRINDER<sup>®</sup></h3><p class="mgr-sub">Your junk goes in. Spins and Sausage Eggs come out.</p>' + host(b) +
       '<div class="mgr-cols"><div>' + machine(ids.slice(0, 6)) +
       '<div class="mgr-lbl"><span>MEAT METER</span><span id="mgNext">' + fmt(meat) + ' · next egg at ' + fmt(nextEgg) + '</span></div>' +
       '<div class="mgr-bar" id="mgBar"><div style="width:' + Math.round((meat % G.EGG_EVERY) / G.EGG_EVERY * 100) + '%"></div><div class="add" style="left:0;width:0"></div><span style="left:25%"></span><span style="left:50%"></span><span style="left:75%"></span></div>' +
-      (bo ? '<div class="mgr-box">🗑️ ' + fmt(bo) + ' more pet' + (bo === 1 ? ' is' : 's are') + ' only hidden in this browser. Only permanent discards go in the Grinder. <button type="button" class="q" id="mgPerm">Make them permanent</button></div>' : '') +
+      (bo ? '<div class="mgr-box">🗑️ ' + fmt(bo) + ' more pet' + (bo === 1 ? ' is' : 's are') + ' only hidden in this browser. Only permanent discards go in the Grinder. <button type="button" class="q" id="mgPerm">Make them permanent</button>' +
+        '<br><span class="mgr-small">Hidden pets still get hungry: a pet nobody feeds starves in a few days.' + (ripOn ? ' A starved pet can still go in for 7 game days.' : '') + '</span></div>' : '') +
+      (ripOn && !ripN && !DEAD_ASK && window.V2Split && V2Split.ensureDead ? '<div class="mgr-box">🪦 Pets that starved in the last 7 game days can go in too. <button type="button" class="q" id="mgDead">Look for starved pets</button></div>' : '') +
+      (ripOn && !ripN && DEAD_ASK === 1 ? '<div class="mgr-box">🪦 Looking for your starved pets…</div>' : '') +
+      (ripN ? '<div class="mgr-amt mgr-keep"><h4>FROM WHERE?</h4><div class="mgr-chips"><button type="button" data-gsrc="pile" aria-pressed="' + !rip + '">🗑️ Discard pile (' + fmt(pileN) + ')</button><button type="button" data-gsrc="rip" aria-pressed="' + !!rip + '">🪦 Starved pets (' + fmt(ripN) + (ripN >= G.MAX ? '+' : '') + ')</button></div>' +
+        '<p class="mgr-small" style="margin:6px 0 0;opacity:.85">Pets of yours that starved in the last 7 game days can still go in. No discard needed.</p></div>' : '') +
       '</div><div>' +
       (g2(b) && on && a ? '<div class="mgr-amt mgr-keep"><h4>WHAT GOES IN?</h4><div class="mgr-chips">' + KEEP.map(function (k) { return '<button type="button" data-gkeep="' + k[0] + '" aria-pressed="' + (k[0] === mx) + '">' + k[1] + '</button>'; }).join('') + '</div>' +
         '<p class="mgr-small" style="margin:6px 0 0;opacity:.85">' + (mx < 3 ? 'Kept pets stay in your discard pile (for raising zombies, or a later grind).' : 'Saving Rares or Legendaries for zombies? Pick what stays out.') + '</p></div>' : '') +
       (pv.ok ? '<div class="mgr-amt"><h4><label for="mgN">HOW MANY?</label><output id="mgOut">' + fmt(n) + '</output></h4>' +
         (max > 1 ? '<input type="range" id="mgN" min="1" max="' + max + '" step="1" value="' + n + '" aria-describedby="mgOrder">' : '') +
         '<div class="mgr-chips">' + chips.map(function (k) { return '<button type="button" data-n="' + k + '" aria-pressed="false">' + fmt(k) + '</button>'; }).join('') +
-        '<button type="button" data-n="' + max + '" aria-pressed="true">All ' + fmt(max) + '</button></div>' +
+        '<button type="button" data-n="' + max + '" aria-pressed="true">' + (max >= GMAX ? 'Max ' : 'All ') + fmt(max) + '</button></div>' +
+        /* gmoney (10,923 discards) read "All 2,000" as all of them: one grind takes at most 2,000 (the rules' GRIND_MAX), the rest wait for the next */
+        (max >= GMAX ? '<p class="mgr-small" style="text-align:center">One grind takes up to ' + fmt(GMAX) + ' pets' + (discN > max ? ' of your ' + fmt(discN) + ' discards' : '') + '. Grind again for the rest.</p>' : '') +
         '<div class="mgr-tiers" id="mgTiers"></div>' +
-        '<p class="mgr-small" id="mgOrder" style="margin:6px 0 0;opacity:.85">Oldest discards go in first (lowest pet numbers). ' + (max >= G.MAX ? 'Up to ' + fmt(G.MAX) + ' per grind: the rest wait for the next one.' : 'That is every pet in your discard pile that can go in.') + '</p></div>' +
+        '<p class="mgr-small" id="mgOrder" style="margin:6px 0 0;opacity:.85">' + (rip ? 'Lowest pet numbers go in first. ' : 'Oldest discards go in first (lowest pet numbers). ') + (max >= G.MAX ? 'Up to ' + fmt(G.MAX) + ' per grind: the rest wait for the next one.' : rip ? 'That is every starved pet of yours that can go in.' : 'That is every pet in your discard pile that can go in.') + '</p></div>' +
         '<div class="mgr-get"><div><b id="mgMeat">0</b><small>meat</small></div><div><b id="mgSpins">0</b><small>Pepe Wheel spins</small></div><div><b id="mgEggs">0</b><small>Sausage Eggs</small></div></div>' +
         '<div class="mgr-box gd" id="mgGold"></div>'
         : '<div class="mgr-box">' + esc(pv.why || 'Nothing to grind.') + '<br><span class="mgr-small">Discard pets you don’t want (🗑️ on My Pets), then come back.</span></div>') +
       '<button type="button" class="mgr-go"' + (can ? '' : ' disabled') + '>GRIND ' + fmt(n || 0) + ' PET' + (n === 1 ? '' : 'S') + '</button>' +
       '<p class="mgr-small" style="margin:8px 0 0;opacity:.85">One burn, ' + fmt(cost) + ' XCPETS. Ground pets are gone for good. Gods, Mythics, Wizards and tokenized pets never go in.' + (viewOnly() ? ' View only: nothing can be ground from here.' : '') + '</p>' +
       '<div class="mgr-small mgr-how">Every ' + fmt(G.SPIN_EVERY) + ' meat: a free Pepe Wheel spin. Every ' + fmt(G.EGG_EVERY) + ': a Sausage Egg (never Common' + (g2(b) ? ', and 1 in ' + ((V().GRIND2 || {}).SPECIAL_IN || 77) + ' is ' + esc(sp) : '') + '). Meat per pet: Common ' + G.MEAT[0] + ', Uncommon ' + G.MEAT[1] + ', Rare ' + G.MEAT[2] + ', Legendary ' + G.MEAT[3] + '.</div>' +
-      '<button type="button" class="mgr-no">Not now</button></div></div>';
+      '<button type="button" class="mgr-no">Not now</button></div></div>' + (pv.ok ? '<div class="mgr-dock" id="mgDock"><button type="button" class="mgr-go" id="mgDockGo"' + (can ? '' : ' disabled') + '>GRIND</button></div>' : '');
     paintSprites(box, w);
     var mach = box.querySelector('.mgr-mach'), go = box.querySelector('.mgr-go'), rng = $('mgN');
     function paint(k) { n = Math.max(1, Math.min(max, k | 0)); var s = sum(w, ids, n, meat, b);
       $('mgOut').textContent = fmt(n); if (rng && +rng.value !== n) rng.value = n;
       box.querySelectorAll('.mgr-chips button[data-n]').forEach(function (c) { c.setAttribute('aria-pressed', +c.getAttribute('data-n') === n ? 'true' : 'false'); });
       $('mgTiers').innerHTML = s.byTier.map(function (c, i) { return c ? '<span style="color:' + TC[i] + '">' + fmt(c) + ' ' + T[i] + '</span>' : ''; }).join('');
-      $('mgMeat').textContent = fmt(s.meat); $('mgSpins').textContent = '+' + fmt(s.spins); $('mgEggs').textContent = '+' + fmt(s.eggs);
+      $('mgMeat').textContent = fmt(s.meat); $('mgSpins').textContent = '+' + fmt(s.spins); $('mgEggs').textContent = '+' + fmt(s.eggs); var eg = $('mgEggs').nextElementSibling; if (eg) eg.textContent = s.eggs === 1 ? 'Sausage Egg' : 'Sausage Eggs'; var sg = $('mgSpins').nextElementSibling; if (sg) sg.textContent = s.spins === 1 ? 'Pepe Wheel spin' : 'Pepe Wheel spins';
       var gp = Math.round(s.goldPct * 10) / 10, gmax = goldOdds(G.MAX, b) / 10000;
       $('mgGold').innerHTML = '🌭✨ <b style="color:#ffd166">' + gp + '% shot at a GOLDEN SAUSAGE</b> ' + (g2(b) ? '= a sure Legendary <b style="color:#ffd166">' + esc(sp) + '</b>!' : '(a sure Legendary).') + (gp < gmax ? ' <span class="mgr-small">More pets in one grind = a better shot, up to ' + gmax + '% at ' + fmt(G.MAX) + ' pets.</span>' : ' <span class="mgr-small">Best shot there is.</span>');
       var bar = $('mgBar'), fill = (meat % G.EGG_EVERY) / G.EGG_EVERY * 100, add = Math.min(100 - fill, s.meat / G.EGG_EVERY * 100);
       if (bar) { var ad = bar.querySelector('.add'); ad.style.left = fill + '%'; ad.style.width = add + '%'; }
       $('mgNext').textContent = fmt(meat) + ' → ' + fmt(s.after);
-      go.textContent = 'GRIND ' + fmt(n) + ' PET' + (n === 1 ? '' : 'S'); }
+      go.textContent = 'GRIND ' + fmt(n) + ' PET' + (n === 1 ? '' : 'S'); var dg = $('mgDockGo'); if (dg) dg.textContent = 'GRIND ' + fmt(n) + ' · ' + fmt(cost) + ' XCPETS'; }
+    var dock = $('mgDock'); if (dock) { $('mgDockGo').onclick = function () { go.click(); }; /* the dock steps aside while the real button is on screen */
+      if (window.IntersectionObserver) new IntersectionObserver(function (es) { dock.hidden = es[0].isIntersecting; }, { root: box, threshold: 0.6 }).observe(go); }
     hostGo(b); /* ASPIE greets the player (display only) */
     if (pv.ok) { paint(n);
       var raf = 0; if (rng) rng.addEventListener('input', function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; paint(+rng.value); }); });
       box.querySelectorAll('.mgr-chips button[data-n]').forEach(function (c) { c.onclick = function () { paint(+c.getAttribute('data-n')); sfx('blip'); }; }); }
     box.querySelectorAll('.mgr-chips button[data-gkeep]').forEach(function (c) { c.onclick = function () { keepSet(+c.getAttribute('data-gkeep')); sfx('blip'); open(); }; });
+    var dl = box.querySelector('#mgDead'); if (dl) dl.onclick = function () { DEAD_ASK = 1; SRC = 'rip'; open(); var again = function () { DEAD_ASK = 2; SRC = 'rip'; if (bg) open(); }; V2Split.ensureDead().then(again, again); };
+    box.querySelectorAll('.mgr-chips button[data-gsrc]').forEach(function (c) { c.onclick = function () { SRC = c.getAttribute('data-gsrc'); sfx('blip'); open(); }; }); /* grind-rip */
     box.querySelector('.mgr-no').onclick = close; box.querySelector('.mgr-x').onclick = close;
     var pm = box.querySelector('#mgPerm'); if (pm) pm.onclick = function () { close(); var m = $('hdMigrate'); if (m) m.click(); else if (U().toast) U().toast('Open the 🗑️ Discard pile at the bottom of My Pets and press "Make my browser discards permanent".'); };
-    go.onclick = function () { if (!can) return; var plan = v.grindPlan(w, a, tipB(w), n < G.MAX ? n : 0, keepArg); if (!plan || !plan.ok) return;
+    go.onclick = function () { if (!can) return; var plan = v.grindPlan(w, a, tipB(w), n < G.MAX ? n : 0, keepArg, rip); if (!plan || !plan.ok) return;
       var cp = d.confirmPlans || U().confirmPlans; if (!cp) return;
       /* Nov 24 2026 (one safety check for every pet button): special pets in this grind (Legendary, starred, recently fed...) get the same
          sheet as zombie meals and offerings. All-or-nothing: the Grinder takes the pets in its own order, so one can't be left out here. */

@@ -54,7 +54,7 @@ ok(ids(Object.keys(O.discardSet(w, ME)).map(Number).filter(id => O.isLiving(w.by
 ok(pets.every(p => O.inPile(p, ME, O.pileIds(ME)) === isPile(p)), 'inPile (My Pets) = the answer for every pet');
 /* My Pets zombie card (js/v2.js zDiscarded), run as it is in the page */
 const src = rd('js/v2.js'), zd = src.slice(src.indexOf('  function zDiscarded(w)'), src.indexOf('\n', src.indexOf('  function zDiscarded(w)')));
-const c2 = vm.createContext({ ME, V: { retiredUI: () => true }, V2Own: O, hiddenIds: () => JSON.parse(st[KEY]), ZB: p => !!(p && p.zombie && !p.zombie.end) });
+const c2 = vm.createContext({ ME, V: { retiredUI: () => true }, V2Own: O, hiddenIds: () => JSON.parse(st[KEY]), hidRO: () => JSON.parse(st[KEY]), ZB: p => !!(p && p.zombie && !p.zombie.end) });
 vm.runInContext(zd + '\nthis.zDiscarded = zDiscarded;', c2);
 const Z = c2.zDiscarded(w); ok(ids(living.filter(p => Z[p.id])) === ids(living.filter(isPile)), 'My Pets zombie card pile = the answer (' + ids(living.filter(p => Z[p.id])) + ')');
 /* the zombie sacrifice sheet: the rules take only on-chain discards; the sheet lists exactly those and counts the browser-only ones */

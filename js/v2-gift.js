@@ -140,15 +140,26 @@
   function lockOf(w, p, b) { return V.giveLocks(w, p, b) || (tied(w, p) ? null : NOTOK); }
   function pressNote() { return '<p class="small">🏭 None of your pets has a token yet. Take one to the <a href="shop.html#press">Token Press</a> in Spam City first: making the token is free (only the Bitcoin fee) and the tie is 1 dander.</p>'; }
   function giftWhy(w, p, b) { if (!p || p.owner !== ME || p.dead || p.released || p.community) return 'not your pet'; return lockOf(w, p, b); }
+  /* recent friends: the last 5 addresses this wallet gifted to, shown as player # chips (localStorage xcpets-gift-friends-<me>; display only) */
+  function fkey() { return 'xcpets-gift-friends-' + (ME || 'anon'); }
+  function friends() { try { return JSON.parse(localStorage.getItem(fkey())) || []; } catch (e) { return []; } }
+  function friendAdd(w, a) { try { var L = friends().filter(function (x) { return x !== a; }); L.unshift(a); localStorage.setItem(fkey(), JSON.stringify(L.slice(0, 5))); } catch (e) { } }
+  function friendChips(w) { var L = friends(); if (!L.length) return ''; return '<p class="small">Recent: ' + L.map(function (a) { var n = V.playerNo && V.playerNo(w, a), l = n ? V.playerCode(n) : a.slice(0, 6) + '…' + a.slice(-4);
+      return '<button type="button" class="q" data-gffr="' + esc(n ? V.playerCode(n) : a) + '">' + esc(l) + '</button>'; }).join(' ') + '</p>'; }
   function giftFlow(ids, pre) { var w = W(); if (!w || !ME) return; var b = tip() + 1, rows = '', ok = [];
     ids.forEach(function (id) { var p = w.byId[id]; if (!p) return; var why = giftWhy(w, p, b); if (!why) ok.push(p); rows += petRow(w, p, why); });
     modal('<h2>🎁 Gift ' + (ok.length === 1 ? 'a pet' : ok.length + ' pets') + '</h2><div class="gf-pets">' + rows + '</div>' +
-      '<label for="gfTo">Recipient Bitcoin address</label><input type="text" id="gfTo" autocomplete="off" spellcheck="false" placeholder="bc1… / 1… / 3…" value="' + esc(pre || '') + '"><p class="small warn" id="gfErr" role="alert"></p>' +
+      '<label for="gfTo">Send to a player # or a Bitcoin address</label><input type="text" id="gfTo" autocomplete="off" spellcheck="false" placeholder="player # (like P142) or bc1… / 1… / 3…" value="' + esc(pre || '') + '">' + friendChips(w) + '<p class="small muted" id="gfWho"></p><p class="small warn" id="gfErr" role="alert"></p>' +
       '<p class="small muted">The pet is its token: sending the token sends the pet (worn and bag gear go with it). ' + '' + (V.isBurnAddr ? 'Sending to a burn address is allowed: the pet goes out of play. ' : '') + 'No undo.</p>' +
       '<div data-nfee="1"></div><div class="gf-bar"><button class="q" id="gfX">Cancel</button><button class="btn" id="gfGo"' + (ok.length ? '' : ' disabled') + '>🎁 Send</button></div>');
     $('gfX').onclick = close; $('gfTo').focus();
-    $('gfGo').onclick = function () { var to = $('gfTo').value.trim();
-      if (!validAddr(to)) { $('gfErr').textContent = 'Enter a Bitcoin address that starts with bc1, 1 or 3.'; return; }
+    var who = function () { var s = $('gfTo').value.trim(), r = s && !validAddr(s) ? resolve(w, s) : null; $('gfWho').textContent = r && r.a ? 'Player ' + V.playerCode(r.n) + ' = ' + r.a.slice(0, 8) + '…' + r.a.slice(-6) : ''; };
+    $('gfTo').oninput = who; who();
+    document.querySelectorAll('[data-gffr]').forEach(function (c) { c.onclick = function () { $('gfTo').value = c.getAttribute('data-gffr'); who(); }; });
+    $('gfGo').onclick = function () { var to = $('gfTo').value.trim(), pr = to && !validAddr(to) ? resolve(w, to) : null; /* gift by player # (Motel + Spam City proposal 4): the number turns into the address it stands for */
+      if (pr && pr.err) { $('gfErr').innerHTML = pr.err; return; } if (pr && pr.a) to = pr.a;
+      if (!validAddr(to)) { $('gfErr').textContent = 'Enter a player # (like P142) or a Bitcoin address that starts with bc1, 1 or 3.'; return; }
+      friendAdd(w, to);
       if (to === ME) { $('gfErr').textContent = 'That is your own address.'; return; }
       var job = { to: to, ids: ok.map(function (p) { return p.id; }), mint: {}, tied: {} };
       /* Spam City rules (owner, Oct 23 2026): a burn address is allowed (warn, never block); a pet whose token already moves in an unconfirmed tx is warned

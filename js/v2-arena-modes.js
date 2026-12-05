@@ -20,11 +20,11 @@
     '<span class="ez-sp" data-amsp="' + p.id + '"></span><b class="ez-nm">' + esc(p.name || '') + '</b><span class="ez-id">#' + p.id + ' · <span' + ptA(p) + '>⚡' + pow(p) + '</span></span></button>'; }
   function sprites(root, w) { var R = window.V2Render; if (!R) return; root.querySelectorAll('[data-amsp]').forEach(function (s) { if (s.firstChild) return; var p = w.byId[s.getAttribute('data-amsp')]; if (!p) return; var c = document.createElement('canvas'); c.width = c.height = 32; c.className = 'sprite'; s.appendChild(c);
     if (R.lazy && R.petFrames) R.lazy(c, function () { return R.petFrames(p, w); }, true); }); }
-  function stablemates(w, p, b, not) { return w.pets.filter(function (q) { return q.owner === p.owner && q.id !== p.id && not.indexOf(q.id) < 0 && ok(q, w, b); }).sort(function (a, c) { return pow(c) - pow(a) || a.id - c.id; }); }
+  function stablemates(w, p, b, not) { return (p.owner ? V2Own.ownerPets(w, p.owner) : w.pets).filter(function (q) { return q.owner === p.owner && q.id !== p.id && not.indexOf(q.id) < 0 && ok(q, w, b); }).sort(function (a, c) { return pow(c) - pow(a) || a.id - c.id; }); }
   function plan(w) { var A = S.mine, B = S.theirs; if (S.mode === 'sd') return A[0] && B[0] ? { tag: 'pet:sd:' + A[0] + ':' + B[0], amount: V().COSTS.sd } : null;
     var a2 = S.friend ? +S.friend : A[1]; if (!A[0] || !a2 || !B[0] || !B[1]) return null; return { tag: 'pet:tt:' + A[0] + '.' + a2 + ':' + B[0] + '.' + B[1], amount: V().modeTeamCost(w, [A[0], a2]) }; }
   function render() { var el = $('arModes'), u = U(); if (!el || !u || !V() || !V().simulateSudden) return; var w = u.world(); if (!w || !w.pets) return; var ME = u.ME, b = tip(w) + 1;
-    var mine = ME ? w.pets.filter(function (p) { return p.owner === ME && ok(p, w, b); }).sort(function (a, c) { return pow(c) - pow(a) || a.id - c.id; }) : [];
+    var mine = ME ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && ok(p, w, b); }).sort(function (a, c) { return pow(c) - pow(a) || a.id - c.id; }) : [];
     var need = S.mode === 'sd' ? 1 : (S.friend ? 1 : 2); S.mine = S.mine.filter(function (id) { return mine.some(function (p) { return p.id === id; }); }).slice(0, need);
     var lead = w.byId[S.mine[0]], lp = lead ? pow(lead) : (mine[0] ? pow(mine[0]) : 60);
     var opp = w.pets.filter(function (p) { return p.owner && p.owner !== ME && ok(p, w, b); }).sort(function (a, c) { return Math.abs(pow(a) - lp) - Math.abs(pow(c) - lp) || a.id - c.id; }).slice(0, 10);
@@ -41,7 +41,7 @@
     el.innerHTML = h; sprites(el, w); bind(el, w);
   }
   function beltTxt(x) { return x ? '#' + x.id + ' (' + x.n + ')' : 'in the case'; }
-  function openList(w, ME, b) { var rows = (w.fights || []).filter(function (f) { return f.mode && ((f.status === 'open' && b - f.block <= V().FIGHT_WINDOW) || (f.status === 'done' && b - f.acceptBlock <= 1008)); }).slice(-8).reverse();
+  function openList(w, ME, b) { var rows = (w.fights || []).filter(function (f) { return f.mode && ((f.status === 'open' && (V().span ? V().span(b, f.block) : b - f.block) <= V().FIGHT_WINDOW) || (f.status === 'done' && b - f.acceptBlock <= 1008)); }).slice(-8).reverse();
     if (!rows.length) return ''; return '<div class="am-open small">' + rows.map(function (f) { var ic = f.mode === 'sd' ? '⚡' : '🤝', side = function (ids) { return ids.filter(function (x) { return x != null; }).map(function (id) { return '#' + id; }).join(' & '); };
       var t = ic + ' ' + side([f.a, f.a2]) + ' vs ' + side([f.b, f.b2]), act = '';
       if (f.status === 'done') act = ' · 🏆 ' + side(f.winners || [f.winner]) + ' <button type="button" class="q" data-amplay="' + f.id + '">▶</button>';

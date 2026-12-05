@@ -47,6 +47,9 @@ jobs:
           mkdir -p _site
           rsync -a --exclude _site --exclude .git --exclude previews --exclude node_modules ./ _site/
           node tools/pets-pack.js --compact _site/api/pets.json
+          # Dec 3 2026 (alerts audit): which commit of main this deploy is. World watch compares it with main and alerts (and re-runs
+          # this deploy) when the newest change has waited 30+ minutes to reach the site (Dec 3: a deploy sat queued ~30 min unseen).
+          printf '{"sha":"%s","at":"%s","run":"%s"}\n' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" > _site/deployed.json
           echo "staged $(du -sb _site | awk '{print $1}') bytes, pets.json $(wc -c < _site/api/pets.json) bytes" | tee -a "$GITHUB_STEP_SUMMARY"
       # Never go dark (Nov 22 2026): when this push changes the rules the live site runs, wait (up to 35 minutes) until the game
       # server has built a world for the new rules, so players never land on rules with no fast world. Immediate when the rules

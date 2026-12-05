@@ -88,7 +88,9 @@ function viewLogRun(pack, rows) {
 }
 const vlP = viewLogRun({ v: 1, tip: s.tip, log: [{ block: s.tip - 3, kind: 'feed', petIds: [1] }] }, [{ block_index: s.tip - 1 }, { block_index: s.tip + 1 }]).then(r => {
   ok(r.w.log.length === 2 && r.w.log[0].kind === 'feed' && r.w.log[1].kind === 'raw' && r.w.log[1].block === s.tip + 1, 'view-log: published lines first, then raw lines only after that world (' + r.w.log.map(l => l.kind + '@' + l.block).join(', ') + ')');
-  ok(/since=/.test(r.asked) && r.asked.endsWith('since=' + s.tip), 'view-log asks the server only for blocks after the published lines (' + r.asked + ')');
+  ok(/since=/.test(r.asked) && new URL(r.asked).searchParams.get('since') === String(s.tip), 'view-log asks the server only for blocks after the published lines (' + r.asked + ')');
+  /* Dec 3 2026: and with dt, so the server leaves out the whole Spam City market list (~130 KB on the wire per page load) */
+  ok(new URL(r.asked).searchParams.get('dt') === String(s.tip), 'view-log asks for the market changes since that block only (dt)');
 });
 
 /* 5. the real writer, end to end */
