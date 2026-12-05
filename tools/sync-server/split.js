@@ -425,6 +425,7 @@ function rankPet(p, rec, tip, hof, bits, dayOf) {
   if (p.shards) row.shards = p.shards;
   if (p.mutation) row.mu = p.mutation;
   if (p.shows) row.shw = p.shows;
+  if (p.bg) row.bg = p.bg; /* EVENT BACKDROPS: the backdrop a pet shows (pet:bg) */
   if (p.blackEye) row.be = p.blackEye;
   if (p.crowned) row.cr = p.crowned;
   if (p.electric) row.el = 1;

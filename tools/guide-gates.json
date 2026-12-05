@@ -51,6 +51,7 @@
  "ACTIVATE_GRIND_RIP_BLOCK": "guide: starved in the last 7 game days",
  "ACTIVATE_PARTY_QUEST_BLOCK": "guide: one burn for many",
  "ACTIVATE_LOOK_ALL_BLOCK": "guide: pet:look:ALL:CODE:off",
+ "ACTIVATE_BACKDROP_BLOCK": "guide: Event backdrops",
  "ACTIVATE_RAID_SIZED_BLOCK": "guide: sized to the players",
  "ACTIVATE_ONE_SAC_BLOCK": "guide: one Sacrifice",
  "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move"
