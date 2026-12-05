@@ -30,6 +30,8 @@
   "recap": true,
   "recap_hour_ct": 8,
   "commands": { "rate": false },
+  "_ask": "Dec 4 2026 (Jake: HatchBot should answer players' game questions). hatchbot/ask.js answers when someone mentions HatchBot, replies to it, writes to it privately, or (listen) asks a clear game question in the group. engine guide (default, Jake declined API costs): free, matches the question to the Guide pages (rules-short, how-it-works, pets, rules; numbers checked against the rules by tools/guide-rules-test.js) + live pet / wallet / game lookups. engine claude = the AI version (needs the ANTHROPIC_API_KEY secret; model + effort below). Never price talk. Unasked answers: at most 1 per 5 min and 4 an hour per chat; 100 answers a day.",
+  "ask": { "on": true, "listen": true, "engine": "guide", "model": "claude-haiku-5-5", "effort": "low", "user_gap_s": 20, "user_per_hour": 12, "chat_per_hour": 30, "unasked_gap_s": 300, "unasked_per_hour": 4, "per_day": 100, "max_age_s": 300 },
   "custom_emoji": true,
   "fomo": true
 }
