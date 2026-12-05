@@ -38,6 +38,9 @@ const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 let tx = rows[rows.length - 1].tx_index + 1;
+/* this test's own rows: tx hash = zeros then 'e' + tx index. A real hash can start with 'e' too (Dec 5 2026: a real zombie meal settled
+ * at tip + 1 with tx e…, the old /^0*e/ picked it up as this test's burn), so match the zeros. */
+const MINE = /^0{40,}e\d+$/;
 const row = (src, tag, b) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: 1, tag: hex(tag), status: 'valid' });
 const Hs = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = 'e'.repeat(8) + require('crypto').createHash('sha256').update('look-all:' + b).digest('hex').slice(8); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), Hs(t), [], Object.assign(opts(t), { _forkUse: tip }));
@@ -48,16 +51,16 @@ const who = Object.keys(wearing).sort((a, b) => wearing[b] - wearing[a] || (a < 
 ok(n > 1, 'live: a wallet wears ' + n + ' foils at ' + tip);
 const snap = JSON.stringify(Object.values(C0).map(c => [c.key, c.at, c.holder]));
 const w1 = run([row(who, 'pet:look:ALL:EF:off', tip + 1)], tip + 1);
-const lg = w1.log.filter(e => e.block === tip + 1 && e.tx && /^0*e/.test(e.tx));
+const lg = w1.log.filter(e => e.block === tip + 1 && e.tx && MINE.test(e.tx));
 ok(lg.length === 1 && lg[0].kind === 'look' && lg[0].petIds.length === n, 'one burn took the foil off all ' + n + ' pets: ' + (lg[0] && lg[0].msg.slice(0, 90)));
 let moved = 0, other = 0; Object.values(w1.lookCopies).forEach(c => { const o = C0[c.key]; if (!o || o.at === c.at) return; if (c.holder === who && c.id === 'holo-foil' && c.at === 0) moved++; else other++; });
 ok(moved === n && other === 0, 'only that wallet\'s foils moved (' + moved + '), nothing else (' + other + ')');
 ok(JSON.stringify(Object.values(C0).map(c => [c.key, c.at, c.holder])) === snap, 'the fork did not touch the checkpoint');
 ok(/not on any of your pets/.test(V.sendBlock(w1, V.lookAllPlan('EF'), tip + 1, { me: who }) || ''), 'check before signing refuses a second one');
 const w2 = run([row(who, 'pet:look:ALL:EF:off', tip + 1), row(who, 'pet:look:ALL:EF:off', tip + 2)], tip + 2);
-ok(w2.log.filter(e => e.block === tip + 2 && e.tx && /^0*e/.test(e.tx))[0].kind === 'rejected', 'a second burn on chain is rejected');
+ok(w2.log.filter(e => e.block === tip + 2 && e.tx && MINE.test(e.tx))[0].kind === 'rejected', 'a second burn on chain is rejected');
 V._setLookAllActivation(tip + 5);
-const w3 = run([row(who, 'pet:look:ALL:EF:off', tip + 1)], tip + 1), l3 = w3.log.filter(e => e.block === tip + 1 && e.tx && /^0*e/.test(e.tx))[0];
+const w3 = run([row(who, 'pet:look:ALL:EF:off', tip + 1)], tip + 1), l3 = w3.log.filter(e => e.block === tip + 1 && e.tx && MINE.test(e.tx))[0];
 ok(l3 && l3.kind !== 'look' && Object.values(w3.lookCopies).every(c => !C0[c.key] || C0[c.key].at === c.at), 'below the gate: not a game action, nothing moves (' + (l3 && l3.kind) + ')');
 V._setLookAllActivation(G);
 if (fails) { console.log(fails + ' failed'); process.exit(1); } console.log('all ok');
