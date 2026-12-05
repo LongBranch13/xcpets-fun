@@ -576,7 +576,12 @@
       st.textContent = 'Building every pet from ' + (n ? fmtN(n) + ' ' : '') + 'XCPETS burns (block ' + fmtN(S.tip || 0) + ', from the game feed)… ' + s2 + ' s' + (s2 >= 4 ? ' · first visit on this device or new data: this runs once, then pages open from the saved copy' : ''); }
     iv = setInterval(tick, 1000); tick(); var stop = function () { clearInterval(iv); }; p.then(stop, stop); return p; }
   var freshHooks = [], armed = false, RL = 'xcpets-v2-swr-reload', RL_GAP = 120e3;
-  function onFresh(fn) { if (typeof fn === 'function') freshHooks.push(fn); }
+  /* late-hook (Dec 4 2026, cheap-phone audit: Spam City opened, drew, then reloaded itself 1-4 s later on a first visit with a wallet): most pages
+   * load their display scripts AFTER boot (the loader inside V2Mock.boot), so the fresh world could land before the page had registered its
+   * repaint, and the page reloaded although it would have repainted in place. A fresh world with no hook yet now waits up to FRESH_WAIT for one;
+   * a hook that registers meanwhile runs at once (same world, drawn in place). A page that never registers one reloads as before, a little later. */
+  var freshWaitT = 0, FRESH_WAIT = +window.XCPETS_FRESH_WAIT_MS || 10e3;
+  function onFresh(fn) { if (typeof fn !== 'function') return; freshHooks.push(fn); if (freshWaitT) { clearTimeout(freshWaitT); freshWaitT = 0; try { fn(); } catch (e) { try { console.warn('[v2] repaint', e); } catch (x) {} } } }
   function updBar(on) { try { var b = document.getElementById('v2upd'); if (!on) { if (b) b.remove(); return; } if (b || !document.body) return; b = document.createElement('div'); b.id = 'v2upd'; b.setAttribute('role', 'status');
     b.style.cssText = 'background:#1d1b2e;color:#ffc93c;padding:2px 10px;font-size:11px;line-height:1.5;text-align:center';
     b.textContent = '⟳ Updating to the latest block… (showing your last saved copy' + (S.provisionalTip ? ', block ' + fmtN(S.provisionalTip) : '') + '; burns wait until it is done)';
@@ -593,7 +598,7 @@
   function repaint() { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) {}
     if (freshHooks.length) { freshHooks.forEach(function (fn) { try { fn(); } catch (e) { try { console.warn('[v2] repaint', e); } catch (x) {} } }); return; }
     if (quietFresh()) return;
-    softReload(); }
+    if (!freshWaitT) freshWaitT = setTimeout(function () { freshWaitT = 0; if (freshHooks.length) { freshHooks.forEach(function (fn) { try { fn(); } catch (e) {} }); return; } softReload(); }, FRESH_WAIT); }
   /* smooth (Nov 26 2026, Jake: "you see the regular site then a glitch happens"): 9 pages reloaded themselves 1 to 4 s after opening on a first
    * visit (the whole page blinked and was drawn again) because the fresh world replaced the saved copy and they have no in-page repaint.
    * The pet page redraws in place (the xcpets-world-fresh event above + its own redraw); Home and the read-only catalog pages (Cold Storage

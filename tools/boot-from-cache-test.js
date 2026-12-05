@@ -23,7 +23,7 @@ function harness(o) {
       setTimeout(() => { st.stored = m.idbKey; this.onmessage && this.onmessage({ data: { stored: true, key: m.idbKey } }); }, 20); }, o.wkMs); } terminate() {} }
   const saved = o.saved === undefined ? { key: 'oldbuild|oldsig|[]', world: { saved: true, tip: 99, pets: [{ id: 1 }] } } : o.saved;
   const idb = { open() { const r = {}; setTimeout(() => { r.result = { close() {}, transaction() { return { objectStore() { return { get() { const q = {}; setTimeout(() => { q.result = saved; q.onsuccess && q.onsuccess(); }, 20); return q; } }; } }; } }; r.onsuccess && r.onsuccess(); }, 1); return r; } };
-  const win = { V2Rules: { replay: (r) => { if (r.length) st.main++; return { main: true, pets: [] }; } }, LiveEngine: { CFG: { isMainnet: true }, RealCore: {} }, XCPETS_BLOCK_HASHES: {}, addEventListener() {}, dispatchEvent() { st.ev = (st.ev || 0) + 1; } };
+  const win = { V2Rules: { replay: (r) => { if (r.length) st.main++; return { main: true, pets: [] }; } }, LiveEngine: { CFG: { isMainnet: true }, RealCore: {} }, XCPETS_BLOCK_HASHES: {}, XCPETS_FRESH_WAIT_MS: o.freshWait || 150, addEventListener() {}, dispatchEvent() { st.ev = (st.ev || 0) + 1; } };
   const doc = { readyState: 'complete', currentScript: { src: 'https://x/js/v2-chain.js?v=abcdef1234' }, scripts: RS.map(f => ({ src: 'https://x/' + f + '?v=abcdef1234' })),
     getElementById: id => nodes.find(n => n.id === id) || null, querySelector: () => null, createElement: () => el(), activeElement: null,
     body: { insertBefore(n) { nodes.push(n); }, appendChild(n) { nodes.push(n); }, firstChild: null } };
@@ -52,6 +52,12 @@ function harness(o) {
     ok(Number(ss.getItem('xcpets-v2-swr-reload')) > 0, 'reload guard stamped'); }
   { const { M, st, ss } = harness({ wkMs: 300 }); ss.setItem('xcpets-v2-swr-reload', String(Date.now())); M.boot(() => {}); await sleep(900);
     ok(st.reloads === 0, 'guard: no 2nd reload within 2 min'); ok(!!nodes.find(n => n.id === 'v2stale'), 'guard: Refresh bar shown instead'); }
+  /* 3b. late hook (Spam City, Dec 4 2026): display scripts register onFresh after boot; a fresh world that lands first waits for the hook,
+   * then repaints in place, no reload */
+  { const { M, st } = harness({ wkMs: 300, freshWait: 800 }); let painted = 0; M.boot(() => {}); await sleep(500);
+    ok(st.reloads === 0, 'late hook: no reload while waiting for a hook'); M.onFresh(() => { painted++; });
+    ok(painted === 1, 'late hook: registered during the wait repaints at once (got ' + painted + ')'); await sleep(900);
+    ok(st.reloads === 0, 'late hook: never reloads afterwards (got ' + st.reloads + ')'); ok(painted === 1, 'late hook: repainted only once'); }
   /* 4. exact saved key still works as before (no provisional, no repaint); no saved world: waits for the worker as before */
   { const { M } = harness({ wkMs: 300, saved: null }); let booted = 0; const t0 = Date.now(); M.boot(() => { booted = Date.now(); }); await sleep(100);
     ok(!booted, 'no saved world: boot waits for the worker'); await sleep(500); ok(booted && M.world().fromWorker && !M.updating(), 'no saved world: boots on the fresh world'); }
