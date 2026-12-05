@@ -808,7 +808,8 @@
    *  powerful ones are locked to theirs and can't sit out). Zombies / Demons, Fallen Gods, Lord Kek and Demon-borns = Doom; Star-Lord Kek, Gods,
    *  healed pets, God-borns and Seraphs = Light. Pure. */
   function warLock(w, p) { if (!p) return null; if (isZ(p) || warFallen(w, p)) return 'D'; if (p.species === 'starlordkek') return 'L'; if (p.species === 'kek') return 'D';
-    if (p.mythicGod || p.resurrected || godBornOf(w, p) || (p.art && p.art.rareTier === 'seraph')) return 'L'; if (warDemonBorn(w, p)) return 'D'; return null; }
+    if (p.mythicGod || p.resurrected) return 'L'; if (warDemonBorn(w, p)) return 'D'; /* a Fallen God is still resurrected and only breeds with Gods, so a Demon-born is also God-born: Demon-born wins */
+    if (godBornOf(w, p) || (p.art && p.art.rareTier === 'seraph')) return 'L'; return null; }
   /** warRank(w, p): { k, n, champ, label } for pet p on its side (a free pet = Soldier x1). Pure. */
   function warRank(w, p) { var s = warLock(w, p), z = isZ(p), k = 'soldier';
     if (s === 'L') { if (p.species === 'starlordkek') k = 'champion'; else k = 'hero'; }

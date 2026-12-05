@@ -88,6 +88,8 @@ ok(V.warSideOf(w1, w1.byId[S1.id], b1) === 'L' && V.warSideOf(w1, w1.byId[K1.id]
 ok(L1.some(l => l.kind === 'rejected' && /always fights for the Light/.test(l.msg)), 'a locked pet sent to the other side is refused on chain');
 ok(W.next[mover] === 'D' && W.ps[mover] === 'L', 'an enlisted Soldier\'s move waits for the next Age');
 if (godOwner) ok(V.warFallen(w1, w1.byId[god.id]) && W.fall[god.id].how === 'pledge' && V.warLock(w1, w1.byId[god.id]) === 'D', 'Mythic God #' + god.id + ' was pledged: a Fallen God, now locked to the Doom');
+if (godOwner) { const egg = { id: -1, species: 'pepe', parents: [god.id, god.id], hatchBlock: b1 + 5 }; /* fixture-ok: a made-up egg of the Fallen God, never in the world */
+  ok(V.warLock(w1, egg) === 'D' && V.warRank(w1, egg).k === 'demonborn', 'an egg of the Fallen God is Demon-born (Doom x5) even though both parents count as Gods'); }
 ok(V.warOddsL(154, 21969) === 2500 && V.warOddsL(21969, 154) === 7500, 'Clash odds are capped at 75/25 (154 vs 21,969 -> Light 25%)');
 ok(V.warOddsL(600, 400) === 6000 && V.warOddsL(1, 1) === 5000, 'odds inside the cap follow army size (600 vs 400 -> 60%)');
 ok(V.warOddsL(0, 50) === 0 && V.warOddsL(50, 0) === 10000 && V.warOddsL(0, 0) === 0, 'a side with no soldiers never wins');
