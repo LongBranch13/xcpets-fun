@@ -59,6 +59,11 @@
     var got = (q.rewards || []).map(rewardWord).filter(Boolean);
     return '<p class="qc-last"><b>Last quest:</b> ' + esc(Q.name || q.code) + ', ' + esc(R.QUEST_TIERS[q.tier]) + (got.length ? ': ' + esc(got.join(', ')) : ' (nothing this time)') + ' <span class="muted">(home at block ' + fmt(q.end) + ')</span>' + (H.length > 1 ? ' · ' + H.length + ' quests in all' : '') + '</p>'; }
   /* ---- My cooldowns ---- */
+  /* Dec 5 2026 (places-perf: the breed page froze 15 s on a 180,000-pet wallet): questInfo also lists the pet's looks, and with no
+   * w.lookCopies table the rules rebuild and sort every look copy in the game from every pet (~370 ms) for EACH pet. My cooldowns reads
+   * only away / Nap Time, so it asks on a view of the world with an empty copy table (one per world). Display only. */
+  var NL = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function noLooks(w) { if (!NL) return w; var v = NL.get(w); if (!v) { v = Object.create(w); v.lookCopies = {}; NL.set(w, v); } return v; }
   function timers(w, p, b) { var R = V(), out = { breed: null, bWhy: '', quest: null, qWhy: '', left: null };
     var bl = R.breedsLeft ? R.breedsLeft(p, b) : null; if (bl && bl.on) out.left = bl;
     var why = R.breedable ? R.breedable(p, b) : null, cool = R.mgBreedCool ? R.mgBreedCool(p) : R.BREED_COOLDOWN;
@@ -69,7 +74,7 @@
     else out.bWhy = why;
     if (!R.questOn || !R.questOn(b)) out.qWhy = 'quests not open';
     else if (!R.isMythic(p)) out.qWhy = 'not Mythic';
-    else { var I = R.questInfo(w, p, b) || {};
+    else { var I = R.questInfo(noLooks(w), p, b) || {}; /* only away / Nap Time are read here */
       if (I.away) { out.quest = I.away.end - b + (R.QUESTS[I.away.code].len / 2); out.qWhy = 'away: ' + I.away.name + ', home in ' + fmt(I.away.left) + ' blocks, then Nap Time'; }
       else if (I.napUntil) { out.quest = I.napUntil - b; out.qWhy = 'Nap Time'; }
       else out.quest = 0; }
