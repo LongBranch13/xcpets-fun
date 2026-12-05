@@ -64,9 +64,12 @@ w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
 ok(Z2.zombie.halo === 100, 'the bar stops at 100 (' + Z2.zombie.halo + ')');
-const p5 = V.oneSacOn && Z2.zombie.keep < 0.05;
 if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy, 'and refused before signing (' + wwhy + ')'); }
-else ok(!p5, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + ')');
+else { /* Dec 5 2026: keep < 0.05 is not the rule's test (the rule asks whether a pet adds 1+ power, which depends on the zombie): the
+   * owner's zombie #156564 took 5 more pets at keep 0.019. Check what the rule wrote instead: the 5 pets were eaten as power (keep fell). */
+  const w3 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost)], nb2 + 2), k3 = w3.byId[zid].zombie.keep;
+  const e5 = w2.log.find(e => e.block === nb2 + 1 && e.petId === zid);
+  ok(e5 && e5.kind === 'zfeed' && Z2.zombie.keep < k3 && !wwhy, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + k3 + ' -> ' + Z2.zombie.keep + '; check before signing: ' + (wwhy || 'ok') + ')'); }
 
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
