@@ -91,14 +91,13 @@ const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner);
 console.log('\nzombies in the live world: ' + Zs.length);
 /* a zombie that can eat right now (Dec 4 2026: the first one with 3+ offerable pets, #93723, stopped accepting meals as the chain moved on
  * (a Mythic-fed or full zombie), so all three engine checks went red with no code change): the rules' own check before signing picks it */
-/* Dec 5 2026: from ACTIVATE_ONE_SAC_BLOCK (978,830, the Dec 4 rules bundle) a zombie meal is a sacrifice that fills a halo bar, and a burn
- * naming pets past a full bar adds nothing and is refused whole, so 40 pets was a waste for every zombie (all three engine checks red at
- * tip 978,830). The meal size is now the biggest of 40 / 20 / 10 / 5 / 3 the rules' own check accepts; runs still cover 3+ pets. */
-const ZN = [40, 20, 10, 5, 3], zEat = Z => (owners[Z.owner] || []).filter(id => id !== Z.id);
-const zFit = Z => { const L = zEat(Z); for (const n of ZN) { if (L.length < n) continue; const e = L.slice(0, n), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
-  if (p && p.length === 1 && !V.sendBlock(w, p[0], tip, { me: Z.owner })) return n; } return 0; };
-let zoN = 0; const zo = Zs.find(Z => (zoN = zFit(Z)) > 0) || Zs.find(Z => { zoN = Math.min(40, zEat(Z).length); return zoN >= 3; });
-if (zo && owners[zo.owner]) { const eat = zEat(zo).slice(0, zoN), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
+/* Dec 5 2026: after the Dec 4 rules bundle every live zombie was Mythic-fed (cured) or at its halo/power ceiling for 40 pets, so none passed
+ * and the fallback (#93723, cured) turned three engine checks red again. The meal size now steps down too (40, 20, 10, 5, 3): the fewest
+ * pets that still add something is the same runs burn, priced per pet. */
+let ZN = 40; const zo = (() => { for (const n of [40, 20, 10, 5, 3]) { const Z = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3) return false; const e = L.filter(id => id !== Z.id).slice(0, n), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
+    return p && p.length === 1 && !V.sendBlock(w, p[0], tip, { me: Z.owner }); }); if (Z) { ZN = n; return Z; } } return null; })() || Zs.find(Z => (owners[Z.owner] || []).length >= 3);
+console.log('  zombie #' + (zo && zo.id) + ' eats ' + ZN + ' pets in the engine checks');
+if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, ZN), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
   if (!pl) console.log('  (zombie meal runs plan is null: discarded pets are hidden from the list)'); else {
   const extra = pl.map(q => ({ tx_index: tx++, tx_hash: 'e'.repeat(64 - String(tx).length) + tx, block_index: nb, source: zo.owner, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
   const h2 = Object.assign({}, hashes); if (!h2[nb]) h2[nb] = '0'.repeat(63) + '1';
