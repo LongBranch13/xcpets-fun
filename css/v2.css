@@ -593,7 +593,7 @@ a.prarlink{text-decoration:none;color:inherit}a.prarlink .chip.prar{cursor:point
 .ftnode .era-badge{margin-top:4px}.sh-card>.era-badge{align-self:center;margin:4px 6px}
 @media(max-width:520px){.era-badge{width:34px;height:34px;padding:3px}}
 /* Mythic era (Dec 3 2026): the era a pet reached Mythic in, in words beside its birth-era face */
-.era-badge.mythic-era{width:auto;gap:4px;padding:3px 8px 3px 4px;border-color:#ffd23f;background:#2d2410;color:#ffe9a8;line-height:1.1;font-size:11px;font-weight:700;white-space:nowrap}.era-badge.mythic-era svg{color:#ffd23f}.mythic-era-t{display:inline-block}
+.era-badge.mythic-era{width:auto;max-width:100%;min-width:0;overflow:hidden;gap:4px;padding:3px 8px 3px 4px;border-color:#ffd23f;background:#2d2410;color:#ffe9a8;line-height:1.1;font-size:11px;font-weight:700;white-space:normal;text-align:left}.era-badge.mythic-era svg{color:#ffd23f}.era-badge.mythic-era svg{flex:none}.mythic-era-t{display:inline-block;min-width:0}
 @media(max-width:520px){.era-badge.mythic-era{width:auto;height:auto}}
 
 /* rare-discover-1107: Legend / weird hatch badges (text flow, never over the art; no dropdowns) */
