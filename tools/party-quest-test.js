@@ -77,7 +77,9 @@ ok(new Set(back.map(x => x.msg.replace(/^#\d+ /, ''))).size >= 1 && pick.every(i
 /* 4. refused = no pet sets off */
 const nobody = w => pick.every(id => !(w.byId[id].quest && w.byId[id].quest.start === nb));
 const low = r => { const w = run([r], nb), e = logOf(w, r); return { e, none: nobody(w) }; };
-const under = Math.round((pl.amount - V.questPlan(pick[0], CODE, w0, nb).amount / 2) * 1e8) / 1e8;
+/* half of the dearest pet's price: a pet on its free first quest costs 1e-8, half of which rounds back to the full amount (the test went red on main at feed block 978,849) */
+const dear = Math.max.apply(null, pick.map(id => V.questPlan(id, CODE, w0, nb).amount)), under = Math.round((pl.amount - dear / 2) * 1e8) / 1e8;
+ok(dear >= 1e-6 && under + 1e-9 < pl.amount, 'the underpaid amount really is below the plan (' + under + ' < ' + pl.amount + ')');
 ok(/below party quest cost/.test(V.sendBlock(w0, Object.assign({}, pl, { amount: under }), tip, { me: who }) || ''), 'underpaid by half a pet: refused before signing');
 let x = low(row(who, pl.tag, nb, under));
 ok(x.e && x.e.kind === 'rejected' && x.none, 'underpaid: the replay refuses it and no pet sets off (' + (x.e && x.e.msg) + ')');
