@@ -11,6 +11,7 @@
  *    Guide text ("skip: <reason>", e.g. a replay fix that changes nothing a player does). A NEW gate turns this red until the Guide
  *    covers it. `--gaps` lists the gates that need one.
  * 4. Every data-cp line has a builder in js/v2-community.js (pages and HatchBot rebuild them from the live community state).
+ * 5. HatchBot's plain answers (hatchbot/faq.js, Dec 5 2026) name their rules numbers the same way ({$BASE=EXPR} / {N=EXPR}).
  * Test: node tools/guide-rules-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -77,6 +78,14 @@ Object.keys(fix).forEach((g) => { if (g[0] !== '_' && !(g in gates)) bad('guide-
 /* 4. data-cp builders */
 { const ctx = { window: {} }; require('vm').runInNewContext(fs.readFileSync(path.join(ROOT, 'js', 'v2-community.js'), 'utf8'), ctx); const CP = ctx.window.V2Community;
   PAGES.forEach((f) => { const re = /\bdata-cp="([^"]+)"/g; let m; while ((m = re.exec(html[f]))) { n++; const k = m[1]; if (/^pet:/.test(k) ? !CP.byId(k.slice(4)) : !CP.text[k]) bad(f + ': data-cp="' + k + '" has no builder in js/v2-community.js'); } }); }
+
+/* 5. HatchBot's plain answers (hatchbot/faq.js) carry the same kind of rules numbers: {$BASE=EXPR} prices, {N=EXPR} facts */
+{ const faq = fs.readFileSync(path.join(ROOT, 'hatchbot', 'faq.js'), 'utf8'), re = /\{(\$?)([\d.]+)=((?:[^{}]|\{[^{}]*\})+)\}/g; let m, k = 0;
+  while ((m = re.exec(faq))) { n++; k++; let v; try { v = ev(m[3]); } catch (e) { bad('hatchbot/faq.js ' + m[0] + ' throws ' + e.message); continue; }
+    if (!close(v, +m[2])) bad('hatchbot/faq.js says ' + m[2] + ' but the rules say ' + m[3] + ' = ' + v + (m[1] ? ' (a base price)' : '')); }
+  if (k < 40) bad('hatchbot/faq.js: only ' + k + ' rules numbers found (the {N=EXPR} pattern changed?)');
+  const bare = faq.split('\n').filter((l) => !/^\s*(\/\*|\*|\/\/|const |export |return )/.test(l)).map((l) => (l.match(/"[^"]*"/g) || []).filter((q) => !/^"#|xcpets\.fun/.test(q)).join(' ').replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '') + (/faq-num-ok/.test(l) ? ' faq-num-ok' : '')).filter((l) => /\d{2,}/.test(l.replace(/\b(1 in 777|pet:hatch1(2|44))\b/g, '')) && !/faq-num-ok/.test(l));
+  bare.forEach((l) => bad('hatchbot/faq.js has a bare number (wrap it as {N=EXPR} so this test checks it): ' + l.trim().slice(0, 120))); }
 
 if (owed.length) console.log('owed Guide text (' + owed.length + '):\n  ' + owed.join('\n  '));
 if (process.argv.includes('--gaps')) console.log(gaps.join('\n') || '(none)');
