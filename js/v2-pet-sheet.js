@@ -41,7 +41,7 @@
     '.ps-need{border:3px solid var(--ps-need,#3ee08f);background:#121a14;border-radius:12px;padding:9px 12px;font-size:14px}.ps-need b{color:var(--ps-need,#3ee08f);font-family:"Press Start 2P",monospace;font-size:10px;margin-right:6px}' +
     '.ps-main{display:block;text-align:center;text-decoration:none;font:26px/1.1 Bangers,Impact,sans-serif;letter-spacing:1px;background:var(--ps-need,#3ee08f);color:#0e130f;border:3px solid #000;border-radius:12px;box-shadow:4px 4px 0 #000;padding:12px;cursor:pointer;width:100%}' +
     '.ps-main:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}.ps-main[disabled]{opacity:.5;cursor:not-allowed}' +
-    '.ps-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.ps-tiles>*{display:block;text-decoration:none;color:#e9f3ea;background:#232f26;border:3px solid #000;border-radius:12px;padding:8px 2px;text-align:center;font-weight:700;font-size:13px;min-height:44px}' +
+    '.ps-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.ps-tiles>*{display:block;text-decoration:none;color:#e9f3ea;background:#232f26;border:3px solid #000;border-radius:12px;padding:8px 2px;text-align:center;font-weight:700;font-size:13px;min-height:44px}' +
     '.ps-tiles small{display:block;font-size:11px;color:#a9c2ad;font-weight:400}.ps-tiles .ps-off{color:#7d8c80;background:#1b231d;cursor:not-allowed}' +
     '.ps-foot{display:flex;justify-content:space-between;gap:8px;font-size:14px}.ps-foot a,.ps-foot button{background:transparent;border:0;color:#7fe8b5;font:700 14px "Comic Neue",sans-serif;cursor:pointer;padding:8px 0;min-height:44px}.ps-foot .ps-disc{color:#ff9a9a}' +
     '.ps-stats{font-size:12px}.ps-stats summary{cursor:pointer;color:#a9c2ad}' +
@@ -58,7 +58,7 @@
   function swipe(el) { var x0 = null, y0 = 0; el.addEventListener('pointerdown', function (e) { if (e.target.closest('a,button,summary,input')) return; x0 = e.clientX; y0 = e.clientY; });
     el.addEventListener('pointerup', function (e) { if (x0 == null) return; var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); });
     el.addEventListener('pointercancel', function () { x0 = null; }); }
-  /* the pet's one need, the big button and the four tiles, from the same rules answers the cards and places use */
+  /* the pet's one need, the big button and the five tiles, from the same rules answers the cards and places use */
   function plan(w, p) { var Vr = V(), nb = tipNow() + 1, ME = me(), mine = !!ME && p.owner === ME, own = mine && !viewOnly() && !!(root.V2Own ? V2Own.isLiving(p, ME) : (!p.dead && !p.released));
     var zb = !!(p.zombie && !p.zombie.end), egg = root.PetSort && PetSort.isEgg ? PetSort.isEgg(p) : (!p.dead && (p.stage || 0) === 0), myth = !zb && (p.stage >= 5 || !!p.mythicCare);
     var away = null; try { away = !p.dead && Vr.questBusyWhy ? Vr.questBusyWhy(p, nb) : null; } catch (e) { away = null; }
@@ -83,8 +83,17 @@
     var gWhy = own ? (zb ? 'not for zombies' : null) : 'owner only';
     var t = function (href, label, sub, off) { return off ? '<span class="ps-off" aria-disabled="true" title="' + esc(off) + '">' + label + '<small>' + esc(off) + '</small></span>' : '<a href="' + href + '">' + label + '<small>' + esc(sub) + '</small></a>'; };
     var gear = root.V2Render && V2Render.worn ? V2Render.worn(w, p.id).length : null;
-    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', "Gooby's", bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy);
+    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', "Gooby's", bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy) + tokTile(w, p, own, mine, nb, page, t, why);
     P.own = own; P.mine = mine; return P; }
+  /* Token tile (Dec 5 2026, Jacob via Jake: "I don't see the tokenize buttons anymore"). Tapping a pet on My Pets used to open the full pet
+   * page, where the Tokenize box sits; the quick sheet (PR 510) had only Gear / Breed / Battle / Quest, so the token steps looked gone.
+   * The tile opens the pet page's Token tab (#pcTok) and says where the pet is: Tied, Step 2 ready, Step 1 sent, or Tokenize. */
+  function tokTile(w, p, own, mine, nb, page, t, why) { var Vr = V(), T = root.V2Sales && V2Sales.tok, d = why(function () { return Vr.deedOf ? Vr.deedOf(w, p) : null; });
+    if (p.dead || p.released || p.burnedTo || p.community) return t(page, 'Token', '', 'not for this pet');
+    if (d && d.ok) return t(page + '#pcTok', '🎟 Token', 'Tied ✓', null);
+    var pd = why(function () { return T && T.pend ? T.pend(p.id) : null; }), sub = pd ? (pd.tieTx ? 'Tie sent' : tipNow() >= (Number(pd.at) || 0) + 1 ? 'Step 2 ready' : 'Step 1 sent') : 'Tokenize';
+    var off = !mine ? 'owner only' : own ? why(function () { return Vr.deedWhy ? Vr.deedWhy(w, { petId: p.id }, me(), nb) : null; }) : null; /* view only: the tile still opens the card, which says how to connect */
+    return t(page + '#pcTok', '🎟 Token', sub, off); }
   function chips(w, p) { var h = [], pw = null; try { pw = root.UXB && UXB.power ? UXB.power(p) : null; } catch (e) { pw = null; }
     var sc = null; try { sc = root.PetScore && PetScore.peek ? PetScore.peek(w, p) : null; } catch (e) { sc = null; }
     if (pw != null && isFinite(pw)) h.push('Power ' + fmt(Math.round(pw)));
