@@ -197,7 +197,7 @@
     if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
-    var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
+    var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, hungry = alive.filter(function (p) { return V2Own.canEat(p, ME, eo); }) /* discards-never-nag (Dec 4 2026): a pet being discarded is not hungry here either */, hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
     if (V.feedRunsOn && V.feedRunsOn(w.tip || 0)) hungry = hq.reduce(function (a, q) { return a.concat(q.petIds || (q.petId != null ? [q.petId] : [])); }, []); /* feed-all-one-burn: count only the pets the burn feeds (Mythics never eat) */
     if (!FAP) $('bFeedHungry').innerHTML = 'Feed all hungry <span class="cost">(' + fmt(hungry.length) + ' pet' + (hungry.length === 1 ? '' : 's') + ' · ' + fmt(sum(hq)) + ' XCPETS · ' + fmt(hq.length) + ' burn' + (hq.length === 1 ? '' : 's') + ')</span>'; if (!FAP) $('bFeedHungry').disabled = !hungry.length;
 
@@ -282,6 +282,13 @@
   /* speed1-1101: pending gear rolls for a set of pet ids in ONE pass (the shop's pendAll used pendingFor once per owned pet) */
   UXB.pendingForIds = function (ids) { var set = {}; (ids || []).forEach(function (i) { set[i] = 1; }); return pendingRolls().filter(function (c) { return c.id != null && set[c.id]; }).length; };
   UXB.pendingFor = function (petId) { return pendingRolls().filter(function (c) { return c.id === petId; }).length; };
+  /* pendingMine(w) (Dec 4 2026, tap robot: the Rare Room's wheel asked pendingForIds(every pet in the wallet) on EVERY animation frame, 3.5 s
+   * of a 100,000-pet wallet's main thread in one press window): the same count, from the other end. Walk the few waiting rolls and look each
+   * pet up (w.byId), counting the ones V2UI.mine(w) would list (this wallet's, not released, not in the Discard pile). */
+  UXB.pendingMine = function (w) { var L = pendingRolls(), n = 0, i, c, p; if (!L.length || !w || !w.byId) return 0;
+    for (i = 0; i < L.length; i++) { c = L[i]; if (c.id == null) continue; p = w.byId[c.id]; if (!p || p.owner !== ME || p.released) continue;
+      if (window.V2Own && V2Own.discarded) { var d = V2Own.discarded(p, ME, { pend: null }); if (d === 'chain' || d === 'browser') continue; } n++; }
+    return n; };
   /* gear results (2026-10-19): cards only flash/glow by tier; the meme caption is ONE line for the whole batch (v2.js UXB_CAP, best piece),
    * never per card (per-card captions used the global .meme headline style: 34-64px Bangers with a 4px shadow, so they overlapped the cards). */
   UXB.revealCard = function (d, x, w) { var t = x.legendary ? 3 : x.tier || 0; d.classList.add('ux-flash', 'ux-t' + t); if (x.legendary) d.classList.add('ux-fanfare'); };

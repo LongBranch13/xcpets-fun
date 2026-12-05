@@ -67,7 +67,7 @@ jobs:
             echo "mode=all" >> "$GITHUB_OUTPUT"; echo "parts=3" >> "$GITHUB_OUTPUT"; echo "shards=[1,2,3]" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore }
+        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore, include-hidden-files: true } # .ci-times is a dot folder: upload-artifact skips hidden files unless told (Dec 4 2026: only.txt never reached the parts, a 64-test PR ran all 310 on one machine)
   tests:
     needs: times
     # !cancelled(): without the times the parts use the fixture (all three alike); a cancelled run still stops them
@@ -118,6 +118,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then BASE="origin/${{ github.base_ref }}"; else BASE="${PREV_TESTED:-${{ github.event.before }}}"; fi
           git rev-parse --verify -q "$BASE^{commit}" >/dev/null || BASE=origin/main
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "$MODE" = some ] && [ ! -s .ci-times/only.txt ]; then echo "::error::smart checks picked some tests (on $N machine(s)) but their list (.ci-times/only.txt) did not reach this part; re-run the whole run. Never run everything on a split sized for a few."; exit 1; fi
           PICK=""; if [ "${{ github.event_name }}" = "pull_request" ] && [ "$MODE" = some ] && [ -s .ci-times/only.txt ]; then PICK="--only-file .ci-times/only.txt"; BASEARG=""; else BASEARG="--replay-base $BASE"; fi
           [ -n "$PICK" ] && echo "smart checks: $(wc -l < .ci-times/only.txt) picked test files (tools/ci-scope.js)"
           node tools/run-tests --shard ${{ matrix.shard }}/$N --times .ci-times/test-times.json $PICK $BASEARG --report "$RUNNER_TEMP/tests-report-${{ matrix.shard }}.json"

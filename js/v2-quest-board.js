@@ -30,7 +30,7 @@
     if (st.cache && st.key === key && st.cache.w === w) return st.cache; var ready = [], away = [], nap = [], other = 0;
     (window.V2Own ? V2Own.ownerPets(w, a) : (w.pets || []).filter(function (p) { return p.owner === a; })).forEach(function (p) {
       if (!p || p.dead || p.released || p.community || (V.isZ && V.isZ(p)) || !V.isMythic(p)) return;
-      var I = V.questInfo(w, p, b) || {};
+      var I = (window.V2Own && V2Own.questState ? V2Own.questState(p, b) : V.questInfo(w, p, b)) || {}; /* never questInfo per pet: it sorts every look copy */
       if (I.away) { away.push({ p: p, A: I.away }); return; }
       if (pend[p.id]) { away.push({ p: p, A: null, pend: true }); return; }
       if (I.napUntil && I.napUntil >= b) { nap.push({ p: p, until: I.napUntil }); return; }
