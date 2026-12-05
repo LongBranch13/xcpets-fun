@@ -12,7 +12,7 @@ const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++
 const ME = 'bc1qspecialcrossowner000000000000000000000';
 const G0 = 980000;
 
-ok(V.crossesGate() === null, 'the crosses gate is off (null) until a rules bundle sets it');
+const GATE0 = V.crossesGate(); V._setCrossesActivation(null); /* every check below sets the gate it needs (the bundle sets the real block) */
 
 /* 1. the pair rule */
 const God = { id: 1, resurrected: { block: 974000 }, stage: 5, mythicCare: true }, Fallen = { id: 2, resurrected: { block: 974000 }, mythicGod: { seat: 0, fallen: { seat: 3, block: 978000 } }, stage: 5 },
@@ -87,6 +87,6 @@ if (V.warLock && V.WAR) {
   ok(V.WAR.RANK_N.ophan === 7 && V.WAR.RANK_N.grigori === 7 && V.WAR.RANK_N.nephilim === 5 && V.WAR.RANK_N.lazarus === 5 && V.WAR.RANK_N.copium === 3, 'war counts: Ophan x7, Grigori x7, Nephilim x5, Lazarus x5, Copium x3');
   if (o.r) ok(o.r.k === 'ophan' && l.r.k === 'lazarus' && ne.r.k === 'nephilim' && g.r.k === 'grigori' && c.r.k === 'copium', 'war ranks name each kind');
 }
-V._setCrossesActivation(null);
+V._setCrossesActivation(GATE0);
 console.log(fails ? fails + ' FAILED' : 'special-crosses-test: all passed');
 process.exit(fails ? 1 : 0);
