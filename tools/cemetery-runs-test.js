@@ -94,7 +94,12 @@ console.log('\nzombies in the live world: ' + Zs.length);
 /* Dec 5 2026: after the Dec 4 rules bundle every live zombie was Mythic-fed (cured) or at its halo/power ceiling for 40 pets, so none passed
  * and the fallback (#93723, cured) turned three engine checks red again. The meal size now steps down too (40, 20, 10, 5, 3): the fewest
  * pets that still add something is the same runs burn, priced per pet. */
-let ZN = 40; const zo = (() => { for (const n of [40, 20, 10, 5, 3]) { const Z = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3) return false; const e = L.filter(id => id !== Z.id).slice(0, n), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
+/* Dec 5 2026: the check before signing reads the world at the tip, but the test burn lands at tip + 1, after that block's own sweeps: Evan's
+ * #156431 passed at the tip and then ate a Mythic in its hunt at 978,897 (cured), so the burn was refused. Pick from the world AT the burn's
+ * block (one forked replay with no extra burns): a zombie still uncured there. */
+const hN = Object.assign({}, hashes); if (!hN[nb]) hN[nb] = '0'.repeat(63) + '1';
+const wN = V.replay(rows, hN, [], Object.assign(opts(nb), { _forkUse: tip })), curedAt = Z => { const q = wN.byId[Z.id]; return !q || !q.zombie || q.zombie.end || V.isMythicFed(q); };
+let ZN = 40; const zo = (() => { for (const n of [40, 20, 10, 5, 3]) { const Z = Zs.find(Z => { const L = owners[Z.owner] || []; if (L.length < 3 || curedAt(Z)) return false; const e = L.filter(id => id !== Z.id).slice(0, n), p = V.cemRunsPlan(w, 'zfeed', Z.id, e, Z.owner, nb);
     return p && p.length === 1 && !V.sendBlock(w, p[0], tip, { me: Z.owner }); }); if (Z) { ZN = n; return Z; } } return null; })() || Zs.find(Z => (owners[Z.owner] || []).length >= 3);
 console.log('  zombie #' + (zo && zo.id) + ' eats ' + ZN + ' pets in the engine checks');
 if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== zo.id).slice(0, ZN), pl = V.cemRunsPlan(w, 'zfeed', zo.id, eat, zo.owner, nb); let tx = rows[rows.length - 1].tx_index + 1;
