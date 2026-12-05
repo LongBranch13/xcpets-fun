@@ -358,12 +358,24 @@
    * own waiting burn past page 1, and the check before signing would then not know about it (a second feed or breed). Up to MP_PAGES
    * pages are read; only XCPETS rows are kept. Display + pending list only: never a replay input. */
   var MP_PAGES = 5;
-  function readMempool(chain) { var out = [], seen = {}, k = 0, P = '/mempool/events/ASSET_DESTRUCTION?limit=1000';
+  /* Dec 5 2026 (Counterparty pain points): the node also keeps a per-wallet waiting list (/v2/addresses/mempool, ASSET_DESTRUCTION indexed
+   * by source). When the network list runs past page 1 (spam) and the wallet is known, this wallet's own rows are read from that list
+   * (one small read) instead of paging on through every token's burns. Any failure there falls back to the old 5-page read. */
+  function mpRow(e, out, only) { var x = e.params || {}, t = x.tag;
+    if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
+    if (e.event && e.event !== 'ASSET_DESTRUCTION') return;
+    if (only && x.source !== only) return;
+    if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); }
+  function readMine(chain, me) { var out = [], seen = {}, k = 0, P = '/addresses/mempool?addresses=' + encodeURIComponent(me) + '&event_name=ASSET_DESTRUCTION&limit=1000';
+    function go(cur) { return chain.getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('no per-wallet mempool list');
+      j.result.forEach(function (e) { mpRow(e, out, me); }); k++; var nc = j.next_cursor; if (nc != null && j.result.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }); }
+    return go(null); }
+  function readMempool(chain, me) { var out = [], seen = {}, k = 0, P = '/mempool/events/ASSET_DESTRUCTION?limit=1000';
     function go(cur) { return chain.getJson(P + (cur != null ? '&cursor=' + encodeURIComponent(cur) : '')).then(function (j) { var res = (j && j.result) || [];
-      res.forEach(function (e) { var x = e.params || {}, t = x.tag;
-        if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
-        if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
-      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { out.unread = true; return out; }); }
+      res.forEach(function (e) { mpRow(e, out); });
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1;
+        if (k === 1 && me) return readMine(chain, me).then(function (mine) { var have = {}; out.forEach(function (x) { have[x.tx_hash] = 1; }); mine.forEach(function (x) { if (!have[x.tx_hash]) out.push(x); }); out.mine = true; return out; }, function () { return go(nc); });
+        return go(nc); } return out; }, function () { out.unread = true; return out; }); }
     return go(null); }
   /* Dec 3 2026 replay audit (truth check A3): a failed mempool read used to replace the list with [] (or a partial page), so "my burns still on
    * their way" lost a burn this wallet had already sent and the check before signing could allow a second one. A failed read keeps the rows
@@ -438,7 +450,7 @@
     step('Reading XCPETS burns from the chain… (step 1 of 3)');
     /* pending battles (2026-10-15): unconfirmed XCPETS destroys from the node mempool, for the battles box ONLY ('pending confirmation').
      * Never passed to V.replay, so no replay result can change. A failed read just means an empty list. */
-    var mp = readMempool(chain);
+    var mp = readMempool(chain, meNow());
     var tp = chain.tip().then(function (t) { if (t > (S.chainTip || 0)) S.chainTip = t; return t; }).catch(function () { return null; }); /* data-lag-banner: keep the tip even if the burn read fails (same call, no extra read) */
     var fullAt = null;
     /* boot.json hashes are trusted, so a block it already lists is not fetched again. A page that has not read the feed yet reads it once first. */
@@ -821,7 +833,7 @@
     if (!S.verified || !S.tip || Date.now() - lastFull > 600e3) { lastFull = Date.now(); return refreshFull(cb); }
     var chain = new E.Chain(), m0 = (S.mempool || []).map(function (x) { return x.tx_hash; }).join();
     return chain.tip().then(function (t) { if (t !== S.tip) { lastFull = Date.now(); return refreshFull(cb); }
-      return readMempool(chain).then(function (mp) { takeMempool(mp); if (S.mempool.map(function (x) { return x.tx_hash; }).join() !== m0) { toSession(); cb(); } }); }, function () {}); }
+      return readMempool(chain, meNow()).then(function (mp) { takeMempool(mp); if (S.mempool.map(function (x) { return x.tx_hash; }).join() !== m0) { toSession(); cb(); } }); }, function () {}); }
   function refreshFull(cb) { var n = S.rows.length, t = S.tip, sig = function () { return (S.mempool || []).map(function (x) { return x.tx_hash; }).join(); }, m = sig(); return load(true).then(fromIdb).then(workerReplay).then(function () { if (S.rows.length !== n || S.tip !== t || sig() !== m) cb(); }, function () {}); }
   var viewPaint = 0;
   /* one merge step (js/v2-merge.js): every view world keeps the pets the page already had (a pet never leaves the real world), except the

@@ -75,5 +75,22 @@ ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from an
   M.takeMempool(half); ok(S.mempool.some(x => x.tx_hash === 'd') && S.mempool.some(x => x.tx_hash === 'm1'), 'a half-read keeps the known rows and adds the new ones');
   M.takeMempool(await M.readMempool({ getJson: () => Promise.resolve({ result: [], next_cursor: null }) }));
   ok(S.mempool.length === 0 && S.mempoolUnread === false, 'a full read that finds nothing really clears the list');
+  /* Dec 5 2026: with the wallet known, spam past page 1 is answered by the node's per-wallet waiting list (one read), not 5 network pages */
+  { const r3 = [];
+    const node = { getJson: p => { r3.push(p); if (/^\/addresses\/mempool\?addresses=/.test(p)) return Promise.resolve({ result: [Object.assign({ event: 'ASSET_DESTRUCTION' }, mine), { tx_hash: 'o1', event: 'ASSET_DESTRUCTION', params: { asset: 'XCPETS', source: OTHER, tag: '', quantity: 1, status: 'valid' } }], next_cursor: null });
+      return Promise.resolve({ result: spam, next_cursor: (/cursor=(\d+)/.exec(p) ? +/cursor=(\d+)/.exec(p)[1] : 0) + 1 }); } };
+    const got = await M.readMempool(node, ME);
+    ok(got.some(x => x.tx_hash === 'm1') && got.mine === true, 'readMempool(me): own burn found through the per-wallet list');
+    ok(!got.some(x => x.tx_hash === 'o1'), 'readMempool(me): rows of another wallet from the per-wallet list are not taken');
+    ok(r3.length === 2 && r3[1].indexOf(encodeURIComponent(ME)) > 0 && /event_name=ASSET_DESTRUCTION/.test(r3[1]), 'readMempool(me): 2 reads instead of 5 (' + r3.length + ')');
+    const r4 = []; const old = { getJson: p => { r4.push(p); if (/^\/addresses\/mempool/.test(p)) return Promise.reject(new Error('HTTP 404'));
+      return Promise.resolve(/cursor=2/.test(p) ? { result: [mine], next_cursor: null } : { result: spam, next_cursor: 2 }); } };
+    const got2 = await M.readMempool(old, ME);
+    ok(got2.some(x => x.tx_hash === 'm1') && !got2.mine && r4.length === 3, 'readMempool(me): a node without the per-wallet list falls back to paging (' + r4.length + ' reads)');
+    const r5 = []; const bad = { getJson: p => { r5.push(p); if (/^\/addresses\/mempool/.test(p)) return Promise.resolve('<html>');
+      return Promise.resolve(/cursor=2/.test(p) ? { result: [mine], next_cursor: null } : { result: spam, next_cursor: 2 }); } };
+    const got3 = await M.readMempool(bad, ME); ok(got3.some(x => x.tx_hash === 'm1') && !got3.mine, 'readMempool(me): a non-list answer falls back to paging');
+    const r6 = []; await M.readMempool({ getJson: p => { r6.push(p); return Promise.resolve({ result: [mine], next_cursor: null }); } }, ME);
+    ok(r6.length === 1, 'readMempool(me): a quiet mempool (one page) needs no second read'); }
   console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
