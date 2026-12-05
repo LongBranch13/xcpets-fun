@@ -127,30 +127,17 @@ const zOf = o => w0.pets.find(p => p.owner === o && V.isZ(p) && !p.dead && LP.la
 const cured = w0.pets.find(p => V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && p.zombie && !p.zombie.end && p.zombie.mfed && p.owner);
 if (cured) { const food = w0.pets.find(p => p.owner === cured.owner && p.hd === cured.owner && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, cured.owner, nb));
   if (food) { const q = V.cemPlan(w0, 'zfeed', cured.id, [food.id], nb); ok(/cured forever/.test(V.sendBlock(w0, q, tip, { me: cured.owner }) || ''), 'a meal for Mythic-fed zombie #' + cured.id + ' is refused before signing'); } }
-/* Dec 5 2026 (red on PR 452): the wallet's first zombie had a full halo bar at its power ceiling, so a 500-pet meal was refused ("would add
- * nothing"). That is the zombie's state, not the run burns this test checks: take a zombie that can still eat the whole meal (the rules' own
- * pre-sign check on the list-form plan, gate off, decides). */
-const zsOf = o => w0.pets.filter(p => p.owner === o && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !(p.zombie && p.zombie.end) && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
-const tier = p => p.tier | 0;
-const offerOf = (o, z) => w0.pets.filter(p => p.owner === o && p.hd === o && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, o, nb))
-  .sort((x, y) => tier(x) - tier(y) || (x.stage | 0) - (y.stage | 0) || x.id - y.id); /* the sacrifice sheet's order (js/v2-cem-sacrifice.js) */
-let cw = null, z = null, pick = null;
-for (const o of Object.keys(hdN).filter(o => hdN[o] >= 600).sort((x, y) => hdN[y] - hdN[x])) {
-  for (const zc of zsOf(o)) { const off = offerOf(o, zc);
-    for (let n = Math.min(500, off.length); n >= 20; n = Math.floor(n * 0.8)) { /* the biggest meal (up to 500) the zombie can still eat: since the one-Sacrifice halo bar (rules bundle 978,830) a zombie with a full bar and at its power ceiling refuses pets that add nothing */
-      const pk = off.slice(0, n).map(p => p.id).sort((x, y) => x - y);
-      V._setHdTierRunsActivation(nb); const pl = V.cemRunsPlan(w0, 'zfeed', zc.id, pk, o, nb); const pend = [];
-      const okAll = pl && pl.every(q => { const y = V.sendBlock(w0, q, tip, { me: o, pending: pend.slice() }); pend.push(q.tag); return !y; });
-      V._setHdTierRunsActivation(null); if (okAll && (!pick || n > pick.length)) { cw = o; z = zc; pick = pk; } if (okAll) break; }
-    if (pick && pick.length === 500) break; }
-  if (pick && pick.length === 500) break; }
-if (!cw) console.log('skip cemetery: no wallet with 600+ discarded pets and a living zombie that can eat 20+ of them');
-else {
-  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the lowest-rarity discards)');
+const cw = Object.keys(hdN).filter(o => hdN[o] >= 600 && zOf(o)).sort((x, y) => hdN[y] - hdN[x])[0];
+if (!cw) console.log('skip cemetery: no wallet with 600+ discarded pets and a living zombie');
+else { const z = zOf(cw), tier = p => p.tier | 0;
+  const offer = w0.pets.filter(p => p.owner === cw && p.hd === cw && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, cw, nb))
+    .sort((x, y) => tier(x) - tier(y) || (x.stage | 0) - (y.stage | 0) || x.id - y.id); /* the sacrifice sheet's order (js/v2-cem-sacrifice.js) */
+  const pick = offer.slice(0, 500).map(p => p.id).sort((x, y) => x - y);
+  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the 500 lowest-rarity discards)');
   V._setHdTierRunsActivation(null); const before = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);
   ok(before === null, 'gate off: no run burn can name discarded pets (the list form is used)');
   V._setHdTierRunsActivation(nb); const cp = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);
-  ok(cp && cp.length >= 1 && cp.length <= 6, 'gate on: ' + (cp ? cp.length : 0) + ' run burns for the ' + pick.length + ' pets (at most 6)');
+  ok(cp && cp.length >= 1 && cp.length <= 6, 'gate on: ' + (cp ? cp.length : 0) + ' run burns for the 500 pets (at most 6)');
   if (cp) { const all = [].concat(...cp.map(q => q.ids)); ok(all.length === new Set(all).size && want(all) === want(pick), 'gate on: the run burns name every picked pet exactly once');
     const pend = [], why = cp.map(q => { const y = V.sendBlock(w0, q, tip, { me: cw, pending: pend.slice() }); pend.push(q.tag); return y; }).filter(Boolean);
     ok(!why.length, 'gate on: every run burn passes the pre-sign check' + (why.length ? ' (' + why[0] + ')' : ''));
