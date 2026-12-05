@@ -178,6 +178,10 @@
     var root = typeof self !== 'undefined' ? self : {}, C = root.XCPETS_CONFIG || {}, api = String(C.mempoolApi || 'https://mempool.space/api').replace(/\/+$/, '');
     return root.fetch(api + '/tx/' + id + '/hex').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
   }
+  /** the wallet's broadcast failed on the way (no answer, timeout, gateway), not a refusal by the network or the player */
+  function netFail(e) { if (!e) return false; var c = e.code; if (c === 4001 || c === 4100 || c === 4200 || c === -32602 || c === -32005 || c === 4900) return false;
+    var m = String(e.message || (e.data && e.data.message) || ''); if (/bad-txns|mempool-conflict|missingorspent|min relay|fee|dust|non-final|rejected|refused|insufficient|already/i.test(m)) return false;
+    return /failed to fetch|fetch failed|network ?error|networkerror|timed? ?out|timeout|econn|socket|abort|load failed|502|503|504|bad gateway|unavailable|could not connect|unable to connect/i.test(m); }
   function netOf(a) { return /^(1|3|bc1)/.test(a || '') ? 'mainnet' : /^(m|n|2|tb1|bcrt1)/.test(a || '') ? 'testnet' : null; }
   function defaultBroadcast(hex) {
     var root = typeof self !== 'undefined' ? self : {}, C = root.XCPETS_CONFIG || {}, api = String(C.mempoolApi || 'https://mempool.space/api').replace(/\/+$/, '');
@@ -216,11 +220,18 @@
   Wallet.prototype.signAndBroadcast = function (composed) {
     var p = this.w.p;
     if (this.w.kind === 'xcpwallet') {
+      var bc = this.w.broadcast;
       return p.request({ method: 'xcp_signTransaction', params: [{ hex: composed.rawtransaction }] }).then(function (r) {
         var hex = typeof r === 'string' ? r : r && r.hex;
         if (!hex || !/^[0-9a-f]+$/i.test(hex)) throw new Error('wallet returned no signed hex');
-        return p.request({ method: 'xcp_broadcastTransaction', params: [hex] });
-      }).then(function (b) { if (!b || !/^[0-9a-f]{64}$/i.test(b.txid || '')) throw new Error('wallet returned no txid'); return { txid: b.txid }; });
+        /* lost-broadcast (Dec 3 2026, wallet audit): when XCP Wallet's own send fails on its network (not a refusal by the network, not the
+         * player), the page sends the very tx the player just approved itself, after checking it is exactly the composed + checked one. */
+        return p.request({ method: 'xcp_broadcastTransaction', params: [hex] }).catch(function (be) {
+          if (!bc || !netFail(be)) throw be;
+          var bad; try { bad = sameTx(composed.rawtransaction, hex); } catch (e) { bad = ['unreadable']; } if (bad.length) throw be;
+          return bc(hex).then(function (t) { return { txid: typeof t === 'string' ? t.trim() : t && t.txid }; });
+        });
+      }).then(function (b) { if (!b || !/^[0-9a-f]{64}$/i.test(b.txid || '')) throw new Error('wallet returned no txid'); return { txid: String(b.txid).toLowerCase() }; });
     }
     if (this.w.kind === 'webxcp') {
       /* Casa Tookan: PSBT (base64) built from the composed + checked raw tx -> signed raw tx -> same tx? -> site broadcast -> {txid} */
@@ -274,5 +285,5 @@
       }).catch(function () { return 0; });
     })).then(function (n) { self.save(l); return n.reduce(function (a, b) { return a + b; }, 0); });
   };
-  return { detect: detect, discover: discover, Wallet: Wallet, Tracker: Tracker, errMsg: errMsg, _psbtFromRaw: psbtFromRaw, _signedHex: signedHex, _sameTx: sameTx, _parseTx: parseTx, _psbtWithPrevs: psbtWithPrevs, _prevsFor: prevsFor, _txidOf: txidOf };
+  return { detect: detect, discover: discover, Wallet: Wallet, Tracker: Tracker, errMsg: errMsg, _psbtFromRaw: psbtFromRaw, _signedHex: signedHex, _sameTx: sameTx, _parseTx: parseTx, _psbtWithPrevs: psbtWithPrevs, _prevsFor: prevsFor, _txidOf: txidOf, _netFail: netFail };
 });
