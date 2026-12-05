@@ -87,15 +87,19 @@ ok(want(used) === want(pick), 'gate on: exactly the ' + pick.length + ' picked p
 /* 3b. zombie meal + Resurrection pledge by count */
 if (!zomb) console.log('skip zombie meal: the wallet has no living zombie');
 else { const bz = V.cemCountPick(w0, who, zomb.id, nb), meal = bz[0].slice(0, 30).map(p => p.id).concat(bz[1].slice(0, 5).map(p => p.id));
-  const zp = V.cemCountPlan(w0, 'zfeed', zomb.id, meal, who, nb), rp = V.cemCountPlan(w0, 'rpl', zomb.id, bz[3].slice(0, 20).map(p => p.id), who, nb);
-  ok(zp && zp.length === 1 && /:C30U5$/.test(zp[0].tag) && !V.sendBlock(w0, zp[0], tip, { me: who }), 'zombie meal of 30 Commons + 5 Uncommons = one burn ' + (zp && zp[0].tag) + ', passes the check');
-  ok(rp && rp.length === 1 && /^pet:rr:.*:L20$/.test(rp[0].tag) && !V.sendBlock(w0, rp[0], tip, { me: who }), 'Resurrection pledge of 20 Legendaries = one burn ' + (rp && rp[0].tag) + ', passes the check');
+  const zp = V.cemCountPlan(w0, 'zfeed', zomb.id, meal, who, nb), rp = V.cemCountPlan(w0, 'rpl', zomb.id, V.cemCountPick(w0, who, zomb.id, nb, 'rpl')[3].slice(0, 20).map(p => p.id), who, nb); /* Dec 5 2026: a pledge takes ripe pets LAST, so its 20 are picked in the pledge's own order (the meal order put ripe Legendaries first once the wallet had some) */
+  const os = V.oneSacOn && V.oneSacOn(nb), zy = zp && V.sendBlock(w0, zp[0], tip, { me: who }), ry = rp && V.sendBlock(w0, rp[0], tip, { me: who, pending: zp ? [zp[0].tag] : [] });
+  ok(zp && zp.length === 1 && /:C30U5$/.test(zp[0].tag) && (!zy || (os && /would add nothing/.test(zy))), 'zombie meal of 30 Commons + 5 Uncommons = one burn ' + (zp && zp[0].tag) + (zy ? ', refused before signing: ' + zy : ', passes the check'));
+  ok(rp && rp.length === 1 && /^pet:rr:.*:L20$/.test(rp[0].tag) && (!ry || (os && /would add nothing/.test(ry))), 'Resurrection pledge of 20 Legendaries = one burn ' + (rp && rp[0].tag) + (ry ? ', refused before signing: ' + ry : ', passes the check'));
   const zr = row(who, zp[0].tag, nb, zp[0].amount), rr = row(who, rp[0].tag, nb, rp[0].amount), wz = run([zr, rr], nb);
-  const ez = wz.log.find(x => x.tx === zr.tx_hash), er = wz.log.find(x => x.tx === rr.tx_hash), eaten = meal.filter(id => wz.byId[id].released);
-  ok(ez && ez.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the zombie eats exactly the 35 pets (' + (ez && ez.msg.slice(0, 60)) + ')');
-  ok(er && er.kind === 'rpl' && want(wz.byId[zomb.id].zombie.rpl.slice(-20).map(x => x.id)) === want(rp[0].ids), 'replayed: the 20 Legendaries are pledged to the Resurrection (' + (er && er.msg) + ')');
-  const after = V.cemCountPick(wz, who, grave.id, nb + 1)[3].map(p => p.id);
-  ok(rp[0].ids.every(id => after.indexOf(id) < 0), 'a pet held for a Resurrection is never taken by a later count burn'); }
+  const ez = wz.log.find(x => x.tx === zr.tx_hash), er = wz.log.find(x => x.tx === rr.tx_hash), eaten = meal.filter(id => wz.byId[id].released), held = rp[0].ids.filter(id => wz.byId[id].released);
+  /* Dec 5 2026: ONE SACRIFICE (live since 978,770) eats a pledge at once (logged zfeed, pets used, nothing held), and refuses a meal past the
+   * zombie's room ('would add nothing'). The check before signing and the replay must agree burn by burn; the old pledge list only before it. */
+  ok(zy ? ez && ez.kind === 'rejected' && !eaten.length : ez && ez.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the meal does what the check said (' + (ez && ez.msg.slice(0, 80)) + ')');
+  if (os) ok(ry ? er && er.kind === 'rejected' && !held.length : er && er.kind === 'zfeed' && held.length === 20, 'replayed: the 20 Legendaries are sacrificed at once, as the check said (' + (er && er.msg.slice(0, 80)) + ')');
+  else { ok(er && er.kind === 'rpl' && want(wz.byId[zomb.id].zombie.rpl.slice(-20).map(x => x.id)) === want(rp[0].ids), 'replayed: the 20 Legendaries are pledged to the Resurrection (' + (er && er.msg) + ')');
+    const after = V.cemCountPick(wz, who, grave.id, nb + 1)[3].map(p => p.id);
+    ok(rp[0].ids.every(id => after.indexOf(id) < 0), 'a pet held for a Resurrection is never taken by a later count burn'); } }
 V._setCemCountActivation(null);
 console.log(fails ? fails + ' FAILED' : 'all ok');
 process.exit(fails ? 1 : 0);
