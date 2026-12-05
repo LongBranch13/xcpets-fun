@@ -6,6 +6,9 @@
  *  2. a block's changed pets updated in place change V2Own.stamp (V2Own.touch), so answers kept per stamp are worked out again.
  *  3. UXB.pendingMine(w) counts the same waiting gear rolls as pendingForIds(mine(w)), from the few waiting rolls (the Rare Room wheel asks
  *     it on every animation frame).
+ *  4. V2Own.questState(p, b) gives the same away / Nap Time / free-quest answers as V2Rules.questInfo without its looks (questInfo sorts every
+ *     look copy in the world; once per Mythic it froze Gooby's Motel "My cooldowns" 13 s on the places-perf stress wallet). The cooldowns list
+ *     and the quest board ask questState, never questInfo per pet.
  *   node tools/tap-roots-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -54,5 +57,22 @@ const me = 'bc1qme';
   if (X && X.pendingMine) {
     const want = X.pendingForIds(U.mine(w).map(p => p.id));
     ok(want === 3 && X.pendingMine(w) === want, 'pendingMine = pendingForIds(mine): ' + X.pendingMine(w) + ' vs ' + want + ' (#1 twice + its free roll; #2 discarded, #3 not mine, #4 released, the spin and a confirmed roll left out)'); } }
+
+/* 4: questState = questInfo's quest part, and the per-pet lists use it */
+{ const ctx = require('./lib/fork-replay').load(), R = ctx.V2Rules, win = { V2Rules: R }; win.window = win; vm.createContext(win);
+  vm.runInContext(rd('js/v2-own.js'), win); const O = win.V2Own, code = R.QUEST_CODES[0], len = R.QUESTS[code].len, b0 = 978900;
+  const pets = [
+    { id: 1, owner: me, quest: { code, start: b0 - 5, end: b0 - 5 + len, free: true } },
+    { id: 2, owner: me, quest: { code, start: b0 - len - 3, end: b0 - 3 }, napUntil: b0 - 3 + len / 2, napBlocks: len / 2, questHist: [{ code }] },
+    { id: 3, owner: me, freeQuest: true },
+    { id: 4, owner: me, freeQuest: true, questHist: [{ code }] },
+    { id: 5, owner: me } ];
+  const w = { pets, byId: {}, tip: b0, lookCopies: {} }; pets.forEach(p => { w.byId[p.id] = p; });
+  let same = 0, n = 0;
+  pets.forEach(p => [b0, b0 + 1, b0 + len, b0 + 2 * len].forEach(b => { const I = R.questInfo(w, p, b), S = O.questState(p, b); n++;
+    if (JSON.stringify([I.away, I.napUntil, I.freeQuest]) === JSON.stringify([S.away, S.napUntil, S.freeQuest])) same++; else console.log('     differs #' + p.id + ' at ' + b, JSON.stringify(I.away), I.napUntil, I.freeQuest, '|', JSON.stringify(S)); }));
+  ok(same === n, 'questState answers like questInfo (away, Nap Time, free quest): ' + same + ' of ' + n);
+  ['js/v2-quest-clarity.js', 'js/v2-quest-board.js'].forEach(f => { const bad = rd(f).split('\n').filter(l => /questInfo\(/.test(l) && !/V2Own\.questState/.test(l));
+    ok(!bad.length, f + ' never asks questInfo per pet in its list (' + bad.length + ')'); }); }
 
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

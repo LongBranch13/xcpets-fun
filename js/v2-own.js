@@ -117,6 +117,12 @@
   function memo(w, me, key, fn) { if (!w || !MM) return fn(); var st = stamp(w, me), c = MM.get(w); if (!c || c.st !== st) { c = { st: st, v: {} }; MM.set(w, c); }
     if (Object.prototype.hasOwnProperty.call(c.v, key)) return c.v[key]; return (c.v[key] = fn()); }
   function spinsLeft(w, me, tip, pend) { var R = root.V2Rules; pend = pend || []; return memo(w, me, 'spins|' + tip + '|' + pend.join(','), function () { return R.spinsLeft(w, me, tip, pend); }); }
-  var api = root.V2Own = { kept: kept, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  /* questState(p, b): the away / Nap Time / free-first-quest part of V2Rules.questInfo, without its looks. questInfo also asks shownLooks,
+   * which sorts every look copy in the world (copyList): once per Mythic in a list, that froze Gooby's Motel "My cooldowns" and the
+   * quest board for 13 s on a big Mythic wallet (Dec 5 2026, places-perf stress world). Same answers (tools/tap-roots-test.js). */
+  function questState(p, b) { var R = root.V2Rules; if (!p || !R || !R.questAway) return {}; var q = R.questAway(p, b) ? p.quest : null, Q = q && R.QUESTS && R.QUESTS[q.code];
+    return { away: q ? { code: q.code, name: Q ? Q.name : q.code, start: q.start, end: q.end, left: q.end - b, free: !!q.free } : null, napUntil: R.questNap && R.questNap(p, b) ? p.napUntil : null,
+      freeQuest: !!(p.freeQuest && !(p.questHist && p.questHist.length) && !q) }; }
+  var api = root.V2Own = { kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);
