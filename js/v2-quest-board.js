@@ -25,12 +25,16 @@
   function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
       if (/^pet:qp:/i.test(String(t)) && V && V.parseTag && V.qpIds && w) { var pt = V.parseTag(String(t)), ids = pt && pt.action === 'qparty' ? V.qpIds(w, me(), pt, b) : null; (ids || []).forEach(function (id) { out[id] = 1; }); } }); } catch (e) { } return out; }
   function badge(c) { return window.V2Quests && V2Quests.badgeImg ? V2Quests.badgeImg(c, 2) : ''; }
+  /* Dec 5 2026: questInfo also lists the pet's looks; with no w.lookCopies table the rules rebuild and sort every look copy in the game
+   * (~370 ms on 180,000 pets) per Mythic. The board reads only away / Nap Time / free quest, so it asks on a world view with an empty copy table. */
+  var NL = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function noLooks(w) { if (!NL) return w; var v = NL.get(w); if (!v) { v = Object.create(w); v.lookCopies = {}; NL.set(w, v); } return v; }
   /* my Mythics in three groups, once per block (+ pending burns) */
   function sort(w, b, a) { var V = R(), pend = pendQuest(w, b), key = [w.tip, b, a, Object.keys(pend).join(','), (w.pets || []).length].join('|');
     if (st.cache && st.key === key && st.cache.w === w) return st.cache; var ready = [], away = [], nap = [], other = 0;
     (window.V2Own ? V2Own.ownerPets(w, a) : (w.pets || []).filter(function (p) { return p.owner === a; })).forEach(function (p) {
       if (!p || p.dead || p.released || p.community || (V.isZ && V.isZ(p)) || !V.isMythic(p)) return;
-      var I = V.questInfo(w, p, b) || {};
+      var I = V.questInfo(noLooks(w), p, b) || {}; /* away / Nap Time / free quest only: no look list (see noLooks) */
       if (I.away) { away.push({ p: p, A: I.away }); return; }
       if (pend[p.id]) { away.push({ p: p, A: null, pend: true }); return; }
       if (I.napUntil && I.napUntil >= b) { nap.push({ p: p, until: I.napUntil }); return; }
