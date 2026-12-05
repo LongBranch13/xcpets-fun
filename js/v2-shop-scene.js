@@ -227,6 +227,13 @@
 
   document.addEventListener('v2sales:ready', function () { label(); draw(); kick(); if (location.hash === '#press') setTimeout(function () { act('press'); }, 300); });
   document.addEventListener('v2sales:fresh', function () { label(); draw(); }); /* spam-city-shelves: the newest book replaced the published one */
+  /* late-hook (Dec 5 2026, cheap-phone audit): Spam City reloaded the whole page 1-4 s after opening on a first visit, because no in-page
+   * repaint was registered for the fresh world (js/v2-chain.js onFresh; it now waits a while for a late one). The shop draws its current tab
+   * again here instead. This lives here, not in js/v2-sales.js, because that file is part of the rules signature: a change there makes every
+   * page skip the published world until the server rebuilds it. The shelves come from the order book; the Sell / Token Press lists and every
+   * wallet step already read the fresh world themselves (v2-sales.js freshW / fresh). */
+  if (window.V2Mock && V2Mock.onFresh) V2Mock.onFresh(function () { var S = window.V2Sales; if (!S || !S.scene || !S.scene.ready || !S._tab) return;
+    try { S._tab((/^#(buy|sell|trade|gift)$/.exec(location.hash) || [0, 'buy'])[1]); document.dispatchEvent(new CustomEvent('v2sales:fresh')); } catch (e) { if (window.console) console.warn('[shop] repaint', e); } });
   var sx = $('csSfx'); if (sx && window.V2Sfx && V2Sfx.toggle) sx.innerHTML = V2Sfx.toggle('cs-sfx');
   root.classList.add('cs-on'); draw(); kick();
   window.V2ShopScene = { act: act, openBinder: openBinder, _st: ST };
