@@ -47,5 +47,11 @@
  "ACTIVATE_RAISERS_BLOCK": "later 2026-12-11: Community pet raiser prizes",
  "ACTIVATE_FIRE_GRACE_BLOCK": "later 2026-12-11: Fire Sales: 6-block grace after a sale",
  "ACTIVATE_GRACE_KEEP_BLOCK": "later 2026-12-11: Fire Sales: grace never blocks feeding",
- "ACTIVATE_FOIL_CLOSET_BLOCK": "later 2026-12-11: Gear / looks: holo foil goes to the closet"
+ "ACTIVATE_FOIL_CLOSET_BLOCK": "later 2026-12-11: Gear / looks: holo foil goes to the closet",
+ "ACTIVATE_GRIND_RIP_BLOCK": "guide: starved in the last 7 game days",
+ "ACTIVATE_PARTY_QUEST_BLOCK": "guide: one burn for many",
+ "ACTIVATE_LOOK_ALL_BLOCK": "guide: pet:look:ALL:CODE:off",
+ "ACTIVATE_RAID_SIZED_BLOCK": "guide: sized to the players",
+ "ACTIVATE_ONE_SAC_BLOCK": "guide: one Sacrifice",
+ "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move"
 }
