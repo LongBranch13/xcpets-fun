@@ -27,7 +27,7 @@ const b32 = n => n.toString(32).toUpperCase();
 V._setOneSacActivation(null);
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const live = p => p && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb + 1));
-const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p));
+const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p) && !V.mgPending(w0, p.id)); /* Dec 5 2026: Evan's #156431 was unleashed and ate a Mythic at 978,897 (cured) */
 const held = zs.filter(p => p.zombie.rpl && p.zombie.rpl.length).sort((a, b) => b.zombie.rpl.length - a.zombie.rpl.length)[0];
 const cured = w0.pets.find(p => live(p) && p.zombie.mfed && p.zombie.rpl && p.zombie.rpl.length);
 const fresh = zs.find(p => !(p.zombie.rpl && p.zombie.rpl.length) && V.cemCountPick(w0, p.owner, p.id, nb).every((L, i) => i === 0 || L.length >= 10 || true) && V.cemCountPick(w0, p.owner, p.id, nb)[3].length >= 12);
@@ -37,6 +37,14 @@ const zid = fresh.id, me = fresh.owner, cost = V.cemCost(w0, 'zmeal', nb);
 const heldIds = held ? held.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [], curedIds = cured ? cured.zombie.rpl.filter(e => e.id != null && w0.byId[e.id] && !w0.byId[e.id].released).map(e => e.id) : []; /* Dec 4 2026: a pledge another zombie's Resurrection already used up (#166732 at 978,433) is gone before the gate, nothing to hand back */
 const heldPts = held ? V.cemResInfo(w0, held, nb).points : 0, heldOk = held ? V.cemResInfo(w0, held, nb).pets.length + V.cemResInfo(w0, held, nb).gear.length : 0;
 const feedTag = (k, c) => 'pet:' + k + ':' + b32(zid) + ':' + c;
+/* UNLEASHED (Dec 5 2026, the real case: #156431's meal passed the check at the tip, then the Mythic meal sweep cured it before the meal
+ * landed): while an unleash waits, the check before signing refuses meals, pledges and the Resurrection. A real waiting unleash if the chain
+ * has one, else one added to this world for the check. */
+{ V._setOneSacActivation(nb); const real = w0.pets.find(p => live(p) && V.mgPending(w0, p.id)), uz = real || fresh, M = w0.cem.mg, fake = !real && M ? { n: M.unleash.length + 1, block: tip, src: uz.owner, zombie: uz.id, mealAt: nb + 5, status: 'waiting', pool: [] } : null;
+  if (fake) M.unleash.push(fake);
+  const y = V.sendBlock(w0, { tag: 'pet:zr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '', yr = V.sendBlock(w0, { tag: 'pet:rr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '';
+  ok(/is unleashed/.test(y) && /is unleashed/.test(yr), 'an unleashed zombie' + (real ? ' (#' + uz.id + ', on the chain)' : ' (#' + uz.id + ', unleash added here)') + ': meals and pledges are refused before signing (' + y + ')');
+  if (fake) M.unleash.pop(); V._setOneSacActivation(null); }
 w0 = null;
 
 /* 1. gate off */

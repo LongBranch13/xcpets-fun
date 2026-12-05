@@ -5173,6 +5173,10 @@
        * an already pledged pet or gear, a Resurrection below its own minimum (I.min) or one a Mythic zombie may not try (mgResurrectWhy), but
        * this check let them through, so the XCPETS of such a burn were lost. Same words as cemHandle. UI only. */
       if (isMythicFed(Z)) return 'a Mythic-fed zombie is cured forever: no zombie meals, no Resurrection';
+      /* UNLEASHED (Dec 5 2026: Evan's zombie #156431 passed this check for a meal at the tip, then ate its Mythic in the 978,897 sweep and was
+       * cured before the meal landed: refused, saved only by the Pantry net). While an unleash waits, the meal sweep can cure the zombie in any
+       * block before this burn confirms, so every meal, pledge and Resurrection waits until the Mythic meal has happened (or was called off). */
+      var mgU = mgPending(w, Z.id); if (mgU) return '#' + Z.id + ' is unleashed: it eats a Mythic at block ' + mgU.mealAt + ' and is then cured forever (no meals, pledges or Resurrection). Wait until that block has passed';
       if (k === 'zfeed' && isMythicZ(Z) && !mythicZfeedOn(b)) return 'a Mythic zombie never eats'; /* same words as cemHandle, until ACTIVATE_MYTHIC_ZFEED_BLOCK; UI only */
       if (k === 'resurrect') { if (Z.zombie.gen > 1 && Z.zPast && Z.zPast.some(function (x) { return x.end && x.end.kind === 'resurrected'; })) return 'never twice'; var I = cemResInfo(w, Z, b), rmin = I.min || CEM_RES_MIN; if (I.points < rmin) return 'needs ' + rmin + ' points, has ' + I.points; return isMythicZ(Z) ? mgResurrectWhy(w, Z, me, b) || null : null; }
       for (i = 0; i < ids.length; i++) { if (dup[ids[i]]) return 'listed twice'; dup[ids[i]] = 1;
