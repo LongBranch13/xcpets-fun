@@ -341,6 +341,8 @@
     var x = el('button', 'tut-point-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Hide Coach Peepo'); t.appendChild(x);
     function bye() { if (t.isConnected) { t.classList.add('out'); setTimeout(function () { t.remove(); }, 260); } }
     x.onclick = bye; btn.addEventListener('click', bye); setTimeout(bye, 14000);
+    /* it floats over the line under the button (css/tutorial.css), so any tap or scroll elsewhere sends it away too */
+    setTimeout(function () { document.addEventListener('pointerdown', function f(e) { if (t.contains(e.target)) return; document.removeEventListener('pointerdown', f, true); bye(); }, true); window.addEventListener('scroll', bye, { once: true, passive: true }); }, 400);
     btn.parentNode.insertBefore(t, btn.nextSibling);
   }
   function welcome(onPlay) {
