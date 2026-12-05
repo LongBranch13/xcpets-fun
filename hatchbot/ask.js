@@ -17,8 +17,8 @@ export const DEFAULTS = {
   user_gap_s: 20, user_per_hour: 12, chat_per_hour: 30, unasked_gap_s: 300, unasked_per_hour: 4, per_day: 100, max_age_s: 300
 };
 const SITE = "https://xcpets.fun";
-const GUIDE_PAGES = [["rules-short.html", "Quick start"], ["how-it-works.html", "How it works"], ["pets.html", "Pets"], ["rules.html", "Full rules"]];
-export const NO_PRICE = "\u{1F5FF} I don't do price talk. I do pets. Burns are gone for good, so only burn what you're happy to play with. How to play: xcpets.fun/rules-short.html";
+const GUIDE_PAGES = [["guide.html", "Guide"], ["rules.html", "Exact rules"]]; /* guide-redirect-1205: one Guide + Exact rules */
+export const NO_PRICE = "\u{1F5FF} I don't do price talk. I do pets. Burns are gone for good, so only burn what you're happy to play with. How to play: xcpets.fun/guide.html";
 
 /* ------------------------------------------------------------------ when to answer */
 const QWORD = /^(how|what|why|when|where|which|who|whats|what's|hows|can|could|does|do|did|is|are|was|were|should|will|would|any ?one|any1|anybody|wen|pls|please|help)\b/i;
@@ -249,7 +249,7 @@ export function terms(s) {
 }
 /** sections(guideText): [{ head, url, lines, words }] one per "#"/"##"/"###" heading. */
 export function sections(text) {
-  const out = []; let cur = null, page = SITE + "/rules-short.html";
+  const out = []; let cur = null, page = SITE + "/guide.html";
   for (const line of String(text || "").split("\n")) {
     const h = /^(#{1,3}) (.*)$/.exec(line);
     if (h) {
@@ -321,7 +321,7 @@ export async function freeAnswer(msg, reason, deps) {
   const a = g ? bestAnswer(g, q) : null;
   if (a && (a.sure || reason !== "listen")) return "\u{1F5FF} " + a.text + "\nMore: " + a.url + bug; /* unasked: only a confident match */
   if (reason === "listen") return "";
-  return "\u{1F5FF} Not in my notes. The Guide has every rule: xcpets.fun/rules-short.html (search box at the top)." + (bug || "\nStill stuck? Ask the team here.");
+  return "\u{1F5FF} Not in my notes. The Guide has every rule: xcpets.fun/guide.html (search box at the top)." + (bug || "\nStill stuck? Ask the team here.");
 }
 
 /** handle(env, msg, deps): answers when it should. deps = { tg, me, cfg, get, tools, client, tip, now }. Returns what it did (for tests/logs). */
@@ -359,7 +359,7 @@ export async function handle(env, msg, deps) {
   } catch (e) {
     console.log("ask failed", e && (e.status || ""), e && e.message);
     if (reason === "listen") return { skip: "error" };
-    const t = "\u{1F5FF} My brain is off the chain for a minute. The Guide has it all: xcpets.fun/rules-short.html";
+    const t = "\u{1F5FF} My brain is off the chain for a minute. The Guide has it all: xcpets.fun/guide.html";
     await send(t); return { sent: t, error: true, reason };
   }
   const t = clean(out);

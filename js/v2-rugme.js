@@ -10,7 +10,7 @@
   function ptA(p) { return window.V2PowerTip ? V2PowerTip.attr(V2PowerTip.power(p)) : ''; } 
   var V = window.V2Rules, $ = function (id) { return document.getElementById(id); };
   if (!V || !V.openAds) return;
-  var TL = ['Common', 'Uncommon', 'Rare', 'Legendary'], TID = ['common', 'uncommon', 'rare', 'legendary'], ST = ['Egg', 'Baby', 'Teen', 'Adult', 'Elder', 'Mythic'];
+  var TL = ['Common', 'Uncommon', 'Rare', 'Legendary'], TID = ['common', 'uncommon', 'rare', 'legendary'], ST = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   /* preset joke bios only (owner-approved list in design/breed-board.md); all about pet stats, never about people. Picked from the ad tx hash. */
   var BIOS = ['Only Legendaries. No broke pets.', 'Looking for Daddy (Legendary)', "If you can't fit in the Crown, you can't fit in my family tree.", 'No Commons, no Wojaks, no unfed degens.',
     "Must be Elder+. I don't date Hatchlings, I'm not a babysitter.", "6 breeds left and I'm not wasting one on a Common.", 'Show me your Power level. Under 60, swipe left.',
