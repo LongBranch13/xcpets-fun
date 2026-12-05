@@ -23,7 +23,9 @@
  *   emoji     one emoji for the pet (Telegram app, raise tip)
  *   sprite    { g: global name, file: script, draw: true when g.draw(stage, frame, gear) returns the 32x32 key grid with eyes marked E / P
  *               and g.frames(stage, bg, gear, opts) draws the pet; pal: extra palette on g (g[pal]) for gear colours; hybGear: false = hybrids
- *               with this body keep the plain hybrid look (no sprite gear layer) }
+ *               with this body keep the plain hybrid look (no sprite gear layer); faceKeys: { skin, mouth, eyes, beard } = which grid letters
+ *               are face skin, the mouth, the eyes and the pet's own beard (Dec 3 2026: a hybrid's inherited face parts, like the Viking beard,
+ *               are fitted to this face by js/v2-render.js; tools/species-registry-test.js fails on a draw sprite without them) }
  *             A new pet with a draw sprite is drawn by js/v2-render.js automatically (pet, gear, hybrid gear layer): no renderer code needed.
  *   sig       Mythic signature effect in js/mythic-sig.js
  *   face      1 = profile body facing right, -1 = facing left (pigeon wing placement in js/v2-render.js)
@@ -55,22 +57,22 @@
     { id: 'nakamoto', name: 'Nakamoto', kind: 'community', community: { no: 1 }, emoji: '₿', sig: 'matrix', face: -1, tap: ['i am not satoshi', 'read the whitepaper'],
       skip: { clownHair: 'no Honk hair fitting yet' } },
     { id: 'wizard', name: 'Bitcoin Wizard', kind: 'community', community: { no: 2, mythic: 'wizardMythic', title: 'The Bitcoin Wizard' }, emoji: '🧙', sig: 'arcane',
-      sprite: { g: 'WizardSprite', file: 'js/wizard-sprite.js', draw: true }, look: { k: 'RrhX', min: 4 }, tap: ['magic internet money', 'abracadabra, ser'] },
+      sprite: { g: 'WizardSprite', file: 'js/wizard-sprite.js', draw: true, faceKeys: { skin: 'Ssp', mouth: 'm', eyes: 'k', beard: 'Gg' } }, look: { k: 'RrhX', min: 4 }, tap: ['magic internet money', 'abracadabra, ser'] },
     { id: 'kek', name: 'Lord Kek', kind: 'community', community: { no: 3, mythic: 'kekMythic' }, emoji: '🐸', sig: 'kekglow',
-      sprite: { g: 'KekSprite', file: 'js/kek-sprite.js', draw: true }, look: { k: 'Ggho', below: 'l', min: 3 }, tap: ['KEK', 'shadilay'] },
+      sprite: { g: 'KekSprite', file: 'js/kek-sprite.js', draw: true, faceKeys: { skin: 'Ggh', mouth: 'ml', eyes: 'EPk' } }, look: { k: 'Ggho', below: 'l', min: 3 }, tap: ['KEK', 'shadilay'] },
     { id: 'funtrump', name: 'FUNTRUMP', kind: 'community', community: { no: 4, mythic: 'funtrumpMythic', eggs: true }, emoji: '🍔', sig: 'goldshine', face: 1,
-      sprite: { g: 'FuntrumpSprite', file: 'js/funtrump-sprite.js', draw: true }, look: { k: 'NvwB', min: 3 }, tap: ['tremendous pat. the best.', 'many people are saying this is a great pat'] },
+      sprite: { g: 'FuntrumpSprite', file: 'js/funtrump-sprite.js', draw: true, faceKeys: { skin: 'tzOi', mouth: 'Uu', eyes: 'PI' } }, look: { k: 'NvwB', min: 3 }, tap: ['tremendous pat. the best.', 'many people are saying this is a great pat'] },
     { id: 'homer', name: 'Homer Pepe', kind: 'community', community: { no: 5, mythic: 'homerMythic', eggs: true }, emoji: '🍩', sig: 'donut', face: 1,
-      sprite: { g: 'HomerSprite', file: 'js/homer-sprite.js', draw: true }, look: { k: 'wWC', min: 3 }, tap: ['mmm... XCPETS', 'woohoo!'] },
+      sprite: { g: 'HomerSprite', file: 'js/homer-sprite.js', draw: true, faceKeys: { skin: 'Ggh', mouth: 'Ll', eyes: 'EP' } }, look: { k: 'wWC', min: 3 }, tap: ['mmm... XCPETS', 'woohoo!'] },
     { id: 'rabbit', name: 'The White Rabbit', short: 'White Rabbit', kind: 'community', community: { no: 6, mythic: 'rabbitMythic', eggs: true }, emoji: '🐇', sig: 'clockwork', face: 1,
-      sprite: { g: 'RabbitSprite', file: 'js/rabbit-sprite.js', draw: true, pal: 'WRC' }, look: { k: 'cCB', min: 3 }, tap: ['follow the white rabbit', 'late for a very important block'],
+      sprite: { g: 'RabbitSprite', file: 'js/rabbit-sprite.js', draw: true, pal: 'WRC', faceKeys: { skin: 'WSs', mouth: 'm', eyes: 'ERP' } }, look: { k: 'cCB', min: 3 }, tap: ['follow the white rabbit', 'late for a very important block'],
       skip: { crossLook: 'no 1 of 1 cross look yet' } },
     { id: 'groyper', name: 'Groyper', kind: 'community', community: { no: 7, mythic: 'groyperMythic', eggs: true }, emoji: '🐸', sig: 'pond', face: 1,
-      sprite: { g: 'GroyperSprite', file: 'js/groyper-sprite.js', draw: true, pal: 'GPC' }, look: { k: 'cC', min: 3 }, tap: ['comfy', 'just vibing in the pond'],
+      sprite: { g: 'GroyperSprite', file: 'js/groyper-sprite.js', draw: true, pal: 'GPC', faceKeys: { skin: 'Ggh', mouth: 'Ll', eyes: 'EP' } }, look: { k: 'cC', min: 3 }, tap: ['comfy', 'just vibing in the pond'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
 
     /* ---- rare hatch legends ---- */
-    { id: 'djpepe', name: 'DJ Pepe', kind: 'legend', emoji: '🎧', sprite: { g: 'DjPepeSprite', file: 'js/djpepe-sprite.js', draw: true }, tap: ['drop the beat', 'one more track'],
+    { id: 'djpepe', name: 'DJ Pepe', kind: 'legend', emoji: '🎧', sprite: { g: 'DjPepeSprite', file: 'js/djpepe-sprite.js', draw: true, faceKeys: { skin: 'Ggh', mouth: 'Ll', eyes: 'Kk', beard: 'Bb' } }, tap: ['drop the beat', 'one more track'],
       skip: { sig: 'no Mythic signature yet', clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet' } },
 
     /* ---- 1 of 1 pets ---- */
@@ -82,45 +84,45 @@
       skip: { sig: 'no Mythic signature yet', clownHair: 'no Honk hair fitting yet', crossLook: 'is a 1 of 1 cross body itself', hybridName: 'Bo x Rarepigeon baby, does not breed into syllable hybrids', stickers: 'not in the Telegram packs yet' } },
     { id: 'jacksonpepe', name: 'Old Hickory Pepe', kind: 'oneofone', emoji: '🎩', sprite: { g: 'JacksonSprite', file: 'js/jackson-sprite.js' },
       skip: { sig: 'no Mythic signature yet', clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet' } },
-    { id: 'viking', name: 'Viking', kind: 'oneofone', emoji: '🪓', sig: 'frost', sprite: { g: 'VikingSprite', file: 'js/viking-sprite.js', draw: true },
+    { id: 'viking', name: 'Viking', kind: 'oneofone', emoji: '🪓', sig: 'frost', sprite: { g: 'VikingSprite', file: 'js/viking-sprite.js', draw: true, faceKeys: { skin: 'Ssk', mouth: 'm', eyes: 'EP', beard: 'Bbc' } },
       skip: { clownHair: 'no Honk hair fitting yet' } },
-    { id: 'orangedragon', name: 'Orange Dragon', kind: 'oneofone', emoji: '🐉', sprite: { g: 'DragonSprite', file: 'js/dragon-sprite.js', draw: true, hybGear: false },
+    { id: 'orangedragon', name: 'Orange Dragon', kind: 'oneofone', emoji: '🐉', sprite: { g: 'DragonSprite', file: 'js/dragon-sprite.js', draw: true, hybGear: false, faceKeys: { skin: 'OoLd', mouth: 'mX', eyes: 'VP' } },
       skip: { sig: 'no Mythic signature yet', clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet' } },
 
     /* ---- contest / special egg pets (drawn by ContestSprite) ---- */
     /* Aspie (Nov 25 2026, Jake): the Meat Grinder's own pet and host. Pure Aspies only come out of the Grinder (rules ACTIVATE_ASPIE_BLOCK); her babies are Aspie hybrids. */
-    { id: 'aspie', name: 'Aspie', kind: 'contest', emoji: '🥩', sprite: { g: 'AspieSprite', file: 'js/aspie-sprite.js', draw: true }, look: { k: 'BbDd', min: 3 },
+    { id: 'aspie', name: 'Aspie', kind: 'contest', emoji: '🥩', sprite: { g: 'AspieSprite', file: 'js/aspie-sprite.js', draw: true, faceKeys: { skin: 'S', mouth: 'm', eyes: 'EP' } }, look: { k: 'BbDd', min: 3 },
       tap: ['...hi.', 'no refunds.', 'ok fine. one pat.'],
       skip: { sig: 'no Mythic signature yet', clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     /* Kekmas pets (Dec 1 2026, Jake): Season 1's finds in the 690 Frozen Eggs (rules ACTIVATE_KEKMAS_PETS_BLOCK). Pure ones only hatch from a Frozen Egg;
      * their babies are hybrids. Drawn by js/kekmas-sprites.js (one global each). */
-    { id: 'santa', name: 'Santa Claus', short: 'Santa', kind: 'contest', emoji: '🎅', sig: 'sleigh', sprite: { g: 'SantaSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Rr', min: 3 },
+    { id: 'santa', name: 'Santa Claus', short: 'Santa', kind: 'contest', emoji: '🎅', sig: 'sleigh', sprite: { g: 'SantaSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Ss', mouth: 'm', eyes: 'EP', beard: 'Ww' } }, look: { k: 'Rr', min: 3 },
       tap: ['ho ho HODL', 'naughty list is on-chain', 'you get coal. jk.'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'snowman', name: 'Snowman', kind: 'contest', emoji: '☃️', sig: 'blizzard', sprite: { g: 'SnowmanSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Ww', min: 3 },
+    { id: 'snowman', name: 'Snowman', kind: 'contest', emoji: '☃️', sig: 'blizzard', sprite: { g: 'SnowmanSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Ww', mouth: 'K', eyes: 'EP' } }, look: { k: 'Ww', min: 3 },
       tap: ['cold storage is my home', 'not your keys, not your carrot', 'brrr'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'softreindeer', name: 'Softwar Reindeer', short: 'Reindeer', kind: 'contest', emoji: '💀', sig: 'softwar', sprite: { g: 'SoftReindeerSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Bb', min: 3 },
+    { id: 'softreindeer', name: 'Softwar Reindeer', short: 'Reindeer', kind: 'contest', emoji: '💀', sig: 'softwar', sprite: { g: 'SoftReindeerSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Tt', mouth: 'RQh', eyes: 'kPE' } }, look: { k: 'Bb', min: 3 },
       tap: ['power projection', 'proof of work, proof of sleigh', 'softwar never ends'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'minerat', name: 'Mine Rat', kind: 'contest', emoji: '🐀', sig: 'coalmine', sprite: { g: 'MineRatSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Gg', min: 3 },
+    { id: 'minerat', name: 'Mine Rat', kind: 'contest', emoji: '🐀', sig: 'coalmine', sprite: { g: 'MineRatSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Gg', mouth: 'm', eyes: 'EPk' } }, look: { k: 'Gg', min: 3 },
       tap: ['coal for your booty hole', 'it’s over', 'back to the mines'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     /* Top burner 1 of 1s (Dec 2 2026, Jake, from his own concept art): a thank-you to the #1 burner (rules ACTIVATE_JX_BLOCK). One of each exists;
      * their babies are hybrids. Drawn by js/kekmas-sprites.js (one global each, tools/art/burner-ones-gen.py). */
-    { id: 'yeti', name: 'Abominable Snowman', short: 'Yeti', kind: 'oneofone', emoji: '❄️', sig: 'whiteout', sprite: { g: 'YetiSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Ww', min: 3 },
+    { id: 'yeti', name: 'Abominable Snowman', short: 'Yeti', kind: 'oneofone', emoji: '❄️', sig: 'whiteout', sprite: { g: 'YetiSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Ff', mouth: 'Mm', eyes: 'EP' } }, look: { k: 'Ww', min: 3 },
       tap: ['RAAAWR', 'cold wallet, colder heart', 'they said I was a myth. I said HODL.'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'sasquatch', name: 'Sasquatch', short: 'Squatch', kind: 'oneofone', emoji: '🦶', sig: 'bigfoot', sprite: { g: 'SasquatchSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Bb', min: 3 },
+    { id: 'sasquatch', name: 'Sasquatch', short: 'Squatch', kind: 'oneofone', emoji: '🦶', sig: 'bigfoot', sprite: { g: 'SasquatchSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: '01', mouth: 'mT', eyes: 'EP' } }, look: { k: 'Bb', min: 3 },
       tap: ['no photos please', '*blurry wave*', 'size 30. dont ask.'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'greypepe', name: 'Grey Pepe', short: 'Grey Pepe', kind: 'oneofone', emoji: '👽', sig: 'abduct', sprite: { g: 'GreyPepeSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Aa', min: 3 },
+    { id: 'greypepe', name: 'Grey Pepe', short: 'Grey Pepe', kind: 'oneofone', emoji: '👽', sig: 'abduct', sprite: { g: 'GreyPepeSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'AaB', mouth: 'Llh', eyes: 'EPk' } }, look: { k: 'Aa', min: 3 },
       tap: ['ayy lmao', 'take me to your node', 'feels good to be probed man'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'chupacabra', name: 'Chupacabra', short: 'Chupa', kind: 'oneofone', emoji: '🦎', sig: 'cryptid', sprite: { g: 'ChupacabraSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Cc', min: 3 },
+    { id: 'chupacabra', name: 'Chupacabra', short: 'Chupa', kind: 'oneofone', emoji: '🦎', sig: 'cryptid', sprite: { g: 'ChupacabraSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Cc', mouth: 'MmT', eyes: 'EP' } }, look: { k: 'Cc', min: 3 },
       tap: ['*hiss*', 'goats fear me', 'i only drink the dip'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'starman', name: 'Starman', kind: 'oneofone', emoji: '👨‍🚀', sig: 'orbit', sprite: { g: 'StarmanSprite', file: 'js/kekmas-sprites.js', draw: true }, look: { k: 'Ww', min: 3 },
+    { id: 'starman', name: 'Starman', kind: 'oneofone', emoji: '👨‍🚀', sig: 'orbit', sprite: { g: 'StarmanSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Vv', mouth: 'v', eyes: 'EP' } }, look: { k: 'Ww', min: 3 },
       tap: ['to the moon, literally', 'houston, we have a pump', 'gm from orbit'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     { id: 'starlordkek', name: 'Star-Lord Kek', kind: 'contest', emoji: '🌌', sig: 'cosmic', sprite: CONTEST,

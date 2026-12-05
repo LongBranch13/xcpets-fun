@@ -55,7 +55,9 @@
     if (m && STATS.indexOf(m[1]) >= 0) { var v = p.stats && p.stats[m[1]]; return v != null && cmp(Number(v), m[2], Number(m[3])); }
     if (t.charAt(0) === '#') return false; /* a broken # token must not match every pet, because the haystack starts with #id */
     var n = t.replace(/^#/, ''); if (/^\d+$/.test(n)) return Number(p.id) === parseInt(n, 10);
+    if (WHOLE[t]) return new RegExp('(^|[^a-z])' + t + '([^a-z]|$)').test(h); /* whole-word (Dec 3 2026 My Pets audit): 'common' found every Uncommon, 'fed' every unfed */
     return h.indexOf(t) >= 0; }
+  var WHOLE = { common: 1, uncommon: 1, rare: 1, legendary: 1, mythic: 1, egg: 1, hatchling: 1, juvenile: 1, adult: 1, elder: 1, hungry: 1, dead: 1, alive: 1, fed: 1, bred: 1, hatched: 1 };
   /** matcher(q, w) -> function(p) true when the pet is shown; null when q is empty. An id list is exact (OR). Words stay AND. */
   function matcher(q, w) { var iq = idQuery(q); if (iq && iq.mode === 'bad') return function () { return false; };
     if (iq && iq.mode === 'ids') { var set = new Set(iq.ids); return function (p) { return set.has(Number(p.id)); }; }

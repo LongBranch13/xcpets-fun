@@ -34,7 +34,7 @@
       }, function () { });
     } catch (e) { }
   }
-  var last = '';
+  var last = '', T0 = Date.now();
   function paint() {
     var M = window.V2Mock, S = null; try { S = M && M.state ? M.state() : null; } catch (e) { S = null; }
     var tip = S && S.tip, F = (window.V2Sales && V2Sales.feed) || {}, ref = Math.max((S && S.chainTip) || 0, (S && S.feedTip) || 0, F.tip || 0);
@@ -49,8 +49,12 @@
     /* Nov 23 2026: a page painted from the server's published world (S.view) is current once it is within 3 blocks of the newest tip the
      * page knows. It used to say 'Saved copy · checking the chain' until a burn or Verify ran the full check, which read as stuck. Burns still
      * get that full check before anything is signed (js/v2-split.js checkPlans); this line is display only. */
-    var fresh = view && ref > 0 && !lag;
-    var head = !(M && M.state) ? '' : !tip ? '<span class="st-dot">⏳ Loading</span>' : lag ? '<span class="st-dot">🟡 Catching up</span> · block ' + fmt(tip) : fresh && live ? '<span class="st-dot" title="Your pets are at the newest block, sent by the game server as each block lands. Burns get one more check before you sign.">🟢 Live</span> · block ' + fmt(live) : fresh ? '<span class="st-dot" title="Built by the game server from the chain. Burns get one more check before you sign.">🟢 Up to date</span> · block ' + fmt(tip) + (behind > 3 ? ' · ' + behind + ' newer blocks in the next update' : '') : !S.verified ? '<span class="st-dot">📦 Saved copy</span> · block ' + fmt(tip) + ' · checking the chain' : '<span class="st-dot">🟢 Live</span> · block ' + fmt(tip);
+    /* Dec 3 2026 replay audit (truth check A2): with every Bitcoin read failing, ref was only the game server's own tip, so "Up to date"
+     * compared the server with itself and stayed green while the server was stuck. After a minute with no Bitcoin height of its own the
+     * line says so instead. */
+    var noBtc = view && !(S.chainTip > 0) && Date.now() - T0 > 60000;
+    var fresh = view && ref > 0 && !lag && !noBtc;
+    var head = !(M && M.state) ? '' : !tip ? '<span class="st-dot">⏳ Loading</span>' : lag ? '<span class="st-dot">🟡 Catching up</span> · block ' + fmt(tip) : fresh && live ? '<span class="st-dot" title="Your pets are at the newest block, sent by the game server as each block lands. Burns get one more check before you sign.">🟢 Live</span> · block ' + fmt(live) : noBtc && !lag ? '<span class="st-dot" title="The game server says this is the newest block, but this page could not reach Bitcoin to check it. Burns still get the full check before you sign.">🟡 Bitcoin not reachable</span> · block ' + fmt(tip) : fresh ? '<span class="st-dot" title="Built by the game server from the chain. Burns get one more check before you sign.">🟢 Up to date</span> · block ' + fmt(tip) + (behind > 3 ? ' · ' + behind + ' newer blocks in the next update' : '') : !S.verified ? '<span class="st-dot">📦 Saved copy</span> · block ' + fmt(tip) + ' · checking the chain' : '<span class="st-dot">🟢 Live</span> · block ' + fmt(tip);
     var html = head + (issue ? ' <span class="st-issue ' + issue.level + '">' + (issue.level === 'info' ? 'ℹ️ ' : '⚠️ ') + esc(issue.text) + '</span>' : '');
     if (html === last) return; last = html; var el = line(); el.innerHTML = html; el.hidden = !html;
   }

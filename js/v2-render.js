@@ -354,30 +354,49 @@
     var x0 = m.x, x1 = m.x; if (!isM(m.x)) return null; while (isM(x0 - 1) && a.isSil(x0 - 2, y)) x0--; while (isM(x1 + 1) && a.isSil(x1 + 2, y)) x1++; return x1 - x0 >= 2 ? [x0, x1] : null; }
   /* CHUD'S BEARD (owner Oct 22 2026): fitted to THIS face. Moustache row over the mouth, the mouth row (mouth pixels stay visible), then the jaw rows
    * down to a tapered chin, all inside the face outline (1 px outline kept), with sideburns up the cheek edges; never on eye pixels. */
-  function drawBeard(img, sp, a) { var D = img.data, m = sp.mouth, eye = {}, BR = a && a.chadBeard ? [215,182,107] : [0x6b, 0x3e, 0x1c], DK = a && a.chadBeard ? [152,123,70] : [0x48, 0x28, 0x10], HL = a && a.chadBeard ? [243,220,151] : [0x8c, 0x56, 0x2a];
+  function drawBeard(img, sp, a) { var D = img.data, m = sp.mouth, eye = {}, VK = a && a.vikingBeard, BR = VK ? [0xcc, 0x5a, 0x1e] : a && a.chadBeard ? [215,182,107] : [0x6b, 0x3e, 0x1c], DK = VK ? [0x8a, 0x34, 0x10] : a && a.chadBeard ? [152,123,70] : [0x48, 0x28, 0x10], HL = VK ? [0xee, 0x8a, 0x3a] : a && a.chadBeard ? [243,220,151] : [0x8c, 0x56, 0x2a];
     [a.eyeL, a.eyeR].forEach(function (e) { if (e) e[2].forEach(function (q) { eye[q[0] + ',' + q[1]] = 1; }); });
     var px = function (x, y) { var i = (y * 32 + x) * 4; return [D[i], D[i + 1], D[i + 2]]; }, key = function (x, y) { return px(x, y).join(','); };
-    var put = function (x, y, c) { if (x < 0 || y < 0 || x > 31 || y > 31 || eye[x + ',' + y] || !a.isSil(x, y)) return; var i = (y * 32 + x) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; };
+    var nPut = 0, put = function (x, y, c) { if (x < 0 || y < 0 || x > 31 || y > 31 || eye[x + ',' + y] || !a.isSil(x, y)) return; var i = (y * 32 + x) * 4; D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; nPut++; };
     var run = function (y) { var c = Math.round(m.x); if (y < 0 || y > 31 || !a.isSil(c, y)) return null; var l = c, r = c; while (a.isSil(l - 1, y)) l--; while (a.isSil(r + 1, y)) r++; return [l, r]; };
     var dark = function (c) { return c[0] + c[1] + c[2] < 0x80; }, mouthy = function (c) { return dark(c) || (c[0] > 0xa0 && c[1] < 0x70); };
     /* the face skin = the commonest non-dark colours on the rows just above the mouth; the beard only replaces skin (never shirt, belly, eyes) */
     var cnt = {}; for (var ys = m.y - 3; ys <= m.y; ys++) { var rr0 = run(ys); if (!rr0) continue; for (var xs = rr0[0] + 1; xs < rr0[1]; xs++) { var c0 = px(xs, ys); if (!mouthy(c0) && !eye[xs + ',' + ys]) cnt[c0.join(',')] = (cnt[c0.join(',')] || 0) + 1; } }
     var skinK = Object.keys(cnt).sort(function (p, q) { return cnt[q] - cnt[p]; }).slice(0, 2), skin = {}; skinK.forEach(function (k) { if (cnt[k] >= 3) skin[k] = 1; });
-    if (skinK[0]) { var sc = skinK[0].split(',').map(Number), dist = Math.abs(sc[0] - BR[0]) + Math.abs(sc[1] - BR[1]) + Math.abs(sc[2] - BR[2]); if (dist < 140) { /* brown-on-brown (Bobo, Mumu...): a darker beard; a dark face gets a lighter one */
+    if (skinK[0]) { var sc = skinK[0].split(',').map(Number), dist = Math.abs(sc[0] - BR[0]) + Math.abs(sc[1] - BR[1]) + Math.abs(sc[2] - BR[2]); if (VK && dist < 220) { BR = [0x8a, 0x34, 0x10]; HL = [0xcc, 0x5a, 0x1e]; DK = [0x5a, 0x20, 0x08]; } /* Viking on an orange / tan face (Mumu, Sarutobi, Doge): auburn, still his colours */ else if (VK) {} else if (dist < 140) { /* brown-on-brown (Bobo, Mumu...): a darker beard; a dark face gets a lighter one */
       var lum = sc[0] + sc[1] + sc[2], k2 = lum > 300 ? 0.55 : null; if (k2) { BR = BR.map(function (n) { return Math.round(n * k2); }); HL = HL.map(function (n) { return Math.round(n * k2); }); DK = DK.map(function (n) { return Math.round(n * k2); }); }
       else { BR = [0x2c, 0x18, 0x0c]; HL = [0x4a, 0x2a, 0x14]; DK = [0x1e, 0x10, 0x08]; if (lum < 200) { BR = [0x9a, 0x62, 0x30]; HL = [0xb8, 0x7c, 0x40]; DK = [0x7a, 0x4a, 0x22]; } } } }
+    if (VK) { var sh = {}, shN = 0; for (var ys2 = m.y + 1; ys2 <= Math.min(30, m.y + 8); ys2++) for (var xs2 = Math.round(m.x) - 3; xs2 <= Math.round(m.x) + 3; xs2++) if (xs2 >= 0 && xs2 < 32 && a.isSil(xs2, ys2)) { var c2 = px(xs2, ys2); if (Math.abs(c2[0] - 0xcc) + Math.abs(c2[1] - 0x5a) + Math.abs(c2[2] - 0x1e) < 110) shN++; }
+      if (shN >= 6) { BR = [0x8a, 0x34, 0x10]; HL = [0xcc, 0x5a, 0x1e]; DK = [0x4a, 0x16, 0x04]; } } /* an orange (Viking-coloured) shirt under the face: his darker auburn with a near-black edge, so it reads */
     var isSkin = function (x, y) { return skin[key(x, y)] && a.isSil(x - 1, y) && a.isSil(x + 1, y); };
+    if (VK && a.spId === 'chad' && a.bareAt) { /* Chad's body: Ragnar's beard REPLACES Chad's own (same shape, ginger, two bronze beads at the tip) */
+      var eyB = -1, CB = { '215,182,107': BR, '243,220,151': HL, '152,123,70': DK }, low = {}; [a.eyeL, a.eyeR].forEach(function (e) { if (e) e[2].forEach(function (q) { eyB = Math.max(eyB, q[1]); }); });
+      for (var yc = Math.max(0, eyB + 1); yc < 31; yc++) for (var xc = 0; xc < 32; xc++) { var cc = CB[a.bareAt(xc, yc)]; if (cc && a.isSil(xc, yc)) { put(xc, yc, cc); low[xc] = yc; } }
+      [Math.round(m.x) - 2, Math.round(m.x) + 2].forEach(function (xb) { if (low[xb] != null) put(xb, low[xb], [0xb0, 0x7a, 0x3a]); }); return [m.x, m.y]; }
     var full = a.spId === 'lenny' ? 1 : 0 /* owner Oct 22: a little fuller on Lenny */, hH = a.maxY - a.minY, depth = Math.max(2, Math.round(hH * 0.18)) + full, y0 = m.y - 1, yEnd = Math.min(31, m.y + depth), lastY = y0;
     var skinW = function (y) { var r = run(y), n = 0; if (r) for (var x = r[0]; x <= r[1]; x++) if (skin[key(x, y)]) n++; return n; }, w0 = Math.max(skinW(m.y), skinW(m.y - 1)), hwB = Math.max(3, Math.round(w0 / 2) + 1) + full;
     for (var y = y0; y <= yEnd; y++) { var r = run(y); if (!r) break; var any = false; if (y > m.y && (skinW(y) > w0 * 1.3 + 2 || (sp.chinY != null && y > sp.chinY))) break; /* the face ends: a wider skin row is the chest/belly (Sarutobi, Doge) */
       for (var x = r[0] + 1; x < r[1]; x++) { if (!isSkin(x, y) || Math.abs(x - m.x) > hwB) continue; if (y === y0 && Math.abs(x - m.x) > 3 + full && x > r[0] + 2 && x < r[1] - 2) continue; /* top row: moustache + sideburns only */
-        put(x, y, (x + 2 * y) % 5 === 0 ? HL : BR); any = true; }
+        put(x, y, VK ? ((x - y + 99) % 3 === 0 ? HL : BR) : (x + 2 * y) % 5 === 0 ? HL : BR); any = true; } /* Viking: diagonal braid strands like Ragnar's own beard */
       if (!any && y > m.y) break; lastY = y; }
     for (var yb = y0 - 2; yb < y0; yb++) { var rs = run(yb); if (!rs) continue; [rs[0] + 1, rs[1] - 1].forEach(function (x2) { if (isSkin(x2, yb)) put(x2, yb, BR); }); } /* sideburns up the cheeks */
     var rl = run(lastY); if (rl) for (var x3 = rl[0] + 1; x3 < rl[1]; x3++) { var c3 = px(x3, lastY); if (c3[0] === BR[0] && c3[1] === BR[1] && c3[2] === BR[2] || c3[0] === HL[0] && c3[1] === HL[1]) put(x3, lastY, DK); } /* darker chin edge */
+    if (VK && (nPut < 8 || lastY <= m.y)) { /* no jaw skin under the mouth (frogs, Snibby, Dodo...): the beard hangs from the mouth over the chest, mouth corners framed */
+      var ms = a.isSil ? mouthSpan(img, sp, a) : null, mx0 = ms ? ms[0] : Math.round(m.x) - 2, mx1 = ms ? ms[1] : Math.round(m.x) + 2, dep = Math.max(3, Math.round(hH * 0.22));
+      if (mx1 - mx0 > 8) { var mc = (mx0 + mx1) / 2; mx0 = Math.round(mc - 4); mx1 = Math.round(mc + 4); }
+      for (var yh = m.y + 1; yh <= Math.min(30, m.y + dep); yh++) { var rh = run(yh); if (!rh) break; var k4 = yh - m.y - 1, xl = mx0 + (k4 > 1 ? k4 - 1 : 0) - (k4 === 0 ? 1 : 0), xr = mx1 - (k4 > 1 ? k4 - 1 : 0) + (k4 === 0 ? 1 : 0); if (xr - xl < 1) break;
+        for (var xh = Math.max(xl, rh[0] + 1); xh <= Math.min(xr, rh[1] - 1); xh++) put(xh, yh, yh === m.y + dep || xh === xl || xh === xr ? DK : (xh - yh + 99) % 3 === 0 ? HL : BR); lastY = yh; }
+      [mx0 - 1, mx1 + 1].forEach(function (x5) { if (a.isSil(x5 - 1, m.y) && a.isSil(x5 + 1, m.y)) { put(x5, m.y, BR); put(x5, m.y - 1, BR); } }); w0 = Math.max(w0, mx1 - mx0); }
+    if (VK && nPut >= 8 && lastY > m.y) { /* Ragnar's beard is long: below the jaw it hangs on over the chest, tapering, with a dark edge so it reads on any shirt */
+      var rj = [32, -1]; for (var xj = 0; xj < 32; xj++) { var cj = px(xj, lastY); if ((cj[0] === BR[0] && cj[1] === BR[1] && cj[2] === BR[2]) || (cj[0] === HL[0] && cj[1] === HL[1] && cj[2] === HL[2]) || (cj[0] === DK[0] && cj[1] === DK[1] && cj[2] === DK[2])) { rj[0] = Math.min(rj[0], xj); rj[1] = Math.max(rj[1], xj); } }
+      var msH = mouthSpan(img, sp, a); if (msH) { rj[0] = Math.min(rj[0], msH[0] - 1); rj[1] = Math.max(rj[1], msH[1] + 1); }
+      var hang = Math.max(2, Math.round(hH * 0.16)); if (rj[1] >= rj[0]) for (var k5 = 1; k5 <= hang; k5++) { var yy = lastY + 1; if (yy > 30) break; var ro = run(yy); if (!ro) break; var l5 = Math.max(rj[0] + k5 - 1, ro[0] + 1), r5 = Math.min(rj[1] - k5 + 1, ro[1] - 1); if (r5 - l5 < 1) break;
+        for (var x6 = l5; x6 <= r5; x6++) put(x6, yy, k5 === hang || x6 === l5 || x6 === r5 ? DK : (x6 - yy + 99) % 3 === 0 ? HL : BR); lastY = yy; } }
+    if (VK && lastY > m.y) { var RB = [0xb0, 0x7a, 0x3a], hw = Math.max(1, Math.min(2, Math.round(w0 / 4))); /* VIKING BEARD (Dec 3 2026, Jake: the Viking beard takes Chad's beard shape): Chad's fitted beard in Ragnar's ginger, plus his two braids with bronze beads under the chin */
+      [m.x - hw, m.x + hw].forEach(function (bx) { bx = Math.round(bx); var yb = lastY + 1, n = 0; while (n < 2 && yb <= 31 && a.isSil(bx, yb) && !eye[bx + ',' + yb]) { put(bx, yb, n === 1 || !a.isSil(bx, yb + 1) ? RB : BR); n++; yb++; } if (n === 1) put(bx, lastY, BR); }); }
     return [m.x, m.y]; }
   function drawFace(id, img, sp, a) { var d = typeof id === 'string' ? BonusGear.DEFS[id] : id;
-    if (d && d.beard && a) { var bx = (V && V.BEARD_EXCLUDE) || {}, bsp = String(a.spId || ''), bsh = /^hyb/.test(bsp) ? null : bsp; if (bsh && bx[bsh]) return [0, 0]; return drawBeard(img, sp, a); } /* excluded bodies never show it (the rules also block rolling / wearing) */
+    if (d && d.beard && a) { var bx = (V && V.BEARD_EXCLUDE) || {}, bsp = String(a.spId || ''), bsh = /^hyb/.test(bsp) || a.vikingBeard ? null : bsp; if (bsh && bx[bsh]) return [0, 0]; return drawBeard(img, sp, a); } /* excluded bodies never show it (the rules also block rolling / wearing) */
     if (id === 'v2-gold-grill' && a) { var ms = mouthSpan(img, sp, a); if (ms) { var tw = ms[1] - ms[0] + 1, t0 = '', t1 = ''; for (var ti = 0; ti < tw; ti++) { t0 += ti % 2 ? 'G' : 'g'; t1 += 'g'; } d = Object.assign({}, d, { map: [t0, t1] }); sp = Object.assign({}, sp, { mouth: Object.assign({}, sp.mouth, { x: ms[0] + Math.floor(tw / 2) }) }); } }
     if (a && d.at === 'v2stud' && d.map && d.map.length < 3) d = Object.assign({}, d, { map: a.spId === 'peepo' ? ['.W.', 'WcW', '.g.'] : ['.W.', 'WcW', '.c.'] }); /* gear-sprites 2026-11-22: every pet gets the 3x3 sparkle stud (the 1x2 stud was 2 px) */ /* two pixels did not read; a 5px diamond does */
     var p = nudgeFace(facePos(d.at, d.map, sp), d.at, d.map, sp, a && a.spId), C = BonusGear.COLORS, eye = {}, painted = 0;
@@ -980,7 +999,58 @@
       if (k2) paintHex(img, x, y, hexOf(C[k2])); else if (has(x + 1, y) || has(x - 1, y) || has(x, y + 1) || has(x, y - 1)) paintHex(img, x, y, INK); }
     return true; }
   function shoesOff(art, stage, ids) { if (!art || !stage || !ids || !ids.length || !ids.some(isShoe)) return ids; return hasFeet(art, stage) ? ids : ids.filter(function (id) { return !isShoe(id); }); }
-  function framesWith(art, stage, itemIds, extraOv, cap, baseGo) { itemIds = shoesOff(art, stage, itemIds); var fr = framesWithB(art, stage, itemIds, extraOv, cap, baseGo); if (!(art && art.cross && art.cross.body && window.ContestSprite && ContestSprite.CROSS)) { /* 1 OF 1 CROSS body already carries its look */ if (art && art.boMark && !art.boLook) fr = boMarkFrames(fr, art, stage); if (art && art.rpMark && !art.rpLook) fr = rpMarkFrames(fr, art, stage); if (art && (art.rpLook || art.boLook)) fr = oneOfOneLookFrames(fr, art, stage); if (art && art.rareTier) fr = rareTierFrames(fr, art, stage, itemIds, extraOv, cap, baseGo); if (art && !stage && art.rareHatch) fr = rareEggFrames(fr, art, itemIds, extraOv, cap, baseGo); }
+  /* picture worker (Dec 3 2026, cheap-phone audit): a hybrid's picture costs 0.3-1.9 s on a fast computer (about 4x that on a cheap phone), almost all
+   * of it in the rules' hybridRender and pet-core's render, and it ran on the page's main thread, so one hybrid card froze the page (Motel 1.7 s).
+   * A Mythic wearing gear is drawn 3-4 times (backdrops for the outline / god look), ~1 s on a cheap phone: gear goes to the worker too.
+   *  - picMemo keeps every finished hybrid / geared picture: the same arguments give the same pixels, so the keyed copies that petFrames, hunger, the Mythic
+   *    signature, ice and god looks ask for are drawn once. Every caller gets its own copy of the pixels.
+   *  - A card painted through lazy() never waits: a missing hybrid / geared picture gets a blank stand-in, the card is not painted, and js/v2-pic-worker.js
+   *    draws the picture in the background with the same script files (same URLs, so no new download); the card paints when it comes back.
+   *  - Anything outside lazy() (share images, a pet's own page, previews) draws at once, as before. No Worker, a worker that fails to load or a
+   *    picture the worker can't draw: drawn on the page as before.
+   * tools/pic-worker-test.js: the worker's pictures are pixel-identical to the page's, and a card paints the same pixels either way. */
+  var picMemo = new Map(), PIC_MAX = 500, fwDepth = 0, picPass = null, picW = null, picDead = false, picList = null, picN = -1, picWaiters = new Map(), picSent = new Map(), picSync = {}, picIdleT = 0, picReadyT = 0;
+  try { if (/[?&]pic=0(?:&|$)/.test(location.search || '')) picDead = true; } catch (e) {} /* ?pic=0: no worker, draw on the page as before (comparisons) */
+  function picHeavy(art, ids) { return !!(art && (art.hybrid || (ids && ids.length))); } /* a hybrid (0.3-1.9 s) or a pet wearing gear (20-30 ms a drawing on a fast computer, a Mythic needs 3-4 of them: ~1 s on a cheap phone); a bare pet stays on the page (2-7 ms) */
+  function picKey(a) { try { return JSON.stringify(a, function (k, v) { return v === undefined ? '~u' : v; }); } catch (e) { return null; } }
+  function picCopy(fr) { return fr.map(function (f) { if (!f || typeof f !== 'object' || !f.data) return f; var o = Object.assign({}, f); o.data = f.data.slice ? f.data.slice() : f.data; return o; }); }
+  function picPut(k, fr) { if (picMemo.size >= PIC_MAX) picMemo.delete(picMemo.keys().next().value); picMemo.set(k, fr); }
+  function picBlank() { var o = [], i; for (i = 0; i < 4; i++) o.push({ data: new Uint8ClampedArray(4096), width: 32, height: 32 }); return o; }
+  function framesWith(art, stage, itemIds, extraOv, cap, baseGo) {
+    var fr; if (fwDepth || !picHeavy(art, itemIds)) { fwDepth++; try { return framesWithMain(art, stage, itemIds, extraOv, cap, baseGo); } finally { fwDepth--; } }
+    var args = [art, stage, itemIds, extraOv, cap, baseGo], k = picKey(args), m = k && picMemo.get(k); if (m) return picCopy(m);
+    if (k && picPass && !picSync[k] && picOn()) { picPass.need[k] = args; picPass.waited = true; return picBlank(); }
+    fwDepth++; try { fr = framesWithMain(art, stage, itemIds, extraOv, cap, baseGo); } finally { fwDepth--; }
+    if (k && okFrames(fr)) { picPut(k, fr); return picCopy(fr); } return fr; }
+  /* the script files the worker loads: the page's own copies (same ?v= tokens), in page order */
+  var PIC_SRC = /\/js\/(?:species-registry|pet-core|bonus-gear|v2-gear|v2-fit|v2-rules|v2-clown-hair|v2-render|[a-z0-9-]+-sprites?)\.js(?:[?#]|$)/;
+  function picScripts() { var ss = document.scripts || document.getElementsByTagName('script'), out = [], i; for (i = 0; i < ss.length; i++) if (ss[i].src && PIC_SRC.test(ss[i].src)) out.push(ss[i].src);
+    var has = function (re) { return out.some(function (u) { return re.test(u); }); };
+    return has(/\/js\/pet-core\.js/) && has(/\/js\/v2-rules\.js/) && has(/\/js\/v2-render\.js/) ? out : null; }
+  function picOn() { if (picDead || typeof Worker === 'undefined' || typeof document === 'undefined' || !document.scripts) return false;
+    if (document.scripts.length !== picN) { picN = document.scripts.length; var L = picScripts(); if (!L) return false; if (picW && picList && L.join() !== picList.join()) picStop(); picList = L; } /* a sprite file added later: start over with it */
+    if (!picList) return false; if (picW) return true;
+    try { var me = picList.filter(function (u) { return /\/js\/v2-render\.js/.test(u); })[0]; picW = new Worker(me.replace(/v2-render\.js(\?[^#]*)?/, 'v2-pic-worker.js?v=1')); } catch (e) { picKill('no worker: ' + (e && e.message)); return false; }
+    picW.onmessage = picGot; picW.onerror = function (e) { picKill('worker error: ' + ((e && e.message) || '')); };
+    picW.postMessage({ init: picList }); picReadyT = setTimeout(function () { picKill('worker did not start'); }, 30000);
+    picSent.forEach(function (a, k) { picW.postMessage({ k: k, a: a }); }); return true; }
+  function picGot(e) { var m = e.data || {}; picIdle(); if ('ready' in m) { clearTimeout(picReadyT); if (!m.ready) picKill('worker load: ' + m.err); return; } if (!m.k) return;
+    picSent.delete(m.k); if (m.err || !okFrames(m.fr)) { picSync[m.k] = 1; if (window.console) console.warn('picture worker: drawing on the page', m.err || 'bad frames'); } else picPut(m.k, m.fr); picWake(m.k); }
+  function picStop() { if (picW) try { picW.terminate(); } catch (e) {} picW = null; clearTimeout(picReadyT); clearTimeout(picIdleT); }
+  function picKill(why) { if (picDead) return; picDead = true; picStop(); if (window.console) console.warn('picture worker off (' + why + '): pictures are drawn on the page'); picSent.clear(); picWaiters.forEach(function (_, k) { picWake(k); }); }
+  function picIdle() { clearTimeout(picIdleT); picIdleT = setTimeout(function () { if (!picSent.size) picStop(); else picIdle(); }, 60000); } /* a worker with nothing to do for a minute is closed (memory); the next hybrid starts it again */
+  function picAsk(need, c, run) { var now = [];
+    Object.keys(need).forEach(function (k) { var L = picWaiters.get(k); if (!L) picWaiters.set(k, L = []); L.push({ c: c, run: run }); if (picMemo.has(k) || picSync[k] || picDead) { now.push(k); return; }
+      if (!picSent.has(k)) { picSent.set(k, need[k]); try { if (picW || picOn()) picW.postMessage({ k: k, a: need[k] }); } catch (e) { picSent.delete(k); picSync[k] = 1; now.push(k); } } });
+    picIdle(); now.forEach(picWake); }
+  /* petFramesSoon(p, w, extra): for a scene that draws pets itself, frame by frame (the Motel): the pet's frames if they can be had without drawing a
+   * hybrid on the page, else null and the worker draws it; ask again on a later frame. */
+  function petFramesSoon(p, w, extra) { if (picPass) return window.V2Render.petFrames(p, w, extra); var P = picPass = { need: {}, waited: false, keys: [] }, fr;
+    try { fr = window.V2Render.petFrames(p, w, extra); } finally { picPass = null; }
+    if (!P.waited) return fr; P.keys.forEach(function (k) { frCache.delete(k); }); picAsk(P.need, null, null); return null; }
+  function picWake(k) { var L = picWaiters.get(k); if (!L) return; picWaiters.delete(k);
+    L.forEach(function (x) { if (!x.c || x.c._picRun !== x.run || lazyQ.has(x.c)) return; /* no card: petFramesSoon asked (the caller asks again) */ lazyQ.set(x.c, x.run); lazyRun.push(x.c); }); if (lazyRun.length && !lazyT) lazyT = setTimeout(lazyDrain, 0); }
+  function framesWithMain(art, stage, itemIds, extraOv, cap, baseGo) { itemIds = shoesOff(art, stage, itemIds); var fr = framesWithB(art, stage, itemIds, extraOv, cap, baseGo); if (!(art && art.cross && art.cross.body && window.ContestSprite && ContestSprite.CROSS)) { /* 1 OF 1 CROSS body already carries its look */ if (art && art.boMark && !art.boLook) fr = boMarkFrames(fr, art, stage); if (art && art.rpMark && !art.rpLook) fr = rpMarkFrames(fr, art, stage); if (art && (art.rpLook || art.boLook)) fr = oneOfOneLookFrames(fr, art, stage); if (art && art.rareTier) fr = rareTierFrames(fr, art, stage, itemIds, extraOv, cap, baseGo); if (art && !stage && art.rareHatch) fr = rareEggFrames(fr, art, itemIds, extraOv, cap, baseGo); }
     if (window.V2ClownHair && stage && clownWanted(itemIds, extraOv)) fr = window.V2ClownHair.apply(fr, art, stage | 0);
     if (art && art.hybrid && stage && !hatBusy) fr = keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo);
     if (art && art.hybrid && stage && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return q.sp === 'dodo' && q.part === 'beak'; })) fr = dodoBeak(fr, art, stage);
@@ -1112,11 +1182,13 @@
    * head piece changes no pixel, a small version is drawn on the pet's own top on every frame, measured on that frame, so it bobs with the pet:
    * crowns/tiaras/laurels sit where the top first gets wide enough (a crowned Wizard hat, a crown on the hair), bands wrap that row, other hats
    * get a small cone. Display only. */
+  /* tap-robot-1204: the two key renders below carry no rare-tier mark. With it, each ran the mark's own two silhouette renders again (a hybrid with a
+   * rare tier and a hat was drawn 9 times; the Breed picker froze 4 s for gmoney), and a seraph beam on the magenta key read as the pet's top. */
   var hatBusy = false;
   function keptTopHat(fr, art, stage, itemIds, extraOv, cap, baseGo) {
     var heads = (itemIds || []).filter(function (id) { var it = V.GEAR_BY_ID[id]; return it && it.slot === 'head' && id !== 'wizard-hat'; }); if (!heads.length || !fr || !fr.length || (fr[0].width || 32) !== 32) return fr;
     hatBusy = true; try {
-      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
+      var key = Object.assign({}, art, { background: 'solid', bgColor: '#ff00ff', pattern: 'none', rareTier: null }), rest = (itemIds || []).filter(function (id) { return heads.indexOf(id) < 0; });
       var id = heads[0], it = V.GEAR_BY_ID[id] || {}, lab = String(it.label || id).toLowerCase(), cols = itemCols(id), m = /\b(gold|golden|silver|brown|black|white|red|green|blue|midnight|purple|pink|orange|iron|wooden|denim)\b/i.exec(lab); if (m) cols = [WORD_COL[m[1].toLowerCase()]].concat(cols);
       var keptTop = ((art.hybrid && art.hybrid.parts) || []).some(function (q) { var d0 = V.partDef && V.partDef(q.sp, q.part); return (d0 && d0.kind === 'top') || q.part === 'hat' || q.part === 'nemes'; });
       var K0 = framesWith(key, stage, rest, extraOv, cap, baseGo), K1 = framesWith(key, stage, itemIds, extraOv, cap, baseGo), hits = 0, diff = 0, f, i, pal = cols.slice(0, 4).map(hexRgbR);
@@ -1165,7 +1237,60 @@
       return out;
     });
   }
-  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) {
+  /* SPRITE FACES (Dec 3 2026, Jake: "Santa, Lord Kek, FUNTRUMP, Groyper, Snowman and others still don't fit. Do we need to audit the way we make sprites?").
+   * Root cause: a body drawn by its own sprite never told the game where its face is, so a face part (the Viking beard) was pasted at a guess.
+   * Every draw sprite now names its face letters in js/species-registry.js (sprite.faceKeys: skin, mouth, eyes, own beard) and spriteFace reads
+   * them off the sprite's own grid for that stage and frame: the one face map face parts are fitted to. Display only. */
+  function spriteFace(sp, stage, f) { var X = SPX.get(sp), S = X && X.sprite, G = S && S.draw && window[S.g], K = S && S.faceKeys; if (!G || !G.draw || !K) return null;
+    var g; try { g = G.draw(stage, f, {}); } catch (e) { return null; } if (!g) return null; var at = function (x, y) { return (g[y] && g[y][x]) || ''; }, has = function (L, c) { return !!c && c !== '.' && (L || '').indexOf(c) >= 0; };
+    var F = { g: g, sil: {}, skin: {}, eye: {}, mouth: [], beard: [], eyB: -1 }, x, y, j;
+    for (y = 0; y < 29; y++) for (x = 0; x < 32; x++) { var c = at(x, y); if (!c || c === '.') continue; j = y * 32 + x; F.sil[j] = 1; if (has(K.skin, c)) F.skin[j] = 1; if (has(K.eyes, c)) { F.eye[j] = 1; } }
+    Object.keys(F.eye).forEach(function (q) { q = +q; var nearSkin = false; for (var d1 = -2; d1 <= 2; d1++) for (var d2 = -2; d2 <= 2; d2++) if (F.skin[q + d1 * 32 + d2]) nearSkin = true; if (!nearSkin) delete F.eye[q]; }); /* eye letters away from the face (a Mythic crown's jewel) are not its eyes */
+    var ey0 = 99; Object.keys(F.eye).forEach(function (q) { ey0 = Math.min(ey0, q >> 5); });
+    Object.keys(F.eye).forEach(function (q) { if ((q >> 5) > ey0 + 5) delete F.eye[q]; }); /* eye letters below the face (DJ Pepe's black tee, a snowman's buttons) are not eyes */
+    Object.keys(F.eye).forEach(function (q) { F.eyB = Math.max(F.eyB, q >> 5); });
+    for (y = F.eyB + 1; y < Math.min(29, F.eyB + 11); y++) for (x = 0; x < 32; x++) if (has(K.mouth, at(x, y))) F.mouth.push(y * 32 + x); /* Homer's long muzzle puts his lips 6-9 rows under the eyes */
+    if (F.mouth.length) { var my0 = F.mouth[0] >> 5; F.mouth = F.mouth.filter(function (q) { return (q >> 5) <= my0 + 2; }); } /* the first mouth below the eyes (a snowman's coal buttons are further down) */
+    if (K.beard && F.mouth.length) { /* the pet's own beard = the beard-letter pixels joined to the mouth, below the eyes (Santa's hat trim and cuffs are not his beard) */
+      var on = {}, st = []; F.mouth.forEach(function (q) { [q - 1, q + 1, q - 32, q + 32, q + 64, q + 96].forEach(function (n) { if (n >= 0 && n < 928 && !on[n] && has(K.beard, at(n & 31, n >> 5)) && (n >> 5) > F.eyB) { on[n] = 1; st.push(n); } }); });
+      while (st.length) { var q0 = st.pop(); [q0 - 1, q0 + 1, q0 - 32, q0 + 32].forEach(function (n) { if (n < 0 || n >= 928 || on[n] || Math.abs((n & 31) - (q0 & 31)) > 1 || (n >> 5) <= F.eyB || !has(K.beard, at(n & 31, n >> 5))) return; on[n] = 1; st.push(n); }); }
+      F.beard = Object.keys(on).map(Number); }
+    return F; }
+  /* fit Ragnar's beard on a sprite face: his own beard recoloured where the body has one (Santa, DJ Pepe), else Chad's shape: moustache, the mouth
+   * framed (left showing), the jaw, a chin hanging over the chest with a dark edge, two bronze beads. Only on pixels the bare body drew (worn gear
+   * stays on top) and never on an eye. dy = how far the hybrid frame sits below the sprite grid (frame fit). */
+  function spriteBeard(img, F, bare, dy, who) { var D = img.data, mine = function (j) { return j >= 0 && j < 1024 && (!bare || (D[j * 4] === bare[j * 4] && D[j * 4 + 1] === bare[j * 4 + 1] && D[j * 4 + 2] === bare[j * 4 + 2])); };
+    var VK = who !== 'chad' && who !== 'chud', BR = [0xcc, 0x5a, 0x1e], HL = [0xee, 0x8a, 0x3a], DK = [0x8a, 0x34, 0x10], RB = [0xb0, 0x7a, 0x3a], n = 0;
+    if (who === 'chad') { BR = [215, 182, 107]; HL = [243, 220, 151]; DK = [152, 123, 70]; } else if (who === 'chud') { BR = [0x6b, 0x3e, 0x1c]; HL = [0x8c, 0x56, 0x2a]; DK = [0x48, 0x28, 0x10]; } /* Chad's blond / Chud's brown beard parts fit the same way */
+    var col = function (j) { return [D[j * 4], D[j * 4 + 1], D[j * 4 + 2]]; }, near = function (c) { return c[1] > 0x38 && Math.abs(c[0] - 0xcc) + Math.abs(c[1] - 0x5a) + Math.abs(c[2] - 0x1e) < 150; }; /* orange, not Santa's red suit */
+    var put = function (q, c) { if (q < 0 || q >= 928 || F.eye[q] || !F.sil[q]) return; var j = q + dy * 32; if (!mine(j)) return; D[j * 4] = c[0]; D[j * 4 + 1] = c[1]; D[j * 4 + 2] = c[2]; n++; };
+    var probe = F.mouth.concat(F.beard), pOn = {}, orangeN = 0; probe.forEach(function (q) { pOn[q] = 1; }); probe.forEach(function (q) { [q - 2, q + 2, q + 64, q + 96].forEach(function (p) { if (p >= 0 && p < 928 && F.sil[p] && !pOn[p] && near(col(p + dy * 32))) orangeN++; }); });
+    if (VK && orangeN >= 4) { BR = [0x8a, 0x34, 0x10]; HL = [0xcc, 0x5a, 0x1e]; DK = [0x4a, 0x16, 0x04]; } /* an orange face or shirt: his darker auburn, so the beard reads */
+    var bot = {}, strand = function (x, y) { return (x - y + 99) % 3 === 0; };
+    if (F.beard.length) { var lum = function (q) { var c = col(q + dy * 32); return c[0] + c[1] + c[2]; }, L = F.beard.map(lum).sort(function (a, b) { return a - b; }), med = L[L.length >> 1];
+      F.beard.forEach(function (q) { var l = lum(q); put(q, l < med ? DK : l > med ? HL : BR); /* his main beard colour -> Ragnar's ginger, its shading -> dark / highlight */ var x = q & 31; if (bot[x] == null || q > bot[x]) bot[x] = q; }); }
+    else { if (!F.mouth.length) return 0; var xs = F.mouth.map(function (q) { return q & 31; }), ys = F.mouth.map(function (q) { return q >> 5; }), ml = Math.min.apply(null, xs), mr = Math.max.apply(null, xs), mt = Math.min.apply(null, ys), mb = Math.max.apply(null, ys), mOn = {};
+      F.mouth.forEach(function (q) { mOn[q] = 1; }); if (mr - ml > 9) { var mc = (ml + mr) >> 1; ml = mc - 4; mr = mc + 4; } if (mr - ml < 4) { var mc2 = (ml + mr) >> 1; ml = mc2 - 2; mr = mc2 + 2; } /* a tiny mouth (FUNTRUMP, the Rabbit) still gets a full beard */
+      var row = function (y, l, r, edge) { for (var x = l; x <= r; x++) { var q = y * 32 + x; if (mOn[q] || !F.sil[q] || !F.sil[q - 1] || !F.sil[q + 1]) continue; put(q, edge && (x === l || x === r) ? DK : strand(x, y) ? HL : BR); if (bot[x] == null || q > bot[x]) bot[x] = q; } };
+      for (var x0 = ml - 1; x0 <= mr + 1; x0++) { var qm = (mt - 1) * 32 + x0; if (F.skin[qm]) { put(qm, BR); } } /* moustache */
+      for (var y = mt; y <= mb; y++) row(y, ml - 2, mr + 2, false); /* the mouth framed: cheeks beside it, the mouth itself left showing */
+      var y2 = mb + 1, l2 = ml - 2, r2 = mr + 2, jaw = 0; while (y2 < 28 && jaw < 3) { var any = false; for (var x2 = l2; x2 <= r2; x2++) if (F.skin[y2 * 32 + x2]) any = true; if (!any) break; row(y2, l2, r2, false); y2++; jaw++; }
+      var hang = Math.min(4, Math.max(2, Math.round((mb - Math.max(0, F.eyB)) * 0.9))); for (var k = 0; k < hang && y2 < 28; k++, y2++) { var l3 = l2 + k, r3 = r2 - k; if (r3 - l3 < 1) break; row(y2, l3, r3, true); } }
+    var bx = Object.keys(bot).map(Number).sort(function (a, b) { return a - b; }); if (VK && bx.length >= 3) { var mid = bx[bx.length >> 1]; [mid - 2, mid + 2].forEach(function (x) { if (bot[x] != null) put(bot[x], RB); }); }
+    return n; }
+  function spriteBeardWho(art, stage) { var h = art && art.hybrid; if (!h || !(stage >= 1) || !Array.isArray(h.parts) || !SPX.get(h.shape) || !((SPX.get(h.shape).sprite || {}).faceKeys)) return null;
+    var F0 = spriteFace(h.shape, stage, 0); if (!F0 || !F0.mouth.length) return null;
+    if (vikingBeardFits(art, stage)) return 'viking';
+    var cb = h.parts.filter(function (q) { return (q.sp === 'chad' || q.sp === 'chud') && q.part === 'beard'; })[0]; return cb ? cb.sp : null; } /* Chad's / Chud's beard part: the PetCore overlay never reached a drawn-sprite body */
+  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid, who = spriteBeardWho(art, stage); /* a beard part on a sprite body, fitted to the sprite's own face */
+    if (!who) return framesWithB0(art, stage, itemIds, extraOv, cap, baseGo);
+    var a2 = who !== 'viking' ? art : Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) }); /* the rules' Viking wedge left out */
+    var fr = framesWithB0(a2, stage, itemIds, extraOv, cap, baseGo), bare = (itemIds && itemIds.length) || (extraOv && extraOv.length) ? framesWithB0(a2, stage, [], [], cap, null) : null;
+    var key = framesWithB0(Object.assign({}, a2, { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }), stage, [], [], cap, null);
+    return fr.map(function (img, f) { var F = spriteFace(h.shape, stage, f); if (!F) return img; var kd = key[f % key.length].data, best = 0, bs = -1;
+      for (var dy = 0; dy <= 2; dy++) { var sc = 0; Object.keys(F.sil).forEach(function (q) { var j = +q + dy * 32; if (j < 1024 && !(kd[j * 4] === 255 && kd[j * 4 + 1] === 0 && kd[j * 4 + 2] === 255)) sc++; }); if (sc > bs) { bs = sc; best = dy; } }
+      var out = Object.assign({}, img, { data: new Uint8ClampedArray(img.data) }); spriteBeard(out, F, bare ? bare[f % bare.length].data : null, best, who); return out; }); }
+  function framesWithB0(art, stage, itemIds, extraOv, cap, baseGo) {
     if (art && !stage && art.rareHatch && art.rareHatch.kind === 'wrong-egg') art = Object.assign({}, art, { species: art.rareHatch.expected, hybrid:null, cross:null });
     if (art && art.hybrid && art.hybrid.shape === 'djpepe' && window.DjPepeSprite) return djDripSign(djHybFrames(art, stage, itemIds), art, stage, itemIds, extraOv);
     if (art && art.species === 'djpepe' && !art.hybrid && window.DjPepeSprite) return djDripSign(DjPepeSprite.frames(stage || 0, art.bgColor || '#2a3a2e', wizGearOf(itemIds), {}), art, stage, itemIds, extraOv);
@@ -1250,12 +1375,20 @@
     k = Math.min(2, 30 - (fa.maxX - 1 + w - 1)); return k > 0 ? Object.assign({}, fa, { maxX: fa.maxX + k }) : fa; }
   var Z_ORDER = ['back', 'body', 'feet', 'hand', 'head', 'face'];
   function zOf(id) { return isBoard(id) ? Z_ORDER.length : Z_ORDER.indexOf((V.GEAR_BY_ID[id] || BonusGear.DEFS[id] || {}).slot); }
+  var VIKING_BEARD_KEEP = { dodo: 1, snibby: 1, sarutobi: 1, mumu: 1, wizard: 1 }; /* the fitted beard does not read on these faces (Dodo in profile, Snibby's bar mouth, Sarutobi's and Mumu's orange muzzles): they keep the rules' beard */ /* bodies that keep the rules' pasted Viking beard (the fitted one does not read there) */
+  function vikingBeardFits(art, stage) { var h = art && art.hybrid; if (!h || !Array.isArray(h.parts) || stage < 1) return false; if (!h.parts.some(function (q) { return q.sp === 'viking' && q.part === 'beard'; })) return false;
+    if (h.parts.some(function (q) { return (q.sp === 'chud' || q.sp === 'chad') && q.part === 'beard'; })) return false; return !VIKING_BEARD_KEEP[h.shape]; }
   function framesWithCore(art, stage, itemIds, extraOv, cap, baseGo) {
     itemIds = (itemIds || []).map(function (id) { return V.resolveItem ? V.resolveItem(id) : id; }); 
     if (art) { var roots0 = V.hybridRoots ? V.hybridRoots(art.hybrid ? art.hybrid.key : art.species) : [art.species], LK = V.SPECIES_LOCK || { 'lenny-monocle': { sp: 'lenny' } }; /* species-locked pieces (Lenny monocle; KEVIN name tag) never draw on other species */
       if (art.hybrid) itemIds = itemIds.filter(function (id) { return id !== 'wizard-hat'; }); /* hat rule: hybrids wear parents' ★ pieces except the hat (Wizard Hat included) */
       itemIds = itemIds.filter(function (id) { var L = LK[id]; return !L || roots0.indexOf(L.sp) >= 0 || (L.from != null && V.eligBlock && (V.eligBlock() || 0) < L.from); }); } /* retired ids (Heart crown, swan mask, Laser eyes) render as their current item */
     var go = Object.assign({}, baseGo || {}), ov = (extraOv || []).slice(); /* baseGo: optional gear override that must actually be drawn */
+    /* VIKING BEARD = CHAD'S BEARD SHAPE (Dec 3 2026, Jake: "horns works beard doesn't ... it could replace Chad's beard"; display only, the plan/replay keep the part):
+     * the rules paste a fixed wedge over the mouth that fits no face. On bodies where the fitted beard reads (vikingBeardFits) the wedge is left out of the
+     * hybrid's picture and the fitted beard (drawBeard, Chad's shape) is drawn in Ragnar's ginger with his two beaded braids. */
+    var vkBeard = vikingBeardFits(art, stage);
+    if (vkBeard) { art = Object.assign({}, art, { hybrid: Object.assign({}, art.hybrid, { parts: art.hybrid.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) }); if (ov.indexOf('v2-chud-beard') < 0 && (itemIds || []).indexOf('v2-chud-beard') < 0) ov.push('v2-chud-beard'); }
     /* Chud's beard as a HYBRID PART (Oct 22 2026): a hybrid with part {sp:'chud', part:'beard'} gets the fitted beard drawn on its own face (same drawBeard as the old gear) */
     if (art && art.hybrid && Array.isArray(art.hybrid.parts) && art.hybrid.parts.some(function (q) { return (q.sp === 'chud' || q.sp === 'chad') && q.part === 'beard'; }) && !((V.BEARD_EXCLUDE || {})[art.hybrid.shape]) && !((V.BEARD_PART_EXCLUDE || {})[art.hybrid.shape]) && ov.indexOf('v2-chud-beard') < 0 && (itemIds || []).indexOf('v2-chud-beard') < 0) ov.push('v2-chud-beard');
     (itemIds || []).forEach(function (id) { var it = V.GEAR_BY_ID[id]; if (!it) return; if (it.src === 'core' && !CORE_OVERLAY[id]) go[it.coreSlot] = it.id; else { if (CORE_OVERLAY[id] && !BonusGear.DEFS[id]) BonusGear.DEFS[id] = CORE_OVERLAY[id]; ov.push(it.id); } });
@@ -1283,7 +1416,7 @@
       function bounceDy(bd2) { if (!bare0) return null; var best = null; for (var s3 = -2; s3 <= 2; s3++) { var m3 = 0; for (var y3 = 0; y3 < 28; y3++) for (var x3 = 0; x3 < 32; x3++) { var Y3 = y3 - s3, i3 = (y3 * 32 + x3) * 4; if (Y3 < 0 || Y3 > 31) { if (bd2[i3] !== 255 || bd2[i3 + 2] !== 255) m3++; continue; } var j3 = (Y3 * 32 + x3) * 4; if (bd2[i3] !== bare0[j3] || bd2[i3 + 1] !== bare0[j3 + 1] || bd2[i3 + 2] !== bare0[j3 + 2]) m3++; } if (!best || m3 < best[1]) best = [s3, m3]; } return best[1] <= 40 ? best[0] : null; }
       function grab(before, after) { var out = []; for (var p3 = 0; p3 < 1024; p3++) { var i4 = p3 * 4; if (before[i4] !== after[i4] || before[i4 + 1] !== after[i4 + 1] || before[i4 + 2] !== after[i4 + 2] || before[i4 + 3] !== after[i4 + 3]) out.push(p3, after[i4], after[i4 + 1], after[i4 + 2], after[i4 + 3]); } return out; }
       function paste(dst, L3, dy3) { for (var q3 = 0; q3 < L3.length; q3 += 5) { var y5 = ((L3[q3] / 32) | 0) + dy3; if (y5 < 0 || y5 > 31) continue; var i5 = (y5 * 32 + L3[q3] % 32) * 4; dst[i5] = L3[q3 + 1]; dst[i5 + 1] = L3[q3 + 2]; dst[i5 + 2] = L3[q3 + 3]; dst[i5 + 3] = L3[q3 + 4]; } }
-      fr.forEach(function (img, f) { var o = { stage: stage, frame: f, gearOverride: {} }, bare = PetCore.render(key, o); var a = BonusGear.anchors(bare, eyeRender(eyes, o), sp); a.minYTop = minYTop; a.chadBeard = art.hybrid && (art.hybrid.parts || []).some(function (p) {return p.sp === 'chad' && p.part === 'beard';}); a.spId = art.species; a.stage = stage;
+      fr.forEach(function (img, f) { var o = { stage: stage, frame: f, gearOverride: {} }, bare = PetCore.render(key, o); var a = BonusGear.anchors(bare, eyeRender(eyes, o), sp); a.minYTop = minYTop; a.chadBeard = art.hybrid && (art.hybrid.parts || []).some(function (p) {return p.sp === 'chad' && p.part === 'beard';}); a.vikingBeard = !!vkBeard; a.spId = art.species; a.stage = stage;
         if (go.crown && CROWN_LIFT[art.species]) { try { var cOn = PetCore.render(key, { stage: stage, frame: f, gearOverride: { crown: go.crown } }).data, cOff = PetCore.render(key, { stage: stage, frame: f, gearOverride: {} }).data; shiftPaint(img, cOn, cOff, CROWN_LIFT[art.species], art.species === 'peepo'); } catch (eC) {} }
         if (go.band && BROW[art.species]) { try { var bOn = PetCore.render(key, { stage: stage, frame: f, gearOverride: { band: go.band } }).data, bOff = PetCore.render(key, { stage: stage, frame: f, gearOverride: {} }).data; var cols = [], bp, bi, tally = {}; for (bp = 0; bp < 1024; bp++) { bi = bp * 4; if (bOn[bi] === bOff[bi] && bOn[bi + 1] === bOff[bi + 1] && bOn[bi + 2] === bOff[bi + 2]) continue; var ck = bOn[bi] + ',' + bOn[bi + 1] + ',' + bOn[bi + 2]; tally[ck] = (tally[ck] || 0) + 1; cols.push(ck); img.data[bi] = bOff[bi]; img.data[bi + 1] = bOff[bi + 1]; img.data[bi + 2] = bOff[bi + 2]; }
           if (cols.length) { var win = Object.keys(tally).sort(function (p, q) { return tally[q] - tally[p]; })[0].split(',').map(Number), yB = Math.max(0, a.minY), xb; for (xb = 0; xb < 32; xb++) if (a.isSil(xb, yB)) paintHex(img, xb, yB, win); } } catch (eB) {} }
@@ -1369,7 +1502,7 @@
   try { window.addEventListener('storage', function (e) { if (e.key === GS_KEY) { gsPref = null; frCache.clear(); } if (e.key === WD_KEY) { wdPref = null; wdVer++; frCache.clear(); } }); } catch (e) { }
   var frCache = new Map(), FR_MAX = 6000;
   function frKey(p, w, extra) { return p.id + '|' + p.stage + '|' + shownWorn(w, p.id, p).map(function (g) { return g.item; }).join(',') + '|' + !!(p.blackEye || (extra && extra.blackEye)) + '|' + !!p.crowned + '|' + p.hatchBlock + '|' + JSON.stringify(p.art) + '|h' + (extra && extra.noHunger ? 0 : hungerDays(p, w)) + '|L' + looksOf(p, w, extra).map(function (L) { return L.id; }).join(',') + '|S' + (setGlowOf(p, w) || ''); }
-  function petFramesC(p, w, extra) { var k = frKey(p, w, extra), f = frCache.get(k); if (f) return f; f = petFrames(p, w, extra); if (frCache.size >= FR_MAX) frCache.clear(); frCache.set(k, f); return f; }
+  function petFramesC(p, w, extra) { var k = frKey(p, w, extra), f = frCache.get(k); if (f) return f; f = petFrames(p, w, extra); if (picPass) { if (picPass.waited) return f; picPass.keys.push(k); } /* picture worker: a card still waiting for a picture keeps nothing */ if (frCache.size >= FR_MAX) frCache.clear(); frCache.set(k, f); return f; }
   /* page-unresponsive-fix (2026-10-27, owner: 'the arena freezes while picking fighters'): the observer used to paint EVERY sprite that came into view
    * in one task (a search in the Arena picker = dozens of Mythic sprites = 1.8 s on the owner's laptop). It now queues them and paints in ~12 ms
    * slices with a break for input in between. Same pixels, a few frames later. A canvas that left the page before its turn waits for the observer again. */
@@ -1378,7 +1511,12 @@
       if (!c.isConnected) { lazyObs.observe(c); continue; } lazyQ.delete(c); try { j(); } catch (e) { if (window.console) console.error(e); } if (Date.now() - t0 > 12) break; }
     if (lazyRun.length && !lazyT) lazyT = setTimeout(lazyDrain, 0); }
   var lazyObs = typeof IntersectionObserver !== 'undefined' ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting || !lazyQ.has(e.target)) return; lazyObs.unobserve(e.target); lazyRun.push(e.target); }); if (lazyRun.length && !lazyT) lazyDrain(); }, { rootMargin: '300px' }) : null;
-  function lazy(c, make, still) { if (!c) return; c._lazyMake = make; c._lazyStill = !!still; var run = function () { var fr = make(); if (still) { c._fr = fr; c._frStill = true; paint(c, fr[0]); } else animate(c, fr); }; if (!lazyObs) return run(); lazyQ.set(c, run); lazyObs.observe(c); }
+  function lazy(c, make, still) { if (!c) return; c._lazyMake = make; c._lazyStill = !!still;
+    var run = function () { var fr, P = lazyObs ? (picPass = { need: {}, waited: false, keys: [] }) : null; /* picture worker: hybrid pictures this card needs and nobody has drawn yet */
+      try { fr = make(); } finally { picPass = null; }
+      if (P && P.waited) { P.keys.forEach(function (k) { frCache.delete(k); }); picAsk(P.need, c, run); return; } /* not painted: painted when the worker's pictures come back (same pixels) */
+      if (still) { c._fr = fr; c._frStill = true; paint(c, fr[0]); } else animate(c, fr); };
+    c._picRun = run; if (!lazyObs) return run(); lazyQ.set(c, run); lazyObs.observe(c); }
   /* blank-sprite-1123 (Jake Nov 23 2026: "missing sprite", a new Egg-stage hybrid on My Pets): a card canvas could stay empty for good when its
    * observer callback never came (the card was built, moved or reused while the list was being rebuilt). Every 1.5 s, any queued canvas that is
    * on the page and near the screen is painted anyway. Same frames, same queue; it only catches the ones the observer missed. */
@@ -1593,7 +1731,7 @@
       [[1, 0], [0, 1], [1, 1], [-1, 1]].forEach(function (d) { if (!on(x + d[0], y + d[1])) return; if (d[0] && d[1] && (on(x + d[0], y) || on(x, y + d[1]))) return; core.moveTo(cx, cy); core.lineTo(cx + d[0], cy + d[1]); }); }
     p = { line: line, core: core }; if (cvPaths.size > 600) cvPaths.clear(); cvPaths.set(r.k, p); return p; }
   function cvCanvas(info) { var o = document.createElement('canvas'); o.className = 'mfx mfx-' + info.mode + ' mfx-cv'; o.setAttribute('aria-hidden', 'true');
-    o.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;background:transparent;border:0;box-shadow:none;outline:0;margin:0;padding:0;border-radius:0;max-width:none;image-rendering:auto'; /* page CSS styles every canvas (card frames, black backs): none of it applies to the overlay. Zero-sized until mythPlace sizes it in the next frame: a bare canvas is 300x150, and while it waited hidden it pushed phone pages 47 px sideways (rankings, Dec 2 2026) */ o._info = info; o._arcs = []; o._spk = [];
+    o.style.cssText = 'position:absolute!important;left:0;top:0;width:0!important;height:0!important;pointer-events:none;background:transparent;border:0!important;box-shadow:none;outline:0;margin:0!important;padding:0!important;border-radius:0;max-width:none!important;max-height:none!important;image-rendering:auto'; /* page CSS styles every canvas (card frames, black backs): none of it applies to the overlay. Zero-sized until mythPlace sizes it in the next frame: a bare canvas is 300x150, and while it waited hidden it pushed phone pages 47 px sideways (rankings, Dec 2 2026) */ o._info = info; o._arcs = []; o._spk = [];
     var r = (info.rims && info.rims[0]) || [], pts = [], cx = (info.bb.x0 + info.bb.x1 + 1) / 2, cy = (info.bb.y0 + info.bb.y1 + 1) / 2, k, p;
     for (p = 0; p < 1024; p++) if (r[p]) pts.push([(p & 31) + 0.5, (p >> 5) + 0.5]); o._pts = pts;
     if (pts.length && !MYTH_STILL) {
@@ -1686,7 +1824,8 @@
      * nearest POSITIONED ancestor (often the page itself). The line was then pinned to a page coordinate and stayed behind when anything above it moved (banners,
      * fonts, the board re-rendering), drawing over the rows above. Make the cell the overlay's containing block so offsetLeft/offsetTop and the overlay agree. */
     var op = c.offsetParent; if (op && /^(TD|TH|TABLE)$/.test(op.tagName) && window.getComputedStyle && getComputedStyle(op).position === 'static') op.style.position = 'relative';
-    o.style.left = c.offsetLeft + 'px'; o.style.top = c.offsetTop + 'px'; o.style.width = w + 'px'; o.style.height = h + 'px'; o.style.containerType = 'size'; o._pos = c.offsetLeft + ',' + c.offsetTop + ',' + w + ',' + h; if (o._info) { cvPlace(o, w); o.style.visibility = ''; } if (window.getComputedStyle && getComputedStyle(c).transform !== 'none') { /* the sprite breathes (pet-tap scaleY .985 about its foot): its box on screen moves 2 px each breath. Snapping to that froze the outline 2 px off: keep the layout position */ } else try { var cr = c.getBoundingClientRect(), orr = o.getBoundingClientRect(), k = cr.width ? cr.width / w : 1, dx = ((cr.left + cr.width / 2) - (orr.left + orr.width / 2)) / k, dy = ((cr.top + cr.height / 2) - (orr.top + orr.height / 2)) / k; /* sub-pixel exact: the line must sit on the rim pixels.
+    /* guest-book-smear (Dec 4 2026): inline !important, so a page canvas rule with !important (the guest book's picture boxes) can't stretch the overlay */
+    [['left', c.offsetLeft + 'px'], ['top', c.offsetTop + 'px'], ['width', w + 'px'], ['height', h + 'px']].forEach(function (kv) { var st = o.style; if (st.setProperty) st.setProperty(kv[0], kv[1], 'important'); else st[kv[0]] = kv[1]; }); o.style.containerType = 'size'; o._pos = c.offsetLeft + ',' + c.offsetTop + ',' + w + ',' + h; if (o._info) { cvPlace(o, w); o.style.visibility = ''; } if (window.getComputedStyle && getComputedStyle(c).transform !== 'none') { /* the sprite breathes (pet-tap scaleY .985 about its foot): its box on screen moves 2 px each breath. Snapping to that froze the outline 2 px off: keep the layout position */ } else try { var cr = c.getBoundingClientRect(), orr = o.getBoundingClientRect(), k = cr.width ? cr.width / w : 1, dx = ((cr.left + cr.width / 2) - (orr.left + orr.width / 2)) / k, dy = ((cr.top + cr.height / 2) - (orr.top + orr.height / 2)) / k; /* sub-pixel exact: the line must sit on the rim pixels.
      * mythic-aura-offset (Nov 27 2026): compare CENTRES, in layout px. The canvas outline is scale(1.28) about its centre, so its box on screen starts 14% further
      * up-left than the sprite's; matching the left/top edges pushed the whole outline 14% down-right (gold rim bare, line and arcs across the face, spilling past the art). */
     if (Math.abs(dx) > 0.01) o.style.left = (c.offsetLeft + dx) + 'px'; if (Math.abs(dy) > 0.01) o.style.top = (c.offsetTop + dy) + 'px'; } catch (e) {}
@@ -1737,7 +1876,7 @@
     EGG_FR = [{ data: d }, { data: d }]; return EGG_FR; }
   function artless(p) { if (p && p.id != null && !artAsked[p.id] && window.V2Split && V2Split.dress) { artAsked[p.id] = 1; try { V2Split.dress([p.id]); } catch (e) { } } return eggFrames(); }
   function petFrames(p, w, extra) { if (!p || !p.art) return artless(p); var fr = petFrames0(p, w, extra);
-    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra); fr = V.lookFx(fr, mk2, p); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
+    if (p && (p.mutation || p.shows) && V.lookFx) try { var mk2 = petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), w, extra), pre0 = fr; fr = V.lookFx(fr, mk2, p); if (p.shows === 'oddeyes') fr = oddEyeGlint(pre0, fr, p.mutation ? V.lookFx(pre0, mk2, Object.assign({}, p, { mutation: null })) : fr); } catch (e) { if (window.console) console.warn('breed look failed #' + p.id, e); } /* breeding v2: mutation + throwback looks */
     /* smooth-select (Nov 26 2026): a Mythic with looks drew the same two keyed sprites (magenta / green background, no mutation) twice, once for
      * the Mythic outline and once for the looks. They are made once per petFrames call now and shared: same inputs, same pixels. */
     var KEYED = {}; function keyed0(bg) { return KEYED[bg] || (KEYED[bg] = petFrames0(Object.assign({}, p, { mutation: null, shows: null, art: Object.assign({}, p.art, { background: 'solid', bgColor: bg, pattern: 'none' }) }), w, extra)); }
@@ -1752,8 +1891,49 @@
     var lk = looksOf(p, w, extra); /* looks-draw REAL (display only): realistic look overlays on top of the pixel sprite, see js/v2-looks.js */
     if (lk.length) try { var lkKey = function (bg) { var kf = keyed0(bg); return fr.map(function (_, i) { return kf[i % kf.length]; }); };
       var A0 = lkKey('#ff00fe'), B0 = lkKey('#00ff01');if(p.art.rareHatch){A0=rareHatchFrames(A0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#ff00fe'})}),w,extra);B0=rareHatchFrames(B0,Object.assign({},p,{art:Object.assign({},p.art,{bgColor:'#00ff01'})}),w,extra);} window.V2Looks.attachInfo(fr, A0, B0, lk, p.id); } catch (e) { if (window.console) console.warn('looks failed #' + (p && p.id), e); }
+    if (p.art && p.art.shiny && !p.dead) try { fr = shinyFx(fr, p, keyed0); } catch (e) { } /* SHINY (Dec 3 2026): gold foil, rim light, sheen, glow ring + star twinkles */
     if (window.V2Weird) try { V2Weird.tag(fr, p, w); } catch (e) {} /* weird-looks-1128: card overlays for weird hatches, mutations and throwbacks (js/weird-looks.js) */
     return fr; }
+  /* SHINY LEGENDARY look (Dec 3 2026, display only; rules set art.shiny 1 in 200 Legendaries). Jake: "needs to be way shinier" (v2):
+   * a gold foil over the body (the pet keeps its own colours, eye whites stay white), a bright rim light on the top / left edges, a wide sheen that
+   * sweeps across frame by frame with a thin second streak behind it, a pulsing gold glow ring just OUTSIDE the silhouette, and five four-point
+   * star twinkles around the pet that blink in turn (diagonal glints at their peak). Outline and pupils keep their black.
+   * Silhouette = pixels that are not the magenta key in the keyed render. */
+  var SHINY_RIM = [255, 250, 215], SHINY_GOLD = [255, 209, 102], SHINY_HOT = [255, 236, 140];
+  function shinyFx(fr, p, keyed0) { var kf = keyed0('#ff00fe'); if (!kf || !kf.length) return fr; var hsh = (p.id * 2654435761) >>> 0, nF = fr.length || 1;
+    return fr.map(function (f, fi) { var m = (kf[fi % kf.length] || kf[0]).data, d = Array.isArray(f.data) ? f.data.slice() : new f.data.constructor(f.data), sil = [], t = 32, b = -1, l = 32, r = -1, j, x, y;
+      for (j = 0; j < 1024; j++) { sil[j] = !(m[j * 4] === 255 && m[j * 4 + 1] === 0 && m[j * 4 + 2] === 254); if (sil[j]) { x = j & 31; y = j >> 5; if (y < t) t = y; if (y > b) b = y; if (x < l) l = x; if (x > r) r = x; } }
+      if (b < 0) return f;
+      var mix = function (j2, c, a) { d[j2 * 4] = Math.round(d[j2 * 4] + (c[0] - d[j2 * 4]) * a); d[j2 * 4 + 1] = Math.round(d[j2 * 4 + 1] + (c[1] - d[j2 * 4 + 1]) * a); d[j2 * 4 + 2] = Math.round(d[j2 * 4 + 2] + (c[2] - d[j2 * 4 + 2]) * a); d[j2 * 4 + 3] = 255; };
+      var inkAt = function (q) { return d[q * 4] + d[q * 4 + 1] + d[q * 4 + 2] < 110; }, out = function (q) { return q < 0 || !sil[q]; }, edgeQ = function (q, st) { return out(q) || (inkAt(q) && out(q - st >= 0 && (st === 32 || (q & 31) > 0) ? q - st : -1)); };
+      var span = (r - l) + (b - t) + 12, band = Math.round(((fi / nF) + (hsh % 7) / 7) * span) % span, pulse = [0.4, 0.6, 0.8, 0.6][fi % 4];
+      for (j = 0; j < 1024; j++) { if (!sil[j]) continue; x = j & 31; y = j >> 5; if (inkAt(j)) continue; /* outline and pupils stay */
+        var pale = Math.min(d[j * 4], d[j * 4 + 1], d[j * 4 + 2]) > 205; if (!pale) mix(j, SHINY_GOLD, 0.3); /* gold foil (eye whites stay white) */
+        if (edgeQ(y ? j - 32 : -1, 32) || edgeQ(x ? j - 1 : -1, 1)) mix(j, SHINY_RIM, 0.75); /* rim light, top and left */
+        var dg = ((x - l) + (y - t) - band + 2 * span) % span; if (dg < 4) mix(j, [255, 255, 255], [0.35, 0.7, 0.7, 0.35][dg]); else if (dg === 6) mix(j, SHINY_HOT, 0.4); } /* wide sheen + a thin streak behind */
+      /* a gold glow ring just outside the pet, pulsing */
+      var near = function (q, set) { var qx = q & 31, qy = q >> 5; return (qx > 0 && set[q - 1]) || (qx < 31 && set[q + 1]) || (qy > 0 && set[q - 32]) || (qy < 31 && set[q + 32]); }, ring1 = [];
+      for (j = 0; j < 1024; j++) if (!sil[j] && near(j, sil)) ring1[j] = 1;
+      for (j = 0; j < 1024; j++) { if (sil[j]) continue; if (ring1[j]) mix(j, SHINY_GOLD, pulse); else if (near(j, ring1)) mix(j, SHINY_GOLD, pulse * 0.35); } /* soft two-pixel glow, not a hard outline */
+      var spots = [[l - 2, t + 1], [r + 2, t + 3 + (hsh % 3)], [l - 1 + (hsh % 2), Math.min(30, b - 3)], [r + 1, Math.min(30, b - 1)], [((l + r) >> 1) + (hsh % 3) - 1, t - 2]];
+      spots.forEach(function (s0, k) { var ph = (fi + k * 2 + (hsh >> 4) % 4) % 5; if (ph > 2) return; var cx = Math.max(1, Math.min(30, s0[0])), cy = Math.max(1, Math.min(30, s0[1])), big = ph === 1;
+        var put = function (px, py, c, a) { if (px < 0 || px > 31 || py < 0 || py > 31) return; var q = py * 32 + px; if (sil[q]) return; mix(q, c, a); };
+        put(cx, cy, [255, 255, 255], 1); [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], big ? [255, 255, 255] : SHINY_HOT, 1); put(cx + 2 * o[0], cy + 2 * o[1], SHINY_GOLD, big ? 1 : 0.5); if (big) put(cx + 3 * o[0], cy + 3 * o[1], SHINY_GOLD, 0.5); });
+        if (big) [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(function (o) { put(cx + o[0], cy + o[1], SHINY_GOLD, 0.6); }); });
+      return Object.assign({}, f, { data: d }); }); }
+  /* odd-eye-glint (Dec 3 2026, Jake: "This hybrid doesn't look great", Pehubook #317725, a Vikbo with Odd eyes): the rules' Odd eyes look (V2Rules.lookFx)
+   * paints the odd eye one flat colour with a darker pupil. Where the hand-placed spot has no glint ('g'), as on Bobo bodies, the eye read as a flat pink
+   * block next to a normal eye. Display only: when the recoloured eye has 6+ pixels and no white in it, its top-left odd pixel becomes a white glint, so it
+   * reads as a shiny eye. pre = frames before the look, odd = the frames with only the Odd eyes look (no mutation), fr = the frames shown. */
+  function oddEyeGlint(pre, fr, odd) {
+    try { return fr.map(function (F, f) { var a = pre[f] && pre[f].data, b = odd[f] && odd[f].data; if (!a || !b || a.length !== 4096 || b.length !== 4096) return F; var S = [], j, q;
+      for (j = 0; j < 1024; j++) { q = j * 4; if (a[q] !== b[q] || a[q + 1] !== b[q + 1] || a[q + 2] !== b[q + 2]) S.push(j); }
+      if (S.length < 6 || S.length > 60) return F; /* nothing recoloured, or not an eye */
+      if (S.some(function (i) { return Math.min(b[i * 4], b[i * 4 + 1], b[i * 4 + 2]) > 225; })) return F; /* it already has a glint */
+      var lum = function (i) { return b[i * 4] + b[i * 4 + 1] + b[i * 4 + 2]; }, top = 99; S.forEach(function (i) { top = Math.min(top, i >> 5); });
+      var row = S.filter(function (i) { return (i >> 5) === top; }), bright = Math.max.apply(null, row.map(lum)), g = row.filter(function (i) { return lum(i) === bright; })[0];
+      var d = new Uint8ClampedArray(F.data); q = g * 4; if (d[q] !== b[q] || d[q + 1] !== b[q + 1] || d[q + 2] !== b[q + 2]) return F; /* something else drew over the eye */
+      d[q] = d[q + 1] = d[q + 2] = 255; d[q + 3] = 255; return Object.assign({}, F, { data: d }); }); } catch (e) { return fr; } }
   /* GEAR SETS glow (Jake Nov 28 2026, display only): a pet that shows all 3 pieces of a set (V2Rules.GEAR_SETS) gets a 1-pixel rim in the set's colour
    * just OUTSIDE its silhouette, blended into the background like the old Mythic rim, so it never covers the pet. Silhouette = pixels that are the same
    * on the magenta and the green keyed render. Two sets: the first set's colour. Off before the gate (V2Rules.stashOn). */
@@ -2176,6 +2356,17 @@
     if (!out) return null; out = out.filter(function (x) { return x.amount > 0; }); out.sort(function (a, b) { return b.amount - a.amount || (a.address < b.address ? -1 : 1); }); return out; }
   function shortAddr(a) { a = String(a || ''); return a.length > 12 ? a.slice(0, 6) + '…' + a.slice(-4) : a; }
   function bigN(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.?0+$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'K' : Math.floor(n).toLocaleString('en-US'); }
+  /* raise-today (Dec 3 2026, pet-type audit fun lens). DISPLAY ONLY. 'Your burns fed him X today': this browser keeps, per community pet and
+   * local day, what the wallet and everyone had fed him when the day's first look happened (the rules' per-wallet map is a running total). The
+   * first look of a day is the baseline, so the line counts from then; the day before's last look is used when it is from yesterday. */
+  var RT_KEY = 'xcpets-raise-today-v1';
+  function raiseToday(pet, me, mine, fed) { if (!pet || !me) return null; var day = new Date(), d = day.getFullYear() + '-' + (day.getMonth() + 1) + '-' + day.getDate(), m = {};
+    try { m = JSON.parse(localStorage.getItem(RT_KEY) || '{}') || {}; } catch (e) { return null; }
+    var k = pet + '|' + me, r = m[k];
+    if (!r || r.d !== d) r = { d: d, m0: r && r.yd === d ? r.lm : mine, f0: r && r.yd === d ? r.lf : fed };
+    var y = new Date(day.getTime() + 864e5); r.yd = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate(); r.lm = mine; r.lf = fed; /* tomorrow's baseline = this last look */
+    Object.keys(m).forEach(function (q) { if (q.indexOf(pet + '|') !== 0) delete m[q]; }); m[k] = r; try { localStorage.setItem(RT_KEY, JSON.stringify(m)); } catch (e) { }
+    return { mine: Math.max(0, mine - r.m0), all: Math.max(0, fed - r.f0) }; }
   function raiseTipHtml(w, me) { var c = (w && w.community) || {}, P = RAISE_PETS[c.current], V2 = window.V2Rules || V; if (!P || !V2.COMMUNITY_THRESHOLDS) return null;
     var N = V2.STAGE_NAMES || [], st = c.petStage || 0, G = communityGoal(w), fed = G.fed, left = G.toMythic, pct = G.pct;
     var h = '<div class="rt-top"><b>' + P.emoji + ' ' + esc(c.petName || 'The community pet') + '</b> <span class="pill">' + esc(N[st] || '') + '</span></div>';
@@ -2189,6 +2380,9 @@
     var rs = raisersOf(w);
     if (rs) { var i = -1, mine = 0; rs.forEach(function (x, n) { if (me && x.address === me) { i = n; mine = x.amount; } });
       h += '<div class="ctip-h small">🫵 ' + (!me ? 'Connect a wallet to see your share.' : i >= 0 ? 'You raised <b>' + bigN(mine) + '</b> (' + (100 * mine / Math.max(fed, 1e-9)).toFixed(mine / fed >= 0.1 ? 0 : 1) + '%) · <b>#' + (i + 1) + '</b> of ' + rs.length + ' raisers' : 'You have not fed him yet. Any burn counts!') + '</div>';
+      var td = me && i >= 0 ? raiseToday(c.current, me, mine, fed) : null;
+      if (td && td.mine > 0) h += '<div class="small rt-today">🔥 Today your burns fed him <b>' + bigN(td.mine) + '</b>' + (td.all > td.mine ? ' (' + Math.round(100 * td.mine / td.all) + '% of today\'s ' + bigN(td.all) + ')' : td.all > 0 ? ' (all of today\'s!)' : '') + '</div>';
+      else if (td && td.all > 0) h += '<div class="small rt-today muted">Today the herd fed him ' + bigN(td.all) + '. Any burn of yours joins in.</div>';
       if (rs.length) h += '<div class="small rt-lb"><b>🏆 Top raisers</b>' + rs.slice(0, 3).map(function (x, n) { return '<div' + (me && x.address === me ? ' class="rt-me"' : '') + '>' + ['🥇', '🥈', '🥉'][n] + ' ' + esc(shortAddr(x.address)) + ' · ' + bigN(x.amount) + '</div>'; }).join('') + '</div>'; }
     return h; }
   function communityTipHtml(w, me) { var rt = raiseTipHtml(w, me); if (rt) return rt; /* raise-tip: the current community pet (gear rolls retired) */
@@ -2396,12 +2590,14 @@
   /* rare-discover-1107: Legend / weird hatch labels (display only; reads art.rareHatch set by V2Rules rareApply). */
   var RARE_LEG = { djpepe: 'DJ Pepe', wizard: 'Wizard', kek: 'Lord Kek', god: 'Starlord Kek' }, RARE_ODDS = { djpepe: 3888, wizard: 7777, kek: 7777, god: 77777 };
   var RARE_WEIRD = { tiny: 'Tiny', giant: 'Giant', 'two-headed': 'Two-headed', inverted: 'Inverted', ghost: 'Ghost', backwards: 'Backwards', 'wrong-egg': 'Wrong egg' };
-  function rareInfo(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); if (!r || r.version !== 1) return null; var V2 = window.V2Rules, sl = function (s) { return V2 && V2.speciesLabel ? V2.speciesLabel(s) : s; };
+  function rareInfo(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); if ((!r || r.version !== 1) && p && p.art && p.art.shiny) return SHINY_INFO; if (!r || r.version !== 1) return null; /* SHINY (Dec 3 2026): a Shiny Legendary with no weird look counts as a special find */ var V2 = window.V2Rules, sl = function (s) { return V2 && V2.speciesLabel ? V2.speciesLabel(s) : s; };
     if (RARE_LEG[r.kind]) { var god = r.kind === 'god'; return { kind: r.kind, legend: true, god: god, name: RARE_LEG[r.kind], label: (god ? 'God' : 'Legend') + ' · ' + RARE_LEG[r.kind], banner: god ? 'GOD PET!' : 'LEGEND!', sub: RARE_LEG[r.kind].toUpperCase(), odds: RARE_ODDS[r.kind], block: r.block, icon: god ? '🌌' : r.kind === 'djpepe' ? '🎧' : r.kind === 'wizard' ? '🧙' : '🐸' }; }
-    if (RARE_WEIRD[r.kind]) { var wn = RARE_WEIRD[r.kind]; return { kind: r.kind, legend: false, weird: true, name: wn, label: 'Weird · ' + wn + (r.kind === 'wrong-egg' && r.expected ? ' (' + sl(r.expected) + ' egg)' : ''), banner: wn.toUpperCase() + '!', sub: r.kind === 'wrong-egg' && r.expected ? 'FROM A ' + String(sl(r.expected)).toUpperCase() + ' EGG' : 'WEIRD HATCH', odds: 5400, block: r.block, icon: '🌀', inherited: !!r.inherited }; }
+    if (RARE_WEIRD[r.kind]) { var wn = RARE_WEIRD[r.kind]; return { kind: r.kind, legend: false, weird: true, name: wn, label: 'Weird · ' + wn + (r.kind === 'wrong-egg' && r.expected ? ' (' + sl(r.expected) + ' egg)' : ''), banner: wn.toUpperCase() + '!', sub: r.kind === 'wrong-egg' && r.expected ? 'FROM A ' + String(sl(r.expected)).toUpperCase() + ' EGG' : 'WEIRD HATCH', odds: 5400, block: r.block, icon: '🌀', inherited: !!r.inherited, mutation: r.origin === 'mutation' }; }
     return null; }
+  var SHINY_INFO = { kind: 'shiny', legend: false, weird: false, shiny: true, name: 'Shiny', label: 'Shiny Legendary', banner: 'SHINY!', sub: 'SHINY LEGENDARY', odds: 200, icon: '✨' };
   function rareChip(w, p) { var i = rareInfo(p); if (!i) return '';
-    var tip = i.legend ? i.name + ' Legend egg, about 1 in ' + i.odds.toLocaleString('en-US') + ' hatches' : 'Weird hatch (' + i.name.toLowerCase() + '), about 1 in 5,400 hatches. A weird parent passes it to a baby 1 in 77 times';
+    if (i.shiny) return '<span class="rare-badge rare-shiny" data-rare="shiny" title="Shiny Legendary: about 1 in 200 Legendaries hatch Shiny. Looks only."><span aria-hidden="true">✨</span><span>Shiny</span></span>';
+    var tip = i.legend ? i.name + ' Legend egg, about 1 in ' + i.odds.toLocaleString('en-US') + ' hatches' : (i.mutation ? 'Breed mutation (' + i.name.toLowerCase() + '), about 1 in 25 breeds. Looks only' : 'Weird hatch (' + i.name.toLowerCase() + '), about 1 in 5,400 hatches') + '. A weird parent passes it to a baby 1 in 77 times';
     return '<span class="rare-badge rare-' + (i.legend ? (i.god ? 'god' : 'legend') : 'weird') + '" data-rare="' + esc(i.kind) + '" title="' + esc(tip + (i.block ? '. Hatched at block ' + Number(i.block).toLocaleString('en-US') : '')) + '"><span aria-hidden="true">' + i.icon + '</span><span>' + esc(i.label) + '</span></span>'; }
   function eraChip(w, p) { return rareChip(w, p) + eraChip0(w, p); }
   function eraChip0(w, p) {
@@ -2493,7 +2689,7 @@
   /** graveCount / graveLine (grave gear): a dead pet that kept its gear (the owner's on-chain choice). */
   function graveCount(w, p) { return p && p.dead ? V.wornOf(w, p.id).length : 0; }
   function graveLine(w, p) { var n = graveCount(w, p); return n ? '🪦 Buried with ' + n + ' gear piece' + (n === 1 ? '' : 's') : ''; }
-  window.V2Render = { _profileArmsPlan: function (art, stage) { return art && art.hybrid && PROFILE_FACE[art.hybrid.shape] && (art.hybrid.parts || []).some(isArmsPart) ? profileArmsPlan(art, stage) : null; }, lastColdName: lastColdName, communityGoal: communityGoal, communityGoalFill: communityGoalFill, eraChip: eraChip, eraChip0: eraChip0, rareInfo: rareInfo, rareChip: rareChip, RARE_LEG: RARE_LEG, RARE_WEIRD: RARE_WEIRD, anatomyFramesWith:framesWith,nativeFrame:nativeFrame,exportFrame:exportFrame,spriteCanvas:spriteCanvas,drawSprite:drawSprite,giantStrip:giantStrip, rareHatchFrames: rareHatchFrames, originOf: originOf, genOf: genOf, mutationChip: mutationChip, traitsOf: traitsOf, traitChips: traitChips, mutationTip: mutationTip, mutationOdds: mutationOdds, bornExtraRows: bornExtraRows, badgesOf: badgesOf, JACKPOT_ODDS: JACKPOT_ODDS, frKey: frKey, gearShow: { get: gsGet, set: gsSet, hidden: gsHidden, shownWorn: shownWorn, hasFeet: hasFeet, isShoe: isShoe }, wardrobe: { get: wdGet, save: wdSave, apply: wardrobe, map: wdMap, ver: function () { return wdVer; }, KEY: WD_KEY }, godBornChip: godBornChip, haloSvg: haloSvg, burnLordFx: burnLordFx, FACING: FACING, setNextNo: setNextNo, kekOn: kekOn, KEK_CARD: KEK_CARD, communityTipHtml: communityTipHtml, communityGap: communityGap, comingSoonFrames: comingSoonFrames, comingSoonText: comingSoonText, wizardTopHtml: wizardTopHtml, COMMUNITY_NEXT_NO: COMMUNITY_NEXT_NO, showEl: showEl, careTarget: careTarget, communityStats: communityStats, communityWearing: communityWearing, bindCommunityTip: bindCommunityTip, wizardGear: wizardGear, coldFrames: coldFrames, genChip: genChip, breedExtrasHtml: breedExtrasHtml, bredFrom: bredFrom, communityFrames: communityFrames, communityGearText: communityGearText, drawSnugBeanie: drawSnugBeanie, drawEyeGear: drawEyeGear, fitAnchors: fitAnchors, drawFace: drawFace, faceSpots: faceSpots, facePos: facePos, isV2Face: isV2Face, paint: paint, animate: animate, framesWith: displayFramesWith, petFrames: petFramesC, petFramesRaw: petFrames, revive: revive, mythFx: mythFx, MYTH_MODE: MYTH_MODE, MYTH_PREVIEW: MYTH_PREVIEW, hungerDays: hungerDays, worn: worn, lazy: lazy, itemIcon: itemIcon, cpLogo: cpLogo, iconCanvas: iconCanvas, gearPicker: gearPicker, starveInfo: starveInfo, starveHtml: starveHtml, bindStarve: bindStarve, starveChip: starveChip, graveCount: graveCount, graveLine: graveLine, esc: esc, TID: TID, familyHtml: familyHtml };
+  window.V2Render = { _spriteFace: function (sp, st, f) { return spriteFace(sp, st, f || 0); }, _profileArmsPlan: function (art, stage) { return art && art.hybrid && PROFILE_FACE[art.hybrid.shape] && (art.hybrid.parts || []).some(isArmsPart) ? profileArmsPlan(art, stage) : null; }, lastColdName: lastColdName, communityGoal: communityGoal, communityGoalFill: communityGoalFill, eraChip: eraChip, eraChip0: eraChip0, rareInfo: rareInfo, rareChip: rareChip, RARE_LEG: RARE_LEG, RARE_WEIRD: RARE_WEIRD, anatomyFramesWith:framesWith,nativeFrame:nativeFrame,exportFrame:exportFrame,spriteCanvas:spriteCanvas,drawSprite:drawSprite,giantStrip:giantStrip, rareHatchFrames: rareHatchFrames, originOf: originOf, genOf: genOf, mutationChip: mutationChip, traitsOf: traitsOf, traitChips: traitChips, mutationTip: mutationTip, mutationOdds: mutationOdds, bornExtraRows: bornExtraRows, badgesOf: badgesOf, JACKPOT_ODDS: JACKPOT_ODDS, frKey: frKey, gearShow: { get: gsGet, set: gsSet, hidden: gsHidden, shownWorn: shownWorn, hasFeet: hasFeet, isShoe: isShoe }, wardrobe: { get: wdGet, save: wdSave, apply: wardrobe, map: wdMap, ver: function () { return wdVer; }, KEY: WD_KEY }, godBornChip: godBornChip, haloSvg: haloSvg, burnLordFx: burnLordFx, FACING: FACING, setNextNo: setNextNo, kekOn: kekOn, KEK_CARD: KEK_CARD, communityTipHtml: communityTipHtml, raiseToday: raiseToday, shinyFx: shinyFx, communityGap: communityGap, comingSoonFrames: comingSoonFrames, comingSoonText: comingSoonText, wizardTopHtml: wizardTopHtml, COMMUNITY_NEXT_NO: COMMUNITY_NEXT_NO, showEl: showEl, careTarget: careTarget, communityStats: communityStats, communityWearing: communityWearing, bindCommunityTip: bindCommunityTip, wizardGear: wizardGear, coldFrames: coldFrames, genChip: genChip, breedExtrasHtml: breedExtrasHtml, bredFrom: bredFrom, communityFrames: communityFrames, communityGearText: communityGearText, drawSnugBeanie: drawSnugBeanie, drawEyeGear: drawEyeGear, fitAnchors: fitAnchors, drawFace: drawFace, faceSpots: faceSpots, facePos: facePos, isV2Face: isV2Face, paint: paint, animate: animate, framesWith: displayFramesWith, petFrames: petFramesC, petFramesRaw: petFrames, petFramesSoon: petFramesSoon, _picDraw: function (a) { fwDepth++; try { return framesWithMain.apply(null, a); } finally { fwDepth--; } }, _pic: function () { return { memo: picMemo.size, sent: picSent.size, waiting: picWaiters.size, on: !!picW, dead: picDead }; }, revive: revive, mythFx: mythFx, MYTH_MODE: MYTH_MODE, MYTH_PREVIEW: MYTH_PREVIEW, hungerDays: hungerDays, worn: worn, lazy: lazy, itemIcon: itemIcon, cpLogo: cpLogo, iconCanvas: iconCanvas, gearPicker: gearPicker, starveInfo: starveInfo, starveHtml: starveHtml, bindStarve: bindStarve, starveChip: starveChip, graveCount: graveCount, graveLine: graveLine, esc: esc, TID: TID, familyHtml: familyHtml };
 })();
 /* Launch (Jake 2026-10-14): "Share to Telegram" + branching family tree (parents + grandparents) on the pet detail dialog and pet page. Opens t.me/share with the pet's deep link (pet.html?id=N) and a short brag. */
 (function () {

@@ -146,7 +146,7 @@
     if (req.frame !== undefined && (typeof req.frame !== 'number' || !Number.isInteger(req.frame) || req.frame < 0 || req.frame > 63)) return { ok: false, error: 'Rejected: frame must be a whole number >= 0.' };
     if (req.nameStamp !== undefined && NAME_POS.indexOf(req.nameStamp) < 0) return { ok: false, error: 'Rejected: name stamp must be one of ' + NAME_POS.join(' / ') + ' (the name itself always comes from the pet).' };
     if (req.feeRate !== undefined && (typeof req.feeRate !== 'number' || !isFinite(req.feeRate) || req.feeRate < 1 || req.feeRate > 500)) return { ok: false, error: 'Rejected: fee rate must be 1-500 sat/vB.' };
-    var pet = world && world.pets ? world.pets.filter(function (p) { return p.id === id; })[0] : null;
+    var pet = world && world.byId ? world.byId[id] || null : world && world.pets ? world.pets.filter(function (p) { return p.id === id; })[0] : null; /* giant wallets (Dec 3 2026): byId, never a walk per pet */ /* whole-world-ok: fallback for a world without byId (node tools) */
     if (!pet) return { ok: false, error: 'Rejected: pet #' + id + ' does not exist.' };
     if (pet.owner !== owner) return { ok: false, error: 'Rejected: pet #' + id + ' is not yours.' };
     if (pet.dead || pet.released) return { ok: false, error: 'Rejected: pet #' + id + ' is ' + (pet.dead ? 'dead' : 'released') + '.' };

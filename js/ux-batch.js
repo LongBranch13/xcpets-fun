@@ -115,11 +115,21 @@
     return { flip: !!F.flip, spKey: function (p) { return isHyb(p) ? '~' + spL(p).toLowerCase() : spL(p).toLowerCase(); }, keep: function (p) { if (p.tier < (F.min || 0)) return false; if (F.origin !== 'all' && originOf(p) !== F.origin) return false; if (F.sp && F.sp !== 'all' && spOf(p) !== F.sp) return false; if (F.sps.length && F.sps.indexOf(spOf(p)) < 0) return false;
       if (SM) return SM(p);
       if (q) { if (/^\d+$/.test(q)) return Number(p.id) === parseInt(q, 10); return String(p.name || '').toLowerCase().indexOf(q) >= 0 || spL(p).toLowerCase().indexOf(q) >= 0; } return true; } }; };
+  /* quick-chips (Dec 3 2026, Jake: "Will it still be easy or be even easier to sort them?"): one tap for the four lists players look for most.
+   * A chip only fills the Find box with a whole-word search (js/v2-pet-search.js), so Sort, ⚙️ More filters and Select all keep working on it. */
+  var CHIPS = [['egg', '🥚 Eggs'], ['hungry', '🍖 Hungry'], ['mythic', '🌕 Mythic'], ['starred', '★ Starred']];
+  function quickChips(upd) { var row = $('ctlRow'); if (!row || !row.parentNode) return; var box = $('petChips');
+    if (!box) { box = document.createElement('div'); box.id = 'petChips'; box.className = 'petchips'; box.setAttribute('role', 'toolbar'); box.setAttribute('aria-label', 'Quick filters'); row.parentNode.insertBefore(box, row);
+      box.innerHTML = CHIPS.map(function (c) { return '<button type="button" class="petchip" data-chip="' + c[0] + '">' + c[1] + '</button>'; }).join('');
+      box.onclick = function (e) { var b = e.target.closest && e.target.closest('.petchip'); if (!b) return; var q = b.getAttribute('data-chip'); $('fSearch').value = (F.q || '').trim().toLowerCase() === q && q ? '' : q; mark(); upd(); }; }
+    function mark() { var cur = String($('fSearch').value || '').trim().toLowerCase(); Array.prototype.forEach.call(box.querySelectorAll('.petchip'), function (b) { var on = b.getAttribute('data-chip') === cur; b.classList.toggle('on', on); b.title = on ? 'Tap again to show every pet' : ''; b.setAttribute('aria-pressed', String(on)); }); }
+    mark(); if (!box._m) { box._m = 1; $('fSearch').addEventListener('input', mark); } }
   function bindControls() {
     $('fSort').value = F.sort; $('fTier').value = F.tier; $('fMin').value = String(F.min); $('fOrigin').value = F.origin; $('fSearch').value = F.q; $('fHide').value = '-1'; if ($('fSpecies')) $('fSpecies').value = F.sp || 'all';
     function upd() { F.sort = $('fSort').value; F.tier = $('fTier').value; F.min = Number($('fMin').value) || 0; F.origin = $('fOrigin').value; F.q = $('fSearch').value; if ($('fSpecies')) F.sp = $('fSpecies').value; saveF(); (U.renderList || U.render)(); } /* filters only change the list: no full page render */
     ['fSort', 'fTier', 'fMin', 'fOrigin', 'fSpecies'].forEach(function (id) { $(id).onchange = upd; });
     var t; $('fSearch').oninput = function () { clearTimeout(t); t = setTimeout(upd, 200); }; if (window.V2PetSearch && V2PetSearch.bindPaste) V2PetSearch.bindPaste($('fSearch'));
+    quickChips(upd);
     if ($('fSearch') && $('fSearch').placeholder.indexOf('paste') < 0) $('fSearch').placeholder = 'Find: name, species, weird, or paste pet #s';
     $('fDir').onclick = function () { F.flip = !F.flip; saveF(); (U.renderList || U.render)(); };
     $('fReset').onclick = function (e) { e.preventDefault(); F = { q: '', sort: 'num', flip: false, min: 0, tier: 'all', origin: 'all', sp: 'all', sps: [] }; saveF(); bindControls(); U.render(); };
@@ -181,11 +191,13 @@
   };
   var selPT = 0;
   UXB.selFlush = function () { if (selPT) { clearTimeout(selPT); selPT = 0; selPrice(); } };
+  /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js): the Feed all hungry label prices the same pets the button feeds */
+  function mhKeep(w, ids) { try { var m = window.V2MythHold && V2MythHold.split(w, ME, ids, (w.tip || 0) + 1); return m ? m.keep : ids; } catch (e) { return ids; } }
   function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), n = S.sel.length;
     if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
-    var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); })) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
+    var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
     if (V.feedRunsOn && V.feedRunsOn(w.tip || 0)) hungry = hq.reduce(function (a, q) { return a.concat(q.petIds || (q.petId != null ? [q.petId] : [])); }, []); /* feed-all-one-burn: count only the pets the burn feeds (Mythics never eat) */
     if (!FAP) $('bFeedHungry').innerHTML = 'Feed all hungry <span class="cost">(' + fmt(hungry.length) + ' pet' + (hungry.length === 1 ? '' : 's') + ' · ' + fmt(sum(hq)) + ' XCPETS · ' + fmt(hq.length) + ' burn' + (hq.length === 1 ? '' : 's') + ')</span>'; if (!FAP) $('bFeedHungry').disabled = !hungry.length;
 
@@ -196,7 +208,7 @@
     $('bRoll').innerHTML = 'Roll gear ' + rn0 + ' time' + (rn0 === 1 ? '' : 's') + ' <span class="cost">' + (rq0.length ? fmt(rq0.length) + ' roll' + (rq0.length === 1 ? '' : 's') + ' · ' + fmt(sum(rq0)) + ' XCPETS · ' + fmt(sIds.length) + ' selected' : fmt(V.COSTS.roll) + ' XCPETS per roll · select pets first') + '</span>'; $('bRoll').disabled = !rq0.length;
     $('bAuto').innerHTML = '✨ Auto-equip <span class="cost">' + (ae0 && ae0.length ? ae0.length + ' piece' + (ae0.length === 1 ? '' : 's') + ' · free' : '') + '</span>'; $('bAuto').disabled = ae0 ? !ae0.length : !sIds.length;
     if (!n) return;
-    var ids = spsShown(S.sel.slice()), idS = new Set(ids), fq = ids.length > 200 ? w.pets.filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
+    var ids = spsShown(S.sel.slice()), idS = new Set(ids), fq = ids.length > 200 ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
     /* sticky-feed-bar: the bar is about feeding only (roll gear / auto-equip moved to the Lair, same #bRoll/#bAuto handlers). */
     var fedN = fq.reduce(function (t, x) { return t + ((x.petIds && x.petIds.length) || (x.petId != null ? 1 : 0) || 1); }, 0);
     $('selBarCount').innerHTML = '<b>' + fmt(n) + '</b> selected';
@@ -232,6 +244,14 @@
     var FT = window.V2FightTag; plans.forEach(function (x) { var m = /^pet:(?:fight:(\d+):(\d+)|accept:(\d+))$/.exec(x.tag), A, B; if (!m || !FT) return;
       if (m[3]) { var f = (w.fights || [])[m[3] - 1]; if (!f) return; A = w.byId[f.b]; B = w.byId[f.a]; } else { A = w.byId[m[2]]; B = w.byId[m[1]]; }
       if (A && B) out += '<div class="ftsum">' + FT.html(A, B) + ' <b>VS</b> ' + FT.html(B, A) + '</div>'; });
+    /* Dec 3 2026 (play-through robot): a challenge or a breed request only happens if the other owner answers in time; say so before signing,
+     * as plainly as the quest sheet says what happens when its check fails. */
+    var TIPx = (U.S() && U.S().tip) || w.tip || 0, blocksTxt = function (n) { return fmt(n) + ' blocks (about ' + (n >= 140 && n <= 150 ? 'a day' : Math.round(n / 6) + ' hours') + ')'; };
+    plans.forEach(function (x) { var m = /^pet:fight:(\d+):(\d+)$/.exec(x.tag || ''), b = /^pet:breed:(\d+):(\d+)$/.exec(x.tag || ''), q;
+      if (m) { q = w.byId[m[2]]; if (q && q.owner === ME) return; out += '<div class="small warn ftwait">⏳ #' + m[2] + '’s owner has ' + blocksTxt(V.FIGHT_WINDOW) + ' to accept, until block ' + fmt(TIPx + 1 + V.FIGHT_WINDOW) + '. If they don’t, the challenge expires and this burn is not given back.</div>'; }
+      else if (b && !x.accept) { q = w.byId[b[2]]; var mine = w.byId[b[1]]; if (!q || q.owner === ME || !mine || mine.owner !== ME) return;
+        var mir = (w.breedReqs || []).some(function (r) { return r.a === +b[2] && r.b === +b[1] && !r.used && TIPx + 1 - r.block <= (V.BREED_WINDOW || 144); }); if (mir) return; /* this burn accepts their request */
+        out += '<div class="small warn ftwait">⏳ This sends a breed request. #' + b[2] + '’s owner has ' + blocksTxt(V.BREED_WINDOW || 144) + ' to accept it, until block ' + fmt(TIPx + 1 + (V.BREED_WINDOW || 144)) + '. If they don’t, the request expires and this burn is not given back.</div>'; } });
     var rolls = plans.filter(function (x) { return /^pet:(roll|fr|of):\d+$/.test(x.tag); });
     if (rolls.length) { var ids = []; rolls.forEach(function (x) { var id = Number(x.tag.split(':')[2]); if (ids.indexOf(id) < 0) ids.push(id); });
       out += '<div class="small grwhat"><b>🎲 What you get:</b> ' + (rolls.length === 1 ? 'one random gear piece' : rolls.length + ' random gear pieces, one per roll') + ', for the pet named in each burn. ' + (U.autoEquip && U.autoEquip() ? 'Auto-equip is on: a new piece is worn right away unless the pet already wears something better.' : 'New pieces go to your stash (Auto-equip is off); equip them in The Rare Room (free).') + '</div><div class="small muted">🎁 Your gear arrives once the burn confirms, usually in about 10 minutes.</div>' +
@@ -384,7 +404,7 @@
       /* fight-preselect (owner Oct 24 2026): fight.html#battle-ID for someone else's living pet puts it on the opponent side (you still pick yours) */
       else if (wp && ME && wp.owner !== ME && !wp.dead && !wp.released) { FO.b = wp.id; FO.want = null; } }
     var A = FO.a && w.byId[FO.a], B = FO.b && w.byId[FO.b], okA = A && !whyNot(A, w), okB = B && !whyNot(B, w), sw = okA && okB && window.V2UI && V2UI.sendWhy ? V2UI.sendWhy({ tag: 'pet:fight:' + A.id + ':' + B.id }) : null; if (sw) okA = false; /* wasted-burn guard: engine rules (open challenge, etc.) */
-    var TIP = (window.V2UI && V2UI.S().tip) || w.tip || 0, inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && TIP + 1 - f.block <= V.FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0; }); /* wasted-burn guard: expired challenges drop out */
+    var TIP = (window.V2UI && V2UI.S().tip) || w.tip || 0, inc = (w.fights || []).filter(function (f) { var q = w.byId[f.b]; return f.status === 'open' && (V.span ? V.span((TIP + 1), f.block) : (TIP + 1) - f.block) <= V.FIGHT_WINDOW && q && q.owner === ME && IGN.indexOf(f.id) < 0 && w.byId[f.a]; }); /* wasted-burn guard: expired challenges drop out; a challenger not loaded yet waits (js/v2-easy-flows.js loads it) */
     /* arena-sharp-text (owner 9:34 PM CT): one Challenge area with two tabs; the Incoming tab carries a count badge so incoming fights show at a glance */
     var tab = FO.tab || 'new', nInc = inc.length;
     var h = '<div class="ch-tabs" role="tablist"><button type="button" role="tab" class="ch-tab' + (tab === 'new' ? ' on' : '') + '" data-chtab="new" aria-selected="' + (tab === 'new') + '">⚔️ New challenge</button><button type="button" role="tab" class="ch-tab' + (tab === 'inc' ? ' on' : '') + (nInc ? ' hot' : '') + '" data-chtab="inc" aria-selected="' + (tab === 'inc') + '">📥 Incoming <span class="ch-badge">' + nInc + '</span></button></div>';

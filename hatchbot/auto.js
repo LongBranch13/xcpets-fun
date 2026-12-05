@@ -6,6 +6,7 @@
  * Not ported (owner turned them off): HatchBot's own meme posts, Q&A/mention answers, the box video clip handoff.
  * Already posted by the GitHub Actions announcer (.github/workflows/hatchbot.yml + hatchbot/announce.js), so not
  * repeated here: halving and Fire Sale warnings, Pantheon seats, Legendary/Mythic gifts and swaps, raids, seasons, zombies. */
+import * as FAST from "./fast.mjs"; /* fast lane for the biggest moments (Dec 3 2026) */
 import * as FOMO from "./fomo.mjs"; /* one true urgency line under posts (Nov 24 2026, Jake: "have hatchbot create fomo") */
 const SITE = "https://xcpets.fun", NODE = "https://node.xcpets.fun";
 const TIER = ["Common", "Uncommon", "Rare", "Legendary"], STAGE = ["Egg", "Hatchling", "Juvenile", "Adult", "Elder", "Mythic"];
@@ -344,7 +345,7 @@ export function lagPosts(meta, tip, st, C) {
 }
 
 /* ---------------------------------------------------------------- routines (pet of the day, fight night, motel, leaderboard) */
-const ROUTINES = { pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 } };
+const ROUTINES = { keeper: { weekday: 0, hour_ct: 17, max_per_day: 1 }, pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 } };
 const QUIET = { start: 10, end: 21 };
 function topPets(P, n) { /* the ⭐ Pet Score from api/pets.json (its rarityScore column is PetScore.compute on the full replay, the number the site's ⭐ chip shows; Nov 28 2026: posts said "Rarity Score", which on the site is the 💎 trait rarity, a different number) */
   const out = [];
@@ -352,7 +353,82 @@ function topPets(P, n) { /* the ⭐ Pet Score from api/pets.json (its rarityScor
   out.sort((a, b) => b[4] - a[4] || a[0] - b[0]);
   return out.slice(0, n).map((r) => petOf(P, r));
 }
-export function routinePosts(P, W, st, C, nowMs, force) {
+/* Keeper of the Week (Dec 3 2026 audit, Jake: "I like all the suggestions"): every Sunday at 5 PM CT the biggest burner of the last 1,008
+   blocks (about a week) gets the crown, named by their best pet, never by wallet. The game's own wallet never wins (its launch burns are
+   not a player's). A wallet with no living pet passes the crown to the next burner. */
+const GAME_WALLETS = new Set(["bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4"]); /* CEM_OWNER_ADDR in js/v2-rules.js */
+export const KEEPER_BLOCKS = 1008;
+export function keeperOfWeek(rows, P, tip) {
+  const by = new Map(), lo = tip - KEEPER_BLOCKS;
+  for (const r of rows || []) { if (r.status !== "valid" || !(r.block_index > lo && r.block_index <= tip) || GAME_WALLETS.has(r.source)) continue; const w = by.get(r.source) || { sats: 0n, n: 0 }; w.sats += BigInt(r.quantity); w.n++; by.set(r.source, w); }
+  if (!by.size) return null;
+  const idx = new Map(); P.d.owner.forEach((a, i) => idx.set(a, i));
+  const best = new Map(); for (const r of P.rows) { if (r[10] || !(r[8] === 0 || r[0] === 1765)) continue; const b = best.get(r[11]); if (!b || (r[4] || 0) > (b[4] || 0)) best.set(r[11], r); }
+  const ranked = [...by.entries()].sort((a, b) => (b[1].sats > a[1].sats ? 1 : b[1].sats < a[1].sats ? -1 : 0));
+  for (const [addr, w] of ranked) { const r = best.get(idx.get(addr)); if (r) return { pet: petOf(P, r), sats: w.sats, burns: w.n, burners: by.size }; }
+  return null;
+}
+export function keeperText(k) {
+  const p = k.pet, whole = (k.sats / 100000000n).toLocaleString("en-US");
+  return "\u{1F451} KEEPER OF THE WEEK \u{1F451}\nThe keeper of " + p.name + " #" + p.id + " the " + p.label + " burned " + whole + " XCPETS this week in " + fmt(k.burns) + " burn" + (k.burns === 1 ? "" : "s") +
+    ", more than any of the other " + fmt(k.burners - 1) + " burners. \u{1F525}\nThe crown is theirs until next Sunday. Come and take it. \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id;
+}
+/* SWAMP REPORT (Dec 3 2026, Jake: "hatch bot doesnt post enough", he picked one roundup an hour, 8 AM to 11 PM CT). In the last day the
+   announcer posted 7 times: hatches, Mythics, Legendaries, fights and raid hits post nothing on their own (Nov 25 and Dec 2 2026 choices),
+   so the group never saw the game breathe. One post an hour adds them up instead. Its own lane (not the 8-a-day small-news cap), one per
+   CT hour, skipped when the hour had no burns at all. Never a wallet address; Mythics are a COUNT, never "a new Mythic" post. */
+export const SWAMP_HOURS = [8, 23]; /* first and last CT hour */
+const SWAMP_CLOSERS = ["The swamp never sleeps. \u{1F438}", "Other games are coping. \u{1F5FF}", "The chain remembers who showed up. \u{1F440}", "Built different, every block. \u{1F4AA}", "Some of what happened this hour nobody has noticed yet. \u{1F92B}", "Feed your pets. Or don't, and meet them again later. \u{1F47B}"];
+/** swampReport(d): d = { lo, hi (blocks), rows (boot.json rows), P (pets.json), W (loadWorld), log (99903 log), raids (summary.raids), bosses, label }.
+    Returns { text, photoId } or null for a dead hour. */
+export function swampReport(d) {
+  const { lo, hi, P, W } = d, inR = (b) => b > lo && b <= hi, L = [];
+  let sats = 0n, big = 0n, n = 0; const who = new Set();
+  for (const r of d.rows || []) { if (r.status !== "valid" || !inR(r.block_index)) continue; const q = BigInt(r.quantity); sats += q; n++; if (q > big) big = q; who.add(r.source); }
+  if (!n) return null;
+  const whole = (v) => (v / 100000000n).toLocaleString("en-US"), pl = (k, one, many) => fmt(k) + " " + (k === 1 ? one : (many || one + "s"));
+  L.push("\u{1F438} SWAMP REPORT \u00B7 " + d.label + " (blocks " + fmt(lo + 1) + "-" + fmt(hi) + ")", "");
+  L.push("\u{1F525} " + whole(sats) + " XCPETS burned in " + pl(n, "burn") + " by " + pl(who.size, "burner") + (big > 0n && n > 1 ? ". Biggest single burn: " + whole(big) + " XCPETS" : ""));
+  let born = 0, best = null;
+  if (P) for (let i = P.rows.length - 1; i >= 0 && P.rows[i][18] > lo - 6; i--) { const r = P.rows[i]; if (r[10] || !inR(r[18])) continue; born++; if (r[4] != null && (!best || r[3] > best[3] || (r[3] === best[3] && r[4] > best[4]))) best = r; }
+  if (born) { const b = best && petOf(P, best); L.push("\u{1F95A} " + pl(born, "new pet") + (b && b.tier >= 2 ? ". Best of the batch: " + b.name + " #" + b.id + ", " + an(TIER[b.tier]) + " " + TIER[b.tier] + " " + b.label : "")); }
+  const myth = W ? Object.keys(W.everMythic || {}).filter((id) => inR(+W.everMythic[id])).length : 0;
+  if (myth) L.push("\u2728 " + pl(myth, "pet went", "pets went") + " Mythic. Common now. Still hits. \u{1F5FF}");
+  const t = logTally(d.log || [], lo, hi), fights = W ? (W.fights || []).filter((f) => inR(f.block)) : [];
+  if (fights.length) { const f = fights[fights.length - 1], nm = (id) => { const r = P && rowById(P, id); return (r ? r[1] + " " : "") + "#" + id; }; L.push("\u{1F94A} " + pl(fights.length, "fight") + (fights.length > 1 ? ". Last one: " : ": ") + nm(f.winner) + " beat " + nm(f.loser)); }
+  const R = (d.raids || []).filter((r) => r && r.killBlock == null && !r.settled && r.result !== "escaped" && hi >= r.open && hi <= r.end).pop();
+  if (R && R.hp) L.push("\u2694\uFE0F " + ((d.bosses || {})[R.boss] || "The raid boss") + ": " + Math.max(1, Math.ceil(R.left / R.hp * 100)) + "% HP left" + (t.raids ? " after " + pl(t.raids, "hit") + " this hour" : "") + ", " + fmt(R.end - hi + 1) + " blocks to kill it");
+  const grave = [[t.raised, "rose as a zombie", "rose as zombies"], [t.eaten, "got eaten", "got eaten"], [t.back, "came back to life", "came back to life"], [t.gods, "rose as a GOD", "rose as GODS"]].filter((x) => x[0]).map((x) => fmt(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]));
+  if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
+  const busy = [[t.grind, "pet ground", "pets ground"], [t.spins, "gear spin"], [t.quests, "quest"], [t.dips, "pool dip"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  if (busy.length) L.push("\u{1F4A5} " + busy.join(", "));
+  if (W && W.cm && W.cm.current) { const s = W.cm.stage, hiT = s < 5 ? CM_T[s + 1] : null; if (hiT) L.push("\u{1F451} " + (d.cmName || "The community pet") + ": " + fmt(Math.max(0, hiT - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1]); }
+  L.push("", SWAMP_CLOSERS[h32(d.label + lo) % SWAMP_CLOSERS.length] + "\nxcpets.fun/live.html");
+  let text = noQuotes(L.join("\n")); if (text.length > 1000) text = text.slice(0, 990).replace(/\n[^\n]*$/, "") + "\nxcpets.fun";
+  const g = t.raised + t.eaten + t.back, mood = t.gods ? "grave" : myth ? "hatch" : R && t.raids ? "fight" : g >= 3 ? "grave" : fights.length >= 2 ? "fight" : n <= 2 ? "quiet" : born >= 20 ? "hatch" : "hour";
+  return { text, photoId: best && (best[3] | 0) >= 2 ? best[0] : null, mood };
+}
+/* ---------------------------------------------------------------- memes on update posts (Dec 4 2026, Jake: "use the memes in my ALLMEMES folder
+   for hatchbot update posts"). hatchbot/meme-moods.json (worker.js hands it in as opt.memes) sorts his memes by mood. The Swamp Report, the daily
+   recap and Keeper of the Week carry one that fits what happened; when Telegram refuses the meme, sendOne falls back to the pet picture, then text.
+   No new posts: the same posts, now with a picture. The last 40 picks are skipped so the group does not see the same meme twice in a few days. */
+export const MOOD_POOLS = { hour: ["burn", "feed", "update"], recap: ["update", "burn", "hatch", "flex"], keeper: ["keeper", "flex"] };
+export function memeFor(M, mood, seed, recent) {
+  if (!M || !M.moods) return null;
+  const pool = [].concat(...(MOOD_POOLS[mood] || [mood]).map((k) => M.moods[k] || []));
+  if (!pool.length) return null;
+  const skip = new Set(recent || []), fresh = pool.filter((f) => !skip.has(f)), list = fresh.length ? fresh : pool, file = list[h32(String(seed)) % list.length];
+  return { file, url: (M.base || SITE + "/hb-memes/") + file };
+}
+/* withMeme(it, M, mood, st): puts a fitting meme on a post (it.photo) and remembers it in st.mm so it is not picked again soon */
+export function withMeme(it, M, mood, st) {
+  const m = memeFor(M, mood, (it.keys && it.keys[0]) || it.type || "", st && st.mm);
+  if (!m) return it;
+  if (st) st.mm = (st.mm || []).concat([m.file]).slice(-40);
+  return Object.assign(it, { photo: m.url, meme: m.file });
+}
+function swampDue(st, nowMs) { const p = ctParts(nowMs); if (p.h < SWAMP_HOURS[0] || p.h > SWAMP_HOURS[1]) return null; const key = "swamp:" + p.date + ":" + p.h; return (st.swamp || {}).last === key ? null : { key, label: (p.h % 12 || 12) + " " + (p.h < 12 ? "AM" : "PM") + " CT" }; }
+export function routinePosts(P, W, st, C, nowMs, force, boot) {
   const R = C.routines || {}, t = ctParts(nowMs), out = [];
   st.rt = st.rt || { sent: {}, perDay: {}, last: {} };
   const ok = (name) => {
@@ -366,6 +442,7 @@ export function routinePosts(P, W, st, C, nowMs, force) {
     return true;
   };
   const push = (name, key, text, photoId, photoWait) => { if (st.rt.sent[key] && !force) return; out.push({ type: name, prio: 2, keys: [key], routine: name, block: P ? P.tip : 0, text, photoId, photoWait }); };
+  if (P && boot && ok("keeper")) { const k = keeperOfWeek(boot.rows, P, Math.min(P.tip, +boot.tip || P.tip)); if (k) push("keeper", "keeper:" + t.date, keeperText(k), k.pet.id); }
   if (P && ok("pet_of_day")) {
     const top = topPets(P, 50), recent = new Set(st.rt.potd || []), pool = top.filter((p) => !recent.has(p.id)), p = (pool.length ? pool : top)[h32(t.date) % (pool.length || top.length || 1)];
     if (p) push("pet_of_day", "potd:" + t.date, "\u{1F31F} Pet of the Day: " + p.name + " #" + p.id + ", " + an(TIER[p.tier]) + " " + TIER[p.tier] + " " + p.label + " with a \u2B50 Pet Score of " + p.score + " (rank #" + fmt(p.rank) + "). Look upon it \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id, p.id);
@@ -407,7 +484,7 @@ export function prevDay(nowMs) { const end = ctDayStart(nowMs); return [ctDaySta
    Pantry meals are not in the log, so recapFor adds pets.json's last meal to fedIds. */
 const nIn = (msg, re) => { const m = re.exec(String(msg || "")); return m ? +m[1] : 1; };
 export function logTally(log, lo, hi) {
-  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
+  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, resPets: 0, dust: 0, gods: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
   for (const e of log || []) {
     if (!e || !(e.block > lo && e.block <= hi)) continue;
     switch (e.kind) {
@@ -419,10 +496,10 @@ export function logTally(log, lo, hi) {
       case "raid": t.raids++; break;
       case "spart": t.offered += nIn(e.msg, /: (\d+) pieces? held/); break; /* pet:alt = one seance part of up to 3 pieces */
       case "pledge": t.offered++; break;
-      case "rpl": t.offered += nIn(e.msg, /pledged (\d+) to/); break;
+      case "rpl": t.resPets += nIn(e.msg, /pledged (\d+) to/); break; /* pets (or gear) thrown in for a zombie's Resurrection: NOT seance pieces (Dec 3 2026: 1,529 of them read as "altar offerings") */
       case "raise": t.raised++; break;
-      case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; break; /* a failed Resurrection logs the same kind: it turned to dust */
-      case "mgrise": t.back++; break;
+      case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; else t.dust++; break; /* a failed Resurrection logs the same kind: it turned to dust */
+      case "mgrise": t.gods++; break; /* a zombie that rose as a MYTHIC GOD is not a pet back to life */
       case "zfeed": t.eaten += nIn(e.msg, /ate (\d+) pet/); break;
       case "quest": if (!e.quest) t.quests++; break; /* "set off" lines; a quest coming home logs again with e.quest */
       case "fightDone": case "rumble": t.fights++; break; /* a challenge alone is not a fight yet */
@@ -497,8 +574,13 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   if (died) L.push("\u{1FAA6} " + (died === 1 ? "1 pet" : fmt(died) + " pets") + " passed on to the Pet Cemetery. Keep those bowls full. Or don't, and meet them again later \u{1F440}");
   /* the lines below count what happened, from the game's log (logTally); without the log they are left out, never guessed */
   const t = tl || {};
-  const grave = [[t.offered, "altar offering"], [t.raised, "zombie raised", "zombies raised"], [t.back, "pet back from the dead", "pets back from the dead"], [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
-  if (grave.length) L.push("\u{1F9DF} Graveyard shift: " + grave.join(", "));
+  /* Graveyard (Dec 3 2026, Jake: "Graveyard shift seems wrong ... whats the difference between zombies and pet back from dead? Why 1500
+     offerings?"). The counts were right but the words were not: "altar offerings" added seance pieces to the pets thrown in for
+     Resurrections (one burn threw in 1,000), and "zombies raised" vs "back from the dead" never said what each one is. One line per step. */
+  const grave = [[t.raised, "dead pet rose as a zombie", "dead pets rose as zombies"], [t.offered + t.resPets, "pet or gear sacrificed", "pets and gear sacrificed"], /* Jake Dec 3: seance offerings and Resurrection sacrifices are the same thing to players: one count */
+    [t.back, "zombie Resurrected back to life", "zombies Resurrected back to life"], [t.dust, "Resurrection failed (dust forever)", "Resurrections failed (dust forever)"], [t.gods, "zombie rose as a Mythic God", "zombies rose as Mythic Gods"],
+    [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const action = [[t.raids, "raid hit"], [t.grind, "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [t.dips, "pool dip"], [t.spins, "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (action.length) L.push("\u{1F4A5} " + action.join(", "));
   if (W.cm.current) { const s = W.cm.stage, hi = s < 5 ? CM_T[s + 1] : null; L.push("\u{1F451} " + cm + " is " + an(STAGE[s]) + " " + STAGE[s] + (hi ? ", " + fmt(Math.max(0, hi - W.cm.fed)) + " XCPETS of snacks to " + STAGE[s + 1] : "")); }
@@ -580,7 +662,7 @@ async function drain(env, st, C, nowMs, tg) {
   try { const r = await sendOne(env, it, tg); if (!r.ok) console.log("auto post failed", it.type, r.status); } catch (e) { console.log("auto post error", it.type, e && e.message); }
   return 1;
 }
-const anyOn = (C) => Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
+const anyOn = (C) => C.fast === true || C.swamp === true || Object.values(C.chain || {}).some((v) => v === true) || C.ties === true || C.spamcity === true || (C.warnings || {}).feed_lag === true || Object.values(C.routines || {}).some((v) => v === true) || C.recap === true;
 
 /* One cron run. Posts at most one queued item per run (cron is every 2 minutes); looks at the chain every watch_every_min. */
 export async function autoTick(env, C, tg, nowMs, opt) {
@@ -599,15 +681,42 @@ export async function autoTick(env, C, tg, nowMs, opt) {
     enqueue(st, res.posts || [], nowMs); res.queued = (res.posts || []).length; delete res.posts;
     if (stateSig(st) !== before) { await saveState(env, st); res.saved = true; }
   }
+  if (res.fastDue && res.fastDue.length) { res.fast = await fastPost(env, st, res.fastDue, res.fastTip, nowMs, tg); delete res.fastDue; await saveState(env, st); }
+  delete res.fastDue; delete res.fastTip;
+  if (res.swamp) { const it = res.swamp; delete res.swamp; if (await claimPost(env, it)) { try { const r = await sendOne(env, it, tg); res.swampSent = !!(r && r.ok); if (!res.swampSent) console.log("swamp report failed", r && r.status); } catch (e) { console.log("swamp report error", e && e.message); } } }
   res.sent = await drain(env, st, C, nowMs, tg);
   return res;
+}
+/* ---------------------------------------------------------------- fast lane (hatchbot/fast.mjs)
+   The Worker's own claims live in ONE KV key (hb:fast), written only when a big moment is claimed: a few writes a week. */
+const FAST_KV = "hb:fast";
+async function fastClaims(env) { const K = kv(env); if (!K) return undefined; try { return JSON.parse(await K.get(FAST_KV) || "null") || {}; } catch (e) { return undefined; } }
+/** claimKeys(env, keys, by, nowMs): POST /claim (the announcer, by 'gh') and the Worker's own posts (by 'cf'). Returns the keys the other side has,
+    or null when the store could not be read (then the Worker posts nothing: the announcer will). */
+export async function claimKeys(env, keys, by, nowMs) {
+  const all = await fastClaims(env); if (all === undefined) return null;
+  const before = JSON.stringify(all), taken = FAST.claim(all, keys, by, nowMs);
+  if (JSON.stringify(all) !== before && !env.__dry) await kv(env).put(FAST_KV, JSON.stringify(all));
+  return taken;
+}
+async function fastPost(env, st, due, tip, nowMs, tg) {
+  let sent = 0;
+  for (const e of due) {
+    const taken = await claimKeys(env, [e.key], "cf", nowMs);
+    if (taken === null) { console.log("fast lane: claims unreadable, leaving " + e.key + " to the announcer"); continue; }
+    FAST.done(st.fast, e.key); /* posted, or the announcer has it: never again */
+    if (taken.length) continue;
+    try { const r = await sendOne(env, { text: e.text + FAST.lateLine(e.block, tip), photoId: e.petId || null }, tg); if (r && r.ok) sent++; else console.log("fast lane post failed", e.key, r && r.status); }
+    catch (err) { console.log("fast lane post error", e.key, err && err.message); }
+  }
+  return sent;
 }
 /* Look at the feeds once and return new posts. First look for each part records the state and posts nothing. */
 export async function watch(st, C, nowMs, opt) {
   opt = opt || {};
   const ch = C.chain || {}, wantChain = C.__all || Object.values(ch).some((v) => v === true), wantRt = C.__all || Object.values(C.routines || {}).some((v) => v === true);
   const out = { posts: [] }, meta = await loadMeta();
-  const needP = wantChain || wantRt || C.recap === true, needW = wantChain || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
+  const needP = wantChain || wantRt || C.recap === true || C.fast === true || C.swamp === true, needW = wantChain || C.fast === true || C.swamp === true || (C.routines || {}).fight_night === true || C.recap === true || C.__all;
   let P = null, W = null;
   if (needW) W = await loadWorld(); /* world first: its big root.json is dropped before pets.json is parsed (Worker memory is 128 MB) */
   if (needP) P = await (opt.pets || loadPets)(); /* opt.pets lets worker.js share its cached pet list instead of holding two copies */
@@ -630,9 +739,11 @@ export async function watch(st, C, nowMs, opt) {
   }
   if ((C.warnings || {}).feed_lag === true || C.__all) out.posts.push(...lagPosts(meta, await chainTip(), st, C));
   if (wantRt) {
-    const rp = routinePosts(P, W, st, C, nowMs, opt.forceRoutines);
+    const t0 = ctParts(nowMs), wantKeeper = (C.routines || {}).keeper === true && (opt.forceRoutines || (t0.wd === ROUTINES.keeper.weekday && t0.h === ROUTINES.keeper.hour_ct && !((st.rt || {}).sent || {})["keeper:" + t0.date]));
+    let boot = null; if (wantKeeper && P) try { boot = await getJson(SITE + "/api/boot.json", 60); } catch (e) { out.keeperError = e.message; } /* boot.json only on the one Sunday hour */
+    const rp = routinePosts(P, W, st, C, nowMs, opt.forceRoutines, boot);
     if (!st.rtInit && !opt.forceRoutines) { st.rtInit = nowMs; rp.forEach((x) => { st.rt.sent[x.keys[0]] = nowMs; }); out.routinesBaseline = rp.length; } /* first look: posts nothing */
-    else out.posts.push(...rp);
+    else out.posts.push(...rp.map((x) => x.type === "keeper" ? withMeme(x, opt.memes, "keeper", st) : x));
   }
   if (C.recap === true) {
     const p = ctParts(nowMs);
@@ -640,11 +751,32 @@ export async function watch(st, C, nowMs, opt) {
     if (p.h >= (C.recap_hour_ct || 8) && p.h < 12 && st.recapDay !== p.date) {
       const boot = await getJson(SITE + "/api/boot.json", 60), rlog = await loadRecentLog(W);
       const r = await recapFor(prevDay(nowMs), P, W, meta, boot, rlog, { noLog: p.h >= 11 }); /* last hour of the window: post without the log's lines */
-      if (r.text) { st.recapDay = p.date; out.posts.push({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }); }
+      if (r.text) { st.recapDay = p.date; out.posts.push(withMeme({ type: "recap", prio: 0, keys: ["recap:" + p.date], block: r.blocks[1], text: r.text, photoId: r.photoId || undefined }, opt.memes, "recap", st)); }
       else out.recapWait = r.wait;
     }
   }
+  /* Swamp Report: its own lane (out.swamp), sent by autoTick right away, never through the small-news queue */
+  if (C.swamp === true && P && W) {
+    const due = swampDue(st, nowMs);
+    if (due) try {
+      const boot = await getJson(SITE + "/api/boot.json", 60), tip = Math.min(P.tip, +boot.tip || P.tip), lo = Math.max((st.swamp || {}).tip || 0, tip - 12);
+      st.swamp = { last: due.key, tip: Math.max(tip, (st.swamp || {}).tip || 0) };
+      if (tip > lo) { const rlog = await loadRecentLog(W); let raids = []; try { raids = (await getJson(W.folder + "view/summary.json", 60)).raids || []; } catch (e) { }
+        const r = swampReport({ lo, hi: tip, rows: boot.rows, P, W, log: rlog ? rlog.log : [], raids, bosses: (opt.fastNames || {}).bosses, label: due.label, cmName: cmName(meta, W) });
+        if (r) out.swamp = withMeme(Object.assign({ type: "swamp", keys: [due.key] }, r), opt.memes, r.mood, st); else out.swampQuiet = due.key; }
+    } catch (e) { out.swampError = String(e && e.message || e); }
+  }
   if (C.fomo !== false) withFomo(out.posts, fomoState(W, P, st));
+  /* fast lane: the biggest moments in the published world, posted by the Worker when the GitHub announcer has not claimed them in time */
+  if (C.fast === true && W && W.folder && P) {
+    try {
+      st.fast = st.fast || {};
+      const summary = await getJson(W.folder + "view/summary.json", 60), rlog = await loadRecentLog(W);
+      const evs = FAST.events({ summary, log: rlog ? rlog.log : [], pet: (id) => petOf(P, rowById(P, +id)), names: opt.fastNames || {} });
+      const r = FAST.step(st.fast, evs, Math.max(W.tip, +summary.tip || 0), nowMs, C.limits.fast_wait_min);
+      if (r.first) out.fastBaseline = evs.length; else if (r.due.length) { out.fastDue = r.due; out.fastTip = Math.max(W.tip, P.tip); }
+    } catch (e) { out.fastError = String(e && e.message || e); }
+  }
   return out;
 }
 
@@ -670,7 +802,7 @@ export async function preview(C, opts) {
   add(lagPosts({ blockHeight: meta.blockHeight }, meta.blockHeight + 20, { lag: { state: "ok", n: 1 } }, lagC), "sample: feed 20 blocks behind");
   add(lagPosts({ blockHeight: meta.blockHeight }, meta.blockHeight, { lag: { state: "behind", n: 3 } }, lagC), "sample: caught up");
   out.push({ type: "feed_lag_now", note: "live check", lag: (await chainTip()) - meta.blockHeight });
-  add(routinePosts(P, W, {}, C, now, true), "routines, forced now (normally at their CT hour)");
-  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot, await loadRecentLog(W)); if (r.text) add([{ type: "recap", text: r.text, photoId: r.photoId }], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
+  const pst = {}; add(routinePosts(P, W, {}, C, now, true).map((x) => x.type === "keeper" ? withMeme(x, opts.memes, "keeper", pst) : x), "routines, forced now (normally at their CT hour)");
+  try { const boot = await getJson(SITE + "/api/boot.json", 60), r = await recapFor(prevDay(now), P, W, meta, boot, await loadRecentLog(W)); if (r.text) add([withMeme({ type: "recap", keys: ["recap:preview"], text: r.text, photoId: r.photoId }, opts.memes, "recap", pst)], "recap for the previous CT day, blocks " + r.blocks.join("-")); else out.push({ type: "recap", wait: r.wait }); } catch (e) { out.push({ type: "recap", error: e.message }); }
   return { tips: { meta: meta.blockHeight, pets: P.tip, world: W.tip }, communityPet: cmName(meta, W), posts: out };
 }

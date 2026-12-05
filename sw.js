@@ -120,7 +120,10 @@ function cacheFirst(req) {
   return caches.open(CACHE).then(function (cache) {
     return cache.match(req).then(function (hit) {
       if (hit) return hit;
-      return fetch(req).then(function (res) { return put(cache, req, res); });
+      /* Dec 3 2026: one failed download (phone network drop) used to fail the script for good: rjs/config.js missing broke every
+       * chain and wallet script after it ("reading 'read'" / "reading 'network'"). Ask once more after a short pause first. */
+      return fetch(req).catch(function () { return new Promise(function (r) { setTimeout(r, 300); }).then(function () { return fetch(req); }); })
+        .then(function (res) { return put(cache, req, res); });
     });
   });
 }
