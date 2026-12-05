@@ -102,11 +102,14 @@ else { const bz = V.cemCountPick(w0, who, zomb.id, nb), meal = bz[0].slice(0, 30
   } else { /* Dec 5 2026: from ONE SACRIFICE a pledge is a sacrifice that fills the halo bar (pets used at once, nothing held); 20 Legendaries
      * overfill any bar and are refused whole, so pledge the most the bar still takes (the check before signing says how many) */
     const L = V.cemCountPick(w0, who, zomb.id, nb, 'rpl')[3]; let rp = null, n;
-    for (n = Math.min(L.length, 20); n >= 1 && !rp; n--) { const q = V.cemCountPlan(w0, 'rpl', zomb.id, L.slice(0, n).map(p => p.id), who, nb); if (q && q.length === 1 && !V.sendBlock(w0, q[0], tip, { me: who })) rp = q; }
+    for (n = Math.min(L.length, 20); n >= 1 && !rp; n--) { const q = V.cemCountPlan(w0, 'rpl', zomb.id, L.slice(0, n).map(p => p.id), who, nb); if (q && q.length === 1 && !V.sendBlock(w0, q[0], tip, { me: who, pending: [zp[0].tag] })) rp = q; } /* the meal above is still on its way: the check counts it */
+    let ai = Math.min(L.length, 20); while (ai > 1 && !(V.cemCountPlan(w0, 'rpl', zomb.id, L.slice(0, ai).map(p => p.id), who, nb) || []).every(q => !V.sendBlock(w0, q, tip, { me: who }))) ai--;
+    const big = V.cemCountPlan(w0, 'rpl', zomb.id, L.slice(0, ai).map(p => p.id), who, nb);
+    if (big && big.length === 1 && (!rp || rp[0].ids.length < ai)) ok(/would add nothing.*on their way/.test(V.sendBlock(w0, big[0], tip, { me: who, pending: [zp[0].tag] }) || ''), 'a pledge of ' + ai + ' that passes alone is refused while the meal to the same zombie is still on its way (' + V.sendBlock(w0, big[0], tip, { me: who, pending: [zp[0].tag] }) + ')');
     let wz = run([zr], nb); const ez = wz.log.find(x => x.tx === zr.tx_hash), eaten = meal.filter(id => wz.byId[id].released);
     ok(ez && ez.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the zombie eats exactly the 35 pets (' + (ez && ez.msg.slice(0, 60)) + ')');
     if (!rp) console.log('     skip pledge by count: zombie #' + zomb.id + '\'s halo bar takes no Legendary now');
-    else { wz = null; const rr = row(who, rp[0].tag, nb, rp[0].amount); wz = run([rr], nb); /* on its own: the meal above fills part of the bar too */ const er = wz.log.filter(x => x.block === nb && x.petId === zomb.id).slice(-1)[0];
+    else { wz = null; const rr = row(who, rp[0].tag, nb, rp[0].amount); wz = run([zr, rr], nb); /* same block as the meal: what passed the check with the meal pending must land (Dec 5: it was refused, burned for nothing) */ const er = wz.log.filter(x => x.tx === rr.tx_hash)[0];
       ok(/^pet:rr:.*:L\d+$/.test(rp[0].tag) && rp[0].ids.every(id => wz.byId[id].released), 'Resurrection pledge by count ' + rp[0].tag + ' = one burn, passes the check, and its ' + rp[0].ids.length + ' Legendaries are sacrificed (' + (er && er.msg) + ')'); } }
 }
 V._setCemCountActivation(null);
