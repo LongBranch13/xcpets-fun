@@ -15,7 +15,7 @@
   var cssDone = false;
   function css() { if (cssDone) return; cssDone = true; var s = document.createElement('style');
     s.textContent = '#bdPanel .bd-row{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}#bdPanel .bd-c{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:88px;padding:6px;border:2px solid #4a3a62;border-radius:8px;background:#1a1530;color:inherit;font:inherit;font-size:12px;cursor:pointer}' +
-      '#bdPanel .bd-c.on{border-color:#ffd23f;background:#2a2140}#bdPanel .bd-c[disabled]{opacity:.45;cursor:default}#bdPanel .bd-c canvas{width:64px;height:64px;image-rendering:pixelated}#bdPanel .bd-note{font-size:12px;opacity:.85;margin:4px 0 0}' +
+      '#bdPanel .bd-c.on{border-color:#ffd23f;background:#2a2140}#bdPanel .bd-c[disabled]{cursor:default}#bdPanel .bd-c[disabled]:not(.on){opacity:.45}#bdPanel .bd-c canvas{width:64px;height:64px;image-rendering:pixelated}#bdPanel .bd-note{font-size:12px;opacity:.85;margin:4px 0 0}' +
       '.bd-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:9999}.bd-modal>div{background:#1a1530;border:3px solid #000;border-radius:10px;padding:16px;max-width:420px;color:#efe7ff}';
     document.head.appendChild(s); }
   /* rows(V, p, b): every backdrop with whether this pet has it */
