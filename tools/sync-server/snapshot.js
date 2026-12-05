@@ -226,6 +226,8 @@ async function buildSnapshot(opts) {
   if (checkpoint) manifest.checkpoint = checkpoint;
   /* Paged grave index (display only). Same replayed world, compact rows, one shard per 2,000 graves.
    * Cemetery pages fetch a page from /xp/v1/graves. This does not change the world digest or the rules. */
+  /* test rigs only (tools/layout-check/rig.js --giant): change the world the view files are written from (never the digest or checkpoint) */
+  if (opts.mutate && world) opts.mutate(world, ctx);
   if (opts.outDir && world && opts.views !== false) {
     try {
       const graves = require('./graves');

@@ -46,7 +46,7 @@
    * pet in its first frame, so breed.html froze 2-3 s on load. A pet not built yet is skipped for that frame and appears a frame later. */
   var SPRN = 0;
   function spr(p, sil) { var k = p.id + (sil ? 's' : ''); if (SPR[k]) return SPR[k]; if (SPRN++ > 0) return []; var out = [];
-    try { var fr = window.V2Render.petFrames(p, S.w); fr.forEach(function (f) { var c = document.createElement('canvas'); c.width = c.height = 32; window.V2Render.paint(c, f); var g0 = c.getContext('2d'), id = g0.getImageData(0, 0, c.width, c.height), d = id.data, r0 = d[0], g1 = d[1], b0 = d[2]; /* key out the sprite's backdrop (corner colour) */
+    try { var fr = window.V2Render.petFramesSoon ? window.V2Render.petFramesSoon(p, S.w) : window.V2Render.petFrames(p, S.w); if (!fr) return []; /* picture worker (Dec 3 2026): a hybrid is drawn in the background; this pet appears when it is ready */ fr.forEach(function (f) { var c = document.createElement('canvas'); c.width = c.height = 32; window.V2Render.paint(c, f); var g0 = c.getContext('2d'), id = g0.getImageData(0, 0, c.width, c.height), d = id.data, r0 = d[0], g1 = d[1], b0 = d[2]; /* key out the sprite's backdrop (corner colour) */
       for (var q = 0; q < d.length; q += 4) if (Math.abs(d[q] - r0) + Math.abs(d[q + 1] - g1) + Math.abs(d[q + 2] - b0) < 12) d[q + 3] = 0; g0.putImageData(id, 0, 0);
       if (sil) { var g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = sil; g.fillRect(0, 0, c.width, c.height); } out.push(c); }); } catch (e) { out = []; }
     if (Object.keys(SPR).length > 80) SPR = {}; return (SPR[k] = out); }
@@ -96,7 +96,7 @@
     nm: function (p) { return '#' + p.id + (p.name ? ' ' + p.name : ''); },
     facts: function () { var w = S.w; if (!w) return []; if (G.ft === w) return G.f; var V = window.V2Rules || {}, tip = w.tip || 0, out = [];
       var kids = bredKids(w);
-      var today = 0; for (var ti = 0; ti < kids.length; ti++) if (tip && tip - (kids[ti].hatchBlock || 0) <= 144) today++; var live = (w.breedReqs || []).filter(function (r) { return !r.used && (!tip || tip - r.block <= (V.BREED_WINDOW || 144)); });
+      var today = 0; for (var ti = 0; ti < kids.length; ti++) if (tip && tip - (kids[ti].hatchBlock || 0) <= 144) today++; var live = (w.breedReqs || []).filter(function (r) { return reqLive(r, tip); });
       if (kids[0]) { var k = kids[0], hy = V.isHybrid && V.isHybrid(k.species); out.push('Newest egg: ' + G.nm(k) + ', ' + (V.petSpeciesLabel ? V.petSpeciesLabel(k) : k.species) + (hy ? ' hybrid!' : '.')); }
       out.push(today ? today + (today === 1 ? ' egg' : ' eggs') + ' checked out today.' : 'No eggs today. Slow night, pls.');
       if (live.length) out.push(live.length + (live.length === 1 ? ' guest is' : ' guests are') + ' waiting on a date.');
@@ -243,6 +243,9 @@
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden) halt(); else kick(); });
   /* One breedPicker for this world + owner + parent A. Rare Room and every other place used to run it on each refresh even when Gooby was hidden. */
   var PK = { w: null, k: '', v: null };
+  /* motel audit (Dec 3 2026): the breed price with every decimal. V2Rules.uiBreedFeeStr keeps 3 (5.23125 -> 5.231) and the halving script wrote 5.23125 on the same button, so the label flipped; both rounded amounts were underpaid at block 978,109. */
+  function feeStr() { var V = window.V2Rules; return V && V.uiBreedFee ? Number(V.uiBreedFee()).toLocaleString('en-US', { maximumFractionDigits: 8 }) : '690'; }
+  function reqLive(r, tip) { return window.V2UI && V2UI.reqLive ? V2UI.reqLive(r, tip) : !!r && !r.used && !(tip && tip - r.block > ((window.V2Rules && V2Rules.BREED_WINDOW) || 144)); } /* motel audit (Dec 3 2026): the rules' own request window (landing block, game clock), one function in v2.js */
   function picker(w, owner, tip, selA, pend) { var V = window.V2Rules; if (!V || !V.breedPicker || !w) return { mine: [], partners: [] };
     var pk = ''; if (pend) { var ks = Object.keys(pend); if (ks.length) pk = ks.sort().join(','); }
     var k = (tip || 0) + '|' + (owner || '') + '|' + (selA == null ? '' : selA) + '|' + pk + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + (w.pets ? w.pets.length : 0); /* one-search (Nov 24 2026): a looked-up pet is pushed into this same world object, so the cache must notice it (it used to keep the old partner list, and the pet never showed) */
@@ -259,7 +262,7 @@
   function state(w, a, b, ME) { var A = a ? w.byId[a] : null, B = b ? w.byId[b] : null, kid = null, st = 'empty';
     if (A && B) { var pair = [String(A.id), String(B.id)].sort().join(':');
       kid = kidOf(w, pair);
-      var tip = w.tip, live = function (r) { return !r.used && (tip == null || tip - r.block <= (window.V2Rules.BREED_WINDOW || 144)); }, req = (w.breedReqs || []).some(function (r) { return live(r) && r.a === A.id && r.b === B.id; }), inc = (w.breedReqs || []).some(function (r) { return live(r) && r.a === B.id && r.b === A.id; });
+      var tip = w.tip, live = function (r) { return reqLive(r, tip); }, req = (w.breedReqs || []).some(function (r) { return live(r) && r.a === A.id && r.b === B.id; }), inc = (w.breedReqs || []).some(function (r) { return live(r) && r.a === B.id && r.b === A.id; });
       st = kid && S.fresh === pair ? 'open' : req ? 'half' : inc ? 'invite' : 'both'; }
     else if (A || B) st = 'one';
     return { A: A, B: B, kid: kid, st: st }; }
@@ -307,7 +310,7 @@
       UXB.browsePets('br' + sd, { title: sd === 'A' ? 'Pick Guest 1 (your pet)' : 'Pick Guest 2 (the date)', okLabel: '✅ Can breed now', pets: src.map(function (x) { return x.p; }), why: function (p) { return why[p.id] || null; },
         onPick: function (id) { var k = String(id); S.fresh = null; document.getElementById(sd === 'A' ? 'bA' : 'bB').value = k; if (sd === 'A' && document.getElementById('bB').value === k) document.getElementById('bB').value = '';
           S.pickSide = sd === 'A' && !document.getElementById('bB').value ? 'B' : null; S.bubble = 'Room #' + k + '? Gooby pls.'; S.lt = G.it = performance.now(); U.render(); } }); };
-    var bell = document.getElementById('bGo'); if (bell) { var acc = s.st === 'invite'; bell.setAttribute('data-breed-accept', acc ? '1' : '0'); bell.textContent = (acc ? 'Accept check-in · ' : 'Check in · ') + (window.V2Rules && V2Rules.uiBreedFeeStr ? V2Rules.uiBreedFeeStr() : '690'); bell.disabled = !(s.A && s.B) || s.st === 'open'; }
+    var bell = document.getElementById('bGo'); if (bell) { var acc = s.st === 'invite'; bell.setAttribute('data-breed-accept', acc ? '1' : '0'); bell.textContent = (acc ? 'Accept check-in · ' : 'Check in · ') + feeStr(); bell.disabled = !(s.A && s.B) || s.st === 'open'; }
     /* easy flow is the visible picker (48 cards). The desk picker used to build a record for every breedable pet.
      * v2.js renders once before v2-easy-flows.js adds .ez-on, so the mount waits one turn and then skips if the easy flow claimed the desk. */
     if (document.getElementById('breedPanel') && document.getElementById('breedPanel').classList.contains('ez-on')) return;
@@ -379,7 +382,7 @@
     var isHy = function (c) { return !!(V.isHybrid && V.isHybrid(c.species)); }, myStay = function (c) { return mineP(c.id) || mineP(c.parents[0]) || mineP(c.parents[1]); };
     var isWow = function (c) { return !!gbMoment(w, c); };
     var L = BK.ch === 'wow' ? all.filter(isWow) : BK.ch === 'hyb' ? all.filter(isHy) : BK.ch === 'mine' ? all.filter(myStay) : all;
-    var live = (w.breedReqs || []).filter(function (r) { return !r.used && (!tip || tip - r.block <= (V.BREED_WINDOW || 144)); });
+    var live = (w.breedReqs || []).filter(function (r) { return reqLive(r, tip); });
     var wait = live.filter(function (r) { return BK.ch !== 'mine' || mineP(r.a) || mineP(r.b); }).sort(function (p, q) { var fm = function (r) { return mineP(r.b) && !mineP(r.a) ? 1 : 0; }; return fm(q) - fm(p) || q.block - p.block; }); /* requests for my pets first */
     var today = all.filter(function (c) { return tip && tip - (c.hatchBlock || 0) <= 144; }).length, hyb = all.filter(isHy).length, wowN = all.filter(isWow).length;
     var wide = (el.clientWidth || (el.parentNode && el.parentNode.clientWidth) || 0) >= 720, per = 6; /* goobys-lost (Nov 23 2026): 6 stays a page on phones too, like the v2 book */
@@ -399,7 +402,7 @@
     var empty = { all: 'No guests yet. Be the first.', wow: 'No big moments yet. Gooby is waiting.', hyb: 'No hybrids yet. Mix two species to make one.', mine: 'None of my pets have stayed here yet. Pick two guests above.' }[BK.ch] || '';
     var body;
     if (reg) body = regulars(w, all, ME);
-    else { var waitH = BK.page === 0 && wait.length ? '<div class="gb-post"><b>🛎️ Waiting at the desk</b>' + wait.slice(0, 3).map(function (r) { var left = tip ? Math.max(0, (V.BREED_WINDOW || 144) - (tip - r.block)) : null;
+    else { var waitH = BK.page === 0 && wait.length ? '<div class="gb-post"><b>🛎️ Waiting at the desk</b>' + wait.slice(0, 3).map(function (r) { var left = tip && window.V2UI && V2UI.reqLeft ? V2UI.reqLeft(r, tip) : tip ? Math.max(0, (V.BREED_WINDOW || 144) - (tip - r.block)) : null;
         var forMe = mineP(r.b) && !mineP(r.a); return '<div class="gb-row gb-wait' + (forMe ? ' gb-me' : '') + '"><div class="gb-pics">' + gbSpr(w.byId[r.a]) + '<span class="gb-op">♥</span>' + gbSpr(w.byId[r.b]) + '</div><div class="gb-txt"><span class="gb-main">' + (forMe ? '💌 <b>For you:</b> ' : '') + gbName(w, r.a) + ' is waiting for ' + (forMe ? 'your ' : '') + gbName(w, r.b) + '</span><span class="gb-meta">' + (left != null ? 'key expires in ' + left + ' blocks (~' + Math.max(1, Math.round(left / 6)) + ' h)' : 'checked in at block ' + Number(r.block).toLocaleString('en-US')) + '</span></div></div>'; }).join('') + '</div>' : '';
       var rows = P.map(stay), half = wide ? Math.ceil(per / 2) : per;
       body = !rows.length ? '<div class="gb-page">' + waitH + '<div class="gb-row gb-empty">' + empty + '</div></div>' : '<div class="gb-page">' + waitH + rows.slice(0, half).join('') + '</div>' + (wide ? '<div class="gb-page">' + (rows.slice(half).join('') || '<div class="gb-row gb-empty gb-end">The end. For now. Gooby pls.</div>') + '</div>' : ''); }

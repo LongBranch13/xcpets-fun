@@ -216,6 +216,7 @@ function hands(pg) {
       if (got.n && !opts.quiet) ok(where + ': ' + got.n + ' Mythic outline(s) on their pets'); return got.n; },
     async burns() { return L.burns(pg); },
     async sign(why) { const t = await now(pg); await L.clearBurns(pg); if (!(await H.press('#cfYes', why + ': Sign & burn', { wait: 1500 }))) return []; let b = [];
+      if (await pg.evaluate(() => /^\W*Yes, burn/.test((document.getElementById('cfYes') || {}).textContent || ''))) { ok(why + ': big burn asks a second tap'); if (!(await H.press('#cfYes', why + ': Yes, burn (second tap)', { wait: 1500 }))) return []; } /* big-burn (Dec 3 2026): 1,000+ XCPETS and 10%+ of the wallet signs on the second tap */
       for (let i = 0; i < 20; i++) { b = await H.burns(); const done = await pg.evaluate(() => /sent from|✓/.test((document.getElementById('pgt') || {}).textContent || '')); if (done) break; await pg.waitForTimeout(500); }
       await H.freezes(t, why + ' signing'); return b; },
   };

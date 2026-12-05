@@ -44,7 +44,14 @@
   /* real-wallet only buttons (tokenize, gift, sell, post to X): not part of practice */
   var REAL_ONLY = /^(🎟 ?Tokenize|🎁 ?Gift|𝕏 ?Post|🎞️ ?Save GIF|🏷️ ?Sell|💸 ?Sell|Sell\b|List for sale|Make an offer)/;
   function tidyReal() { [].forEach.call(document.querySelectorAll('main button:not([data-px]), main a.btn:not([data-px]), #petOverlay button:not([data-px])'), function (b) { b.setAttribute('data-px', '1'); if (REAL_ONLY.test((b.textContent || '').trim())) { b.hidden = true; b.style.display = 'none'; } }); }
-  function tidyFee() { var f = $('cfFee'); if (f && /^network fee/.test(f.textContent || '')) f.textContent = 'No network fee: practice burns are free and pretend.'; }
+  function tidyFee() { var f = $('cfFee'); if (f && /^network fee/.test(f.textContent || '')) f.textContent = 'No network fee: practice burns are free and pretend.';
+    /* new-player audit (Dec 3 2026): the real fee picker (Economy / Normal / Fast, sats) sat right under 'No network fee' and read as a cost */
+    [].forEach.call(document.querySelectorAll('#confirmBox .nfee'), function (n) { if (n.style.display !== 'none') n.style.display = 'none'; }); }
+  /* new-player audit (Dec 3 2026): 'Hatch more' under the practice reveal led to 'One practice pet per browser' (a dead end).
+   * Once the practice pet is out, that button is the way to a real pet: the start-for-real card on Play (js/v2-first-visit.js). */
+  function tidyMore() { var b = $('packHatchMore'); if (!b || XP.state().stats.hatched < 1) return; if (b.textContent !== '🔌 Hatch a real one') { b.textContent = '🔌 Hatch a real one'; b.title = 'Your practice pet stays here. Opens the three steps to a real pet.'; } }
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('#packHatchMore'); if (!b || XP.state().stats.hatched < 1) return;
+    e.preventDefault(); e.stopPropagation(); window.__pxAllowReal = 1; location.href = 'play.html?connect=1#hatchPanel'; }, true);
   function tidyConfirm() { var y = $('cfYes'); if (!y) return; if (/Sign & burn|Confirm breed · sign/i.test(y.textContent || '')) y.textContent = 'Pretend burn, free'; }
   function tidyCoach() { [].forEach.call(document.querySelectorAll('.tut-tip, .tut-card'), function (t) { var w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) { if (/wallet asks you to sign/i.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Your wallet asks you to sign\.?/i, 'This hatch is pretend. Nothing is signed.'); } }); }
   /* the picture itself says PRACTICE, so a screenshot of the pet cannot pass as a real one */
@@ -59,7 +66,7 @@
     e.preventDefault(); e.stopPropagation();
     msg('One practice pet per browser. Reset the practice pet if you want a new one.');
   }, true);
-  try { new MutationObserver(function () { tidyToasts(); tidyPgt(); tidyFee(); tidyConfirm(); tidyCoach(); tidyReal(); onePet(XP.state()); veil(); stampShare(); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
+  try { new MutationObserver(function () { tidyToasts(); tidyPgt(); tidyFee(); tidyMore(); tidyConfirm(); tidyCoach(); tidyReal(); onePet(XP.state()); veil(); stampShare(); }).observe(document.body, { childList: true, subtree: true, characterData: true }); } catch (e) {}
   veil(); stampShare();
   document.addEventListener('click', function (e) { var a = e.target && e.target.closest && e.target.closest('a[href*="mempool.space"], a[href*="xcp.io"], a[href*="horizon.market"]'); if (a) { e.preventDefault(); e.stopPropagation(); msg('That link opens a real chain page. Practice burns never leave this browser.'); } }, true);
   /* stay inside practice: the pet page and the game places (arena, Rare Room, breeding motel) have practice copies */

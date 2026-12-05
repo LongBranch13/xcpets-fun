@@ -23,6 +23,9 @@ const A = process.argv.slice(2), opt = (k, d) => { const i = A.indexOf(k); retur
 const ROOT = path.resolve(__dirname, '../..');
 const BASE = opt('--base', 'https://xcpets.fun').replace(/\/+$/, ''), SYNC = opt('--sync', '').replace(/\/+$/, '');
 const OUT = path.resolve(ROOT, opt('--out', 'previews/sitetour')), SHOTS = A.includes('--shots');
+/* --cpu N (Dec 3 2026, gmoney's "Page Unresponsive"): slow the CPU N times from the first byte, the way a phone plays. The tour ran the
+ * biggest wallets at full desktop speed, so their freezes never crossed --freeze. The workflow uses 4 for the big wallets on phone. */
+const CPU = +opt('--cpu', 1);
 const MAXP = +opt('--max-press', 70), FREEZE = +opt('--freeze', 2000), FREEZE_LOAD = +opt('--freeze-load', 4000);
 /* Every kind of player (Jake, Nov 28 2026: "it should work for new players and old, rich in xcpets and poor", small and very, very large
  * wallets). --as picks one; view-only for all of them. Counts from api/pets.json at block 977,987. */
@@ -100,6 +103,7 @@ async function context(browser, size) {
 /* ---------------------------------------------------------------- one page */
 async function watch(pg) {
   const log = { errors: [], bad: [] };
+  if (CPU > 1) { try { const cd = await pg.context().newCDPSession(pg); await cd.send('Emulation.setCPUThrottlingRate', { rate: CPU }); } catch (e) { } }
   pg.on('pageerror', e => log.errors.push(String(e.message || e).slice(0, 200) + ' @ ' + String(e.stack || '').split('\n').slice(1, 4).map(x => x.trim().replace(/\?v=[^:]+/, '').replace(BASE + '/', '')).join(' < ')));
   pg.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_|blockedbyclient|Site tour robot/.test(m.text())) log.errors.push('console: ' + m.text().slice(0, 200)); });
   /* a missing script, style, picture or page is broken; a data read the page handles itself (t/<id>.json exists only for tokenized pets)

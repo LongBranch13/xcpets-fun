@@ -100,7 +100,7 @@
       var ch = -1; d.outs.forEach(function (x, i) { if (!x.opReturn && (res.btc_change == null || x.value === Number(res.btc_change))) ch = i; });
       lastChange = ch >= 0 && txid ? { u: txid + ':' + ch, at: t } : null; } catch (e) { /* undecodable: keep going, node view only */ } saveSpent();
   }
-  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } }
+  function setMe(a) { try { store.setItem(ME_KEY, a); store.setItem(ADDR_KEY, a); } catch (e) { } try { if (a) document.documentElement.classList.remove('no-me', 'fv-new'); } catch (e) { } } /* boot-look no-me: a wallet now = its pet bars show */
   /* wallet-one-window (2026-10-22): XCP Wallet opens a NEW extension window (chrome.windows.create) for every connect/sign request the page makes;
    * the page cannot name, focus or reuse that window. So never have two wallet requests open at once: concurrent connects share one promise,
    * and a second burn while one is waiting for approval is refused with a hint instead of opening another window. */
@@ -341,9 +341,16 @@
    * refusal that many players hit reaches Jake as a page alert. Other checks belong here, in signGate, never in a second gate.
    * Test: node tools/sign-gate-test.js (each of today's three bugs is replayed against it). */
   var GATE_MIN_TIP = 970000, GATE_LAG = 1, GATE_LOW = 0.8, GATE_CUSTOM_LOW = 1 / 3, GATE_HIGH = 2, GATE_RAW_MS = 60000, gateRaw = null;
+  /* Dec 3 2026 replay audit (truth check B2): when mempool.space could not be read, gateMarket answered null and the gate skipped the whole
+   * fee check, so a saved 0.1 sat/vB Custom fee (the Dec 3 stuck-burns fee) went through. A failed read is never "all clear": the gate uses the
+   * last market it saw in this browser (up to GATE_KEEP_MS old), and with none at all it still stops a fee below the automatic fallback. */
+  var GATE_KEEP_MS = 6 * 3600e3, GATE_MKT_KEY = 'xcpets-v2-fee-market';
+  function gateKeep(raw) { try { if (store) store.setItem(GATE_MKT_KEY, JSON.stringify({ at: Date.now(), raw: raw })); } catch (e) { } }
+  function gateKept() { try { var j = store && JSON.parse(store.getItem(GATE_MKT_KEY) || 'null'); if (j && j.raw && Date.now() - j.at < GATE_KEEP_MS) return j.raw; } catch (e) { } return null; }
   function gateMarket() { var now = Date.now(); if (gateRaw && now - gateRaw.at < GATE_RAW_MS) return Promise.resolve(gateRaw.raw);
     if (feeCache && feeCache.raw && now - feeCache.at < GATE_RAW_MS) return Promise.resolve(feeCache.raw);
-    return getFees('/v1/fees/precise').catch(function () { return getFees('/v1/fees/recommended'); }).then(function (g) { gateRaw = { at: Date.now(), raw: g.raw }; return g.raw; }, function () { return null; }); }
+    return getFees('/v1/fees/precise').catch(function () { return getFees('/v1/fees/recommended'); }).then(function (g) { gateRaw = { at: Date.now(), raw: g.raw }; gateKeep(g.raw); return g.raw; },
+      function () { var k = gateKept(); return k ? Object.assign({ unread: true }, k) : { unread: true, none: true }; }); }
   function gateNo(code, text) { return { code: code, text: text }; }
   function fmtN(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   /** signGate(c) -> null (go) or {code, text} (refuse). Pure. c: { prod, kind 'burn'|'dex', tip, chainTip, judge {tip, by}, rate, tier, raw } */
@@ -355,8 +362,13 @@
       if (!(jt >= GATE_MIN_TIP)) return gateNo('judge', 'The safety check did not say which block it checked this burn at, so the price could be wrong. Nothing was signed. Press Retry.');
       if (top - jt > GATE_LAG) return gateNo('behind', 'The safety check on this burn is ' + (top - jt) + ' blocks behind Bitcoin (checked at block ' + fmtN(jt) + ', the chain is at ' + fmtN(top) + '), so prices or pets may have changed. Nothing was signed. Press Retry in a moment.');
     }
-    var rate = Number(c.rate), raw = c.raw, hr = raw && feeNum(raw.hourFee), fast = raw && feeNum(raw.fastestFee), min = raw && feeNum(raw.minimumFee);
+    var rate = Number(c.rate), raw = c.raw && !c.raw.none ? c.raw : null, hr = raw && feeNum(raw.hourFee), fast = raw && feeNum(raw.fastestFee), min = raw && feeNum(raw.minimumFee);
+    /* red team #6: an answer with no hourFee skipped every fee check (0.2 sat/vB reached the wallet): the next slower rate stands in, and an
+     * answer with no usable rate at all counts as unread */
+    if (raw && !isFinite(hr)) { hr = feeNum(raw.halfHourFee); if (!isFinite(hr)) hr = feeNum(raw.economyFee); if (!isFinite(hr)) raw = null; }
+    var unread = !!(c.raw && (c.raw.none || !raw));
     if (!(rate > 0) || !isFinite(rate)) return gateNo('fee', 'The network fee for this could not be worked out. Nothing was signed. Press Retry.');
+    if (unread && rate < FEE_FALLBACK - 1e-9) return gateNo('fee-unread', 'The network fee rate could not be read right now, and the fee picked for this (' + rateText(rate) + ') is low enough that it could sit unconfirmed for hours. Nothing was signed. Pick Economy in the fee picker or press Retry in a minute.');
     if (raw && isFinite(hr)) { var need = Math.max(hr, isFinite(min) ? min : 0);
       if (c.tier === 'custom') { if (need >= 1 && rate < need * GATE_CUSTOM_LOW) return gateNo('fee-custom', 'Your saved Custom network fee (' + rateText(rate) + ') is far below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so this could sit unconfirmed for hours or days. Nothing was signed. Pick Economy in the fee picker (or a higher Custom fee) and press Retry.'); }
       else if (rate < need * GATE_LOW - 1e-9) { batchPin = null; feeCache = null; return gateNo('fee-low', 'The network fee picked for this (' + rateText(rate) + ') is below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so it could sit unconfirmed for hours. Nothing was signed. Press Retry to use the current rate.'); }
@@ -396,13 +408,24 @@
     var cap = new Promise(function (_, j) { reject = j; arm(200); });
     return Promise.race([Promise.resolve(p).then(function (x) { stop(); return x; }, function (e) { stop(); throw e; }), cap]); }
   /* burn-stuck-1101: cancel() (the sheet's Cancel) drops every burn that has not reached the wallet window yet; nothing is signed or sent. */
-  var cancelGen = 0, cancelWait = []; function cancel() { cancelGen++; var w = cancelWait; cancelWait = []; w.forEach(function (f) { try { f(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.cb', e); } }); }
+  /* Dec 3 2026 replay audit (red team #5): a wallet window that never answered + Cancel kept the signing lock for LOCK_MS (10 min), so every
+   * burn said "an XCP Wallet window is already open" though none was. Cancel lets go of it; a window really still open answers the next
+   * request with its own "busy" (-32005), which says the same thing. */
+  var cancelGen = 0, cancelWait = []; function cancel() { cancelGen++; signing = 0; inflight = {}; var w = cancelWait; cancelWait = []; w.forEach(function (f) { try { f(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.cb', e); } }); }
   function cancelP() { return new Promise(function (_, rej) { cancelWait.push(function () { rej(cancelErr()); }); }); }
   function cancelErr() { var e = new Error('Cancelled. Nothing was signed or sent.'); e.cancelled = true; e.retry = true; return e; }
-  function send(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
+  /* Dec 3 2026 replay audit (red team #4): quests, the shop, looks and deeds close their sheet and wait for the check before signing (up to
+   * CHECK_MS on a fast page) with nothing on screen, and the signing lock was only taken after that check, so a second tap ran a second check
+   * and could open a second wallet window for the same burn. The same burn (tag + amount) can now be on its way only once per tab. */
+  var inflight = {};
+  function send(plan, viewed, onTry, recheck) { var key = plan ? String(plan.tag) + '|' + String(plan.amount) : '';
+    if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
+    var at = Date.now(); if (key) inflight[key] = at; function off(x) { if (key && inflight[key] === at) delete inflight[key]; return x; }
+    return sendInner(plan, viewed, onTry, recheck).then(off, function (e) { off(); throw e; }); }
+  function sendInner(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     /* phone plan mode (js/handoff.js): no wallet on this phone, so show the code to finish on the computer. Nothing is signed or sent here. */
     if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan));
-    if (window.V2Split && V2Split.ownersReady && !V2Split.ownersKnown()) { if (onTry) onTry(0, 0, 'owners'); return V2Split.ownersReady().then(function () { return send(plan, viewed, onTry, recheck); }); }
+    if (window.V2Split && V2Split.ownersReady && !V2Split.ownersKnown()) { if (onTry) onTry(0, 0, 'owners'); return V2Split.ownersReady().then(function () { return sendInner(plan, viewed, onTry, recheck); }); }
     var g0 = cancelGen, VS = mockState();
     if (!(VS && VS.prod && ((VS.stale && !VS.verified) || upd()) && window.V2Mock.whenFresh)) return send0(plan, viewed, onTry, g0);
     if (onTry) onTry(0, 0, 'fresh'); var snap = recheck && recheck.snap ? recheck.snap() : null, stopFresh = function () {};
@@ -736,8 +759,16 @@
         hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (!b) return; b.disabled = true; b.setAttribute('data-need-wallet', '1'); });
         return false;
       }
+      /* new-player audit (Dec 3 2026): only when a wallet is in this browser. With none, the auto connect failed and the hatch buttons stayed
+       * grey for good; now they stay live (a tap opens the no-wallet sheet with the three steps) and the welcome card shows the same steps.
+       * The hold also ends after its 24 s, giving the buttons back if the player closed the wallet window. */
+      function providerIn() { return !!(win.xcpwallet || win.wonderWallet || win.webXCP || win.web3xcp || win.casaTookan); }
+      function unlockHatch() { hatchIds.forEach(function (id) { var b = doc.getElementById(id); if (b && b.getAttribute('data-need-wallet')) { b.removeAttribute('data-need-wallet'); b.disabled = false; } }); }
       var ticks = 0, asked = false, hold = setInterval(function () {
-        if (lockHatch() || ++ticks > 60) { clearInterval(hold); return; }
+        if (!providerIn() && ticks > 5) { clearInterval(hold); unlockHatch(); return; } /* Casa Tookan attaches its wallet a moment after load */
+        if (++ticks > 60) { clearInterval(hold); unlockHatch(); return; }
+        if (!providerIn()) return;
+        if (lockHatch()) { clearInterval(hold); return; }
         if (asked) return;
         var c = doc.getElementById('wconnect');
         if (c && c._v2) { asked = true; try { c.click(); } catch (e) {} }
