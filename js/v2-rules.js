@@ -4791,7 +4791,10 @@
   /** oneSacUseless(Z, p, b): the pet p would add nothing to zombie Z (bar full and under 1 power). */
   function oneSacGain(Z, p) { var z = Z.zombie, s = Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * CEM_GRAVE_FACTOR[cemTier(Z.tier)]), k0 = z.keep, a = cemPower(z); z.keep = cemR6(k0 * (1 - s)); var c = cemPower(z); z.keep = k0; return c - a; }
   /** oneSacWasteWhy(w, Z, ids, b): the burn check's copy of oneSacFeed's "adds nothing" rule (read-only). */
-  function oneSacWasteWhy(w, Z, ids, b) { var z = Z.zombie, k0 = z.keep, h = z.halo || 0, gf = CEM_GRAVE_FACTOR[cemTier(Z.tier)], why = null;
+  /* pre (Dec 5 2026): pets of my meals / pledges to the same zombie still on their way land first (same as the replay's order), so their halo
+   * and power count before this burn is judged: a meal of 35 + a pledge sent together filled the bar and the pledge was refused on chain. */
+  function oneSacWasteWhy(w, Z, ids, b, pre) { var z = Z.zombie, k0 = z.keep, h = z.halo || 0, gf = CEM_GRAVE_FACTOR[cemTier(Z.tier)], why = null;
+    (pre || []).forEach(function (id) { var p = w.byId[id]; if (!p) return; z.keep = cemR6(z.keep * (1 - Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * gf))); h = Math.min(oneSacFull(Z), h + cemPts(p)); });
     ids.forEach(function (id, i) { var p = w.byId[id]; if (why || !p) return; if (i && h >= oneSacFull(Z) && oneSacGain(Z, p) < 1) { why = '#' + id + ' would add nothing (the halo bar is full and the zombie is at its power ceiling): pick fewer pets'; return; }
       z.keep = cemR6(z.keep * (1 - Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * gf))); h = Math.min(oneSacFull(Z), h + cemPts(p)); });
     z.keep = k0; return why; }
@@ -5168,7 +5171,8 @@
   /** cemSendWhy(w, t, me, b, pend): the send guard for cemetery tags and hunts (UI only, mirrors cemHandle / cemHunt; never read by replay).
    * Returns words for a burn the replay would reject, or null. pend = parsed tags of my unconfirmed burns. */
   function cemSendWhy(w, t, me, b, pend) { if (!cemOn(b)) return 'the cemetery loop opens at block ' + (ACTIVATE_CEMETERY_LOOP_BLOCK == null ? '(not set yet)' : ACTIVATE_CEMETERY_LOOP_BLOCK);
-    if (oneSacOn(b) && (t.action === 'zfeed' || t.action === 'rpl') && t.zombie != null) { var osZ = w.byId[t.zombie], osW = osZ && isZ(osZ) && osZ.zombie && !osZ.zombie.mfed ? oneSacWasteWhy(w, osZ, t.ids || [], b) : null; if (osW) return osW; } /* ONE SACRIFICE: never pay for pets that add nothing */
+    if (oneSacOn(b) && (t.action === 'zfeed' || t.action === 'rpl') && t.zombie != null) { var osZ = w.byId[t.zombie], osW = null, osPre = []; (pend || []).forEach(function (q) { var rq = q && q.action === 'cemr' ? cemRunsResolve(w, me, q, b) : q; if (rq && (rq.action === 'zfeed' || rq.action === 'rpl') && rq.zombie === t.zombie) osPre = osPre.concat(rq.ids || []); });
+      osW = osZ && isZ(osZ) && osZ.zombie && !osZ.zombie.mfed ? oneSacWasteWhy(w, osZ, t.ids || [], b, osPre) : null; if (osW) return osW; } /* ONE SACRIFICE: never pay for pets that add nothing */
     pend = (pend || []).map(function (q) { return q && q.action === 'cemr' ? cemRunsResolve(w, me, q, b) : q; }); var k = t.action, C = cemW(w), ids = cemIds(t), dup = {}, i, y;
     function busy(id) { return pend.some(function (q) { return q !== t && CEM_ACTIONS[q.action] && q.action !== 'altg' && q.action !== 'rplg' && (q.ids || []).indexOf(id) >= 0; }); }
     if (k === 'seance' || k === 'alt' || k === 'altg' || k === 'raise') { var G = w.byId[t.grave], gw = cemGraveWhy(w, G, me, b); if (gw) return gw;
