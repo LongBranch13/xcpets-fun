@@ -398,10 +398,18 @@
     var draw = function (k) { try { paint(c, ev, k, w); } catch (e) { if (window.console) console.warn('life anim', e); } };
     if (reduced() || o.still) { draw(KEY_F[ev.kind] || N - 1); skip.textContent = 'Tap to close'; if (!o.still) tm = setInterval(end, 3000); return (API.last = { end: end, canvas: c, frame: draw }); }
     /* reveal sounds (Nov 23 2026): 8-bit cues on the scene's own frames; silent unless the player's sound is on, and a 🔊 chip on the scene turns it on */
-    if (window.V2Sfx && V2Sfx.toggle) { var tg = document.createElement('div'); tg.innerHTML = V2Sfx.toggle('la-sfx'); tg = tg.firstChild; tg.style.cssText = 'position:absolute;top:12px;right:12px;font-size:20px;padding:6px 10px;border:3px solid #000;border-radius:10px;background:#fff3b0;cursor:pointer;box-shadow:3px 3px 0 #000'; ov.appendChild(tg); }
+    if (window.V2Sfx && V2Sfx.toggle) { var tg = document.createElement('div'); tg.innerHTML = V2Sfx.toggle('la-sfx'); tg = tg.firstChild; tg.style.cssText = 'position:absolute;top:12px;right:12px;font-size:20px;padding:6px 10px;border:3px solid #000;border-radius:10px;background:#fff3b0;cursor:pointer;box-shadow:3px 3px 0 #000';
+      if (askSound(ev)) { tg.innerHTML = '🔇 <b>Hear it?</b>'; tg.classList.add('la-hearit'); tg.setAttribute('aria-label', 'Hear it? Turn on game sound'); tg.style.fontSize = '17px'; tg.style.fontFamily = 'inherit'; tg.style.background = '#ffc93c'; if (!reduced()) tg.animate && tg.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 900, iterations: 3 }); }
+      ov.appendChild(tg); }
     var cues = cuesFor(ev, w, N);
     draw(0); tm = setInterval(function () { f++; if (f >= N + 12) return end(); if (f < N) draw(f); var q = cues[f]; if (q && window.V2Sfx) try { q(V2Sfx); } catch (e) { } }, 1000 / FPS); /* the last frame holds ~1.2 s */
     return (API.last = { end: end, canvas: c, frame: function (k) { clearInterval(tm); draw(k); } }); }
+  /* hear-it (Dec 3 2026, Jake chose the chip on the art/words/sound audit): sound starts off, so the hatch crack and the rarity chime were
+   * silent for almost everyone. The FIRST egg reveal a player sees with sound off shows the speaker chip as a labelled "🔇 Hear it?" button
+   * (once per browser, localStorage xcpets-hearit-v1). One tap = the same shared setting as every 🔊 button (V2Sfx.set). Nothing plays without it. */
+  var HEAR_KEY = 'xcpets-hearit-v1', HEAR_KINDS = { hatch: 1, 'hatch-bulk': 1, birth: 1, rare: 1 };
+  function askSound(ev) { if (!ev || !HEAR_KINDS[ev.kind] || !window.V2Sfx || V2Sfx.on()) return false;
+    try { if (localStorage.getItem(HEAR_KEY)) return false; localStorage.setItem(HEAR_KEY, String(Date.now())); return true; } catch (e) { return false; } }
   /* reveal sounds: frame -> fn(V2Sfx). Hatch frames follow hatchF (wobble from 2, crack at 18, pop at 24; bulk x0.6). Other scenes ring at their key frame. */
   function cuesFor(ev, w, N) { var Q = {}, by = (w && w.byId) || {}, k = ev.kind, best = 0, kf = KEY_F[k] || N - 6;
     (ev.ids || []).forEach(function (id) { best = Math.max(best, tierOf(by[id])); });
@@ -456,17 +464,17 @@
     /* stage-ups + Mythic: live pets' stages vs what this browser saw last time (compact "id.stage" list; Mythic and dead pets leave the list) */
     var prev = {}, hadSt = false; try { var raw = localStorage.getItem(stKey(ME)); if (raw != null) { hadSt = true; raw.split(',').forEach(function (x) { var q = x.split('.'); if (q[0]) prev[q[0]] = +q[1]; }); } } catch (e) { }
     var st = [], ups = [], myth = [];
-    w.pets.forEach(function (p) { if (p.owner !== ME || p.released || p.community) return; var s = stageOf(p), was = prev[p.id];
+    V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || p.released || p.community) return; var s = stageOf(p), was = prev[p.id];
       if (!p.dead && !p.zombie && s < 5) st.push(p.id + '.' + s);
       if (!hadSt || was == null || p.dead || s <= was) return; if (s >= 5) { if (!p.resurrected && fresh('m:' + p.id, tip)) myth.push(p.id); } else if (fresh('s:' + p.id + ':' + s, tip)) ups.push(p); });
     try { localStorage.setItem(stKey(ME), st.join(',')); } catch (e) { }
     if (ups.length) { ups.sort(function (a, b) { return stageOf(b) - stageOf(a) || tierOf(b) - tierOf(a) || a.id - b.id; }); out.push({ kind: 'stage', ids: [ups[0].id], to: stageOf(ups[0]), n: ups.length }); }
     if (myth.length) out.push({ kind: 'mythic', ids: rank(w, myth).slice(0, 1), n: myth.length });
     /* a resurrected pet at Mythic is a God (V2Rules stageLabelOf): once per pet; 'g:' keys are never pruned (a pet can grow into it long after its raise) */
-    var gods = []; w.pets.forEach(function (p) { if (p.owner !== ME || p.dead || p.zombie || p.released || !p.resurrected || stageOf(p) < 5) return; if (fresh('g:' + p.id, p.resurrected.block > tip - FIRST_WINDOW ? p.resurrected.block : (first ? p.resurrected.block : tip))) gods.push(p.id); });
+    var gods = []; V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || p.dead || p.zombie || p.released || !p.resurrected || stageOf(p) < 5) return; if (fresh('g:' + p.id, p.resurrected.block > tip - FIRST_WINDOW ? p.resurrected.block : (first ? p.resurrected.block : tip))) gods.push(p.id); });
     if (gods.length) out.push({ kind: 'god', ids: rank(w, gods).slice(0, 1), n: gods.length });
     /* starvation: my pets that died unfed (not raised as zombies since), newest first */
-    var dead = []; w.pets.forEach(function (p) { if (p.owner !== ME || !p.dead || p.released || p.zombie || p.deathBlock == null || p.deathBlock > tip) return; if (p.deathBlock < (seen._m || tip) - FIRST_WINDOW) return; if (fresh('d:' + p.id + ':' + p.deathBlock, p.deathBlock)) dead.push(p); });
+    var dead = []; V2Own.ownerPets(w, ME).forEach(function (p) { if (p.owner !== ME || !p.dead || p.released || p.zombie || p.deathBlock == null || p.deathBlock > tip) return; if (p.deathBlock < (seen._m || tip) - FIRST_WINDOW) return; if (fresh('d:' + p.id + ':' + p.deathBlock, p.deathBlock)) dead.push(p); });
     if (dead.length) { dead.sort(function (a, b) { return b.deathBlock - a.deathBlock || tierOf(b) - tierOf(a); }); out.push({ kind: 'starve', ids: [dead[0].id], n: dead.length, block: dead[0].deathBlock }); }
     /* the shop (w.listings), gifts + swaps (w.giftLog): one event per kind, newest first; first look plays only the last few hours (FIRST_FEED) */
     var R = window.V2Rules, lo = (seen._m || tip) - FIRST_WINDOW, mk = { sold: [], bought: [], listed: [], closed: [], 'gift-in': [], 'gift-out': [], swap: [] };
@@ -553,6 +561,6 @@
     return null; }
   var PV = false;
   function preview(w, ME, o) { if (PV) return false; var ev = previewEvent(w, ME); if (!ev) return false; PV = true; setTimeout(function () { play(ev, Object.assign({ w: w }, o || {})); }, 400); return true; }
-  API = window.V2LifeAnim = { birthOf: birthOf, specialOf: specialOf, BIRTH_KINDS: BIRTH_ORDER, last: null, play: play, paint: paint, hatch: hatch, collect: collect, gearOf: gearOf, gearRoll: gearRoll, preview: preview, previewKind: previewKind, previewEvent: previewEvent, caption: caption,
+  API = window.V2LifeAnim = { askSound: askSound, HEAR_KEY: HEAR_KEY, birthOf: birthOf, specialOf: specialOf, BIRTH_KINDS: BIRTH_ORDER, last: null, play: play, paint: paint, hatch: hatch, collect: collect, gearOf: gearOf, gearRoll: gearRoll, preview: preview, previewKind: previewKind, previewEvent: previewEvent, caption: caption,
     busy: function () { return !!BUSY; }, LEN: LEN, KEY_F: KEY_F, W: W, H: H, FPS: FPS, KINDS: Object.keys(PAINT) };
 })();

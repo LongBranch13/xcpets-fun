@@ -45,24 +45,33 @@
    * passes only your hungry, NOT discarded pets to V2Rules.dailyChoresPlan (its o.ids option), the same as Feed all hungry / Feed selected (noDiscarded).
    * A discarded pet becomes a 0 (must not eat) place in the runs, so it is never in the burn. The sheet shows the pets it will really feed
    * (every burn, not only the first) and how many discarded pets were left out. Rule files untouched. */
-  function hiddenSet() { var u = U(); try { return new Set(((u && u.hiddenIds && u.hiddenIds()) || []).map(Number)); } catch (e) { return new Set(); } }
-  function plan() { var u = U(), v = V(), w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!w || !u.ME || !v.dailyChoresPlan) return null;
+  /* giant wallets (Dec 3 2026): kept per Discard pile version (V2Own.pileVer), not rebuilt from 30,000 ids every 2 s */
+  var hsC = { k: null, s: null };
+  function hiddenKey(u, a) { return (u && u.ME && window.V2Own && V2Own.pileVer ? V2Own.pileVer(u.ME) : '') + '|' + a.length + '|' + a[0] + '|' + a[a.length - 1]; }
+  function hiddenSet() { var u = U(), a; try { a = (u && u.hiddenIds && u.hiddenIds()) || []; } catch (e) { a = []; } var k = hiddenKey(u, a); if (hsC.k === k && hsC.s) return hsC.s;
+    var s = new Set(a.map(Number)); hsC = { k: k, s: s }; return s; }
+  /* chores-loading (Dec 3 2026, My Pets audit): a big wallet loads page by page, and the rules' runs number places over the pets loaded so far,
+   * so a chores burn planned on a half-loaded list named other pets (the check before signing then refused it, and the card's "feeds N" counted
+   * only loaded pets). Same rule as Feed all hungry (hatchListSettled in js/v2.js): wait for every page, say so meanwhile. */
+  function loading(w) { if (!w || w.pending) return true; var pg = w._pages; return !!(pg && !w._full && (pg.got || 1) < (pg.pages || 1) && (pg.n || 0) <= ((window.V2Split && V2Split.AUTO_CAP) || 5000)); }
+  function plan() { var u = U(), v = V(), w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!w || !u.ME || !v.dailyChoresPlan) return null; if (loading(w)) return null;
     var nb = (tip || w.tip) + 1, h = hiddenSet(), eats = v.frEats || function (p) { return p && p.hungry; }, ids = [], gone = 0, late = 0;
     /* Nov 25 2026 (play-test robot): pets discarded ON CHAIN (pet:hd) were still in this list. The rules refuse their meals, so a big wallet's
      * chores burn was charged for every discarded hungry pet (294,249 XCPETS for 146 real meals). Both kinds of discard are left out now. */
     var ph = {}; try { ph = (u.pendingFeedIds && u.pendingFeedIds().hd) || {}; } catch (e) { } /* Nov 25 2026: discard burns still waiting to confirm count as discarded */
     var dz = { set: h, pend: ph }; /* Nov 26 2026: V2Own.discarded is the one answer (browser pile, on chain, or still confirming) */
-    w.pets.forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
+    V2Own.ownerPets(w, u.ME).forEach(function (p) { if (p.owner !== u.ME || !p.hungry) return; if (V2Own.discarded(p, u.ME, dz)) { if (!p.dead && !p.released && eats(p, nb)) gone++; return; } if (p.zombie && !p.zombie.end) return; if (v.burnMeal && !p.dead && !p.released && !v.burnMeal(p, nb)) { late++; return; } ids.push(p.id); }); /* Nov 28 2026: a pet that starves before the burn can confirm is left out (the rules would not feed it in time) */
+    var mh = null; try { mh = window.V2MythHold ? V2MythHold.split(w, u.ME, ids, nb) : null; } catch (e) { } if (mh) ids = mh.keep; /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js) */
     var set = new Set(ids); ids.indexOf = function (x) { return set.has(x) ? 0 : -1; }; /* the planner asks ids.indexOf(id) >= 0 per pet; a Set keeps big wallets fast */
     var P = v.dailyChoresPlan(w, u.ME, nb, { ids: ids }); if (!P) return null;
-    P.feedTotal = P.plans.reduce(function (a, q) { return a + (q && q.petIds ? q.petIds.length : q && q.petId != null ? 1 : 0); }, 0); P.discardedSkipped = gone; P.lateSkipped = late; return P; }
+    P.feedTotal = P.plans.reduce(function (a, q) { return a + (q && q.petIds ? q.petIds.length : q && q.petId != null ? 1 : 0); }, 0); P.discardedSkipped = gone; P.lateSkipped = late; P.mythHold = mh; return P; }
   /* playfreeze-1113: the 2 s ensure() loop only needs a new plan when the world, tip, wallet or discarded list changes. go() still calls plan() fresh. */
   /* smooth-chores (Nov 26 2026, play-test robot: "Do it all in one burn" froze Evan's page ~1 s on a phone): the plan AND its before-signing check
    * (sendWhy) are worked out ahead, in idle time, for the exact inputs they read: the same world object, tip, wallet, discarded list and
    * unconfirmed burns. go() reuses them only when all of those are unchanged (same inputs = same answer); otherwise it works them out fresh as before. */
   var pm = { k: null, w: null, P: null };
   function memoKey(u, tip) { var pt = ''; try { pt = u && u.myPendingTags ? u.myPendingTags().join(',') : ''; } catch (e) { pt = '?' + Date.now(); }
-    return [tip, u && u.ME, Array.from(hiddenSet()).join(','), pt].join('|'); }
+    hiddenSet(); return [tip, u && u.ME, hsC.k, pt].join('|'); }
   function planMemo(u, tip) { var w = u && u.world && u.world(), k = memoKey(u, tip); if (pm.w === w && pm.k === k) return pm.P; var P = plan(); pm = { k: k, w: w, P: P }; if (P) whyLater(u, P); return P; }
   var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 200); };
   function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }, { timeout: 3000 }); }
@@ -70,19 +79,20 @@
   function feedLine(P) { var n = P.feedTotal != null ? P.feedTotal : P.parts.feed; return n ? '✓ feed ' + fmt(n) + ' pet' + (n === 1 ? '' : 's') : '– no pet needs food'; }
   function goneLine(P) { var g = P.discardedSkipped || 0; return g ? '– ' + fmt(g) + ' discarded pet' + (g === 1 ? '' : 's') + ' left out (not fed)' : ''; }
   function mythLine(P) { var p = P.parts || {}; return p.firstMythic != null ? '★ #' + p.firstMythic + ' becomes your first Mythic! It is fed alone now, because it turns your big pets Mythic for free; press again after it confirms for the other ' + fmt(p.waiting || 0) : ''; }
+  function holdLine(P) { var m = P.mythHold; return m && m.held && m.held.length ? m.text : ''; }
   function lateLine(P) { var g = P.lateSkipped || 0; return g ? '– ' + fmt(g) + ' pet' + (g === 1 ? '' : 's') + ' starve' + (g === 1 ? 's' : '') + ' in the next few blocks, too soon for a burn to confirm (not fed, so no XCPETS lost)' : ''; }
   function sheetParts(P) { var p = P.parts; return '<ul class="dc-parts small" style="text-align:left;margin:6px auto;max-width:420px;padding-left:18px">' +
     '<li>' + (p.wagmi ? '✓ WAGMI check-in' : '– WAGMI: already said today') + '</li>' +
-    '<li>' + feedLine(P) + '</li>' + (goneLine(P) ? '<li class="dc-gone">' + goneLine(P) + '</li>' : '') + (lateLine(P) ? '<li class="dc-gone">' + lateLine(P) + '</li>' : '') + (mythLine(P) ? '<li class="dc-gone">' + mythLine(P) + '</li>' : '') +
+    '<li>' + feedLine(P) + '</li>' + (goneLine(P) ? '<li class="dc-gone">' + goneLine(P) + '</li>' : '') + (lateLine(P) ? '<li class="dc-gone">' + lateLine(P) + '</li>' : '') + (mythLine(P) ? '<li class="dc-gone">' + mythLine(P) + '</li>' : '') + (holdLine(P) ? '<li class="dc-gone">' + holdLine(P) + '</li>' : '') +
     '<li>' + (p.spins ? '✓ use all saved spins' : '– no saved spins') + '</li>' +
     '<li>' + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + ' (fewer signatures, less network fee)</li></ul>'; }
   function sheetTitle(P) { var p = P.parts, bits = [];
     bits.push(p.wagmi ? '✓ WAGMI check-in' : '– WAGMI (already said today)');
-    bits.push(feedLine(P)); if (goneLine(P)) bits.push(goneLine(P)); if (lateLine(P)) bits.push(lateLine(P)); if (mythLine(P)) bits.push(mythLine(P));
+    bits.push(feedLine(P)); if (goneLine(P)) bits.push(goneLine(P)); if (lateLine(P)) bits.push(lateLine(P)); if (mythLine(P)) bits.push(mythLine(P)); if (holdLine(P)) bits.push(holdLine(P));
     bits.push(p.spins ? '✓ use all saved spins' : '– no saved spins');
     var dan = P.plans.reduce(function (s, q) { return s + dander(q.amount || 0); }, 0);
     return '🧹 Daily chores · ' + bits.join(' · ') + ' · ' + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + ' · ' + (dan < 1e8 ? fmt(dan) + ' dander' : fmt(dan / 1e8) + ' XCPETS'); }
-  function go() { var u = U(), M = ready(u), P = M || plan(); if (!P) return u.toast('🧹 Nothing to do today: WAGMI said, pets fed, no saved spins.');
+  function go() { var u = U(), M = ready(u), P = M || plan(); if (!P && loading(u.world())) return u.toast('🧹 Still loading your pets. Try again in a moment.'); if (!P) return u.toast('🧹 Nothing to do today: WAGMI said, pets fed, no saved spins.');
     var why = M && M._why !== undefined ? M._why : u.sendWhy(P.plans[0]); if (why) return u.toast('⚠️ ' + why);
     u.confirmPlans('🧹 Daily chores', P.plans.map(function (q) { return Object.assign({}, q); }), function () { u.toast('🧹 Sent. Your chores run when the burn confirms.'); u.render(); });
     var b = $('cfBody'); if (b && !b.querySelector('.dc-parts')) b.insertAdjacentHTML('afterbegin', sheetParts(P)); }
@@ -91,7 +101,7 @@
     if (!on || !u.ME || bar.style.display === 'none') { if (row) row.style.display = 'none'; return; }
     css(); if (!row) { row = document.createElement('div'); row.id = 'dcRow'; row.className = 'dc-row'; bar.parentNode.insertBefore(row, bar.nextSibling); }
     row.style.display = ''; var tip = (u.S && u.S().tip) || 0, live = gate != null && tip + 1 >= gate, P = live ? planMemo(u, tip) : null;
-    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
+    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : !P && loading(u.world()) ? 'loading your pets…' : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
     var html = '<button class="dc-btn" id="dcBtn" type="button"' + (live && P ? '' : ' disabled') + '>🧹 Daily chores</button><span class="dc-note">WAGMI + feed + spins in one burn · ' + note + '</span>';
     if (row._dcHtml !== html || !$('dcBtn')) { row.innerHTML = html; row._dcHtml = html; }
     var b = $('dcBtn'); if (b && !b.disabled) b.onclick = go; }

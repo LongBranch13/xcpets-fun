@@ -146,7 +146,7 @@
     var wantCer = /[?&]ceremony=1(?:&|$)/.test(location.search), href0 = hashRef();
     /* SEAT BATTLES (Nov 26 2026): the connected wallet's Gods with no seat can challenge a seated God of another wallet (pet:throne). */
     var ME = ctx.ME, sbOn = !demo && V.seatBattleOn && V.seatBattleOn(b) && !(w.cem && w.cem._slim), holderOwner = function (s) { var hp = w.byId[s.petId]; return (hp && hp.owner) || s.owner; };
-    var myFree = sbOn && ME ? w.pets.filter(function (p) { return p.owner === ME && p.mythicGod && !p.released && !(p.mythicGod.seat | 0); }) : [];
+    var myFree = sbOn && ME ? (window.V2Own ? V2Own.ownerPets(w, ME) : w.pets).filter(function (p) { return p.owner === ME && p.mythicGod && !p.released && !(p.mythicGod.seat | 0); }) : [];
     var queue = ceremonyQueue(seats, readSeen(), { demo: !!demo, ceremony: wantCer, seat: href0 ? href0.n : 0 });
     var h = (demo ? '<div class="pn-demo">Example seats (?demo=1): real pets shown as they would look if seated. Nothing here is on the chain.' + (wantCer ? ' The seat ceremony (?ceremony=1) is a preview and is not saved.' : '') + '</div>' : '') +
       '<p class="pn-sub">21 seats, 21 Mythic Gods. When a Mythic eaten by its owner\'s starving zombie is raised from its violet grave and resurrected, it becomes a Mythic God and takes the next open seat, in the order they rise. Each seat has its own title and its own mix of divine effects, so no two Mythic Gods look alike.' + (on ? '' : ' <b>The Pantheon opens at block ' + ((V.mythicUnleashGate && V.mythicUnleashGate()) != null ? fmt(V.mythicUnleashGate()) : '(not set yet)') + '.</b>') + '</p>' +
@@ -257,7 +257,10 @@
       if (el) { el.classList.add('pn-new'); el.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }); }
       say((seat.name || ('#' + seat.petId)) + ' took Seat ' + G.ROMAN[seat.n - 1] + ' of XXI. Homer Pepe is singing the new book.');
       setTimeout(function () { reveal(seat, done); }, reduced() ? 0 : 900); }
-    function run(list, animOk) { var i = 0; function next() { if (i >= list.length) { locked = false; var h2 = hashRef(), last = list[list.length - 1]; if (h2 && (!last || h2.n !== last.n)) goHash(h2); return; }
+    /* Dec 3 2026 (fresh-eyes run: the page opened halfway down, at Seat XVIII): the ceremony scrolls to the seat and then to Homer's book far
+     * below, and left the player there. When it ends, the page goes back to where the player was, unless a #seat-N / #book-N link asked for a place. */
+    var y0 = window.scrollY || 0;
+    function run(list, animOk) { var i = 0; function next() { if (i >= list.length) { locked = false; var h2 = hashRef(), last = list[list.length - 1]; if (h2 && (!last || h2.n !== last.n)) goHash(h2); else if (!h2 && list.length) { try { window.scrollTo({ top: y0, behavior: reduced() ? 'auto' : 'smooth' }); } catch (e) { window.scrollTo(0, y0); } } return; }
       var seat = list[i++]; mark(seat); var ev = { kind: 'mgrise-win', id: seat.petId, seat: seat.n, roll: seat.roll != null ? seat.roll : 1873, need: seat.need != null ? seat.need : 2500, block: seat.block, tx: seat.tx };
       function after() { glowAndVerse(seat, next); } if (animOk) playRise(ev, after); else after(); } next(); }
     function arm() { if (document.prerendering) { document.addEventListener('prerenderingchange', arm, { once: true }); return; } locked = true; whenAnims().then(function (ok) { run(queue, ok); }); }

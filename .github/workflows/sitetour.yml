@@ -65,7 +65,7 @@ jobs:
     # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
     # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "lane-24", queue: max }
+    concurrency: { group: "slot-24", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026; was 8): see tools/runner-budget-test.js
@@ -87,6 +87,8 @@ jobs:
           # every kind of pet and every link: once per screen size (the keen player); the robot's own test run: a few pages
           [ "${{ matrix.player }}" = "keen" ] || EXTRA="--no-pets --no-links"
           [ "${{ matrix.size }}" = "desktop" ] || EXTRA="$EXTRA --no-links"
+          # Dec 3 2026 (gmoney's "Page Unresponsive"): the biggest wallets play at phone speed on phone (4x slower CPU from the first byte)
+          case "${{ matrix.size }}/${{ matrix.player }}" in phone/huge|phone/biggest|phone/owner) EXTRA="$EXTRA --cpu 4";; esac
           [ "$EV" = "push" ] && PAGES="${PAGES:-index.html,play.html,live.html,cemetery.html,breed.html,fight.html,rare-room.html}"
           set +e
           CHROME=$(which google-chrome || which chromium) node tools/sitetour/run.js --sizes ${{ matrix.size }} --as ${{ matrix.player }} --out out $EXTRA ${PAGES:+--pages "$PAGES"}

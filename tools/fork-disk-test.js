@@ -4,10 +4,13 @@
  *   - a second process (new rules context) hits the saved checkpoint and its world equals a full replay, byte for byte
  *   - moving any ACTIVATE_* gate, the tip or the burns gives a different key (no stale checkpoint)
  *   - opts the checkpoint can't hold (ops, other replay options) never use the disk
+ *   - two test files starting together (Dec 3 2026): one builds the checkpoint, the other waits for it and reads it (both equal a full
+ *     replay); a lock left by a dead process is taken over
  *   node tools/fork-disk-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os');
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-fork-test-')); process.env.XP_FORK_DISK = dir;
+const CHILD = process.argv[2] === '--child';
+const dir = CHILD ? process.argv[3] : fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-fork-test-')); process.env.XP_FORK_DISK = dir;
 const FR = require('./lib/fork-replay');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'api', 'boot.json'), 'utf8'));
@@ -16,6 +19,7 @@ const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && 
 const sig = w => canon({ pets: w.pets, items: w.items, log: w.log.map(x => [x.block, x.tx, x.kind, x.msg]) });
 const run = (ctx, o) => { const h = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}); return ctx.V2Rules.replay(rows, h, [], Object.assign({ tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore, dex: boot.dex }, o || {})); };
 const files = () => fs.readdirSync(dir).filter(f => f.endsWith('.v8'));
+if (CHILD) { const c = FR.load(); const w = sig(run(c, { _forkSave: true })); process.stdout.write(JSON.stringify({ sig: require('crypto').createHash('sha256').update(w).digest('hex'), stats: c.__forkDisk.stats }) + '\n'); process.exit(0); }
 
 const full = sig(run(FR.load({ disk: false })));
 const a = FR.load(); const wa = sig(run(a, { _forkSave: true }));
@@ -29,4 +33,21 @@ c.V2Rules._setWelcomeActivation(tip + 5); ok(k(c) !== k0, 'moving a gate changes
 ok(k(c, { tip: tip + 1 }) !== k0, 'another tip changes the key');
 ok(k(c, { _beforeTail: function () {} }) === null && k(c, { _forkUse: 1 }) === null, 'other replay options never use the disk');
 fs.rmSync(dir, { recursive: true, force: true });
-console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
+(async () => {
+  const cp = require('child_process'), crypto = require('crypto'), fullH = crypto.createHash('sha256').update(full).digest('hex');
+  const kid = d => new Promise(res => { let o = ''; const p = cp.spawn(process.execPath, [__filename, '--child', d]); p.stdout.on('data', x => { o += x; }); p.on('close', () => { try { res(JSON.parse(o)); } catch (e) { res({ out: o }); } }); });
+  const d2 = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-fork-test-'));
+  const first = kid(d2); await new Promise(r => setTimeout(r, 300)); const [r1, r2] = await Promise.all([first, kid(d2)]);
+  const st = [r1, r2].map(r => r.stats || {});
+  ok(r1.sig === fullH && r2.sig === fullH, 'two test files at once: both worlds equal a full replay');
+  ok(st.filter(s => s.builds === 1).length === 1 && st.filter(s => s.hits === 1).length === 1 && st.some(s => s.waits > 0), 'two test files at once: one builds the checkpoint, the other waits for it and reads it (' + JSON.stringify(st) + ')');
+  ok(!fs.readdirSync(d2).some(f => f.endsWith('.lock')), 'the lock is gone once the checkpoint is saved');
+  fs.rmSync(d2, { recursive: true, force: true });
+  const d3 = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-fork-test-')), dead = cp.spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' }).stdout;
+  const c3 = FR.load(), k3 = c3.__forkDisk.key(rows, Object.assign({}, c3.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), { tip, live: 1, dex: boot.dex, _forkSave: true }, c3.__forkGates());
+  fs.writeFileSync(path.join(d3, k3 + '.lock'), dead); /* the lock of a test that was killed mid-replay (timeout): its pid is gone */
+  const t1 = Date.now(), r3 = await kid(d3);
+  ok(r3.sig === fullH && (r3.stats || {}).builds === 1 && Date.now() - t1 < 120000, 'a lock left by a dead process does not block the next test');
+  fs.rmSync(d3, { recursive: true, force: true });
+  console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
+})();

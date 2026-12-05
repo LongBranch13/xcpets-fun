@@ -137,12 +137,30 @@ function dueUpdates(dir, tip, seen) {
   return out;
 }
 
+/* Jake's memes on update posts (Dec 4 2026, "use the memes in my ALLMEMES folder for hatchbot update posts"): hatchbot/meme-moods.json sorts
+ * them by mood (pictures in hb-memes/). A prepared series post takes "meme": a mood, a file under hb-memes/, or false for none (default: a
+ * fresh "update" meme, never the same one twice in a series); a typed update takes --meme MOOD|FILE|none. A post that fits a photo caption
+ * goes out as the picture (uploaded, nothing for Telegram to fetch); a longer one keeps its text and shows the meme as a large preview on top. */
+const MEMES = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'hatchbot', 'meme-moods.json'), 'utf8')); } catch (e) { return null; } })();
+function memePick(spec, seed, used) {
+  if (spec === false || spec === 'none' || !MEMES || !MEMES.moods) return null;
+  const s = spec == null || spec === true || spec === '' ? 'update' : String(spec);
+  if (/\.png$/i.test(s)) return /^[A-Za-z0-9][A-Za-z0-9._\/-]*\.png$/.test(s) && !s.includes('..') && fs.existsSync(path.join(ROOT, 'hb-memes', s)) ? s : null;
+  const pool = MEMES.moods[s] || MEMES.moods.update || [], fresh = pool.filter(f => !(used && used.has(f))), list = fresh.length ? fresh : pool;
+  if (!list.length) return null;
+  const f = list[h32(String(seed)) % list.length]; if (used) used.add(f); return f;
+}
+async function postMeme(file, text) {
+  if (text.length <= 1000) return tgFile('sendPhoto', 'photo', fs.readFileSync(path.join(ROOT, 'hb-memes', file)), path.basename(file), text);
+  return tg('sendMessage', { text, link_preview_options: { url: (MEMES.base || 'https://xcpets.fun/hb-memes/') + file, prefer_large_media: true, show_above_text: true } });
+}
 async function post(ev, ctx, w) {
   const text = clean(ev.text);
   if (ev.art && ctx && !NO_ART && text.length <= 1000 && Date.now() - T_START < ART_BUDGET_MS) {
     let a = null; try { a = require('./art.js').event(ctx, w, ev.art); } catch (e) { console.log('art skipped for ' + ev.key + ': ' + (e && e.message)); }
     if (a) { const ok = a.type === 'photo' ? await tgFile('sendPhoto', 'photo', a.file, a.name, text) : await tgFile('sendAnimation', 'animation', a.file, a.name, text); if (ok) return true; }
   }
+  if (ev.meme) { console.log('meme: hb-memes/' + ev.meme); const ok = await postMeme(ev.meme, text); if (ok) return ok; }
   return say(text);
 }
 
@@ -227,6 +245,14 @@ function collect(V, w, tip, from) {
     if (tw && tw.mutation && tw.id < p.id) return; let lab = p.mutation.kind === 'glitch' ? 'Glitch mutation' : 'mutation'; try { if (V.mutationLabel) lab = V.mutationLabel(p.mutation); } catch (e) {}
     const both = tw && tw.mutation, odds = p.jackpot ? 'a Jackpot Egg (1 in 5)' : 'a breed (about 1 in 100)';
     add('mutant-' + p.id, p.hatchBlock, '🧬 MUTATION!! ' + petName(w, p.id, V) + (both ? ' and its twin ' + petName(w, tw.id, V) + ' both' : '') + ' hatched with a ' + lab.replace(/^\w/, c => c.toLowerCase()) + ' out of ' + odds + '. ' + (p.mutation.kind === 'glitch' ? 'The pixels are BROKEN and it loves it. Built different. 👾' : 'A colour no other pet has. Nobody else gets this one. 🎨') + '\n' + link(p.id), 4, { kind: 'hatch', id: p.id }); });
+  /* 2a2) breed mutants + Shiny Legendaries (Dec 3 2026, Jake: "Looks only, no stats" and "1 in 200 hatch Shiny"). A mutant (1 in 25 breeds, a few a
+     week) posts at prio 4 like the other mutants. Shinies: about 1 in 200 Legendaries, so a busy box day makes 10-20 of them: prio 2, inside the small-news
+     caps (8/day, 3/hour), so they never flood the chat. */
+  (w.pets || []).forEach(p => { if (!p || !(p.hatchBlock > from) || p.hatchBlock > tip || p.dead || p.released || !p.art) return;
+    const rh = p.art.rareHatch;
+    if (rh && rh.origin === 'mutation') { const nm = rh.kind;
+      add('bmut-' + p.id, p.hatchBlock, '🧬 BREED MUTATION! ' + petName(w, p.id, V) + ' came out of the Motel ' + String(nm).replace(/-/g, ' ').toUpperCase() + '. 1 in 25 breeds does this. Same stats, way weirder. 🌀\n' + link(p.id), 4, { kind: 'hatch', id: p.id }); }
+    else if (p.art.shiny) add('shiny-' + p.id, p.hatchBlock, '✨ SHINY! ' + petName(w, p.id, V) + ' hatched as a SHINY Legendary. 1 in 200. It sparkles. You do not. ✨\n' + link(p.id), 2, { kind: 'hatch', id: p.id }); });
   /* 2) Legendary hatches: no posts since Nov 25 2026 (Jake: "Legendary haul can go"). Legendaries are common now (4,566 of the
      57,185 pets born on Nov 24 2026), so they were a third of HatchBot's ~90 posts a day. Season legends below still post. */
   /* Chip damage is floor(burn x CHIP_PCT%) (js/v2-rules.js raidChip), so a burn under 100 / CHIP_PCT XCPETS does 0 damage: after the
@@ -247,7 +273,7 @@ function collect(V, w, tip, from) {
   /* 2b2) TOP BURNER 1 OF 1s: no post of their own (Jake Dec 2 2026: "one big post when it's all done", sent by hand) */
   /* 2c) seasons: legend pulls, egg supply milestones, the season result */
   /* season opening (Dec 2 2026: a new season started with no post at all; Season 1 opens at block 979,058) */
-  try { const S0 = V.seasonAt && V.seasonAt(tip); if (S0 && S0.start > from && S0.start <= tip) add('season-open-' + S0.n, S0.start, (S0.id === 'kekmas' ? '🎄❄️ KEKMAS IS HERE. SEASON 1 HAS BEGUN. ❄️🎄\n690 Frozen Eggs. Hidden inside: ONE Santa Claus (1 of 1), 5 Snowmen, 5 Softwar Reindeer and 5 Mine Rats. When the eggs are gone, they are gone. 🥚🔒\nSome of those eggs are not what they look like. Go find Santa. 🎅' : '🏁 SEASON ' + S0.n + ' HAS BEGUN. ' + (V.SEASON ? V.SEASON.SUPPLY : 690) + ' season eggs, a new trait, new rewards. When they are gone, they are gone. 🥚🔥') + '\nxcpets.fun', TOP, { kind: 'banner', top: S0.id === 'kekmas' ? 'KEKMAS IS HERE!' : 'SEASON ' + S0.n + '!', bottom: 'SEASON ' + S0.n + ' HAS BEGUN', color: S0.id === 'kekmas' ? 'red' : 'gold' }); } catch (e) { console.log('season open skipped: ' + e.message); }
+  try { const S0 = V.seasonAt && V.seasonAt(tip); if (S0 && S0.start > from && S0.start <= tip) add('season-open-' + S0.n, S0.start, (S0.id === 'kekmas' ? '🎄❄️ KEKMAS IS HERE. SEASON 1 HAS BEGUN. ❄️🎄\n690 Frozen Eggs' + (V.SEASON && V.SEASON.DRIP_DAY && V.seasonDripOn && V.seasonDripOn(S0.start) ? ', ' + V.SEASON.DRIP_DAY + ' a day, ' + V.SEASON.WALLET_DAY + ' per player a day' : '') + '. Hidden inside: ONE Santa Claus (1 of 1), 5 Snowmen, 5 Softwar Reindeer and 5 Mine Rats. When the eggs are gone, they are gone. 🥚🔒\nSome of those eggs are not what they look like. Go find Santa. 🎅' : '🏁 SEASON ' + S0.n + ' HAS BEGUN. ' + (V.SEASON ? V.SEASON.SUPPLY : 690) + ' season eggs, a new trait, new rewards. When they are gone, they are gone. 🥚🔥') + '\nxcpets.fun', TOP, { kind: 'banner', top: S0.id === 'kekmas' ? 'KEKMAS IS HERE!' : 'SEASON ' + S0.n + '!', bottom: 'SEASON ' + S0.n + ' HAS BEGUN', color: S0.id === 'kekmas' ? 'red' : 'gold' }); } catch (e) { console.log('season open skipped: ' + e.message); }
   Object.values(w.seasons || {}).forEach(Z => { const sup = V.SEASON ? V.SEASON.SUPPLY : 690, url = '\nxcpets.fun';
     /* Kekmas finds (Season 1, Jake Dec 1 2026): every one of the 16 posts (prio 4-5, BIG, so caps never drop them) with how many of its kind are still frozen */
     const KP = V.KX_PETS || {}, seen = {};
@@ -345,11 +371,11 @@ function capSmall(ev, S, seen, nowMs) {
   if (skipped.length) console.log('quiet limits: skipped ' + skipped.length + ' small posts (' + skipped.slice(0, 5).join(', ') + ')');
   return out;
 }
-/* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) always
-   get their own post, however many there are. */
+/* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) and the
+   fast lane's moments (Cold Storage, raid kills: FAST_KEY) always get their own post, however many there are. */
 function pickPosts(ev, tip) {
   if (ev.length <= MAX_POSTS) return ev;
-  const keep = ev.slice().sort((a, b) => b.prio - a.prio).filter((e, i) => i < MAX_POSTS - 1 || e.prio >= TOP), rest = ev.filter(e => keep.indexOf(e) < 0);
+  const keep = ev.slice().sort((a, b) => b.prio - a.prio).filter((e, i) => i < MAX_POSTS - 1 || e.prio >= TOP || FAST_KEY.test(e.key)), rest = ev.filter(e => keep.indexOf(e) < 0);
   return rest.length ? keep.sort((a, b) => a.at - b.at).concat([{ key: 'roundup-' + tip, at: tip, text: '📜 Also in the last few blocks: ' + rest.length + ' more moments. You had to be there. xcpets.fun/live.html', keys: rest.reduce((a, e) => a.concat([e.key], e.keys || []), []) }]) : keep.sort((a, b) => a.at - b.at);
 }
 /* a kind of game moment nobody planned a post for (hatchbot/event-plan.js) shows as a warning on the run, so it gets noticed the day it ships */
@@ -357,6 +383,22 @@ function unplanned(w, from, tip) { const plan = require('./event-plan.js'), odd 
   (w.log || []).forEach(x => { if (x && x.block > from && x.block <= tip && x.kind && !plan.planOf(x.kind)) odd[x.kind] = (odd[x.kind] || 0) + 1; });
   Object.keys(odd).forEach(k => console.log('::warning::new kind of game moment "' + k + '" (' + odd[k] + 'x) has no HatchBot plan: add it to hatchbot/event-plan.js (post it, or say why it stays quiet)'));
   return Object.keys(odd); }
+/* Refused burns the safety net missed (Dec 3 2026, alerts audit). From the safety-net gate every burn the rules refuse puts its XCPETS
+ * into the signer's Pantry (rules rejectBack: a 'pantry' row with rejectBack for the same tx). A refused burn in (from, tip] with no such
+ * row is real money gone (top severity), so the alert list (Jake's phone) hears about it at once. Tags that name no pet at all are
+ * left out on purpose by the rules (not a game burn), so they are left out here too. Returns [{ tx, block, msg }]. */
+function lostBurns(V, w, from, tip) {
+  const gate = V && V.safetyNetGate ? V.safetyNetGate() : null; if (gate == null) return [];
+  const back = new Set(); (w.log || []).forEach(x => { if (x && x.kind === 'pantry' && x.rejectBack && x.block > from) back.add(x.tx); });
+  return (w.log || []).filter(x => x && x.kind === 'rejected' && x.block > from && x.block <= tip && x.block >= gate && !back.has(x.tx) && !/^unknown pet: tag/.test(x.msg || ''));
+}
+function lostText(lost, rows) {
+  const by = {}; (rows || []).forEach(r => { if (r && r.tx_hash) by[r.tx_hash] = r; });
+  const amt = x => (by[x.tx] ? +by[x.tx].quantity / 1e8 : 0), short = a => a ? a.slice(0, 6) + '…' + a.slice(-4) : '?', total = lost.reduce((t, x) => t + amt(x), 0);
+  return '💸 XCPETS: ' + lost.length + ' refused burn' + (lost.length > 1 ? 's' : '') + ' did NOT go back into the player\'s Pantry' + (total ? ' (' + total.toLocaleString('en-US') + ' XCPETS)' : '') + ', so that money is lost:\n' +
+    lost.slice(0, 5).map(x => '• ' + (amt(x) ? amt(x).toLocaleString('en-US') + ' XCPETS ' : '') + 'from ' + short(by[x.tx] && by[x.tx].source) + ' at block ' + x.block + ': ' + String(x.msg).slice(0, 90)).join('\n') +
+    (lost.length > 5 ? '\n…and ' + (lost.length - 5) + ' more.' : '') + '\nSend this to Claude to find out why; you may want to pay them back.';
+}
 /* ---------------------------------------------------------------- main */
 async function main() {
   await loadEmoji();
@@ -366,11 +408,11 @@ async function main() {
     if (!posts.length) throw new Error('no posts in ' + f);
     if (!DRY && posts.some(x => /\{[A-Z_]+\}/.test(x.text))) throw new Error('unfilled placeholder in ' + f + ' (e.g. {OPEN}): fill it in before posting');
     if (Number(U.atBlock) > 0 && !process.env.FORCE_UPDATE) throw new Error(f + ' posts itself at block ' + U.atBlock + ' (atBlock): HatchBot\'s regular run sends it once; set FORCE_UPDATE=1 to post it by hand anyway');
-    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null; let bad = 0;
-    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
+    const needArt = !NO_ART && posts.some(x => x.art), R = needArt ? replay() : null, used = new Set(), name = path.basename(f); let bad = 0;
+    for (const [i, x] of posts.entries()) { const u0 = UNSURE, ok = await post({ key: 'update', text: x.text, art: x.art || null, meme: x.art && !NO_ART ? null : memePick(x.meme, name + ':' + i, used) }, R && R.ctx, R && R.w); if (!ok && !DRY) bad++;
       console.log('post ' + (i + 1) + '/' + posts.length + ': ' + (!ok ? 'FAILED' : UNSURE > u0 ? 'UNSURE (check the group)' : 'sent')); await new Promise(r => setTimeout(r, 2500)); }
     process.exit(bad || UNSURE ? 1 : 0); }
-  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await tg('sendMessage', { text: '📣 XCPETS update\n\n' + t, disable_web_page_preview: true }); process.exit(ok && !UNSURE ? 0 : 1); }
+  if (opt('--post') != null) { const t = opt('--post').trim(); if (!t) throw new Error('empty update'); const ok = await post({ key: 'update', text: '📣 XCPETS update\n\n' + t, meme: memePick(opt('--meme'), t) }); process.exit(ok && !UNSURE ? 0 : 1); }
   if (!STATE) throw new Error('--state FILE is required');
   const st = fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : null, first = !st, S = st || { v: 1, posted: [] };
   const t0 = Date.now(), { V, w, tip, ctx } = replay(); console.log('replayed to block ' + tip + ' in ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s');
@@ -388,6 +430,8 @@ async function main() {
   if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
   const posts = pickPosts(ev, tip);
   unplanned(w, from, tip);
+  if (!first) try { const lost = lostBurns(V, w, from, tip); if (lost.length) { const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')).rows;
+    console.log('::warning::' + lost.length + ' refused burn(s) missed the Pantry safety net'); if (!DRY) await require('../tools/lib/alert-send').send(lostText(lost, rows)); } } catch (e) { console.log('lost-burn check failed: ' + (e && e.message)); }
   /* Each event posts at most once (Nov 23 2026 double posts): it is written to memory BEFORE it is sent, and memory is
      saved after every post, so a run that crashes, hangs or is cancelled halfway never posts the same thing again. */
   const save = () => { S.posted = Array.from(seen).slice(-5000); S.at = new Date().toISOString(); if (!DRY) fs.writeFileSync(STATE, JSON.stringify(S)); };
@@ -405,12 +449,32 @@ async function main() {
      down with a 5xx, a 429 that outlasted the retries, a caption it would not take) was marked done and lost forever while the run
      stayed green. A refusal means nothing was posted, so it is safe to send again: it waits in S.retry and goes first next run, up
      to RETRY_TRIES times. Only refusals: an 'unsure' send (no answer, may have landed) is never resent (no double posts). */
+  /* Fast lane (Dec 3 2026, hatchbot/fast.mjs): the Cloudflare bot posts a big moment itself when this run is late. Claim those moments
+     first; one the bot already posted is skipped here, so the group never gets it twice. */
+  const taken = await claimFast(posts.concat(S.retry || []).filter(p => FAST_KEY.test(p.key)).map(p => p.key));
+  if (taken.length) { taken.forEach(k => seen.add(k)); console.log('already posted by the Cloudflare bot (fast lane): ' + taken.join(', '));
+    const drop = p => taken.includes(p.key) && ((p.keys || []).forEach(k => seen.add(k)), true);
+    for (let i = posts.length - 1; i >= 0; i--) if (drop(posts[i])) posts.splice(i, 1);
+    S.retry = (S.retry || []).filter(p => !drop(p)); }
   const { queue, gaveUp } = await sendQueue(S, posts, seen, sent, save, tip, (p, t) => post(Object.assign({}, p, { text: t }), ctx, w), 1200);
   S.tip = tip; save();
   pics();
   console.log('posted ' + queue.length + ' (block ' + from + ' -> ' + tip + ')' + (S.retry.length ? ', ' + S.retry.length + ' waiting to be sent again' : ''));
   /* a post that may be lost (no answer from Telegram) or was given up on turns the run red, so a person looks. Memory is saved first. */
   if (UNSURE || gaveUp) process.exitCode = 1;
+}
+/* ---------------------------------------------------------------- fast lane claims (hatchbot/fast.mjs; same list there) */
+const FAST_KEY = /^(pantheon-|mgrise0-|throne-|raid-kill-|homercold-|rabbitcold-|groypcold-)/;
+/** claimFast(keys): claim big moments at the Cloudflare bot (POST <HB_WORKER>/claim). Returns the keys the bot already posted.
+ *  When the bot can't be asked (no address, no answer), nothing is taken: better a rare double post than a missing God. */
+async function claimFast(keys, opts) {
+  opts = opts || {}; const url = opts.url != null ? opts.url : process.env.HB_WORKER, token = opts.token != null ? opts.token : TOKEN;
+  if (!keys.length || !url || !token || DRY) return [];
+  const key = require('crypto').createHash('sha256').update('hbtest:' + token).digest('hex').slice(0, 40);
+  try { const r = await (opts.fetch || fetch)(url.replace(/\/$/, '') + '/claim', { method: 'POST', headers: { 'content-type': 'application/json', 'X-HB-Test': key }, body: JSON.stringify({ keys, by: 'gh' }), signal: AbortSignal.timeout(15000) });
+    if (!r.ok) { console.log('::warning::fast lane claim answered ' + r.status + ': posting anyway'); return []; }
+    const j = await r.json(); return Array.isArray(j.taken) ? j.taken.filter(k => keys.includes(k)) : []; }
+  catch (e) { console.log('::warning::fast lane claim failed (' + (e && e.message) + '): posting anyway'); return []; }
 }
 /** sendQueue(S, posts, seen, sent, save, tip, send, gapMs): last run's refused posts first, then this run's. send(post, text) -> true | false | 'unsure'. */
 async function sendQueue(S, posts, seen, sent, save, tip, send, gapMs) {
@@ -434,4 +498,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { dueUpdates, UPDATE_LATE, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

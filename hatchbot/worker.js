@@ -7,15 +7,20 @@
 import MEMES from './memes.json';
 import TOKENS from './tokens.json';
 import AUTO from './auto-config.json'; /* automatic posts: every switch defaults to off */
-import { autoTick, preview as autoPreview } from './auto.js';
+import FAST_NAMES from './fast-names.json'; /* raid boss names + Pantheon seat titles for the fast lane (tools/hatchbot-fast-test.js --write) */
+import MEME_MOODS from './meme-moods.json'; /* Jake's memes by mood for the Swamp Report, daily recap and Keeper of the Week (Dec 4 2026) */
+import { autoTick, claimKeys, preview as autoPreview } from './auto.js';
+import { statusLines } from './fast.mjs';
 import * as GameDay from './game-day.js'; /* the game's own day (pause-aware), Nov 29 2026 */
-import { serverWatch, statusText, toggleAlerts } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeOf, realHeight } from './serverwatch.js'; /* game server watch + /status, /alerts (Nov 24 2026) */
+import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */
+import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
 var SITE = "https://xcpets.fun";
-var HELP = "\u{1F5FF} HatchBot. Here's what I do:\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\nThe chain remembers everything. Make sure it remembers you. xcpets.fun";
-var BOT_COMMANDS = [["play", "Open the XCPETS app inside Telegram"], ["pet", "Pet card: /pet, /pet 123, /pet <name>, /pet <species>"], ["burns", "XCPETS burned all time and today"], ["whosthat", "Guess the pet from its silhouette"], ["breed", "A real breed from the chain (/breed <pet>)"], ["battle", "A real arena battle (/battle <pet>)"], ["meme", "A random XCPETS meme"], ["chainday", "Current 144-block game day and blocks left"], ["stickers", "XCPETS stickers and emoji of every pet"], ["bug", "Report a bug to the XCPETS team"], ["help", "List HatchBot commands"]];
+var HELP = "\u{1F5FF} HatchBot. Here's what I do:\n/pet \xB7 a random pet (/pet 123, /pet <name>, /pet <species>)\n/burns \xB7 XCPETS burned all time and today, and how many burners\n/whosthat \xB7 guess the pet from its silhouette (reply to the photo)\n/breed \xB7 a real breed from the chain (/breed <pet>)\n/battle \xB7 a real arena battle (/battle <pet>)\n/meme \xB7 a random XCPETS meme\n/chainday \xB7 the current 144-block game day and blocks left\n/season \xB7 the current XCPETS season and its countdown\n/bug <what happened> \xB7 report a bug to the XCPETS team (pet numbers help!)\n/play \xB7 open the XCPETS app right here in Telegram (your pets + live feed)\n/status \xB7 is the game up, the raid boss, the community pet and what comes next\n/stickers \xB7 XCPETS sticker pack and emoji of every pet\n/help \xB7 this list\n\nThe chain remembers everything. Make sure it remembers you. xcpets.fun";
+var BOT_COMMANDS = [["play", "Open the XCPETS app inside Telegram"], ["pet", "Pet card: /pet, /pet 123, /pet <name>, /pet <species>"], ["burns", "XCPETS burned all time and today"], ["whosthat", "Guess the pet from its silhouette"], ["breed", "A real breed from the chain (/breed <pet>)"], ["battle", "A real arena battle (/battle <pet>)"], ["meme", "A random XCPETS meme"], ["chainday", "Current 144-block game day and blocks left"], ["stickers", "XCPETS stickers and emoji of every pet"], ["status", "Game up? Raid boss, community pet, what's next"], ["bug", "Report a bug to the XCPETS team"], ["help", "List HatchBot commands"]];
 var RATE_ON = !!(AUTO.commands && AUTO.commands.rate === true);
 if (RATE_ON) { HELP = HELP.replace("\n/meme ", "\n/rate \xB7 HatchBot rates a pet (/rate 42, /rate <name>)\n/meme "); BOT_COMMANDS.splice(5, 0, ["rate", "HatchBot rates a pet (/rate <pet>)"]); }
 /* /rate, ported from the old VPS HatchBot (commands.js). Sabo #1765 stays alive through view(). */
@@ -79,6 +84,17 @@ var short = (a) => a ? a.length > 12 ? a.slice(0, 6) + "\u2026" + a.slice(-4) : 
 var capText = (t, n) => t.length > (n || 1e3) ? t.slice(0, (n || 1e3) - 1) + "\u2026" : t;
 
 /* /season: display-only schedule from data/seasons.json (same file as the site's season bar). "announce": false = a teaser line only. */
+/* /status, the game part (Dec 3 2026: Jake chose no new commands, so the raid, the community pet and what comes next live here) */
+async function gameNow() {
+  try {
+    const W = await loadWorld(), latest = await (await fetch("https://node.xcpets.fun/xp/v1/world/latest.json", { cf: { cacheTtl: 60 } })).json();
+    let raids = []; try { const r = await fetch("https://node.xcpets.fun" + String(latest.manifest || "").replace(/manifest\.json$/, "view/summary.json"), { cf: { cacheTtl: 120, cacheEverything: true } }); if (r.ok) raids = (await r.json()).raids || []; } catch (e) { }
+    const soon = []; try { const r = await fetch(SITE + "/data/seasons.json", { cf: { cacheTtl: 300, cacheEverything: true } }); const cfg = r.ok ? await r.json() : null;
+      if (cfg && cfg.announce) (cfg.seasons || []).forEach((z) => { soon.push({ block: z.start, text: (z.emoji ? z.emoji + " " : "") + "Season " + z.n + ": " + z.name + " opens" }, { block: z.start + (cfg.length || 4032), text: "Season " + z.n + " ends" }); }); } catch (e) { }
+    const L = statusLines({ tip: W.tip, cm: W.current ? { name: W.name, stageName: W.stageName, pct: W.pct, next: W.next, nextName: W.nextName } : null, raids, bosses: FAST_NAMES.bosses, soon });
+    return L.length ? "\n\n\u{1F3AE} In the game right now:\n" + L.join("\n") : "";
+  } catch (e) { return ""; }
+}
 async function cmdSeason() {
   let cfg = null;
   try { const r = await fetch(SITE + "/data/seasons.json", { cf: { cacheTtl: 300, cacheEverything: true } }); if (r.ok) cfg = await r.json(); } catch (e) { }
@@ -480,7 +496,7 @@ async function cmdBurns(env) {
   let boot = null;
   try { const r = await fetch(SITE + "/api/boot.json", { cf: { cacheTtl: 120 } }); if (r.ok) boot = await r.json(); } catch (e) { console.log("boot load failed", e && e.message); }
   if (!boot || !Array.isArray(boot.rows)) return { text: "I could not load the burn numbers right now. Please try again shortly. " + SITE };
-  const feedTip = Number(boot.tip) || 0, chainTip = Math.max(feedTip, Number(await tipNow()) || 0);
+  const feedTip = Number(boot.tip) || 0, nowTip = Number(await realHeight()) || 0, /* the outside chain (tipNow falls back to the feed itself, which hides the lag) */ chainTip = Math.max(feedTip, nowTip);
   const s = burnStats(boot.rows, chainTip);
   let supplySats = 0n;
   try { const m = await (await fetch(SITE + "/api/meta.json", { cf: { cacheTtl: 120 } })).json(); if (m && m.supplyXCPETS != null) supplySats = BigInt(Math.round(Number(m.supplyXCPETS) * 1e8)) + s.allSats; } catch (e) {}
@@ -494,6 +510,8 @@ async function cmdBurns(env) {
     "\u26D3\uFE0F Today = chain day " + fmt(s.day) + ", since block " + fmt(s.dayStart) + "."
   ];
   if (chainTip - feedTip > 12) L.push("\u26A0\uFE0F The burn feed is " + fmt(chainTip - feedTip) + " blocks behind, so the newest burns may be missing.");
+  /* Dec 3 2026 (truth audit): with no chain height the lag can't be checked; say so instead of implying the feed is current */
+  else if (!nowTip) L.push("\u2754 I couldn't read the chain height just now, so I can't tell whether the newest burns are in yet.");
   L.push("As of block " + fmt(feedTip) + ". Every one of them gone forever. On purpose. \u{1F5FF} " + SITE);
   return { text: L.join("\n") };
 }
@@ -596,7 +614,7 @@ async function command(env, msg) {
     return reply(HELP);
   if (cmd === "/chatid")
     return reply("This chat id is " + chat);
-  if (cmd === "/status") return reply(await statusText());
+  if (cmd === "/status") return reply(await statusText() + await gameNow());
   if (cmd === "/alerts") return reply(msg.chat.type === "private" ? await toggleAlerts(env, chat) : "Send /alerts to me in a private chat to get game server alerts.");
   if (cmd === "/chainday") {
     const b = await tipNow();
@@ -662,7 +680,7 @@ async function handleUpdate(env, up) {
 async function scheduled(env) {
   for (const g of await roundsDue(env)) { try { await revealRound(env, g); } catch (e) { console.log("reveal failed", e && e.message); } }
   if (env.DB) try {
-    const k = "menu_v3", done = await env.DB.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
+    const k = "menu_v4", done = await env.DB.prepare("SELECT v FROM kv WHERE k = ?").bind(k).first();
     if (!done) {
       const r = await tg(env, "setMyCommands", { commands: BOT_COMMANDS.map(([command2, description]) => ({ command: command2, description })) });
       if (r.ok) await env.DB.prepare("INSERT OR REPLACE INTO kv(k, v) VALUES (?, ?)").bind(k, new Date().toISOString()).run();
@@ -670,8 +688,10 @@ async function scheduled(env) {
   } catch (e) { console.log("menu set failed", e && e.message); }
   /* Game server watch (hatchbot/serverwatch.js): every 4 minutes, alerts to TELEGRAM_ALERT_CHAT_ID and /alerts subscribers */
   try { const r = await serverWatch(env, tg, Date.now()); if (r && (r.alert || r.remind || r.clear || r.bad)) console.log("serverwatch", JSON.stringify(r)); } catch (e) { console.log("serverwatch failed", e && e.message); }
+  /* Burn watch (hatchbot/burnwatch.js): every 10 minutes, player burns stuck in the mempool or no burns confirming; same recipients */
+  try { const r = await burnWatch(env, tg, Date.now()); if (r && (r.alert || r.remind || r.clear || r.bad)) console.log("burnwatch", JSON.stringify(r)); } catch (e) { console.log("burnwatch failed", e && e.message); }
   /* Automatic chain posts (hatchbot/auto.js). Does nothing unless auto-config.json has announce:true and a feature switched on. */
-  try { const r = await autoTick(env, AUTO, tg, Date.now(), { pets: autoPets }); if (r && !r.off && (r.sent || r.queued || r.error)) console.log("auto", JSON.stringify(r)); } catch (e) { console.log("auto failed", e && e.message); }
+  try { const r = await autoTick(env, AUTO, tg, Date.now(), { pets: autoPets, fastNames: FAST_NAMES, memes: MEME_MOODS }); if (r && !r.off && (r.sent || r.queued || r.error)) console.log("auto", JSON.stringify(r)); } catch (e) { console.log("auto failed", e && e.message); }
 }
 async function autoPets() { const S = await loadPets(); return { tip: S.tip, d: S.d, rows: S.rows, maxId: S.rows.length ? S.rows[S.rows.length - 1][0] : 0 }; }
 /* Page error reports (owner Nov 22 2026: "hatchbot worker"). Every xcpets.fun page carries a tiny reporter (tools/build-err-report.js)
@@ -686,7 +706,7 @@ async function pageError(raw, env) {
   if (!raw || raw.length > 4000) return;
   let o; try { o = JSON.parse(raw); } catch (e) { return; }
   if (!o || typeof o !== 'object') return;
-  const r = { k: o.k === 'rejection' ? 'rejection' : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
+  const r = { k: ['rejection', 'caught', 'freeze'].indexOf(o.k) >= 0 ? o.k : 'error', m: clip(o.m, 300), f: clip(o.f, 120), l: o.l | 0, c: o.c | 0, b: clip(o.b, 12), p: clip(o.p, 80) };
   if (!r.m) return;
   const sigTxt = [r.k, r.m, r.f, r.l, r.b].join('|'), d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(sigTxt));
   const sig = Array.from(new Uint8Array(d).slice(0, 8)).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -700,7 +720,10 @@ async function pageError(raw, env) {
   const key = 'err:' + new Date(now).toISOString().slice(0, 10) + ':' + sig;
   let cur = null; try { cur = JSON.parse(await env.BUGS.get(key) || 'null'); } catch (e) { cur = null; }
   const pages = (cur && cur.pages) || []; if (pages.indexOf(r.p) < 0 && pages.length < 8) pages.push(r.p);
-  await env.BUGS.put(key, JSON.stringify(Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString() })), { expirationTtl: 21 * 86400 });
+  const row = Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString(), alerted: !!(cur && cur.alerted) });
+  const tell = PageAlert.due(cur, row); if (tell) row.alerted = true;
+  await env.BUGS.put(key, JSON.stringify(row), { expirationTtl: 21 * 86400 });
+  if (tell) for (const chat of await alertChats(env, storeOf(env))) { try { await tg(env, "sendMessage", { chat_id: chat, text: PageAlert.text(row), disable_web_page_preview: true }); } catch (e) { } }
 }
 
 const worker = {
@@ -722,11 +745,21 @@ const worker = {
       const t0 = Date.now(); let err = null;
       /* {"auto":"preview","back":144}: what the automatic posts would say for the last N blocks. Sends nothing, writes no KV. */
       if (body.auto === "preview") {
-        let out = null; try { out = await autoPreview(AUTO, { back: Math.min(+body.back || 144, 432), pets: autoPets }); } catch (e) { err = String(e && e.stack || e); }
+        let out = null; try { out = await autoPreview(AUTO, { back: Math.min(+body.back || 144, 432), pets: autoPets, memes: MEME_MOODS }); } catch (e) { err = String(e && e.stack || e); }
         return new Response(JSON.stringify({ ms: Date.now() - t0, err, config: AUTO, preview: out }), { headers: { "content-type": "application/json" } });
       }
       try { await handleUpdate(E, { message: { message_id: 1, date: Math.floor(Date.now() / 1e3), chat: { id: body.chat || 0, type: "private" }, from: { id: 0, first_name: "Test" }, text: String(body.text || "/help"), reply_to_message: body.reply ? { from: { is_bot: true } } : void 0 } }); } catch (e) { err = String(e && e.stack || e); }
       return new Response(JSON.stringify({ ms: Date.now() - t0, err, out: E.__dry }), { headers: { "content-type": "application/json" } });
+    }
+    /* Fast lane claims (Dec 3 2026, hatchbot/fast.mjs): the GitHub announcer claims its big moments here before posting them, and learns
+       which ones this bot already posted. Same private key as /selftest. Body {keys: [...], by: "gh"} -> {taken: [...]}. */
+    if (req.method === "POST" && url.pathname === "/claim") {
+      if (!env.HB_TEST_KEY || req.headers.get("X-HB-Test") !== env.HB_TEST_KEY) return new Response("not found", { status: 404 });
+      const body = await req.json().catch(() => ({}));
+      const keys = (Array.isArray(body.keys) ? body.keys : []).map(String).filter((k) => /^[\w:.-]{1,120}$/.test(k)).slice(0, 50);
+      const taken = await claimKeys(env, keys, body.by === "cf" ? "cf" : "gh", Date.now());
+      if (taken === null) return new Response(JSON.stringify({ error: "claims unreadable" }), { status: 503, headers: { "content-type": "application/json" } });
+      return new Response(JSON.stringify({ taken }), { headers: { "content-type": "application/json" } });
     }
     if (req.method !== "POST" || url.pathname !== "/tg")
       return new Response("not found", { status: 404 });

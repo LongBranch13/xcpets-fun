@@ -12,9 +12,18 @@ on:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/playtest/**', 'tools/sync-server/**', '.github/workflows/playtest.yml']
+  # Merge line (Dec 4 2026): main is checked after merges (one waiting run at a time, so merges that land meanwhile are checked
+  # together) and every night, with the report-only big-wallet jobs that pull requests no longer run.
+  push:
+    branches: [main]
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/playtest/**', 'tools/sync-server/**', '.github/workflows/playtest.yml']
+  schedule:
+    - cron: '17 8 * * *'
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'playtest-${{ github.ref }}', cancel-in-progress: true }
+concurrency:
+  group: playtest-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
   # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
@@ -40,17 +49,14 @@ jobs:
     # CI lanes (Dec 3 2026): heavy check jobs share 12 lanes (lane-1..12) for the WHOLE repo, one job per lane at a time, the rest wait
     # their turn (queue: max, oldest first) without holding a machine. GitHub runs ~20 jobs at once with no priority, so this keeps
     # ~8 machines free for the site deploy, the feed and HatchBot. See tools/runner-budget-test.js.
-    concurrency: { group: "lane-${{ matrix.wallet == 'evan' && '21' || matrix.size == 'phone' && '19' || '20' }}", queue: max }
+    concurrency: { group: "slot-${{ matrix.wallet == 'evan' && '21' || matrix.size == 'phone' && '19' || '20' }}", queue: max }
     strategy:
       fail-fast: false
       max-parallel: 2   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
+      # Evan's 40,000-pet wallet (big: reports how the biggest wallet plays, never blocks a merge) runs on main and nightly only
+      # (Dec 4 2026): on every pull request it held 2 of the 3 playtest lanes for a result no merge waits on.
       matrix:
-        size: [phone, desktop]
-        wallet: [keen]
-        include:
-          # Evan's 40,000-pet wallet: reports how the biggest wallet plays, never blocks a merge
-          - { size: phone, wallet: evan, big: true }
-          - { size: desktop, wallet: evan, big: true }
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"size":"phone","wallet":"keen"},{"size":"desktop","wallet":"keen"}]' || '[{"size":"phone","wallet":"keen"},{"size":"desktop","wallet":"keen"},{"size":"phone","wallet":"evan","big":true},{"size":"desktop","wallet":"evan","big":true}]') }}
     continue-on-error: ${{ matrix.big == true }}
     name: 'play (${{ matrix.size }}, ${{ matrix.wallet }})'
     steps:
