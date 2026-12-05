@@ -30,6 +30,7 @@ const S = 990000, BIG = 9e6, W = []; for (let i = 0; i < 10; i++) W.push('bc1qke
 function play(list, tip) { const hashes = {}; for (let b = S - 50; b <= tip + 10; b++) hashes[b] = fakeHash(b); return V.replay(list, hashes, [], { tip: tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore }); }
 const G0 = V.SEASON.TABLE.slice(), A0 = V.kekmasGate();
 V._setSeasonTable([{ n: 1, id: 'kekmas', start: S }]); V._setSeasonsActivation(S);
+const D0 = V.seasonDripGate(); V._setSeasonDripActivation(null); /* this sell-out in 7 blocks needs the old all-at-once sale; the daily drip has its own test (tools/season-drip-test.js) and never changes the find draw */
 const rows = []; W.forEach((a, i) => { for (let k = 0; k < 7; k++) rows.push(row(S + 1 + k, a, BIG, 'pet:hatchs:10')); });
 function season(on) { V._setKekmasActivation(on ? S : null); return play(rows.slice(), S + 20); }
 let w = season(true), Z = w.seasons && w.seasons[1], eggs = w.pets.filter(p => p.season === 1), finds = eggs.filter(p => p.kekmasFind);
@@ -55,7 +56,7 @@ w = null;
 let w2 = season(false), eggs2 = w2.pets.filter(p => p.season === 1);
 ok(eggs2.length === 690 && eggs2.every(p => !V.isKx(p.species) && !p.kekmasFind), 'gate off: Season 1 eggs are all normal pets');
 w2 = null;
-V._setSeasonTable(G0); V._setKekmasActivation(A0);
+V._setSeasonTable(G0); V._setKekmasActivation(A0); V._setSeasonDripActivation(D0);
 
 /* 3) breeding: never a second pure find */
 const mk = species => ({ species }), MAIN = PC.SPECIES.map(s => s.id);
