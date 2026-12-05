@@ -4689,7 +4689,7 @@
    * cemetery). A run tag counts places in the WHOLE list, so a run written on a part of it names other pets: the check before signing refused
    * it ('different pets than the ones you picked'), the one-burn seance that "doesn't work" (Dec 2 2026). Planners return null then (list form). */
   function placesPartial(w) { var pg = w && w._pages; return !!(pg && !w._full && (pg.got || 1) < (pg.pages || 1)); }
-  function cemRunsPlan(w, kind, id, ids, src, b) { var A = w && w.tip; if (A == null || !ids || !ids.length || !src || placesPartial(w)) return null; b = b != null ? b : A + 1; if (!cemRunsOn(b) || !CEM_RUN_CODE[kind]) return null;
+  function cemRunsPlan(w, kind, id, ids, src, b) { var A = w && w.tip; if (A == null || !ids || !ids.length || !src || placesPartial(w)) return null; b = b != null ? b : A + 1; if (!cemRunsOn(b) || !CEM_RUN_CODE[kind]) return null; if (oneSacPlanWaste(w, kind, id, ids, b)) return null; /* ONE SACRIFICE: never offer a refused meal or pledge */
     if (hdTierOn(b)) return cemRunsPlan2(w, kind, id, ids, src, A, b);
     var want = new Set(ids.map(Number)), ref = refList(w, src, A, b), got = 0;
     var v = ref.map(function (p) { if (want.has(p.id)) { got++; return 1; } return cemRunPass(w, p, b, id) ? 2 : 0; });
@@ -4783,6 +4783,11 @@
     ids.forEach(function (id, i) { var p = w.byId[id]; if (why || !p) return; if (i && h >= oneSacFull(Z) && oneSacGain(Z, p) < 1) { why = '#' + id + ' would add nothing (the halo bar is full and the zombie is at its power ceiling): pick fewer pets'; return; }
       z.keep = cemR6(z.keep * (1 - Math.min(CEM_SHARE_MAX, CEM_MEAL_SHARE[cemTier(p.tier)] * (p.neglected ? CEM_RIPE : 1) * gf))); h = Math.min(oneSacFull(Z), h + cemPts(p)); });
     z.keep = k0; return why; }
+  /** oneSacPlanWaste(w, kind, id, ids, b): ONE SACRIFICE planners (Dec 5 2026, Ark thread: the Resurrection planner offered L5 / L10 / L20 on
+   * zombies at halo 0 that the check before signing then refused, the bar fills at 4 Legendaries). A planner never offers a meal or pledge
+   * the rules would refuse as paying for nothing: the same test the burn gets (oneSacWasteWhy), pets in the order the burn takes them. */
+  function oneSacPlanWaste(w, kind, id, ids, b) { if (!oneSacOn(b) || (kind !== 'zfeed' && kind !== 'rpl')) return null; var Z = w.byId && w.byId[id]; if (!Z || !isZ(Z) || !Z.zombie || Z.zombie.mfed) return null;
+    return oneSacWasteWhy(w, Z, ids.map(Number).sort(function (x, y) { return x - y; }), b); }
   function cemCountOn(b) { return ACTIVATE_CEM_COUNT_BLOCK != null && b != null && Number(b) >= ACTIVATE_CEM_COUNT_BLOCK && cemRunsOn(b); }
   /** cemRplHeld(w): pet numbers held for the Resurrection of a living zombie. */
   function cemRplHeld(w) { var o = {}, C = w.cem; ((C && C.zombies) || []).forEach(function (id) { var Z = w.byId[id], z = Z && Z.zombie; if (!z || z.end || !z.rpl) return; z.rpl.forEach(function (e) { if (e.id != null) o[e.id] = 1; }); }); return o; }
@@ -4798,7 +4803,7 @@
   function cemCountText(cnt) { var s = ''; for (var k = 0; k < 4; k++) if (cnt[k] > 0) s += HD_TIERS.charAt(k) + cnt[k]; return s; }
   /** cemCountPlan(w, kind, id, ids, src, b) -> one-burn plans (UI only): when the picked pets ids are exactly the ones a count burn takes at
    * block b on this world (as the raise and halo sliders pick them), [the count burn]; for a seance over CEM_COUNT_MAX pets, parts first. Else null. */
-  function cemCountPlan(w, kind, id, ids, src, b) { b = b != null ? b : (w && w.tip || 0) + 1; if (!w || !ids || !ids.length || !src || !cemCountOn(b) || !CEM_RUN_CODE[kind]) return null;
+  function cemCountPlan(w, kind, id, ids, src, b) { b = b != null ? b : (w && w.tip || 0) + 1; if (!w || !ids || !ids.length || !src || !cemCountOn(b) || !CEM_RUN_CODE[kind]) return null; if (oneSacPlanWaste(w, kind, id, ids, b)) return null; /* ONE SACRIFICE: never offer a refused count */
     var by = cemCountPick(w, src, id, b, kind), want = {}, cnt = [0, 0, 0, 0], n = 0; ids.forEach(function (x) { if (!want[+x]) { want[+x] = 1; n++; } });
     for (var k = 0; k < 4; k++) by[k].forEach(function (p) { if (want[p.id]) cnt[k]++; });
     if (cnt[0] + cnt[1] + cnt[2] + cnt[3] !== n) return null;

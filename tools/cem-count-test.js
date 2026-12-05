@@ -95,7 +95,12 @@ else { const bz = V.cemCountPick(w0, who, zomb.id, nb), meal = bz[0].slice(0, 30
   ok(zp && zp.length === 1 && /:C30U5$/.test(zp[0].tag) && !V.sendBlock(w0, zp[0], tip, { me: who }), 'zombie meal of 30 Commons + 5 Uncommons = one burn ' + (zp && zp[0].tag) + ', passes the check');
   ok(rp && rp.length === 1 && new RegExp('^pet:rr:.*:L' + nL + '$').test(rp[0].tag) && !V.sendBlock(w0, rp[0], tip, { me: who }), 'Resurrection pledge of ' + nL + ' Legendaries' + (sac ? ' (fills the halo bar from ' + h0 + ')' : '') + ' = one burn ' + (rp && rp[0].tag) + ', passes the check');
   if (sac) { const r20 = V.cemCountPlan(w0, 'rpl', zomb.id, bzr[3].slice(0, 20).map(p => p.id), who, nb), y20 = r20 && r20[0] ? V.sendBlock(w0, r20[0], tip, { me: who }) : 'no plan';
-    ok(nL >= 20 || !!y20, '20 Legendaries past a full halo bar are refused before signing (' + y20 + ')'); }
+    ok(nL >= 20 || !!y20, '20 Legendaries past a full halo bar are refused before signing (' + y20 + ')');
+    /* the planners and the check before signing agree (Dec 5 2026, Ark thread: the planner offered L5 / L10 / L20 that the check refused) */
+    const agree = [nL + 1, 10, 20].filter(k => k <= bzr[3].length).map(k => { const ids = bzr[3].slice(0, k).map(p => p.id), cp = V.cemCountPlan(w0, 'rpl', zomb.id, ids, who, nb), rp2 = V.cemRunsPlan(w0, 'rpl', zomb.id, ids, who, nb);
+      const y = cp ? V.sendBlock(w0, cp[0], tip, { me: who }) : null, yr = rp2 ? rp2.map(q => V.sendBlock(w0, q, tip, { me: who })).filter(Boolean)[0] || null : null;
+      return { k, cp: !!cp, rp: !!rp2, ok: !y && !yr }; });
+    ok(agree.every(a => a.ok), 'every Legendary pledge the planners offer passes the check before signing: ' + agree.map(a => 'L' + a.k + (a.cp ? ' offered' : ' not offered')).join(', ')); }
   const zr = row(who, zp[0].tag, nb, zp[0].amount), rr = row(who, rp[0].tag, nb, rp[0].amount), wz = run(sac ? [rr] : [zr, rr], nb);
   if (sac) { const wm = run([zr], nb), em = wm.log.find(x => x.tx === zr.tx_hash), eaten = meal.filter(id => wm.byId[id].released);
     ok(em && em.kind === 'zfeed' && eaten.length === meal.length, 'replayed: the zombie eats exactly the 35 pets (' + (em && em.msg.slice(0, 60)) + ')'); }
