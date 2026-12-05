@@ -45,7 +45,7 @@
   /* big orange ₿ coin: filled disc, darker rim on the lower right, a white ₿ bar, a highlight */
   function orb(g, x, y, r) { for (var j = -r; j <= r; j++) for (var i = -r; i <= r; i++) if (i * i + j * j <= r * r + 1) set(g, x + i, y + j, (i + j >= r) ? 'o' : 'O');
     set(g, x - r + 1, y - r + 1, 'y'); if (r >= 2) { set(g, x, y - 1, 'w'); set(g, x, y, 'w'); set(g, x, y + 1, 'w'); set(g, x + 1, y - 1, 'w'); set(g, x + 1, y + 1, 'w'); if (r >= 3) { set(g, x, y - 2, 'w'); set(g, x, y + 2, 'w'); } } }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function shade(c, f) { var v = hexRgb(PAL[c] || c); return '#' + v.map(function (x) { var y = Math.max(0, Math.min(255, Math.round(x * f))); return (y < 16 ? '0' : '') + y.toString(16); }).join(''); }
   /* floppy meme hat (Wizard Hat gear piece): a soft cone that bends forward-LEFT (tip drooping past the face), a wobbly brim sitting on the
    * brow, white scribble streaks; a gold star from Adult. x0..x1 = head columns, faceY = head top row. */

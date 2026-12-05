@@ -225,7 +225,9 @@
     PLACE_HOSTS.forEach(function (p) {
       var host = document.querySelector(p.sel); if (!host || host.querySelector('.dw-place')) return;
       var box = el('div', 'dw-place dw-' + p.kind + ' dw-' + p.id); box.setAttribute('aria-hidden', 'true'); box.innerHTML = placeHtml();
-      host.appendChild(box);
+      /* Dec 3 2026 (fresh-eyes run: the DOOM band covered the Pantheon's first line): a band takes its own 44 px at the top of the place,
+       * in the flow, instead of lying over whatever text the place starts with. Scenes keep the overlay (it sits on a picture). */
+      if (p.kind === 'band') host.insertBefore(box, host.firstChild); else host.appendChild(box);
     });
     document.querySelectorAll('#sceneCards .scard').forEach(function (card) {
       if (card.querySelector('.dw-cardfx')) return;

@@ -165,7 +165,7 @@
     [[9, 17], [8, 24]].forEach(function (p) { if (A[p[1]][p[0]] === 'G') A[p[1]][p[0]] = 'h'; });
     return A; }
   function el(x, y, cx, cy, rx, ry) { var a = (x - cx) / rx, b = (y - cy) / ry; return a * a + b * b; }
-  function hexRgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  var RGB_ = {}; function hexRgb(c) { var v = RGB_[c]; if (v) return v; return (RGB_[c] = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]); } /* parsed once per colour (cheap-phone audit, Dec 3 2026: hybrid pictures parsed it again for every pixel of every pass); read-only */
   function stage0(s) { var g = s >= 4 ? elder() : grid(GRID[s]), B = BELLY[s];
     if (B) for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) if (el(x + 0.5, y + 0.5, B[0], B[1], B[2], B[3]) < 1) { var k = g[y][x]; if (k === 'G' || k === 'h') g[y][x] = 'c'; else if (k === 'g') g[y][x] = 'C'; }
     /* fingers: the light pixels under the lips are his steepled fingers (own key F, same colour) */

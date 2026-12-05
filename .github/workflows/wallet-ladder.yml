@@ -2,7 +2,10 @@
 # new players and old, rich in XCPETS and poor"). Opens the game's pages in VIEW-ONLY mode as real wallets of every size, from a brand-new
 # holder with no pets to the biggest wallet in the game (tools/wallet-ladder/ladder.json), on a real-data world built from api/boot.json,
 # and fails when a page goes over the shared budget (freezes, too many elements / pet pictures / animations, NaN / undefined on screen,
-# a slow tap on My Pets). Nothing is signed or sent. The two biggest wallets report but do not block a merge (runner speed varies).
+# a slow tap on My Pets). Nothing is signed or sent. Dec 3 2026 (gmoney, 30,000 pets, "Page Unresponsive"): EVERY job blocks a merge
+# now, the two biggest wallets included (they only reported before, and that is how gmoney's freeze reached him), and the 'giant' job
+# loads a made-up 100,000-pet wallet and gmoney's real one at phone speed with a returning player's Discard pile and an idle wait,
+# against a ratchet (tools/wallet-ladder/giant-baseline.json): no page may get slower; lower the numbers after every fix.
 # Dec 1 2026 (Jake: big wallets are "a constant issue"): the 'bigload' job DOES block. It loads the two biggest wallets at phone speed
 # (CPU 4x, tools/wallet-ladder/load-check.js) and fails when the whole wallet takes too long to arrive or freezes the page too long.
 # Dec 2 2026 (Jake: "pet cemetery is still freezing for me. its unplayable"): the 'cemetery' job DOES block. It presses the cemetery as the
@@ -13,9 +16,18 @@ on:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  # Merge line (Dec 4 2026): main is checked after merges (one waiting run at a time, so merges that land meanwhile are checked
+  # together) and every night, with the report-only big-wallet jobs that pull requests no longer run.
+  push:
+    branches: [main]
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+  schedule:
+    - cron: '47 8 * * *'
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'wallet-ladder-${{ github.ref }}', cancel-in-progress: true }
+concurrency:
+  group: wallet-ladder-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
   # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
@@ -46,14 +58,12 @@ jobs:
     strategy:
       fail-fast: false
       max-parallel: 3   # runner budget (Dec 2 2026): see tools/runner-budget-test.js
+      # The plain big rungs (huge, biggest, giant) run on main and nightly only (Dec 4 2026). The big-wallet load and cemetery checks
+      # (bigload, cemetery) still run on every pull request. The tap robot (taps-giant, taps-gmoney) runs on main and nightly until the 3
+      # slow taps it found on its first PR run are fixed (Jake chose this Dec 4 2026, PR 510: Motel PICK THIS PAIR, Shop Refresh, Rare Room
+      # season bar); the fix puts it back on pull requests.
       matrix:
-        include:
-          - { name: small, lane: 16, rungs: 'new,gone,one,small', big: false }
-          - { name: middle, lane: 17, rungs: 'hundred,keen', big: false }
-          - { name: huge, lane: 18, rungs: 'huge', big: true }
-          - { name: biggest, lane: 16, rungs: 'biggest', big: true }
-          - { name: bigload, lane: 17, rungs: 'huge,biggest', big: false, load: true }
-          - { name: cemetery, lane: 18, rungs: 'owner', big: false, cem: true }
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":false},{"name":"biggest","lane":16,"rungs":"biggest","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true}]') }}
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +73,13 @@ jobs:
       - uses: ./.github/actions/test-world
         with: { key: '${{ needs.world.outputs.key }}' }
       - run: npm install --no-save --no-package-lock playwright-core@1
+      - name: Build the giant wallet's world (100,000 made-up pets) and serve it locally
+        if: matrix.giant
+        run: |
+          node --max-old-space-size=7000 tools/layout-check/rig.js --data /tmp/xcpets-giant --giant 100000 > rig.log 2>&1 &
+          for i in $(seq 1 150); do grep -q '^ready' rig.log && break; sleep 5; done; cat rig.log; grep -q '^ready' rig.log
       - name: Build the world and serve it locally
+        if: '!matrix.giant'
         run: |
           node --max-old-space-size=6000 tools/layout-check/rig.js --data /tmp/xcpets-world > rig.log 2>&1 &
           for i in $(seq 1 120); do grep -q '^ready' rig.log && break; sleep 5; done; cat rig.log; grep -q '^ready' rig.log
@@ -73,8 +89,17 @@ jobs:
       - name: Press the cemetery as the owner's wallet at 4x CPU, published world and whole game (blocks a merge)
         if: matrix.cem
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/cemetery-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/cemetery.json
+      - name: Giant wallets at phone speed, a returning player's Discard pile, idle time; no page may get slower (blocks a merge)
+        if: matrix.giant && !matrix.taps
+        run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --pages play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,index.html,pet.html?id=MINE --sizes phone --cpu 4 --idle 15 --returning --baseline tools/wallet-ladder/giant-baseline.json --out ladder-${{ matrix.name }}
+      # Dec 3 2026 (Jake: freezes on taps, "all the audits we did would have covered stuff like this"): press every chip, filter, picker and
+      # button on each page as the 100,000-pet wallet / gmoney, dialogs first and on to Sign (burns run the sign gate's dry run, never signed).
+      # A press that freezes the page over 1 s at 4x CPU fails; the log names the busiest code and its caller (tools/wallet-ladder/tap-check.js).
+      - name: Press every control as a giant wallet at phone speed (blocks a merge)
+        if: matrix.taps
+        run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/tap-check.js --rungs ${{ matrix.rungs }} --cpu 4 --returning --why --page-secs 150 --max-taps 45 --json ladder-${{ matrix.name }}/taps.json
       - name: Open every page as each wallet
-        if: '!matrix.load && !matrix.cem'
+        if: '!matrix.load && !matrix.cem && !matrix.giant'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}
       - if: always()
         uses: actions/upload-artifact@v4

@@ -110,6 +110,7 @@
     (M.battles || []).forEach(function (B) { if (!B || !B.seat) return; var won = B.winner === B.challenger;
       out.push({ key: 'battle-' + (B.n || 0) + '-' + (B.tx || B.block), kind: 'battle', seat: B.seat, n: B.seat, petId: B.winner, other: B.loser, won: won, walkover: !!B.walkover, block: B.block || 0, name: nameOf(w, B.winner), title: seatTitle(B.seat) }); });
     return out.sort(function (a, b) { return a.block - b.block; }); }
+  function hasPlayed() { try { return !!root.localStorage.getItem('xcpets-v2-me'); } catch (e) { return true; } }
   function seenList() { try { return JSON.parse(root.localStorage.getItem(SEEN_KEY) || '[]') || []; } catch (e) { return []; } }
   function markSeen(keys) { try { var s = seenList(); keys.forEach(function (k) { if (s.indexOf(k) < 0) s.push(k); }); root.localStorage.setItem(SEEN_KEY, JSON.stringify(s.slice(-200))); } catch (e) { } }
   function unsee(key) { try { root.localStorage.setItem(SEEN_KEY, JSON.stringify(seenList().filter(function (k) { return k !== key; }))); } catch (e) { } }
@@ -160,7 +161,7 @@
    * It wraps V2Render when it loads, so it must come AFTER js/v2-render.js, and a page that loads it itself (most game pages, from the
    * boot list) must be left to do so: injecting the same src early made the boot loader skip it and broke the page (cemetery, Dec 2 2026).
    * So: wait for the page's own copy when the page names it anywhere; fetch it only on pages that never do, and only once V2Render is up. */
-  var GOD_JS = 'js/v2-mythic-god.js?v=a1126d80';
+  var GOD_JS = 'js/v2-mythic-god.js?v=d61af001bc';
   function pageLoadsGod(doc) { try { if (doc.querySelector('script[src*="v2-mythic-god.js"]')) return true;
       var ss = doc.getElementsByTagName('script'); for (var i = 0; i < ss.length; i++) if (!ss[i].src && (ss[i].textContent || '').indexOf('v2-mythic-god.js') >= 0) return true; } catch (e) { } return false; }
   function needGod(cb, o) { o = o || {}; var doc = root.document, T0 = Date.now(), fired = false, ask = false;
@@ -177,6 +178,7 @@
       if (!w || !w.cem || !w.cem.mg) return Date.now() - T0 > 180000; done = true;
       var list = moments(w), tip = w.tip || 0, pv = previewRequested();
       if (onPantheon() && !pv) { markSeen(list.map(function (m) { return m.key; })); return true; } /* the Pantheon plays its own seat ceremony */
+      if (!pv && !hasPlayed()) { markSeen(list.map(function (m) { return m.key; })); return true; } /* new-player audit (Dec 3 2026): a first-time visitor with no wallet got "The first God has risen" over the welcome card; seat news stays quiet until this browser has a wallet */
       var ev = pv ? (list[list.length - 1] || demo(w)) : pick(list, tip, seenList()); if (!ev) return true;
       if (!pv) markSeen(list.filter(function (m) { return m.block <= ev.block; }).map(function (m) { return m.key; }));
       needGod(function () { ev.title = ev.title || seatTitle(ev.n); playFree(w, ev); }); return true; }
