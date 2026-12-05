@@ -383,6 +383,7 @@ export function whatPet(q, g, c) {
   if (/\b(bab(y|ies)|bred|kids?|offspring|child(ren)?|hybrids?)\b/i.test(q)) L.push("A " + short + " baby is a pet bred from a " + short + " parent. Bred with another species it is often a hybrid" + (cp ? "; a pure-bred one is always at least Rare." : "."));
   return L;
 }
+const WHAT_Q = /\b(what|wtf|wth|whats|what's)\b(?!.*\bhow\b)/i;
 const CANT_COUNT = ["I can't count that one live yet.", "/status shows what's happening in the game right now, and /burns the burn totals."];
 /** freeAnswer(msg, reason, deps): the reply text, or "" for nothing to say. Order: a wallet or pet named, live counts and status, the
  *  common questions (faq.js), then the best-matching Guide lines. */
@@ -407,7 +408,10 @@ export async function freeAnswer(msg, reason, deps) {
   if (wp) return say(wp, "xcpets.fun/pets.html#g-the-species", bug);
   const f = faqFor(q);
   if (f) {
-    const L = f.dyn === "species" ? (g && speciesLines(g, live.cp)) : f.a.map((l) => fill(l, live.done, live.cp));
+    let L = f.dyn === "species" ? (g && speciesLines(g, live.cp)) : f.a.map((l) => fill(l, live.done, live.cp));
+    /* "what is a zombie?" leads with what it IS, then the how-to lines (Dec 5 2026: Jake got the unleash rule) */
+    const d = WHAT_Q.test(q) && (f.def || []).find(([re]) => re.test(q.toLowerCase()));
+    if (d && L) L = [fill(d[1], live.done, live.cp)].concat(L.filter((l) => !/^Mythics don't eat/.test(l))).slice(0, 3);
     const pn = g ? petNames(g, live.c) : { names: [], comm: [] }, qc = [].concat(pn.names.map((x) => x.name), ...pn.comm.map((p) => [p.name, p.short, p.id])).filter(Boolean)
       .reduce((t, w) => t.replace(new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b", "gi"), " "), q); /* a pet's name is not a topic word */
     if (L && L.length && (f.dyn || covers(qc, L.join(" ") + " " + (f.also || "") + " " + f.id))) return say(L, f.url, bug);

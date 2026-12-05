@@ -84,7 +84,7 @@ Object.keys(fix).forEach((g) => { if (g[0] !== '_' && !(g in gates)) bad('guide-
   while ((m = re.exec(faq))) { n++; k++; let v; try { v = ev(m[3]); } catch (e) { bad('hatchbot/faq.js ' + m[0] + ' throws ' + e.message); continue; }
     if (!close(v, +m[2])) bad('hatchbot/faq.js says ' + m[2] + ' but the rules say ' + m[3] + ' = ' + v + (m[1] ? ' (a base price)' : '')); }
   if (k < 40) bad('hatchbot/faq.js: only ' + k + ' rules numbers found (the {N=EXPR} pattern changed?)');
-  const bare = faq.split('\n').filter((l) => /^\s*"/.test(l)).map((l) => l.replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '')).filter((l) => /\d{2,}/.test(l.replace(/\b(1 in 777|pet:hatch1(2|44))\b/g, '')) && !/faq-num-ok/.test(l));
+  const bare = faq.split('\n').filter((l) => !/^\s*(\/\*|\*|\/\/|const |export |return )/.test(l)).map((l) => (l.match(/"[^"]*"/g) || []).filter((q) => !/^"#|xcpets\.fun/.test(q)).join(' ').replace(/\{[^{}]*(\{[^{}]*\}[^{}]*)*\}/g, '') + (/faq-num-ok/.test(l) ? ' faq-num-ok' : '')).filter((l) => /\d{2,}/.test(l.replace(/\b(1 in 777|pet:hatch1(2|44))\b/g, '')) && !/faq-num-ok/.test(l));
   bare.forEach((l) => bad('hatchbot/faq.js has a bare number (wrap it as {N=EXPR} so this test checks it): ' + l.trim().slice(0, 120))); }
 
 if (owed.length) console.log('owed Guide text (' + owed.length + '):\n  ' + owed.join('\n  '));

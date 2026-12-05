@@ -51,7 +51,10 @@ export const FAQ = [
     "A Mythic God is a Mythic zombie that wins its Resurrection. There are {21=V.MG.SEATS} Pantheon seats ever.",
     "The road: unleash a starving zombie on your Mythic (pet:unleash:ID), raise the Mythic grave it leaves, then resurrect that Mythic zombie.",
     "When the seats are full, a new God can challenge a seated one: pet:throne:GOD:SEAT, {$690=V.MG_COSTS.throne} XCPETS, once a day."] },
-  { id: "zombie", re: /\b(zombies?|resurrect\w*|seances?|graves?|cemetery|graveyard|halo)\b/, url: S + "#g-6-cemetery-and-gods", a: [
+  { id: "looks", re: /\b(halo|laurels|wings|auras?|holo|foils?|looks?|cosmetics?|flex forge|galaxy skin|neon trail)\b|pet:look/, url: "xcpets.fun/rules.html#earned-looks", def: [[/flex forge/, "The Flex Forge is where you put a pet's looks on or take them off, right on the pet's page."], [/\bhalo\b/, "A Halo is a look a pet earns by finishing {10=V.EARN.haloQuests} Mythic quests."]], a: [
+    "Looks are extras a pet earns by what it does: Halo, Laurels, Wings, Flame aura and more. They change how it looks, not its stats.",
+    "Turn them on or off in the Flex Forge on the pet's page (pet:look:ID:CODE:on|off, 1 dander)."] },
+  { id: "zombie", def: [[/\bseances?\b/, "A seance raises a grave in the Pet Cemetery as a zombie: you offer some of your discarded pets."], [/\b(graves?|cemetery|graveyard)\b/, "A grave is what a pet leaves in the Pet Cemetery when it dies."], [/\bresurrect/, "A Resurrection brings a zombie back to life."], [/\bzombies?\b/, "A zombie is a dead pet raised from its grave in the Pet Cemetery."]], re: /\b(zombies?|resurrect\w*|seances?|graves?|cemetery|graveyard|halo)\b/, url: S + "#g-6-cemetery-and-gods", a: [
     "Graves in the Pet Cemetery can be raised as zombies by offering some of your discarded pets (a seance), and a zombie can be brought back with a Resurrection.",
     "A failed Resurrection turns the zombie to dust, so check the odds the Cemetery shows before you burn.",
     "A starving zombie can also be unleashed on your own Mythic to try for a God."] },
@@ -79,7 +82,7 @@ export const FAQ = [
     "Two Adult-or-older pets can breed for {$135=C.breed} XCPETS (pet:breed:A:B, or at Goody's Motel), and the baby arrives as an Egg.",
     "Each pet can breed {6=V.BREED_CAP_V2} times, {1008=V.BREED_COOLDOWN} blocks (a week) apart. If the partner is someone else's, they accept for another {$135=C.breed}.",
     "Two different species often make a hybrid."] },
-  { id: "mythic", re: /\bmythics?\b/, url: H + "#g-4-feed-and-grow-to-mythic", a: [
+  { id: "mythic", def: [[/\bmythics?\b/, "Mythic is the last stage a pet grows into. Mythics never eat and never starve."]], re: /\bmythics?\b/, url: H + "#g-4-feed-and-grow-to-mythic", a: [
     "Feed a pet every day and it turns Mythic on its own after 9 meals (about 9 days).",
     "Once you raise a Mythic yourself, your other pets reach Mythic at {21000=V.MYTHIC_DISCOUNT_CARE} care.",
     "Mythics don't eat and never starve."] },
@@ -108,7 +111,7 @@ export const FAQ = [
   { id: "gear", re: /\b(gear|spins?|wheel|rolls?|rolling|headwear|armor|armour|drip|guise|grip|ride|hats?|items?|outfits?|forge|equip\w*)\b|pet:(spin|gearup|wear|fuse)/, url: H + "#g-6-gear", a: [
     "A gear roll (pet:spin, {$345=C.roll} XCPETS) puts a new piece on one of your pets. Rarer pets get picked more often.",
     "Pick the slot with pet:spin:SLOT. pet:gearup puts your best spare pieces on, pet:smash melts spares into Gear Dust."] },
-  { id: "sell", also: "friend give send buyer", re: /\b(sell\w*|gift\w*|trade|trading|swap\w*|transfer\w*|send (a |my )?pets?|deed|dex|spam city|tokeni[sz]\w*)\b|pet:deed/, url: H + "#g-spam-city-games-sell-buy-swap-and-gift-pets", a: [
+  { id: "sell", def: [[/spam city/, "🛒 Spam City is where players sell, buy, swap and gift pets."]], also: "friend give send buyer", re: /\b(sell\w*|gift\w*|trade|trading|swap\w*|transfer\w*|send (a |my )?pets?|deed|dex|spam city|tokeni[sz]\w*)\b|pet:deed/, url: H + "#g-spam-city-games-sell-buy-swap-and-gift-pets", a: [
     "To gift pets, open 🛒 Spam City, pick them, paste your friend's Bitcoin address and press Send.",
     "To sell, list the pet's token on the Counterparty DEX for XCPETS or XCP. Whoever holds a pet's token owns the pet."] },
   { id: "fees", also: "stuck slow late waiting", re: /\b(fees?|sats?|sat\/vb|mempool|pending|unconfirmed|confirm\w*|stuck)\b/, url: H + "#g-12-bitcoin-fees", a: [

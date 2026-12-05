@@ -220,6 +220,12 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
     ['how do I breed my funtrump', /^🗿 Two Adult-or-older pets can breed/],
     ['what are hidden traits', /hidden trait/i, /Discard/],
     ['what is a golden egg', /Golden Egg/, /pet:hatch12/],
+    ['whats a zombie', /^🗿 A zombie is a dead pet raised from its grave/, /unleash.*ZOMBIE_ID/],
+    ['what is a halo', /^🗿 A Halo is a look a pet earns by finishing \d+ Mythic quests/],
+    ['what is a grave', /^🗿 A grave is what a pet leaves/],
+    ['what is a mythic', /^🗿 Mythic is the last stage/],
+    ['what\'s the grinder', /Meat Grinder/],
+    ['whats a fire sale', /Fire Sales from lucky blocks/],
     ['hatchbot qwzx flurbo?', /Not in my notes/]
   ];
   for (const [q, want, never] of CASES) {
