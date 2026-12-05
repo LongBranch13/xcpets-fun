@@ -40,7 +40,7 @@ for (const f of Object.keys(MAPS)) {
 const ALLOW = [
   /* not rules numbers: words, names, dates, units */
   ['1 in ', 'odds wording: the "in N" part is a checked span'],
-  ['1 of 1', 'the name of the one-of-a-kind pets'],
+  ['1 of 1', 'the name of the one-of-a-kind pets'], ['3-way', 'the name of a three-species hybrid'],
   ['1 dander', 'the smallest burn, the unit itself'], ['1-dander', 'the smallest burn, the unit itself'],
   ['0.00000001 XCPETS', 'what 1 dander is (8 decimals, a token fact)'],
   ['(#7)', 'a pet number (Groyper)'], ['Season 1, Kekmas', 'a season name'],

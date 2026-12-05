@@ -1,0 +1,20 @@
+{
+ "_about": "Deliberate gaps in the manual (tools/manual-coverage-test.js). \"skip: <why>\" or \"later YYYY-MM-DD: <what>\" (fails after the date).",
+ "codes": {
+  "hatchs": "later 2026-12-08: Season eggs (pet:hatchs[:N]) open with Season 1 at block 979,058; add the row to rules.html #codes once it is live"
+ },
+ "prices": {
+  "sd": "skip: retired arena mode (V.RETIRED_ACTIONS), listed in rules.html#retired",
+  "tt": "skip: retired arena mode (V.RETIRED_ACTIONS)",
+  "join": "skip: retired arena mode (V.RETIRED_ACTIONS)",
+  "release": "skip: retired (pet:rel), Discard replaced it",
+  "rumble": "skip: the Rumble ended at block 971,771 (rules.html, codes that do nothing now)",
+  "rumbleStake": "skip: the Rumble ended at block 971,771",
+  "feedMinV1": "skip: the old era's feed minimum (before v2), kept for replay",
+  "feedMin": "skip: the smallest meal; the Guide shows every meal by stage with M(k)",
+  "wagmi": "skip: 1 dander, written as text (the unit itself)",
+  "give": "skip: 1 dander, written as text; gifts by burn do nothing now",
+  "hi": "skip: 1 dander, written as text",
+  "froll": "skip: 1 dander, written as text (free roll with a saved spin)"
+ }
+}
