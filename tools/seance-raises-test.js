@@ -59,7 +59,7 @@ w = null; /* the checkpoint inside the rules is the copy the scenarios continue;
 const go = (extra, t) => V.replay(rows.concat(extra), H, [], Object.assign(opts(t), { _forkUse: tip }));
 const logOf = (w2, r) => w2.log.find(x => x.tx === r.tx_hash);
 const used = (w2, ids) => ids.every(id => w2.byId[id].released), free = (w2, ids) => ids.every(id => !w2.byId[id].released && w2.byId[id].pledge == null);
-const noPledge = (w2, from) => w2.log.filter(x => x.block >= from && /pledg/i.test((x.kind || '') + ' ' + (x.msg || '')) && !/^rpl/.test(x.kind)).length === 0;
+const noPledge = (w2, from) => w2.log.filter(x => x.block >= from && /pledg/i.test((x.kind || '') + ' ' + (x.msg || '')) && !/^(rpl|halo)/.test(x.kind)).length === 0;
 /* 2. the #33691 case BEFORE the gate (gate null): A pledges more, B's seance becomes a pledge and A's zombie takes B's pets */
 { V._setSeanceRaisesActivation(null); const G = Gc[0], a = B.a0, s = B.s0;
   const w2 = go([a, s], nb + 1 + 144), L = logOf(w2, s);
