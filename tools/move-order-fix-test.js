@@ -12,7 +12,9 @@ const boot = require(path.join(ROOT, 'api/boot.json'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
 const G0 = V.moveOrderFixGate();
-ok(G0 == null || G0 > tip, 'the gate is off or still ahead of the feed tip (' + G0 + ')');
+/* Dec 5 2026: the gate switched on at 978,830 (rules bundle #497); before that this checked it was still ahead. Its value is pinned by
+ * the rules pin; here it only has to be off or a real block. */
+ok(G0 == null || (Number.isInteger(G0) && G0 > 0), 'the gate is off or set to a block (' + G0 + (G0 != null && G0 <= tip ? ', live since then' : '') + ')');
 
 /* 2a) orderBlock: placed block only for orders placed at or after the gate */
 V._setMoveOrderFixActivation(500);
