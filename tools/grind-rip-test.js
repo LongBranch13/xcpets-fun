@@ -19,7 +19,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amt * 1e8), tag: hex(tag), status: 'valid' });
 const Hs = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = 'd'.repeat(8) + require('crypto').createHash('sha256').update('grind-rip:' + b).digest('hex').slice(8); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), Hs(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const mine = l => l.filter(e => e.tx && /^0*d/.test(e.tx));
+const mine = l => l.filter(e => e.tx && /^0+d\d+$/.test(e.tx));
 V._setGrindRipActivation(tip + 1);
 const w0 = V.replay(rows, Hs(tip), [], Object.assign(opts(tip), { _forkSave: true })), b1 = tip + 1, starved = {}; /* the one full replay: every run() below forks from it (CI timed out at 600 s when each run replayed the chain) */
 w0.pets.forEach(p => { if (p.dead && !p.released && !V.grindRipWhy(w0, p, p.owner, b1)) starved[p.owner] = (starved[p.owner] || 0) + 1; });
