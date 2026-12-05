@@ -48,4 +48,17 @@ ok(V.shownLooks(w, w.byId[11]).length === 1, '#11 still wears its own');
 /* Flex Forge card offers Take off all only when the look is on 2+ pets */
 const st = elem('div'); LP.panel(st, w, w.byId[11], A, {});
 ok(/data-alloff="EF"/.test(st.innerHTML) && /Take off all 2/.test(st.innerHTML), 'Flex Forge card: "Take off all 2" (on #11 and #13)');
+/* look-all-off (Dec 3 2026): from ACTIVATE_LOOK_ALL_BLOCK "Take off all N" is ONE pet:look:ALL:CODE:off burn, on the Flex Forge card and the pet page */
+const G0 = V.lookAllGate(); V._setLookAllActivation(TIP - 1);
+const all = LP.offAll({ code: 'EF', kind: 'earn', on: [11, 13] }, w);
+ok(all.length === 1 && all[0].all === 'EF' && all[0].n === 2, 'after the gate: Take off all = one entry for both pets');
+ok(LP.offAll({ code: 'SC', kind: 'flame', on: [11, 13] }, w).length === 2, 'flame looks still go one burn per pet');
+LP.send(all); const m3 = doc.body.children[doc.body.children.length - 1], t3 = (m3.innerHTML.match(/<code>([^<]*)<\/code>/g) || []).map(s => s.replace(/<\/?code>/g, ''));
+ok(JSON.stringify(t3) === JSON.stringify(['pet:look:ALL:EF:off']) && /2 cards/.test(m3.innerHTML) && /2 card changes in 1 burn /.test(m3.innerHTML), 'one window, one burn for 2 cards: ' + t3.join(', '));
+ok(V.parseTag(t3[0]).action === 'lookall', 'the memo parses as the take-off-everywhere burn');
+const row3 = elem('section'); LP.flexLink(row3, w, w.byId[11], A);
+ok(/data-wall="0"/.test(row3.innerHTML) && /Take off all 2 \(1 burn\)/.test(row3.innerHTML), 'pet page: "Take off all 2 (1 burn)" next to Take off');
+row3._wall[0].onclick(); ok(/pet:look:ALL:EF:off/.test(doc.body.children[doc.body.children.length - 1].innerHTML), 'pet page button opens the one-burn window');
+V._setLookAllActivation(G0);
+const row4 = elem('section'); LP.flexLink(row4, w, w.byId[11], A); ok(!/data-wall/.test(row4.innerHTML), 'before the gate: no take-off-everywhere button');
 if (fails) { console.log(fails + ' failed'); process.exit(1); } console.log('all ok');
