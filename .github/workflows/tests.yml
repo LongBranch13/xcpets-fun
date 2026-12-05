@@ -67,7 +67,7 @@ jobs:
             echo "mode=all" >> "$GITHUB_OUTPUT"; echo "parts=3" >> "$GITHUB_OUTPUT"; echo "shards=[1,2,3]" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore }
+        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore, include-hidden-files: true }
   tests:
     needs: times
     # !cancelled(): without the times the parts use the fixture (all three alike); a cancelled run still stops them
