@@ -405,7 +405,10 @@
   function gbAgain(w, s, ME, tip) { var V = window.V2Rules || {}; if (!ME) return null; var a = s.parents[0], b = s.parents[1], A = w.byId[a], B = w.byId[b];
     if (!A || !B || A.dead || B.dead) return null; var mA = A.owner === ME, mB = B.owner === ME; if (!mA && !mB) return null; var x = mA ? a : b, y = mA ? b : a;
     var tag = V.buildTag ? V.buildTag('breed', { a: x, b: y }) : 'pet:breed:' + x + ':' + y; if (!tag) return null;
-    var cost = V.costsAt ? (V.costsAt(w, tip + 1) || {}).breed : null, why = V.sendBlock ? V.sendBlock(w, { tag: tag, amount: cost || 690 }, tip, { me: ME }) : null;
+    var cost = V.costsAt ? (V.costsAt(w, tip + 1) || {}).breed : null, b1 = tip + 1, bw = function (id, r) { return r ? '#' + id + (/^breeding cooldown/.test(r) ? ' is on ' + r : ': ' + r) : ''; };
+    /* the pets' own reasons (cooldown, lifetime cap, kin, God pairs); the full check before signing (sendBlock + signGate) runs on the tap.
+     * sendBlock here cost seconds per row on a 180,000-pet world (places-perf stress), so it is never run while drawing. */
+    var why = V.breedable ? bw(x, V.breedable(w.byId[x], b1)) || bw(y, V.breedable(w.byId[y], b1)) : ''; if (!why && V.kinWhy && V.kinWhy(A, B)) why = V.kinWhy(A, B) + ' (no inbreeding)'; if (!why && V.resPairWhy && V.resPairWhy(A, B, b1)) why = V.resPairWhy(A, B, b1);
     return { x: x, y: y, tag: tag, cost: cost, why: why || '', ask: !(mA && mB) }; }
   function gbEgg(w, s, ME, tip) { var K = w.byId[s.id], V = window.V2Rules || {}; if (!ME || !K || K.owner !== ME || K.dead || (K.stage | 0) !== 0 || !window.V2FeedEgg) return null;
     return { id: K.id, cost: V.costsAt ? (V.costsAt(w, tip + 1) || {}).feedMin : null }; }

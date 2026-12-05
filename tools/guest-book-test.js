@@ -96,6 +96,7 @@ function fastWorld() {
     const extra = { 2: pet(2, { owner: ME, species: 'doge' }), 3: pet(3, { owner: ME }), 4: pet(4, { owner: 'w9' }), 20: pet(20, { owner: 'w9', parents: [3, 4] }) };
     for (let i = 0; i < 12; i++) extra[100 + i] = pet(100 + i, { owner: ME, parents: [1, 3], hatchBlock: 900 - i });
     const P = page(w, { pack: pack, extra: extra });
+    let sbN = 0; P.win.V2Rules.sendBlock = () => { sbN++; return null; }; /* the full pre-sign check is seconds on a huge world: never while drawing */
     P.draw(); await tick(); await tick(); await tick(); await tick();
     ok(/🥚 <b>14<\/b> eggs/.test(P.html()), 'page: the book counts every published stay (14), not only the loaded ones');
     ok(!/new since last visit/.test(P.html()), 'page: a first visit marks nothing as new, even after the whole book arrives');
@@ -103,18 +104,19 @@ function fastWorld() {
     ok(/🔁 Breed again · 135 XCPETS/.test(P.html()), 'page: both parents mine = Breed again');
     ok(/Wall of Firsts <small>1<\/small>/.test(P.html()), 'page: Wall of Firsts tab counts the published firsts');
     ok(!/gb-q/.test(P.html()), 'page: no "?" once the page\'s pets arrive');
+    ok(sbN === 0, 'page: drawing the book never runs the full pre-sign check (' + sbN + ' calls)');
     const stays = P.asked.slice().sort((a, b) => a - b).join(',');
     ok(stays.split(',').length <= 1 + 2 + 2 + 6, 'page: asks only for pets on the page it shows (' + stays + ')');
   }
   /* c. the rules say no: the button is off and says why; Wall of Firsts page */
   {
-    const w = fastWorld(), P = page(w, { store: { 'xcpets-gb-ch': 'first' }, extra: { 2: pet(2, { owner: ME, species: 'doge' }) }, rules: { sendBlock: () => 'Pet #1 is resting (breed cooldown).' } });
+    const w = fastWorld(), P = page(w, { store: { 'xcpets-gb-ch': 'first' }, extra: { 2: pet(2, { owner: ME, species: 'doge' }) }, rules: { breedable: (p) => p && p.id === 1 ? 'breeding cooldown (12 blocks left)' : null } });
     P.draw(); await tick(); await tick();
     ok(/class="gb-tab gb-t-first on"/.test(P.html()), 'page: the Wall of Firsts chapter opens');
     ok(/gb-trophy/.test(P.html()) && /bred by <b>You<\/b>/.test(P.html()), 'page: the Wall shows the first #10 and who bred it');
-    const P2 = page(fastWorld(), { extra: { 2: pet(2, { owner: ME, species: 'doge' }) }, rules: { sendBlock: () => 'Pet #1 is resting (breed cooldown).' } });
+    const P2 = page(fastWorld(), { extra: { 2: pet(2, { owner: ME, species: 'doge' }) }, rules: { breedable: (p) => p && p.id === 1 ? 'breeding cooldown (12 blocks left)' : null } });
     P2.draw(); await tick(); await tick();
-    ok(!/data-gba="\d+"[^>]*>🔁/.test(P2.html()) && /🔁 Breed again later: Pet #1 is resting/.test(P2.html()), 'page: no Breed again button when the rules say no, their reason instead');
+    ok(!/data-gba="\d+"[^>]*>🔁/.test(P2.html()) && /🔁 Breed again later: #1 is on breeding cooldown \(12 blocks left\)/.test(P2.html()), 'page: no Breed again button when the rules say no, their reason instead');
   }
   /* d. a full replay (no _view) never asks the server */
   {
