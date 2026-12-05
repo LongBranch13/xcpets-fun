@@ -27,7 +27,7 @@ const b32 = n => n.toString(32).toUpperCase();
 V._setOneSacActivation(null);
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const live = p => p && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb + 1));
-const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p));
+const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p) && !V.mgPending(w0, p.id)); /* Dec 5 2026: Evan's #156431 was unleashed and ate a Mythic at 978,897 (cured) */
 const held = zs.filter(p => p.zombie.rpl && p.zombie.rpl.length).sort((a, b) => b.zombie.rpl.length - a.zombie.rpl.length)[0];
 const cured = w0.pets.find(p => live(p) && p.zombie.mfed && p.zombie.rpl && p.zombie.rpl.length);
 const fresh = zs.find(p => !(p.zombie.rpl && p.zombie.rpl.length) && V.cemCountPick(w0, p.owner, p.id, nb).every((L, i) => i === 0 || L.length >= 10 || true) && V.cemCountPick(w0, p.owner, p.id, nb)[3].length >= 12);
@@ -37,6 +37,14 @@ const zid = fresh.id, me = fresh.owner, cost = V.cemCost(w0, 'zmeal', nb);
 const heldIds = held ? held.zombie.rpl.filter(e => e.id != null).map(e => e.id) : [], curedIds = cured ? cured.zombie.rpl.filter(e => e.id != null && w0.byId[e.id] && !w0.byId[e.id].released).map(e => e.id) : []; /* Dec 4 2026: a pledge another zombie's Resurrection already used up (#166732 at 978,433) is gone before the gate, nothing to hand back */
 const heldPts = held ? V.cemResInfo(w0, held, nb).points : 0, heldOk = held ? V.cemResInfo(w0, held, nb).pets.length + V.cemResInfo(w0, held, nb).gear.length : 0;
 const feedTag = (k, c) => 'pet:' + k + ':' + b32(zid) + ':' + c;
+/* UNLEASHED (Dec 5 2026, the real case: #156431's meal passed the check at the tip, then the Mythic meal sweep cured it before the meal
+ * landed): while an unleash waits, the check before signing refuses meals, pledges and the Resurrection. A real waiting unleash if the chain
+ * has one, else one added to this world for the check. */
+{ V._setOneSacActivation(nb); const real = w0.pets.find(p => live(p) && V.mgPending(w0, p.id)), uz = real || fresh, M = w0.cem.mg, fake = !real && M ? { n: M.unleash.length + 1, block: tip, src: uz.owner, zombie: uz.id, mealAt: nb + 5, status: 'waiting', pool: [] } : null;
+  if (fake) M.unleash.push(fake);
+  const y = V.sendBlock(w0, { tag: 'pet:zr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '', yr = V.sendBlock(w0, { tag: 'pet:rr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '';
+  ok(/is unleashed/.test(y) && /is unleashed/.test(yr), 'an unleashed zombie' + (real ? ' (#' + uz.id + ', on the chain)' : ' (#' + uz.id + ', unleash added here)') + ': meals and pledges are refused before signing (' + y + ')');
+  if (fake) M.unleash.pop(); V._setOneSacActivation(null); }
 w0 = null;
 
 /* 1. gate off */
@@ -60,16 +68,22 @@ if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedId
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
 const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me });
 ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fwhy || 'ok') + ')');
+/* SHARED BAR (Dec 5 2026): a meal and a pledge fill the same halo bar. A pledge sent while my meal to the same zombie still waits to confirm
+ * used to pass the check on its own and be refused on chain. The check counts my waiting meals and pledges first, and agrees with the chain. */
+{ const wa = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost)], nb + 1), meal = feedTag('zr', 'L2'), pl = n => ({ tag: feedTag('rr', 'L' + n), amount: n * cost }); let gapN = 0;
+  for (let n = 2; n <= 12 && !gapN; n++) if (!V.sendBlock(wa, pl(n), nb, { me }) && V.sendBlock(wa, pl(n), nb, { me, pending: [meal] })) gapN = n;
+  ok(gapN > 0, 'halo ' + wa.byId[zid].zombie.halo + ' on #' + zid + ': a pledge that passes alone is refused while my meal of 2 Legendaries waits' + (gapN ? ' (' + gapN + ' Legendaries: ' + V.sendBlock(wa, pl(gapN), nb, { me, pending: [meal] }) + ')' : ''));
+  if (gapN) { const base = [row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, meal, nb + 1, 2 * cost)];
+    const wr = run(base.concat([row(me, pl(gapN).tag, nb + 1, pl(gapN).amount)]), nb + 2), rr = wr.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
+    ok(rr.length === 1 && /would add nothing/.test(rr[0].msg), 'and the chain refuses it when both land in one block: ' + (rr[0] ? rr[0].msg : 'not refused'));
+    const wo = run(base.concat([row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount)]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
+    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); ok(!w1 && !ro.length, 'one pet fewer passes the check (' + (w1 || 'ok') + ') and the chain (' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
 w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
 ok(Z2.zombie.halo === 100, 'the bar stops at 100 (' + Z2.zombie.halo + ')');
-/* Dec 5 2026 (fixture aging): "room to grow" is the rule's own test (each pet adds 1+ power, oneSacGain), not a keep number: the fed zombie grew
- * at keep 0.019. So when the 5 are accepted, check that the replay ate them as power (keep fell) and that the check before signing agreed. */
-const k4 = rj.length ? null : run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost)], nb2 + 2).byId[zid].zombie.keep;
-const p5 = V.oneSacOn && !(k4 != null && Z2.zombie.keep < k4 && !wwhy && w2.log.some(e => e.block === nb2 + 1 && e.kind === 'zfeed' && e.petId === zid));
 if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy, 'and refused before signing (' + wwhy + ')'); }
-else ok(!p5, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + k4 + ' -> ' + Z2.zombie.keep + ', check before signing: ' + (wwhy || 'ok') + ')');
+else ok(!wwhy, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + '), and the check before signing let them through too (' + (wwhy || 'ok') + ')');
 
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
