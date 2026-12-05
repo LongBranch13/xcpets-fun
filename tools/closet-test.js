@@ -35,6 +35,15 @@ const C = win.V2Closet, B = win.V2GearBook;
 console.log('owned + looks');
 const own = C.owned(w, ME); ok(own.cap === 1 && own.crown === 1 && !own.sword, 'owned counts only this wallet\'s copies, worn or spare');
 ok(C.looksFor(w, ME, pets[0], 'head').map(x => x.id).join() === 'crown,cap', 'doge head looks: rarest first, no Pepe-only hat');
+/* gear book (Dec 3 2026, "0/293 · Naked Chad" with 11,021 pieces): a big wallet's page 0 lists every kind it holds (w._held); pieces
+ * worn on pets in owner pages that never loaded still count, the larger count wins, and the book stops saying "counting" */
+{ const wh = Object.assign({}, w, { itemList: itemList.slice(), _pages: { got: 1, pages: 13, total: 14 }, _held: { owner: ME, o: { cap: 3, boots: 1, cape: 2 } } });
+  const o2 = C.owned(wh, ME); ok(o2.cap === 3 && o2.crown === 1 && o2.cape === 2 && !o2.sword, 'owned adds the kinds page 0 says the wallet holds (larger count wins)');
+  ok(!C.owned(Object.assign({}, wh, { _held: { owner: OTHER, o: { sword: 9 } } }), ME).sword, 'another wallet\'s held list is never counted');
+  ok(B.html(wh, ME).indexOf('Still counting') < 0, 'a world with the held list is not "still counting" while owner pages load');
+  const wp = Object.assign({}, wh); delete wp._held;
+  ok(B.html(wp, ME).indexOf('Still counting') >= 0, 'without it, a half-loaded wallet says it is still counting');
+  ok(B.html(Object.assign({}, w, { itemList: [] }), ME).indexOf('Still counting') < 0, 'a wallet with no gear at all is never stuck "counting"'); }
 ok(C.looksFor(w, ME, pets[1], 'head').map(x => x.id).join() === 'crown,pepe-hat,cap', 'pepe head looks include its own species piece (same tier: A-Z)');
 ok(C.looksFor(w, ME, pets[1], 'face').length === 0, 'a locked slot offers no looks');
 

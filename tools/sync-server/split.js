@@ -473,11 +473,19 @@ function write(dir, world, meta) {
   const rsig = meta && meta.rsig || '';
   const wornBy = new Map();
   const stashBy = new Map();
+  /* gear book (Dec 3 2026, G Money's Petdex said "0/293 · Naked Chad" with 11,021 pieces): a big wallet's pages only load as far as
+   * My Pets needs, so the worn gear on pets in unloaded pages was never counted. Page 0 of a multi-page wallet carries every piece kind
+   * the wallet holds (worn or spare) with its copies: { itemId: n }, a few hundred keys at most. Display only. */
+  const heldBy = new Map();
+  const petOwner = new Map();
+  (world.pets || []).forEach(p => { if (p && p.id != null) petOwner.set(p.id, p.owner || ''); });
   const items = world.items || {};
   const list = world.itemList || Object.keys(items).map(k => items[k]);
   for (let i = 0; i < list.length; i++) {
     const g = list[i];
     if (!g) continue;
+    { const who = g.owner || (g.on != null ? petOwner.get(g.on) : '') || '';
+      if (who && g.item) { let h = heldBy.get(who); if (!h) heldBy.set(who, h = {}); h[g.item] = (h[g.item] || 0) + 1; } }
     if (g.on == null) {
       const who = g.owner || '';
       if (!who) continue;
@@ -670,6 +678,7 @@ function write(dir, world, meta) {
               if (list === living) {
                 const stash = stashBy.get(rows[0].o);
                 if (stash && stash.length) body.stash = stash;
+                if (pages > 1) { const held = heldBy.get(rows[0].o); if (held) body.held = held; }
               }
               if (used.length) body.hashes = used;
             }

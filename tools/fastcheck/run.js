@@ -228,6 +228,10 @@ function compare(fast, full, partial) {
     if (!Array.isArray(fast.shown)) add('My Pets list', '-', fast.shown, 'a list');
     else { want.forEach(id => { if (!got.has(id) && (!partial || gp[id].zombie)) add('pet missing from My Pets list', id, null, gp[id].zombie ? 'risen zombie' : gp[id].dead ? 'grave' : 'alive'); });
       fast.shown.forEach(id => { if (!gp[id]) add('My Pets lists a pet not owned in the full game', id, 'listed', null); }); } }
+  /* GEAR (place audit 6, Dec 3 2026): wallet answers (Dust, spins, meters, looks, Gear up / smash / fuse / take-off counts) and a few pets' answers.
+   * On a half-loaded wallet the wallet-wide counts can only see the loaded pets: those are listed as 'gear (partial)' (what the page shows, not a rules bug). */
+  if (fast.gear && full.gear) { Object.keys(Object.assign({}, fast.gear, full.gear)).forEach(k => { if (k === 'pets') return; if (J(fast.gear[k]) !== J(full.gear[k])) add((partial && /gearup|smash|fuse|gearoff/.test(k) ? 'gear (partial): ' : 'gear: ') + k, '-', fast.gear[k], full.gear[k]); });
+    Object.keys(fast.gear.pets || {}).forEach(id => { const a = fast.gear.pets[id], b = (full.gear.pets || {})[id] || {}; Object.keys(Object.assign({}, a, b)).forEach(k => { if (J(a[k]) !== J(b[k])) add('gear check: ' + k, id, a[k], b[k]); }); }); }
   ['communityFed', 'halving', 'mythicOwner'].concat(partial ? [] : ['ownAlive']).forEach(k => { if (J(fast.world[k]) !== J(full.world[k])) add('world: ' + k, '-', fast.world[k], full.world[k]); });
   return diffs;
 }
