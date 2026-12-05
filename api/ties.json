@@ -1,5 +1,5 @@
 {
- "lastBlock": 978589,
+ "lastBlock": 978896,
  "count": 605,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
@@ -6877,7 +6877,7 @@
    "species": "hyb:pepe:viking",
    "speciesLabel": "Peking (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 4135,
@@ -6973,7 +6973,7 @@
    "species": "nakamoto",
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 316720,
@@ -6985,7 +6985,7 @@
    "species": "nakamoto",
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 284676,
@@ -7081,7 +7081,7 @@
    "species": "hyb:mumu:kevin",
    "speciesLabel": "Muvin (hybrid)",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 294915,
@@ -7093,7 +7093,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Common",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 295108,
@@ -7105,7 +7105,7 @@
    "species": "chad",
    "speciesLabel": "Chad",
    "rarity": "Uncommon",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 295171,
@@ -7117,7 +7117,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Uncommon",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 317725,
@@ -7129,7 +7129,7 @@
    "species": "hyb:viking:bobo",
    "speciesLabel": "Vikbo (hybrid)",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Mythic"
   },
   {
    "id": 69000,
@@ -7153,7 +7153,7 @@
    "species": "pepe",
    "speciesLabel": "Pepe",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Mythic"
   },
   {
    "id": 317729,
@@ -7165,7 +7165,7 @@
    "species": "nakamoto",
    "speciesLabel": "Nakamoto",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Mythic"
   },
   {
    "id": 316714,
@@ -7177,7 +7177,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Legendary",
-   "stage": "Elder"
+   "stage": "Mythic"
   },
   {
    "id": 317730,
@@ -7189,7 +7189,7 @@
    "species": "mumu",
    "speciesLabel": "Mumu",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Mythic"
   },
   {
    "id": 317731,
@@ -7201,7 +7201,7 @@
    "species": "doge",
    "speciesLabel": "Doge",
    "rarity": "Legendary",
-   "stage": "Adult"
+   "stage": "Mythic"
   },
   {
    "id": 319735,
@@ -7213,7 +7213,7 @@
    "species": "pepe",
    "speciesLabel": "Pepe",
    "rarity": "Legendary",
-   "stage": "Juvenile"
+   "stage": "Elder"
   },
   {
    "id": 319737,
@@ -7225,7 +7225,7 @@
    "species": "dodo",
    "speciesLabel": "Dodo",
    "rarity": "Legendary",
-   "stage": "Hatchling"
+   "stage": "Adult"
   },
   {
    "id": 319738,
@@ -7249,7 +7249,7 @@
    "species": "wizard",
    "speciesLabel": "Bitcoin Wizard",
    "rarity": "Legendary",
-   "stage": "Juvenile"
+   "stage": "Elder"
   },
   {
    "id": 319741,
@@ -7261,7 +7261,7 @@
    "species": "dodo",
    "speciesLabel": "Dodo",
    "rarity": "Legendary",
-   "stage": "Hatchling"
+   "stage": "Adult"
   }
  ]
 }
