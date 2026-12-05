@@ -770,10 +770,10 @@
    *  goes back to 4, the next Age starts (Egypt .. Space, then Egypt again, forever) and queued Soldier moves happen. */
   var ACTIVATE_WAR_BLOCK = 978920; /* <<< ETERNAL WAR GATE: set by the daily rules bundle (about 1 hour out). null = off, replay unchanged */
   var WAR_COST = HD_COST, WAR_LANDS = 9, WAR_MID = 4, WAR_CLASH_PUSH = 1, WAR_DUEL_PUSH = 3, WAR_SET_HIT = 4, WAR_DUELS_PER_DAY = 1, WAR_KEEP = 60, WAR_ODDS_CAP = 7500; /* Jake Dec 4 2026: the bigger army wins at most 75% of Clashes (parts per 10,000) */
-  var WAR_RANK_N = { champion: 25, demon: 10, hero: 5, demonborn: 5, zombie: 5, veteran: 3, soldier: 1 };
+  var WAR_RANK_N = { champion: 25, demon: 10, ophan: 7, grigori: 7, hero: 5, lazarus: 5, nephilim: 5, demonborn: 5, zombie: 5, veteran: 3, copium: 3, soldier: 1 }; /* ophan / grigori / lazarus / nephilim / copium: SPECIAL CROSSES (Jake Dec 5 2026), only pets bred after ACTIVATE_CROSSES_BLOCK have p.xcross */
   var WAR_KILL_PCT = 2, WAR_KILL_MAX = 20, WAR_KILL_DUST = 1; /* DEATH LINE (Jake Dec 4 2026): a lost Clash kills 2% of the losing side's death line (at least 1, at most 20); each kill gives a winning wallet 1 Gear Dust */
   var WAR_VET_WINS = 3; /* CIRCUS KEKIMUS (Jake Dec 4 2026): a free pet with 3 arena wins is a Veteran x3; an egg bred from two Veterans is War-born and starts as one */
-  var WAR_RANK_LABEL = { champion: 'Champion', demon: 'Demon', hero: 'Hero', demonborn: 'Demon-born', zombie: 'Zombie', veteran: 'Veteran', soldier: 'Soldier' };
+  var WAR_RANK_LABEL = { champion: 'Champion', demon: 'Demon', ophan: 'Ophan', grigori: 'Grigori', hero: 'Hero', lazarus: 'Lazarus', nephilim: 'Nephilim', demonborn: 'Demon-born', zombie: 'Zombie', veteran: 'Veteran', copium: 'Copium', soldier: 'Soldier' };
   var WAR_SIDE_LABEL = { L: 'Light', D: 'Doom' }, WAR_AGES = ['Egypt', 'Rome', 'The Middle Ages', 'The Vikings', 'The Cannons', 'The Age of Steel', 'Space'];
   var WAR_SET = { L: ['wings', 'halo', 'sword'], D: ['wings', 'horns', 'fork'] };
   var WAR_GEAR_LABEL = { L: { wings: 'Angel Wings', halo: 'Golden Halo', sword: 'Sword of Light' }, D: { wings: 'Demon Wings', horns: 'Demon Horns', fork: 'Doom Pitchfork' } };
@@ -807,13 +807,13 @@
   /** warLock(w, p): the side a powerful pet always fights for ('L' | 'D'), or null for a free Soldier (Jake Dec 4 2026: pets pick sides, the
    *  powerful ones are locked to theirs and can't sit out). Zombies / Demons, Fallen Gods, Lord Kek and Demon-borns = Doom; Star-Lord Kek, Gods,
    *  healed pets, God-borns and Seraphs = Light. Pure. */
-  function warLock(w, p) { if (!p) return null; if (isZ(p) || warFallen(w, p)) return 'D'; if (p.species === 'starlordkek') return 'L'; if (p.species === 'kek') return 'D';
+  function warLock(w, p) { if (!p) return null; if (isZ(p) || warFallen(w, p)) return 'D'; if (p.species === 'starlordkek') return 'L'; if (p.xcross) return p.xcross === 'ophan' || p.xcross === 'lazarus' ? 'L' : null; /* SPECIAL CROSSES: Ophan + Lazarus fight for the Light; Nephilim, Grigori + Copium are free (the owner picks the side, once per Age) */ if (p.species === 'kek') return 'D';
     if (p.mythicGod || p.resurrected || godBornOf(w, p) || (p.art && p.art.rareTier === 'seraph')) return 'L'; if (warDemonBorn(w, p)) return 'D'; return null; }
   /** warRank(w, p): { k, n, champ, label } for pet p on its side (a free pet = Soldier x1). Pure. */
   function warRank(w, p) { var s = warLock(w, p), z = isZ(p), k = 'soldier';
-    if (s === 'L') { if (p.species === 'starlordkek') k = 'champion'; else k = 'hero'; }
+    if (s === 'L') { if (p.species === 'starlordkek') k = 'champion'; else if (p.xcross === 'ophan' || p.xcross === 'lazarus') k = p.xcross; else k = 'hero'; }
     else if (s === 'D') { if (p.species === 'kek' || warFallen(w, p)) k = 'champion'; else if (z && p.mgDead) k = 'demon'; else if (z) k = 'zombie'; else k = 'demonborn'; }
-    if (!s && warVet(w, p)) k = 'veteran';
+    if (!s && warVet(w, p)) k = 'veteran'; if (!s && p.xcross && WAR_RANK_N[p.xcross] > WAR_RANK_N[k]) k = p.xcross; /* SPECIAL CROSSES: free pets with a bigger count (a Veteran Copium stays x3) */
     return { k: k, n: WAR_RANK_N[k], champ: k === 'champion', label: WAR_RANK_LABEL[k], side: s }; }
   /** warSideOf(w, p, b): the side pet p fights for at block b, or null (its wallet hasn't joined, it is gone, or a Soldier left at home). */
   function warSideOf(w, p, b) { var W = w.war; if (!W || !p || !W.joined[p.owner] || !warFit(w, p, p.owner, b)) return null; var s = warLock(w, p); if (s) return s;
@@ -3779,6 +3779,7 @@
       if (saleIx) settleSales(w, e.b, saleIx);
       spinsGate(w, e.b); mgSweep(w, e.b, blockHashes); cemSweep(w, e.b); wizHatClear(w, e.b); jackpotChildSweep(w, e.b); jackpotNobreedSweep(w, e.b); mythicKeepSweep(w, e.b); grantFounders(w, e.b); spPairRetro(w, e.b); ragnarGift(w, e.b); refundGrant(w, e.b); seanceRefundGrant(w, e.b); mythicPaybackGrant(w, e.b); grantWizPriority(w, e.b); grantTop3Wiz(w, e.b); grantBurnLords(w, e.b, blockHashes); grantContestEggs(w, e.b, blockHashes); grantBo(w, e.b, blockHashes); grantRp(w, e.b, blockHashes); grantRaisers(w, e.b); grantJp(w, e.b, blockHashes); grantViking(w, e.b, blockHashes); grantDragon(w, e.b, blockHashes); grantJx(w, e.b, blockHashes); grantPowerSweep(w, e.b); findPowerSweep(w, e.b); breedAskSweep(w, e.b); grantMythicZFull(w, e.b); grantKekFlags(w, e.b); relabelTiers(w, e.b); wizTierRelabel(w, e.b); wizTier2Relabel(w, e.b); repairGear(w, e.b); allSlotsSweep(w, e.b); maybeRumbles(e.b); questLaunch(w, e.b); questSettle(w, e.b, blockHashes, L); earnSweep(w, e.b); lookSweep(w, e.b);       raidSweep(w, e.b, blockHashes); raidSettle(w, e.b, blockHashes, L);
       if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, e.b, blockHashes); /* SEASONS (gated): rewards at end + 6 */
+      crossSweep(w, e.b); /* SPECIAL CROSSES: a dead Lazarus rises (no-op below ACTIVATE_CROSSES_BLOCK) */
       retireDeadSweep(w, e.b); /* dead pets past 14 game days leave before this block's burns; no-op below ACTIVATE_RETIRE_DEAD_BLOCK */
       if (e.op) { applyOp(w, e.op); return; }
       var r = e.r; if (seen[r.tx_hash]) return; seen[r.tx_hash] = 1; playerSeen(w, r.source);
@@ -3799,6 +3800,7 @@
     ROLL_BH = null; lookSweep(w, tip); if (fireOn(tip)) fireExtend(w, tip); spinsGate(w, tip); mgSweep(w, tip, blockHashes); cemSweep(w, tip); wizHatClear(w, tip); jackpotChildSweep(w, tip); jackpotNobreedSweep(w, tip); mythicKeepSweep(w, tip); grantFounders(w, tip); spPairRetro(w, tip); ragnarGift(w, tip); refundGrant(w, tip); seanceRefundGrant(w, tip); mythicPaybackGrant(w, tip); grantWizPriority(w, tip); grantTop3Wiz(w, tip); grantBurnLords(w, tip, blockHashes); grantContestEggs(w, tip, blockHashes); grantBo(w, tip, blockHashes); grantRp(w, tip, blockHashes); grantRaisers(w, tip); grantJp(w, tip, blockHashes); grantViking(w, tip, blockHashes); grantDragon(w, tip, blockHashes); grantJx(w, tip, blockHashes); grantPowerSweep(w, tip); findPowerSweep(w, tip); breedAskSweep(w, tip); grantMythicZFull(w, tip); grantKekFlags(w, tip); relabelTiers(w, tip); wizTierRelabel(w, tip); wizTier2Relabel(w, tip); repairGear(w, tip); allSlotsSweep(w, tip); maybeRumbles(tip); questLaunch(w, tip); questSettle(w, tip, blockHashes, L); earnSweep(w, tip); raidSweep(w, tip, blockHashes); raidSettle(w, tip, blockHashes, L);
     if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, tip, blockHashes);
     w.pets.forEach(function (p) { finish(w, p, tip); });
+    crossSweep(w, tip); /* SPECIAL CROSSES */
     retireDeadSweep(w, tip, true); /* finish() refreshed every pet; drop anyone now past 14 game days. No-op below the gate. */
     var rp = returnProgress(w.community.burned), cm = w.community;
     if (rp.done && cm.returnBlock == null) cm.returnBlock = w.cutoff ? w.cutoff.lastLiveBlock : tip; // already past it in the imported live total
@@ -4965,7 +4967,45 @@
   var RES_BREED_WHY = 'resurrected pets only breed with other resurrected pets';
   function resBreedOn(b) { return ACTIVATE_RES_BREED_ONLY_BLOCK != null && b != null && Number(b) >= ACTIVATE_RES_BREED_ONLY_BLOCK; }
   function isRes(p) { return !!(p && p.resurrected); }
-  function resPairWhy(A, B, b) { if (!A || !B || !resBreedOn(b)) return null; return isRes(A) !== isRes(B) ? RES_BREED_WHY : null; }
+  function resPairWhy(A, B, b) { if (!A || !B || !resBreedOn(b)) return null; if (crossesOn(b)) return crossPairWhy(A, B); return isRes(A) !== isRes(B) ? RES_BREED_WHY : null; }
+  /* SPECIAL CROSSES (Jake Dec 5 2026, thread "Design every special-type breeding cross"; chart https://claude.ai/artifact/9iLjSVyRXRruSm1VZ5h4Jf).
+   * From ACTIVATE_CROSSES_BLOCK (null = OFF, replay SAME) a new egg can be one of five new kinds, kept on the egg as p.xcross (same pet:breed burn, same price):
+   *   nephilim : a God (any resurrected pet, Mythic Gods and Fallen Gods too) x ANY Mythic that is not a God (Jake: "Just any mythic"). Gods still
+   *              never breed with a non-Mythic. Mortal. Eternal War: a free pet x5 (the owner picks its side once per Age, like a Soldier).
+   *   grigori  : a God x a Fallen God ("the Watchers"; two Fallen Gods still make a Demon-born). Mortal. War: a free pet x7.
+   *   lazarus  : a God x a zombie, the only pair a zombie may breed in (Mythic zombies count as dead, so they can't). Mortal; the FIRST time it dies
+   *              it rises by itself as a zombie at the next burn block (crossSweep; never if it was discarded, ground or already raised). War: Light x5.
+   *   ophan    : Seraph x Seraph (both parents carry art.rareTier 'seraph'), every egg, no roll. War: Light x7.
+   *   copium   : a Light-born (God-born or Seraph, not Demon-born or Grigori) x a Demon-born (not a Grigori). War: a free pet x3.
+   * Twins get the same kind. Looks are drawn by the pages (display only). */
+  var ACTIVATE_CROSSES_BLOCK = null;
+  function crossesOn(b) { return ACTIVATE_CROSSES_BLOCK != null && b != null && Number(b) >= ACTIVATE_CROSSES_BLOCK; }
+  var CROSS_RES_WHY = 'a God breeds only with another God or a Mythic', CROSS_Z_WHY = 'a zombie breeds only with a God', CROSS_ZZ_WHY = 'two zombies cannot breed';
+  function crossPairWhy(A, B) { var za = isZ(A), zb = isZ(B); if (za || zb) return za && zb ? CROSS_ZZ_WHY : isRes(za ? B : A) ? null : CROSS_Z_WHY;
+    if (isRes(A) === isRes(B)) return null; return isMythic(isRes(A) ? B : A) ? null : CROSS_RES_WHY; }
+  function crossDemonBorn(w, p) { return !!p && p.xcross !== 'grigori' && warDemonBorn(w, p); }
+  function crossLightBorn(w, p) { return !!p && p.xcross !== 'grigori' && (godBornOf(w, p) || !!(p.art && p.art.rareTier === 'seraph')) && !warDemonBorn(w, p); }
+  /** xcrossOf(w, A, B, b): the special cross an egg of A x B is ('nephilim' | 'grigori' | 'lazarus' | 'ophan' | 'copium') or null. Pure. */
+  function xcrossOf(w, A, B, b) { if (!crossesOn(b) || !A || !B) return null;
+    if ((isZ(A) && isRes(B)) || (isZ(B) && isRes(A))) return 'lazarus';
+    if (isRes(A) !== isRes(B)) return isMythic(isRes(A) ? B : A) ? 'nephilim' : null;
+    if (isRes(A) && isRes(B)) return warFallen(w, A) !== warFallen(w, B) ? 'grigori' : null;
+    if (A.art && B.art && A.art.rareTier === 'seraph' && B.art.rareTier === 'seraph') return 'ophan';
+    if ((crossLightBorn(w, A) && crossDemonBorn(w, B)) || (crossLightBorn(w, B) && crossDemonBorn(w, A))) return 'copium';
+    return null; }
+  var CROSS_LABEL = { nephilim: 'Nephilim', grigori: 'Grigori', lazarus: 'Lazarus', ophan: 'Ophan', copium: 'Copium' };
+  /** crossSweep(w, b): a Lazarus that died rises once, by itself, as a zombie (before this block's burns, before dead pets retire). */
+  function crossSweep(w, b) { var L0 = w.lazarus; if (!crossesOn(b) || !L0 || !L0.length) return; var keep = [];
+    for (var i = 0; i < L0.length; i++) { var p = w.byId[L0[i]]; if (!p || p.released || p.zombie || (p.zPast && p.zPast.length)) continue; liveAt(w, p, b);
+      if (!p.dead) { keep.push(p.id); continue; } if (hdHidden(p, p.owner, b) || p.mgDead) continue;
+      lazRaise(w, p, b); w.log.push({ block: b, tx: 'lazarus:' + p.id, kind: 'lazarus', msg: 'LAZARUS: #' + p.id + ' died and rose by itself as a zombie', petId: p.id }); }
+    w.lazarus = keep; }
+  function lazRaise(w, G, b) { var C = cemW(w); if (G.zDeath == null) G.zDeath = Object.assign({}, G.stats); if (G.zFirstDeath == null) G.zFirstDeath = G.deathBlock;
+    G.zRaises = (G.zRaises || 0) + 1; if (G.deed) { G.keepsake = G.deed; if (w.deeds && w.deeds[G.deed]) w.deeds[G.deed].untied = b; G.deed = null; }
+    lookDirty(w, G); G.lastGot = b; newLife(G, b); delete G.graveTx;
+    G.zombie = { gen: G.zRaises, raisedAt: b, tx: 'lazarus:' + G.id, by: G.owner, prevOwner: G.owner, death: Object.assign({}, G.zDeath), keep: 1, bonus: {}, cap: CEM_CAP, fedAt: b, meals: 0,
+      givers: [], points: 0, shares: [], hw: false, pool: false, altar: null, rpl: [], lazarus: true };
+    C.raisedBy[G.owner] = (C.raisedBy[G.owner] || 0) + 1; C.zombies.push(G.id); liveAt(w, G, b); cemSetStats(G); }
   /* God (display only, owner Oct 31 2026 6:09 AM CT): a resurrected pet shows the tier name 'God' wherever a tier name shows. Stats, tier index and rules math unchanged. */
   var GOD_LABEL = 'God', GOD_PLURAL = 'Gods';
   function tierLabelOf(p) { return p && p.mythicGod ? 'Mythic God' : isRes(p) ? GOD_LABEL : TIER_LABELS[p && p.tier] || ''; }
@@ -5830,7 +5870,7 @@
     if (t.action === 'war') { if (!warOn(b)) t = { action: 'invalid' }; /* ETERNAL WAR OFF: same as before (unknown tag, community food) */ else return warHandle(w, r, t, amt, bh, L); }
     if (t.action === 'qparty') { if (!qpOn(b)) t = { action: 'invalid' }; /* PARTY QUESTS OFF: same as before (unknown tag) */ else { var qpI = qpIds(w, src, t, b); if (!qpI) return L(r, 'rejected', 'party quest: the list of your Mythics changed since this plan (check digit)'); t = Object.assign({}, t, { ids: qpI }); } }
     if (cemOn(b)) { if (t.action === 'unleash') return mgUnleash(w, r, t, amt, L); if (CEM_ACTIONS[t.action]) return cemHandle(w, r, t, amt, bh, L); /* zombies: no burns for care, no raids / quests / breeding */
-      var zid = t.action === 'feed' || t.action === 'raid' || t.action === 'quest' || t.action === 'aura' ? [t.petId] : t.action === 'breed' ? [t.a, t.b] : t.action === 'qparty' ? t.ids : [];
+      var zid = t.action === 'feed' || t.action === 'raid' || t.action === 'quest' || t.action === 'aura' ? [t.petId] : t.action === 'breed' && !crossesOn(b) ? [t.a, t.b] : t.action === 'qparty' ? t.ids : []; /* SPECIAL CROSSES: from the gate a zombie may breed with a God (resPairWhy decides) */
       for (var zi = 0; zi < zid.length; zi++) { var zp = w.byId[zid[zi]]; if (zp) liveAt(w, zp, b); if (isZ(zp)) return L(r, 'rejected', '#' + zp.id + ' is a zombie: ' + (t.action === 'feed' ? 'it eats pets (zombie meal), not burns' : 'zombies cannot ' + (t.action === 'breed' ? 'breed' : 'go on ' + t.action + 's'))); }
       if (t.action === 'fight') { var zA = w.byId[t.a], zB = w.byId[t.b]; if (zA) liveAt(w, zA, b); if (zB) liveAt(w, zB, b);
         if (isZ(zB) && zB.feral) { var hCost = huntQuote(w, t.a, t.b, b).amount; if (huntRulesOn(b) ? amt + 1e-10 < hCost : below(w, amt, COSTS.fight, b)) return L(r, 'rejected', 'hunt: below cost ' + hCost); if (zA && zA.owner === src && w.moveAt && questOn(b)) w.moveAt[zA.id] = b; return cemHunt(w, r, zA, zB, bh, L); } } }
@@ -7393,6 +7433,7 @@
     var kid = mk(w, owner, noBornShades(art), b, 0, tx); kid.species = c.species; if (c.hybrid) kid.hybrid = art.hybrid; if (bonus) kid.breedBonus = bonus; if (capped && capped.length) kid.traitCap = capped; kid.parents = [A.id, B.id]; // no gear or care inherited: starts as an Egg (feed 69 to hatch)
     if (shIn) shardKid(kid, shIn); /* POWER SHARDS (gated): inherited shard points, half strength, inside the child's own cap */
     if (ACTIVATE_WAR_BLOCK != null) warBred(w, A, B, kid, b); /* ETERNAL WAR (gated): War-born egg of two Circus Kekimus Veterans, recorded in w.war only */
+    var xc = xcrossOf(w, A, B, b); if (xc) { kid.xcross = xc; if (xc === 'lazarus') (w.lazarus = w.lazarus || []).push(kid.id); } /* SPECIAL CROSSES (gated; null = replay SAME) */
     return kid;
   }
   function breed(w, A, B, bh, tx, b, owner) {
@@ -7767,6 +7808,7 @@
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
     crateGate: function () { return ACTIVATE_GEAR_CRATE_BLOCK; }, crateOn: crateOn, _setGearCrateActivation: function (b) { ACTIVATE_GEAR_CRATE_BLOCK = b == null ? null : Number(b); }, CRATE: { PIECE_PCT: CRATE_PIECE_PCT, DUST: CRATE_DUST, CHEST_X: CRATE_CHEST_X, BOSS_TOP: BOSS_CRATE_TOP, BOSS_LEG_PCT: BOSS_CRATE_LEG_PCT }, _dailyCrate: dailyCrate, _bossCrates: bossCrates, cratePet: cratePet, warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warDeathOk: warDeathOk, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW, WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, KILL_PCT: WAR_KILL_PCT, KILL_MAX: WAR_KILL_MAX, KILL_DUST: WAR_KILL_DUST, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },
+ crossesGate: function () { return ACTIVATE_CROSSES_BLOCK; }, crossesOn: crossesOn, _setCrossesActivation: function (b) { ACTIVATE_CROSSES_BLOCK = b == null ? null : Number(b); }, xcrossOf: xcrossOf, crossPairWhy: crossPairWhy, CROSS_LABEL: CROSS_LABEL, _crossSweep: crossSweep,
  warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warDeathOk: warDeathOk, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW, WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, KILL_PCT: WAR_KILL_PCT, KILL_MAX: WAR_KILL_MAX, KILL_DUST: WAR_KILL_DUST, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },    ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
     graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, seanceNetGate: function () { return ACTIVATE_SEANCE_NET_BLOCK; }, _setSeanceNetActivation: function (b) { ACTIVATE_SEANCE_NET_BLOCK = b; }, seanceNetOn: seanceNetOn, SEANCE_REFUNDS: SEANCE_REFUNDS, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },

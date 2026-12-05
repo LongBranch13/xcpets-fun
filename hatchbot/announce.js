@@ -193,6 +193,9 @@ function collect(V, w, tip, from) {
         '⚰️ The dirt moved. ' + P0 + ' is back on its feet' + at + '. It remembers who let it starve. 🧟',
         '🧟 Grave empty. ' + P0 + ' rose' + at + '. Somebody let it starve once. It took that personally. 💀',
         '🪦➡️🧟 ' + P0 + ' declined to stay dead' + at + '. Lock your doors. Count your Mythics. 👀']) + '\n' + link(id), 3, { kind: 'rise', id: +id, mythic: /Mythic zombie/.test(m) }); }
+    else if (x.kind === 'lazarus') { const P0 = petName(w, +id, V); /* SPECIAL CROSSES: a God x zombie egg's one free rise */
+      add(k, x.block, vary(k, ['✝️🧟 LAZARUS. ' + P0 + ' died... and got back up by itself. A God touched its parents. Death said no. 💀',
+        '⚰️ ' + P0 + ' was buried an hour ago. The grave is already empty. That is what a God x zombie egg does. 🧟']) + '\n' + link(id), 3, { kind: 'rise', id: +id, mythic: false }); }
     else if (x.kind === 'resurrect') { /* the rules log a failed try under the same kind ("...turned to dust forever"), so read the outcome */
       if (/failed|dust/i.test(m)) add(k, x.block, vary(k, ['💨 ' + petName(w, +id, V) + ' almost came back. The Resurrection FAILED. Dust forever. The grave does not negotiate. F. 🪦',
         '🪦 Resurrection FAILED. ' + petName(w, +id, V) + ' is dust now. Not a grave. Dust. Press F. 💨',
