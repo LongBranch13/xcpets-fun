@@ -19,7 +19,7 @@
   var BUY = 'https://xcp.fun/XCPETS', XW = 'https://chromewebstore.google.com/search/XCP%20Wallet';
   /* the price the Play page will really burn: its egg button shows it once the costs are synced to the chain (V2Rules.COSTS starts at the
    * base 69 before that, which is not today's price) */
-  function eggPrice() { try { var b = d.getElementById('hatchBtn'), m = b && /\(([\d.,]+)\)\s*$/.exec(b.textContent || ''), v = m ? Number(m[1].replace(/,/g, '')) : NaN; return v > 0 ? v : null; } catch (e) { return null; } }
+  function eggPrice(id) { try { var b = d.getElementById(id || 'hatchBtn'), m = b && /\(([\d.,]+)\)\s*$/.exec(b.textContent || ''), v = m ? Number(m[1].replace(/,/g, '')) : NaN; return v > 0 ? v : null; } catch (e) { return null; } }
   function n2(x) { return Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function walletName() { try { return w.V2Wallet && w.V2Wallet.label ? w.V2Wallet.label() : 'XCP Wallet'; } catch (e) { return 'XCP Wallet'; } }
   var SR_CSS = '.sr-steps{list-style:none;margin:10px auto 4px;padding:0;max-width:460px;text-align:left;display:grid;gap:8px}' +
@@ -27,15 +27,15 @@
     '.sr-steps .sr-n{font-family:"Press Start 2P",monospace;font-size:12px;width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:#ffd23f;color:#1a1200;border:2px solid #000}' +
     '.sr-steps li.sr-ok .sr-n{background:#3ddc84}.sr-steps b{color:#fff}.sr-steps a{color:#7cd4ff}.sr-steps .sr-sub{display:block;opacity:.8;font-size:12.5px;margin-top:2px}';
   function srCss() { if (d.getElementById('srCss')) return; var st = d.createElement('style'); st.id = 'srCss'; st.textContent = SR_CSS; (d.head || d.documentElement).appendChild(st); }
-  function steps() { var has = walletIn(), p = eggPrice(), L = walletName(); srCss();
+  function steps() { var has = walletIn(), fb = d.getElementById('hatchFedBtn'), fed = !!(fb && !fb.hidden), p = eggPrice(fed ? 'hatchFedBtn' : 'hatchBtn'), L = walletName(); srCss(); /* BUY AND HATCH: once it is open, steps name it and its price */
     return '<ol class="sr-steps" aria-label="Play for real in 3 steps">' +
       '<li class="' + (has ? 'sr-ok' : '') + '"><span class="sr-n" aria-hidden="true">' + (has ? '✓' : '1') + '</span><span><b>👛 ' + (has ? L + ' found' : 'Get a wallet') + '</b>' +
         '<span class="sr-sub">' + (has ? 'It holds your XCPETS and signs every burn. Nobody else can move them.' : 'On a computer: add the <a href="' + XW + '" target="_blank" rel="noopener">XCP Wallet</a> Chrome extension, then reload this page. On a phone: open xcpets.fun inside the <b>Casa Tookan</b> app.') + '</span></span></li>' +
       '<li><span class="sr-n" aria-hidden="true">2</span><span><b>🪙 Get XCPETS + a little BTC</b>' +
-        '<span class="sr-sub">' + (p ? 'One egg is <b>' + n2(p) + ' XCPETS</b> right now, and one meal (about the same again) hatches it. ' : 'An egg is a small XCPETS burn, and one meal hatches it. ') +
+        '<span class="sr-sub">' + (fed ? (p ? 'Your first pet is <b>' + n2(p) + ' XCPETS</b> right now: an egg and its first meal in one burn. ' : 'Your first pet is one small XCPETS burn: an egg and its first meal together. ') : p ? 'One egg is <b>' + n2(p) + ' XCPETS</b> right now, and one meal (about the same again) hatches it. ' : 'An egg is a small XCPETS burn, and one meal hatches it. ') +
         'Get XCPETS on <a href="' + BUY + '" target="_blank" rel="noopener">xcp.fun</a>, plus a little BTC in the same wallet: every burn pays a small Bitcoin network fee.</span></span></li>' +
       '<li><span class="sr-n" aria-hidden="true">3</span><span><b>🥚 Connect and hatch</b>' +
-        '<span class="sr-sub">Press Connect, then Crack One Open. You see every burn before you sign it, and your egg lands with the next Bitcoin block (about 10 minutes).</span></span></li></ol>'; }
+        '<span class="sr-sub">' + (fed ? 'Press Connect, then Buy and hatch. You see every burn before you sign it, and your pet lands already hatched with the next Bitcoin block (about 10 minutes).' : 'Press Connect, then Crack One Open. You see every burn before you sign it, and your egg lands with the next Bitcoin block (about 10 minutes).') + '</span></span></li></ol>'; }
   w.XcpStartReal = { html: steps, walletIn: walletIn, BUY: BUY };
 
   var path = location.pathname, onPlay = /(^|\/)play\.html$/.test(path), onHome = /(^|\/)(index\.html)?$/.test(path);

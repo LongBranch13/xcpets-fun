@@ -2166,6 +2166,14 @@
   function eggButtons() { EGGS.forEach(function (e) { var b = $(e[0]); if (!b) return; var c = eggCost(e[3]), t = e[1] + ' (' + (c == null ? '…' : fmt(c)) + ')'; if (b.textContent !== t) b.textContent = t; if (b.disabled !== (c == null)) b.disabled = c == null; }); }
   EGGS.forEach(function (e) { var b = $(e[0]); if (b) b.onclick = function () { var c = eggCost(e[3]); if (c == null) { eggButtons(); toast('Still loading the current egg cost… try again in a moment.'); return; } confirmPlans(e[1], [{ tag: e[2], amount: c }]); }; });
   eggButtons(); setInterval(eggButtons, 1000);
+  /* BUY AND HATCH (Jake Dec 3 2026, new-player audit): one pet:hatchfed burn = an egg + its hatching meal, so the pet arrives a Hatchling after one
+   * signature and one block. Shown first on the Hatch panel once the chain reaches V.hatchFedGate(); before that it stays hidden. Price = UI_COSTS.hatchfed. */
+  (function () { var hb = $('hatchBtn'); if (!hb || !V.hatchFedGate) return; var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'btn ico-egg'; fb.id = 'hatchFedBtn'; fb.hidden = true;
+    fb.title = 'One burn buys an egg and its first meal: your pet arrives already hatched. You see the burn before you sign it.'; hb.parentNode.insertBefore(fb, hb);
+    function sync() { var g = V.hatchFedGate(), on = g != null && ((S && S.tip) || 0) + 1 >= g, c = eggCost('hatchfed'), t = '🐣 Buy and hatch (' + (c == null ? '…' : fmt(c)) + ')';
+      if (fb.hidden !== !on) { fb.hidden = !on; hb.classList.toggle('ghost', on); } if (fb.textContent !== t) fb.textContent = t; if (fb.disabled !== (c == null)) fb.disabled = c == null; }
+    fb.onclick = function () { var c = eggCost('hatchfed'); if (c == null) { sync(); toast('Still loading the current egg cost… try again in a moment.'); return; } confirmPlans('🐣 Buy and hatch', [{ tag: 'pet:hatchfed', amount: c }]); };
+    sync(); setInterval(sync, 1000); })();
   /* ELECTRIC EGGS (preview): one pet:hatchzap burn = 1,000 eggs with boosted tier odds. The button stays locked until the chain tip reaches the gate block. */
   if ($('zapBtn')) { var zapSync = function () { var g = V.electricGate && V.electricGate(), tip = (S && S.tip) || 0, on = g != null && tip + 1 >= g; $('zapBtn').disabled = !on; var zw = $('zapWhen'); if (zw) zw.textContent = g == null ? 'coming soon' : on ? 'live' : 'from block ' + fmt(g);
       /* shockbox-price-1123 (Jake Nov 23 2026: "wrong price on the shock box"): the label showed the base 100,000 on the fast load, where the
