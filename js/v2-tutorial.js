@@ -408,7 +408,8 @@
   ];
   function stats(w, me) {
     var s = { pets: 0, feeds: 0, best: 0, cur: 0, stage: 0, fights: 0, wins: 0, breeds: 0, hungry: 0, neglected: 0, tokens: 0 }, days = {};
-    (w.pets || []).forEach(function (p) {
+    /* Dec 4 2026: this ran every 4 s over EVERY pet in the world (~240k on a whole-game page); the wallet's own index is the same set */
+    (window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, me) : (w.pets || [])).forEach(function (p) {
       if (p.owner !== me || p.community) return; s.pets++;
       for (var d in (p.feedDays || {})) { days[d] = 1; s.feeds++; }
       s.stage = Math.max(s.stage, p.stage || 0); s.wins += p.wins || 0; s.fights += (p.wins || 0) + (p.losses || 0); s.breeds += p.breeds || 0;
@@ -469,7 +470,10 @@
   var lastKey = '', tipOpen = false;
   function playTick() {
     /* pet-flow-smoother: no coach tips while the hatch review (#packBox) is open; they wait until it closes (lastKey is not touched, so the next tick retries) */
-    if (document.querySelector(SHEETS) || (!/(^| )(lair-calm|ip-hold)( |$)/.test(document.documentElement.className) && document.querySelector('#inReqBox.on, #eggPop'))) return; /* screens (Nov 25 2026): not over ANY open sheet (it covered Sign & burn's fee buttons); css/screens.css also hides an already-open tip while a sheet is up */
+    if (document.querySelector(SHEETS) || (!/(^| )(lair-calm|ip-hold)( |$)/.test(document.documentElement.className) && document.querySelector('#inReqBox.on, #eggPop'))) return;
+    /* Dec 4 2026 (flow audit: Coach "Lucky drop!" opened over the pet card the player was reading): tips open on their own, so they wait for the
+     * shared idle answer like every other such pop-up (js/v2-dock.js: 6 s with no tap, no sheet up, tab visible). The next tick retries. */
+    if (window.XcpDock && XcpDock.idle && !XcpDock.idle()) return; /* screens (Nov 25 2026): not over ANY open sheet (it covered Sign & burn's fee buttons); css/screens.css also hides an already-open tip while a sheet is up */
     if (!window.V2UI || !V2UI.world) return; var w; try { w = V2UI.world(); } catch (e) { return; } if (!w || !w.pets) return;
     var me = V2UI.ME || null; if (!me) return; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
     questsPanel(s);
@@ -491,7 +495,8 @@
     var resume = null; try { resume = JSON.parse(sessionStorage.getItem(CAT) || 'null'); } catch (e) { }
     if (onPlay && resume && Date.now() - resume.at < 30 * 60000) { setTimeout(function () { coach(resume.i); }, 1200); return; }
     if (onPlay && qs.has('coach')) { ls(SEEN, '1'); setTimeout(coach, 1200); return; }
-    if (!ls(SEEN)) setTimeout(function () { welcome(onPlay); }, 900);
+    /* the first-visit welcome opens on its own: it waits for the shared idle answer (short quiet: a first visitor has not tapped yet) */
+    if (!ls(SEEN)) setTimeout(function () { if (window.XcpDock && XcpDock.whenIdle) XcpDock.whenIdle(function () { welcome(onPlay); }, { quiet: 2500, max: 30000 }); else welcome(onPlay); }, 900);
   }
   window.V2Tutorial = { N: N, CH: CH, resChance: resChance, QUESTS: QUESTS, stats: stats, coach: coach, pickStep: pickStep, CSKIP: CSKIP, open: function () { location.href = 'tutorial.html'; } };
   if (typeof module !== 'undefined') module.exports = window.V2Tutorial;
