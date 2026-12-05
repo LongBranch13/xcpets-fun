@@ -452,6 +452,25 @@
   var ACTIVATE_GRIND_RIP_BLOCK = 978830; /* Dec 4 2026 daily rules bundle (Jake: bundle rule fixes daily, switch-on ~1 h after merge): 445 + 472 + 474, one switch-on */
   var GRIND_RIP_DAYS = 7;
   function grindRipOn(b) { return ACTIVATE_GRIND_RIP_BLOCK != null && b != null && Number(b) >= ACTIVATE_GRIND_RIP_BLOCK; }
+  /* ===== MEAT ZOMBIE (Jake Dec 5 2026: ground pets "could be graves ... a different kind of zombie for them"; he chose "Meat Zombie from the meter":
+   * ground pets still leave a week after the grind and never show anywhere, and the meat meter raises a new zombie).
+   * From ACTIVATE_MEATZ_BLOCK every grind also adds its meat to the wallet's SPARE meat (w.grind[a].spare; only meat ground from the gate on counts).
+   * The lifetime meter (meat) is never spent: spins and Sausage Eggs are unchanged. pet:mz uses MEATZ_MEAT (1,000) spare meat and costs the zombie
+   * raise fee (cemCost 'raise'): a new pet rises at once as a zombie, owned by the sender, rarity rolled like a Sausage Egg (never Common), stitched from
+   * MEATZ_PARTS pet types (p.meatz.parts, looks only), starting at 2 times its power (keep MEATZ_KEEP, a Ghoul). After that it is an ordinary zombie
+   * (hunger, feral, crumble, hunts, sacrifices, Resurrection). Below the gate (and while null) pet:mz is an unknown tag (community food), as before. */
+  var ACTIVATE_MEATZ_BLOCK = null; /* <<< MEAT ZOMBIE GATE: set by a daily rules bundle. null = off, replay unchanged */
+  var MEATZ_MEAT = 1000, MEATZ_KEEP = 0.5, MEATZ_PARTS = 3;
+  function meatzOn(b) { return ACTIVATE_MEATZ_BLOCK != null && b != null && Number(b) >= ACTIVATE_MEATZ_BLOCK && grindOn(b) && cemOn(b); }
+  /** meatzSpare(w, a): spare meat this wallet can spend on Meat Zombies. */
+  function meatzSpare(w, a) { var R = w && w.grind && w.grind[a]; return R ? (R.spare || 0) : 0; }
+  /** meatzPreview(w, src, b, pend): can this wallet raise a Meat Zombie now? pend = how many pet:mz burns are still on their way. { ok, why, spare, need, n } */
+  function meatzPreview(w, src, b, pend) { b = b != null ? b : ((w && w.tip) || 0) + 1; if (!w || !src) return { ok: false, why: 'no wallet' };
+    if (!meatzOn(b)) return { ok: false, why: 'Meat Zombies open at block ' + (ACTIVATE_MEATZ_BLOCK == null ? '(not set yet)' : ACTIVATE_MEATZ_BLOCK) };
+    var spare = meatzSpare(w, src) - MEATZ_MEAT * (pend | 0), n = Math.max(0, Math.floor(spare / MEATZ_MEAT));
+    return { ok: n > 0, why: n > 0 ? null : 'A Meat Zombie needs ' + MEATZ_MEAT + ' spare meat (you have ' + Math.max(0, spare) + '). Grind more pets: only meat ground from block ' + ACTIVATE_MEATZ_BLOCK + ' on counts.', spare: Math.max(0, spare), need: MEATZ_MEAT, n: n }; }
+  /** meatzPlan(w, src, b): the burn for one Meat Zombie. */
+  function meatzPlan(w, src, b) { b = b != null ? b : ((w && w.tip) || 0) + 1; var v = meatzPreview(w, src, b); if (!v.ok) return v; v.tag = 'pet:mz'; v.amount = cemCost(w, 'raise', b); v.label = 'Raise a Meat Zombie (' + MEATZ_MEAT + ' meat)'; return v; }
   /** grindRipWhy(w, p, src, b): why this grave can't go in a RIP grind (null = it can). p already brought to block b (liveAt). */
   function grindRipWhy(w, p, src, b) { if (!p) return 'no such pet'; if (p.community) return 'community pet'; if (p.owner !== src) return 'not your pet';
     if (p.released) return 'released or used up'; if (!p.dead) return 'not dead (living pets go in from your discard pile)'; if (!p.neglected || p.mgDead) return 'did not starve';
@@ -3035,6 +3054,7 @@
       if (p.length === 4 && idOk(p[2]) && /^[0-9A-V]{1,24}$/.test(p[3])) { var ids = [];
         for (var j = 0; j < p[3].length; j++) { var v = parseInt(p[3][j], 32); for (var b = 0; b < 5; b++) if (v & (1 << b)) ids.push(n(2) + 5 * j + b); } return { action: 'release', ids: ids }; }
     }
+    if (a === 'MZ' && p.length === 2) return { action: 'mz' }; /* MEAT ZOMBIE (unknown tag before ACTIVATE_MEATZ_BLOCK) */
     if (a === 'GRIND' && (p.length === 2 || (p.length === 3 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000))) return { action: 'grind', n: p.length === 3 ? n(2) : 0 }; /* MEAT GRINDER (inert before ACTIVATE_GRIND_BLOCK) */
     if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3])) return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]] };
     if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && p[3] === 'RIP') return { action: 'grind', n: n(2), rip: 1 }; /* GRIND THE GRAVES: unknown tag before ACTIVATE_GRIND_RIP_BLOCK */
@@ -3754,7 +3774,7 @@
       return msg; }
     catch (e) { DRY_ERR = { tag: tag, b: b, msg: String(e && e.message || e) }; return null; } finally { ELIG_B = keepE; if (w._b !== keepB) w._b = keepB; } }
   /* a burn still on its way, at its price */
-  function dryPendAmt(w, g, t, b, me) { if (t.action === 'raid') return costAt(w, RAID_MIN, b); if (t.action === 'qparty') { var qpi = me ? qpIds(w, me, t, b) : null, qps = 0; if (!qpi) return null; qpi.forEach(function (id) { qps += qpPrice(w, w.byId[id], t.q, b); }); return r8(qps); } if (t.action === 'quest' || t.action === 'aura' || t.action === 'grind' || FORGE_ACTIONS[t.action] || STASH_ACTIONS[t.action] || t.action === 'loot' || t.action === 'welcome' || t.action === 'hd' || t.action === 'hu') return 1e-8 + (t.action === 'grind' ? costAt(w, GRIND_COST, b) : t.action === 'loot' ? LOOT_COST : t.action === 'welcome' ? WELCOME_COST : FORGE_COST);
+  function dryPendAmt(w, g, t, b, me) { if (t.action === 'raid') return costAt(w, RAID_MIN, b); if (t.action === 'mz') return 1e-8 + cemCost(w, 'raise', b); /* MEAT ZOMBIE */ if (t.action === 'qparty') { var qpi = me ? qpIds(w, me, t, b) : null, qps = 0; if (!qpi) return null; qpi.forEach(function (id) { qps += qpPrice(w, w.byId[id], t.q, b); }); return r8(qps); } if (t.action === 'quest' || t.action === 'aura' || t.action === 'grind' || FORGE_ACTIONS[t.action] || STASH_ACTIONS[t.action] || t.action === 'loot' || t.action === 'welcome' || t.action === 'hd' || t.action === 'hu') return 1e-8 + (t.action === 'grind' ? costAt(w, GRIND_COST, b) : t.action === 'loot' ? LOOT_COST : t.action === 'welcome' ? WELCOME_COST : FORGE_COST);
     var c = cemPetAmount(w, { tag: g, amount: 0 }, b); if (c && Number(c.amount) > 0) return Number(c.amount);
     var q = planAmount(w, { tag: g, amount: 1e9 }, b); return q && q.amount < 1e9 ? Number(q.amount) : 1e7; } /* no price known: enough to pay for anything (a burn on its way only ever makes the check stricter) */
   /** saveState(w, seen, ops) -> a state a later replay can continue from (structured-clone safe; hidden sales cursor kept). resumeOpts(state) -> the opts._resume it needs. */
@@ -3779,6 +3799,7 @@
     if (STASH_ACTIONS[t.action]) { if (!stashOn(b)) return 'Taking gear off opens at a later block'; if (amt != null && !(Number(amt) >= FORGE_COST)) return 'below the 1 dander gear cost';
       if (pend.some(function (q) { return STASH_ACTIONS[q.action] || q.action === 'gearup'; })) return 'a gear burn is already waiting to confirm: wait for it, then press again';
       if (me) { var spv = stashPreview(w, me, t.action, t.action === 'gearoff' ? t.ids : { petId: t.petId, gids: t.gids }, b); if (!spv.ok) return spv.why; } return null; } /* GEAR STASH: never sign a burn that would do nothing */
+    if (t.action === 'mz') { if (!meatzOn(b)) return 'Meat Zombies open at a later block'; if (amt != null && below(w, Number(amt), cemBase('raise', b), b)) return 'below Meat Zombie cost ' + cemCost(w, 'raise', b); return me ? meatzPreview(w, me, b, pend.filter(function (q) { return q.action === 'mz'; }).length).why : null; } /* MEAT ZOMBIE */
     if (t.action === 'grind') { if (!grindOn(b)) return 'The Meat Grinder opens at a later block'; if (amt != null && below(w, Number(amt), GRIND_COST, b)) return 'below grind cost ' + costAt(w, GRIND_COST, b); if (pend.some(function (q) { return q.action === 'grind'; })) return 'a grind is already waiting to confirm'; if (t.maxT != null && !grind2On(b)) return 'the keep-rarity choice opens at block ' + ACTIVATE_GRIND2_BLOCK; if (t.rip && !grindRipOn(b)) return 'grinding starved pets opens at block ' + ACTIVATE_GRIND_RIP_BLOCK; return me ? grindPreview(w, me, b, t.n, t.maxT, t.rip).why : null; }
     if (t.action === 'loot') { if (!lootOn(b)) return 'Daily Loot prizes open at block ' + (ACTIVATE_LOOT_BLOCK == null ? '(not set yet)' : ACTIVATE_LOOT_BLOCK); if (amt != null && !(Number(amt) >= LOOT_COST)) return 'below Daily Loot cost 1 dander';
       if (pend.some(function (q) { return q.action === 'loot'; })) return 'your chest claim is already waiting to confirm';
@@ -5439,7 +5460,8 @@
     if ((t.action === 'hd' || t.action === 'hu') && !hdOn(b)) t = { action: 'invalid' }; /* on-chain discard OFF: same as before (unknown tag, community food) */
     if ((t.action === 'hd' || t.action === 'hu' || t.action === 'cemr') && t.tiers && !hdTierOn(b)) t = { action: 'invalid' }; /* DISCARD RUNS INSIDE RARITIES OFF: same as before (unknown tag) */
     if (t.action === 'chores' && !choresOn(b)) t = { action: 'invalid' }; /* daily chores OFF: same as before (unknown tag) */
-    if (t.action === 'grind' && !grindOn(b)) t = { action: 'invalid' }; /* MEAT GRINDER OFF: same as before (unknown tag, community food) */
+    if (t.action === 'grind' && !grindOn(b)) t = { action: 'invalid' };
+    if (t.action === 'mz' && !meatzOn(b)) t = { action: 'invalid' }; /* MEAT ZOMBIE OFF: unknown tag, community food, as before */ /* MEAT GRINDER OFF: same as before (unknown tag, community food) */
     if (t.action === 'grind' && t.maxT != null && !grind2On(b)) t = { action: 'invalid' }; /* pet:grind:N:T before MEAT GRINDER 2: unknown tag, as before */
     if (t.slot && (t.action === 'spin' || t.action === 'dustroll') && !dropsOn(b)) t = { action: 'invalid' }; /* GEAR DROPS OFF: pick-the-slot tags stay unknown */
     if (STASH_ACTIONS[t.action] && !stashOn(b)) t = { action: 'invalid' }; /* GEAR STASH OFF: same as before (unknown tag, community food) */
@@ -5553,13 +5575,29 @@
         w._fireFull = mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b, true); if (graceKeepOn(b)) w._graceSale = mealCost(w, q, mealFor(q.care, q.species, b, petThresholds(w, q, b)), b); var qs = dropStage(w, q, b), qm = mealFor(q.care, q.species, b, petThresholds(w, q, b)); var hf1 = hatchMealFree(w, q, b); q.care += qm; noteOwnCare(w, q, qm); if (!hf1) q.feedDays[day(b)] = 1; q.lastFed = b; liveAt(w, q, b); streakFeed(w, src, q, b, r.tx_hash);
         var fl = L(r, 'feed', 'fed #' + q.id + ' (care ' + q.care + ')', { petId: q.id }); token(q, dropStage(w, q, b) > qs ? 'stageUp' : 'meal'); return fl;
       }
+      case 'mz': { /* MEAT ZOMBIE (see ACTIVATE_MEATZ_BLOCK) */
+        if (below(w, amt, cemBase('raise', b), b)) return L(r, 'rejected', 'below Meat Zombie cost ' + cemCost(w, 'raise', b));
+        if (!bh) return L(r, 'rejected', 'block hash pending');
+        var mzR = grindRec(w, src); if ((mzR.spare || 0) < MEATZ_MEAT) return L(r, 'rejected', 'Meat Zombie: needs ' + MEATZ_MEAT + ' spare meat (has ' + (mzR.spare || 0) + ')');
+        mzR.spare -= MEATZ_MEAT; mzR.mz = (mzR.mz || 0) + 1;
+        var mzx = r.tx_hash + ':88500', mzT = sausageTier(bh, mzx, b), mzParts = [], mzi;
+        var Z = mk(w, src, noBornShades(grindArt(bh, mzx, b, mzT)), b, bornCare(b), mzx);
+        mzParts.push(Z.species); for (mzi = 1; mzi < MEATZ_PARTS; mzi++) mzParts.push(grindArt(bh, r.tx_hash + ':' + (88500 + mzi), b, mzT).species);
+        Z.meatz = { block: b, tx: r.tx_hash, meat: MEATZ_MEAT, parts: mzParts };
+        Z.zDeath = Object.assign({}, Z.stats); Z.zFirstDeath = b; Z.zRaises = 1;
+        Z.zombie = { gen: 1, raisedAt: b, tx: r.tx_hash, by: src, prevOwner: src, death: Object.assign({}, Z.zDeath), keep: MEATZ_KEEP, bonus: {}, cap: CEM_CAP, fedAt: b, meals: 0,
+          givers: [], points: 0, shares: [], hw: false, pool: false, altar: null, rpl: [], meat: true }; if (oneSacOn(b)) Z.zombie.halo = 0;
+        var mzC = cemW(w); mzC.raisedBy[src] = (mzC.raisedBy[src] || 0) + 1; mzC.zombies.push(Z.id);
+        liveAt(w, Z, b); cemSetStats(Z);
+        var mzl = L(r, 'mz', 'Meat Zombie: #' + Z.id + ' rose from ' + MEATZ_MEAT + ' meat as a ' + TIER_LABELS[mzT] + ' zombie (' + cemTimes(Z.zombie).toFixed(2) + ' times its power) · spare meat ' + mzR.spare, { petId: Z.id, newPets: [Z.id], meat: MEATZ_MEAT });
+        token(Z, 'stageUp'); return mzl; }
       case 'grind': { /* THE MEAT GRINDER (see ACTIVATE_GRIND_BLOCK) */
         if (below(w, amt, GRIND_COST, b)) return L(r, 'rejected', 'below grind cost ' + costAt(w, GRIND_COST, b));
         if (!bh) return L(r, 'rejected', 'block hash pending');
         var gL = grindList(w, src, b, t.n, t.maxT, t.rip); if (!gL.length) return L(r, 'rejected', t.rip ? 'grind: no starved pets of yours can go in' : 'grind: nothing in your discard pile can go in');
         var gR = grindRec(w, src), gB = gR.meat, gMeat = 0, gIds = [];
         gL.forEach(function (gp) { gMeat += grindMeatOf(gp); cemUse(w, gp, 'grind', b); gp.ground = b; gIds.push(gp.id); });
-        gR.meat = gB + gMeat; gR.ground += gIds.length; gR.grinds++;
+        gR.meat = gB + gMeat; gR.ground += gIds.length; gR.grinds++; if (meatzOn(b)) gR.spare = (gR.spare || 0) + gMeat; /* MEAT ZOMBIE: spare meat (only from the gate on) */
         var gSpins = Math.floor(gR.meat / GRIND_SPIN_EVERY) - Math.floor(gB / GRIND_SPIN_EVERY), gEggs = Math.floor(gR.meat / GRIND_EGG_EVERY) - Math.floor(gB / GRIND_EGG_EVERY), gNew = [];
         if (gSpins > 0 && spinsOn(b)) { earnSpin(w, src, b, r.tx_hash, 'grind', gSpins); gR.spins += gSpins; }
         for (var ge = 0; ge < gEggs; ge++) { var gx = r.tx_hash + ':' + (88000 + ge), gp2 = mk(w, src, noBornShades(sausageSpecial(bh, gx, b) ? sausageSpecialArt(bh, gx, b) : grindArt(bh, gx, b, sausageTier(bh, gx, b))), b, bornCare(b), gx); gp2.sausage = 1; gNew.push(gp2.id); }
@@ -7382,7 +7420,7 @@
     ACTIVATE_ONEOFONE_CROSS_BLOCK: ACTIVATE_ONEOFONE_CROSS_BLOCK, crossGate: function () { return ACTIVATE_ONEOFONE_CROSS_BLOCK; }, crossOn: crossOn, crossOf: crossOf, crossLabel: crossLabel, petSpeciesLabel: petSpeciesLabel, ACTIVATE_SPECIAL_PAIR_BLOCK: ACTIVATE_SPECIAL_PAIR_BLOCK, specialPairOn: specialPairOn, specialPairOf: specialPairOf, _setSpecialPair: function (b) { ACTIVATE_SPECIAL_PAIR_BLOCK = b; }, ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK: ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK, ACTIVATE_WAGMI_DAYS_FIX_BLOCK: ACTIVATE_WAGMI_DAYS_FIX_BLOCK, wagmiFixOn: wagmiFixOn, SP_PAIR_RETRO: SP_PAIR_RETRO, spPairRetro: spPairRetro, ACTIVATE_RAGNAR_GIFT_BLOCK: ACTIVATE_RAGNAR_GIFT_BLOCK, RAGNAR_GIFT: RAGNAR_GIFT, ragnarGift: ragnarGift, _setRagnarGift: function (b) { ACTIVATE_RAGNAR_GIFT_BLOCK = b; }, _setSpecialPairRetro: function (b) { ACTIVATE_SPECIAL_PAIR_RETRO_BLOCK = b; }, CROSS_PLANS: CROSS_PLANS, _jackpotEgg: jackpotEgg, _setOneOfOneCross: function (b) { ACTIVATE_ONEOFONE_CROSS_BLOCK = b == null ? null : Number(b); },
     retireGate: function () { return ACTIVATE_RETIRE_TAGS_BLOCK; }, retireOn: retireOn, retiredAt: retiredAt, retiredUI: function (w) { return retireOn(((w && w.tip) || 0) + 1); }, RETIRED_ACTIONS: RETIRED_ACTIONS, _setRetireActivation: function (b) { ACTIVATE_RETIRE_TAGS_BLOCK = b == null ? null : Number(b); },
     crumbleGoneGate: function () { return ACTIVATE_CRUMBLE_GONE_BLOCK; }, crumbleGoneOn: crumbleGoneOn, crumbleKeeps: crumbleKeeps, _setCrumbleGoneActivation: function (b) { ACTIVATE_CRUMBLE_GONE_BLOCK = b == null ? null : Number(b); }, retireDeadGate: function () { return ACTIVATE_RETIRE_DEAD_BLOCK; }, retireDeadOn: retireDeadOn, retireTierGate: function () { return ACTIVATE_RETIRE_TIER_BLOCK; }, retireTierOn: retireTierOn, retireTierDays: retireTierDays, retireWaitBlocks: retireWaitBlocks, retireStamp: retireStamp, retireUsedKeep: retireUsedKeep, RETIRE_MIN_BLOCKS: RETIRE_MIN_BLOCKS, _setRetireTierActivation: function (b) { ACTIVATE_RETIRE_TIER_BLOCK = b == null ? null : Number(b); }, RETIRE_DEAD_DAYS: RETIRE_DEAD_DAYS, retireSpareWhy: retireSpareWhy, retireSpareFlags: retireSpareFlags, retireRareSpecies: retireRareSpecies, retireDeadDue: retireDeadDue, retireDeathClock: retireDeathClock, retireDeadBanner: retireDeadBanner, _retireDeadSweep: retireDeadSweep, _setRetireDeadActivation: function (b) { ACTIVATE_RETIRE_DEAD_BLOCK = b == null ? null : Number(b); RETIRE_RARE_SPECIES = null; },
-    grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, grindRipGate: function () { return ACTIVATE_GRIND_RIP_BLOCK; }, grindRipOn: grindRipOn, grindRipWhy: grindRipWhy, _setGrindRipActivation: function (b) { ACTIVATE_GRIND_RIP_BLOCK = b == null ? null : Number(b); }, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
+    grindGate: function () { return ACTIVATE_GRIND_BLOCK; }, grindOn: grindOn, grindWhy: grindWhy, grindList: grindList, grindPreview: grindPreview, grindPlan: grindPlan, grindRipGate: function () { return ACTIVATE_GRIND_RIP_BLOCK; }, meatzGate: function () { return ACTIVATE_MEATZ_BLOCK; }, _setMeatzActivation: function (b) { ACTIVATE_MEATZ_BLOCK = b == null ? null : Number(b); }, meatzOn: meatzOn, meatzSpare: meatzSpare, meatzPreview: meatzPreview, meatzPlan: meatzPlan, MEATZ: { MEAT: MEATZ_MEAT, KEEP: MEATZ_KEEP, PARTS: MEATZ_PARTS }, grindRipOn: grindRipOn, grindRipWhy: grindRipWhy, _setGrindRipActivation: function (b) { ACTIVATE_GRIND_RIP_BLOCK = b == null ? null : Number(b); }, _setGrindActivation: function (b) { ACTIVATE_GRIND_BLOCK = b == null ? null : Number(b); }, _sausageTierTest: sausageTier, GRIND: { COST: GRIND_COST, MAX: GRIND_MAX, MEAT: GRIND_MEAT, SPIN_EVERY: GRIND_SPIN_EVERY, EGG_EVERY: GRIND_EGG_EVERY, SAUSAGE_10K: GRIND_SAUSAGE_10K, GOLD_PER_PET: GRIND_GOLD_PER_PET, GOLD_MAX: GRIND_GOLD_MAX },
     grind2Gate: function () { return ACTIVATE_GRIND2_BLOCK; }, aspieGate: function () { return ACTIVATE_ASPIE_BLOCK; }, kekmasGate: function () { return ACTIVATE_KEKMAS_PETS_BLOCK; }, jxGate: function () { return ACTIVATE_JX_BLOCK; }, jxOn: jxOn, JX_ORDER: JX_ORDER, JX_TO: JX_TO, _setJxActivation: function (b) { ACTIVATE_JX_BLOCK = b == null ? null : Number(b); }, _grantJx: grantJx, kxOn: kxOn, isKx: isKx, KX_PETS: KX_PETS, KX_ORDER: KX_ORDER, _setKekmasActivation: function (b) { ACTIVATE_KEKMAS_PETS_BLOCK = b == null ? null : Number(b); }, _kxFind: kxFind, _kxChild: kxChild, _kxArt: kxArt, aspieOn: aspieOn, _setAspieActivation: function (b) { ACTIVATE_ASPIE_BLOCK = b == null ? null : Number(b); }, _asArt: asArt, _aspieChild: aspieChild, _grinderSpecialArt: grinderSpecialArt, grind2On: grind2On, _setGrind2Activation: function (b) { ACTIVATE_GRIND2_BLOCK = b == null ? null : Number(b); }, grindGoldOdds: grindGoldOdds,
     GRIND2: { SAUSAGE_10K: GRIND2_SAUSAGE_10K, GOLD_PER_PET: GRIND2_GOLD_PER_PET, GOLD_MAX: GRIND2_GOLD_MAX, SPECIAL_IN: GRIND2_SPECIAL_IN, KEEP: GRIND_KEEP }, _specialEggArt: specialEggArt, _sausageSpecialTest: sausageSpecial,
     ACTIVATE_WELCOME_BLOCK: ACTIVATE_WELCOME_BLOCK, welcomeGate: function () { return ACTIVATE_WELCOME_BLOCK; }, _setWelcomeActivation: function (b) { ACTIVATE_WELCOME_BLOCK = b == null ? null : Number(b); }, welcomeOn: welcomeOn, welcomeOpen: welcomeOpen, welcomeListed: welcomeListed, welcomeInfo: welcomeInfo, welcomePlan: welcomePlan, welcomeWhy: welcomeWhy, welcomeEggArt: welcomeEggArt, WELCOME_LIST: WELCOME_LIST, WELCOME_DAYS: WELCOME_DAYS, WELCOME_EGGS: WELCOME_EGGS, WELCOME_MEALS: WELCOME_MEALS, WELCOME_SNAPSHOT_BLOCK: WELCOME_SNAPSHOT_BLOCK,
