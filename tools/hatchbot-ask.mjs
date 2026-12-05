@@ -186,6 +186,40 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   ok('free: pet lookup uses the live tool', /Sabo/.test(x.out), x.out);
   x = await ask('hatchbot qwzx flurbo?');
   ok('free: no match, asked: points to the Guide, never guesses', /Not in my notes/.test(x.out) && /rules-short/.test(x.out), x.out);
+  /* Dec 5 2026, Jake tested it: "these answers are just ok. they are hard to read and the one I asked how many hatched it didnt have a
+   * good answer"; "what is a dip?" came back inside the fight + breed lines and "can you name pet types?" got the egg-names rule.
+   * Real player questions -> the answer that must come back. Every answer: a plain first line, at most 3 lines + the link, no wall. */
+  const ST = { tip: 978885, made: 326806, alive: 46714, dead: 102594, mythic: 3005, eggs: 120, newDay: 27, players: 23, tiers: { Common: 11975, Uncommon: 17018, Rare: 11555, Legendary: 6166 } };
+  const T2 = Object.assign({}, tools, { game_stats: async () => ST, game_now: async () => 'Chain block: 978,885. Raid: Titan.', burn_totals: async () => 'BURN TOTALS' });
+  const F = (q) => A.freeAnswer({ text: q }, 'mention', { get: local, tools: T2 });
+  const CASES = [
+    ['how do I hatch a pet', /^🗿 Burn [\d.]+ XCPETS with pet:hatch/, /pet:fight|pet:breed/],
+    ['how many pets have been hatched?', /326,806 pets have been hatched or bred/, /pet:hatch/],
+    ['what is a dip?', /^🗿 A Pool Dip cuts the breed cooldown/, /pet:fight|pet:breed/],
+    ['can you name pet types?', /Pepe, Wojak.*Dodo/, /egg name|"Wizard"/i],
+    ['what happens if I dont feed my pet', /dies after 7 full days/],
+    ['how many mythics are there', /3,005 living Mythic/],
+    ['how many legendaries are there', /6,166 living Legendary/],
+    ['how many players are there', /23 wallets/],
+    ['how many gods are there', /can't count that one live/],
+    ['how many eggs do I get with hatch12', /pet:hatch12 = 12 eggs/],
+    ['how many times can a pet breed', /breed \d+ times/],
+    ['how do raids work', /Raid Boss shows up/],
+    ['is there a raid right now', /Raid: Titan/],
+    ['when does my egg hatch', /^🗿 An egg hatches when you feed it/],
+    ['what is the pantry', /prepaid food/],
+    ['how do I use my saved spins', /Rare Room/],
+    ['how does seance work', /seance/],
+    ['how do I get a god', /Mythic God/],
+    ['what wallet should I use', /XCP Wallet/],
+    ['how much xcpets has been burned', /BURN TOTALS/],
+    ['how many pets do I have', /My Pets/],
+    ['hatchbot qwzx flurbo?', /Not in my notes/]
+  ];
+  for (const [q, want, never] of CASES) {
+    const out = await F(q), lines = out.split('\n');
+    ok('player question "' + q + '": right answer, short, plain first line', want.test(out) && !(never && never.test(out)) && lines.length <= 5 && lines[0].length <= 260 && !/ : |\( /.test(out), out);
+  }
   x = await ask('anyone know what the vibes are in here tonight for the game?');
   ok('free: unasked weak match: silent', !x.out, x.out);
   x = await ask('hatchbot is xcpets price going to pump?');

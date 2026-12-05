@@ -11,6 +11,7 @@
  * KV: one day counter, written at most once per 5 answers (Cloudflare's free plan allows 1,000 KV writes a day for the account).
  * Test: node tools/hatchbot-ask-test.js */
 import { cpText } from "./cp-text.js";
+import { faqFor, fill } from "./faq.js"; /* plain answers to the common questions (Dec 5 2026) */
 
 export const DEFAULTS = {
   on: true, listen: true, engine: "guide", model: "claude-haiku-5-5", effort: "low",
@@ -104,7 +105,7 @@ export function pageText(html, file, done, cp) {
   m = m.replace(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi, (s, attrs, inner) => { const id = (/\sid="([^"]+)"/.exec(attrs) || [])[1]; return "\n\n## " + inner.replace(/<[^>]+>/g, "") + " (" + SITE + "/" + file + (id ? "#" + id : "") + ")\n"; });
   m = m.replace(/<h[1345][^>]*>/gi, "\n\n### ").replace(/<\/(p|li|h\d|tr|div|ul|ol|table|section)>/gi, "\n").replace(/<br\s*\/?>/gi, "\n").replace(/<li[^>]*>/gi, "- ").replace(/<t[dh][^>]*>/gi, " | ");
   m = m.replace(/<[^>]+>/g, " ").replace(/&(#\d+|#x[0-9a-f]+|[a-z0-9]+);/gi, (s, e) => e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1)) : (ENT[e] != null ? ENT[e] : s));
-  return m.replace(/[ \t]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  return m.replace(/[ \t]+/g, " ").replace(/ ([:;,.!?)%])/g, "$1").replace(/\( /g, "(").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 /** communityLine(c): api/meta.json "community" (js/v2-community.js state) as one sentence. The pages fill these names in with
  *  JavaScript ([data-cp]), so their HTML text can name an older community pet. */
@@ -118,7 +119,9 @@ export function communityLine(c) {
   if (c.nextHalving) L.push("Next halving at block " + c.nextHalving + ".");
   return L.join(" ") + (L.length ? " " : "");
 }
-let GUIDE = null;
+let GUIDE = null, LIVE = { done: 0, cp: "" };
+/** guideLive(): halvings so far and the community pet now, as the last guide() read them from api/meta.json. */
+export function guideLive() { return LIVE; }
 export function resetGuide() { GUIDE = null; }
 /** guide(get): every Guide page as text, cached for 30 minutes (the bytes stay the same between deploys, so Claude's prompt cache holds). */
 export async function guide(get) {
@@ -130,6 +133,7 @@ export async function guide(get) {
     try { const h = await get(SITE + "/" + file, "text"); if (h) parts.push("# " + title + " (" + SITE + "/" + file + ")\n\n" + pageText(h, file, done, cp)); } catch (e) { }
   }
   if (!parts.length) return GUIDE ? GUIDE.text : "";
+  LIVE = { done, cp: cp && cp.current ? (cp.current.the || "") + cp.current.name : "" };
   const text = "LIVE (newer than any page text below; where a page names a different current community pet or 1 in 777 egg, this wins): " + live + "Halvings so far: " + done + " (every amount below is already what a burn costs now, before any Fire Sale discount).\n\n" + parts.join("\n\n\n");
   GUIDE = { at: Date.now(), text };
   return text;
@@ -162,7 +166,8 @@ export const TOOLS = [
   { name: "wallet_pets", description: "Summarize the pets a wallet holds: counts by stage, tier and status, plus up to 15 of them. Only when the player gave a wallet address.", input_schema: { type: "object", properties: { address: { type: "string", description: "Bitcoin address the player gave" } }, required: ["address"], additionalProperties: false } },
   { name: "game_now", description: "The game right now: current block, game server and burn feed status, the raid boss, the community pet and what comes next, halvings so far and the next halving.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
   { name: "burn_totals", description: "XCPETS burned all time and today, and how many burners.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
-  { name: "season", description: "The current or next XCPETS season and its countdown.", input_schema: { type: "object", properties: {}, additionalProperties: false } }
+  { name: "season", description: "The current or next XCPETS season and its countdown.", input_schema: { type: "object", properties: {}, additionalProperties: false } },
+  { name: "game_stats", description: "Live counts for the whole game: pets ever hatched or bred, alive now, living Mythics, graves in the Cemetery, eggs waiting, wallets with living pets, living pets by tier, new pets in the last game day.", input_schema: { type: "object", properties: {}, additionalProperties: false } }
 ];
 
 /* ------------------------------------------------------------------ output guard */
@@ -268,7 +273,8 @@ function indexOf(text) {
   for (const x of secs) for (const w of new Set(x.hw.concat(x.bw))) df.set(w, (df.get(w) || 0) + 1);
   SEC = { text, secs, df, n: secs.length }; return SEC;
 }
-/** bestAnswer(guideText, question): { text, url, score } or null. */
+/** bestAnswer(guideText, question): { lines, text, url, score, sure } or null. Only lines that hold a word of the question are used
+ *  (Dec 5 2026: any line with a burn tag used to ride along, so "what is a dip?" came back inside the fight and breed lines). */
 export function bestAnswer(text, q) {
   const I = indexOf(text), qs = [...new Set(terms(q))];
   if (!qs.length || !I.n) return null;
@@ -284,46 +290,105 @@ export function bestAnswer(text, q) {
   }
   if (!best || best.sc < 2.2 || best.hit < Math.min(2, qs.length)) return null;
   best.sure = best.sc >= 6 && best.hit === qs.length;
-  /* the section's most relevant lines (long lines cut at a sentence), in page order */
-  const units = []; best.x.lines.forEach((l, i) => l.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).forEach((u, j) => units.push({ u, i: i * 100 + j })));
+  /* the section's sentences (table rows and list items split at a sentence), each scored by the question words it holds */
+  const units = []; best.x.lines.forEach((l, i) => l.replace(/^\|\s*\|?\s*/, "").replace(/\s*\|\s*/g, ": ").split(/(?<=[.!?])\s+(?=[A-Z0-9])/).forEach((u, j) => units.push({ u: u.trim(), i: i * 100 + j })));
   const wantsNum = /\b(how much|how many|cost|price|how long|when)\b/i.test(q);
-  units.forEach((o) => { const t = terms(o.u); o.s = qs.reduce((a, w) => a + (t.includes(w) ? idf(w) : 0), 0) + (/pet:[a-z]/.test(o.u) ? 0.5 : 0) + (wantsNum && /\d/.test(o.u) ? 1 : 0); });
-  const pick = units.filter((o) => o.s > 0).sort((a, b) => b.s - a.s).slice(0, 3).sort((a, b) => a.i - b.i);
-  let out = ""; for (const o of pick) { if ((out + " " + o.u).length > 480) break; out += (out ? " " : "") + o.u; }
-  if (!out) return null;
-  return { text: out, head: best.x.head, url: best.x.url.replace(/^https:\/\//, ""), score: best.sc, sure: best.sure };
+  units.forEach((o) => { const t = terms(o.u), has = qs.filter((w) => t.includes(w)); o.s = has.reduce((a, w) => a + idf(w), 0); if (o.s > 0 && wantsNum && /\d/.test(o.u)) o.s += 1; });
+  const pick = units.filter((o) => o.s > 0 && o.u.length > 3).sort((a, b) => b.s - a.s);
+  if (!pick.length) return null;
+  const top = pick[0].s, lines = [];
+  for (const o of pick) { if (lines.length >= 2 || o.s < top * 0.6) break; if (o.u.length > 300) o.u = o.u.slice(0, 297).replace(/\s+\S*$/, "") + "…"; lines.push(o); }
+  lines.sort((a, b) => a.i - b.i);
+  const L = lines.map((o) => o.u);
+  return { lines: L, text: L.join(" "), head: best.x.head, url: best.x.url.replace(/^https:\/\//, ""), score: best.sc, sure: best.sure };
+}
+/** say(lines, url, tail): the reply layout. A plain first line, short bullet lines, then the Guide link. */
+export function say(lines, url, tail) {
+  const L = lines.filter(Boolean);
+  return "\u{1F5FF} " + L[0] + L.slice(1).map((l) => "\n• " + l).join("") + (url ? "\nMore: " + url : "") + (tail || "");
 }
 const PET_Q = /(?:#|\bpet\s*#?\s*|\bno\.?\s*)(\d{1,7})\b/i, ADDR_Q = /\b(bc1[a-z0-9]{20,90}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})\b/;
-const NOW_Q = /\b(raid|boss|community pet|white rabbit|groyper|server|down|lag\w*|behind|status|next halving|halving when|when.*halving|cold storage)\b/i;
-const BURNS_Q = /\b(how much|how many|total)\b.*\bburn(ed|t|s)?\b|\bburn(ed|t)? (today|so far|all time)\b/i, SEASON_Q = /\bseasons?\b/i;
+/* "what's happening now" questions only; "how do raids work" is a rules question (the FAQ), not a status one */
+const NOW_Q = /\b(is|are) (the )?(game|site|server|it|xcpets) (down|up|working|lagging|behind|broken)\b|\bserver\b|\blag\w*\b|\b(raid|boss)\b.*\b(now|today|current|right now|hp|health|left|alive|up)\b|\b(current|today'?s|this week'?s|which|who'?s the) (raid|boss)\b|\bis there a (raid|boss)\b|\b(next|when).*\bhalving\b|\bhalving\b.*\b(next|when|soon)\b|\bhow close\b|\bstatus\b/i;
+const BURNS_Q = /\b(how much|how many|total)\b.*\bburn(ed|t|s)?\b|\bburn(ed|t)? (today|so far|all time)\b/i, SEASON_Q = /\bseasons?\b|\bkekmas\b|\bfrozen eggs?\b/i;
+/* counts about the whole game ("how many pets have been hatched?"), never "how many eggs do I get" (a rules question) */
+const STATS_Q = /\b(how many|number of|count of|total|stats|statistics)\b/i, MINE_Q = /\b(i|i'?m|my|me|we|you|do i|can i|per|each|a pet|one pet|cost|costs|get|need|max|maximum|times|days?|blocks?|slots?)\b/i;
+const STAT_NOUN = [["mythic", /\bmythics?\b/], ["dead", /\b(dead|graves?|cemetery|died)\b/], ["players", /\b(players?|wallets?|owners?|holders?|people|users)\b/], ["tiers", /\b(legendar(y|ies)|rares?|uncommons?|commons?)\b/], ["eggs", /\beggs?\b(?!.*\bhatch)/], ["pets", /\b(pets?|hatch\w*|bred|born|made|alive|living)\b/]];
 const BUG_Q = /\b(bug|broken|broke|stuck|lost|missing|disappear\w*|vanish\w*|not working|doesn'?t work|didn'?t work|won'?t|can'?t|error|glitch\w*|wrong)\b/i;
-const BUG_LINE = "Looks broken? Send /bug and what happened (pet numbers help) and the team gets it.";
+const BUG_LINE = "\nLooks broken? Send /bug and what happened (pet numbers help) and the team gets it.";
+const n = (x) => Number(x || 0).toLocaleString("en-US");
 function fmtPet(p) {
-  if (!p || typeof p !== "object") return String(p || "");
-  return "#" + p.id + " " + p.name + ": " + p.tier + " " + p.species + ", " + p.stage + (p.status && p.status !== "alive" ? " (" + p.status + ")" : "") + ". Owner " + p.owner + (p.gear && p.gear.length ? ". Gear: " + p.gear.slice(0, 6).join(", ") : "") + ". Arena " + p.arena + ". " + String(p.page || "").replace(/^https:\/\//, "");
+  if (!p || typeof p !== "object") return [String(p || "")];
+  return ["#" + p.id + " " + p.name + " is a " + p.tier + " " + p.species + ", " + p.stage + (p.status && p.status !== "alive" ? " (" + p.status + ")" : "") + ".",
+    "Owner " + p.owner + ". Arena " + p.arena + (p.gear && p.gear.length ? ". Gear: " + p.gear.slice(0, 6).join(", ") : "") + ".", String(p.page || "").replace(/^https:\/\//, "")];
 }
 function fmtWallet(w) {
-  if (!w || typeof w !== "object") return String(w || "");
+  if (!w || typeof w !== "object") return [String(w || "")];
   const kv = (o) => Object.entries(o || {}).map(([k, v]) => v + " " + k).join(", ");
-  return w.wallet + " holds " + w.pets + " pets (" + kv(w.byStage) + "). " + (w.some && w.some.length ? "Newest: " + w.some.slice(0, 3).join("; ") + "." : "");
+  return [w.wallet + " holds " + n(w.pets) + " pets.", kv(w.byStage), w.some && w.some.length ? "Newest: " + w.some.slice(0, 3).join("; ") : ""];
 }
-/** freeAnswer(msg, reason, deps): the reply text, or "" for nothing to say. */
+/** statsAnswer(question, stats): the lines for a count question, or null when the stats can't count what it asks. */
+export function statsAnswer(q, s) {
+  const k = (STAT_NOUN.find(([, re]) => re.test(q)) || [])[0], at = " (block " + n(s.tip) + ")";
+  if (!k || !s) return null;
+  if (k === "mythic") return ["There are " + n(s.mythic) + " living Mythic pets right now" + at + ".", n(s.alive) + " pets are alive in all."];
+  if (k === "dead") return [n(s.dead) + " dead pets are in the Pet Cemetery right now" + at + ".", "Dead pets leave the game after a wait that depends on their tier, so this is not every pet that ever died."];
+  if (k === "players") return [n(s.players) + " wallets own living pets right now" + at + "."];
+  if (k === "tiers") {
+    const order = ["Common", "Uncommon", "Rare", "Legendary"], ask = order.find((t) => new RegExp("\\b" + t.slice(0, 6), "i").test(q) && !(t === "Common" && /uncommon/i.test(q) && !/\bcommons?\b/i.test(q))) || "", all = order.map((t) => n((s.tiers || {})[t]) + " " + t).join(", ") + ".";
+    return ask ? ["There are " + n((s.tiers || {})[ask]) + " living " + ask + " pets right now" + at + ".", "All living pets: " + all] : ["Living pets by tier right now" + at + ":", all];
+  }
+  if (k === "eggs") return [n(s.eggs) + " eggs are waiting to hatch right now" + at + ".", n(s.newDay) + " new pets and eggs arrived in the last game day."];
+  return [n(s.made) + " pets have been hatched or bred since XCPETS began (the newest is #" + n(s.made) + ").", n(s.alive) + " are alive now, " + n(s.mythic) + " of them Mythic. " + n(s.dead) + " graves are in the Cemetery.", n(s.newDay) + " new in the last game day" + at + "."];
+}
+/** speciesLines(guideText, communityPetNow): the hatchable species, from the Pet Guide's own "Which species can hatch at each tier" list. */
+export function speciesLines(g, cp) {
+  const sec = sections(g).find((x) => /which species can hatch/i.test(x.head));
+  if (!sec) return null;
+  const by = {}; for (const l of sec.lines) { const m = /^(From Common|From Uncommon|From Rare|Legendary only):\s*(.+)$/.exec(l); if (m) by[m[1]] = m[2].replace(/\.$/, ""); }
+  if (!by["From Common"]) return null;
+  return ["Pets you can hatch: " + by["From Common"] + " at any tier" + (by["From Uncommon"] ? "; " + by["From Uncommon"] + " from Uncommon up" : "") + (by["From Rare"] ? "; " + by["From Rare"] + " from Rare up" : "") + (by["Legendary only"] ? "; " + by["Legendary only"] + " only as a Legendary" : "") + ".",
+    "Tiers: Common, Uncommon, Rare, Legendary. Mythic is a stage you grow into.",
+    "Plus the community pets" + (cp ? " (now " + cp + ")" : "") + " from the 1 in 777 egg, and hybrids from breeding."];
+}
+/* covers(question, answer): the FAQ answer names every real word of the question, so a broad topic never swallows a narrower question
+ * ("what are hidden traits" is not the Discard answer, "what is a golden egg" not the hatch answer: those go to the Guide match). */
+const SOFT = new Set("about after again also always anyone before being cost costs does doing dont else ever every from going happen happens have just kind kinds know like long make many more much name need needs only other really should some still tell than thing things time type types until used want what when where which while will with work works would your".split(" "));
+export function covers(q, ans) {
+  const a = String(ans).toLowerCase();
+  return (String(q).toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length >= 4 && !STOP.has(w) && !SOFT.has(w) && !/^pets?$|^eggs?$|^xcpets$/.test(w))
+    .every((w) => a.includes(w.length > 5 ? w.slice(0, -2) : w.replace(/s$/, "")));
+}
+const CANT_COUNT = ["I can't count that one live yet.", "/status shows what's happening in the game right now, and /burns the burn totals."];
+/** freeAnswer(msg, reason, deps): the reply text, or "" for nothing to say. Order: a wallet or pet named, live counts and status, the
+ *  common questions (faq.js), then the best-matching Guide lines. */
 export async function freeAnswer(msg, reason, deps) {
-  const q = String(msg.text || ""), T = deps.tools || {}, bug = BUG_Q.test(q) ? "\n" + BUG_LINE : "";
+  const q = String(msg.text || "").replace(/@\w+/g, " ").replace(/\bhatch ?bot\b/gi, " ").trim(), T = deps.tools || {}, bug = BUG_Q.test(q) ? BUG_LINE : "";
   const run = async (name, input) => { try { return T[name] ? await T[name](input || {}) : null; } catch (e) { return null; } };
   let m;
-  if ((m = ADDR_Q.exec(q)) && T.wallet_pets) { const w = await run("wallet_pets", { address: m[1] }); if (w) return "\u{1F5FF} " + fmtWallet(w) + bug; }
-  if ((m = PET_Q.exec(q)) && T.pet_lookup) { const p = await run("pet_lookup", { query: m[1] }); if (p) return "\u{1F5FF} " + fmtPet(p) + bug; }
+  if ((m = ADDR_Q.exec(q)) && T.wallet_pets) { const w = await run("wallet_pets", { address: m[1] }); if (w) return say(fmtWallet(w), "", bug); }
+  if ((m = PET_Q.exec(q)) && T.pet_lookup) { const p = await run("pet_lookup", { query: m[1] }); if (p) return say(fmtPet(p), "", bug); }
   if (SEASON_Q.test(q) && T.season) { const t = await run("season"); if (t) return t; }
   if (BURNS_Q.test(q) && T.burn_totals) { const t = await run("burn_totals"); if (t) return t; }
+  const stats = STATS_Q.test(q) && !MINE_Q.test(q.replace(/\b(have|has) been\b/gi, ""));
+  if (stats) {
+    const s = await run("game_stats"), L = s && statsAnswer(q, s);
+    if (L) return say(L, "", bug);
+    if (reason === "listen") return "";
+    return say(CANT_COUNT, "", bug);
+  }
   if (NOW_Q.test(q) && T.game_now) { const t = await run("game_now"); if (t) return "\u{1F5FF} " + String(t).trim() + bug; }
-  const g = await guide(deps.get);
+  const g = await guide(deps.get), live = guideLive();
+  const f = faqFor(q);
+  if (f) {
+    const L = f.dyn === "species" ? (g && speciesLines(g, live.cp)) : f.a.map((l) => fill(l, live.done, live.cp));
+    if (L && L.length && (f.dyn || covers(q, L.join(" ") + " " + (f.also || "") + " " + f.id))) return say(L, f.url, bug);
+  }
   const a = g ? bestAnswer(g, q) : null;
-  if (a && (a.sure || reason !== "listen")) return "\u{1F5FF} " + a.text + "\nMore: " + a.url + bug; /* unasked: only a confident match */
+  if (a && (a.sure || reason !== "listen")) return say(a.lines, a.url, bug); /* unasked: only a confident match */
   if (reason === "listen") return "";
-  return "\u{1F5FF} Not in my notes. The Guide has every rule: xcpets.fun/rules-short.html (search box at the top)." + (bug || "\nStill stuck? Ask the team here.");
+  return say(["Not in my notes, fren.", "The Guide has every rule: xcpets.fun/rules-short.html (search box at the top)."], "", bug || "\nStill stuck? Ask the team here.");
 }
-
 /** handle(env, msg, deps): answers when it should. deps = { tg, me, cfg, get, tools, client, tip, now }. Returns what it did (for tests/logs). */
 export async function handle(env, msg, deps) {
   const cfg = Object.assign({}, DEFAULTS, deps.cfg || {});
