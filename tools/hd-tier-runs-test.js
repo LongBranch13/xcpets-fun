@@ -132,19 +132,12 @@ if (!cw) console.log('skip cemetery: no wallet with 600+ discarded pets and a li
 else { const z = zOf(cw), tier = p => p.tier | 0;
   const offer = w0.pets.filter(p => p.owner === cw && p.hd === cw && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, cw, nb))
     .sort((x, y) => tier(x) - tier(y) || (x.stage | 0) - (y.stage | 0) || x.id - y.id); /* the sacrifice sheet's order (js/v2-cem-sacrifice.js) */
-  /* Dec 5 2026: from the Dec 4 rules bundle a meal never pays for pets that add nothing (halo bar full and the zombie at its power ceiling,
-   * oneSacWasteWhy). Once the chain's zombie neared its ceiling, 500 pets were more than it could use and the check rightly refused it. Offer
-   * the biggest meal (up to 500, the sheet's order) the zombie can still use, found with the real pre-sign check, never a fixed count. */
-  const runsPass = ids => { V._setHdTierRunsActivation(nb); const q = V.cemRunsPlan(w0, 'zfeed', z.id, ids, cw, nb); if (!q) return false; const pd = [];
-    return q.every(x => { const y = V.sendBlock(w0, x, tip, { me: cw, pending: pd.slice() }); pd.push(x.tag); return !y; }); };
-  const take = n => offer.slice(0, n).map(p => p.id).sort((x, y) => x - y);
-  let lo = 1, hi = Math.min(500, offer.length); if (!runsPass(take(hi))) { while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (runsPass(take(m))) lo = m; else hi = m - 1; } }
-  const pick = take(hi);
-  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the lowest-rarity discards it can still use, up to 500)');
+  const pick = offer.slice(0, 500).map(p => p.id).sort((x, y) => x - y);
+  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the 500 lowest-rarity discards)');
   V._setHdTierRunsActivation(null); const before = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);
   ok(before === null, 'gate off: no run burn can name discarded pets (the list form is used)');
   V._setHdTierRunsActivation(nb); const cp = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);
-  ok(cp && cp.length >= 1 && cp.length <= 6, 'gate on: ' + (cp ? cp.length : 0) + ' run burns for the ' + pick.length + ' pets (at most 6)');
+  ok(cp && cp.length >= 1 && cp.length <= 6, 'gate on: ' + (cp ? cp.length : 0) + ' run burns for the 500 pets (at most 6)');
   if (cp) { const all = [].concat(...cp.map(q => q.ids)); ok(all.length === new Set(all).size && want(all) === want(pick), 'gate on: the run burns name every picked pet exactly once');
     const pend = [], why = cp.map(q => { const y = V.sendBlock(w0, q, tip, { me: cw, pending: pend.slice() }); pend.push(q.tag); return y; }).filter(Boolean);
     ok(!why.length, 'gate on: every run burn passes the pre-sign check' + (why.length ? ' (' + why[0] + ')' : ''));

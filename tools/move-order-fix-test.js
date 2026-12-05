@@ -12,9 +12,7 @@ const boot = require(path.join(ROOT, 'api/boot.json'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
 const G0 = V.moveOrderFixGate();
-/* Dec 5 2026: the gate went live at 978,830 (Dec 4 rules bundle), so "still ahead of the tip" aged out; every scenario below sets its own
- * gate and puts G0 back. What must hold on any day: the gate is off or a real block number. */
-ok(G0 == null || (Number.isInteger(G0) && G0 > 0), 'the gate is off or a block number (' + G0 + (G0 != null ? (G0 > tip ? ', ahead of the feed tip' : ', live') : '') + ')');
+ok(G0 == null || G0 > tip, 'the gate is off or still ahead of the feed tip (' + G0 + ')');
 
 /* 2a) orderBlock: placed block only for orders placed at or after the gate */
 V._setMoveOrderFixActivation(500);
