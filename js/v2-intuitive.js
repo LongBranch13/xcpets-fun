@@ -45,6 +45,16 @@
     var per = p.nextCare || p.nextMeal || 0; if (meals == null && per > 0) meals = Math.ceil(need / per); /* fallback: engine without mealFor */
     var today = Math.floor(tip / BPD), first = p.fedToday ? (today + 1) * BPD : tip + 1, earliest = meals ? (meals === 1 ? first : (Math.floor(first / BPD) + meals - 1) * BPD) : null;
     return { next: sk ? stageNames()[5] : stageNames()[s + 1], at: at, need: need, meals: meals, per: per, skip: sk, earliest: earliest, ct: ct }; }
+  /* DAYS TO MYTHIC (Dec 4 2026, pet-type audit fun lens: "the road is a meal per day for 9 days with no checkpoints"): a visible goal on every
+   * pet card and the pet page. Meals to the pet's own Mythic line (V2Render.careTarget: the short road once the wallet has a raised Mythic),
+   * counted by stepping V2Rules.mealFor like careNext; one meal per chain day, today's meal counted when it is still open, an egg's hatching
+   * meal free of the day (EGG HATCH rule). -> { meals, days, text } or null (Mythic, dead, community, no meal). Display only. */
+  function mythicDays(w, p) { var R = V(); if (!w || !p || p.dead || p.community || p.zombie || (p.stage | 0) >= 5 || !window.V2Render || !V2Render.careTarget) return null;
+    var ct; try { ct = V2Render.careTarget(w, p, w.tip); } catch (e) { return null; } var th = ct && ct.th; if (!th) return null;
+    var meals = mealsTo(R, p.care || 0, p.species, w.tip, th); if (!(meals > 0)) return null;
+    var egg = (p.care || 0) < th[1] && R.eggHatchOn && R.eggHatchOn((w.tip || 0) + 1), days = meals - (p.fedToday ? 0 : 1) - (egg && meals > 1 ? 1 : 0);
+    return { meals: meals, days: Math.max(0, days), text: days <= 0 ? '🌕 Mythic with today\'s meal' : '🌕 Mythic in ~' + days + ' day' + (days === 1 ? '' : 's') + ' (a meal a day)' }; }
+  function mythicShort(w, p) { var n = careNext(w, p); if (n && n.skip) return ''; var m = mythicDays(w, p); return m ? m.text : ''; } /* careShort already says "→ Mythic in N meals" when Mythic is next */
   function careShort(w, p) { var n = careNext(w, p); return n && n.meals ? '→ ' + n.next + ' in ' + n.meals + ' meal' + (n.meals === 1 ? '' : 's') : ''; }
   function stageLadder(w, p) { var ct = V2Render.careTarget(w, p, w.tip), th = ct.th, n = stageNames();
     return '<ol class="ip-ladder">' + th.map(function (v, i) { var sk = i > p.stage && i < 5 && v >= th[5]; /* meal-count-fix: stages the Mythic shortcut jumps over */ return '<li class="' + (i === p.stage ? 'on' : i < p.stage ? 'done' : '') + '">' + n[i] + ' <span class="muted">' + fmt(v) + (sk ? ' · skipped' : '') + '</span></li>'; }).join('') + '</ol>'; }
@@ -235,9 +245,9 @@
   // ------------------------------------------------------------------ item 3 + 4: chips and care line on the cards (+ detail)
   function decorateCards(w) { if (!w) return; d.querySelectorAll('#pets .pet.card[data-pid]:not([data-ipd])').forEach(function (c) { c.setAttribute('data-ipd', '1'); var id = +c.dataset.pid, p = w.byId[id]; if (!p) return;
     c.querySelectorAll('.chips .chip.warn').forEach(function (ch) { if (/neglected|starves/.test(ch.textContent)) { ch.setAttribute('data-ip', 'neglect'); ch.setAttribute('data-arg', id); ch.classList.add('ip-tap'); ch.setAttribute('role', 'button'); ch.tabIndex = 0; } });
-    var cl = c.querySelector('.bar + .small.muted'); if (cl && !p.dead) { var s = careShort(w, p); cl.insertAdjacentHTML('beforeend', (s ? ' <span class="ip-next">' + esc(s) + '</span>' : '') + q('care', id, 'Care and next stage')); } }); }
+    var cl = c.querySelector('.bar + .small.muted'); if (cl && !p.dead) { var s = careShort(w, p), md = mythicShort(w, p); cl.insertAdjacentHTML('beforeend', (s ? ' <span class="ip-next">' + esc(s) + '</span>' : '') + (md ? ' <span class="ip-myd">' + esc(md) + '</span>' : '') + q('care', id, 'Care and next stage')); } }); }
   function decorateDetail(w) { var di = $('dInfo'), t = $('dTitle'); if (!di || !w || di.querySelector('.ip-q[data-ip=care]')) return; var m = /#(\d+)/.exec((t && t.textContent) || ''); if (!m) return; var p = w.byId[+m[1]]; if (!p || p.dead) return;
-    var s = careShort(w, p); di.insertAdjacentHTML('afterbegin', '<p class="small ip-dcare">' + (s ? esc(s) + ' ' : '') + q('care', p.id, 'Care and next stage') + '</p>'); }
+    var s = careShort(w, p), md = mythicShort(w, p); di.insertAdjacentHTML('afterbegin', '<p class="small ip-dcare">' + (s ? esc(s) + ' ' : '') + (md ? '<span class="ip-myd">' + esc(md) + '</span> ' : '') + q('care', p.id, 'Care and next stage') + '</p>'); }
 
   // ------------------------------------------------------------------ item 5: 🧾 receipt chip
   function receipt() { var pd = $('pending'); if (!pd) return; var nav = d.querySelector('header.nav'), b = $('ipRcpt');
@@ -297,7 +307,7 @@
     row.innerHTML = ' <a class="btn ghost" href="play.html#' + (p && p.owner === m && p.hungry && !p.dead ? 'act-feed-' + id + '-pet' : 'pet-' + id) + '">🍽️ Feed</a> <a class="btn ghost" href="rare-room.html#rare-room">🎲 Roll / gear</a> <a class="btn ghost" href="fight.html#battle-' + id + '">⚔️ Fight</a> <a class="btn ghost" href="breed.html#no-tail-motel">💞 Breed</a>'; a.insertAdjacentElement('afterend', row); }
 
   // ------------------------------------------------------------------ exports used by page code
-  window.IPQ = { q: q, open: open, close: close, careShort: careShort, careNext: careNext, careSheet: function (id) { return TIPS.care(id); },
+  window.IPQ = { q: q, open: open, close: close, careShort: careShort, careNext: careNext, mythicDays: mythicDays, mythicShort: mythicShort, careSheet: function (id) { return TIPS.care(id); },
     mythicQ: function (p) { return p && p.stage === 5 && !p.community ? q('mythicRank', null, 'Why is this Mythic\'s care lower?') : ''; },
     urgency: function (w, p) { if (p.dead || p.mythicCare || p.deathBlock == null) return Infinity; return p.deathBlock - (w ? w.tip : 0); } };
 
