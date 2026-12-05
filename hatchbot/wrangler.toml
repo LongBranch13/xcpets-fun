@@ -5,3 +5,7 @@ workers_dev = true
 
 [triggers]
 crons = ["*/2 * * * *"]
+
+# The Anthropic SDK lives in sdk/ (its own package.json, so hatchbot/*.js keep plain Node module rules). npm ci --prefix sdk installs it.
+[alias]
+"@anthropic-ai/sdk" = "./sdk/node_modules/@anthropic-ai/sdk"
