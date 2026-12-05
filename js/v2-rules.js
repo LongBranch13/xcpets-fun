@@ -768,7 +768,7 @@
    *  WAR GEAR (war-only, never in normal rolls): Light = Angel Wings, Golden Halo, Sword of Light; Doom = Demon Wings, Demon Horns, Doom Pitchfork.
    *  AGE WIN: Light heals one Light wallet's zombie into a God and redeems one Fallen God; Doom raises one Doom wallet's grave as a zombie. Then the line
    *  goes back to 4, the next Age starts (Egypt .. Space, then Egypt again, forever) and queued Soldier moves happen. */
-  var ACTIVATE_WAR_BLOCK = 978920; /* <<< ETERNAL WAR GATE: set by the daily rules bundle (about 1 hour out). null = off, replay unchanged */
+  var ACTIVATE_WAR_BLOCK = null; /* <<< ETERNAL WAR GATE: set by the daily rules bundle (about 1 hour out). null = off, replay unchanged */
   var WAR_COST = HD_COST, WAR_LANDS = 9, WAR_MID = 4, WAR_CLASH_PUSH = 1, WAR_DUEL_PUSH = 3, WAR_SET_HIT = 4, WAR_DUELS_PER_DAY = 1, WAR_KEEP = 60, WAR_ODDS_CAP = 7500; /* Jake Dec 4 2026: the bigger army wins at most 75% of Clashes (parts per 10,000) */
   var WAR_RANK_N = { champion: 25, demon: 10, hero: 5, demonborn: 5, zombie: 5, veteran: 3, soldier: 1 };
   var WAR_KILL_PCT = 2, WAR_KILL_MAX = 20, WAR_KILL_DUST = 1; /* DEATH LINE (Jake Dec 4 2026): a lost Clash kills 2% of the losing side's death line (at least 1, at most 20); each kill gives a winning wallet 1 Gear Dust */
