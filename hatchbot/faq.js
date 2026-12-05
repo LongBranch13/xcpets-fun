@@ -83,8 +83,8 @@ export const FAQ = [
     "Each pet can breed {6=V.BREED_CAP_V2} times, {1008=V.BREED_COOLDOWN} blocks (a week) apart. If the partner is someone else's, they accept for another {$135=C.breed}.",
     "Two different species often make a hybrid."] },
   { id: "mythic", def: [[/\bmythics?\b/, "Mythic is the last stage a pet grows into. Mythics never eat and never starve."]], re: /\bmythics?\b/, url: H + "#g-4-feed-and-grow-to-mythic", a: [
-    "Feed a pet every day and it turns Mythic on its own after 9 meals (about 9 days).",
-    "Once you raise a Mythic yourself, your other pets reach Mythic at {21000=V.MYTHIC_DISCOUNT_CARE} care.",
+    "Fed every day, a pet turns Mythic on its own after 9 meals (about 9 days), {$69069=V.THRESHOLDS[5]} XCPETS in all at today's prices.",
+    "Once you raise a Mythic yourself, your other pets turn Mythic after just {$21000=V.MYTHIC_DISCOUNT_CARE} XCPETS of meals.",
     "Mythics don't eat and never starve."] },
   { id: "die", also: "feed fed meal", re: /\b(die|dies|died|dying|dead|death|starv\w*|neglect\w*|alive)\b|\b(don'?t|do not|didn'?t|forg[eo]t to|stop|miss(ed)?( a)?) (feed|feeding|meal|day)\b|\bnot fed\b/, url: H + "#g-5-feed-daily-or-it-dies", a: [
     "A pet dies after 7 full days without a meal. From day 3 without one it can't fight or breed.",

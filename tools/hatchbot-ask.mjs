@@ -223,7 +223,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
     ['whats a zombie', /^🗿 A zombie is a dead pet raised from its grave/, /unleash.*ZOMBIE_ID/],
     ['what is a halo', /^🗿 A Halo is a look a pet earns by finishing \d+ Mythic quests/],
     ['what is a grave', /^🗿 A grave is what a pet leaves/],
-    ['what is a mythic', /^🗿 Mythic is the last stage/],
+    ['what is a mythic', /^🗿 Mythic is the last stage[\s\S]*8,633\.625 XCPETS in all[\s\S]*2,625 XCPETS/, /69,069|21,000 care/], /* Jake Dec 5: "69069 was the original amount before the first halving"; care is counted in base units, so the bot says XCPETS at today's prices */
     ['what\'s the grinder', /Meat Grinder/],
     ['whats a fire sale', /Fire Sales from lucky blocks/],
     ['hatchbot qwzx flurbo?', /Not in my notes/]
