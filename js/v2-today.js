@@ -173,10 +173,10 @@
     var m = me(), c = $('todayCard');
     if (!w || !w.pets || !m) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     var dcb = $('dcBtn'), LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (dcb && !dcb.disabled ? 1 : 0) + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
-    var day = Math.floor((w.tip || 0) / BPD), L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
+    var day = window.V2Rules && V2Rules.day ? V2Rules.day(w.tip || 0) : Math.floor((w.tip || 0) / BPD), /* grok-audit: rules day game-day-ok */ L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; if (p.lastFed != null && (window.V2Rules && V2Rules.day ? V2Rules.day(p.lastFed) : Math.floor(p.lastFed / BPD)) === day /* game-day-ok: same rules day as `day` */) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
@@ -185,7 +185,7 @@
     var fight = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); }).length;
     var partial = w._pages && !w._full;
     var cnt = function (n) { return fmt(n) + (partial && n ? '+' : ''); }; /* counts so far while the wallet loads */
-    var nextIn = BPD - ((w.tip || 0) % BPD); /* players asked almost daily when the next feed day starts (Telegram review, Nov 22 2026) */
+    var nextIn = window.V2Rules && V2Rules.dayStart ? Math.max(1, V2Rules.dayStart(day + 1) - (w.tip || 0)) : BPD - ((w.tip || 0) % BPD); /* grok-audit: counts to the rules' next day start (the pause moved it by 19 blocks) */ /* players asked almost daily when the next feed day starts (Telegram review, Nov 22 2026) */
     c.innerHTML = '<h2 class="sec" data-ico="flame">Today <span class="td-day">game day ' + fmt(day) + (partial ? ' · still loading your pets' : '') + '</span>' +
       '<span class="td-next" title="A new game day starts every 144 blocks. Pets fed today can eat again then.">🍽️ new feed day in ~' + left(nextIn) + ' (' + nextIn + ' block' + (nextIn === 1 ? '' : 's') + ')</span>' +
       '<span class="td-streak" title="Days in a row you opened XCPETS on this device. Best: ' + STREAK.best + '">🔥 ' + STREAK.n + '-day streak</span></h2>' +

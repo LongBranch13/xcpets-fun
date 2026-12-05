@@ -13,7 +13,7 @@ function page(p) {
   var desc = bits.join(' · ') + ' · XCPETS';
   var url = 'https://xcpets.fun/pet/' + id + '?ref=';
   var img = 'https://xcpets.fun/pet/' + id + '/card.png';
-  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n' +
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><script src="/js/maintenance.js?v=d07dd5aa9c"></script>\n' + /* grok-audit: root path, so the maintenance switch runs on /pet/<id>/ too */
     '<title>' + esc(title) + ' · XCPETS</title>\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
     '<meta name="description" content="' + esc(desc) + '">\n' +
