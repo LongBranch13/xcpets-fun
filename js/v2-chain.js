@@ -398,7 +398,7 @@
   function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
   function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
     function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
-    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T)) add(t.txid, t.tag, t.at, 'tracker'); }); } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
     if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }

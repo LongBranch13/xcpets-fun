@@ -212,7 +212,11 @@
     css(); if (!b) { b = d.createElement('div'); b.id = 'xhBar'; b.setAttribute('role', 'status'); d.body.appendChild(b); }
     if (!o) { b.innerHTML = '<span class="xh-m">📲 ' + esc(recvErr || recvNote) + '</span><button type="button" data-xh-x>OK</button>'; b.querySelector('[data-xh-x]').onclick = function () { recvErr = recvNote = ''; b.remove(); }; return; }
     var n = o.plans.length, k = o.items.length, names = o.items.map(function (x) { return x.t; }), nm = names.slice(0, 4).join(', ') + (names.length > 4 ? ', \u2026' : '');
-    b.innerHTML = '<span class="xh-m">📲 <b>From your phone:</b> ' + (k > 1 ? k + ' batches (' + esc(nm) + ')' : esc(o.t)) + ' · ' + n + ' burn' + (n > 1 ? 's' : '') + ' for <code>' + esc(short(o.a)) + '</code>' +
+    /* link-guard (Dec 3 2026, wallet audit): anyone can make one of these links, with any wallet's address and any title. The bar used to say
+     * "From your phone", so a link sent by someone else (say "claim your free gift", holding discards of your best pets) looked like your own.
+     * It now says where the burns really came from (a link opened on this computer) and the confirm sheet repeats the warning. */
+    b.innerHTML = '<span class="xh-m">📲 <b>Burns from a link:</b> ' + (k > 1 ? k + ' batches (' + esc(nm) + ')' : '\u201c' + esc(o.t) + '\u201d') + ' · ' + n + ' burn' + (n > 1 ? 's' : '') + ' for <code>' + esc(short(o.a)) + '</code>' +
+      '<br><span style="opacity:.8">Sign only burns you picked yourself on your phone. Anyone can make a link like this.</span>' +
       (o.others ? ' <span style="opacity:.75">(+' + o.others + ' for another wallet, shown after these)</span>' : '') + (recvNote ? '<br><span style="opacity:.75">' + esc(recvNote) + '</span>' : '') + '</span>' +
       '<button type="button" class="xh-go" data-xh-go>' + (k > 1 ? 'Sign all' : 'Review and sign') + '</button><button type="button" data-xh-x>Clear</button><span class="xh-err" hidden></span>';
     var err = b.querySelector('.xh-err'), go = b.querySelector('[data-xh-go]');
@@ -229,7 +233,8 @@
         function onYes() { off(); markDone(ids); recvNote = ''; saveInbox(inbox().filter(function (x) { return ids.indexOf(x.id) < 0; })); setTimeout(bar, 0); }
         function onNo() { off(); setTimeout(bar, 0); }
         if (yes) yes.addEventListener('click', onYes, true); if (no) no.addEventListener('click', onNo, true);
-        w.V2UI.confirmPlans('📲 ' + (k > 1 ? 'From your phone: ' : '') + o.t, o.plans.map(function (p) { return { tag: p.tag, amount: p.amount, label: p.label }; })); }
+        var title = '📲 From a link: ' + (k > 1 ? k + ' batches' : o.t);
+        w.V2UI.confirmPlans(title, o.plans.map(function (p) { return { tag: p.tag, amount: p.amount, label: p.label }; })); warnSheet(title, o.plans); }
       if (w.V2Wallet.current && w.V2Wallet.current() === o.a) return open();
       go.disabled = true; say('Connecting ' + esc(w.V2Wallet.label ? w.V2Wallet.label() : 'XCP Wallet') + '…');
       w.V2Wallet.connect().then(function (a) { go.disabled = false;
@@ -238,6 +243,15 @@
       }, function (e) { go.disabled = false; say((w.V2Wallet.errHtml ? w.V2Wallet.errHtml(e) : esc(e && e.message || e))); });
     };
   }
+  /** link-guard: the confirm sheet for burns from a link says so first (and names a permanent discard); waits for the sheet up to 6 s */
+  function warnText(plans) { var hd = plans.filter(function (p) { return /^pet:hd:/.test(String(p && p.tag || '')); }).length;
+    return '<div class="xh-warn" role="alert" style="text-align:left;border:2px solid #ff5a5a;border-radius:8px;padding:8px 10px;margin:0 0 8px;background:rgba(255,90,90,.1);font-size:13px;line-height:1.5">' +
+      '<b>⚠️ These burns came from a link, not from this page.</b> Sign them only if you picked them yourself on your phone. Anyone can make a link like this, so if you didn\u2019t, press Cancel.' +
+      (hd ? '<br><b>It includes ' + (hd > 1 ? hd + ' permanent discards' : 'a permanent discard') + ':</b> those pets are gone for good.' : '') + '</div>'; }
+  function warnSheet(title, plans) { var t0 = Date.now();
+    (function tryIt() { var tt = d.getElementById('cfTitle'), body = d.getElementById('cfBody');
+      if (tt && body && tt.textContent === title && !body.querySelector('.xh-warn')) { body.insertAdjacentHTML('afterbegin', warnText(plans)); return; }
+      if (Date.now() - t0 < 6000) setTimeout(tryIt, 150); })(); }
   function boot() { bar(); pill();
     /* a link pasted into this same tab only changes the hash: read it too (reload when it is for another wallet than the page shows) */
     if (w.addEventListener) w.addEventListener('hashchange', function () { var before = ls.get(ME_KEY); receive(); var now = ls.get(ME_KEY);
@@ -247,5 +261,5 @@
   /* plan mode counts as "your own pets" for the page (v2-view.js viewOnly asks XcpHandoff.on()); mark it on <html> for styling */
   try { if (on()) d.documentElement.classList.add('handoff'); } catch (e) { }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
-  w.XcpHandoff = { list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar };
+  w.XcpHandoff = { list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar, _warnText: warnText };
 })(typeof self !== 'undefined' ? self : this);
