@@ -12,7 +12,9 @@ const boot = require(path.join(ROOT, 'api/boot.json'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
 const G0 = V.moveOrderFixGate();
-ok(G0 == null || G0 > tip, 'the gate is off or still ahead of the feed tip (' + G0 + ')');
+/* Dec 5 2026: this said "off or still ahead of the feed tip" and went red the moment the chain reached the Dec 4 bundle's switch-on
+ * (978,830). Every scenario below sets the gate itself, so the test holds before and after the switch-on. */
+ok(G0 == null || Number.isInteger(G0), 'gate in the code: ' + (G0 == null ? 'off' : G0 + (G0 <= tip ? ' (live, feed tip ' + tip + ')' : ' (ahead of the feed tip ' + tip + ')')));
 
 /* 2a) orderBlock: placed block only for orders placed at or after the gate */
 V._setMoveOrderFixActivation(500);
