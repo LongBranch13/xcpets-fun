@@ -29,7 +29,7 @@ const PLAN = {
   swapOffer: Q('an offer; the swap itself posts'), swapClose: Q('a closed offer'), listing: Q('market listing'), unsell: Q('market listing'), sign: Q('market signature'),
   pledge: Q('a step on the road; the Resurrection result posts'), seance: Q('a step on the road; the rise posts'), grave: Q('a step on the road'), altarClosed: Q('a step on the road; the result posts'),
   mgsafe: Q('a Mythic marked safe from unleash'), mgcancel: Q('an unleash called off: nothing happened'), mythicKeep: Q('housekeeping'),
-  zfeed: Q('zombie meals'), zsteal: Q('zombie battle steal (fight result)'), cfeed: Q('community pet meal (its Mythic posts)'),
+  zfeed: Q('zombie meals'), halo: Q('One Sacrifice switch-on: held halo pledges turned into halo points (one-time bookkeeping)'), zsteal: Q('zombie battle steal (fight result)'), cfeed: Q('community pet meal (its Mythic posts)'),
   grind: Q('Meat Grinder runs: many a day'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
   war: Q('Eternal War orders: sides, enlisting, switches, pledges'), warclash: Q('the daily Eternal War Clash: one a day; the Age win posts'), warduel: Q('Champion Duels: the Swamp Report and the Age win carry them; keeps the daily post count'),
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),

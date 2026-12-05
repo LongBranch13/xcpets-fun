@@ -251,11 +251,18 @@
   function syncCured(c, img) { if (!c || typeof document === 'undefined') return;
     if (!img || !img.curedOn || !c.parentNode) { if (c._cured && c._cured.parentNode) c._cured.parentNode.removeChild(c._cured); if (c) c._cured = null; return; }
     var o = c._cured; if (!o || !o.isConnected || o.parentNode !== c.parentNode) { o = document.createElement('canvas'); o.className = 'cured-shine'; o.setAttribute('aria-hidden', 'true');
-      o.style.cssText = 'position:absolute;pointer-events:none;image-rendering:auto;margin:0;background:transparent;z-index:2;'; c.parentNode.insertBefore(o, c.nextSibling); c._cured = o; }
-    var w = c.offsetWidth || c.width || 32, h = c.offsetHeight || c.height || 32; o.style.left = (c.offsetLeft || 0) + 'px'; o.style.top = (c.offsetTop || 0) + 'px'; o.style.width = w + 'px'; o.style.height = h + 'px';
-    var dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), S = Math.max(64, Math.min(320, Math.round(w * dpr / 32) * 32)); if (o.width !== S) o.width = o.height = S;
-    var g = o.getContext && o.getContext('2d'); if (!g || typeof ImageData !== 'function') return; var glow = curedGlow(img.curedOn, S, img.curedFrame || 0, reducedMotion()); if (!glow) return;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); g.putImageData(new ImageData(glow, S, S), 0, 0); }
+      o.style.cssText = 'position:absolute!important;pointer-events:none;image-rendering:auto;margin:0!important;padding:0!important;border:0!important;max-width:none!important;max-height:none!important;background:transparent;z-index:2;'; c.parentNode.insertBefore(o, c.nextSibling); c._cured = o; }
+    var w = c.offsetWidth || c.width || 32, h = c.offsetHeight || c.height || 32, pos = (c.offsetLeft || 0) + ',' + (c.offsetTop || 0) + ',' + w + ',' + h;
+    if (o._pos !== pos) { o._pos = pos; ['left', (c.offsetLeft || 0) + 'px', 'top', (c.offsetTop || 0) + 'px', 'width', w + 'px', 'height', h + 'px'].forEach(function (v, i, a) { if (i % 2 === 0) { if (o.style.setProperty) o.style.setProperty(v, a[i + 1], 'important'); else o.style[v] = a[i + 1]; } }); } /* guest-book-smear (Dec 4 2026): page canvas rules can't stretch it */
+    var dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), S = Math.max(64, Math.min(320, Math.round(w * dpr / 32) * 32)); if (o.width !== S) { o.width = o.height = S; o._ck = null; }
+    var g = o.getContext && o.getContext('2d'); if (!g || typeof ImageData !== 'function') return;
+    /* zombie audit (Dec 3 2026, Grok-code audit A4: 55-157 ms per card every 300 ms): the glow depends only on the silhouette, size, frame and
+     * reduced motion, so each one is built once (8 frames x a few sizes per pet) and the overlay is redrawn only when that key changes. */
+    var still = reducedMotion(), fr = still ? 0 : (img.curedFrame || 0) % NF, ck = S + '|' + fr + '|' + (still ? 1 : 0); if (o._ck === ck && o._con === img.curedOn) return;
+    var M = GLOWS.get(img.curedOn); if (!M) { M = {}; GLOWS.set(img.curedOn, M); } var id = M[ck];
+    if (!id) { var glow = curedGlow(img.curedOn, S, fr, still); if (!glow) return; id = M[ck] = new ImageData(glow, S, S); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); g.putImageData(id, 0, 0); o._ck = ck; o._con = img.curedOn; }
+  var GLOWS = typeof WeakMap === 'function' ? new WeakMap() : { get: function () { return null; }, set: function () {} };
   /* isMythicFed first (a pure read). mgView().fed only if that helper is missing. No new pet state. */
   function fedOf(p, w) { var v = V();
     try { if (typeof v.isMythicFed === 'function') return !!v.isMythicFed(p); } catch (e) {}
