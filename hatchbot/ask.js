@@ -133,7 +133,7 @@ export async function guide(get) {
     try { const h = await get(SITE + "/" + file, "text"); if (h) parts.push("# " + title + " (" + SITE + "/" + file + ")\n\n" + pageText(h, file, done, cp)); } catch (e) { }
   }
   if (!parts.length) return GUIDE ? GUIDE.text : "";
-  LIVE = { done, cp: cp && cp.current ? (cp.current.the || "") + cp.current.name : "" };
+  LIVE = { done, cp: cp && cp.current ? (cp.current.the || "") + cp.current.name : "", c: cp };
   const text = "LIVE (newer than any page text below; where a page names a different current community pet or 1 in 777 egg, this wins): " + live + "Halvings so far: " + done + " (every amount below is already what a burn costs now, before any Fire Sale discount).\n\n" + parts.join("\n\n\n");
   GUIDE = { at: Date.now(), text };
   return text;
@@ -359,6 +359,30 @@ export function covers(q, ans) {
   return (String(q).toLowerCase().match(/[a-z]+/g) || []).filter((w) => w.length >= 4 && !STOP.has(w) && !SOFT.has(w) && !/^pets?$|^eggs?$|^xcpets$/.test(w))
     .every((w) => a.includes(w.length > 5 ? w.slice(0, -2) : w.replace(/s$/, "")));
 }
+/** whatPet(question, guideText, community): "what is a FUNTRUMP baby?" / "what's a Snibby?" answered about that pet, from the Pet Guide's
+ *  species list and the live community state (api/meta.json), or null when the question names no pet species (Dec 5 2026: Jake's
+ *  "what tf is a FUNTRUMP baby?" got the general breeding text). */
+export function petNames(g, c) {
+  const names = [], sec = sections(g).find((x) => /^the species$/i.test(x.head));
+  if (sec) for (const l of sec.lines) { const m = /^(?:\|\s*)*([A-Z][A-Za-z ]{1,30}?)\s*:\s*(.+)$/.exec(l); if (m) names.push({ name: m[1].trim(), desc: m[2].trim() }); }
+  const comm = c ? (c.cold || []).map((p) => Object.assign({ cold: true }, p)).concat(c.current ? [Object.assign({ now: true }, c.current)] : []) : [];
+  return { names, comm };
+}
+export function whatPet(q, g, c) {
+  if (!/\b(what|who|wtf|wth|whats|what's)\b/i.test(q) || /\bhow\b/i.test(q)) return null;
+  const { names, comm } = petNames(g, c);
+  const find = (p) => [p.name, p.short, p.id].filter((w) => w && w.length >= 3).some((w) => new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b", "i").test(q));
+  const sp = names.filter((x) => new RegExp("\\b" + x.name + "s?\\b", "i").test(q)).sort((a, b) => b.name.length - a.name.length)[0];
+  let cp = comm.find(find); /* the longest name named wins ("Homer Pepe" over "Pepe"); otherwise the Pet Guide's own line (Nakamoto, Wizard, Lord Kek) */
+  if (cp && sp) cp = cp.name.length > sp.name.length && new RegExp("\\b" + cp.name + "s?\\b", "i").test(q) ? cp : null;
+  if (!cp && !sp) return null;
+  const nm = cp ? cp.name : sp.name, short = cp ? (cp.short || cp.name) : sp.name, L = [];
+  if (cp && cp.now) L.push((cp.the ? "The " : "") + cp.name + " is the community pet right now (#" + cp.no + "): every burn by anyone feeds it.");
+  else if (cp) L.push(cp.name + " was community pet #" + cp.no + ": it reached Mythic and went to Cold Storage at block " + Number(cp.block).toLocaleString("en-US") + ". Player " + (cp.plural || cp.name + "s") + " grow and breed like any pet" + (c.egg && c.egg.id === cp.id ? ", and the 1 in 777 egg hatches them now." : "."));
+  else L.push(nm + ": " + sp.desc.split(/(?<=\.)\s+/).slice(0, 2).join(" "));
+  if (/\b(bab(y|ies)|bred|kids?|offspring|child(ren)?|hybrids?)\b/i.test(q)) L.push("A " + short + " baby is a pet bred from a " + short + " parent. Bred with another species it is often a hybrid" + (cp ? "; a pure-bred one is always at least Rare." : "."));
+  return L;
+}
 const CANT_COUNT = ["I can't count that one live yet.", "/status shows what's happening in the game right now, and /burns the burn totals."];
 /** freeAnswer(msg, reason, deps): the reply text, or "" for nothing to say. Order: a wallet or pet named, live counts and status, the
  *  common questions (faq.js), then the best-matching Guide lines. */
@@ -379,10 +403,14 @@ export async function freeAnswer(msg, reason, deps) {
   }
   if (NOW_Q.test(q) && T.game_now) { const t = await run("game_now"); if (t) return "\u{1F5FF} " + String(t).trim() + bug; }
   const g = await guide(deps.get), live = guideLive();
+  const wp = g && whatPet(q, g, live.c);
+  if (wp) return say(wp, "xcpets.fun/pets.html#g-the-species", bug);
   const f = faqFor(q);
   if (f) {
     const L = f.dyn === "species" ? (g && speciesLines(g, live.cp)) : f.a.map((l) => fill(l, live.done, live.cp));
-    if (L && L.length && (f.dyn || covers(q, L.join(" ") + " " + (f.also || "") + " " + f.id))) return say(L, f.url, bug);
+    const pn = g ? petNames(g, live.c) : { names: [], comm: [] }, qc = [].concat(pn.names.map((x) => x.name), ...pn.comm.map((p) => [p.name, p.short, p.id])).filter(Boolean)
+      .reduce((t, w) => t.replace(new RegExp("\\b" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "s?\\b", "gi"), " "), q); /* a pet's name is not a topic word */
+    if (L && L.length && (f.dyn || covers(qc, L.join(" ") + " " + (f.also || "") + " " + f.id))) return say(L, f.url, bug);
   }
   const a = g ? bestAnswer(g, q) : null;
   if (a && (a.sure || reason !== "listen")) return say(a.lines, a.url, bug); /* unasked: only a confident match */

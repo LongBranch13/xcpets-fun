@@ -214,6 +214,12 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
     ['what wallet should I use', /XCP Wallet/],
     ['how much xcpets has been burned', /BURN TOTALS/],
     ['how many pets do I have', /My Pets/],
+    ['what tf is a FUNTRUMP baby?', /^🗿 FUNTRUMP was community pet #4[\s\S]*FUNTRUMP baby is a pet bred from a FUNTRUMP parent/, /Jackpot|Nakamoto too/],
+    ['what is a homer pepe', /^🗿 Homer Pepe was community pet/, /smug green frog/],
+    ['what\'s a snibby', /^🗿 Snibby: a yellow crab/],
+    ['how do I breed my funtrump', /^🗿 Two Adult-or-older pets can breed/],
+    ['what are hidden traits', /hidden trait/i, /Discard/],
+    ['what is a golden egg', /Golden Egg/, /pet:hatch12/],
     ['hatchbot qwzx flurbo?', /Not in my notes/]
   ];
   for (const [q, want, never] of CASES) {
