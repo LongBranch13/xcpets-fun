@@ -232,9 +232,9 @@
   function syncCured(c, img) { if (!c || typeof document === 'undefined') return;
     if (!img || !img.curedOn || !c.parentNode) { if (c._cured && c._cured.parentNode) c._cured.parentNode.removeChild(c._cured); if (c) c._cured = null; return; }
     var o = c._cured; if (!o || !o.isConnected || o.parentNode !== c.parentNode) { o = document.createElement('canvas'); o.className = 'cured-shine'; o.setAttribute('aria-hidden', 'true');
-      o.style.cssText = 'position:absolute;pointer-events:none;image-rendering:auto;margin:0;background:transparent;z-index:2;'; c.parentNode.insertBefore(o, c.nextSibling); c._cured = o; }
+      o.style.cssText = 'position:absolute!important;pointer-events:none;image-rendering:auto;margin:0!important;padding:0!important;border:0!important;max-width:none!important;max-height:none!important;background:transparent;z-index:2;'; c.parentNode.insertBefore(o, c.nextSibling); c._cured = o; }
     var w = c.offsetWidth || c.width || 32, h = c.offsetHeight || c.height || 32, pos = (c.offsetLeft || 0) + ',' + (c.offsetTop || 0) + ',' + w + ',' + h;
-    if (o._pos !== pos) { o._pos = pos; o.style.left = (c.offsetLeft || 0) + 'px'; o.style.top = (c.offsetTop || 0) + 'px'; o.style.width = w + 'px'; o.style.height = h + 'px'; }
+    if (o._pos !== pos) { o._pos = pos; ['left', (c.offsetLeft || 0) + 'px', 'top', (c.offsetTop || 0) + 'px', 'width', w + 'px', 'height', h + 'px'].forEach(function (v, i, a) { if (i % 2 === 0) { if (o.style.setProperty) o.style.setProperty(v, a[i + 1], 'important'); else o.style[v] = a[i + 1]; } }); } /* guest-book-smear (Dec 4 2026): page canvas rules can't stretch it */
     var dpr = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1), S = Math.max(64, Math.min(320, Math.round(w * dpr / 32) * 32)); if (o.width !== S) { o.width = o.height = S; o._ck = null; }
     var g = o.getContext && o.getContext('2d'); if (!g || typeof ImageData !== 'function') return;
     /* zombie audit (Dec 3 2026, Grok-code audit A4: 55-157 ms per card every 300 ms): the glow depends only on the silhouette, size, frame and
