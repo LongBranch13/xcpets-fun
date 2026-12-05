@@ -16,6 +16,7 @@ const EXEMPT = {
   '#bulkRow': 'it IS the pinned bar (v2-dock.js BARS)',
   '#ptDock': 'it IS a pinned bar (data-dock, pet page tabs)',
   '.fs-edge': 'Fire Sale glow along the bottom edge, pointer-events:none, nothing to cover',
+  '#v2bigwait': 'shown only while a big wallet waits for the game server, before any pet, pinned bar or sheet is on screen (js/v2-chain.js prepareOrWait)',
 };
 /* hidden while a sheet is open is not needed for these: they are part of, or answer, a sheet */
 const SHEET_OK = { '#toasts': 'error toasts must stay; news toasts hide while Sign & burn is open (game.css)', '.toasts': 'shop toasts, same', '.shtoast': 'confirms a share/copy tapped in a sheet',

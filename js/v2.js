@@ -1211,7 +1211,7 @@
   function drawSig() { var w = null; try { w = world(); } catch (e) { return ''; } if (!w || !wIds) return '';
     var id = wIds.get(w); if (!id) { id = ++wSeq; wIds.set(w, id); } var mp = ''; try { mp = (S.mempool || []).map(function (x) { return x && x.tx_hash; }).join(); } catch (e) {}
     var ops = ''; try { ops = JSON.stringify(S.ops || []); } catch (e) {}
-    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, S.balanceAt, ME, ops.length, ops.slice(-200), mp].join('|'); }
+    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, !!S.balanceAt, ME, /* Dec 3 2026: !!balanceAt, not the time: the balance read every minute changed the signature and re-rendered the whole page (~0.75 s on a 30,000-pet wallet at phone speed) with nothing new */ ops.length, ops.slice(-200), mp].join('|'); }
   function renderIfChanged() { var g = drawSig(); if (g && g === drawnSig && Date.now() - drawnAt < 600000) return; render(); }
   function render() {
     try { drawnSig = drawSig(); drawnAt = Date.now(); } catch (e) { drawnSig = ''; }
