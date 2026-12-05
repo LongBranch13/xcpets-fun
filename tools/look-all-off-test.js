@@ -48,14 +48,14 @@ const who = Object.keys(wearing).sort((a, b) => wearing[b] - wearing[a] || (a < 
 ok(n > 1, 'live: a wallet wears ' + n + ' foils at ' + tip);
 const snap = JSON.stringify(Object.values(C0).map(c => [c.key, c.at, c.holder]));
 const w1 = run([row(who, 'pet:look:ALL:EF:off', tip + 1)], tip + 1);
-const lg = w1.log.filter(e => e.block === tip + 1 && e.tx && /^0*e/.test(e.tx));
+const lg = w1.log.filter(e => e.block === tip + 1 && e.tx && /^0*e/.test(e.tx) && /^(look|rejected|invalid)$/.test(e.kind)); /* Dec 5 2026: an unleashed zombie eating at the same block logged first */
 ok(lg.length === 1 && lg[0].kind === 'look' && lg[0].petIds.length === n, 'one burn took the foil off all ' + n + ' pets: ' + (lg[0] && lg[0].msg.slice(0, 90)));
 let moved = 0, other = 0; Object.values(w1.lookCopies).forEach(c => { const o = C0[c.key]; if (!o || o.at === c.at) return; if (c.holder === who && c.id === 'holo-foil' && c.at === 0) moved++; else other++; });
 ok(moved === n && other === 0, 'only that wallet\'s foils moved (' + moved + '), nothing else (' + other + ')');
 ok(JSON.stringify(Object.values(C0).map(c => [c.key, c.at, c.holder])) === snap, 'the fork did not touch the checkpoint');
 ok(/not on any of your pets/.test(V.sendBlock(w1, V.lookAllPlan('EF'), tip + 1, { me: who }) || ''), 'check before signing refuses a second one');
 const w2 = run([row(who, 'pet:look:ALL:EF:off', tip + 1), row(who, 'pet:look:ALL:EF:off', tip + 2)], tip + 2);
-ok(w2.log.filter(e => e.block === tip + 2 && e.tx && /^0*e/.test(e.tx))[0].kind === 'rejected', 'a second burn on chain is rejected');
+ok(w2.log.filter(e => e.block === tip + 2 && e.tx && /^0*e/.test(e.tx) && /^(look|rejected|invalid)$/.test(e.kind))[0].kind === 'rejected', 'a second burn on chain is rejected');
 V._setLookAllActivation(tip + 5);
 const w3 = run([row(who, 'pet:look:ALL:EF:off', tip + 1)], tip + 1), l3 = w3.log.filter(e => e.block === tip + 1 && e.tx && /^0*e/.test(e.tx))[0];
 ok(l3 && l3.kind !== 'look' && Object.values(w3.lookCopies).every(c => !C0[c.key] || C0[c.key].at === c.at), 'below the gate: not a game action, nothing moves (' + (l3 && l3.kind) + ')');
