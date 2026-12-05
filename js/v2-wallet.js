@@ -417,7 +417,20 @@
   function send(plan, viewed, onTry, recheck) { var key = plan ? String(plan.tag) + '|' + String(plan.amount) : '';
     if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
     var at = Date.now(); if (key) inflight[key] = at; function off(x) { if (key && inflight[key] === at) delete inflight[key]; return x; }
-    return sendInner(plan, viewed, onTry, recheck).then(off, function (e) { off(); throw e; }); }
+    return tieIss(plan).then(function (pl) { return sendInner(pl, viewed, onTry, recheck); }).then(off, function (e) { off(); throw e; }); }
+  /* TIE CHECK SEES THE NEW TOKEN (Dec 5 2026, Evan: every tokenize step 2 refused "token issuance not found" since the Dec 3 pre-sign dry run).
+   * The checks (game server, device worker, this page) judge a tie burn on sale data that only knows tokens an earlier tie named, so a brand
+   * new token was never in it. Every pet:deed burn, from any page, now reads the token's first issuance live here and carries it on the plan
+   * (V2Rules.deedIssFields); the rules' dry run checks THAT issuance (creator, locked, 1 unit, description, confirmed). Nothing is signed if
+   * the token can't be read. */
+  function tieIss(plan) { var R = win.V2Rules, S = win.V2Sales, t = null;
+    try { t = plan && typeof plan.tag === 'string' && R && R.parseTag ? R.parseTag(plan.tag) : null; } catch (e) { t = null; }
+    if (!t || t.action !== 'deed' || plan.issAsset === t.asset) return Promise.resolve(plan);
+    var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve(plan);
+    if (!R.deedIssFields || !S || typeof S.tokenAt !== 'function') { var el = new Error('The token check did not load on this page, so this tie can not be checked. Nothing was signed. Reload the page.'); el.retry = false; return Promise.reject(el); }
+    return Promise.resolve(S.tokenAt(t.asset)).then(function (k) {
+      if (!k || !k.iss) { var e = new Error('Token ' + t.asset + ' is not confirmed on the chain yet, or the Counterparty servers did not answer. Nothing was signed. Wait for the next block, then press Retry.'); e.retry = true; e.unverified = true; throw e; }
+      var f = R.deedIssFields(k.iss), o = {}; Object.keys(plan).forEach(function (x) { o[x] = plan[x]; }); Object.keys(f || {}).forEach(function (x) { o[x] = f[x]; }); return o; }); }
   function sendInner(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     /* phone plan mode (js/handoff.js): no wallet on this phone, so show the code to finish on the computer. Nothing is signed or sent here. */
     if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan));
