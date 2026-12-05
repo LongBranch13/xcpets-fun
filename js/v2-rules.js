@@ -1200,7 +1200,7 @@
   function reqWin(q) { return (q && q.win) || BREED_WINDOW; }
   function breedWinAt(b) { return breedAskOn(b) ? BREED_ASK_WINDOW : BREED_WINDOW; }
   function reqOpen(q, b) { return !!q && !q.used && !q.back && span(b, q.block) <= reqWin(q); }
-  function breedAskSweep(w, b) { if (ACTIVATE_BREED_ASK_BLOCK == null || !w.breedReqs || !pantryOn(b)) return; var R = w.breedReqs, i = w.breedAskNext || 0;
+  function breedAskSweep(w, b) { if (!breedAskOn(b) || !w.breedReqs || !pantryOn(b)) return; var R = w.breedReqs, i = w.breedAskNext || 0;
     while (i < R.length) { var q = R[i]; if (!q.win) { i++; continue; } if (span(b, q.block) <= q.win) break; i++;
       if (q.used || q.back || !(q.paid >= 1e-8)) continue; var KP = pantryRec(w, q.owner); if (w.pantryDay == null) w.pantryDay = day(b);
       q.back = q.paid; KP.bal = r8(KP.bal + q.paid); KP.askBack = r8((KP.askBack || 0) + q.paid);
