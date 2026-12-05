@@ -14,6 +14,7 @@ let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); i
 /* not lifted, on purpose */
 const EXEMPT = {
   '#bulkRow': 'it IS the pinned bar (v2-dock.js BARS)',
+  '#ptDock': 'it IS a pinned bar (data-dock, pet page tabs)',
   '.fs-edge': 'Fire Sale glow along the bottom edge, pointer-events:none, nothing to cover',
 };
 /* hidden while a sheet is open is not needed for these: they are part of, or answer, a sheet */
@@ -83,6 +84,22 @@ ok(/function nextReveal\(\)[\s\S]{0,600}!revealQ\[0\]\.tray && playerBusy\(\)/.t
 ok(/function nextAnim\(\)[\s\S]{0,400}playerBusy\(\)/.test(v2s), 'fight / breed / cemetery replays wait while the player is busy');
 for (const f of ['js/v2-groyper-arrival.js', 'js/v2-kek-arrival.js', 'js/v2-rabbit-arrival.js'])
   ok(/XcpDock\.busy\(\)/.test(rd(f)), f + ' waits while the player is busy');
+
+/* 3d · XcpDock.idle / whenIdle (Dec 4 2026, flow audit: a White Rabbit arrival and Coach "Lucky drop!" tips opened over the pet card 15-50 s
+ * after load). 6 s of quiet (2.5 s was too short for a player reading a card), a hidden tab is busy (a scene would play unseen and count
+ * as seen), and every pop-up that opens on its own goes through it: the arrivals, the box reveal, replays, Coach tips and the welcome. */
+{ let T = 1e6; const tm = []; r = run(null); r.win.Date = { now: () => T }; r.win.setTimeout = (f, ms) => { tm.push(f); return tm.length; };
+  r.on.pointerdown(); T += 3000; ok(r.win.XcpDock.busy() === true, 'still busy 3 s after a tap (6 s of quiet now)');
+  T += 3500; ok(r.win.XcpDock.busy() === false && r.win.XcpDock.idle() === true, 'idle 6.5 s after the last tap');
+  r.doc.hidden = true; ok(r.win.XcpDock.busy() === true && r.win.XcpDock.idle() === false, 'a hidden tab is busy: nothing plays unseen'); r.doc.hidden = false;
+  let ran = 0; r.on.pointerdown(); r.win.XcpDock.whenIdle(() => { ran++; }); ok(ran === 0 && tm.length === 1, 'whenIdle waits while the player taps');
+  T += 7000; tm.shift()(); ok(ran === 1, 'and runs once the page is idle');
+  r.doc.querySelectorAll = () => [el({ cls: ['mgr-bg'] })]; ran = 0; r.win.XcpDock.whenIdle(() => { ran++; }, { max: 1000 }); T += 5000; tm.shift()(); ok(ran === 0, 'max never opens it over a sheet');
+  r.doc.querySelectorAll = () => []; tm.shift()(); ok(ran === 1, 'it opens once the sheet closes');
+  let stop = false; ran = 0; r.on.pointerdown(); r.win.XcpDock.whenIdle(() => { ran++; }, { cancel: () => stop }); stop = true; T += 9000; tm.shift()(); ok(ran === 0, 'cancel stops the wait'); }
+const tut = rd('js/v2-tutorial.js');
+ok(/function playTick\(\)[\s\S]{0,900}XcpDock\.idle\(\)/.test(tut), 'Coach tips (playTick) wait for XcpDock.idle');
+ok(/XcpDock\.whenIdle\(function \(\) \{ welcome\(onPlay\)/.test(tut), 'the first-visit welcome waits for XcpDock.whenIdle');
 
 /* 3c · XcpDock.sheetUp: one answer to "is a sheet open?" (Nov 28 2026, play-test robot on Evan's wallet: an egg-crack scene (.la-ov) opened
  * over the Meat Grinder and covered GRIND, because the box reveal's otherUp() counted only .reveal.on sheets, not the Grinder's aria-modal dialog) */

@@ -84,6 +84,16 @@ const CH = require('./sync-server/checker');
   ok(again === (await I.ckMine(s2, wallets[0], A)), 'one answer per wallet, block and world is kept');
   const deedsAll = (() => { const me = wallets.find(m => (wC.pets || []).some(p => p.owner === m && p.deed)); if (!me) return true; return I.ckMine(s2, me, C - 1).then(a => { const want = {}; wC.pets.forEach(p => { if (p.owner === me && p.deed && wC.deeds[p.deed]) want[p.deed] = 1; }); return Object.keys(want).every(d => a.deeds[d]); }); })();
   ok(await deedsAll, 'deeds cover every pet of the wallet (the page swaps its whole deed table)');
+  /* live wallet state (Dec 3 2026): every address-keyed table entry of the wallet rides along, the same as a full replay (spins without its log) */
+  let walKeys = 0, walBad = 0;
+  for (const me of wallets) { const a = await I.ckMine(s2, me, B); if (!a || !a.ok) continue;
+    Object.keys(wC).forEach(k => { const t = wC[k]; if (!t || typeof t !== 'object' || Array.isArray(t) || k === 'pets' || k === 'byId' || k === 'items' || k.charAt(0) === '_' || !Object.prototype.hasOwnProperty.call(t, me)) return;
+      if (!a.wal || !(k in a.wal)) return; walKeys++; let want = t[me]; if (k === 'spins' && want) { want = Object.assign({}, want); delete want.log; }
+      if (JSON.stringify(want === undefined ? null : want) !== JSON.stringify(a.wal[k])) { walBad++; if (walBad <= 3) console.log('  wrong wallet table', k, me.slice(0, 8)); } });
+    if (!a.wal || typeof a.wal !== 'object') walBad++; }
+  ok(walBad === 0 && walKeys > 0, 'each wallet\'s own entries in address-keyed tables ride along, the same as a full replay (' + walKeys + ' entries)');
+  const w0 = (await I.ckMine(s2, wallets[0], B)).wal || {};
+  ok(!('log' in w0) && !('pets' in w0) && !('questFeed' in w0) && !('lookOwners' in w0), 'skipped and per-pet tables stay out');
 
   /* 2. a new published world with the same rules: taken over, no reload, older pages still answered */
   await publish(C);

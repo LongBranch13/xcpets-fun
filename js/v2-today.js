@@ -89,7 +89,7 @@
     if (!(window.XcpTopStrip && XcpTopStrip.mountMain(c, 10))) main.insertBefore(c, main.firstChild); /* first thing on Play once a wallet has pets (smooth: in the reserved top box, js/v2-header.js) */
     c.addEventListener('click', function (e) {
       var t = e.target.closest('[data-td]'); if (!t) return; var k = t.getAttribute('data-td');
-      if (k === 'feed') { var fb = $('bFeedHungry'); if (fb) { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } }
+      if (k === 'feed') { var fb = $('bFeedHungry'); if (fb) { if (!fb.getClientRects().length) { if (!fb.disabled) fb.click(); } else { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } /* hungry-tile (Dec 3 2026 flow audit): Feed all hungry lives in the folded ⚙️ More, so scrolling to it was a dead tap; a hidden button is pressed instead (its Sign sheet shows the cost and Cancel) */ }
       else if (k === 'urgent') { var s = $('fSort'); if (s) { s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); } var pp = $('petsPanel'); if (pp) pp.scrollIntoView({ behavior: 'smooth' }); }
       else if (k === 'fight') location.href = 'fight.html';
       else if (k === 'chores') { var db = $('dcBtn'); if (db && !db.disabled) db.click(); else if (db) db.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
@@ -173,10 +173,10 @@
     var m = me(), c = $('todayCard');
     if (!w || !w.pets || !m) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     var dcb = $('dcBtn'), LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (dcb && !dcb.disabled ? 1 : 0) + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
-    var day = window.V2Rules && V2Rules.day ? V2Rules.day(w.tip || 0) : Math.floor((w.tip || 0) / BPD), /* grok-audit: rules day game-day-ok */ L = w.pets.filter(function (p) { return V2Own.isLiving(p, m); });
+    var day = window.V2Rules && V2Rules.day ? V2Rules.day(w.tip || 0) : Math.floor((w.tip || 0) / BPD), /* grok-audit: rules day game-day-ok */ L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; return true; } return false; }).length; /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; if (p.lastFed != null && (window.V2Rules && V2Rules.day ? V2Rules.day(p.lastFed) : Math.floor(p.lastFed / BPD)) === day /* game-day-ok: same rules day as `day` */) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
@@ -184,20 +184,24 @@
     var soon = danger.length ? Math.min.apply(null, danger.map(function (p) { return p.deathBlock - w.tip; })) : 0;
     var fight = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); }).length;
     var partial = w._pages && !w._full;
+    var cnt = function (n) { return fmt(n) + (partial && n ? '+' : ''); }; /* counts so far while the wallet loads */
     var nextIn = window.V2Rules && V2Rules.dayStart ? Math.max(1, V2Rules.dayStart(day + 1) - (w.tip || 0)) : BPD - ((w.tip || 0) % BPD); /* grok-audit: counts to the rules' next day start (the pause moved it by 19 blocks) */ /* players asked almost daily when the next feed day starts (Telegram review, Nov 22 2026) */
     c.innerHTML = '<h2 class="sec" data-ico="flame">Today <span class="td-day">game day ' + fmt(day) + (partial ? ' · still loading your pets' : '') + '</span>' +
       '<span class="td-next" title="A new game day starts every 144 blocks. Pets fed today can eat again then.">🍽️ new feed day in ~' + left(nextIn) + ' (' + nextIn + ' block' + (nextIn === 1 ? '' : 's') + ')</span>' +
       '<span class="td-streak" title="Days in a row you opened XCPETS on this device. Best: ' + STREAK.best + '">🔥 ' + STREAK.n + '-day streak</span></h2>' +
       nextBtn(w, L, danger, soon, fight, LT) +
       '<div class="td-grid">' +
-      (danger.length && SB ? tile('urgent', '⭐', fmt(SB.worth), 'worth saving', SB.worth ? 'favourites, gear, Legendary, weird, grown-up and about-to-level pets' : 'the pets in danger are all plain ones', SB.worth ? 'td-star' : 'td-ok')
-        : hungry ? tile('feed', '🍖', fmt(hungry), 'hungry', pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
-      (danger.length ? tile('urgent', '🪦', fmt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
-      (fight ? tile('fight', '⚔️', fmt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
+      (danger.length && SB ? tile('urgent', '⭐', cnt(SB.worth), 'worth saving', SB.worth ? 'favourites, gear, Legendary, weird, grown-up and about-to-level pets' : 'the pets in danger are all plain ones', SB.worth ? 'td-star' : 'td-ok')
+        : hungry ? tile('feed', '🍖', cnt(hungry), bonus === hungry ? 'bonus meals' : 'hungry', bonus === hungry ? 'just hatched today: the hatching meal didn’t use up today’s meal, so they can eat once more' : bonus ? fmt(bonus) + ' of them just hatched and can have a bonus meal today' : pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
+      (danger.length ? tile('urgent', '🪦', cnt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
+      (fight ? tile('fight', '⚔️', cnt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
       '</div>' + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
       /* one burn for the whole routine: the existing Daily chores (pet:dc, live since block 974,163); the wallet still signs it */
       /* Nov 28 2026: the price is on the button before anyone taps it (Jake's 1,608 hungry pets were about 832,000 XCPETS) */
-      (hungry && $('dcBtn') && !$('dcBtn').disabled ? '<button type="button" class="td-chores" data-td="chores">🧹 Do it all in one burn: feed everyone, WAGMI, use your spins<i>' + fmt(hungry) + ' pet' + (hungry === 1 ? '' : 's') + ' · about ' + fmt(Math.round(feedAll)) + ' XCPETS' + (SB && SB.worth && hungry > 2 * SB.worth ? ' · most of them are plain pets: saving your best costs less' : '') + '</i></button>' : '');
+      /* Dec 3 2026 replay audit (truth check A1): while a big wallet is still loading the card counted only the pets loaded so far, so
+       * gmoney's showed "2 pets · about 1,035 XCPETS" for what was 18,964 pets · ~168,000 XCPETS. No price until every pet is counted. */
+      (hungry && partial && $('dcBtn') ? '<button type="button" class="td-chores" disabled>🧹 Do it all in one burn<i>still counting your pets… the price shows when they have all loaded</i></button>' :
+      hungry && $('dcBtn') && !$('dcBtn').disabled ? '<button type="button" class="td-chores" data-td="chores">🧹 Do it all in one burn: feed everyone, WAGMI, use your spins<i>' + fmt(hungry) + ' pet' + (hungry === 1 ? '' : 's') + ' · about ' + fmt(Math.round(feedAll)) + ' XCPETS' + (SB && SB.worth && hungry > 2 * SB.worth ? ' · most of them are plain pets: saving your best costs less' : '') + '</i></button>' : '');
   }
   /* smooth (Nov 26 2026): the card used to wait for the 2 s timer, so it landed ~2.3 s after opening Play and pushed the page down. Until the
    * page has a world it checks every 150 ms (just a null check) and paints the moment one is there, then every 2 s as before. */

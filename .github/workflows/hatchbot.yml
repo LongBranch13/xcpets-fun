@@ -5,6 +5,7 @@
 # Run it by hand with a message to post a game update ("Post update"): Actions > hatchbot > Run workflow > type the update.
 # Or type yes in 'recap' to repost yesterday's daily recap (hatchbot/post-recap.mjs).
 # Or fill 'update' with the name of a prepared series in hatchbot/updates/ to post it with its pet pictures.
+# Update posts carry one of Jake's memes (hatchbot/meme-moods.json, Dec 4 2026): 'meme' picks the mood for a typed update, a series post sets its own "meme".
 # Posts carry pet pictures and short GIFs drawn by hatchbot/art.js (the site's own renderer); any drawing problem falls back to text.
 # Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Until both are set this job does nothing.
 # Memory of what was posted lives on the hatchbot-state branch (not main), so it never triggers a site deploy.
@@ -29,6 +30,10 @@ on:
         description: "Or type yes to repost yesterday's daily recap now (it also posts by itself every morning at 8 AM Central)"
         required: false
         default: ''
+      meme:
+        description: "Meme on a typed update (Jake's memes, hatchbot/meme-moods.json): a mood (update, burn, hatch, grave, fight, feed, quiet, flex), a file under hb-memes/, or none"
+        required: false
+        default: 'update'
 permissions: { contents: write, issues: write }
 concurrency: { group: hatchbot, cancel-in-progress: false }
 jobs:
@@ -41,6 +46,7 @@ jobs:
       UPDATE: ${{ github.event.inputs.message }}
       SERIES: ${{ github.event.inputs.update }}
       RECAP: ${{ github.event.inputs.recap }}
+      MEME: ${{ github.event.inputs.meme }}
     steps:
       - name: Check setup
         id: ready
@@ -55,6 +61,8 @@ jobs:
         with: { node-version: '20' }
       - name: Bug reports to GitHub issues
         if: steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''
+        # a Cloudflare error shows as a red step (Dec 3 2026) but never stops the announcer below
+        continue-on-error: true
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -62,7 +70,7 @@ jobs:
         run: node hatchbot/bugs-to-issues.js
       - name: Post game update
         if: steps.ready.outputs.go && env.UPDATE != ''
-        run: node hatchbot/announce.js --post "$UPDATE"
+        run: node hatchbot/announce.js --post "$UPDATE" --meme "${MEME:-update}"
       - name: Post prepared update series (with pet pictures)
         if: steps.ready.outputs.go && env.UPDATE == '' && env.SERIES != ''
         run: node --max-old-space-size=6000 hatchbot/announce.js --update "$SERIES"
@@ -74,8 +82,23 @@ jobs:
         run: |
           mkdir -p state
           if git fetch --depth 1 origin hatchbot-state 2>/dev/null; then git show FETCH_HEAD:state.json > state/state.json || rm -f state/state.json; fi
+      - name: Find the Cloudflare bot (fast lane claims, hatchbot/fast.mjs)
+        if: steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # No address = the announcer posts as before (a rare double post beats a missing God). Never fails the run.
+        run: |
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || exit 0
+          SUB=$(curl -sS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{console.log(JSON.parse(s).result.subdomain||'')}catch(e){console.log('')}})") || true
+          if [ -n "$SUB" ]; then echo "HB_WORKER=https://hatchbot.$SUB.workers.dev" >> "$GITHUB_ENV"; else echo "::warning::could not read the Cloudflare bot's address: fast lane claims skipped this run"; fi
       - name: Announce new events
         if: steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''
+        # read only: the /alerts list in HatchBot's Cloudflare storage, for a refused burn the Pantry safety net missed (tools/lib/alert-send.js)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
         run: node --max-old-space-size=6000 hatchbot/announce.js --state state/state.json --pics pics
       - name: Publish pet pictures for the Cloudflare bot (branch hatchbot-art, never main)
         if: always() && steps.ready.outputs.go && env.UPDATE == '' && env.SERIES == '' && env.RECAP == ''

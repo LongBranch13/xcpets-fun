@@ -45,6 +45,16 @@
     var per = p.nextCare || p.nextMeal || 0; if (meals == null && per > 0) meals = Math.ceil(need / per); /* fallback: engine without mealFor */
     var dy = R && R.day && R.dayStart ? R.day : function (b) { return Math.floor(b / BPD); }, ds = R && R.day && R.dayStart ? R.dayStart : function (d) { return d * BPD; }, today = dy(tip), first = p.fedToday ? ds(today + 1) : tip + 1, earliest = meals ? (meals === 1 ? first : ds(dy(first) + meals - 1)) : null; /* grok-audit: rules days (the pause skipped), not block / 144 game-day-ok */
     return { next: sk ? stageNames()[5] : stageNames()[s + 1], at: at, need: need, meals: meals, per: per, skip: sk, earliest: earliest, ct: ct }; }
+  /* DAYS TO MYTHIC (Dec 4 2026, pet-type audit fun lens: "the road is a meal per day for 9 days with no checkpoints"): a visible goal on every
+   * pet card and the pet page. Meals to the pet's own Mythic line (V2Render.careTarget: the short road once the wallet has a raised Mythic),
+   * counted by stepping V2Rules.mealFor like careNext; one meal per chain day, today's meal counted when it is still open, an egg's hatching
+   * meal free of the day (EGG HATCH rule). -> { meals, days, text } or null (Mythic, dead, community, no meal). Display only. */
+  function mythicDays(w, p) { var R = V(); if (!w || !p || p.dead || p.community || p.zombie || (p.stage | 0) >= 5 || !window.V2Render || !V2Render.careTarget) return null;
+    var ct; try { ct = V2Render.careTarget(w, p, w.tip); } catch (e) { return null; } var th = ct && ct.th; if (!th) return null;
+    var meals = mealsTo(R, p.care || 0, p.species, w.tip, th); if (!(meals > 0)) return null;
+    var egg = (p.care || 0) < th[1] && R.eggHatchOn && R.eggHatchOn((w.tip || 0) + 1), days = meals - (p.fedToday ? 0 : 1) - (egg && meals > 1 ? 1 : 0);
+    return { meals: meals, days: Math.max(0, days), text: days <= 0 ? '🌕 Mythic with today\'s meal' : '🌕 Mythic in ~' + days + ' day' + (days === 1 ? '' : 's') + ' (a meal a day)' }; }
+  function mythicShort(w, p) { var n = careNext(w, p); if (n && n.skip) return ''; var m = mythicDays(w, p); return m ? m.text : ''; } /* careShort already says "→ Mythic in N meals" when Mythic is next */
   function careShort(w, p) { var n = careNext(w, p); return n && n.meals ? '→ ' + n.next + ' in ' + n.meals + ' meal' + (n.meals === 1 ? '' : 's') : ''; }
   function stageLadder(w, p) { var ct = V2Render.careTarget(w, p, w.tip), th = ct.th, n = stageNames();
     return '<ol class="ip-ladder">' + th.map(function (v, i) { var sk = i > p.stage && i < 5 && v >= th[5]; /* meal-count-fix: stages the Mythic shortcut jumps over */ return '<li class="' + (i === p.stage ? 'on' : i < p.stage ? 'done' : '') + '">' + n[i] + ' <span class="muted">' + fmt(v) + (sk ? ' · skipped' : '') + '</span></li>'; }).join('') + '</ol>'; }
@@ -72,7 +82,7 @@
       roadBar(S, max, got ? care : null, got, 'Short road', fmt(S[5]) + ' care · ' + fmt(N[5] - S[5]) + ' less', false) +
       (care != null ? '<p class="small ip-mp-you"><b class="ip-mp-me ip-mp-dot"></b> #' + p.id + ' is here: ' + fmt(care) + ' care.</p>' : '');
     if (got) { var m = care != null ? mealsTo(R, care, sp, tip, S) : null; if (m) h += '<p class="small">#' + p.id + ' is ' + m + ' meal' + (m === 1 ? '' : 's') + ' from Mythic.</p>'; }
-    else if (mine && w && w.pets) { var best = null; w.pets.forEach(function (q) { if (V2Own.isLiving(q, who) && q.stage < 5 && (!R.raisedBy || !w.mythicGot || R.raisedBy(w, q)) && (!best || q.care > best.care)) best = q; });
+    else if (mine && w && w.pets) { var best = null; V2Own.ownerPets(w, who).forEach(function (q) { if (V2Own.isLiving(q, who) && q.stage < 5 && (!R.raisedBy || !w.mythicGot || R.raisedBy(w, q)) && (!best || q.care > best.care)) best = q; });
       if (best) { var bm = mealsTo(R, best.care, best.species, tip, R.petThresholds({}, best, tip)); h += '<p class="small ip-mp-tip">🎯 <b>Closest to unlocking it:</b> #' + best.id + (best.name ? ' ' + esc(best.name) : '') + ', ' + fmt(best.care) + ' / ' + fmt(N[5]) + ' care' + (bm ? ', about ' + bm + ' meal' + (bm === 1 ? '' : 's') + ' (one a day)' : '') + '.</p>'; } }
     if (full) h += '<ul class="ip-list small"><li><b>Raise it yourself.</b> It counts if the Mythic never left your wallet, or you fed more than half its care. A Mythic you bought, swapped or were gifted doesn\'t unlock the short road.</li>' +
       '<li><b>No stages skipped.</b> On the short road every stage comes sooner: Juvenile ' + fmt(S[2]) + ', Adult ' + fmt(S[3]) + ', Elder ' + fmt(S[4]) + '. Meals cost the same.</li>' +
@@ -229,15 +239,15 @@
     if (!box) { box = d.createElement('p'); box.id = 'ipNba'; box.className = 'small ip-nba'; var tabs = pp.querySelector('.pettabs'); pp.insertBefore(box, tabs ? tabs.nextSibling : pp.firstChild.nextSibling);
       box.addEventListener('click', function (e) { var a = e.target.closest('[data-ipnba]'), x = e.target.closest('.ip-x'); if (x) { ls('xcpets-ip-nba', String(day)); box.remove(); return; } if (!a) return; e.preventDefault();
         if (a.getAttribute('data-ipnba') === 'urgent') { var s = $('fSort'); s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); }
-        else { var fb = $('bFeedHungry'); if (fb) { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } }); }
+        else { var fb = $('bFeedHungry'); if (fb) { if (!fb.getClientRects().length) { if (!fb.disabled) fb.click(); } else { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } /* hungry-tile (Dec 3 2026 flow audit): Feed all hungry lives in the folded ⚙️ More, so scrolling to it was a dead tap; a hidden button is pressed instead (its Sign sheet shows the cost and Cancel) */ } }); }
     box.innerHTML = line + ' <button type="button" class="q ip-x" aria-label="Hide until tomorrow">✕</button>'; }
 
   // ------------------------------------------------------------------ item 3 + 4: chips and care line on the cards (+ detail)
   function decorateCards(w) { if (!w) return; d.querySelectorAll('#pets .pet.card[data-pid]:not([data-ipd])').forEach(function (c) { c.setAttribute('data-ipd', '1'); var id = +c.dataset.pid, p = w.byId[id]; if (!p) return;
     c.querySelectorAll('.chips .chip.warn').forEach(function (ch) { if (/neglected|starves/.test(ch.textContent)) { ch.setAttribute('data-ip', 'neglect'); ch.setAttribute('data-arg', id); ch.classList.add('ip-tap'); ch.setAttribute('role', 'button'); ch.tabIndex = 0; } });
-    var cl = c.querySelector('.bar + .small.muted'); if (cl && !p.dead) { var s = careShort(w, p); cl.insertAdjacentHTML('beforeend', (s ? ' <span class="ip-next">' + esc(s) + '</span>' : '') + q('care', id, 'Care and next stage')); } }); }
+    var cl = c.querySelector('.bar + .small.muted'); if (cl && !p.dead) { var s = careShort(w, p), md = mythicShort(w, p); cl.insertAdjacentHTML('beforeend', (s ? ' <span class="ip-next">' + esc(s) + '</span>' : '') + (md ? ' <span class="ip-myd">' + esc(md) + '</span>' : '') + q('care', id, 'Care and next stage')); } }); }
   function decorateDetail(w) { var di = $('dInfo'), t = $('dTitle'); if (!di || !w || di.querySelector('.ip-q[data-ip=care]')) return; var m = /#(\d+)/.exec((t && t.textContent) || ''); if (!m) return; var p = w.byId[+m[1]]; if (!p || p.dead) return;
-    var s = careShort(w, p); di.insertAdjacentHTML('afterbegin', '<p class="small ip-dcare">' + (s ? esc(s) + ' ' : '') + q('care', p.id, 'Care and next stage') + '</p>'); }
+    var s = careShort(w, p), md = mythicShort(w, p); di.insertAdjacentHTML('afterbegin', '<p class="small ip-dcare">' + (s ? esc(s) + ' ' : '') + (md ? '<span class="ip-myd">' + esc(md) + '</span> ' : '') + q('care', p.id, 'Care and next stage') + '</p>'); }
 
   // ------------------------------------------------------------------ item 5: 🧾 receipt chip
   function receipt() { var pd = $('pending'); if (!pd) return; var nav = d.querySelector('header.nav'), b = $('ipRcpt');
@@ -280,7 +290,7 @@
   function cemeteryLink() { if (!/cemetery\.html/.test(location.pathname)) return; var m = me(), st = $('status'); if (!m || $('ipCemMine') || !st) return;
     var p = d.createElement('p'); p.className = 'small'; p.id = 'ipCemMine'; p.innerHTML = '<a href="play.html?sort=urgent#petsPanel">🪦 My pets closest to dying ▸</a>'; st.parentNode.insertBefore(p, st.nextSibling); }
   function rankingMine() { var f = $('uxpFind'), go = $('uxpFindGo'), m = me(); if (!f || !go || $('ipMine') || !m) return; var a = d.createElement('button'); a.type = 'button'; a.id = 'ipMine'; a.className = 'q'; a.textContent = 'Jump to mine';
-    a.onclick = function () { var w = window.V2Mock && V2Mock.world ? V2Mock.world() : W(), best = null; if (w && w.pets) w.pets.forEach(function (p) { if (p.owner === m && !p.dead && (!best || p.care > best.care)) best = p; });
+    a.onclick = function () { var w = window.V2Mock && V2Mock.world ? V2Mock.world() : W(), best = null; if (w && w.pets) V2Own.ownerPets(w, m).forEach(function (p) { if (p.owner === m && !p.dead && (!best || p.care > best.care)) best = p; });
       if (!best) return; f.value = '#' + best.id; go.click(); }; go.insertAdjacentElement('afterend', a); }
   function coldQ() { if (!/archive\.html/.test(location.pathname)) return; var h = d.querySelector('main h1, main h2'); if (h && !h.querySelector('[data-ip=cold]')) h.insertAdjacentHTML('beforeend', ' ' + q('cold', null, 'What happens to them now?')); }
   function reloadTip() { var r = $('reload'); if (r && !r._ip) { r._ip = 1; r.title = 'Refresh from Bitcoin (new blocks every ~10 min)'; r.setAttribute('aria-label', 'Refresh from Bitcoin (new blocks every ~10 min)'); } }
@@ -297,7 +307,7 @@
     row.innerHTML = ' <a class="btn ghost" href="play.html#' + (p && p.owner === m && p.hungry && !p.dead ? 'act-feed-' + id + '-pet' : 'pet-' + id) + '">🍽️ Feed</a> <a class="btn ghost" href="rare-room.html#rare-room">🎲 Roll / gear</a> <a class="btn ghost" href="fight.html#battle-' + id + '">⚔️ Fight</a> <a class="btn ghost" href="breed.html#no-tail-motel">💞 Breed</a>'; a.insertAdjacentElement('afterend', row); }
 
   // ------------------------------------------------------------------ exports used by page code
-  window.IPQ = { q: q, open: open, close: close, careShort: careShort, careNext: careNext, careSheet: function (id) { return TIPS.care(id); },
+  window.IPQ = { q: q, open: open, close: close, careShort: careShort, careNext: careNext, mythicDays: mythicDays, mythicShort: mythicShort, careSheet: function (id) { return TIPS.care(id); },
     mythicQ: function (p) { return p && p.stage === 5 && !p.community ? q('mythicRank', null, 'Why is this Mythic\'s care lower?') : ''; },
     urgency: function (w, p) { if (p.dead || p.mythicCare || p.deathBlock == null) return Infinity; return p.deathBlock - (w ? w.tip : 0); } };
 

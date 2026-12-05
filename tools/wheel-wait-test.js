@@ -175,6 +175,7 @@ window.V2Wallet = { tracker: { list: () => __tracker }, label: () => 'XCP Wallet
     const errors = [];
     page.on('pageerror', e => errors.push(String(e)));
     await page.setContent(html, { waitUntil: 'domcontentloaded' });
+    await page.addScriptTag({ path: path.join(ROOT, 'js/v2-own.js') }); /* the shop asks V2Own (as every page loads it first) */
     await page.addScriptTag({ path: path.join(ROOT, 'js/v2-shop.js') });
     await page.evaluate(() => V2Shop.render(window.__w));
     await page.waitForSelector('#shopScene canvas');
