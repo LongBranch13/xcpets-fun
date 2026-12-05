@@ -3,7 +3,7 @@
  * tag and "1 in N", the meme caption and the luck line. 1200 x 630 (the link-preview size X and Telegram show whole).
  *   V2PullCard.canvas(o) -> <canvas>, V2PullCard.blob(o) -> Promise<Blob|null>
  *   o = { title, sub, tiers: [Common, Uncommon, Rare, Legendary counts], names: [4 tier names], colors: [4 css colours],
- *         best: [{ img: canvas (the pet's first frame), tag, name, odd }], cap, luck, dry }   (text fields are plain text) */
+ *         best: [{ img: canvas (the pet's first frame), tag, name, odd }], cap, luck, dry, noTally (no rarity chips: a Mythic card) }   (text fields are plain text) */
 (function (root) {
   'use strict';
   var W = 1200, H = 630, MEME = 'Bangers, Impact, "Arial Black", sans-serif', BODY = '600 22px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -19,7 +19,7 @@
     c.fillStyle = '#e6ddff'; c.font = BODY; var sub = plain(o.sub); if (sub) c.fillText(sub, W / 2, 118);
     /* tally: four chips */
     var T = o.tiers || [0, 0, 0, 0], N = o.names || ['Common', 'Uncommon', 'Rare', 'Legendary'], C = o.colors || ['#a9b8ad', '#3ddc84', '#5aa9ff', '#ffd166'], cw = 250, gap = 16, x0 = (W - (4 * cw + 3 * gap)) / 2;
-    [3, 2, 1, 0].forEach(function (t, k) { var x = x0 + k * (cw + gap), y = 140; c.fillStyle = '#000'; c.fillRect(x + 4, y + 4, cw, 60); c.fillStyle = '#140f24'; c.fillRect(x, y, cw, 60);
+    if (!o.noTally) [3, 2, 1, 0].forEach(function (t, k) { var x = x0 + k * (cw + gap), y = 140; c.fillStyle = '#000'; c.fillRect(x + 4, y + 4, cw, 60); c.fillStyle = '#140f24'; c.fillRect(x, y, cw, 60);
       c.strokeStyle = C[t]; c.lineWidth = 3; c.strokeRect(x + 1.5, y + 1.5, cw - 3, 57); c.fillStyle = C[t]; c.textAlign = 'left'; c.font = '700 20px system-ui, sans-serif'; c.fillText(N[t], x + 14, y + 37);
       c.textAlign = 'right'; c.font = '36px ' + MEME; c.fillText((T[t] || 0).toLocaleString('en-US'), x + cw - 14, y + 44); });
     /* best pulls */
