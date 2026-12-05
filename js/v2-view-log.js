@@ -28,7 +28,10 @@
   function rawSince(root, since) {
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 12000);
-    return fetch(root + '/xp/v1/sync?since=' + since, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
+    /* Dec 3 2026 (cheap-phone audit): '&dt=' too. Without it the server sent the whole Spam City market list (dex: ~690 KB of JSON,
+     * ~130 KB on the wire) with every page load, and this file only reads the burn rows. With dt the market part is the few tokens
+     * that changed since that block. Same rows. */
+    return fetch(root + '/xp/v1/sync?since=' + since + '&dt=' + since, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       clearTimeout(timer);
       return r.ok ? r.json() : null;
     }, function () { clearTimeout(timer); return null; });
@@ -44,7 +47,9 @@
     started = true;
     tip = w.tip | 0;
     (S.recentLog ? S.recentLog() : Promise.resolve(null)).then(function (pack) {
-      var from = pack ? pack.tip | 0 : (tip > 288 ? tip - 288 : 0);
+      /* tip - 287, not 288: the server keeps the last 288 blocks (tip - 287 .. tip) for a short answer; one block older and it sent the
+       * whole chain instead (~3.2 MB of JSON) */
+      var from = pack ? pack.tip | 0 : (tip > 287 ? tip - 287 : 0);
       return rawSince(root, from).then(function (ans) {
         var raw = ans ? S.rowsToLog((ans.rows && ans.rows.list) || []).filter(function (l) { return l.block > from; }) : [];
         var lines = (pack ? pack.log : []).concat(raw);

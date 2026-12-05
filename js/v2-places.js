@@ -13,6 +13,8 @@
     { id: 'spam', ico: '🛒', name: 'Spam City Games', url: 'shop.html', line: 'buy, sell, trade pets', pages: ['shop.html'],
       stations: [['🃏', 'Buy', 'shop.html#buy'], ['🏷️', 'Sell', 'shop.html#sell'], ['🔁', 'Trade', 'shop.html#trade'], ['🎁', 'Gift Wrap', 'shop.html#gift'], ['🏭', 'Token Press', 'shop.html#press']] },
     { id: 'raid', ico: '🐉', name: 'Raid Boss', url: 'raid.html', line: 'hit it together', pages: ['raid.html'] },
+    /* quest-board (Dec 3 2026, place audit): every Mythic on one board, send many at once */
+    { id: 'quests', ico: '🗺️', name: 'The Quest Board', url: 'quests.html', line: 'mythics, go fetch', pages: ['quests.html'] },
     { id: 'cemetery', ico: '🪦', name: 'Pet Cemetery', url: 'cemetery.html', line: 'rest in pixels', pages: ['cemetery.html'] },
     /* grinder-place (Jake Nov 25 2026, "It needs its own spot in places"): The Meat Grinder opens on My Pets (play.html#grinder opens the
      * Grinder screen from js/v2-grinder.js), so it has no page of its own to light up (pages: []) */

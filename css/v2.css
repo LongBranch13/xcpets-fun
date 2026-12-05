@@ -457,7 +457,7 @@ body #pets .pet.card{padding-bottom:44px}
 #hatchPanel{scroll-margin-top:130px} /* hatch-exit: clear the sticky header when 🥚 Hatch more jumps here */
 #shopScene,details.shop-all{scroll-margin-top:110px} /* flow-fixes: Rare Room jumps clear the sticky header */
 /* species-ranks-split: X Circus Kekimus (fight.html), The Rare Room (rare-room.html), Gooby's No-Tail Motel (breed.html) pages, built from templates/game.html; each keeps only its .split-main panel */
-body[data-split="fight"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="fight"] #app>section:not(.split-main):not(.split-keep),body[data-split="fight"] #app>p.split-play,body[data-split="rare"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="rare"] #app>section:not(.split-main):not(.split-keep),body[data-split="rare"] #app>p.split-play,body[data-split="breed"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="breed"] #app>section:not(.split-main):not(.split-keep),body[data-split="breed"] #app>p.split-play,body[data-split="raid"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="raid"] #app>section:not(.split-main):not(.split-keep),body[data-split="raid"] #app>p.split-play{display:none!important}
+body[data-split="fight"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="fight"] #app>section:not(.split-main):not(.split-keep),body[data-split="fight"] #app>p.split-play,body[data-split="rare"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="rare"] #app>section:not(.split-main):not(.split-keep),body[data-split="rare"] #app>p.split-play,body[data-split="breed"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="breed"] #app>section:not(.split-main):not(.split-keep),body[data-split="breed"] #app>p.split-play,body[data-split="raid"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="raid"] #app>section:not(.split-main):not(.split-keep),body[data-split="raid"] #app>p.split-play,body[data-split="quests"] main>section:not(#topBar):not(#gate):not(.split-keep):not(.split-main),body[data-split="quests"] #app>section:not(.split-main):not(.split-keep),body[data-split="quests"] #app>p.split-play{display:none!important}
 /* raids (branch raids): raid.html boss stage, HP bar, attack box, leaderboard */
 #raidBox .rd-stage{display:grid;grid-template-columns:minmax(160px,300px) 1fr;gap:18px;align-items:center;border:4px solid #1a0d1f;background:radial-gradient(ellipse at 50% 85%,#5a1a2a 0,#2b1640 55%,#140a1c 100%);color:#fff4d6;padding:16px;box-shadow:6px 6px 0 #1a0d1f}
 #raidBox .rd-event{background:radial-gradient(ellipse at 50% 85%,#7a5a10 0,#3a1a50 55%,#140a1c 100%)}
@@ -596,6 +596,7 @@ a.prarlink{text-decoration:none;color:inherit}a.prarlink .chip.prar{cursor:point
 /* rare-discover-1107: Legend / weird hatch badges (text flow, never over the art; no dropdowns) */
 .rare-badge{display:inline-flex;vertical-align:middle;align-items:center;gap:5px;box-sizing:border-box;max-width:100%;padding:4px 7px;margin:3px 2px;border:2px solid #b58cff;background:#2a1450;color:#f3e8ff;box-shadow:2px 2px 0 #090b13;font:bold 10px/1.4 monospace;letter-spacing:.3px;animation:rareShine 2.4s steps(6) infinite}
 .rare-badge.rare-legend{border-color:#ffcf3a;background:#3a2a06;color:#fff3b0}.rare-badge.rare-god{border-color:#7fe8ff;background:#0d1f3d;color:#e6fbff}.rare-badge.rare-weird{border-color:#7dff9a;background:#13351f;color:#dfffe8}
+.rare-badge.rare-shiny{border-color:#ffd166;background:linear-gradient(90deg,#3a2a06,#4a1f5c,#0d2f3d);color:#fff6c8}
 @keyframes rareShine{0%,80%{filter:none}90%{filter:brightness(1.45)}}
 @media(prefers-reduced-motion:reduce){.rare-badge{animation:none}}
 .pcard .rare-badge{font-size:11px}@media(max-width:520px){.rare-badge{font-size:9px;padding:3px 5px}}
@@ -636,6 +637,7 @@ body[data-split]:not([data-split="play"]) main>#topBar{order:1}
 @media (max-width:520px){.htray .htgo{padding:6px 8px;gap:8px}.htray .htn{font-size:8px}.htray .htbits{font-size:11px}.htray .htcta{font-size:15px;padding:2px 6px}}
 @media (prefers-reduced-motion:reduce){.htray,.htray .hticon{animation:none}}
 #packBox .pkluck{margin:0 auto 8px;padding:5px 10px;max-width:760px;background:#140f24;border:2px solid #000;box-shadow:3px 3px 0 #000;color:#e6ddff;line-height:1.5;text-align:center}#packBox .pkluck b{color:#ffd166}
+#packBox .pkdry{margin:-4px auto 8px;padding:4px 10px;max-width:760px;background:#1d1030;border:2px solid #000;box-shadow:3px 3px 0 #000;color:#f3e6ff;line-height:1.5;text-align:center}#packBox .pkdry b{color:#c99bff}
 #packBox .pkbest{margin:0 0 10px;padding:8px;background:linear-gradient(180deg,#22163a,#140f24);border:3px solid #000;box-shadow:4px 4px 0 #000}
 #packBox .pkbh{font-family:var(--meme,Bangers,Impact,sans-serif);font-size:22px;letter-spacing:1px;color:#ffd166;text-shadow:2px 2px 0 #000;text-align:center;margin-bottom:6px}
 #packBox .pkbrow{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;justify-content:safe center;scrollbar-width:thin}
@@ -712,3 +714,21 @@ html.viewonly #pkiStar{display:none} /* box-reveal-1124: starring is for the wal
 #packBox.pkkeepm .packgrid.pkhaspick .egg.pkcard:not(.picked):not(.pkauto) .pkcheck{border-color:#ff5a5a}
 #packBox.pkkeepm .packgrid.pkhaspick .egg.pkcard:not(.picked):not(.pkauto) .pkcheck::after{content:'🗑'}
 #packBox #packDiscard.pkrest:not(:disabled){background:#7a2323;border-color:#ff5a5a;color:#fff}
+/* need-badge (Dec 3 2026): each My Pets card says its one need in big type, under the sprite */
+.pet.card .need{display:block;margin:4px 0 2px;font:10px/1.2 var(--pixel);letter-spacing:.5px;text-align:center;padding:5px 4px;border:2px solid #000;border-radius:5px;color:#16141f;background:#9fe0b4;box-shadow:2px 2px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pet.card .need-egg{background:#ffd34d}.pet.card .need-hungry{background:#ff8a5b}.pet.card .need-starve{background:#ff4d4d;color:#fff;animation:needPulse 1.2s ease-in-out infinite}
+.pet.card .need-fed{background:#2e4a36;color:#e9f3ea}.pet.card .need-myth{background:#c9a7ff}.pet.card .need-quest{background:#3b3357;color:#e9f3ea}
+.pet.card .need-pend{background:#7fd3ff}.pet.card .need-zb{background:#9bd36a}
+@keyframes needPulse{50%{filter:brightness(1.25)}}
+@media (prefers-reduced-motion:reduce){.pet.card .need-starve{animation:none}}
+.mps-card .pet.card .need{font-size:13px;padding:8px 6px;margin:8px auto 4px;max-width:260px}
+/* quick-chips (Dec 3 2026): All / Eggs / Hungry / Mythic / Starred above the Find box */
+.petchips{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:6px 0 8px;padding:0 2px 4px}.petchips::-webkit-scrollbar{display:none}
+.petchip{flex:0 0 auto;font:700 13px/1 inherit;font-family:inherit;min-height:36px;padding:6px 11px;white-space:nowrap;border:2px solid #000;border-radius:999px;background:#1f2b22;color:#e9f3ea;box-shadow:2px 2px 0 #000;cursor:pointer}
+.petchip.on{background:#e9f3ea;color:#16141f}
+.petchip:focus-visible{outline:3px solid var(--acc2,#ffd23f);outline-offset:2px}
+/* pets-first (Dec 3 2026): Play with living pets = Today, then My Pets, then the rest. The same boxes, only their order changes. */
+html.pets-first main{display:flex;flex-direction:column}
+html.pets-first main>*{order:3}
+html.pets-first main>#mainTop{order:1}
+html.pets-first main>#app{order:2}
