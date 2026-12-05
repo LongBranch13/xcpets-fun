@@ -1906,7 +1906,7 @@
     $('nwNote').innerHTML = note; $('nwNote').hidden = !note;
     $('nwCancel').onclick = function () { close('nwBox'); };
     if ($('nwConnect')) $('nwConnect').onclick = function () { close('nwBox'); var wc = $('wconnect'); if (wc) wc.click(); };
-    if ($('nwPlan')) $('nwPlan').onclick = function () { var a = ME || ''; if (a) { var err = XcpHandoff.start(a); if (!err) return close('nwBox'); } close('nwBox'); $('nwView').onclick(); };
+    if ($('nwPlan')) $('nwPlan').onclick = function () { close('nwBox'); if (XcpHandoff.startSheet) XcpHandoff.startSheet(ME || ''); else if (!ME || XcpHandoff.start(ME)) $('nwView').onclick(); };
     $('nwView').onclick = function () { close('nwBox'); var av = $('addrView'), inp = $('avAddr'); if (av) { av.hidden = false; try { av.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { } } if (inp) try { inp.focus({ preventScroll: true }); } catch (e) { } };
     var SR = window.XcpStartReal; $('nwMsg').innerHTML = msg + (SR && !ME && !SR.walletIn() ? SR.html() : ''); /* new-player audit (Dec 3 2026): no wallet in this browser yet = the three steps to play for real */ open('nwBox'); }
   function viewOnly() { return !!(ME && window.V2View && window.V2View.viewOnly()); }
