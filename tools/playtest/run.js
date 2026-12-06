@@ -454,7 +454,8 @@ const go = H.pg.locator('.mgr-bg button.mgr-go').first();
     if (!(await H.sheet()) && await H.pg.locator('.sg-bg').count()) { /* the sheet asks for a tick before its go button works: tick, then press the button inside it */
       await H.pg.locator('.sg-bg #sgSure').check({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet tick: ' + e.message.split('\n')[0]));
       await H.pg.locator('.sg-bg [data-sg=all]').click({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(500); }
-    else if (!(await H.sheet())) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
+    /* no safety sheet: nothing to press. The wind-up (~3 s) then opens the confirm sheet by itself; pressing any 'Yes' / 'Continue' on the page
+     * here hit a button under that sheet as it opened (Dec 6 2026, button-blocked by #confirmBox) */
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
