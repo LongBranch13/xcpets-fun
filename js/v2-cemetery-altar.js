@@ -22,6 +22,8 @@
   var A = { ctx: null, grave: null, mine: [], offered: [], gear: [0, 0, 0, 0], stash: [0, 0, 0, 0], filt: 'all', shown: PAGE, fx: [], flares: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tally: 0, raf: 0, rise: null, sample: '', lastMile: -1, sound: false, ask: null, shown0: 0 };
 
   try { A.sound = localStorage.getItem('xcpets-cem-sfx') === 'on'; } catch (e) {}
+  /* Dec 4 2026 (one sound switch): the altar's 🔊 is the site's one switch (V2Sound effects), one shared engine and volume */
+  function sndOn() { return window.V2Sound ? V2Sound.on('fx') : A.sound; }
 
   /* raise-freeze (Nov 28 2026, Jake: "it was slow then froze" tapping ripe Legendaries): restarting a CSS animation with
    * el.classList.remove(c); void el.offsetWidth; el.classList.add(c) forces the browser to lay out the WHOLE page right there, and the
@@ -59,9 +61,9 @@
 
   /* ---------------------------------------------------------------- sound (muted by default) ---------------------------------------------------------------- */
   var AC = null;
-  function tone(f, d, at, type, vol) { if (!A.sound) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
+  function tone(f, d, at, type, vol) { if (!sndOn()) return; try { AC = (window.V2Sound && V2Sound.ctx()) || AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f * 0.5), t + d); g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
+    o.connect(g); g.connect((window.V2Sound && V2Sound.out()) || AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
   var SFX = { offer: function (tier) { tone(330 + tier * 110, 0.09); tone(220 + tier * 80, 0.14, 0.08); }, smoke: function () { tone(140, 0.18, 0, 'triangle', 0.04); }, gore: function (tier) { tone(120 + tier * 40, 0.12, 0.1, 'sawtooth', 0.04); tone(70, 0.18, 0.1, 'square', 0.04); },
     mile: function () { [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.1, i * 0.07); }); }, back: function () { tone(180, 0.08); },
     rise: function () { tone(70, 0.6, 0, 'sawtooth', 0.05); [196, 233, 294, 392].forEach(function (f, i) { tone(f, 0.18, 0.7 + i * 0.12); }); } };
@@ -290,7 +292,7 @@
    * 2 Review & sign (what you give up, what you get, the cost, then the burns), 3 Rise (dig up the grave, the meme card). Rules text sits behind "How it works".
    * Same ids, same engine calls and the same burn path as before: only the layout and the effects changed. */
   function shell() { var g = A.grave, sa = A.ctx.shortAddr, ME = A.ctx.ME, V = A.ctx.V, b = bk(), hw = V.cemHw(b), pub = V.cemPublic(b), disc = !!(V.cemTokenOfferOn && V.cemTokenOfferOn(b));
-    return '<div class="alt-head"><h2 class="alt-title">🩸 Sacrifice for ' + esc(g.name) + '</h2><div class="alt-tools"><button type="button" class="q" id="altHelpB" aria-expanded="false" aria-controls="altHelp">ⓘ How it works</button><button type="button" class="q" id="altSnd" aria-pressed="' + A.sound + '" title="Sound">' + (A.sound ? '🔊' : '🔇') + '</button><button type="button" class="q" id="altX" aria-label="Close the seance">✕</button></div></div>' +
+    return '<div class="alt-head"><h2 class="alt-title">🩸 Sacrifice for ' + esc(g.name) + '</h2><div class="alt-tools"><button type="button" class="q" id="altHelpB" aria-expanded="false" aria-controls="altHelp">ⓘ How it works</button><button type="button" class="q" id="altSnd" aria-pressed="' + sndOn() + '" title="Sound (one switch for the whole site)">' + (sndOn() ? '🔊' : '🔇') + '</button><button type="button" class="q" id="altX" aria-label="Close the seance">✕</button></div></div>' +
       '<p class="small alt-who">Raising <b>' + esc(g.name) + '</b> <span class="muted">#' + g.id + ' · ' + esc(g.spl || '') + ' · ' + (g && g.resurrected ? 'God' : (g && (g.mythic || (A.ctx.w.byId[g.id] && (A.ctx.w.byId[g.id].mythicCare || A.ctx.w.byId[g.id].stage >= 5)))) ? 'Mythic' : TL[g.tier]) + ' · owner ' + esc(sa(g.owner)) + (ME && g.owner === ME ? ' (you)' : '') + '</span></p>' +
       hsBanner() + fadeLine() +
       (hw ? '<p class="small alt-hw" id="altHwRow"><span class="alt-hwb" id="altHwB">🎃 Night of the Dead: offerings count 1.5 times (blocks ' + V.CEM.HW_FROM + ' to ' + V.CEM.HW_TO + ')</span></p>' : '') +
@@ -605,7 +607,7 @@
   function dropAt(ev) { var L = [A.cv, A.dockOn ? document.getElementById('altDockCv') : null]; for (var i = 0; i < L.length; i++) { if (!L[i]) continue; var r = L[i].getBoundingClientRect(); if (r.width && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return r; } return null; }
   function bind(el) { var R = A.ctx.R;
     el.querySelector('#altX').onclick = close; var cn = el.querySelector('#altConn'); if (cn) cn.onclick = function () { connect(); };
-    el.querySelector('#altSnd').onclick = function () { A.sound = !A.sound; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
+    el.querySelector('#altSnd').onclick = function () { A.sound = !sndOn(); if (window.V2Sound) V2Sound.speaker(A.sound); else try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
     el.querySelector('#altClr').onclick = function () { if (A.run && A.run.busy) return; A.run = null; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.rise = null; A.lastMile = -1; A.dc = null; A.drips = []; [0, 1, 2, 3].forEach(function (i) { document.getElementById('altG' + i).textContent = 0; }); SFX.back(); renderAll(); kick(); };
     var sp = el.querySelector('#altSpare'); if (sp) sp.onclick = function () { if (A.run && A.run.busy) return; var L = A.offered.filter(function (o) { return o.kind === 'pet' && !o.held; }); if (L.length) takeBack(L[L.length - 1].id); else toast('Nothing on the altar to spare'); };
     el.querySelector('#altMore').onclick = function () { A.shown += PAGE; renderTiles(); };
