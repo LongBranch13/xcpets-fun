@@ -10,6 +10,13 @@
 })(typeof window !== 'undefined' ? window : this, function () {
   'use strict';
   var ROWS = [
+    { block: 978985, day: '2026-12-06', kind: 'new', icon: '🐣', title: 'Buy and hatch in one burn', line: 'A new egg can arrive already hatched: the egg and its first meal in one burn.', href: 'play.html' },
+    { block: 978985, day: '2026-12-06', kind: 'new', icon: '🎽', title: 'Play prizes and gear crates', line: 'Every raid hitter and both sides of a finished fight get a Pantry meal. Daily Loot can drop a gear crate, and a beaten raid boss drops gear for the top 3.', href: 'raid.html' },
+    { block: 978985, day: '2026-12-06', kind: 'new', icon: '💌', title: 'Breed asks last a week', line: 'An ask at Gooby\'s stays open 7 days. If nobody answers, what you paid goes back into your Pantry.', href: 'breed.html' },
+    { block: 978925, day: '2026-12-05', kind: 'fix', icon: '👛', title: 'No double burn after a lost send', line: 'If the wallet window closes before you see it finish, the game checks the chain first, so the same burn is never sent twice.', href: '' },
+    { block: 978880, day: '2026-12-05', kind: 'fix', icon: '📖', title: 'The Guide matches the rules', line: 'Every price and number in the Guide is read from the real game rules and checked on every change.', href: 'rules-short.html' },
+    { block: 978800, day: '2026-12-04', kind: 'new', icon: '🎉', title: 'Results the moment the block lands', line: 'Your hatches, fights and breeds pop up when the block arrives, with share cards for big pulls and a days-to-Mythic line on every pet.', href: 'play.html' },
+    { block: 978760, day: '2026-12-04', kind: 'fix', icon: '📱', title: 'Faster on cheap phones', line: 'No double downloads, lighter pages and pet pictures drawn off the main screen.', href: '' },
     { block: 978740, day: '2026-12-04', kind: 'new', icon: '✨', title: 'Shiny Legendaries and breed mutants', line: 'Breeding can now throw a mutant, Legendaries can come out Shiny, and your first Mythic pays some of its meals back.', href: 'pets.html' },
     { block: 978660, day: '2026-12-03', kind: 'fix', icon: '🛡️', title: 'One check before every burn', line: 'Every burn is checked against the real game rules before your wallet even opens. If it would do nothing, it is stopped and nothing is signed.', href: 'rules-short.html' },
     { block: 978640, day: '2026-12-03', kind: 'fix', icon: '⛏️', title: 'Burns confirm again', line: 'The network fee now follows what Bitcoin miners take this hour, so burns stop sitting stuck for hours.', href: '' },
