@@ -156,6 +156,21 @@ function createServer(opts) {
       }, () => send(req, res, 200, { v: 1, ok: false, error: 'failed' }, H));
       return;
     }
+    /* Lean pages (Dec 4 2026, places.js): GET /xp/v1/place/<name>?view=&me=&id=&kind=&cnt= -> one screen's data from the check
+     * service's world. Answers change every block, so they are never cached by browsers; the service keeps its own per-block copy. */
+    const pl = /^\/xp\/v1\/place\/([a-z]{2,12})$/.exec(p);
+    if (pl) {
+      const H = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
+      const me = u.searchParams.get('me') || '';
+      if (me && !/^[13bm][1-9A-HJ-NP-Za-km-z]{20,62}$|^bc1[02-9ac-hj-np-z]{8,87}$/.test(me)) { send(req, res, 400, { v: 1, ok: false, error: 'bad request' }, H); return; }
+      const q = {}; let bad = false, n = 0;
+      u.searchParams.forEach((v, k) => { if (k === 'me' || k === 'cb') return; if (++n > 8 || !/^[a-z]{1,8}$/.test(k) || v.length > 40 || !/^[0-9A-Za-z._-]*$/.test(v)) bad = true; else q[k] = v; });
+      if (bad) { send(req, res, 400, { v: 1, ok: false, error: 'bad request' }, H); return; }
+      if (typeof opts.place !== 'function') { send(req, res, 200, { v: 1, ok: false, error: 'off' }, H); return; }
+      Promise.resolve(opts.place(pl[1], q, me)).then(a => send(req, res, 200, Object.assign({ v: 1 }, a || { ok: false, error: 'failed' }), H),
+        () => send(req, res, 200, { v: 1, ok: false, error: 'failed' }, H));
+      return;
+    }
     /* Live push (Nov 28 2026): an open page keeps one Server-Sent Events stream and hears about a new block within seconds, instead of
      * waiting for its 60 s poll. Each message is { tip, ck, world, rsig } (numbers and the public rules signature). Bounded: XP_LIVE_MAX
      * streams in all, 8 per address, each closed after 30 minutes (the browser opens it again by itself). Pages keep polling as before. */
