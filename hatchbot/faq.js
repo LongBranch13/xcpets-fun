@@ -79,7 +79,7 @@ export const FAQ = [
     "Pets must be Juvenile or older and fed; one fight per pet per day.",
     "The loser can lose one worn piece of gear (★ pieces never)."] },
   { id: "breed", also: "times", re: /\b(breed\w*|bred|babies|baby|hybrids?|motel|goody'?s|mate|mating)\b|pet:breed/, url: H + "#g-8-breeding", a: [
-    "Two Adult-or-older pets can breed for {$135=C.breed} XCPETS (pet:breed:A:B, or at Goody's Motel), and the baby arrives as an Egg.",
+    "Two Adult-or-older pets can breed for {$135=C.breed} XCPETS (pet:breed:A:B, or at Gooby's Motel), and the new pet arrives as an Egg.",
     "Each pet can breed {6=V.BREED_CAP_V2} times, {1008=V.BREED_COOLDOWN} blocks (a week) apart. If the partner is someone else's, they accept for another {$135=C.breed}.",
     "Two different species often make a hybrid."] },
   { id: "mythic", def: [[/\bmythics?\b/, "Mythic is the last stage a pet grows into. Mythics never eat and never starve."]], re: /\bmythics?\b/, url: H + "#g-4-feed-and-grow-to-mythic", a: [
