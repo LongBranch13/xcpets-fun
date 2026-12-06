@@ -90,7 +90,7 @@
     if (dipPending()[p.id]) return '<small class="qc-dipped">💦 dip waiting to confirm</small>';
     if (I.why || dipCapWhy(p, b)) return ''; return '<button type="button" class="qc-dip" data-dip="' + p.id + '" title="Burn ' + I.cost + ' XCPETS: cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks">🛁 DIP ' + I.cost + '</button>'; }
   /* pets with a pet:dip burn sent but not confirmed yet (sendBlock refuses a second one; the buttons say so before anyone presses) */
-  function dipPending() { var o = {}, U = window.V2UI; try { (U && U.myPendingTags ? U.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
+  function dipPending() { var o = {}, U = window.V2UI; try { (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
   /* dipGo(ids, done): the one Pool Dip path (My cooldowns DIP, the pool sheet in js/v2-motel-match.js, Dip all). Every pet is judged again with
    * dipInfo at the next block; the burns go through V2UI.confirmPlans (sendBlock pre-sign checks, price at the next block). After signing, the pet
    * cannonballs into Gooby's pool (V2Motel.splash). */
