@@ -14,7 +14,8 @@ const ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROO
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 
 /* not sheets and not scenes, on purpose */
-const EXEMPT = { '#xcpMaint': 'the maintenance screen: nothing else may show', '.reveal': 'base class; .reveal.on is in SHEETS' };
+const EXEMPT = { '#xcpMaint': 'the maintenance screen: nothing else may show', '.reveal': 'base class; .reveal.on is in SHEETS',
+  '.cl-sheet': 'lean Cemetery only (cemetery-lean.html): that page loads no js/v2-dock.js and has no other overlay to stack with' };
 
 function load() { const timers = []; const win = { document: { readyState: 'complete', documentElement: { clientHeight: 800, style: { setProperty() {} }, classList: { toggle() {} } }, body: {}, querySelectorAll: () => [], addEventListener() {} },
   innerHeight: 800, getComputedStyle: () => ({}), requestAnimationFrame: f => f(), addEventListener() {}, setInterval: (f) => { timers.push(f); return timers.length; }, clearInterval() {},

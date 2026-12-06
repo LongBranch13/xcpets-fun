@@ -131,7 +131,7 @@ const tagText = h => /^[0-9a-f]+$/i.test(h || '') && (h.length % 2 === 0) ? Buff
   ok(/SP\.serverShop\(\)/.test(sa) && /SP\.publishedShop\(\)/.test(sa) && /function deviceBook\(\) \{[^\n]*bookInputs\(\)\.then\(replayBook\)/.test(sa), 'Spam City takes the server order book or the published one, and replays in the browser only without both');
   ok(/if \(ready \|\| off\(\)/.test(sp), 'a finished device check is used directly');
   ok(/serverReady \|\| !last/.test(sp), 'the device check does not warm up while the server check is ready');
-  ok(/var viewGate = viewOk\(VS\) && !!V2Split\.checkPlans;/.test(wl) && /function viewOk\(VS\) \{ return !!\(VS && VS\.view && !VS\.stale && window\.V2Split\); \}/.test(wl) && /!VS\.verified && !viewGate/.test(wl), 'the wallet lets the published view through to checkPlans');
+  ok(/function planChecker\(\) \{ if \(window\.V2Split && V2Split\.checkPlans\) return V2Split;/.test(wl) && /viewGate = !!\(VS && VS\.view && !VS\.stale && CK\);/.test(wl) && /!VS\.verified && !viewGate/.test(wl), 'the wallet lets the published view through to checkPlans (V2Split first; a lean page with no V2Mock uses XcpLean)');
   fs.rmSync(data, { recursive: true, force: true });
   console.log(`server-check-test: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
