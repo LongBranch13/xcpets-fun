@@ -46,7 +46,7 @@
     ['sc', '⭐ Pet Score', 'high to low', 'low to high', function (w, p) { return [score(w, p)]; }],
     /* hatch-review-tiers-1103 (owner Nov 3 2026): Rarity = hatch tier, then the 💎 Rarity score shown on the card (PetScore trait rarity, high first),
      * Power only as a tie-break. It used to be [tier, power], so inside one tier the cards ran by Power and the Rarity numbers jumped around. */
-    ['rar', '💎 Rarity', 'high to low', 'low to high', function (w, p) { return [tier(p), rbits(w, p), power(p)]; }],
+    ['rar', '💎 Rarity', 'high to low', 'low to high', function (w, p) { return [window.XcFind ? XcFind.rank(p) : tier(p), rbits(w, p), power(p)]; }], /* Dec 6 2026 audit: Mythic / God / Mythic God above Legendary (js/xc-find.js rank), the same order on every screen */
     ['stage', '🌱 Stage', 'Mythic first', 'youngest stage first', function (w, p) { return [p.stage || 0, p.care || 0]; }, function (w, p) { return '🌱 ' + (p.stageName || ''); }],
     ['sp', '🧬 Species', 'A to Z', 'Z to A', null],
     ['age', '🎂 Age', 'oldest first', 'youngest first', function (w, p) { return [-(p.hatchBlock || 0), -p.id]; }, function (w, p) { return '🎂 ' + (p.ageDays || 0) + ' days'; }],

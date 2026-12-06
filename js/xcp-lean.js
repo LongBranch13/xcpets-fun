@@ -35,14 +35,21 @@
   }
   function noteTip(t, chain) { t = Number(t) || 0; chain = Number(chain) || 0; var up = t > last.tip; if (t > last.tip) last.tip = t; if (Math.max(t, chain) > last.chainTip) last.chainTip = Math.max(t, chain); return up; }
   /** place(name, query) -> Promise<{ ok, tip, ... } | { ok: false, error }>. Asks twice (a block can land mid-answer: the server says 'not ready' for a moment). */
-  function place(name, query, tries) {
+  /* Dec 6 2026 (live probe right after the server update): the game server's check world is reloading for a few minutes now and then (a
+   * restart, new rules, a big build), and it answers 'not ready' meanwhile. Three tries 1.5 s apart gave up at once and left a player on an
+   * error. A 'not ready' answer is now asked again patiently (about 2 minutes in all, onWait(n, secs) tells the page), a slow or missing
+   * answer still 3 times. */
+  var WAIT = [1500, 3000, 5000, 8000, 10000, 15000, 15000, 20000, 20000, 20000];
+  function place(name, query, onWait, n) {
     var b = base(); if (!b) return Promise.resolve({ ok: false, error: 'no server' });
     var parts = [], k, m = me(); if (m) parts.push('me=' + encodeURIComponent(m));
     for (k in query || {}) if (query[k] != null && query[k] !== '') parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(String(query[k])));
-    tries = tries == null ? 3 : tries;
+    n = n || 0;
     return getJson(b + '/xp/v1/place/' + name + (parts.length ? '?' + parts.join('&') : ''), SERVER_MS).then(function (j) {
       if (j && j.ok) { noteTip(j.tip); last.mempool = Array.isArray(j.mempool) ? j.mempool : []; last.at = Date.now(); return j; }
-      if (j && (j.error === 'not ready' || j.error === 'slow' || j.error === 'offline') && tries > 1) return new Promise(function (r) { setTimeout(r, 1500); }).then(function () { return place(name, query, tries - 1); });
+      var again = j && (j.error === 'not ready' ? n < WAIT.length : (j.error === 'slow' || j.error === 'offline') && n < 2);
+      if (again) { var ms = WAIT[n]; if (typeof onWait === 'function') { try { onWait(n + 1, Math.round(ms / 1000), j.error); } catch (e) { } }
+        return new Promise(function (r) { setTimeout(r, ms); }).then(function () { return place(name, query, onWait, n + 1); }); }
       return j || { ok: false, error: 'failed' };
     });
   }

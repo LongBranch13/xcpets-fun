@@ -86,6 +86,7 @@
     strip = d.createElement('div'); strip.id = 'topStrip'; stripIn = d.createElement('div'); stripIn.className = 'ts-in'; strip.appendChild(stripIn);
     var h = +ls(SKEY) || +ls('xcpets-topstrip-h:any') || 0; if (h > 0 && h < 260) strip.style.minHeight = h + 'px'; /* this page's last height, else any page's */
     hdr.parentNode.insertBefore(strip, hdr.nextSibling);
+    statusChip();
     var save = function () { var ih = Math.round(stripIn.getBoundingClientRect().height); try { if (ih > 0) { localStorage.setItem(SKEY, String(ih)); localStorage.setItem('xcpets-topstrip-h:any', String(ih)); } else localStorage.removeItem(SKEY); } catch (e) { } };
     /* the reserved height is let go the moment the real bars fill it (or after 40 s, if they never come) */
     var release = function () { if (strip.style.minHeight) strip.style.minHeight = ''; };
@@ -94,6 +95,30 @@
     d.addEventListener('visibilitychange', function () { if (d.hidden) save(); }); w.addEventListener('pagehide', save);
     return stripIn;
   }
+  /* one status chip (Dec 4 2026, Jake: the audits promised to clean the banners up; the flow audit's "one status chip instead of 5-6 phone
+   * banners"). On a phone the strip stacked the no-wallet hint, the world bar, the season countdown, the halving ribbon, the Fire Sale and the
+   * status line: ~200 px before the game. They fold into one tappable line now ("🟢 978,760 · ❄️ Season in ~2d · 👑 Halving 3 ▾"); a tap opens
+   * them all. Warnings stay out of the fold and in full view: an old page (#v2stale), an update to load (#v2upd), slow data (#dataLagBar), and
+   * the status line's own text whenever it is not plain "Up to date". Wider screens keep every bar (css/header.css, .ts-chip). Display only. */
+  var FOLD = ['ccBar', 'statusLine', 'splitViewBar', 'fireSale', 'seasonBar', 'halvingRibbon'], chipEl = null, chipQ = 0;
+  function txt(e) { return String((e && (e.innerText || e.textContent)) || '').replace(/\s+/g, ' ').trim(); }
+  function off(e) { return !e || e.hidden || (e.style && e.style.display === 'none'); }
+  function chipParts() { var out = [], e;
+    e = d.getElementById('statusLine'); if (!off(e)) { var t = txt(e), m = /^(🟢|🟡|🟠|🔴|⚪)?\s*Up to date\s*·\s*block\s*([\d,]+)$/.exec(t); if (e.classList) e.classList.toggle('ts-warn', !m); if (m) out.push((m[1] || '🟢') + ' ' + m[2]); } /* anything but plain Up to date stays in full view (ts-warn) */
+    e = d.getElementById('fireSale'); if (!off(e)) out.push('🔥 Fire Sale' + (e.dataset && e.dataset.live ? ' on' : ' soon'));
+    e = d.getElementById('seasonBar'); if (!off(e)) { var sm = /\((~[^)]+)\)/.exec(txt(e)); out.push('❄️ Season' + (sm ? ' in ' + sm[1] : '')); }
+    e = d.getElementById('halvingRibbon'); if (!off(e)) { var hm = /Halving\s*(\d+)/i.exec(txt(e)); out.push('👑 ' + (hm ? 'Halving ' + hm[1] : 'Halving')); }
+    e = d.getElementById('ccBar'); if (!off(e)) out.push('📱 No wallet?');
+    return out; }
+  function chipPaint() { chipQ = 0; if (!chipEl) return; var parts = chipParts(), open = d.documentElement.classList.contains('ts-open');
+    var t = parts.join(' · '), a = open ? '▴' : '▾'; if (chipEl._t !== t + a) { chipEl._t = t + a; chipEl.textContent = ''; var sp = d.createElement('span'); sp.className = 'ts-t'; sp.textContent = t; var ar = d.createElement('b'); ar.textContent = a; chipEl.appendChild(sp); chipEl.appendChild(ar); } chipEl.hidden = !parts.length;
+    chipEl.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  function statusChip() { if (chipEl) return; chipEl = d.createElement('button'); chipEl.type = 'button'; chipEl.className = 'ts-chip'; chipEl.id = 'tsChip'; chipEl.hidden = true;
+    chipEl.title = 'Game news and status: tap to show or hide'; strip.insertBefore(chipEl, stripIn);
+    chipEl.addEventListener('click', function () { d.documentElement.classList.toggle('ts-open'); try { sessionStorage.setItem('xcpets-ts-open', d.documentElement.classList.contains('ts-open') ? '1' : ''); } catch (e) { } chipPaint(); });
+    try { if (sessionStorage.getItem('xcpets-ts-open')) d.documentElement.classList.add('ts-open'); } catch (e) { }
+    if (w.MutationObserver) new MutationObserver(function () { if (!chipQ) chipQ = setTimeout(chipPaint, 250); }).observe(stripIn, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'style', 'data-live'] });
+    setInterval(chipPaint, 3000); chipPaint(); }
   function mount(el) { var t = topStrip(); if (!t) return false; if (el.parentNode !== t) t.appendChild(el); return true; }
   /* main top (Nov 26 2026, smooth load, round 2): the cards that late scripts put at the very top of the page body (Play's Today card, the
    * Pantry, the Town bar, the Doom sign, the phone quick links, the tutorial row) arrived one by one between 0.3 s and 2.4 s, each pushing the
@@ -138,7 +163,7 @@
     var save = function () { var o = {}; for (var i = 0; i < els.length; i++) { var h = Math.round(kFill(els[i])); if (h > 0) o[els[i].id] = h; } try { localStorage.setItem(KKEY, JSON.stringify(o)); } catch (e) { } };
     d.addEventListener('visibilitychange', function () { if (d.hidden) save(); }); w.addEventListener('pagehide', save); }
   var kGo = function () { try { kWatch(); } catch (e) { } }; if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', kGo); else kGo();
-  w.XcpTopStrip = { mount: mount, mountMain: mountMain };
+  w.XcpTopStrip = { mount: mount, mountMain: mountMain, chipParts: chipParts, FOLD: FOLD };
   /* other scripts' "Connect to burn" buttons go through the chip, so every page has one way in */
   w.XcpHeader = { connect: function () { if (chip) { try { chip.scrollIntoView({ block: 'nearest' }); } catch (e) { } } connect(); }, paint: function () { paintChip(); }, need: need };
 
