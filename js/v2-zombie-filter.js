@@ -26,8 +26,10 @@
     m.v.set('ok', ok); return ok; }
   /** info(w, p, b, me): { feral, hungerLeft, crumbleIn, left, hungry, soon } for a zombie, null for any other pet. */
   function info(w, p, b, me) { var o = view(w, p, b); if (!o) return null; var v = V(), on = !!(v.cemOn && v.cemOn(b));
-    var hungry = on && !!me && p.owner === me && hasMeal(w, me, b);
-    return { feral: !!o.feral, hungerLeft: o.hungerLeft, crumbleIn: o.crumbleIn, left: o.feral ? o.crumbleIn : o.hungerLeft, hungry: hungry, soon: o.crumbleIn <= SOON }; }
+    /* sort-filter audit (Dec 6 2026): a Mythic-fed zombie never hungers or crumbles (cemView gives null clocks). null <= 144 is true in JS, so
+     * every one of them showed as 'Crumbling soon' and 'Hungry', and sorted as the most urgent. No clock = never hungry, never soon, last. */
+    var cured = o.crumbleIn == null && o.hungerLeft == null, hungry = !cured && on && !!me && p.owner === me && hasMeal(w, me, b);
+    return { feral: !!o.feral, cured: cured, hungerLeft: o.hungerLeft, crumbleIn: o.crumbleIn, left: o.feral ? o.crumbleIn : o.hungerLeft, hungry: hungry, soon: o.crumbleIn != null && o.crumbleIn <= SOON }; }
   /** match(kind, w, p, b, me): does pet p pass the zombie filter kind ('' or null = no filter)? */
   function match(kind, w, p, b, me) { if (!kind) return true; var z = info(w, p, b, me); if (!z) return false;
     return kind === 'all' ? true : kind === 'hungry' ? z.hungry : kind === 'feral' ? z.feral : kind === 'soon' ? z.soon : true; }
@@ -36,7 +38,9 @@
     (pets || []).forEach(function (p) { var z = info(w, p, b, me); if (!z) return; c.all++; if (z.hungry) c.hungry++; if (z.feral) c.feral++; if (z.soon) c.soon++; }); return c; }
   /** comparator(w, b): zombies first, least time left before dust first (= feral first, then fewest blocks to feral), ties and other pets by pet number. */
   function comparator(w, b) { return function (a, c) { var x = view(w, a, b), y = view(w, c, b);
-    if (x && !y) return -1; if (y && !x) return 1; if (x && y) return (x.crumbleIn - y.crumbleIn) || a.id - c.id; return a.id - c.id; }; }
+    if (x && !y) return -1; if (y && !x) return 1; if (x && y) { var d = (x.feral ? 0 : 1) - (y.feral ? 0 : 1); if (d) return d; var l = lft(x), m = lft(y); return (l < m ? -1 : l > m ? 1 : 0) || a.id - c.id; } return a.id - c.id; }; }
+  /* as the header says: feral first (by blocks to dust), then the others by blocks to feral; no clock (Mythic-fed) last */
+  function lft(o) { var v = o.feral ? o.crumbleIn : o.hungerLeft; return v == null ? Infinity : v; }
   /** words(w, p, b, me): extra Find-box words for a zombie card ('zombie', 'risen', 'feral', 'hungry', 'crumbling', 'dust soon'). */
   function words(w, p, b, me) { var z = info(w, p, b, me); if (!z) return []; var o = ['zombie', 'zombies', 'risen', 'undead'];
     if (z.feral) o.push('feral'); if (z.hungry) o.push('hungry', 'zombie meal'); if (z.soon) o.push('crumbling', 'crumble', 'dust soon'); return o; }
