@@ -2514,6 +2514,8 @@
    * chip up top). ONE list of the special things a pet was BORN with (traitsOf) and ONE chip maker (traitChips), used by the pet page chip row, My Pets
    * cards, the pet card pop-up and the hover card, so every special trait shows the same way everywhere. Tap (phone) or click a chip for a plain
    * explainer (traitPop); hover shows the same words. A new born trait = one more entry in traitsOf. Display only: reads the pet, never the rules' tables. */
+  var SEASON_TRAIT = { 1: ['❄️', 'Ice', 'Kekmas in Cold Storage', 'Frozen Egg', 'It is drawn frozen in ice.'], 2: ['🧶', 'Rugged', 'Rug Season', 'Rugged Egg', 'It is woven into a rug and stands on one that keeps getting pulled.'],
+    3: ['🔴', 'Laser Eyes', 'Laser Eyes Season', 'Laser Egg', 'Its eyes glow red and fire lasers.'], 4: ['🥫', 'Canned', 'Spam Season', 'Spam Can Egg', 'It is canned meat pink with a pull-tab ring on its head.'] };
   function traitsOf(w, p) { var V2 = window.V2Rules || {}, out = []; if (!p) return out; var jk = !!p.jackpot, h = p.hybrid || (p.art && p.art.hybrid) || null;
     if (p.mutation) { var m = p.mutation, pal = m.kind === 'palette' && V2.mutationLabel ? V2.mutationLabel(m).split(': ')[1] : '';
       out.push({ id: 'mutant', kind: m.kind === 'glitch' ? 'glitch' : 'palette', icon: '🧬', name: mutationName(m), short: m.kind === 'glitch' ? 'Glitch' : 'Palette',
@@ -2527,6 +2529,9 @@
     if (p.shows) { var hl = V2.hiddenLabel ? V2.hiddenLabel(p.shows) : p.shows, oc = p.shows === 'oddeyes' && p.oddEye && V2.ODD_EYE_COLOURS ? ' (' + V2.ODD_EYE_COLOURS[p.oddEye.col % V2.ODD_EYE_COLOURS.length].id + ')' : '';
       out.push({ id: 'throwback', kind: 'throwback', icon: '🕰️', name: 'Throwback: ' + hl, short: hl,
         tip: 'Throwback: ' + hl + oc + '. A hidden trait that skipped a generation in its family and shows on this pet. Looks only.' }); }
+    if (p.season && SEASON_TRAIT[p.season] && !p.kekmasFind) { var stt = SEASON_TRAIT[p.season]; /* SEASON TRAIT (Dec 6 2026): one chip for every season's trait (Ice, Rugged, Laser Eyes, Canned) */
+      out.push({ id: 'season', kind: 'season season-' + p.season, icon: stt[0], name: stt[1] + ' (Season ' + p.season + ')', short: stt[1],
+        tip: stt[1] + ': the Season ' + p.season + ' trait (' + stt[2] + '). ' + (p.seasonFrom ? 'Passed down from #' + p.seasonFrom + ': a pet with a season trait passes it to 1 egg in ' + (V2.SEASON_TRAIT_ODDS || 7) + '.' : 'Hatched from a ' + stt[3] + ', one of only 690 that season.') + ' ' + stt[4] + ' Looks only: no effect on stats or fights.' }); }
     if (p.art && p.art.cross) out.push({ id: 'cross', kind: 'cross', icon: '✨', name: '1 of 1 Cross', short: '1 of 1 Cross', tip: '1 of 1 Cross: ' + (V2.crossLabel ? V2.crossLabel(p.art.cross) : 'a one-of-a-kind') + ' body. No other pet has this look.' });
     if (p.art && p.art.rareTier && V2.RARE_TIER_LABEL && V2.RARE_TIER_LABEL[p.art.rareTier]) { var rl = V2.RARE_TIER_LABEL[p.art.rareTier]; out.push({ id: 'rare-' + p.art.rareTier, kind: 'raretier', icon: '✨', name: rl, short: rl, tip: rl + ': a rare hybrid tier.' }); }
     return out; }

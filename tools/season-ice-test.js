@@ -46,4 +46,16 @@ ok(b.length === 4 && b.every(f => f.width === 32 && f.data.length === 4096), 'an
 ok(b[0].data[600 * 4] !== 200 && [200, 236].indexOf(b[0].data[100 * 4]) >= 0, 'only the pet half (same on both backdrops) is recoloured');
 R.petFramesRaw = () => { throw new Error('boom'); }; const c = R.petFrames({ id: 3, season: 1, art: {} });
 ok(c.length === 4 && c[0].data[0] === 200, 'a render error gives the plain frames back');
+/* SEASONS 2-4 looks (Dec 6 2026): Rugged, Laser Eyes, Canned */
+ok(I.lookOf({ season: 2 }) === 2 && I.lookOf({ season: 3 }) === 3 && I.lookOf({ season: 4 }) === 4 && I.lookOf({ season: 1 }) === 1 && !I.lookOf({ season: 5 }) && !I.lookOf({ season: 2, dead: true }) && !I.lookOf({ season: 3, seasonFind: 'x' }), 'lookOf: seasons 1-4, never the dead or a season find');
+for (const [name, fn] of [['rug', (o, m, st) => I.rug(o, m, 1, st === 0)], ['laser', (o, m, st) => I.laser(o, m, 2, st === 0, null)], ['spam', (o, m, st) => I.spam(o, m, 1, st === 0)]]) {
+  let changed = 0, px = 0, far = 0;
+  for (let i = 0; i < 6; i++) { const art = PC.generate({ blockHash: hash('s' + name + i), petId: 'q' + i, blockHeight: 979100 });
+    for (const st of [0, 3]) { const plain = PC.render(art, { stage: st, frame: 0 }), A = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }), { stage: st, frame: 0 }),
+        B = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#00ff01', pattern: 'none' }), { stage: st, frame: 0 }), m = I.mask(A.data, B.data), o = new Uint8ClampedArray(plain.data);
+      let threw = false; try { fn(o, m, st); } catch (e) { threw = true; } ok(!threw, name + ' never throws');
+      for (let p = 0; p < 1024; p++) { const d = o[p * 4] !== plain.data[p * 4] || o[p * 4 + 1] !== plain.data[p * 4 + 1] || o[p * 4 + 2] !== plain.data[p * 4 + 2]; if (m[p]) { px++; if (d) changed++; } else if (d && (p & 31) >= 26 && (p >> 5) < 5) far++; } } }
+  ok(changed > px * (name === 'laser' ? 0.02 : 0.4), name + ' look changes the pet (' + changed + ' of ' + px + ')');
+  ok(far === 0, name + ' never paints the badge corner');
+}
 console.log('season-ice: ' + pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);
