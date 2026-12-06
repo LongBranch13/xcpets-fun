@@ -162,7 +162,7 @@
     if (o === 'hybrid') return '<span class="chip origin hybrid">🧬 ' + (two ? lk(par[0]) + ' × ' + lk(par[1]) : 'Hybrid') + bonus + '</span>' + bf;
     if (bf) return bf.replace(/<\/span>$/, bonus + '</span>');
     return '<span class="chip origin bred">💞 Bred' + bonus + '</span>'; };
-  function jump(id) { var c = document.querySelector('#pets .pet.card[data-pid="' + id + '"]'); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(function () { c.classList.remove('flash'); }, 1600); } else U.detail(Number(id)); }
+  function jump(id) { var c = document.querySelector('#pets .pet.card[data-pid="' + id + '"]'); if (c && window.V2UI && V2UI.realCard) c = V2UI.realCard(c); /* on-screen cards: a shell becomes the real card first */ if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); c.classList.add('flash'); setTimeout(function () { c.classList.remove('flash'); }, 1600); } else U.detail(Number(id)); }
 
   // ================================================================ D. selection: tri-state, tap/shift-range, sticky bar with costs
   var lastTap = null;

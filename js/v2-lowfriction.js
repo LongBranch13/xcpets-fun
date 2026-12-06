@@ -165,7 +165,7 @@
     document.addEventListener('pointermove', mv, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', end); }
   /* --- one-tap buttons on each My Pets card --- */
   function cardActs() { var box = $('pets'), w = W(); if (!box || !w) return; css(); var dc = $('dcBtn'), dcOk = !!(dc && !dc.disabled);
-    box.querySelectorAll('.pet.card[data-pid]').forEach(function (c) { var p = w.byId[c.dataset.pid]; if (!p || p.dead || p.released) return; var k = (p.hungry ? 'h' : 'f') + (owns(p) ? 'o' : 'v') + (dcOk ? 'c' : ''), r = c.querySelector(':scope > .lf-acts');
+    box.querySelectorAll('.pet.card[data-pid]:not(.shell)').forEach(function (c) { var p = w.byId[c.dataset.pid]; if (!p || p.dead || p.released) return; var k = (p.hungry ? 'h' : 'f') + (owns(p) ? 'o' : 'v') + (dcOk ? 'c' : ''), r = c.querySelector(':scope > .lf-acts');
       if (r && r.dataset.k === k) return; if (!r) { r = document.createElement('div'); r.className = 'lf-acts'; c.appendChild(r); } r.dataset.k = k;
       var fw = whyBowl(w, p), bw = owns(p) ? null : 'Only the owner can breed a pet', cw = dcOk ? null : 'Daily chores are not open right now';
       r.innerHTML = '<button type="button" data-lfa="feed" aria-label="Feed #' + p.id + (fw ? ': ' + esc(fw) : '') + '" title="' + esc(fw || 'Feed #' + p.id + (p.nextMeal ? ' · ' + Number(p.nextMeal).toLocaleString('en-US') : '')) + '"' + (fw ? ' aria-disabled="true"' : '') + '>🍼</button>' +
