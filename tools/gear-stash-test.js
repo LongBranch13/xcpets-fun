@@ -20,7 +20,7 @@ let tx = rows.reduce((m, r) => Math.max(m, r.tx_index), 0) + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
+const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack && w.log[i].graceKeep == null && w.log[i].halvingKeep == null) return w.log[i]; }; /* also skip the Pantry rows a Fire Sale grace or a halving writes after the burn's own line (Dec 6 2026: red in a grace window) */ /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
 const items = w => Object.keys(w.items).map(k => w.items[k]);
 const wornBy = (w, a) => items(w).filter(g => g.owner === a && g.on != null && w.byId[g.on] && w.byId[g.on].owner === a);
 const gate0 = V.stashGate();
