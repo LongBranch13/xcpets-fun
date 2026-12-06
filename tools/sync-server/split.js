@@ -154,7 +154,7 @@ function ownerSide(rows, world, looksBy) {
   const owner = rows[0] && rows[0].o || '';
   const deeds = {};
   const species = {}, deadSpecies = {};
-  let hybrid = 0, deadHybrid = 0, tokenized = 0, away = 0, zombies = 0, feral = 0, alive = 0, dead = 0;
+  let hybrid = 0, deadHybrid = 0, tokenized = 0, away = 0, zombies = 0, feral = 0, alive = 0, dead = 0, hd = 0;
   const rise = [];
   const src = world.deeds || {};
   for (let i = 0; i < rows.length; i++) {
@@ -164,7 +164,7 @@ function ownerSide(rows, world, looksBy) {
     const hyb = isHybRec(p);
     if (p.zombie && !p.zombie.end) { zombies++; if (p.feral) feral++; rise.push(p); }
     if (!gone) {
-      alive++;
+      alive++; if (p.hd && p.hd === owner && !(p.zombie && !p.zombie.end)) hd++; /* on-chain discards: My Pets never shows them (rost.hd, Dec 3 2026) */
       if (hyb) hybrid++;
       else species[p.species || ''] = (species[p.species || ''] || 0) + 1;
     } else if (!p.released) {
@@ -182,7 +182,7 @@ function ownerSide(rows, world, looksBy) {
   const mythicAt = world.mythicOwners && Object.prototype.hasOwnProperty.call(world.mythicOwners, owner) ? world.mythicOwners[owner] : null;
   return {
     deeds: deeds, mythicAt: mythicAt,
-    roster: { alive: alive, dead: dead, species: species, hybrid: hybrid, deadSpecies: deadSpecies, deadHybrid: deadHybrid, tokenized: tokenized, away: away, zombies: zombies, feral: feral },
+    roster: { alive: alive, hd: hd, dead: dead, species: species, hybrid: hybrid, deadSpecies: deadSpecies, deadHybrid: deadHybrid, tokenized: tokenized, away: away, zombies: zombies, feral: feral },
     rise: rise,
     /* the look copies this wallet holds (Looks picker + its own pets' looks; see STATE_SLIM.lookCopies) */
     looks: (looksBy && looksBy.get(owner)) || null

@@ -72,5 +72,19 @@ ok((la.match(/noQueue: true, aside: aside \}/g) || []).length === 3 && /reduced\
 ok(/function openRev\(r\) \{ if \(rev !== r\) \{ wspinOn = false; return; \} if \(otherUp\(\)\) \{ setTimeout/.test(v2) && (v2.match(/openRev\(r[12]\)/g) || []).length === 2, 'the reveal after a scene waits while a sheet is up instead of opening over it');
 gift.show(true); w = page([gift]); gift.style = { visibility: 'hidden' }; ok(w.XcpDock.sheetUp() === false, 'an overlay hidden with visibility:hidden (a clip being recorded) is not a sheet'); delete gift.style;
 
+/* 3 · sceneUp (Dec 6 2026, Jake: pop-ups one at a time; Evan's Play opened a God cutscene, a hatch reveal and a breed request at once):
+ * a pop-up that opens on its own waits for sheets AND scenes; the scene asking is left out with except */
+const god = el({ m: ['.returnov'] }), irq = el({ id: 'inReqBox', m: ['#inReqBox.on'] });
+anim.show(true); god.show(true); irq.show(true); gift.show(false);
+w = page([anim]); ok(w.XcpDock.sceneUp() === true && w.XcpDock.sheetUp() === false, 'an open replay counts for sceneUp, not for sheetUp');
+w = page([god]); ok(w.XcpDock.sceneUp() === true, 'an arrival / farewell cutscene (.returnov) counts for sceneUp');
+w = page([irq]); ok(w.XcpDock.sceneUp() === true && w.XcpDock.sceneUp(irq) === false, 'a breed / fight request counts, but not for itself');
+w = page([]); ok(w.XcpDock.sceneUp() === false, 'nothing up: sceneUp is false');
+ok(/function sheetOpen\(\)[^\n]*XcpDock\.sceneUp\('#animBox'\)/.test(v2), 'replays wait for any pop-up (sheetOpen uses sceneUp)');
+ok(/function irqNext\(\)[^\n]*XcpDock\.sceneUp\('#inReqBox'\)/.test(v2), 'a breed / fight request waits for any pop-up');
+ok(/function otherUp\(\)[^\n]*XcpDock\.sceneUp\('#packBox'\)/.test(v2), 'the hatch reveal waits for any pop-up');
+for (const f of ['js/v2-god-arrival.js', 'js/v2-groyper-arrival.js', 'js/v2-kek-arrival.js', 'js/v2-rabbit-arrival.js']) ok(/function sheetUp\(\)[^\n]*XcpDock\.sceneUp\(\)/.test(rd(f)), f + ' waits for any pop-up');
+for (const f of fs.readdirSync(path.join(ROOT, 'js')).filter(f => /farewell\.js$/.test(f))) ok(/XD\.whenFree\(function \(\) \{ play\(o\); \}\)/.test(rd('js/' + f)), 'js/' + f + ' waits for any pop-up before playing on its own');
+
 console.log('overlay-list-test: ' + (fail ? fail + ' failure(s)' : 'all good'));
 process.exit(fail ? 1 : 0);

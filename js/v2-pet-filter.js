@@ -25,7 +25,7 @@
       else if (k === 'state') in_ = sel(k, c, [['open', 'Active'], ['expired', 'Expired'], ['sold', 'Sold'], ['void', 'Ended (void)']], 'All');
       else if (k === 'sort') in_ = sel(k, c, [['cost', 'Cost: low first'], ['-cost', 'Cost: high first'], ['power', 'Power'], ['new', 'Newest'], ['rarity', 'Rarity']], 'Default');
       h += '<label><span>' + LBL[k] + '</span>' + in_ + '</label>'; });
-    return '<details class="pf"' + (f._open ? ' open' : '') + '><summary>Filters' + (on ? ' · ' + on + ' on' : '') + (o.count != null ? ' · showing ' + o.count + (o.total != null ? ' of ' + o.total : '') : '') + '</summary><div class="pf-grid">' + h +
+    return '<details class="pf"' + (f._open ? ' open' : '') + '><summary>Filters' + (on ? ' · ' + on + ' on' : '') + (o.count != null ? ' · showing ' + Number(o.count).toLocaleString('en-US') + (o.total != null ? ' of ' + Number(o.total).toLocaleString('en-US') : '') : '') + '</summary><div class="pf-grid">' + h +
       '</div>' + (on ? '<button type="button" class="pf-clear" data-pfclear>Clear filters</button>' : '') + '</details>'; }
   /** bind(root, f, key, redraw): wires the drawer in root; every change saves f and calls redraw(f). */
   function bind(root, f, key, redraw) { if (!root) return; var d = root.querySelector('details.pf'); if (!d) return;
