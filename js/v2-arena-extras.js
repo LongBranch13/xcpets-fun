@@ -96,8 +96,9 @@
       if (FUN.beltBack) say('end', pick(FRESH.snapped, 'fresh', { N: FUN.lostStreak })); } say('end', (R() < 0.5 ? meme(Wp) : null) || pick(MEME.any.win, 'meme')); say('end', (MEME.loser[Lp.species] ? pick([MEME.loser[Lp.species]], 'meme', { X: Lp.name }) : null) || pick(FRESH.lose, 'fresh'));
     return out; }
   var KEY = 'xcpets-announcer-voice';
-  function voiceOn() { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
-  function setVoice(on) { try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { } if (!on && window.speechSynthesis) speechSynthesis.cancel(); }
+  /* Dec 4 2026: the announcer is one part of the one sound switch (V2Sound 'voice', js/xc-select.js); the old key is the fallback */
+  function voiceOn() { try { return window.V2Sound ? V2Sound.on('voice') : localStorage.getItem(KEY) === '1'; } catch (e) { return false; } }
+  function setVoice(on) { if (window.V2Sound) V2Sound.set('voice', on); else try { localStorage.setItem(KEY, on ? '1' : '0'); } catch (e) { } if (!on && window.speechSynthesis) speechSynthesis.cancel(); }
   /* announcer-fix (Oct 21 2026): faster voice, a better voice when the browser has one, and no backlog. Before: rate 1.12 with every line queued, so the
    * voice fell further behind the fight each round. Now rate 1.35; if a line is still waiting in the browser queue when a new one arrives, the stale
    * one is dropped (cancel) so the voice stays on the current moment; end lines (winner calls) are queued, never dropped for each other. */
