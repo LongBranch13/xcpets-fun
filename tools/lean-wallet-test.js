@@ -94,6 +94,21 @@ const PLAN = { tag: 'pet:sr:6LB0:U3R2', amount: 76.875, label: 'seance #218464' 
   chk('live site: ?sync= to a stranger\'s server is refused', baseFor('xcpets.fun', '?sync=https://evil.test') === 'https://node.xcpets.fun' && baseFor('xcpets.fun', '?sync=https://xcpets.fun.evil.test') === 'https://node.xcpets.fun');
   chk('live site: ?sync= to another game server works for this tab', baseFor('xcpets.fun', '?sync=https://node2.xcpets.fun') === 'https://node2.xcpets.fun' && baseFor('xcpets.fun', '', {}, { 'xcpets-sync': 'https://node2.xcpets.fun' }) === 'https://node2.xcpets.fun');
   chk('a test rig (not the live site) reads the saved server', baseFor('127.0.0.1', '', { 'xcpets-sync': 'http://127.0.0.1:8125' }) === 'http://127.0.0.1:8125');
+  /* 7. a server reloading its check world (Dec 6 2026 live probe: 'not ready' for minutes): asked again patiently, the page told why */
+  async function placeWith(answers) {
+    const st = { getItem: () => null, setItem() {}, removeItem() {} }; let n = 0; const waits = [];
+    const w = { location: { hostname: 'xcpets.fun', search: '' }, localStorage: st, sessionStorage: st, URLSearchParams, AbortController, console,
+      setTimeout: (f, ms) => { waits.push(ms); return setTimeout(f, 0); }, clearTimeout,
+      fetch: () => { const a = answers[Math.min(n++, answers.length - 1)]; return Promise.resolve({ ok: true, json: () => Promise.resolve(a) }); } };
+    w.window = w; vm.createContext(w); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/xcp-lean.js'), 'utf8'), w);
+    const told = []; const j = await w.XcpLean.place('cem', { view: 'home' }, (k, secs, err) => told.push([k, secs, err])); return { j, asks: n, told }; }
+  const NR = { ok: false, error: 'not ready' }, OK = { ok: true, tip: TIP };
+  let pr = await placeWith([NR, NR, NR, NR, NR, OK]);
+  chk('not ready 5 times, then ready: the page gets the answer (6 asks, told 5 times)', pr.j.ok && pr.asks === 6 && pr.told.length === 5 && pr.told[0][2] === 'not ready', pr);
+  pr = await placeWith([NR]);
+  chk('never ready: gives up after about 2 minutes of asking (11 asks), with the plain error', !pr.j.ok && pr.j.error === 'not ready' && pr.asks === 11, pr.asks);
+  pr = await placeWith([{ ok: false, error: 'boom' }]);
+  chk('any other server error is not asked again', !pr.j.ok && pr.asks === 1);
   /* static: the lean page loads the wallet, never signs itself */
   const page = fs.readFileSync(path.join(__dirname, '../js/cem-lean.js'), 'utf8');
   chk('cem-lean.js sends burns only through XcpLean.burn (V2Wallet.send + sign gate)', /L\.burn\(/.test(page) && !/signAndBroadcast|xcp_sign|compose\//.test(page));
