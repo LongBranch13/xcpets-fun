@@ -365,7 +365,7 @@
   /* ---------- Play page coach marks: spotlight + pointing hand on the REAL buttons, one action per step ---------- */
   function connected() { return !!(window.V2UI && V2UI.ME); }
   var COACH = [
-    ['#wconnect', 'Tap <b>Connect wallet</b> to bring in your XCP Wallet.', function () { return !connected(); }],
+    [typeof document !== 'undefined' && document.documentElement && document.documentElement.classList.contains('hd-one') ? '#hdWallet' : '#wconnect', /* one Wallet button: the header chip */ 'Tap <b>🔌 Connect</b> at the top to bring in your XCP Wallet.', function () { return !connected(); }],
     ['#hatchBtn', 'Tap <b>Crack One Open</b> to hatch your first egg. Your wallet asks you to sign.'],
     ['#petsPanel', 'Your pets live here. Tap one to see its stats.'],
     ['#bFeedHungry', '<b>Feed all hungry</b> once each chain day. Skip 3 days and a pet is neglected; 7 and it dies.'],

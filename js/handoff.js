@@ -154,17 +154,62 @@
   }
   /* startSheet(cur) (Dec 3 2026, player run: the plan-mode link opened two plain browser boxes, confirm() then prompt()): one game sheet
    * that asks which wallet to plan for, filled with the address this page shows. Start checks it (same check as start) and says why inline. */
-  function startSheet(cur) { var o = sheet('<h2>📲 Plan on this phone</h2><p class="xh-t">Pick burns here, then scan one code on your computer and sign them there in your wallet.</p>' +
+  function startSheet(cur, paired) { var o = sheet('<h2>📲 Plan on this phone</h2><p class="xh-t">Pick burns here, then scan one code on your computer and sign them there in your wallet.</p>' +
+      (paired ? '<p class="xh-t" style="color:#4fd18b">✓ Address filled in from your computer\u2019s pairing code. Check it is yours, then start.</p>' : '') +
+      '<p class="xh-s"><a href="#" data-xh-how style="color:#ffd166">👀 How it works, in pictures</a></p>' +
       '<p class="xh-s">Your wallet address (the one in XCP Wallet or Wonder Wallet on your computer):</p>' +
       '<input type="text" data-xh-addr autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;border:2px solid #000;background:#0b1020;color:#fff" value="' + esc(cur || '') + '" placeholder="bc1… or 1…">' +
       '<p class="xh-s" data-xh-msg hidden style="color:#ffc93c"></p>' +
       '<div class="xh-b"><button type="button" class="xh-go" data-xh-begin>Start planning</button><button type="button" data-xh-close>Cancel</button></div>');
     o.setAttribute('aria-label', 'Plan on this phone');
+    o.querySelector('[data-xh-how]').onclick = function (e) { e.preventDefault(); var v = o.querySelector('[data-xh-addr]').value; howSheet(function () { startSheet(v, paired); }); };
     var inp = o.querySelector('[data-xh-addr]'), msg = o.querySelector('[data-xh-msg]');
     o.querySelector('[data-xh-begin]').onclick = function () { var e = start(inp.value); if (e) { msg.textContent = e; msg.hidden = false; } };
     inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') o.querySelector('[data-xh-begin]').click(); });
     if (!cur) try { inp.focus(); } catch (e) { }
     return o; }
+  /* ---- Pair my phone (Dec 6 2026, wallet audit extra 4): the computer shows one code holding its wallet address; the phone's camera opens
+   * play.html#xpair=<address>, which opens the plan sheet with the address already filled in (no typing a 62-letter address on a phone).
+   * The code holds only the public address: nothing secret, and nothing is signed or started without the player pressing Start. */
+  var PICS = {
+    scan: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="10" width="30" height="44" rx="4" fill="#1f2a48" stroke="#ffd166" stroke-width="2"/><rect x="9" y="17" width="20" height="28" fill="#fff"/><path d="M11 19h6v6h-6zM21 19h6v6h-6zM11 37h6v6h-6zM21 29h3v3h-3zM24 34h3v3h-3zM19 39h3v4h-3z" fill="#000"/><rect x="38" y="20" width="22" height="36" rx="4" fill="#0b1020" stroke="#4fd18b" stroke-width="2"/><circle cx="49" cy="26" r="2.5" fill="#4fd18b"/><path d="M36 30l-4 2 4 2" stroke="#4fd18b" stroke-width="2" fill="none"/></svg>',
+    pick: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="16" y="4" width="32" height="56" rx="5" fill="#0b1020" stroke="#4fd18b" stroke-width="2"/><rect x="21" y="12" width="22" height="8" rx="2" fill="#1f2a48"/><rect x="21" y="24" width="22" height="8" rx="2" fill="#1f2a48"/><rect x="21" y="36" width="22" height="8" rx="2" fill="#1f2a48"/><path d="M23 16l2 2 4-4M23 28l2 2 4-4" stroke="#4fd18b" stroke-width="2" fill="none"/><text x="32" y="56" font-size="7" text-anchor="middle" fill="#ffd166">🥚🍖</text></svg>',
+    back: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="30" y="16" width="22" height="36" rx="4" fill="#0b1020" stroke="#4fd18b" stroke-width="2"/><rect x="34" y="22" width="14" height="14" fill="#fff"/><path d="M35 23h5v5h-5zM43 23h4v5h-4zM35 31h5v4h-5zM42 30h3v3h-3z" fill="#000"/><rect x="2" y="12" width="24" height="30" rx="2" fill="#1f2a48" stroke="#ffd166" stroke-width="2"/><circle cx="14" cy="27" r="4" fill="none" stroke="#ffd166" stroke-width="2"/><path d="M28 30l-4-2v4z" fill="#ffd166"/></svg>',
+    sign: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="10" width="52" height="34" rx="3" fill="#1f2a48" stroke="#ffd166" stroke-width="2"/><rect x="2" y="46" width="60" height="6" rx="2" fill="#ffd166"/><rect x="30" y="16" width="22" height="22" rx="3" fill="#0b1020" stroke="#4fd18b" stroke-width="2"/><path d="M35 27l4 4 8-8" stroke="#4fd18b" stroke-width="3" fill="none"/><text x="18" y="31" font-size="12" text-anchor="middle">👛</text></svg>' };
+  function steps(list) { return '<ol style="list-style:none;padding:0;margin:8px 0;text-align:left">' + list.map(function (x, i) {
+      return '<li style="display:flex;gap:10px;align-items:center;margin:8px 0"><span style="flex:0 0 64px;width:64px;height:64px;display:block">' + PICS[x[0]] + '</span><span style="font-size:13px;line-height:1.45"><b>' + (i + 1) + '.</b> ' + x[1] + '</span></li>'; }).join('') + '</ol>'; }
+  var HOW = [['scan', 'On your computer, open xcpets.fun with your wallet connected, open the <b>☰ menu</b> and tap <b>📲 Pair my phone</b>. Scan its code with this phone\u2019s camera.'],
+    ['pick', 'Play on your phone as usual. Each burn you pick joins one list instead of opening a wallet.'],
+    ['back', 'When you are at your computer, tap the yellow <b>📲 pill</b> on your phone and scan its code with the computer (or send yourself the link).'],
+    ['sign', 'The computer shows everything you picked. Check it, press <b>Sign all</b> and approve in your wallet.']];
+  /** howSheet(back): the four-picture walkthrough; back() reopens the sheet it came from */
+  function howSheet(back) { var o = sheet('<h2>📲 PHONE + COMPUTER</h2><p class="xh-t">Play on your phone, sign on your computer. Your keys never leave your wallet.</p>' + steps(HOW) +
+      '<div class="xh-b">' + (back ? '<button type="button" class="xh-go" data-xh-back>Got it</button>' : '<button type="button" class="xh-go" data-xh-close>Got it</button>') + '</div>');
+    o.setAttribute('aria-label', 'How phone and computer play works'); var b = o.querySelector('[data-xh-back]'); if (b) b.onclick = function () { back(); }; return o; }
+  function pairLink(addr) { var base = ''; try { base = String(loc.href).split('#')[0].split('?')[0].replace(/[^/]*$/, ''); } catch (e) { } return (base || 'https://xcpets.fun/') + 'play.html#xpair=' + encodeURIComponent(addr); }
+  /** pairSheet(): on the computer, the code that fills in this wallet's address on a phone */
+  function pairSheet() { var V = w.V2Wallet, a = V && V.current && V.current();
+    if (!a) { var o0 = sheet('<h2>📲 PAIR MY PHONE</h2><p class="xh-t">Connect your wallet on this computer first, then come back here. The code tells your phone which wallet to plan for.</p>' +
+        '<div class="xh-b">' + (V && V.connect ? '<button type="button" class="xh-go" data-xh-conn>Connect wallet</button>' : '') + '<button type="button" data-xh-close>Close</button></div>');
+      var cb = o0.querySelector('[data-xh-conn]'); if (cb) cb.onclick = function () { cb.disabled = true; cb.textContent = 'Looking for your wallet…'; V.connect().then(function () { pairSheet(); }, function (e) { cb.disabled = false; cb.textContent = 'Connect wallet'; var m = d.createElement('p'); m.className = 'xh-s'; m.style.color = '#ffc93c'; m.innerHTML = V.errHtml ? V.errHtml(e) : esc(e && e.message || e); cb.parentNode.parentNode.insertBefore(m, cb.parentNode); }); };
+      return o0; }
+    var url = pairLink(a), o = sheet('<h2>📲 PAIR MY PHONE</h2><p class="xh-t">Scan this with your phone\u2019s camera. Your phone will plan burns for <code>' + esc(short(a)) + '</code>, and you sign them here.</p>' +
+      '<div class="xh-qr" data-xh-qr>Loading code…</div><p class="xh-s">It holds only your public address. Or send yourself this link: <a href="' + esc(url) + '" style="color:#ffd166;word-break:break-all">' + esc(url) + '</a></p>' +
+      steps(HOW.slice(1)) + '<div class="xh-b"><button type="button" class="xh-go" data-xh-close>Done</button></div>');
+    o.setAttribute('aria-label', 'Pair my phone'); var box = o.querySelector('[data-xh-qr]');
+    loadQr().then(function () { box.innerHTML = qrSvg(url); }, function () { box.textContent = 'The code could not load. Use the link below instead.'; });
+    return o; }
+  /* the phone side: play.html#xpair=<address> opens the plan sheet filled in (a device with a wallet is told to open it on the phone) */
+  var pairAt = null;
+  var pairMe = false;
+  function pairIn() { if (/^#pairme$/.test(String(loc.hash || ''))) { pairMe = true; try { w.history.replaceState(null, '', String(loc.href).split('#')[0]); } catch (e) { } return; }
+    var m = /[#&]xpair=([^&]+)/.exec(String(loc.hash || '')); if (!m) return; var a = ''; try { a = decodeURIComponent(m[1]).trim(); } catch (e) { }
+    try { w.history.replaceState(null, '', String(loc.href).split('#')[0]); } catch (e) { }
+    if (!isAddr(a)) return; pairAt = a; }
+  function pairShow() { if (pairMe) { pairMe = false; setTimeout(pairSheet, 1500); return; } /* a page without this file sent the computer here; give the quiet wallet reconnect a moment */
+    if (!pairAt) return; var a = pairAt; pairAt = null;
+    if (can()) return startSheet(a, true);
+    oneMsg('📲 OPEN THIS ON YOUR PHONE', 'This is a phone pairing link for <code>' + esc(short(a)) + '</code>. Open it on the phone you want to plan on' + (hasWallet() ? ': this device already has a wallet, so you can play and sign right here.' : '.')); }
   function oneMsg(h, t) { sheet('<h2>' + h + '</h2><p class="xh-t">' + t + '</p><div class="xh-b"><button type="button" class="xh-go" data-xh-close>OK</button></div>'); }
   /** show(title, plans): add this burn (or batch) to the phone's list, then show the code for the whole list. Returns true when added. */
   function show(title, plans) {
@@ -265,14 +310,14 @@
     (function tryIt() { var tt = d.getElementById('cfTitle'), body = d.getElementById('cfBody');
       if (tt && body && tt.textContent === title && !body.querySelector('.xh-warn')) { body.insertAdjacentHTML('afterbegin', warnText(plans)); return; }
       if (Date.now() - t0 < 6000) setTimeout(tryIt, 150); })(); }
-  function boot() { bar(); pill();
+  function boot() { bar(); pill(); pairShow();
     /* a link pasted into this same tab only changes the hash: read it too (reload when it is for another wallet than the page shows) */
-    if (w.addEventListener) w.addEventListener('hashchange', function () { var before = ls.get(ME_KEY); receive(); var now = ls.get(ME_KEY);
+    if (w.addEventListener) w.addEventListener('hashchange', function () { pairIn(); pairShow(); var before = ls.get(ME_KEY); receive(); var now = ls.get(ME_KEY);
       if (now !== before && !(w.V2UI && w.V2UI.ME === now)) { loc.reload(); return; } bar(); }); }
 
-  receive();
+  receive(); pairIn();
   /* plan mode counts as "your own pets" for the page (v2-view.js viewOnly asks XcpHandoff.on()); mark it on <html> for styling */
   try { if (on()) d.documentElement.classList.add('handoff'); } catch (e) { }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
-  w.XcpHandoff = { startSheet: startSheet, list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar, _warnText: warnText };
+  w.XcpHandoff = { pairSheet: pairSheet, howSheet: howSheet, _pairLink: pairLink, startSheet: startSheet, list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar, _warnText: warnText };
 })(typeof self !== 'undefined' ? self : this);
