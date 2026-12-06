@@ -50,5 +50,7 @@ ok(![...S.reach('js/v2-power-tip.js')].some(g => /^tools\//.test(g)), 'game code
 /* the tests workflow uses it and still runs everything on main, nightly and by hand */
 { const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
   ok(/tools\/ci-scope\.js/.test(wf), 'tests.yml asks ci-scope.js which tests a pull request runs');
-  ok(/github\.event_name != 'pull_request'|github\.event_name == 'pull_request'/.test(wf) && /--only-file/.test(wf), 'tests.yml passes the pick to run-tests (--only-file) only for pull requests'); }
+  ok(/github\.event_name != 'pull_request'|github\.event_name == 'pull_request'/.test(wf) && /--only-file/.test(wf), 'tests.yml passes the pick to run-tests (--only-file) only for pull requests');
+  /* Dec 6 2026: upload-artifact v4 skips hidden folders by default, so the picked list in .ci-times never reached the parts */
+  const up = /name: test-times, path: '\.ci-times[^}]*}/.exec(wf); ok(!!up && /include-hidden-files: true/.test(up[0]), 'tests.yml uploads the hidden .ci-times folder (include-hidden-files: true), so the parts get the picked list'); }
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
