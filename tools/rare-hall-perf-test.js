@@ -3,6 +3,7 @@
  * paints sprites one at a time from a cache, keeps the plain buttons (no dropdown), and stops the
  * shared animation timer when the hall is off screen. Optional RH_COMPARE=1 also times the previous hall. */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with the page's load right now (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path'), assert = require('assert'), cp = require('child_process');
 function chromium() {
   const tries = [process.env.PW, '/tmp/pw/node_modules/playwright-core', '/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules/playwright-core', 'playwright-core', 'playwright'];
@@ -142,12 +143,13 @@ async function boot(browser, width, height, src, opts) {
         for (let i = 1; i < t.length; i++) gaps.push(t[i] - t[i - 1]);
         return { n: t.length, minGap: gaps.length ? Math.min.apply(null, gaps) : 0, longMax: window.__long.reduce((m, x) => Math.max(m, x), 0), cards: document.querySelectorAll('.rh-card').length };
       });
+      r.f = await page.evaluate(WC.PAGE);
       await page.close();
       return r;
     })();
     ok(paced.n >= 8 && paced.n <= 16);
     ok(paced.minGap >= 10);
-    ok(paced.longMax < 80);
+    ok(paced.longMax < WC.capAt(80, paced.f), 'paced: longest task ' + Math.round(paced.longMax) + ' ms (page ' + paced.f.toFixed(1) + 'x slower than quiet)');
     if (process.env.RH_COMPARE) {
       for (const [label, src] of [['before', OLD], ['after', NEW]]) {
         for (const [w, h, rate] of [[1280, 800, 4], [390, 844, 6]]) {

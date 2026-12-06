@@ -50,7 +50,7 @@ function page(opts) {
   /* 2 + 3. live not ready, published shelves; Buy reads the newest book first */
   P = page({ live: (n, pack) => Promise.resolve(n >= 2 ? pack(1006) : null), pub: pack => Promise.resolve(pack(1000, { published: true })) });
   const t0 = Date.now(); P.win.V2Sales.start(); await sleep(50);
-  ok(P.win.__xcpShopSrc === 'published' && /Listed Pepe/.test(P.get('shop').innerHTML) && Date.now() - t0 < 1000, 'live not ready: the published shelves paint at once');
+  ok(P.win.__xcpShopSrc === 'published' && /Listed Pepe/.test(P.get('shop').innerHTML) && Date.now() - t0 < 1000, 'live not ready: the published shelves paint at once'); /* time-cap-ok: read right after a 50 ms sleep, so it only proves the check ran in that turn */
   ok(/Shelves from block 1,000/.test(P.get('shop').innerHTML), 'published shelves say which block they are from');
   P.win.V2Sales._buy(1);
   ok(/One moment/.test(P.get('shModal').innerHTML) && P.sent.length === 0, 'Buy on published shelves waits for the newest blocks (no wallet window yet)');

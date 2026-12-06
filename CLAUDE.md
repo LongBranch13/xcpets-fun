@@ -40,7 +40,7 @@ XCPETS is an on-chain pet game on Bitcoin/Counterparty. Players burn XCPETS toke
 - **The Guide follows the rules** (Dec 4 2026, Jake: "Our guide is probably wrong"; it said dead Legendaries stay, Discard is free, lucky drops give spins, and had no Pantry / Meat Grinder / loot / forge). In rules-short, how-it-works, pets and rules.html every price is `<span data-cost="BASE" data-ck="EXPR">` and every other rules number `<span data-rv="EXPR">`; `node tools/guide-rules-test.js` evaluates EXPR on the real V2Rules and fails on any mismatch, and fails on any new `ACTIVATE_*_BLOCK` the Guide doesn't cover (its block number on a page, or `tools/guide-gates.json`: `guide: <words>`, `skip: <why>`, or `later YYYY-MM-DD: <what>` that fails after the date). A rules PR with a new gate or a changed price updates the Guide in the same PR. Then `node tools/build-guide.js`.
 
 ## How to verify a deploy
-- Compare the MD5 of each changed live file (`https://xcpets.fun/<file>?cb=<random>`) with raw main.
+- Compare the MD5 of each changed live file (`https://xcpets.fun/<file>?cb=<random>`) with raw main. Scripts in js/ and rjs/ are published packed (Dec 6 2026, `tools/site-pack.js` in pages.yml: comments and indentation removed, lines and tokens kept): compare a script with `node tools/site-pack.js --md5 js/<file>.js` instead. Rule files (tools/fixtures/rules-pin.json) and *.min.js go out byte for byte.
 - Check that `js/v2-rules.js` MD5 is what you expect.
 - If rules or rsig changed: confirm `latest.json` shows the new rsig and a current tip.
 
