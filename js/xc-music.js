@@ -625,7 +625,7 @@
 
   // ---- browser player: songs play back to back. sessionStorage keeps the song and the position across navigations. ----
   var SS = 'xcpets.music.cursor';
-  var ctx = null, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0, arming = 0;
+  var ctx = null, shared = false, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0, arming = 0;
   api.LEVELS = { low: 0.18, med: 0.35, high: 0.55 };
   api.VOLUME = 0.35;
   api.style = 'chip';
@@ -783,7 +783,8 @@
   };
   api.start = function () {
     var AC = root.AudioContext || root.webkitAudioContext; if (!AC) return false;
-    if (!ctx) { ctx = new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
+    /* one sound engine (Dec 4 2026): music shares the page's one AudioContext (V2Sound), so iPhones never hold two */
+    if (!ctx) { var sc = root.V2Sound && root.V2Sound.ctx && root.V2Sound.ctx(); shared = !!sc; ctx = sc || new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
     if (ctx.state === 'suspended') ctx.resume();
     if (!src && !arming) { var c = resolveCursor(api.style); arm(c.i, c.pos, false); }
     else if (!src) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(api.VOLUME, ctx.currentTime, 0.4); }
@@ -800,7 +801,7 @@
     if (follower) { killSrc(follower.src); dropGain(follower.g); follower = null; }
     gain.gain.cancelScheduledValues(ctx.currentTime);
     gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-    root.setTimeout(function () { if (ctx && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900);
+    root.setTimeout(function () { if (ctx && !shared && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900); /* a shared engine keeps running for the game's effects */
   };
   root.addEventListener('pagehide', saveNow);
   root.addEventListener('visibilitychange', function () { if (root.document && root.document.visibilityState === 'hidden') saveNow(); });

@@ -9,6 +9,13 @@
   var STAGE = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   function world() { var M = window.V2Mock; try { return M && M.world ? M.world() : null; } catch (e) { return null; } }
   function tip() { var M = window.V2Mock, S = M && M.state && M.state(); return (S && S.tip) || 0; }
+  /* GEAR CRATES (rules from ACTIVATE_GEAR_CRATE_BLOCK): the boss crates the rules gave the top pets of a beaten raid (R.crates), or what a win would give.
+   * Read from the rules' own record, never a count of the page's own. */
+  function crateLine(R, st, b, ME, w) { var V = window.V2Rules; if (!V || !V.crateOn) return '';
+    if (R.crates && R.crates.length) return '<p class="small rd-crates">🧰 <b>Boss crates</b> (into the gear stash): ' + R.crates.map(function (c) { var mine = ME && c.owner === ME;
+      return (mine ? '<b>' : '') + '#' + c.rank + ' <a href="pet.html?id=' + c.petId + '">#' + c.petId + '</a> ' + esc(c.label) + (mine ? ' (yours!)</b>' : ''); }).join(' · ') + '</p>';
+    if (st === 'live' && V.crateOn(b) && V.CRATE) return '<p class="small rd-crates">🧰 If the boss falls, the top ' + V.CRATE.BOSS_TOP + ' pets by damage each get a Rare-or-better gear piece (' + V.CRATE.BOSS_LEG_PCT + '% chance it is Legendary).</p>';
+    return ''; }
   function me() { return (window.V2Mock && V2Mock.ME) || (window.V2UI && V2UI.ME) || null; }
   var last = '', selPet = null;
   /* hit meter (raid-meter, Oct 24 2026): arcade HP bar (segments, damage trail, color zones), combo slot and a live 'last hits' ticker. Display only. */
@@ -37,7 +44,7 @@
           st === 'won' ? '<b>Defeated</b> at block ' + fmt(R.killBlock) + (R.killPet != null ? ' by #' + R.killPet : ' by a community burn') + '. ' + (R.settled ? 'Rewards counted at block ' + fmt(R.countsAt) + '.' : 'Rewards count at block ' + fmt(R.countsAt) + ' (6 confirmations).') :
           '<b>Escaped</b> at block ' + fmt(R.end) + ' with HP left. No rewards this time.') + (st !== 'live' ? ' Next raid opens at block ' + fmt(I.nextOpen) + '.' : '') + '</p>' +
         (R.v2 ? '<p class="small rd-chip">🧱 Community chip: <b>' + fmt(R.chipTotal) + '</b> damage from ' + R.chipWallets + ' wallet' + (R.chipWallets === 1 ? '' : 's') + '. Every feed, breed and hatch of ' + Math.ceil(100 / V.RAID.CHIP_PCT) + '+ XCPETS while the raid is open hits the boss for ' + V.RAID.CHIP_PCT + '% of the burn (rounded down, so smaller burns do 0).' + (R.settled && R.result === 'won' ? ' 🎡 ' + R.spinWallets + ' wallet' + (R.spinWallets === 1 ? '' : 's') + ' got ' + V.RAID.V2_SPINS + ' saved spin' + (V.RAID.V2_SPINS === 1 ? '' : 's') + '.' : ' If it falls, every wallet that hit it gets ' + V.RAID.V2_SPINS + ' saved Pepe Wheel spin' + (V.RAID.V2_SPINS === 1 ? '' : 's') + '.') + '</p>' : '') +
-        (R.settled && R.lucky != null ? '<p class="small">🍀 Lucky drop: <a href="pet.html?id=' + R.lucky + '">#' + R.lucky + '</a> (Boss Relic + ' + V.RAID.RELIC_SPINS + ' saved Pepe Wheel spins)</p>' : '') + '</div></div>';
+        (R.settled && R.lucky != null ? '<p class="small">🍀 Lucky drop: <a href="pet.html?id=' + R.lucky + '">#' + R.lucky + '</a> (Boss Relic + ' + V.RAID.RELIC_SPINS + ' saved Pepe Wheel spins)</p>' : '') + crateLine(R, st, b, ME, w) + '</div></div>';
       if (st === 'live') h += attackBox(w, b, ME, R) + goal(w, b, R); else h += nextCard(w, b, I, R);
       h += '<h3 class="rd-h">Damage leaderboard</h3>' + (R.board.length ? '<table class="rd-board"><thead><tr><th>#</th><th>Pet</th><th>Damage</th><th>Hits</th></tr></thead><tbody>' + R.board.slice(0, 25).map(function (x) {
         return '<tr' + (x.owner === ME ? ' class="rd-me"' : '') + '><td>' + (x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank) + '</td><td><a href="pet.html?id=' + x.petId + '">#' + x.petId + ' ' + esc(x.name) + '</a>' + (x.petId === R.killPet ? ' 🗡️' : '') + '</td><td class="rm-pd"><i style="--w:' + Math.max(3, Math.round(x.dmg / (R.board[0].dmg || 1) * 100)) + '"></i><span>' + fmt(x.dmg) + '</span></td><td>' + x.hits + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted small">No hits yet. Be the first.</p>');
@@ -143,7 +150,7 @@
   (function () { if (document.getElementById('rdAtkCss')) return; var st = document.createElement('style'); st.id = 'rdAtkCss';
     st.textContent = '#raidBox .rd-atk .rd-bar{position:sticky;bottom:0;z-index:7;background:#fff4d6;margin:8px -12px -12px;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:3px solid #1a0d1f}#raidBox .rd-atk .rd-bar p{margin:4px 0}#raidBox .rd-atk .rd-bar p:has(#rdGo){position:static;margin:0;border:0;padding:0}#raidBox .rd-atk #rdGo{font-size:1.05em}#raidBox #rdEst.rd-say{color:#8a1f12;font-weight:bold;opacity:1}';
     (document.head || document.documentElement).appendChild(st); })();
-  window.V2Raid = { attack: attack, need: need, draw: function () { last = ''; draw(); },
+  window.V2Raid = { attack: attack, need: need, crateLine: crateLine, draw: function () { last = ''; draw(); },
     /* preview / recording helper: play one effect on the current stage. kind = hit | crit2 | crit3 | defeat | escape */
     play: function (kind) { var A = window.V2RaidAnim, wrap = document.querySelector('#raidBox .ra-wrap'); if (!A || !wrap) return;
       if (kind === 'defeat') return A.defeat(wrap); if (kind === 'escape') return A.escape(wrap);
