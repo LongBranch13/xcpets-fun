@@ -1129,6 +1129,12 @@
       if (m.pets && m.pets.length) diffBuf = diffBuf.concat(m.pets);
       if (!m.last) return;
       var shown = (window.V2Mock && V2Mock.world && V2Mock.world()) || {};
+      /* NOTHING CHANGED (Dec 4 2026, tap robot, 100,000-pet wallet: a press froze 1-3 s right after the check finished). The check worker's
+       * answer to "what changed?" is usually "nothing" (the page already shows the published world), but an empty diff took the full path:
+       * every pet merged into a new list and the whole owner world assembled again (340-510 ms at 4x CPU), then the page regraded and
+       * redrew everything for the new world object. An empty diff now only takes the wallet's side records (fights, deeds, Mythic marks,
+       * Gooby's requests) into the shown world, and repaints only if one of them really changed. */
+      if (!diffBuf.length && sideOnly(shown, m)) return;
       var cur = (pageJob && pageJob.pets && pageJob.pets.length) ? pageJob.pets : (shown.pets || []);
       var map = {}, i, p, old;
       for (i = 0; i < cur.length; i++) if (cur[i]) map[cur[i].id] = cur[i];
@@ -1168,12 +1174,20 @@
   return [p.care | 0, p.owner || '', p.dead ? 1 : 0, p.released ? 1 : 0, p.stage | 0, p.deed || '', (z && !z.end) ? (z.fedAt | 0) : 0, p.feral ? 1 : 0,
     p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || ''].join(':');
   }
+  /* Dec 4 2026 (tap robot, 100,000-pet wallet): the sigs of every shown pet were made in one go (270 ms at 4x CPU, right when the check
+   * finished, so the player's next tap froze). They are made in ~10 ms slices now; a newer request (or a new world) drops the older one. */
+  var syncJob = 0;
   function requestSync() {
     if (!worker || !ready) return;
-    var w = window.V2Mock && V2Mock.world && V2Mock.world(), sigs = {}, pets = (w && w.pets) || [], i, full;
-    for (i = 0; i < pets.length; i++) if (pets[i] && pets[i].id != null) sigs[pets[i].id] = petSig(pets[i]);
-    full = !!(w && (w._full || !w._pages || (w._pages.got || 1) >= (w._pages.pages || 1)));
-    try { worker.postMessage({ cmd: 'sync', sigs: sigs, onlyChanged: !full }); } catch (e) {}
+    var job = ++syncJob, w = window.V2Mock && V2Mock.world && V2Mock.world(), sigs = {}, pets = (w && w.pets) || [], i = 0;
+    var full = !!(w && (w._full || !w._pages || (w._pages.got || 1) >= (w._pages.pages || 1)));
+    function step() {
+      if (job !== syncJob) return;
+      var t0 = Date.now();
+      for (; i < pets.length; i++) { if (pets[i] && pets[i].id != null) sigs[pets[i].id] = petSig(pets[i]); if ((i & 255) === 255 && Date.now() - t0 > 10) { i++; return setTimeout(step, 0); } }
+      try { worker.postMessage({ cmd: 'sync', sigs: sigs, onlyChanged: !full }); } catch (e) {}
+    }
+    if (pets.length <= 3000) step(); else setTimeout(step, 0);
   }
   function unlock(m) {
     ready = true; failShown = false; failN = 0; if (failT) { clearTimeout(failT); failT = 0; }
@@ -1377,7 +1391,8 @@
   function pendingForCheck(worldTip) {
     var out = [], me = pageWallet(), U = window.V2UI, S = window.V2Mock && window.V2Mock.state && window.V2Mock.state();
     function add(t) { t = tagText(t); if (t) out.push(t); }
-    try { if (U && U.myPendingTags) U.myPendingTags().forEach(add); } catch (e) { if (typeof xcErr === 'function') xcErr('split.pending', e); }
+    /* money-path #4 (Dec 3 2026): V2Mock (every page), not V2UI (js/v2.js only): pet / pantheon / cemetery / shop pages sent an empty list */
+    try { var M = window.V2Mock; (M && M.myPendingTags ? M.myPendingTags(me || undefined) : U && U.myPendingTags ? U.myPendingTags() : []).forEach(add); } catch (e) { if (typeof xcErr === 'function') xcErr('split.pending', e); }
     if (me && worldTip > 0) (S && S.rows || []).forEach(function (r) { if (r && r.source === me && Number(r.block_index) > worldTip) add(r.tag); });
     return out;
   }
@@ -1459,14 +1474,26 @@
       if (art) old.art = art; old.worn = worn;
       if (filledSet && filledSet.delete) filledSet.delete(old);
       if (viewOwners && window.XcpArt && XcpArt.fillOwners) { if (filledFor !== viewOwners || !filledSet) { filledFor = viewOwners; filledSet = typeof WeakSet === 'function' ? new WeakSet() : null; } XcpArt.fillOwners(old, viewOwners, '', filledSet || undefined); } }
-    if (m) { if (m.fights && m.fights.length) cur.fights = m.fights; if (viewHold.deeds) { var d = {}; Object.keys(cur.deeds || {}).forEach(function (k) { d[k] = cur.deeds[k]; }); Object.keys(viewHold.deeds).forEach(function (k) { d[k] = viewHold.deeds[k]; }); cur.deeds = d; }
+    if (m) { if (m.fights && m.fights.length) cur.fights = fightsById(m.fights); /* fights-by-id: each fight in its own place, like publishOwner */ if (viewHold.deeds) { var d = {}; Object.keys(cur.deeds || {}).forEach(function (k) { d[k] = cur.deeds[k]; }); Object.keys(viewHold.deeds).forEach(function (k) { d[k] = viewHold.deeds[k]; }); cur.deeds = d; }
       if (viewHold.mythicOwners) { var mo = {}; Object.keys(cur.mythicOwners || {}).forEach(function (k) { mo[k] = cur.mythicOwners[k]; }); Object.keys(viewHold.mythicOwners).forEach(function (k) { if (viewHold.mythicOwners[k] != null) mo[k] = viewHold.mythicOwners[k]; }); cur.mythicOwners = mo; }
       if (m.breedReqs) cur.breedReqs = m.breedReqs.map(function (r) { return { a: r.a, b: r.b, block: r.block, tx: r.tx, owner: r.owner }; }); }
     try { if (cur.__ixDrop) cur.__ixDrop(); } catch (e) {}
+    cur._rev = (cur._rev || 0) + 1; /* pets changed in place: answers kept per wallet stamp (js/v2-own.js reads _rev) are worked out again */
     inPlaceN++; V2Mock.setViewWorld(cur); /* same world object: the page repaints once (200 ms later), nothing is rebuilt */
     return true;
   }
   var inPlaceN = 0;
+  function sideOnly(cur, m) {
+    if (!cur || !cur._view || !cur.byId || !Array.isArray(cur.pets) || cur !== (window.V2Mock && V2Mock.world && V2Mock.world())) return false;
+    var pg = pageJob && pageJob.pages; if (!cur._full && pg && nextPage >= pg.pages) return false; /* the last batch's publish marks the world complete: keep that path */
+    var js = function (x) { try { return JSON.stringify(x == null ? null : x); } catch (e) { return '?' + Math.random(); } }, ch = false, fights = m && m.fights && m.fights.length ? fightsById(m.fights) : null;
+    if (fights && js(fights) !== js(cur.fights)) { cur.fights = fights; ch = true; }
+    if (viewHold.deeds) { var d = {}; Object.keys(cur.deeds || {}).forEach(function (k) { d[k] = cur.deeds[k]; }); Object.keys(viewHold.deeds).forEach(function (k) { d[k] = viewHold.deeds[k]; }); if (js(d) !== js(cur.deeds || {})) { cur.deeds = d; ch = true; } }
+    if (viewHold.mythicOwners) { var mo = {}; Object.keys(cur.mythicOwners || {}).forEach(function (k) { mo[k] = cur.mythicOwners[k]; }); Object.keys(viewHold.mythicOwners).forEach(function (k) { if (viewHold.mythicOwners[k] != null) mo[k] = viewHold.mythicOwners[k]; }); if (js(mo) !== js(cur.mythicOwners || {})) { cur.mythicOwners = mo; ch = true; } }
+    if (m && m.breedReqs) { var br = m.breedReqs.map(function (r) { return { a: r.a, b: r.b, block: r.block, tx: r.tx, owner: r.owner }; }); if (js(br) !== js(cur.breedReqs || [])) { cur.breedReqs = br; ch = true; } }
+    if (ch) { cur._rev = (cur._rev || 0) + 1; V2Mock.setViewWorld(cur); }
+    return true;
+  }
   function addInPlace(cur, list) {
     var who = me(), i, p, add = [];
     if (!cur || !cur._view || !cur.byId || !Array.isArray(cur.pets) || !cur.items) return false;

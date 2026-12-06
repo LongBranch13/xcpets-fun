@@ -29,7 +29,11 @@
   function scrollerX(el) { for (var e = el.parentElement; e && e !== document.body; e = e.parentElement) { var s = getComputedStyle(e); if (/(auto|scroll|hidden|clip)/.test(s.overflowX)) return e; } return null; }
   function scrollerY(el) { for (var e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) { var s = getComputedStyle(e); if (/(auto|scroll)/.test(s.overflowY) && e.scrollHeight > e.clientHeight + 2) return e; } return null; }
   function fixedRoot(el) { for (var e = el; e && e.nodeType === 1; e = e.parentElement) { if (getComputedStyle(e).position === 'fixed') return e; } return null; }
-  function stickyOf(el) { for (var e = el; e && e.nodeType === 1; e = e.parentElement) { if (getComputedStyle(e).position === 'sticky') return e; } return null; }
+  /* a pinned bar the content scrolls under: position sticky, or a fixed bottom dock marked data-dock whose page leaves room for it (the pet
+   * page's action dock, body.pt-docked padding). Dec 4 2026: the phone status chip made the strip shorter, the pet page's chips landed behind
+   * the dock at first paint and the check called that covered, though a scroll brings them out like any other row under the dock. */
+  function stickyOf(el) { for (var e = el; e && e.nodeType === 1; e = e.parentElement) { var cs = getComputedStyle(e); if (cs.position === 'sticky') return e;
+    if (cs.position === 'fixed' && e.hasAttribute('data-dock') && parseFloat(getComputedStyle(document.body).paddingBottom) >= e.getBoundingClientRect().height - 2) return e; } return null; }
   function deco(el) { return el.closest('[aria-hidden="true"],.sr-only,.visually-hidden') || /^(canvas|svg|img|video)$/i.test(el.tagName) && !el.closest('button,a'); }
 
   /* 1. the page is wider than the screen (sideways scroll) */

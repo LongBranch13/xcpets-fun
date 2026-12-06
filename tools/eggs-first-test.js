@@ -4,6 +4,7 @@
  * My Pets (js/v2.js petList) and the hatch review (sortEggs) run it after the picked sort. Display only: nothing is selected or discarded by place.
  *   node tools/eggs-first-test.js */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const path = require('path');
 let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 global.V2Rules = { speciesLabel: s => s, isHybrid: s => /^hyb/.test(s) };
@@ -27,5 +28,5 @@ const big = []; for (let i = 0; i < 40000; i++) big.push(P(i + 1, i % 9 === 0 ? 
 const t0 = process.hrtime.bigint(), out = PS.eggsFirst(big), ms = Number(process.hrtime.bigint() - t0) / 1e6;
 ok(out.length === big.length && new Set(out.map(p => p.id)).size === big.length, 'big list: same pets, none lost or doubled');
 ok(out.slice(0, 4445).every(p => p.stage === 0) && out.slice(4445).every(p => p.stage === 1), 'big list: all 4,445 eggs on top');
-ok(ms < 50, 'big list: 40,000 pets split in ' + ms.toFixed(1) + ' ms');
+ok(ms < WC.cap(50), 'big list: 40,000 pets split in ' + ms.toFixed(1) + ' ms (' + WC.note() + ')');
 console.log(fails ? fails + ' of ' + n + ' FAILED' : 'all ' + n + ' passed'); process.exit(fails ? 1 : 0);

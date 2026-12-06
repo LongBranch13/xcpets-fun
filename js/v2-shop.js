@@ -111,7 +111,7 @@
     var dt = Math.min(100, Math.max(0, t - (S.wt || t))); S.wt = t; var reduce = reduced(); if (!reduce) S.ang += dt * wheelRateAt(t, S.spinUntil || 0, reduce);
     var phase = wheelPhaseAt(t, S.spinUntil || 0, S.flight, reduce); return { phase: phase, caption: wheelCaptionAt(wheelOnNow(), phase), flight: S.flight, ang: S.ang }; }
   function waitToast(msg) { var box = document.getElementById('toasts'); if (!box) return; var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg || 'That roll is already waiting for the next block. Nothing else was sent.'; box.appendChild(d); setTimeout(function () { d.remove(); }, 6000); }
-  function holdDup(plans) { var tags = []; try { tags = window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []; } catch (e) { tags = []; } if (!savedDupPlans(plans, tags)) return false; waitToast('That saved-spin burn is already waiting for the next block. Nothing else was sent.'); return true; }
+  function holdDup(plans) { var tags = []; try { tags = (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []); } catch (e) { tags = []; } if (!savedDupPlans(plans, tags)) return false; waitToast('That saved-spin burn is already waiting for the next block. Nothing else was sent.'); return true; }
   function waitNote() { if (!(flightCount() > 0)) return ''; return '<p class="wh-wait" role="status">Waiting for the next block. Your roll is in flight and lands when it confirms. You can keep using the shop.</p>'; }
   function onWheel(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return Math.abs(mx - WH.x) <= WH.r + 6 && my >= WH.y - WH.r - 12 && my <= WH.y + WH.r + 12; }
   function wheel(x, cx, cy, R0, ang, pepe) { var J = ['#d0284f', '#1fb5a5', '#7b3fe4', '#2f6fe0'], i, a;
@@ -344,9 +344,9 @@
     }
     S.rrMiss = id; rrClear(id); return false;
   }
-  function mirrorPet(w) { var U = window.V2UI, V = window.V2Rules, R = window.V2Render; if (!U || !V || !R || !w) return; var pets = U.mine(w).filter(function (p) { return !p.dead && !p.released; }), pend = rrPendId(), P = w.byId[S.pet != null ? S.pet : S.rollPet];
+  function mirrorPet(w) { var U = window.V2UI, V = window.V2Rules, R = window.V2Render; if (!U || !V || !R || !w) return; var pend = rrPendId(), P = w.byId[S.pet != null ? S.pet : S.rollPet];
     if (pend && U.ME && !rrOwned(w, pend, U.ME) && S.rrMiss !== pend) { S.mirror = null; S.mirrorKey = null; return; }
-    if (!P) P = pets[0];
+    if (!P) P = U.mine(w).filter(function (p) { return !p.dead && !p.released; })[0]; /* Dec 4 2026: the wallet is walked only when no pet is picked */
     if (!S.pepe) { var pp = (w.pets || []).filter(function (q) { return q.species === 'pepe' && q.stage >= 3; })[0]; if (pp) try { S.pepe = toCv(R.framesWith(Object.assign({}, pp.art, { background: 'solid', bgColor: '#bfe9d6', pattern: 'none' }), pp.stage, [], [])); } catch (e) { } }
     S.mpId = P ? P.id : null; if (!P) { S.mirror = null; return; } var worn = V.wornOf(w, P.id), ids = worn.map(function (x) { return x.item; }), g = S.sel;
     if (g && g.item) { var it = (V.GEAR_BY_ID || {})[g.item] || g, sl = it.slot || g.slot; if ((P.openSlots || []).indexOf(sl) >= 0 || (V.slotOpen && V.slotOpen(P, sl))) ids = worn.filter(function (x) { return x.slot !== sl; }).map(function (x) { return x.item; }).concat([g.item]); }
@@ -377,7 +377,10 @@
    * pick a pet from a portrait strip (search over all your pets), its big preview + six slots (Take off per slot) sit right next to the gear that fits it.
    * Tap a card = try it on the preview (no scroll), big Wear button (or tap the card again), Equip Best + Undo in the same bar. Same free local equip ops. */
   var DR_N = 24;
-  function drPets(w) { var U = window.V2UI; return U.mine(w).filter(function (p) { return !p.dead && !p.released; }).sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || (b.tier || 0) - (a.tier || 0) || a.id - b.id; }); }
+  /* Dec 4 2026 (tap robot, 100,000 pets: 275 ms per repaint): sorted once per V2Own.stamp (world, its pets, block, wallet, Discard pile, pets
+   * changed in place); each caller gets its own copy, re-checked for what can change on a pet object without a new stamp. */
+  function drPets(w) { var U = window.V2UI, me = U.ME; if (window.V2Own && V2Own.memo) return V2Own.memo(w, me, 'shop.drPets', function () { return drPets0(w); }).filter(function (p) { return V2Own.isLiving(p, me); }); return drPets0(w); }
+  function drPets0(w) { var U = window.V2UI; return U.mine(w).filter(function (p) { return !p.dead && !p.released; }).sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || (b.tier || 0) - (a.tier || 0) || a.id - b.id; }); }
 
   /* DOOR PASS (owner Oct 22 2026 12:50 AM CT): a door in the Rare Room wall. Tap it = enter the dressing room (its own view, #dressing-room). Wood + gold like the room;
    * the transom glass follows the time-of-day window (day sky / dusk orange / night stars) and at night warm light leaks under it. Opens on enter, closes on return; still with reduced motion. */
@@ -396,7 +399,7 @@
     px(x, '#000', a - 3, 95, w + 6, 1); }
   function onDoor(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return mx >= DR.x - 3 && mx <= DR.x + DR.w + 3 && my >= DR.y - 3 && my <= DR.y + DR.h + 1; }
   var VM = { best: { x: 8, y: 102 }, spin: { x: 38, y: 102 } };
-  function savedN() { try { var V = window.V2Rules, U = window.V2UI, M = window.V2Mock; if (!V || !V.spinsLeft || !U || !M || !M.ME) return 0; var tip = (M.state().tip || 0) + 1; if (V.spinsOn && !V.spinsOn(tip)) return 0; return V2Own.spinsLeft(U.world(), M.ME, tip, U.myPendingTags ? U.myPendingTags() : []) || 0; } catch (e) { return 0; } }
+  function savedN() { try { var V = window.V2Rules, U = window.V2UI, M = window.V2Mock; if (!V || !V.spinsLeft || !U || !M || !M.ME) return 0; var tip = (M.state().tip || 0) + 1; if (V.spinsOn && !V.spinsOn(tip)) return 0; return V2Own.spinsLeft(U.world(), M.ME, tip, (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []))) || 0; } catch (e) { return 0; } }
   function onVM(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return [VM.best, VM.spin].filter(function (m) { return mx >= m.x - 2 && mx <= m.x + 23 && my >= m.y - 8 && my <= m.y + 33; })[0] || null; }
   function vmToast(s) { var t = document.getElementById('toasts'); if (!t) return; var d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = s; t.appendChild(d); setTimeout(function () { d.remove(); }, 5000); }
   function vmTap(m) { var U = window.V2UI, V = window.V2Rules, w = U && U.world && U.world(); if (!w) return;
@@ -433,7 +436,7 @@
   function pkOpen(mode) { var L = pkPets(); PK.mode = mode; PK.q = ''; PK.page = 120; PK.n = 'all'; PK.ids = new Set(pkFed(L)); pkDraw(); }
   function pkClose() { var m = document.getElementById('pkModal'); if (m) m.remove(); PK.mode = null; }
   function pkDraw() { var V = window.V2Rules, U = window.V2UI, w = U.world(), tip = (w.tip || 0) + 1, L = pkPets(), dz = { set: V2Own.pileIds(window.V2Mock.ME), pend: null }, TN = ['Common', 'Uncommon', 'Rare', 'Legendary'];
-    var have = V2Own.spinsLeft(w, window.V2Mock.ME, tip, U.myPendingTags ? U.myPendingTags() : []), G = V.rewearGrant ? V.rewearGrant(w, window.V2Mock.ME) : null, rw = PK.mode === 'rw';
+    var have = V2Own.spinsLeft(w, window.V2Mock.ME, tip, (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []))), G = V.rewearGrant ? V.rewearGrant(w, window.V2Mock.ME) : null, rw = PK.mode === 'rw';
     var q = PK.q.toLowerCase().replace(/^#/, ''), M = L.filter(function (p) { return !q || String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0; }), sh = M.slice(0, PK.page);
     var plans = pkPlans(), k = PK.ids.size, nb = plans ? plans.length : 0, fed = pkFed(L).length;
     var head = rw ? '<h3>♻️ Re-wear ' + Number(G ? G.n : 0).toLocaleString('en-US') + ' pieces (one time)</h3><p class="small">' + (G && G.used ? 'You already started your re-wear. These are the pieces still in your stash: pick more pets to put them on.' : 'Your Use all burn of block ' + Number(G ? G.block : 0).toLocaleString('en-US') + ' put ' + Number(G ? G.total : 0).toLocaleString('en-US') + ' pieces on pets you had never fed. This takes them all off and puts them back on the pets you pick here, best pieces first (Legendary, then Rare, Uncommon, Common), one piece per slot, never over a better piece.') + ' A piece no picked pet can wear stays in your stash, still yours, free to wear in the Dressing room. 1 sat per burn, only the Bitcoin fee.</p>'
@@ -457,7 +460,7 @@
     m.querySelector('#pkGo').onclick = function () { var P = pkPlans(); if (!P) return; if (PK.mode !== 'rw' && holdDup(P)) return; var t = rw ? 'Re-wear ' + Number(G ? G.n : 0).toLocaleString('en-US') + ' pieces on ' + PK.ids.size + ' picked pets' : 'Use ' + (PK.n === 'all' ? 'all ' + Number(have).toLocaleString('en-US') : PK.n) + ' saved spins on ' + PK.ids.size + ' picked pets'; pkClose(); spinNow(700); U.confirmPlans(t, P, spinFx); }; }
   function warnHtml() { return '<p class="small wh-warn" role="note">⚠️ <b>Saved spins land on a random living pet of yours</b>, pets you never fed and pets you discarded included (Discard only hides a pet in this browser; the chain still counts it). <b>Use all</b> does this for every spin in 1 burn, so hundreds of pieces can end up on pets you don\'t play with.</p>'; }
   function savedHtml() { var V = window.V2Rules, U = window.V2UI, M = window.V2Mock, tip = (M.state().tip || 0) + 1, pv = /[?&]preview=spins\b/.test(location.search);
-    if (!V.spinsLeft || (!pv && (!V.spinsOn(tip) || !M.ME))) return ''; var n = pv ? 7 : V2Own.spinsLeft(U.world(), M.ME, tip, U.myPendingTags ? U.myPendingTags() : []), k = Math.min(V.SPINS_MAX_PER_BURN, n);
+    if (!V.spinsLeft || (!pv && (!V.spinsOn(tip) || !M.ME))) return ''; var n = pv ? 7 : V2Own.spinsLeft(U.world(), M.ME, tip, (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []))), k = Math.min(V.SPINS_MAX_PER_BURN, n);
     var all = n > 1 && V.useAllOn && V.useAllOn(tip), nf = Number(n).toLocaleString('en-US'), tg = V.spinTargetOn && V.spinTargetOn(tip), rg = tg && V.rewearGrant && M.ME ? V.rewearGrant(U.world(), M.ME) : null;
     if (tg) return '<div class="wh-saved" id="whSaved"><span class="wh-count" aria-label="' + n + ' saved spins">🎡 ' + nf + '</span><small>saved spin' + (n === 1 ? '' : 's') + ' · never expire · free, only the Bitcoin fee · <b>land only on pets you pick</b></small>' +
       (n ? '<span class="wh-use wh-all"><button type="button" class="btn ico-flame" data-pickspins="' + n + '">🎯 Pick pets for your ' + nf + ' spin' + (n === 1 ? '' : 's') + '</button></span>' : '') +
@@ -679,7 +682,7 @@
    * lowest #. Every button builds the SAME pet:roll:ID tag at the SAME 345 XCPETS through the same confirm + wasted-burn guard. No rule change. */
   var CREW_N = 8;
   function crewSort(pets) { return pets.filter(function (p) { return !p.released && (p.openSlots || []).length; }).sort(function (a, b) { return (b.openSlots || []).length - (a.openSlots || []).length || a.id - b.id; }); }
-  function pendAll() { var U = window.V2UI, f = window.UXB && UXB.pendingFor; if (!U || !f) return 0; if (UXB.pendingForIds) try { return UXB.pendingForIds(U.mine(U.world()).map(function (p) { return p.id; })); } catch (e) { return 0; } /* speed1-1101: one pass */ try { return U.mine(U.world()).reduce(function (s, p) { return s + (+f(p.id) || 0); }, 0); } catch (e) { return 0; } }
+  function pendAll() { var U = window.V2UI, f = window.UXB && UXB.pendingFor; if (!U || !f) return 0; if (UXB.pendingMine) try { return UXB.pendingMine(U.world()); } catch (e) { return 0; } /* Dec 4 2026: the waiting rolls, not the wallet (asked every frame) */ if (UXB.pendingForIds) try { return UXB.pendingForIds(U.mine(U.world()).map(function (p) { return p.id; })); } catch (e) { return 0; } /* speed1-1101: one pass */ try { return U.mine(U.world()).reduce(function (s, p) { return s + (+f(p.id) || 0); }, 0); } catch (e) { return 0; } }
   function openWheel(still) { var d = document.getElementById('pepeWheel'); if (!d) return; d.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); d.classList.remove('rr-flash'); void d.offsetWidth; d.classList.add('rr-flash'); if (!still) spinNow(900); }
   function wheelPanel(w, pets) { var V = window.V2Rules, L = crewSort(pets), best = L[0], pend = window.UXB && UXB.pendingFor ? UXB.pendingFor : null, n = S.crewN || CREW_N;
     if (!L.length) return '<div class="rr-door"><div class="rr-dh">🎡 The Pepe Wheel · Roll for gear</div><p class="small">' + (V.allSlotsNow && V.allSlotsNow(w) ? 'No living pet to roll for yet.' : 'No living pet with an open slot yet. Slots open as pets grow (age and days fed).') + '</p></div>';

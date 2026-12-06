@@ -4,6 +4,7 @@
  * js/v2-rules.js stays the main bytes. The split files are the slim publisher.
  * Nothing is signed or sent. */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -97,7 +98,7 @@ function run(label, spec) {
   await run('40k', { me: 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', page0: 24, n: 8000, pages: 334, hidden: [90001], hunters: 169, ensure: [90001] });
   const t0 = Date.now();
   await run('quiet', { me: 'bc1qquiet', page0: 24, n: 100, pages: 5, hidden: [77], hunters: 25, ensure: [77], stall: true });
-  ok(Date.now() - t0 < 4000, 'a rest() that does not move the world still finishes');
+  ok(Date.now() - t0 < WC.cap(4000), 'a rest() that does not move the world still finishes');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

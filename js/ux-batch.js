@@ -3,6 +3,7 @@
  * and V2Rules helpers; every burn still goes through the existing v2.js buttons / confirmPlans with the exact same tags and amounts. */
 (function () {
   'use strict';
+  function RK(p) { return window.XcFind ? XcFind.rank(p) : ((p && p.tier) || 0); } /* sort-filter audit (Dec 6 2026): the one rarity order, js/xc-find.js */
   /* power-tooltip-values (Oct 25 2026, display only): hovers show the pet's real numbers (js/v2-power-tip.js) */
   function ptA(p) { return window.V2PowerTip ? V2PowerTip.attr(V2PowerTip.power(p)) : ''; } 
   var V = window.V2Rules, U = window.V2UI, R = window.V2Render; if (!V || !U || !R) return;
@@ -197,7 +198,7 @@
     if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
-    var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
+    var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, hungry = alive.filter(function (p) { return V2Own.canEat(p, ME, eo); }) /* discards-never-nag (Dec 4 2026): a pet being discarded is not hungry here either */, hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
     if (V.feedRunsOn && V.feedRunsOn(w.tip || 0)) hungry = hq.reduce(function (a, q) { return a.concat(q.petIds || (q.petId != null ? [q.petId] : [])); }, []); /* feed-all-one-burn: count only the pets the burn feeds (Mythics never eat) */
     if (!FAP) $('bFeedHungry').innerHTML = 'Feed all hungry <span class="cost">(' + fmt(hungry.length) + ' pet' + (hungry.length === 1 ? '' : 's') + ' · ' + fmt(sum(hq)) + ' XCPETS · ' + fmt(hq.length) + ' burn' + (hq.length === 1 ? '' : 's') + ')</span>'; if (!FAP) $('bFeedHungry').disabled = !hungry.length;
 
@@ -282,6 +283,13 @@
   /* speed1-1101: pending gear rolls for a set of pet ids in ONE pass (the shop's pendAll used pendingFor once per owned pet) */
   UXB.pendingForIds = function (ids) { var set = {}; (ids || []).forEach(function (i) { set[i] = 1; }); return pendingRolls().filter(function (c) { return c.id != null && set[c.id]; }).length; };
   UXB.pendingFor = function (petId) { return pendingRolls().filter(function (c) { return c.id === petId; }).length; };
+  /* pendingMine(w) (Dec 4 2026, tap robot: the Rare Room's wheel asked pendingForIds(every pet in the wallet) on EVERY animation frame, 3.5 s
+   * of a 100,000-pet wallet's main thread in one press window): the same count, from the other end. Walk the few waiting rolls and look each
+   * pet up (w.byId), counting the ones V2UI.mine(w) would list (this wallet's, not released, not in the Discard pile). */
+  UXB.pendingMine = function (w) { var L = pendingRolls(), n = 0, i, c, p; if (!L.length || !w || !w.byId) return 0;
+    for (i = 0; i < L.length; i++) { c = L[i]; if (c.id == null) continue; p = w.byId[c.id]; if (!p || p.owner !== ME || p.released) continue;
+      if (window.V2Own && V2Own.discarded) { var d = V2Own.discarded(p, ME, { pend: null }); if (d === 'chain' || d === 'browser') continue; } n++; }
+    return n; };
   /* gear results (2026-10-19): cards only flash/glow by tier; the meme caption is ONE line for the whole batch (v2.js UXB_CAP, best piece),
    * never per card (per-card captions used the global .meme headline style: 34-64px Bangers with a 4px shadow, so they overlapped the cards). */
   UXB.revealCard = function (d, x, w) { var t = x.legendary ? 3 : x.tier || 0; d.classList.add('ux-flash', 'ux-t' + t); if (x.legendary) d.classList.add('ux-fanfare'); };
@@ -302,7 +310,7 @@
   var PET_OPT_MAX = 300;
   function petMatch(q, f) { if (!f) return true; var t = f.replace(/^#/, ''); if (/^\d+$/.test(t)) return String(q.id).indexOf(t) === 0;
     var k = t.toLowerCase(); return String(q.name || '').toLowerCase().indexOf(k) >= 0 || String(spL(q) || q.species || '').toLowerCase().indexOf(k) >= 0; }
-  function petOpts(pets, sel, f, tierTxt) { f = String(f || '').trim(); var L = pets.filter(function (q) { return petMatch(q, f); });
+  function petOpts(pets, sel, f, tierTxt) { f = String(f || '').trim(); var L = pets.filter(function (q) { return petMatch(q, f); }); if (f && window.XcFind) L = XcFind.exactFirst(L, f); /* Dec 6 2026 audit: typing 12 lists #12 first, then 120..., so it is never cut off by the 300 cap */
     if (!f && L.length > PET_OPT_MAX) L = L.slice().sort(function (a, b) { return b.id - a.id; });
     var out = L.slice(0, PET_OPT_MAX); if (sel != null && !out.some(function (q) { return q.id === sel; })) { var sp = pets.filter(function (q) { return q.id === sel; })[0]; if (sp) out.unshift(sp); }
     var o = out.map(function (q) { return '<option value="' + q.id + '"' + (q.id === sel ? ' selected' : '') + '>#' + q.id + ' ' + esc(q.name) + (tierTxt ? ' · ' + (q && q.resurrected ? 'God' : TL[q.tier]) : '') + '</option>'; }).join('');
@@ -334,7 +342,7 @@
       var keyF = IV.filter + '|' + IV.slot; if (IV.pgKey !== keyF) { IV.pgKey = keyF; IV.pgN = 0; } var PGN = (window.matchMedia && matchMedia('(max-width:520px)').matches) ? 24 : 48, upto = Math.max(PGN, IV.pgN || 0), Gall = G; G = G.slice(0, upto); /* lair-perf: stash paged, filters/sort over ALL pieces first */
       h += G.length ? '<div class="baggrid">' + G.map(function (g) { var worn = g.copies.filter(function (c) { return c.on != null; }).length;
         return '<button type="button" class="bagitem t' + (g.legendary ? 3 : g.tier) + '" data-bag="' + esc(g.item) + '" title="' + esc(g.label) + ' · ' + esc(SL(g.slot)) + ' · ' + TL[g.tier] + (window.V2Rules && V2Rules.lockHint && V2Rules.lockHint(g.item) ? ' · ' + esc(V2Rules.lockHint(g.item)) : '') + '"><span class="gi" data-icon="' + esc(g.item) + '"></span><span class="bl">' + esc(g.label) + (g.legendary ? ' ★' : '') + '</span>' + (g.copies.length > 1 ? '<span class="cnt">×' + g.copies.length + '</span>' : '') + (worn ? '<span class="wn">' + worn + ' worn</span>' : '') + '</button>'; }).join('') + '</div>' + (Gall.length > G.length ? '<div class="row petmore" style="justify-content:center;margin:10px 0"><button type="button" class="q" id="ivMore">Show more (' + (Gall.length - G.length).toLocaleString('en-US') + ' left)</button></div>' : '') + (Gall.length > PGN ? '<p class="small muted" id="ivPager">Showing ' + G.length.toLocaleString('en-US') + ' of ' + Gall.length.toLocaleString('en-US') + ' kinds of gear</p>' : '')
-        : '<p class="muted small">' + (items.length ? 'Nothing matches this filter.' : 'No gear yet. Select a pet and Roll gear, or feed it: stage-ups and meals can bring a lucky drop.') + '</p>';
+        : '<p class="muted small">' + (items.length ? 'Nothing matches this filter.' : !pets.length ? 'No gear yet, and no pet to wear it. <a href="play.html#hatchBtn">🥚 Hatch a pet first</a>, then spin the Pepe Wheel or feed it: stage-ups and meals can bring a lucky drop.' /* empty state (Dec 4 2026): a wallet with no pet can\'t roll */ : 'No gear yet. Select a pet and Roll gear, or feed it: stage-ups and meals can bring a lucky drop.') + '</p>';
     } else {
       var cat = V.catalogBySlot(), own = {}; items.forEach(function (g) { own[g.item] = (own[g.item] || 0) + 1; }); var found = 0, total = 0;
       var body = SLOTS.map(function (sl) { var L = (cat[sl] || []).filter(function (it) { return !it.exclusive || !p || true; }); var f = L.filter(function (it) { return own[it.id]; }).length; found += f; total += L.length;
@@ -426,7 +434,7 @@
     box.querySelectorAll('[data-fign]').forEach(function (b) { b.onclick = function () { IGN.push(Number(b.dataset.fign)); store('ignored', IGN); paintFace(U.world()); U.toast('Ignored here. It expires on its own if nobody accepts.'); }; }); if (window.V2Easy) V2Easy.fight(w); /* easy-flows */ }
   /* P13 (2026-10-21): the fight picker is also the shared pet browser. picker(sideId, o) with o = { title, pets, why(p, w), okLabel, onPick(id) }
    * browses any list with the same search, sort, chips and thumbnails (motel breeding uses it); without o it is exactly the fight picker. */
-  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : w.pets.filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; });
+  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : (mineSide && window.V2Own ? V2Own.ownerPets(w, ME) : w.pets).filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; }); /* Dec 6 2026 audit: your own side reads your pets, not every pet in the game */
     var m = document.createElement('div'); m.className = 'fpick on'; m.id = 'fPick'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', o && o.title ? o.title : mineSide ? 'Pick your pet' : 'Pick an opponent');
     m.innerHTML = '<div class="box"><div class="row"><b>' + esc(o && o.title ? o.title : mineSide ? 'Pick your fighter' : 'Pick an opponent') + '</b><input type="search" id="fpQ" class="amt" placeholder="# or name" aria-label="Search"><xc-select id="fpS" class="pick" aria-label="Sort"><option value="score">⭐ Pet Score</option><option value="pow">⚡ Power</option><option value="tier">💎 Rarest</option><option value="num">Pet number</option><option value="stage">Stage</option></xc-select><button type="button" class="q" id="fpX">✕</button></div><div class="pk-chips fp-chips" id="fpC"></div><div class="fpgrid" id="fpG"></div></div>';
     document.body.appendChild(m);
@@ -440,7 +448,7 @@
       $('fpSp').onchange = function () { pf.sp = this.value; draw(); }; }
     function draw() { var q = $('fpQ').value.trim().toLowerCase().replace(/^#/, ''), s = $('fpS').value, ok = pf.ok;
       var X = L.filter(function (p) { return (!q || String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0) && (!ok || !WN(p, w)) && (!pf.sp || p.species === pf.sp) && (pf.tier < 0 || p.tier === pf.tier) && (!pf.sc || scoreOf(p) >= pf.sc) && (!pf.pw || power(p) >= pf.pw); });
-      X.sort(function (a, b) { return s === 'score' ? scoreOf(b) - scoreOf(a) || power(b) - power(a) : s === 'pow' ? power(b) - power(a) : s === 'tier' ? b.tier - a.tier || rbits(b) - rbits(a) || power(b) - power(a) : s === 'stage' ? b.stage - a.stage || power(b) - power(a) : a.id - b.id; });
+      X.sort(function (a, b) { return (s === 'score' ? scoreOf(b) - scoreOf(a) || power(b) - power(a) : s === 'pow' ? power(b) - power(a) : s === 'tier' ? RK(b) - RK(a) || rbits(b) - rbits(a) || power(b) - power(a) : s === 'stage' ? b.stage - a.stage || power(b) - power(a) : a.id - b.id) || a.id - b.id; }); if (q && window.XcFind) X = XcFind.exactFirst(X, q); /* the pet with that exact number first, never past the 120 drawn */ /* Dec 6 2026 audit: one rarity order (XcFind.rank), every sort ends on the pet number */
       $('fpG').innerHTML = X.slice(0, 120).map(function (p) { var why = WN(p, w); return '<button type="button" class="fpc t' + p.tier + (why ? ' no' : '') + '" data-pk="' + p.id + '"' + (why ? ' aria-disabled="true"' : '') + '><span class="fsp" data-fsp="' + p.id + '"></span><b>#' + p.id + ' ' + esc(p.name) + '</b><span class="small">' + TL[p.tier] + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="small"><span' + ptA(p) + '>⚡ ' + power(p) + '</span>' + (window.PetScore ? ' · ⭐ ' + scoreOf(p) : '') + (p.blackEye ? ' · 🤕' : '') + '</span>' + (why ? '<span class="small warn">' + esc(why) + '</span>' : '') + '</button>'; }).join('') + (X.length > 120 ? '<p class="small muted">Showing 120 of ' + X.length + '. Search to narrow down.</p>' : '') + (X.length ? '' : '<p class="small muted">No pet matches.</p>');
       $('fpG').querySelectorAll('[data-fsp]').forEach(function (s2) { s2.appendChild(canvasFor(w.byId[s2.getAttribute('data-fsp')], w, 'sprite')); });
       $('fpG').querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('aria-disabled')) return; m.remove(); if (o && o.onPick) return o.onPick(Number(b.dataset.pk)); FO[sideId] = Number(b.dataset.pk); paintFace(U.world()); }; }); }
