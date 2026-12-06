@@ -117,13 +117,27 @@
    * else a localStorage lease with a 5 s heartbeat (stale after 15 s). Resolves to a release function, or null when another tab is signing. */
   var INSCR_MAX = 10000; /* sats: a coin this small may carry an inscription; the DEX retry never offers one it did not make itself */
   var TAB_KEY = 'xcpets-sign-tab', TAB_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  function tabLock() { var nav = win.navigator, L = nav && nav.locks;
-    if (L && typeof L.request === 'function') return new Promise(function (res) { var rel, held = new Promise(function (r) { rel = r; });
-      L.request('xcpets-sign', { ifAvailable: true }, function (lock) { if (!lock) { res(null); return null; } res(function () { rel(); }); return held; }).catch(function () { res(function () { }); }); });
-    var st = store, cur = null; try { cur = JSON.parse(st.getItem(TAB_KEY) || 'null'); } catch (e) { cur = null; }
-    if (cur && cur.tab !== TAB_ID && Date.now() - (+cur.beat || 0) < 15000) return Promise.resolve(null);
-    function beat() { try { st.setItem(TAB_KEY, JSON.stringify({ tab: TAB_ID, beat: Date.now() })); } catch (e) { } } beat(); var iv = setInterval(beat, 5000);
-    return Promise.resolve(function () { clearInterval(iv); try { var c = JSON.parse(st.getItem(TAB_KEY) || 'null'); if (c && c.tab === TAB_ID) st.removeItem(TAB_KEY); } catch (e) { } }); }
+  /* One lock per tab, handed from burn to burn: the in-tab lock above lets a new burn go after LOCK_MS (a wallet window nobody answered), so
+   * the cross-tab lock follows it: a burn in the same tab takes over the lock this tab already holds, and only the newest owner's release
+   * frees it (a stale burn answering late frees nothing). The note in localStorage ({tab, at, beat}) lets another tab see how long this tab
+   * has been signing: past LOCK_MS it counts as stale there too (navigator.locks: steal; lease: taken over). */
+  var tabHeld = null; /* { free: function, owner: number } while this tab holds the lock */
+  function tabNote(at) { try { store.setItem(TAB_KEY, JSON.stringify({ tab: TAB_ID, at: at, beat: Date.now() })); } catch (e) { } }
+  function tabSeen() { try { return JSON.parse(store.getItem(TAB_KEY) || 'null'); } catch (e) { return null; } }
+  function tabLock(owner) { owner = owner || Date.now(); var nav = win.navigator, L = nav && nav.locks;
+    function mine() { var h = tabHeld; h.owner = owner; tabNote(owner); return function () { if (tabHeld === h && h.owner === owner) { tabHeld = null; h.free(); } }; }
+    if (tabHeld) return Promise.resolve(mine());
+    if (L && typeof L.request === 'function') return new Promise(function (res) {
+      function ask(steal) { var rel, held = new Promise(function (r) { rel = r; }), o = steal ? { steal: true } : { ifAvailable: true };
+        L.request('xcpets-sign', o, function (lock) { if (!lock) { var c = tabSeen(); if (!steal && c && c.tab !== TAB_ID && Date.now() - (+c.at || 0) >= LOCK_MS) { ask(true); return null; } res(null); return null; }
+          tabHeld = { owner: owner, free: function () { try { var c2 = tabSeen(); if (c2 && c2.tab === TAB_ID) store.removeItem(TAB_KEY); } catch (e) { } rel(); } }; res(mine()); return held; })
+          .catch(function () { if (!tabHeld) { tabHeld = { owner: owner, free: function () { } }; res(mine()); } }); }
+      ask(false); });
+    var cur = tabSeen(), t = Date.now();
+    if (cur && cur.tab !== TAB_ID && t - (+cur.beat || 0) < 15000 && t - (+cur.at || 0) < LOCK_MS) return Promise.resolve(null);
+    var iv = setInterval(function () { if (tabHeld) tabNote(tabHeld.owner); }, 5000);
+    tabHeld = { owner: owner, free: function () { clearInterval(iv); var c = tabSeen(); try { if (c && c.tab === TAB_ID) store.removeItem(TAB_KEY); } catch (e) { } } };
+    return Promise.resolve(mine()); }
   function tabBusyErr() { var e = new Error('Another XCPETS tab is signing a burn right now. Finish or cancel it in that tab (its wallet window may be behind this one), then try again. Nothing was sent.'); e.busy = true; e.tabBusy = true; return e; }
   /* wallet-unlock (2026-10-22): the wallet object used to be cached forever, so after XCP Wallet locked itself every action failed with 4100.
    * XCP Wallet's xcp_requestAccounts opens its own unlock window when locked (waits up to 5 min), so: when the wallet reported a lock
@@ -566,7 +580,7 @@
     function release() { if (signing === mine) signing = 0; if (tabRel) { var r = tabRel; tabRel = null; r(); } }
     function done(x) { release(); return x; }
     if (onTry) onTry(0, 0, 'wallet'); /* raid-wallet-slow: a locked XCP Wallet asks to be unlocked here first */
-    return tabLock().then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
+    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
       if (viewed && viewed !== w.address) { var e = new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + '). Reload to view the connected wallet.'); e.reload = true; throw e; }
       if (pendingChain() >= CHAIN_CAP) { var ec = new Error(CHAIN_CAP + ' of your burns are still waiting for their first confirmation (Bitcoin allows about 25 unconfirmed in a row). Wait for the next block, then press Continue.'); ec.chainCap = true; throw ec; }
       return enoughLeft(w.address, plan).then(function () {
@@ -710,7 +724,7 @@
     if (VS && VS.prod && !VS.verified && !viewOk(VS)) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now(), tabRel = null; function release() { if (signing === mine) signing = 0; if (tabRel) { var r = tabRel; tabRel = null; r(); } }
-    return tabLock().then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
+    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
       if (viewed && viewed !== w.address) throw new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + ').');
       return feeRate().then(function (fee) { var urls = composeNodes(), errs = [], extra = '', tried = false;
         /* buy-fix 2026-10-24: a node says "No UTXOs found" when the wallet's only bitcoin is unconfirmed change (e.g. from a burn/order still in the

@@ -62,6 +62,15 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 20));
     /* a tab that died mid-sign (no heartbeat for 15 s) does not block for good */
     const C = rig({ mem: { 'xcpets-sign-tab': JSON.stringify({ tab: 'dead', beat: Date.now() - 20000 }) } }), xc = await C.burn();
     chk('1 a stale lock from a closed tab is taken over', xc.s === 'ok', xc.e && xc.e.message); }
+  /* 1 a tab whose wallet window has waited past 10 minutes (still open, still beating) no longer blocks the others (same 10 min as the in-tab lock) */
+  { const D = rig({ mem: { 'xcpets-sign-tab': JSON.stringify({ tab: 'hung', at: Date.now() - 11 * 60e3, beat: Date.now() }) } }), xd = await D.burn();
+    chk('1 a tab stuck signing for 10+ minutes is taken over', xd.s === 'ok', xd.e && xd.e.message);
+    const E = rig({ mem: { 'xcpets-sign-tab': JSON.stringify({ tab: 'busy', at: Date.now() - 60e3, beat: Date.now() }) } }), xe = await E.burn();
+    chk('1 ... but one that started a minute ago still blocks', xe.s === 'err' && xe.e.tabBusy, xe.e && xe.e.message); }
+  /* 1 navigator.locks: a lock held 10+ minutes by another tab is stolen; a fresh one is respected */
+  { const r = rig({ mem: { 'xcpets-sign-tab': JSON.stringify({ tab: 'hung', at: Date.now() - 11 * 60e3, beat: Date.now() }) } }); const opts = [];
+    r.win.navigator = { locks: { request: (n, opt, fn) => { opts.push(opt); return Promise.resolve(fn(opt.steal ? { name: n } : null)); } } }; const x = await r.burn();
+    chk('1 navigator.locks: a lock another tab has held 10+ minutes is stolen', x.s === 'ok' && opts.some(o => o.steal), x.e && x.e.message); }
   /* 1 tab lock with navigator.locks (Chrome): ifAvailable, no lock -> refused */
   { const r = rig(); r.win.navigator = { locks: { request: (n, opt, fn) => Promise.resolve(fn(null)) } }; const x = await r.burn();
     chk('1 navigator.locks says another tab holds the lock: refused before composing', x.s === 'err' && x.e.tabBusy && !r.S.composed, x.e && x.e.message); }
