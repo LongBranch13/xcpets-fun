@@ -246,7 +246,7 @@
     box.innerHTML = line + ' <button type="button" class="q ip-x" aria-label="Hide until tomorrow">✕</button>'; }
 
   // ------------------------------------------------------------------ item 3 + 4: chips and care line on the cards (+ detail)
-  function decorateCards(w) { if (!w) return; d.querySelectorAll('#pets .pet.card[data-pid]:not([data-ipd])').forEach(function (c) { c.setAttribute('data-ipd', '1'); var id = +c.dataset.pid, p = w.byId[id]; if (!p) return;
+  function decorateCards(w) { if (!w) return; d.querySelectorAll('#pets .pet.card[data-pid]:not([data-ipd]):not(.shell)').forEach(function (c) { c.setAttribute('data-ipd', '1'); var id = +c.dataset.pid, p = w.byId[id]; if (!p) return;
     c.querySelectorAll('.chips .chip.warn').forEach(function (ch) { if (/neglected|starves/.test(ch.textContent)) { ch.setAttribute('data-ip', 'neglect'); ch.setAttribute('data-arg', id); ch.classList.add('ip-tap'); ch.setAttribute('role', 'button'); ch.tabIndex = 0; } });
     var cl = c.querySelector('.bar + .small.muted'); if (cl && !p.dead) { var s = careShort(w, p), md = mythicShort(w, p); cl.insertAdjacentHTML('beforeend', (s ? ' <span class="ip-next">' + esc(s) + '</span>' : '') + (md ? ' <span class="ip-myd">' + esc(md) + '</span>' : '') + q('care', id, 'Care and next stage')); } }); }
   function decorateDetail(w) { var di = $('dInfo'), t = $('dTitle'); if (!di || !w || di.querySelector('.ip-q[data-ip=care]')) return; var m = /#(\d+)/.exec((t && t.textContent) || ''); if (!m) return; var p = w.byId[+m[1]]; if (!p || p.dead) return;
