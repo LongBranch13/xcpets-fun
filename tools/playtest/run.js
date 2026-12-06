@@ -419,8 +419,7 @@ FLOWS.grinder = async (H, T, ctx) => {
     if (!(await H.open('play.html'))) return; await H.settled();
     const hd = await H.pg.evaluate((me) => { try { const V = window.V2Rules, w = V2Mock.world(), nb = (w.tip || 0) + 1, star = new Set(((window.V2UI && V2UI.starIds && V2UI.starIds()) || []).map(Number));
       if (!V.grindOn || !V.grindOn(nb) || !V.hdPlan) return { why: 'the Grinder or on-chain discards are not open at block ' + nb };
-      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)
-        && !(window.V2SacGuard && V2SacGuard.flags && V2SacGuard.flags(w, p, me).length)).map(p => p.id).sort((a, b) => a - b).slice(0, 30); /* plain = nothing the safety sheet would flag (Dec 5 2026: on a newer feed the first 30 Commons had all been fed in the last 2 days, so the sheet came up and the robot pressed a button under it) */
+      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)).map(p => p.id).sort((a, b) => a - b).slice(0, 30);
       if (!ids.length) return { why: 'no plain Common to discard' };
       const pl = V.hdPlan(w, me, ids, nb); if (!pl || !pl.ok) return { why: (pl && pl.why) || 'no exact pet:hd burn' };
       return { ids, burns: pl.plans.map(q => ({ tag: q.tag, amount: q.amount })) }; } catch (e) { return { why: String(e) }; } }, ctx.me);
@@ -453,14 +452,8 @@ const go = H.pg.locator('.mgr-bg button.mgr-go').first();
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
     /* Dec 5 2026: the sheet's buttons are 'Leave them out · go on with N pets' / 'Cancel' / 'Include them too' (disabled until ticked);
      * a page-wide /Yes|Continue/ press hit a button UNDER the sheet. Press the sheet's own safe choice, as a careful player would. */
-    if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { const b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
-      /* every picked pet flagged (no 'Leave them out'): the go button waits for the tick, so tick it as the player who picked them would
-       * (Dec 6 2026: the old 'stuck' report fired on a sheet that works) and note why the sheet flagged them */
-      if (sg === 'stuck') { const why = await H.pg.evaluate(() => (document.querySelector('.sg-bg') || {}).textContent || '').catch(() => '');
-        console.log('    note: GRIND safety sheet flagged every picked pet: ' + String(why).replace(/\s+/g, ' ').slice(0, 200));
-        await H.pg.locator('.sg-bg #sgSure').check({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet tick: ' + e.message.split('\n')[0]));
-        await H.pg.locator('.sg-bg [data-sg=all]').click({ timeout: 3000 }).then(() => ok('GRIND safety sheet: ticked, went on with them'), e => problem('button-blocked', 'GRIND safety sheet: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(500); }
-      else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
+    if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { let b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); /* a whole-pile grind has no 'Leave them out': tick 'I'm sure' like a player, then go on (Dec 6 2026) */ const sure = document.querySelector('.sg-bg #sgSure'); if (!b && sure) { sure.checked = true; sure.dispatchEvent(new Event('change', { bubbles: true })); b = document.querySelector('.sg-bg .sg-yes:not([disabled])'); } if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
+      if (sg === 'stuck') problem('button-blocked', 'GRIND safety sheet has no button that goes on'); else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {

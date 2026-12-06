@@ -220,15 +220,18 @@
     function opts(list, cur) { return '<option value="">All</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(cur) === String(x[0]) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
     var sps = {}; mine.forEach(function (p) { sps[p.species] = spL(p); });
     function shown() { return V.petFilter(w, mine.map(function (p) { return { p: p }; }), f, b).map(function (x) { return x.p; }); }
-    function draw() { var S = shown(), n = Object.keys(sel).length;
+    function draw() { var S = shown(), n = Object.keys(sel).length, inS = {}; S.forEach(function (p) { inS[p.id] = 1; });
+      /* sort-filter audit (Dec 6 2026): gifts can't be undone. Pets ticked before a filter change stay ticked, so say how many the filters
+       * hide; "Select all" ticks every pet that matches (more than the 300 drawn), so its label says "that match", not "shown". */
+      var hid = Object.keys(sel).filter(function (k) { return !inS[k]; }).length, nTxt = function (k, h) { return k + ' selected' + (h ? ' (' + h + ' hidden by the filters)' : ''); };
       modal('<h2>🎁 Gift several pets</h2>' + meLine(w) + (PF ? PF.html(f, GF_FIELDS, { species: PF.species(mine), count: S.length, total: mine.length }) : '') +
-        (mine.some(function (p) { return tied(w, p); }) ? '' : pressNote()) + '<p><button class="q" id="gfAll">Select all shown (' + S.length + ')</button> <button class="q" id="gfNone">Clear</button> <b id="gfN">' + n + ' selected</b></p><div class="gf-pets">' +
+        (mine.some(function (p) { return tied(w, p); }) ? '' : pressNote()) + '<p><button class="q" id="gfAll">Select all ' + S.length + ' that match</button> <button class="q" id="gfNone">Clear</button> <b id="gfN">' + nTxt(n, hid) + '</b></p><div class="gf-pets">' +
         S.slice(0, 300).map(function (p) { var why = lockOf(w, p, b); return '<label class="gf-pet' + (why ? ' gf-skip' : '') + '"><input type="checkbox" data-gfid="' + p.id + '"' + (sel[p.id] ? ' checked' : '') + (why ? ' disabled' : '') + '>' + sprite(p) +
           '<div><b>' + esc(p.name || spL(p)) + '</b> <span class="muted">#' + p.id + '</span> ' + pill(p) + '<small>' + esc(spL(p)) + (why ? ' · <span class="warn">' + esc(why) + '</span>' : '') + '</small></div></label>'; }).join('') + (S.length > 300 ? '<p class="small muted">Showing 300 of ' + S.length + ': narrow the filters.</p>' : '') + '</div>' +
         '<div class="gf-bar"><button class="q" id="gfX">Cancel</button><button class="btn" id="gfNext"' + (n ? '' : ' disabled') + '>Next: recipient →</button></div>');
       if (PF) PF.bind($('gfBox'), f, 'gift', draw);
       $('gfAll').onclick = function () { S.forEach(function (p) { if (!lockOf(w, p, b)) sel[p.id] = 1; }); draw(); }; $('gfNone').onclick = function () { sel = {}; draw(); }; $('gfX').onclick = close;
-      $('gfBox').querySelectorAll('[data-gfid]').forEach(function (c) { c.onchange = function () { if (c.checked) sel[c.getAttribute('data-gfid')] = 1; else delete sel[c.getAttribute('data-gfid')]; var k = Object.keys(sel).length; if ($('gfN') && $('gfNext')) { $('gfN').textContent = k + ' selected'; $('gfNext').disabled = !k; } else draw(); }; /* speed2-1101: a tick updates the count, no full rebuild */ });
+      $('gfBox').querySelectorAll('[data-gfid]').forEach(function (c) { c.onchange = function () { if (c.checked) sel[c.getAttribute('data-gfid')] = 1; else delete sel[c.getAttribute('data-gfid')]; var k = Object.keys(sel).length; if ($('gfN') && $('gfNext')) { $('gfN').textContent = nTxt(k, hid); $('gfNext').disabled = !k; } else draw(); }; /* speed2-1101: a tick updates the count, no full rebuild */ });
       $('gfNext').onclick = function () { giftFlow(Object.keys(sel).map(Number)); }; }
     draw(); }
   /* ---- swap offer (pet.html, someone else's pet) */

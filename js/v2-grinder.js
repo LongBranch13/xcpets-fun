@@ -200,7 +200,7 @@
         /* gmoney (10,923 discards) read "All 2,000" as all of them: one grind takes at most 2,000 (the rules' GRIND_MAX), the rest wait for the next */
         (max >= GMAX ? '<p class="mgr-small" style="text-align:center">One grind takes up to ' + fmt(GMAX) + ' pets' + (discN > max ? ' of your ' + fmt(discN) + ' discards' : '') + '. Grind again for the rest.</p>' : '') +
         '<div class="mgr-tiers" id="mgTiers"></div>' +
-        '<p class="mgr-small" id="mgOrder" style="margin:6px 0 0;opacity:.85">' + (rip ? 'Lowest pet numbers go in first. ' : 'Oldest discards go in first (lowest pet numbers). ') + (max >= G.MAX ? 'Up to ' + fmt(G.MAX) + ' per grind: the rest wait for the next one.' : rip ? 'That is every starved pet of yours that can go in.' : 'That is every pet in your discard pile that can go in.') + '</p></div>' +
+        '<p class="mgr-small" id="mgOrder" style="margin:6px 0 0;opacity:.85">' + 'Lowest pet numbers go in first. ' /* sort-filter audit (Dec 6 2026): the rules' grindList takes pets by number, never by when they were discarded */ + (max >= G.MAX ? 'Up to ' + fmt(G.MAX) + ' per grind: the rest wait for the next one.' : rip ? 'That is every starved pet of yours that can go in.' : 'That is every pet in your discard pile that can go in.') + '</p></div>' +
         '<div class="mgr-get"><div><b id="mgMeat">0</b><small>meat</small></div><div><b id="mgSpins">0</b><small>Pepe Wheel spins</small></div><div><b id="mgEggs">0</b><small>Sausage Eggs</small></div></div>' +
         '<div class="mgr-box gd" id="mgGold"></div>'
         : '<div class="mgr-box">' + esc(pv.why || 'Nothing to grind.') + '<br><span class="mgr-small">Discard pets you don’t want (🗑️ on My Pets), then come back.</span></div>') +
