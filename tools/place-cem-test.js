@@ -62,9 +62,9 @@ const MG = V.cemGraves(w, nb, { sort: 'rarest' }).find(x => x.mythic && x.raisab
 if (MG) { const m = ask(me, { view: 'grave', id: String(MG.id) }); ok(m.ok && m.need === 3 && m.needLabel === 'Legendary', 'a Mythic grave (#' + MG.id + ') asks for 1 Legendary+ on the screen (rules\' cemView said ' + (V.cemView(w, w.byId[MG.id], nb) || {}).need + ')'); }
 else console.log('skip Mythic grave: none raisable at ' + tip);
 /* 5. halo points */
-const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed)) && offer[a]);
+const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */) && offer[a]);
 if (zw) {
-  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed)).id, z = ask(zw, { view: 'zombie', id: String(zid) });
+  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */).id, z = ask(zw, { view: 'zombie', id: String(zid) });
   ok(z.ok && z.mine && z.halo && z.halo.curve.length === z.halo.tiers.length + 1, 'zombie #' + zid + ': halo curve for ' + z.halo.tiers.length + ' pets, ' + z._ms + ' ms');
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
