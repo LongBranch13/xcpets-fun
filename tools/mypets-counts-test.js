@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* mypets-counts (Dec 3 2026, real-player replay on G Money's wallet: My Pets said "30,271 pets" while the All chip and the pager said
  * 19,348; the difference was 10,923 on-chain discards, and the My Pets link said either number depending on the load).
- *   - V2Own.kept(w, me): the pets the list shows (living minus the Discard pile, on chain or this browser); a risen zombie is never discarded
+ *   - (V2Own.kept, the pets the list shows, comes from PR 522 with its own test)
  *   - the server roster counts this wallet's on-chain discards (rost.hd), so a half-loaded page can say the same number
  *   - the shared filter bar prints its counts with commas
  *   node tools/mypets-counts-test.js */
@@ -14,10 +14,7 @@ const ctx = vm.createContext({ localStorage: { getItem: k => store[k] || null, s
 vm.runInContext(rd('js/v2-own.js'), ctx); const O = ctx.V2Own;
 const pets = [{ id: 1, owner: 'a' }, { id: 2, owner: 'a', hd: 'a' }, { id: 3, owner: 'a', hd: 'b' }, { id: 4, owner: 'a' }, { id: 5, owner: 'a', hd: 'a', zombie: { gen: 1 } }, { id: 6, owner: 'a', dead: true }, { id: 7, owner: 'b' }];
 const w = { pets, tip: 100 }, ids = l => l.map(p => p.id).join(',');
-ok(typeof O.kept === 'function', 'V2Own.kept exists');
-ok(ids(O.kept(w, 'a')) === '1,3,5', 'kept: on-chain discard (#2) and browser pile (#4) out, a former owner\'s discard (#3) and a risen zombie (#5) in (' + ids(O.kept(w, 'a')) + ')');
 ok(ids(O.living(w, 'a')) === '1,2,3,4,5', 'living still counts every living pet (' + ids(O.living(w, 'a')) + ')');
-store['xcpets-hidden-mainnet-a'] = '[]'; ok(ids(O.kept(w, 'a')) === '1,3,4,5', 'kept follows the Discard pile when it changes (' + ids(O.kept(w, 'a')) + ')');
 /* the server roster */
 const S = require('../tools/sync-server/split.js');
 const rec = (id, x) => ({ o: 'a', rec: Object.assign({ id, owner: 'a', species: 'pepe' }, x) });

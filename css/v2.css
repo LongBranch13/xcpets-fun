@@ -714,12 +714,11 @@ html.viewonly #pkiStar{display:none} /* box-reveal-1124: starring is for the wal
 #packBox.pkkeepm .packgrid.pkhaspick .egg.pkcard:not(.picked):not(.pkauto) .pkcheck{border-color:#ff5a5a}
 #packBox.pkkeepm .packgrid.pkhaspick .egg.pkcard:not(.picked):not(.pkauto) .pkcheck::after{content:'🗑'}
 #packBox #packDiscard.pkrest:not(:disabled){background:#7a2323;border-color:#ff5a5a;color:#fff}
-/* need-badge (Dec 3 2026): each My Pets card says its one need in big type, under the sprite */
+/* need-badge (Dec 3 2026; Dec 6 2026: a small tag only for HATCH ME / HUNGRY / STARVING / MEAL ON ITS WAY, no tag otherwise) */
 /* Dec 4 2026 (Evan via Jake: "the status bar on each pet is a bit big"): a small tag under the sprite, not a full-width bar */
 .pet.card .need{display:block;width:fit-content;max-width:100%;box-sizing:border-box;margin:3px auto 1px;font:8px/1.2 var(--pixel);letter-spacing:.3px;text-align:center;padding:2px 6px;border:1px solid #000;border-radius:4px;color:#16141f;background:#9fe0b4;box-shadow:1px 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pet.card .need-egg{background:#ffd34d}.pet.card .need-hungry{background:#ff8a5b}.pet.card .need-starve{background:#ff4d4d;color:#fff;animation:needPulse 1.2s ease-in-out infinite}
-.pet.card .need-fed{background:#2e4a36;color:#e9f3ea}.pet.card .need-myth{background:#c9a7ff}.pet.card .need-quest{background:#3b3357;color:#e9f3ea}
-.pet.card .need-pend{background:#7fd3ff}.pet.card .need-zb{background:#9bd36a}
+.pet.card .need-pend{background:#7fd3ff}
 @keyframes needPulse{50%{filter:brightness(1.25)}}
 @media (prefers-reduced-motion:reduce){.pet.card .need-starve{animation:none}}
 .mps-card .pet.card .need{font-size:10px;padding:4px 8px;margin:6px auto 3px;max-width:260px}

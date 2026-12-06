@@ -152,7 +152,7 @@
   function tipFor(c) { var col = COLS.filter(function (k) { return k.k === c.col; })[0];
     var what = esc(c.name) + (col ? ' <b>' + col.name + '</b>' : '');
     if (c.mine) return '✅ ' + what + ': you have <b>' + fmt(c.mine) + '</b>. ' + fmt(c.n) + ' exist' + (c.n === 1 ? 's' : '') + ' on chain' + (c.n === 1 ? '. The only one. Absolute flex.' : '.');
-    var how = col && col.k === 'M' ? 'Raise one to Mythic (Road to Mythic on its pet page).' : isHyb(c.sp) ? 'Breed its parent species together, or find one for sale in Spam City.' : col ? 'Hatch eggs, breed, or find one for sale in Spam City.' : 'These are rare. Watch Spam City and the Telegram for one.';
+    var how = col && col.k === 'M' ? 'Raise one to Mythic (tap the ? on its care line to see the road).' : isHyb(c.sp) ? 'Breed its parent species together, or find one for sale in Spam City.' : col ? 'Hatch eggs, breed, or find one for sale in Spam City.' : 'These are rare. Watch Spam City and the Telegram for one.';
     return '❓ ' + what + ': not yet. <b>' + fmt(c.n) + '</b> exist' + (c.n === 1 ? 's' : '') + ', held by ' + fmt(c.players) + ' player' + (c.players === 1 ? '' : 's') + '. ' + how; }
   var pKey = '', pTimer = 0, boardAsked = 0;
   function paint() { var w = world(), m = me(); if (!el) return; wNow = w; pKey = m + '|' + (w && w.tip) + '|' + (w && w.pets ? w.pets.length : 0) + '|' + (w && w._full ? 1 : 0) + (w && w._ranked ? 'r' : '') + '|' + (w && w.itemList ? w.itemList.length : 0);

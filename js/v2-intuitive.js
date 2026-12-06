@@ -266,7 +266,9 @@
   // ------------------------------------------------------------------ items 7, 8, 9, 10: '?' next to existing headings
   function addQ(sel, key, label) { var h = d.querySelector(sel); if (!h || h.querySelector('.ip-q[data-ip="' + key + '"]')) return; h.insertAdjacentHTML('beforeend', ' ' + q(key, null, label)); }
   function heads() { addQ('#hatchPanel > h2', 'hatch', 'Hatch odds and upkeep'); addQ('#battlePanel > h3', 'fight', 'How fights work, what\'s at stake'); addQ('#breedPanel > h2', 'breed', 'Breeding odds');
-    var ph = d.querySelector('#petsPanel > h2'); if (ph && !ph.querySelector('.ip-mp-chip')) ph.insertAdjacentHTML('beforeend', ' <button type="button" class="q ip-mp-chip" data-ip="mythicPath" aria-label="The road to Mythic">🌕 Road to Mythic</button>');
+    /* Dec 6 2026 (Jake: "this button is dumb"): the "🌕 Road to Mythic" chip on the My Pets heading is gone. The same explainer opens per pet
+     * from its care line's ? ("How the short road works"), where it is about that pet. */
+    var ph = d.querySelector('#petsPanel > h2 .ip-mp-chip'); if (ph) ph.remove();
     var rb = d.querySelector('#invPanel .lair-h') ; if (rb && !rb.querySelector('[data-ip=roll]')) rb.insertAdjacentHTML('beforeend', ' ' + q('roll', null, 'How gear rolls work'));
     /* locked Lair slots: tap says why */ d.querySelectorAll('#invPanel [data-slot].locked:not([data-ip]), #invPanel .slot.locked:not([data-ip])').forEach(function (s) { s.setAttribute('data-ip', 'slot'); s.setAttribute('data-arg', s.getAttribute('data-slot') || ''); });
     /* fight stat letters get their full names on hover / long-press */ d.querySelectorAll('#faceoff .sk:not([title])').forEach(function (k) { var n = { VIG: 'Vigor', SPA: 'Spark', GRI: 'Grit', ZOO: 'Zoom', LUC: 'Luck' }[k.textContent]; if (n) k.title = n; }); }

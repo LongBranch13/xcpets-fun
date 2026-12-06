@@ -6,7 +6,7 @@
  *    js/v2.js puts an <i class="cbr"> between them. Chips line up on one height (no stretched empty pills), the era icon is chip sized.
  *  - Off the card: "Not tokenized", "Full" / "Fed today" (a hungry pet still shows its meal chip), Gen N, how it was born (Hatched,
  *    Electric Egg, Bred from …), the Mythic-fed story line and "Raised by" on zombies.
- *  - Feed / breed / chores icons sit on the bottom row with Open ▸ and 🗑️ (desktop and tablet), so cards are shorter.
+ *  - One labelled action (🗺️ Quest ready / 🍼 Feed / 💞 To the Nest, only when it applies) sits on the bottom row with Open ▸ and 🗑️.
  *  Doom 2's falling candles and ash now fall behind the page content (css/doom-week.css), not over the cards. */
 (function () {
   'use strict';
@@ -21,7 +21,7 @@
     both('.chips .cbr') + '{order:5;flex-basis:100%;height:0;display:block}' +
     both('.chips .tokmark, .chips .zb-risen, .chips .zb-halo, .chips .mg-fed, .chips .rare-badge') + '{order:1}' +
     both('.chips .pill.tier') + '{order:2}' +
-    both('.chips .stg, .chips .era-badge') + '{order:4}' +
+    both('.chips .stg') + '{order:4}' + both('.chips .era-badge') + '{order:1}' + /* Dec 6: the era icon sits with the 🎟 at the start, never alone on a line */
     both('.chips .fed.warn, .chips .warn, .chips .quest-chip, .chips .zb-hun') + '{order:6}' +
     both('.chips .pow') + '{order:7}' + both('.chips .psw') + '{order:8}' + both('.chips .prar') + '{order:9}' + both('.chips .gearchip') + '{order:10}' + both('.chips .brk') + '{order:11}' +
     both('.chips .chip, .chips .pill') + '{line-height:1.25;padding-top:2px;padding-bottom:2px;min-height:0;height:auto}' +
@@ -33,7 +33,13 @@
     both('.zb-cta') + '{margin:4px 0 0;color:#ffb3b3;font-weight:700}' + both('.zb-cta.feral') + '{color:#ff6b6b}' +
     /* off the card (still on the pet page and in Open ▸) */
     both('.chips .tok-no, .chips .fed.ok, .chips .gen, .chips .origin, .mg-line, .zb-by, .zb-status, .zb-hbar, .zb-hl, .zb-help, .zb-zone') + '{display:none!important}' +
-    /* bottom row: quick icons on the left, Open ▸ and 🗑️ on the right */
-    '@media (min-width:601px){' + C + '{padding-bottom:48px}' + C + ' .lf-acts{position:absolute;left:8px;bottom:8px;margin:0;gap:4px;flex-wrap:nowrap}' + C + ' .lf-acts button{min-height:28px;height:28px;min-width:30px;padding:0 5px;font-size:12px}}';
+    /* Dec 6 2026 clean-up (Jake: "the look of the whole thing needs cleaned up"): the numbers row is quiet text, not a row of coloured pills;
+     * "Tokenized" is a small 🎟 (its words stay on hover); a Mythic or God never eats, so its always-full care bar and care line are off the card. */
+    both('.chips .pow, .chips .pscore, .chips .prar, .chips .gearchip, .chips .brk') + '{background:none!important;border:0!important;box-shadow:none!important;padding:0 2px!important;font-size:12px;color:#c9d8cc}' +
+    both('.chips .psw') + '{margin:0 2px!important}' + both('.chips .cbr') + '{height:2px}' +
+    both('.chips .tok-yes') + '{font-size:0!important;padding:0 2px!important;background:none!important;border:0!important;box-shadow:none!important}' + both('.chips .tok-yes::before') + '{content:"🎟";font-size:13px}' +
+    C + '.nohunger > .bar,' + C + '.nohunger > .small.muted,' + M + '.nohunger > .bar,' + M + '.nohunger > .small.muted{display:none!important}' +
+    /* bottom row: the one labelled action (Feed / To the Nest, only when it applies) on the left, Open ▸ and 🗑️ on the right */
+    '@media (min-width:601px){' + C + '{padding-bottom:48px}' + C + ' .lf-acts{position:absolute;left:8px;bottom:8px;margin:0;gap:4px;flex-wrap:nowrap}' + C + ' .lf-acts button{min-height:28px;height:28px;min-width:30px;padding:0 8px;font-size:12px}}';
   var s = document.createElement('style'); s.id = 'ctCss'; s.textContent = css; (document.head || document.documentElement).appendChild(s);
 })();
