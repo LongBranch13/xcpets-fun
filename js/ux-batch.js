@@ -3,6 +3,7 @@
  * and V2Rules helpers; every burn still goes through the existing v2.js buttons / confirmPlans with the exact same tags and amounts. */
 (function () {
   'use strict';
+  function RK(p) { return window.XcFind ? XcFind.rank(p) : ((p && p.tier) || 0); } /* sort-filter audit (Dec 6 2026): the one rarity order, js/xc-find.js */
   /* power-tooltip-values (Oct 25 2026, display only): hovers show the pet's real numbers (js/v2-power-tip.js) */
   function ptA(p) { return window.V2PowerTip ? V2PowerTip.attr(V2PowerTip.power(p)) : ''; } 
   var V = window.V2Rules, U = window.V2UI, R = window.V2Render; if (!V || !U || !R) return;
@@ -302,7 +303,7 @@
   var PET_OPT_MAX = 300;
   function petMatch(q, f) { if (!f) return true; var t = f.replace(/^#/, ''); if (/^\d+$/.test(t)) return String(q.id).indexOf(t) === 0;
     var k = t.toLowerCase(); return String(q.name || '').toLowerCase().indexOf(k) >= 0 || String(spL(q) || q.species || '').toLowerCase().indexOf(k) >= 0; }
-  function petOpts(pets, sel, f, tierTxt) { f = String(f || '').trim(); var L = pets.filter(function (q) { return petMatch(q, f); });
+  function petOpts(pets, sel, f, tierTxt) { f = String(f || '').trim(); var L = pets.filter(function (q) { return petMatch(q, f); }); if (f && window.XcFind) L = XcFind.exactFirst(L, f); /* Dec 6 2026 audit: typing 12 lists #12 first, then 120..., so it is never cut off by the 300 cap */
     if (!f && L.length > PET_OPT_MAX) L = L.slice().sort(function (a, b) { return b.id - a.id; });
     var out = L.slice(0, PET_OPT_MAX); if (sel != null && !out.some(function (q) { return q.id === sel; })) { var sp = pets.filter(function (q) { return q.id === sel; })[0]; if (sp) out.unshift(sp); }
     var o = out.map(function (q) { return '<option value="' + q.id + '"' + (q.id === sel ? ' selected' : '') + '>#' + q.id + ' ' + esc(q.name) + (tierTxt ? ' · ' + (q && q.resurrected ? 'God' : TL[q.tier]) : '') + '</option>'; }).join('');
@@ -426,7 +427,7 @@
     box.querySelectorAll('[data-fign]').forEach(function (b) { b.onclick = function () { IGN.push(Number(b.dataset.fign)); store('ignored', IGN); paintFace(U.world()); U.toast('Ignored here. It expires on its own if nobody accepts.'); }; }); if (window.V2Easy) V2Easy.fight(w); /* easy-flows */ }
   /* P13 (2026-10-21): the fight picker is also the shared pet browser. picker(sideId, o) with o = { title, pets, why(p, w), okLabel, onPick(id) }
    * browses any list with the same search, sort, chips and thumbnails (motel breeding uses it); without o it is exactly the fight picker. */
-  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : w.pets.filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; });
+  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : (mineSide && window.V2Own ? V2Own.ownerPets(w, ME) : w.pets).filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; }); /* Dec 6 2026 audit: your own side reads your pets, not every pet in the game */
     var m = document.createElement('div'); m.className = 'fpick on'; m.id = 'fPick'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', o && o.title ? o.title : mineSide ? 'Pick your pet' : 'Pick an opponent');
     m.innerHTML = '<div class="box"><div class="row"><b>' + esc(o && o.title ? o.title : mineSide ? 'Pick your fighter' : 'Pick an opponent') + '</b><input type="search" id="fpQ" class="amt" placeholder="# or name" aria-label="Search"><xc-select id="fpS" class="pick" aria-label="Sort"><option value="score">⭐ Pet Score</option><option value="pow">⚡ Power</option><option value="tier">💎 Rarest</option><option value="num">Pet number</option><option value="stage">Stage</option></xc-select><button type="button" class="q" id="fpX">✕</button></div><div class="pk-chips fp-chips" id="fpC"></div><div class="fpgrid" id="fpG"></div></div>';
     document.body.appendChild(m);
@@ -440,7 +441,7 @@
       $('fpSp').onchange = function () { pf.sp = this.value; draw(); }; }
     function draw() { var q = $('fpQ').value.trim().toLowerCase().replace(/^#/, ''), s = $('fpS').value, ok = pf.ok;
       var X = L.filter(function (p) { return (!q || String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0) && (!ok || !WN(p, w)) && (!pf.sp || p.species === pf.sp) && (pf.tier < 0 || p.tier === pf.tier) && (!pf.sc || scoreOf(p) >= pf.sc) && (!pf.pw || power(p) >= pf.pw); });
-      X.sort(function (a, b) { return s === 'score' ? scoreOf(b) - scoreOf(a) || power(b) - power(a) : s === 'pow' ? power(b) - power(a) : s === 'tier' ? b.tier - a.tier || rbits(b) - rbits(a) || power(b) - power(a) : s === 'stage' ? b.stage - a.stage || power(b) - power(a) : a.id - b.id; });
+      X.sort(function (a, b) { return (s === 'score' ? scoreOf(b) - scoreOf(a) || power(b) - power(a) : s === 'pow' ? power(b) - power(a) : s === 'tier' ? RK(b) - RK(a) || rbits(b) - rbits(a) || power(b) - power(a) : s === 'stage' ? b.stage - a.stage || power(b) - power(a) : a.id - b.id) || a.id - b.id; }); if (q && window.XcFind) X = XcFind.exactFirst(X, q); /* the pet with that exact number first, never past the 120 drawn */ /* Dec 6 2026 audit: one rarity order (XcFind.rank), every sort ends on the pet number */
       $('fpG').innerHTML = X.slice(0, 120).map(function (p) { var why = WN(p, w); return '<button type="button" class="fpc t' + p.tier + (why ? ' no' : '') + '" data-pk="' + p.id + '"' + (why ? ' aria-disabled="true"' : '') + '><span class="fsp" data-fsp="' + p.id + '"></span><b>#' + p.id + ' ' + esc(p.name) + '</b><span class="small">' + TL[p.tier] + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="small"><span' + ptA(p) + '>⚡ ' + power(p) + '</span>' + (window.PetScore ? ' · ⭐ ' + scoreOf(p) : '') + (p.blackEye ? ' · 🤕' : '') + '</span>' + (why ? '<span class="small warn">' + esc(why) + '</span>' : '') + '</button>'; }).join('') + (X.length > 120 ? '<p class="small muted">Showing 120 of ' + X.length + '. Search to narrow down.</p>' : '') + (X.length ? '' : '<p class="small muted">No pet matches.</p>');
       $('fpG').querySelectorAll('[data-fsp]').forEach(function (s2) { s2.appendChild(canvasFor(w.byId[s2.getAttribute('data-fsp')], w, 'sprite')); });
       $('fpG').querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('aria-disabled')) return; m.remove(); if (o && o.onPick) return o.onPick(Number(b.dataset.pk)); FO[sideId] = Number(b.dataset.pk); paintFace(U.world()); }; }); }
