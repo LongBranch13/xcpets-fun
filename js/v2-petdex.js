@@ -155,11 +155,13 @@
     var how = col && col.k === 'M' ? 'Raise one to Mythic (Road to Mythic on its pet page).' : isHyb(c.sp) ? 'Breed its parent species together, or find one for sale in Spam City.' : col ? 'Hatch eggs, breed, or find one for sale in Spam City.' : 'These are rare. Watch Spam City and the Telegram for one.';
     return '❓ ' + what + ': not yet. <b>' + fmt(c.n) + '</b> exist' + (c.n === 1 ? 's' : '') + ', held by ' + fmt(c.players) + ' player' + (c.players === 1 ? '' : 's') + '. ' + how; }
   var pKey = '', pTimer = 0, boardAsked = 0;
+  var restAsked = 0;
   function paint() { var w = world(), m = me(); if (!el) return; wNow = w; pKey = m + '|' + (w && w.tip) + '|' + (w && w.pets ? w.pets.length : 0) + '|' + (w && w._full ? 1 : 0) + (w && w._ranked ? 'r' : '') + '|' + (w && w.itemList ? w.itemList.length : 0);
     if (!pTimer) pTimer = setInterval(function () { if (!el || el.hidden) { clearInterval(pTimer); pTimer = 0; return; } var w2 = world(), k = me() + '|' + (w2 && w2.tip) + '|' + (w2 && w2.pets ? w2.pets.length : 0) + '|' + (w2 && w2._full ? 1 : 0) + (w2 && w2._ranked ? 'r' : '') + '|' + (w2 && w2.itemList ? w2.itemList.length : 0); if (k !== pKey) paint(); }, 2000); /* the world keeps loading */
     var box = el.querySelector('.pdx'); if (!w || !w.pets || !w.pets.length) { box.querySelector('.pdx-body').innerHTML = '<p class="pdx-note">' + (m ? 'Reading the chain… the Petdex opens once your pets have loaded.' : 'Connect your wallet at the top (or view any wallet) to open your Petdex: every species, rarity, legend and hybrid on chain, and which ones you have caught.') + '</p>'; return; }
     /* a view-only / fast world carries only this wallet's pets: read every living pet once (view/rank.json, the same file Rankings uses) so
      * "how many exist" and the silhouettes are real. Until it lands the squares count only what this wallet has. */
+    var B = root.V2Split; if (PAGE && w._view && !w._held && !restAsked && w._pages && (w._pages.got || 1) < (w._pages.pages || 1) && B && B.rest) { restAsked = 1; try { B.rest(); } catch (e) {} } /* living-rest-1107 again (Dec 3 2026): the gear book counts worn gear from the owner pages; an older server's page 0 has no w._held list */
     var B = root.V2Split; if (PAGE && w._view && !w._ranked && B && B.loadBoard && !boardAsked) { boardAsked = 1; B.loadBoard().then(function () { boardAsked = 2; sumKey = ''; if (el && !el.hidden) paint(); }, function () { boardAsked = 2; }); }
     var counting = PAGE && w._view && !w._ranked && boardAsked !== 2;
     dexNow = compute(w, m);
