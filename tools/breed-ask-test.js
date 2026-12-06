@@ -63,7 +63,7 @@ const askBack = W => W.log.filter(x => x.breedAskBack != null && x.src === A.own
   ok(/pending breed request/.test(V.giveLocks(Wm, Wm.byId[A.id], nb + 500) || ''), 'gate on: the asker\'s pet is locked against gifts while the ask is open');
   ok(!/pending breed request/.test(V.giveLocks(Wm, Wm.byId[B.id], nb + 500) || ''), 'gate on: the asked pet is not locked (a stranger cannot freeze it for a week)');
   /* pre-sign: a second ask names the 7-day end */
-  const why = V.sendBlock(Wm, { tag: 'pet:breed:' + A.id + ':' + B.id, amount: cost + 1 }, nb + 499, { me: A.owner });
+  const why = V.sendBlock(Wm, { tag: 'pet:breed:' + A.id + ':' + B.id, amount: V.costsAt(Wm, nb + 499).breed + 1 }, nb + 499, { me: A.owner });
   ok(/already asked/.test(why || '') && new RegExp(String(nb + 1008)).test(why || ''), 'pre-sign: a second ask is stopped and names block ' + (nb + 1008) + ' (' + why + ')'); }
 
 console.log('breed-ask-test: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
