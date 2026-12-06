@@ -2176,7 +2176,9 @@
    * and a click burns that current cost (planAmount still re-prices it at the next block). The Electric Shock Box is unchanged. UI only. */
   var EGGS = [['hatchBtn', 'Crack One Open', 'pet:hatch', 'hatch'], ['dozenBtn', 'Crack Pack · 12 eggs', 'pet:hatch12', 'hatch12'], ['caseBtn', 'Yolk Booster Box · 144 eggs', 'pet:hatch144', 'hatch144']];
   function eggCost(k) { var C = V.COSTS; return C && C.era != null && C[k] > 0 ? C[k] : null; } /* reads only: never asks for the world (no replay) */
-  function eggButtons() { EGGS.forEach(function (e) { var b = $(e[0]); if (!b) return; var c = eggCost(e[3]), t = e[1] + ' (' + (c == null ? '…' : fmt(c)) + ')'; if (b.textContent !== t) b.textContent = t; if (b.disabled !== (c == null)) b.disabled = c == null; }); }
+  /* the label is the button's own text node, so the box-odds line (a <small> inside the button, below) survives each price update */
+  function eggLabel(b) { for (var i = 0; i < b.childNodes.length; i++) if (b.childNodes[i].nodeType === 3) return b.childNodes[i]; return b.appendChild(document.createTextNode('')); }
+  function eggButtons() { EGGS.forEach(function (e) { var b = $(e[0]); if (!b) return; var c = eggCost(e[3]), t = e[1] + ' (' + (c == null ? '…' : fmt(c)) + ')', lab = eggLabel(b); if (lab.nodeValue !== t) lab.nodeValue = t; if (b.disabled !== (c == null)) b.disabled = c == null; }); }
   EGGS.forEach(function (e) { var b = $(e[0]); if (b) b.onclick = function () { var c = eggCost(e[3]); if (c == null) { eggButtons(); toast('Still loading the current egg cost… try again in a moment.'); return; } confirmPlans(e[1], [{ tag: e[2], amount: c }]); }; });
   eggButtons(); setInterval(eggButtons, 1000);
   /* BUY AND HATCH (Jake Dec 3 2026, new-player audit): one pet:hatchfed burn = an egg + its hatching meal, so the pet arrives a Hatchling after one
@@ -2202,6 +2204,20 @@
       var ag = V.arkAliensGate ? V.arkAliensGate() : null, as = od && od.querySelector('.ark-aliens'); if (od && ag != null && !as) { as = document.createElement('span'); as.className = 'ark-aliens'; od.insertBefore(as, od.querySelector('a')); }
       if (as) { var at = '\ud83d\udc7d Every egg also has a 1 in ' + fmt(V.ARK_ALIEN_ODDS || 7777) + ' shot at a Grey Pepe and a 1 in ' + fmt(V.ARK_ALIEN_ODDS || 7777) + ' shot at a Starman (' + (tip + 1 >= ag ? 'live' : 'from block ' + fmt(ag)) + '). '; if (as.textContent !== at) as.textContent = at; } };
     stentorSync(); setInterval(stentorSync, 5000); $('stentorBtn').onclick = function () { var bc = eggCost('hatchstentor'); if (bc == null) { stentorSync(); toast('Still loading the current Stentorian Shriek Ark cost… try again in a moment.'); return; } confirmPlans('🔊 Stentorian Shriek Ark · 1,000 eggs', [{ tag: 'pet:hatchstentor', amount: bc }]); }; }
+  /* box-odds (Dec 6 2026, playthrough audit: "the sheets list only the price, not what the box gives; the odds sit in a hover title phones never show").
+   * Each pack / box button carries a short odds line (a <small> first in the button, shown under the label, so the text still ends with "(price)"), and the
+   * odds paragraphs under the buttons read the same tables: PetCore.TIERS (a normal egg), V2Rules.ELECTRIC_TIER_10K, V2Rules.STENTOR_TIER_10K
+   * (out of 10,000: Common, Uncommon, Rare, Legendary). Practice pages hatch on practice luck, so they keep their own line and no button odds. */
+  (function () { var TN = ['Common', 'Uncommon', 'Rare', 'Legendary'], PC = window.PetCore, EGG = PC && PC.TIERS ? PC.TIERS.map(function (t) { return t.chance; }) : null,
+      TAB = { egg: EGG, zap: V.ELECTRIC_TIER_10K, stentor: V.STENTOR_TIER_10K };
+    function pc(n) { return (Math.round(n / 10) / 10) + '%'; }
+    function ok(T) { return !!(T && T.length === 4); }
+    function full(T) { return [3, 2, 1, 0].map(function (i) { return TN[i] + ' ' + pc(T[i]); }).join(' · '); }
+    function short(T) { return pc(T[3]) + ' Legendary · ' + pc(T[2]) + ' Rare per egg' + (T[0] === 0 ? ' · no Commons' : ''); }
+    if (!document.getElementById('boxOddsCss')) { var cs = document.createElement('style'); cs.id = 'boxOddsCss'; cs.textContent = '.btn.has-odds{flex-wrap:wrap;align-items:center;justify-content:center}.btn .box-odds{order:1;flex-basis:100%;display:block;font-size:10px;font-weight:400;opacity:.85;margin-top:2px;letter-spacing:0;text-transform:none;line-height:1.2}'; document.head.appendChild(cs); }
+    if (!window.XcpPractice) [['dozenBtn', 'egg'], ['caseBtn', 'egg'], ['zapBtn', 'zap'], ['stentorBtn', 'stentor']].forEach(function (x) { var b = $(x[0]), T = TAB[x[1]]; if (!b || !ok(T)) return; var sm = b.querySelector('.box-odds'); if (!sm) { sm = document.createElement('small'); sm.className = 'box-odds'; b.insertBefore(sm, b.firstChild); /* first in the DOM (the label's "(price)" stays the end of the text), shown last (CSS order) */
+      b.style.display = getComputedStyle(b).display === 'block' ? 'flex' : 'inline-flex'; b.classList.add('has-odds'); } sm.textContent = short(T); });
+    document.querySelectorAll('[data-odds-of]').forEach(function (s) { var T = TAB[s.getAttribute('data-odds-of')]; if (ok(T)) s.textContent = full(T); }); })();
   if ($('wizEggBtn') && WIZARD_EGG_ON_SALE) { $('wizEggBtn').textContent = '🧙 Bitcoin Wizard egg (' + fmt(V.WIZ_EGG_COST) + ')'; $('wizEggBtn').onclick = function () { confirmPlans('Bitcoin Wizard egg', [{ tag: 'pet:hatchwiz', amount: V.WIZ_EGG_COST }]); }; }
   if ($('wizSignBtn') && WIZARD_SIGN_CLAIM_ON) $('wizSignBtn').onclick = function () { confirmPlans('"Join us" sign (free claim)', [{ tag: 'pet:sign', amount: V.WIZ_SIGN_MIN }]); };
   $('reload').onclick = function () { render(); toast('Reloaded from the chain'); };

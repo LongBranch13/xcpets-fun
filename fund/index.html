@@ -17,6 +17,9 @@
 .fund .addr{font-family:monospace;font-size:14px;word-break:break-all;background:rgba(0,0,0,.35);padding:10px;border:2px solid #000;display:block;margin:8px 0}
 .fund .btn8{display:inline-block;font-family:'Press Start 2P',monospace;font-size:11px;padding:10px 12px;background:#e0262b;color:#fff;border:3px solid #000;box-shadow:4px 4px 0 #000;cursor:pointer;text-decoration:none}
 .fund .back{font-family:'Press Start 2P',monospace;font-size:11px}
+.fund .dstat{padding:10px;border:3px solid #000;margin:8px 0;font-weight:700}
+.fund .dstat.ok{background:rgba(40,160,90,.35)}.fund .dstat.no{background:rgba(224,38,43,.45)}.fund .dstat.wait{background:rgba(0,0,0,.3)}
+.fund .dstat button{margin-left:8px;font:inherit;font-size:12px;cursor:pointer}
 </style></head>
 <body>
 <main class="fund">
@@ -33,6 +36,7 @@
 </ul>
 <h2>Official dispenser</h2>
 <p class="muted small">Send 1,350 sats from a wallet that can receive Counterparty assets to get 1 token. Send 2,700 sats for 2 tokens, and so on.</p>
+<p class="dstat wait" id="dstat" role="status" aria-live="polite">Checking the dispenser…</p>
 <code class="addr" id="disp">bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4</code>
 <button class="btn8" type="button" id="copy">Copy address</button>
 <p class="muted small"><a href="../token/xcpets-fun-d.json">token info (JSON)</a></p>
@@ -42,4 +46,20 @@
 </section>
 </main>
 <script>document.getElementById('copy').onclick=function(){var t=document.getElementById('disp').textContent,b=this;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='Copied';},function(){b.textContent='Select and copy the address';});};</script>
+<script>/* fund-live-check (Dec 6 2026, playthrough audit): before anyone sends BTC, read the dispenser itself from the public Counterparty nodes the game
+ * already reads (same hosts as js/v2-live.js): open with N tokens left, or closed / sold out = do not send. A failed read says so; it never says open. */
+(function(){var D=document.getElementById('dstat'),A=document.getElementById('disp').textContent.trim(),ASSET='XCPETS.FUN.D',
+BASES=['https://api.counterparty.io:4000/v2','https://api.unspendablelabs.com:4000/v2'];
+function fmt(n){return Number(n).toLocaleString('en-US');}
+function show(k,h){D.className='dstat '+k;D.innerHTML=h+(k==='wait'?'':' <button type="button" id="dagain">Check again</button>');var b=document.getElementById('dagain');if(b)b.onclick=check;}
+function get(u){var ac=typeof AbortController!=='undefined'?new AbortController():null,t=ac?setTimeout(function(){ac.abort();},9000):0;
+return fetch(u,ac?{signal:ac.signal}:undefined).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);return r.json();});}
+function mine(x){var nm=String((x.asset_info&&x.asset_info.asset_longname)||x.asset_longname||x.asset||'').toUpperCase();return x.source===A&&nm===ASSET;}
+function judge(rows){var open=rows.filter(function(x){return mine(x)&&Number(x.status)===0&&Number(x.give_remaining)>0;})[0];
+if(!open){show('no','⛔ Sold out or closed right now. <b>Do not send BTC</b> to this address: it would not buy a token.');return;}
+var dv=open.asset_info&&open.asset_info.divisible,u=dv?1e8:1,left=Number(open.give_remaining)/u,per=Number(open.give_quantity)/u,sats=Number(open.satoshirate);
+show('ok','✅ Open · <b>'+fmt(left)+'</b> token'+(left===1?'':'s')+' left · '+fmt(per)+' token'+(per===1?'':'s')+' for '+fmt(sats)+' sats per send');}
+function check(){show('wait','Checking the dispenser…');(function on(i){if(i>=BASES.length){show('no','Could not reach the dispenser just now. Check it on a Counterparty explorer before you send BTC.');return;}
+get(BASES[i]+'/assets/'+encodeURIComponent(ASSET)+'/dispensers?verbose=true&limit=100').then(function(j){if(!j||!Array.isArray(j.result))throw new Error('no list');judge(j.result);}).catch(function(){on(i+1);});})(0);}
+if(typeof fetch==='function')check();else show('no','This browser cannot check the dispenser. Check it on a Counterparty explorer before you send BTC.');})();</script>
 </body></html>

@@ -32,9 +32,11 @@
     if (!c.live) return c.gate == null ? 'Preview: the Pantry opens when the rule goes live.' : 'The Pantry opens at block ' + fmt(c.gate) + ' (' + blocksTo(c.gate, c.nb) + ').';
     if (!n && !(I.bal > 0)) return 'Prepay meals and the pantry feeds the pets you pick at the start of every game day. No more daily feeding burns.';
     return '<span>💰 <b>' + fmt(I.bal) + '</b> XCPETS</span><span>🐾 <b>' + fmt(n) + '</b> pet' + (n === 1 ? '' : 's') + ' on the list</span>' +
-      (I.daily > 0 ? '<span>🍽️ ~' + fmt(I.daily) + ' a day · ' + (I.days >= 1 ? 'lasts ~<b>' + I.days + '</b> day' + (I.days === 1 ? '' : 's') : '<span class="pp-warn">not enough for the next serving</span>') + '</span>' : '<span>🍽️ nobody on the list is hungry</span>') +
+      (!n ? '' : I.daily > 0 ? '<span>🍽️ ~' + fmt(I.daily) + ' a day · ' + (I.days >= 1 ? 'lasts ~<b>' + I.days + '</b> day' + (I.days === 1 ? '' : 's') : '<span class="pp-warn">not enough for the next serving</span>') + '</span>' : '<span>🍽️ nobody on the list is hungry</span>') +
       (I.nextFeed ? '<span>⏰ next serving in ' + blocksTo(I.nextFeed, c.nb) + '</span>' : '') +
-      (I.last && I.last.short ? '<span class="pp-warn">' + I.last.short + ' pet' + (I.last.short === 1 ? '' : 's') + ' went without last time: top up</span>' : ''); }
+      (I.last && I.last.short ? '<span class="pp-warn">' + I.last.short + ' pet' + (I.last.short === 1 ? '' : 's') + ' went without last time: top up</span>' : '') +
+      /* stranded (Dec 6 2026, playthrough audit: 3,592 XCPETS in a pantry with nobody on its list): one line and the button that opens the picker on Hungry now */
+      (!n && I.bal > 0 && !st.open ? '<span class="pp-warn">💤 Nobody is on the list, so these XCPETS feed no one.</span><button type="button" class="pp-open" data-pp="pick">🐾 Pick pets to feed</button>' : ''); }
   /* the picker's lists: my pets the pantry can feed (the eater list the tags count over), newest-hungry first */
   /* canEat(v, w, p, me, b): will the Pantry ever feed this pet? The SAME test as the rules' pantryEats/pantryInfo (js/v2-rules.js): not a zombie,
    * not dead or discarded on chain, not a Mythic (Mythics don't take normal meals), not away on a quest, and still mine. Nov 24 2026: the picker
@@ -96,6 +98,7 @@
     return bits.length ? 'Save will ' + bits.join(', ') + '.' : 'Pick an amount or some pets, then Save.'; }
   function saveHtml(c) { var any = (Number(st.amount) || 0) > 0 || st.add.size || st.del.size; return '<button type="button" class="pp-save" data-pp="save"' + (any && c.live ? '' : ' disabled') + '>🥫 Save to the pantry</button>'; }
   function bind(box, c) { box.querySelectorAll('[data-pp="open"]').forEach(function (b) { b.onclick = function () { st.open = !st.open; st.seen = ''; paint(); }; });
+    box.querySelectorAll('[data-pp="pick"]').forEach(function (b) { b.onclick = function () { st.open = true; st.shelf = 'hungry'; st.seen = ''; paint(); var el = $('ppPick'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     box.querySelectorAll('[data-ppamt]').forEach(function (b) { b.onclick = function () { st.amount = String(st.amount) === b.dataset.ppamt ? '' : b.dataset.ppamt; st.seen = ''; paint(); }; });
     var inp = box.querySelector('[data-ppin]'); if (inp) inp.onchange = function () { st.amount = inp.value; st.seen = ''; paint(); }; }
   function bindSave(c) { var b = d.querySelector('#pantryCard [data-pp="save"]'); if (b) b.onclick = function () { save(); }; }
