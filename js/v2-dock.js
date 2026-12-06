@@ -75,6 +75,16 @@
     for (i = 0; i < L.length; i++) { e = L[i]; if (e.classList.contains('returnov')) continue; if (e.matches && e.matches(AUTO)) continue; if (except && (except === e || (except.contains && except.contains(e)) || (typeof except === 'string' && e.closest && e.closest(except)))) continue; if (shown(e)) out.push(e); }
     return out; }
   function sheetUp(except) { return upList(except).length > 0; }
+  /** sceneUp(except) (Dec 6 2026, Jake chose "pop-ups one at a time, never stacked"; Evan's Play at load had a God cutscene, the hatch reveal and
+   *  a breed request open at once). sheetUp() leaves out the scenes that open on their own (AUTO), the arrival / farewell cutscenes (.returnov)
+   *  and the incoming fight / breed request, so each of those opened over the others. sceneUp() is the one answer for "may a pop-up that opens
+   *  ON ITS OWN show now": anything the player is looking at counts, sheets and scenes alike. A pop-up the player asked for still uses sheetUp. */
+  var SCENES = AUTO + ', .returnov, #inReqBox.on, #eggPop';
+  function sceneUp(except) { if (sheetUp(except)) return true; var L = d.querySelectorAll(SCENES), i, e;
+    for (i = 0; i < L.length; i++) { e = L[i]; if (except && (except === e || (except.contains && except.contains(e)) || (typeof except === 'string' && e.closest && e.closest(except)))) continue; if (shown(e)) return true; }
+    return false; }
+  /** whenFree(fn): run fn once no sheet or scene is up and the player is not tapping or scrolling (the arrival and farewell cutscenes). */
+  function whenFree(fn) { (function t() { var b = false; try { b = sceneUp() || busy(); } catch (e) { b = false; } if (b) { setTimeout(t, 1500); return; } fn(); })(); }
   /** stepAside(el, close): a scene that opened on its own (AUTO) calls this when it shows; close() runs once a NEW sheet opens over it.
    *  Sheets already up when it opened don't count (a replay tapped inside a sheet keeps playing). */
   var asides = [], asideT = 0;
@@ -82,6 +92,6 @@
   function watchAside() { asides = asides.filter(function (a) { if (!a.el.isConnected || !shown(a.el)) return false; a.had = a.had.filter(shown); /* a sheet closed and opened again is new */
       if (upList(a.el).some(function (e) { return a.had.indexOf(e) < 0; })) { try { a.close(); } catch (x) { } return false; } return true; });
     if (!asides.length) { clearInterval(asideT); asideT = 0; } }
-  win.XcpDock = { BARS: BARS, SHEETS: SHEETS, AUTO: AUTO, refresh: sched, height: dockHeight, busy: busy, idle: idle, whenIdle: whenIdle, QUIET: QUIET, sheetUp: sheetUp, stepAside: stepAside, _watchAside: watchAside };
+  win.XcpDock = { BARS: BARS, SHEETS: SHEETS, AUTO: AUTO, refresh: sched, height: dockHeight, busy: busy, idle: idle, whenIdle: whenIdle, QUIET: QUIET, sheetUp: sheetUp, sceneUp: sceneUp, SCENES: SCENES, whenFree: whenFree, stepAside: stepAside, _watchAside: watchAside };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
 })(window);
