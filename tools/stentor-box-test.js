@@ -47,7 +47,7 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: sh('stentor-row-' + tx), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = sh('stentor-block-' + b); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
+const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pantry note on the same burn (refused-burn credit, Fire Sale grace, halving keep) */
 V._setStentorActivation(null);
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const me = rows.filter(r => r.status === 'valid' && r.quantity > 1e6).map(r => r.source).sort()[0];

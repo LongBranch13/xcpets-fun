@@ -28,6 +28,7 @@ for (const stage of STAGES) {
   const grade = (b, q) => { const R = M.R, a1 = M.art(b, q.sp, [{ sp: q.sp, part: q.part }]), bk = b + '|' + q.sp; const W = R.framesWith(a1, stage, [], [])[0].data, N = base[bk] || (base[bk] = R.framesWith(M.art(b, q.sp, []), stage, [], [])[0].data); let ch = 0;
     for (let j = 0; j < 29 * 32; j++) { if ((j >> 5) < 5 && (j & 31) >= 26) continue; if (W[j * 4] !== N[j * 4] || W[j * 4 + 1] !== N[j * 4 + 1] || W[j * 4 + 2] !== N[j * 4 + 2]) ch++; } return ch; };
   for (const q of PARTS) { if (q.sp === 'rabbit' && q.part === 'ears') continue; /* the White Rabbit's ears are added at draw time to every earless rabbit hybrid (wrEarsFor), so with and without look alike */
+    if (q.sp === 'viking' && q.part === 'horns') continue; /* same for the Viking horned helmet: vikHornsFor adds it at draw time to every Viking hybrid without a top part (PR 526, tools/viking-horns-test.js checks it draws) */
     const bodies = BODIES.filter(b => b !== q.sp && V.partsFor(b, q.sp, BLK, 1).some(d => d.id === q.part)); if (!bodies.length) continue;
     const none = bodies.filter(b => { try { return grade(b, q) < (q.kind === 'eyes' ? 4 : 6); } catch (e) { return true; } }), key = q.sp + ':' + q.part;
     const gk = GAPS[key] ? key : GAPS[key + '@' + stage] ? key + '@' + stage : null; if (gk) { console.log('known ' + gk + ' (' + GAPS[gk] + '): nothing on ' + none.length + '/' + bodies.length); continue; }
