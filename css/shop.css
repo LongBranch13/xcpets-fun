@@ -127,4 +127,4 @@
 .sh-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
 .sh-chip{padding:4px 10px;border:2px solid #000;border-radius:999px;background:#fff;color:#111;font:800 13px/1.3 system-ui,sans-serif;cursor:pointer}
 .sh-chip.on{background:#ffe14d}
-.sh-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:2px solid #000;background:#fff4c2;color:#111;font-size:14px}
+.sh-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:2px solid #000;background:#e8f5ec;color:#111;font-size:14px}

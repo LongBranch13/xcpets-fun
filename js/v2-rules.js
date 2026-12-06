@@ -6652,7 +6652,7 @@
     if (roots.indexOf('rabbit') < 0 || h.shape === 'rabbit' || !wrSprite()) return h; if (roots.some(function (r) { return WR_EARED[r]; })) return h;
     var parts = (h.parts || []).filter(function (q) { var d = partDef(q.sp, q.part) || {}; return !(q.sp === 'rabbit' && q.part === 'ears') && !(d.kind === 'top' && !d.hat); });
     return Object.assign({}, h, { parts: parts.concat([{ sp: 'rabbit', part: 'ears' }]), wrEars: true }); }
-  /* VIKING HORNS (Jake Dec 2 2026, Pehubook #317725: "Horns works", every Viking hybrid incl. the living ones; display only, never in the plan/replay, like
+  /* VIKING HORNS (Jake Dec 2 2026, Pehubook message 317725: "Horns works", every Viking hybrid incl. the living ones; display only, never in the plan/replay, like
    * the White Rabbit ears above): a hybrid with a Viking root on another body wears his horned helmet (the HYBRID_PARTS.viking 'horns' top part) even when
    * the breed gave it only the beard. A body that already wears a top part (a hat, Kek's nemes, his own horns) keeps it. */
   function vikHornsFor(h) { if (!h || h.shape === 'viking') return h; var roots = (h.roots && h.roots.length ? h.roots : [h.shape, h.color, h.featSp]).filter(Boolean);

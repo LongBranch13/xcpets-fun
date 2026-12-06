@@ -768,10 +768,10 @@
       if (st0) st0.textContent = 'Waiting for the game server…';
       var b = document.getElementById('v2bigwait'); if (b) return;
       b = document.createElement('div'); b.id = 'v2bigwait';
-      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffd54a;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffc93c;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
       b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
       var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
-      a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffd54a;color:#ffd54a;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
+      a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffc93c;color:#ffc93c;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
       a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);
     }
     function hideWait() { var b = document.getElementById('v2bigwait'); if (b && b.parentNode) b.parentNode.removeChild(b); }
