@@ -37,6 +37,15 @@ files.forEach(f => { const s = fs.readFileSync(path.join(DIR, f), 'utf8'); if (!
 ok('reads ' + live + ' live-chain tests', live > 20);
 ok('every live-chain pick holds through the test (' + found.length + ' do not)', found.length === 0);
 found.forEach(x => console.log('   ' + x));
+/* Dec 5 2026: an assert that a gate ships off (=== null) turns red the day the daily rules bundle sets it (seance-net, gear-crates, eternal-war).
+ * Every test, live or not: say what the gate is, never that it must be null. */
+function nullGate(line) { if (GUARD.test(line)) return null; const ac = /\bok\((.*?),\s*['"`]/.exec(line);
+  return ac && /(Gate\(\)|\bG0\b|\bgate0?\b)\s*===?\s*null(?!\s*(\|\||\?))/.test(ac[1]) && !/(Gate\(\)|\bG0\b|\bgate0?\b)\s*===?\s*null\s*\|\|/.test(ac[1]) ? 'asserts a gate is still null (red when the bundle sets it)' : null; }
+const nulls = [];
+files.forEach(f => fs.readFileSync(path.join(DIR, f), 'utf8').split('\n').forEach((line, i) => { if (nullGate(line)) nulls.push(f + ':' + (i + 1) + '\n      ' + line.trim().slice(0, 160)); }));
+ok('no test asserts a gate is still null (' + nulls.length + ' do)', nulls.length === 0);
+nulls.forEach(x => console.log('   ' + x));
+ok('a gate-null assert is caught', !!nullGate("ok(V.seanceNetGate() === null, 'ships off');") && !!nullGate("ok(gate0 === null, 'off');") && !nullGate("ok(G0 == null || Number.isInteger(G0), 'gate');") && !nullGate("ok(V.crateGate() === null ? !V.crateOn(9) : true, 'x');"));
 /* the reader itself */
 ok('a bare living pick is caught', !!bad("const P = w0.pets.find(p => p.owner === me && !p.dead && !p.released);"));
 ok('a bare grave pick is caught', !!bad("const g = w.pets.find(p => p.dead && !p.released);"));
