@@ -39,9 +39,9 @@ if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { consol
  * 'times' job hands every part of a run the SAME file, so the parts always split the same list). */
 /* AFTER (Dec 4 2026): a test that reads what another test leaves in the run's shared folder (XP_FORK_DISK) starts only after that test
  * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay and -tip its tip checkpoint;
- * pantry-interactions-full reads pantry-interactions' live checkpoint. Each one still works alone (it builds what it misses). */
+ * pantry-interactions-full reads pantry-interactions' live checkpoint, pantry-full pantry-test's. Each one still works alone (it builds what it misses). */
 const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js', 'resume-equiv-tip-test.js': 'resume-equiv-live-test.js',
-  'pantry-interactions-full-test.js': 'pantry-interactions-test.js' };
+  'pantry-interactions-full-test.js': 'pantry-interactions-test.js', 'pantry-full-test.js': 'pantry-test.js' };
 function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
   if (opt('--times')) try { Object.assign(ct, JSON.parse(fs.readFileSync(opt('--times'), 'utf8'))); } catch (e) {}
   const v = Object.values(ct).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 30, load = Array(n).fill(0), out = {}; if (opt('--replay-base')) load[0] = 900; /* part 1 also runs the 3 replay checks */

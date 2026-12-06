@@ -15,7 +15,11 @@ const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bo
 function load() { const store = {}; const ls = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, structuredClone, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
-  win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win; const ctx = vm.createContext(win);
+  win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win;
+  /* the saved checkpoint on disk (tools/lib/fork-replay.js diskStore): without these two the _forkSave below always replayed the whole
+   * chain, so pantry-full (one more full replay) hit 600 s on CI (Dec 6 2026); with them it reads pantry-test's checkpoint */
+  const FR = require('./lib/fork-replay'); win.__forkV8 = require('v8'); win.__forkDisk = FR.diskStore(FR.patchRules('js/v2-rules.js', fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8')));
+  const ctx = vm.createContext(win);
   for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext("window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};", ctx); continue; } vm.runInContext(require('./lib/fork-replay').patchRules(f, fs.readFileSync(path.join(ROOT, f), 'utf8')), ctx, { filename: f }); } /* fork-replay patch: one live replay, each scenario continues from a copy (7 full replays ran ~300 s alone and hit 600 s under --jobs 4) */
   return ctx; }
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
