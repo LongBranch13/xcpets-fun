@@ -46,7 +46,7 @@
    * pet in its first frame, so breed.html froze 2-3 s on load. A pet not built yet is skipped for that frame and appears a frame later. */
   var SPRN = 0;
   function spr(p, sil) { var k = p.id + (sil ? 's' : ''); if (SPR[k]) return SPR[k]; if (SPRN++ > 0) return []; var out = [];
-    try { var fr = window.V2Render.petFrames(p, S.w); fr.forEach(function (f) { var c = document.createElement('canvas'); c.width = c.height = 32; window.V2Render.paint(c, f); var g0 = c.getContext('2d'), id = g0.getImageData(0, 0, c.width, c.height), d = id.data, r0 = d[0], g1 = d[1], b0 = d[2]; /* key out the sprite's backdrop (corner colour) */
+    try { var fr = window.V2Render.petFramesSoon ? window.V2Render.petFramesSoon(p, S.w) : window.V2Render.petFrames(p, S.w); if (!fr) return []; /* picture worker (Dec 3 2026): a hybrid is drawn in the background; this pet appears when it is ready */ fr.forEach(function (f) { var c = document.createElement('canvas'); c.width = c.height = 32; window.V2Render.paint(c, f); var g0 = c.getContext('2d'), id = g0.getImageData(0, 0, c.width, c.height), d = id.data, r0 = d[0], g1 = d[1], b0 = d[2]; /* key out the sprite's backdrop (corner colour) */
       for (var q = 0; q < d.length; q += 4) if (Math.abs(d[q] - r0) + Math.abs(d[q + 1] - g1) + Math.abs(d[q + 2] - b0) < 12) d[q + 3] = 0; g0.putImageData(id, 0, 0);
       if (sil) { var g = c.getContext('2d'); g.globalCompositeOperation = 'source-in'; g.fillStyle = sil; g.fillRect(0, 0, c.width, c.height); } out.push(c); }); } catch (e) { out = []; }
     if (Object.keys(SPR).length > 80) SPR = {}; return (SPR[k] = out); }
