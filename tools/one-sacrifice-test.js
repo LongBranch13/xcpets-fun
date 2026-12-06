@@ -66,7 +66,7 @@ if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === '
   const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
 if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back' + (function () { const bad = curedIds.filter(id => !(w.byId[id] && !w.byId[id].released)); return bad.length ? ' (not back: ' + bad.map(id => '#' + id + (w.byId[id] ? ' released ' + w.byId[id].released + ' used ' + w.byId[id].usedUp + ' dead ' + w.byId[id].dead : ' gone')).join(', ') + ')' : ''; })()); }
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
-const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me });
+const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me, pending: [fill.tag] }); /* the fill meal lands first on chain (nb2), so it waits in front of this burn */
 ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fwhy || 'ok') + ')');
 /* SHARED BAR (Dec 5 2026): a meal and a pledge fill the same halo bar. A pledge sent while my meal to the same zombie still waits to confirm
  * used to pass the check on its own and be refused on chain. The check counts my waiting meals and pledges first, and agrees with the chain. */
