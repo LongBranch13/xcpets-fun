@@ -11,6 +11,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex'), sh = s => crypto.createHash('sha256').update(s).digest('hex');
+const LP = require('./lib/live-pick');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 
 /* 1. parse + constants */
@@ -42,26 +43,32 @@ ok(ratio > 3.5 && ratio < 6.5, 'a Stentorian Egg lands a rare find ~5x as often 
 /* 3 + 4. real chain: gate off, then on */
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
-const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
+const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: sh('stentor-row-' + tx), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = sh('stentor-block-' + b); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
 V._setStentorActivation(null);
-const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* Dec 6 2026: the scenario pins its own price state. At tip + 1 inside a Fire Sale's grace the replay takes the sale price, so a burn
+ * one XCPETS below the full price was accepted (its extra kept in the Pantry) and 'below the price: rejected' went red; a halving at
+ * tip + 1 moves the price the same way. T0 = the first block from the tip whose next 10 blocks have no sale, grace or halving
+ * (LP.calm); the world is replayed to T0 and every burn lands at T0 + 1. */
+const T0 = LP.calm(V, wTip, tip, 10), nb = T0 + 1;
+const w0 = T0 > tip ? run([], T0) : wTip; wTip = null; if (T0 > tip) console.log('     a Fire Sale / halving is near the tip ' + tip + ': the scenario starts at ' + T0);
 const me = rows.filter(r => r.status === 'valid' && r.quantity > 1e6).map(r => r.source).sort()[0];
 const price = V.costsAt(w0, nb).hatchstentor, zprice = V.costsAt(w0, nb).hatchzap;
 ok(Math.abs(price - 5 * zprice) < 1e-8, 'Stentorian Shriek Ark price ' + price + ' = 5 x Shock Box ' + zprice);
 const mine = w => w.pets.filter(p => p.owner === me).length, n0 = mine(w0);
 const wOff = run([row(me, 'pet:hatchstentor', nb, price)], nb);
 ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && mine(wOff) === n0, 'gate off: pet:hatchstentor is an unknown tag (' + last(wOff).msg + '), no pets');
-ok(/Stentorian Shriek Ark/.test(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price }, tip, { me }) || ''), 'gate off: the check before signing refuses it');
+ok(/Stentorian Shriek Ark/.test(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price }, T0, { me }) || ''), 'gate off: the check before signing refuses it');
 V._setStentorActivation(nb);
-ok(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price }, tip, { me }) === null, 'gate on: a Stentorian Shriek Ark at the price passes the check before signing');
-ok(/below Stentorian Shriek Ark/.test(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price - 1 }, tip, { me }) || ''), 'a Stentorian Shriek Ark below the price is refused before signing');
-ok(/below Electric Egg case cost/.test(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice - 1 }, tip, { me }) || ''), 'a Shock Box below the price is refused before signing');
-ok(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice }, tip, { me }) === null, 'a Shock Box at the price still passes');
+ok(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price }, T0, { me }) === null, 'gate on: a Stentorian Shriek Ark at the price passes the check before signing');
+ok(/below Stentorian Shriek Ark/.test(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price - 1 }, T0, { me }) || ''), 'a Stentorian Shriek Ark below the price is refused before signing');
+ok(/below Electric Egg case cost/.test(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice - 1 }, T0, { me }) || ''), 'a Shock Box below the price is refused before signing');
+ok(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice }, T0, { me }) === null, 'a Shock Box at the price still passes');
 const w1 = run([row(me, 'pet:hatchstentor', nb, price)], nb), l1 = w1.log.filter(l => l.block === nb && /Stentorian Shriek Ark/.test(l.msg || '')).pop() || last(w1);
 const sp = w1.pets.filter(p => p.owner === me && p.stentor);
 ok(l1.kind === 'hatch' && /Stentorian Shriek Ark hatched/.test(l1.msg), 'the burn lands: ' + l1.msg);
