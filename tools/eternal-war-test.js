@@ -173,11 +173,16 @@ const strip = (w, skip) => { const o = {}; ['items', 'fights', 'cem', 'loot', 'r
   o.pantry = Object.keys(w.pantry || {}).filter(a => !(skip && skip[a])).sort().map(a => { const q = Object.assign({}, w.pantry[a]); delete q.bal; delete q.back; delete q.won; return [a, q]; });
   const hs = {}; Object.keys(o).forEach(k => { hs[k] = crypto.createHash('sha256').update(JSON.stringify(o[k]) || '').digest('hex').slice(0, 12); }); return JSON.stringify(hs); };
 const joins = R.filter(r => r.block_index <= nb + 1 && r.tag !== hex('pet:war:D:' + mover.toString(32).toUpperCase())), duelEarly = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, nb + 2, 1e-8, 'p')];
-function proof(extra, t, label, check) { V._setWarActivation(nb); let won = run(joins.concat(extra), t); const W = won.war, skip = Object.assign({}, W.meals); check(W);
-  const hOn = strip(won, skip); won = null; V._setWarActivation(null); let woff = run(joins.concat(extra), t); const hOff = strip(woff, skip); woff = null;
+function proof(extra, t, label, check, g, js) { g = g || nb; js = js || joins; V._setWarActivation(g); let won = run(js.concat(extra), t); const W = won.war, skip = Object.assign({}, W.meals); check(W);
+  const hOn = strip(won, skip); won = null; V._setWarActivation(null); let woff = run(js.concat(extra), t); const hOff = strip(woff, skip); woff = null;
   if (hOn !== hOff) console.log('  on ', hOn, '\n  off', hOff);
   ok(hOn === hOff, label + ': every pet, item, fight, cemetery, loot, raid, listing, quest and Pantry list / spending is identical with and without the war'); }
-proof(duelEarly, nb + 3, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'));
+/* (a) must not cross a game day (a Clash would fire and could push the line to a gate). When the tip sits 3 blocks or less before the next
+ * day start (b1), run the same joins + duel from b1 + 1 instead, with the gate there too: the next Clash is then at b2 (Dec 6 2026: tip
+ * 979,035, b1 = nb + 1, so the old fixed nb..nb+3 window held a Clash and main went red). */
+{ const s0 = b1 > nb + 3 ? nb : b1 + 1, off = s0 - nb, js = joins.map(r => Object.assign({}, r, { block_index: r.block_index + off })), du = duelEarly.map(r => Object.assign({}, r, { block_index: r.block_index + off }));
+  ok(s0 + 3 < (s0 === nb ? b1 : b2), '(a) window ' + s0 + '..' + (s0 + 3) + ' holds no game-day start');
+  proof(du, s0 + 3, '(a) duel', W => ok(W.duels.length === 1 && !W.clashes.length && !W.ages.length, '(a) one duel, no Clash, no Age won'), s0, js); }
 proof([], b2 + 2, '(b) two Clashes', W => ok(W.clashes.length === 2 && !W.duels.length && !W.ages.length, '(b) two Clashes, no Age won'));
 V._setWarActivation(gate0);
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
