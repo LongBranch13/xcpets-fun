@@ -65,6 +65,30 @@
     return { exp: Math.round(exp * 10) / 10, expHi: Math.round((exp + (bt ? BT * 0.5 : 0)) * 10) / 10, lo: Math.min.apply(null, vals), hi: Math.max.apply(null, vals), dist: dist, stats: stats, hybridPct: Math.round(h * 1000) / 10, bredTrue: bt, passes: passes, notes: notes,
       parentPower: [KEYS.reduce(function (a, k) { return a + (sa[k] || 0); }, 0), KEYS.reduce(function (a, k) { return a + (sb[k] || 0); }, 0)] };
   }
-  var API = window.EggPower = { preview: preview, KEYS: KEYS };
+  /** quick(A, B, blk) -> { exp, lo, hi }: the numbers a partner SORT needs, without the full distribution (Dec 6 2026, Motel on a 100,000-pet
+   * wallet: "Pick this pair" previewed every ready date to sort them, ~150 ms at desk speed, ~0.6 s on a phone). The egg's total is a sum of
+   * its stats, so its expected value is the sum of each stat's expected value (no convolution), and its lowest / highest totals are the sums of
+   * each stat's lowest / highest value. lo and hi equal preview()'s exactly; exp is preview()'s value before its rounding to 0.1 (same math,
+   * added in another order). tools/egg-quick-test.js compares them on real pairs. */
+  function quick(A, B, blk) {
+    var R0 = V(), sh = R0.shardsOn && R0.shardsOn(blk) && R0.shardView && ((R0.shardSum(A) || 0) + (R0.shardSum(B) || 0)) > 0; if (sh) { A = R0.shardView(A, 1); B = R0.shardView(B, 1); }
+    var R = V(), sa = A.stats || {}, sb = B.stats || {}, ha = hyb(A.species), hb = hyb(B.species), same = A.species === B.species && !ha && !hb;
+    var rateOn = R.hybridRateOn ? R.hybridRateOn(blk) : true, h = 0;
+    if (!same && !ha && !hb) h = rateOn ? (R.HYBRID_RATE_1E9 || 684773435) / 1e9 : 0; else if (ha || hb) h = 0.5;
+    var fl = floors(A, B, blk), mid = {}; KEYS.forEach(function (k) { mid[k] = Math.round(((sa[k] || 0) + (sb[k] || 0)) / 2); });
+    var lo = Math.min(tierOf(A), tierOf(B)), hi = Math.max(tierOf(A), tierOf(B)), tiers = [[Math.min(3, hi + 1), 0.05], [hi, 0.30], [lo, 0.65]], scen = [];
+    if (h < 1) { var sps = same ? [A.species] : [A.species, B.species];
+      sps.forEach(function (sp) { tiers.forEach(function (t) { var m = R.minTierOf && !hyb(sp) ? R.minTierOf(sp) : 0, add = t[0] < m ? bonusOf(m) - bonusOf(t[0]) : 0; scen.push([(1 - h) * t[1] / sps.length, add, null]); }); }); }
+    var ka = best(A), kb = best(B); if (h > 0) { var fx = {}; fx[ka] = sa[ka] || 0; fx[kb] = kb === ka ? Math.max(sa[ka] || 0, sb[kb] || 0) : (sb[kb] || 0); scen.push([h, 0, fx]); }
+    var bt = same && rateOn, BT = R.BRED_TRUE_STAT || 3, exp = 0, mn = Infinity, mx = -Infinity;
+    scen.forEach(function (s) { var e = 0, a = 0, b = 0;
+      for (var j = 0; j < KEYS.length; j++) { var k = KEYS[j], f = (fl[k] && fl[k].v) || 0, fx2 = s[2] && s[2][k] != null ? s[2][k] : null, u, v, l2 = Infinity, h2 = -Infinity; /* statDist's values, walked in place */
+        if (fx2 != null) { v = Math.max(fx2, f); e += v; a += v; b += v; continue; }
+        for (u = -2; u <= 2; u++) { v = Math.max(Math.max(1, mid[k] + u) + s[1], f); e += v * 0.2; if (v < l2) l2 = v; if (v > h2) h2 = v; } a += l2; b += h2; }
+      exp += s[0] * e; if (a < mn) mn = a; if (b > mx) mx = b; });
+    if (bt) { exp += BT * 0.5; mx += BT; }
+    return { exp: exp, lo: mn, hi: mx };
+  }
+  var API = window.EggPower = { preview: preview, quick: quick, KEYS: KEYS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })();

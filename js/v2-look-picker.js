@@ -180,8 +180,11 @@
   /* playfreeze-1113: the change key only moves when the world object, tip or wallet does */
   /* tap-robot-1203: a page that swaps in a rebuilt world at the same tip (fast load finishing, a sync) made this walk every pet in the game once per
    * flame look again (345 ms in a Breed tap for gmoney). Same tip, same wallet, same number of own pets and look copies = same looks. */
-  function ownedSig(V, w, ME) { if (!ME) return ''; var n = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME).length : -1, lc = w.lookCopies ? Object.keys(w.lookCopies).length : -1;
-    if ((olMemo.w === w || (n >= 0 && olMemo.n === n && olMemo.lc === lc)) && olMemo.me === ME && olMemo.tip === w.tip) return olMemo.s; var s = V.ownedLooks(w, ME).map(function (L) { return L.code + L.on.join('.'); }).join(); olMemo = { w: w, me: ME, tip: w.tip, n: n, lc: lc, s: s }; return s; }
+  /* Dec 6 2026 (Motel, 100k wallet): this tick asked V2Own.ownerPets (a fresh copy of the whole wallet) every few seconds just for its length,
+   * ~190 ms at phone speed inside a pair pick. V2Own.stamp(w, ME) changes whenever the wallet's pets can, so the same stamp = the same looks. */
+  function ownedSig(V, w, ME) { if (!ME) return ''; var st = window.V2Own && V2Own.stamp ? V2Own.stamp(w, ME) : ''; if (st && olMemo.st === st && olMemo.me === ME && olMemo.tip === w.tip) return olMemo.s;
+    var n = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME).length : -1, lc = w.lookCopies ? Object.keys(w.lookCopies).length : -1;
+    if ((olMemo.w === w || (n >= 0 && olMemo.n === n && olMemo.lc === lc)) && olMemo.me === ME && olMemo.tip === w.tip) return olMemo.s; var s = V.ownedLooks(w, ME).map(function (L) { return L.code + L.on.join('.'); }).join(); olMemo = { w: w, me: ME, tip: w.tip, n: n, lc: lc, s: s, st: st }; return s; }
   function tick() { var V = window.V2Rules, w = world(), ME = me(); if (!V || !V.ownedLooks || !w || !w.byId) return;
     var k = [w.tip, ME, w.lookCopies ? Object.keys(w.lookCopies).length : 0, !!window.V2Looks, ownedSig(V, w, ME)].join('|'), page = document.body.getAttribute('data-split'), id = Number(new URLSearchParams(location.search).get('id'));
     if (/pet\.html/.test(location.pathname) && id) { var p = w.byId[id], anchor = $('questCard') || $('starveWarn') || $('facts'), el = $('lookPanel');
