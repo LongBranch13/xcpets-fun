@@ -52,7 +52,7 @@ fs.rmSync(dir, { recursive: true, force: true });
   const c3 = FR.load(), k3 = c3.__forkDisk.key(rows, Object.assign({}, c3.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), { tip, live: 1, dex: boot.dex, _forkSave: true }, c3.__forkGates());
   fs.writeFileSync(path.join(d3, k3 + '.lock'), dead); /* the lock of a test that was killed mid-replay (timeout): its pid is gone */
   const t1 = Date.now(), r3 = await kid(d3);
-  ok(r3.sig === fullH && (r3.stats || {}).builds === 1 && Date.now() - t1 < 120000, 'a lock left by a dead process does not block the next test');
+  ok(r3.sig === fullH && (r3.stats || {}).builds === 1 && Date.now() - t1 < 120000, /* time-cap-ok: far under the 300 s wait cap a dead lock would cost */ 'a lock left by a dead process does not block the next test');
   fs.rmSync(d3, { recursive: true, force: true });
   console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
 })();
