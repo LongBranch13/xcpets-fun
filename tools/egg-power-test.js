@@ -34,4 +34,12 @@ for (const [name, A, Bp] of cases) {
 }
 const x = E.preview(cases[1][1], cases[1][2], B); ok(x.passes.some(s => /best GRIT 8|best SPARK 22/.test(s)) && x.passes.some(s => /VIGOR 31/.test(s)), 'hybrid keeps each parent best stat');
 ok(!/price|series|discount|×|\dx\b/i.test(JSON.stringify(cases.map(c => E.preview(c[1], c[2], B)))), 'words');
+/* quick(): the partner sort's numbers (Dec 6 2026, Motel on a 100k wallet). lo / hi must equal preview()'s, exp must round to preview()'s */
+{ const SP = ['pepe', 'doge', 'wojak', 'chud', 'kek', 'wizard', 'hyb:pepe:doge', 'nakamoto', 'rabbit', 'homer'], r = (i, m) => parseInt(H('q' + i).slice(0, 8), 16) % m;
+  let bad = 0, n = 0;
+  for (let i = 0; i < 4000; i++) { const mk = (id, j) => pet(id, SP[r(i * 7 + j, SP.length)], r(i * 11 + j, 4), S(1 + r(i * 13 + j, 40), 1 + r(i * 17 + j, 40), 1 + r(i * 19 + j, 40), 1 + r(i * 23 + j, 40), 1 + r(i * 29 + j, 40)),
+      r(i * 31 + j, 5) === 0 ? { carried: [{ stat: E.KEYS[r(i * 37 + j, 5)], value: 10 + r(i * 41 + j, 40), from: 9 }] } : {});
+    const A = mk(100 + i, 1), Bp = mk(9000 + i, 2), blk = r(i, 2) ? B : 978900, pv = E.preview(A, Bp, blk), q = E.quick(A, Bp, blk); n++;
+    if (q.lo !== pv.lo || q.hi !== pv.hi || Math.abs(Math.round(q.exp * 10) / 10 - pv.exp) > 0.1 + 1e-9 || Math.abs(q.exp - pv.exp) > 0.05 + 1e-9) { if (bad++ < 3) console.log('quick vs preview', A.species, Bp.species, JSON.stringify(q), pv.lo, pv.hi, pv.exp); } }
+  ok(bad === 0, 'quick() lo/hi equal preview() and exp within its rounding on ' + n + ' pairs (' + bad + ' off)'); }
 console.log('egg-power-test: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
