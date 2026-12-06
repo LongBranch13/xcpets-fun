@@ -51,4 +51,13 @@ ok(![...S.reach('js/v2-power-tip.js')].some(g => /^tools\//.test(g)), 'game code
 { const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
   ok(/tools\/ci-scope\.js/.test(wf), 'tests.yml asks ci-scope.js which tests a pull request runs');
   ok(/github\.event_name != 'pull_request'|github\.event_name == 'pull_request'/.test(wf) && /--only-file/.test(wf), 'tests.yml passes the pick to run-tests (--only-file) only for pull requests'); }
+/* every artifact upload of a dot folder (.ci-times) says include-hidden-files: upload-artifact@v4 skips hidden files by default, so the pick
+ * (only.txt) and the times never reached the parts and a 64-test PR ran all 310 tests on one machine (Dec 4 2026, PR 524) */
+{ const dir = path.join(__dirname, '..', '.github', 'workflows'), bad = [];
+  for (const f of fs.readdirSync(dir).filter(f => /\.ya?ml$/.test(f))) { const t = fs.readFileSync(path.join(dir, f), 'utf8').split('\n');
+    t.forEach((l, i) => { if (!/upload-artifact@/.test(l)) return; const blk = t.slice(i, i + 6).join('\n'), m = blk.match(/path:\s*'?"?([^,'"}\n]+)/);
+      if (m && /(^|\/)\.[^./]/.test(m[1].trim()) && !/include-hidden-files:\s*true/.test(blk)) bad.push(f + ':' + (i + 1) + ' ' + m[1].trim()); }); }
+  ok(!bad.length, 'every upload of a dot folder sets include-hidden-files: true' + (bad.length ? ' (' + bad.join('; ') + ')' : '')); }
+{ const wf = fs.readFileSync(path.join(__dirname, '..', '.github', 'workflows', 'tests.yml'), 'utf8');
+  ok(/MODE" = some \] && \[ ! -s \.ci-times\/only\.txt \]/.test(wf) && /exit 1/.test(wf), 'a part with a pick but no list stops with an error (never runs everything on a split sized for a few)'); }
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

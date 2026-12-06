@@ -22,7 +22,7 @@
   var PARTY_ROUND = 200;
   function party(b) { var V = R(); return !!(V && V.qpOn && V.questPartyPlans && V.qpOn(b)); }
   function batch(b) { return party(b) ? PARTY_ROUND : BATCH; }
-  function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
+  function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
       if (/^pet:qp:/i.test(String(t)) && V && V.parseTag && V.qpIds && w) { var pt = V.parseTag(String(t)), ids = pt && pt.action === 'qparty' ? V.qpIds(w, me(), pt, b) : null; (ids || []).forEach(function (id) { out[id] = 1; }); } }); } catch (e) { } return out; }
   function badge(c) { return window.V2Quests && V2Quests.badgeImg ? V2Quests.badgeImg(c, 2) : ''; }
   /* my Mythics in three groups, once per block (+ pending burns) */
@@ -30,7 +30,7 @@
     if (st.cache && st.key === key && st.cache.w === w) return st.cache; var ready = [], away = [], nap = [], other = 0;
     (window.V2Own ? V2Own.ownerPets(w, a) : (w.pets || []).filter(function (p) { return p.owner === a; })).forEach(function (p) {
       if (!p || p.dead || p.released || p.community || (V.isZ && V.isZ(p)) || !V.isMythic(p)) return;
-      var I = V.questInfo(w, p, b) || {};
+      var I = (window.V2Own && V2Own.questState ? V2Own.questState(p, b) : V.questInfo(w, p, b)) || {}; /* never questInfo per pet: it sorts every look copy */
       if (I.away) { away.push({ p: p, A: I.away }); return; }
       if (pend[p.id]) { away.push({ p: p, A: null, pend: true }); return; }
       if (I.napUntil && I.napUntil >= b) { nap.push({ p: p, until: I.napUntil }); return; }

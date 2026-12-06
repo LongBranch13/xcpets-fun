@@ -86,12 +86,11 @@
   /* hotel quick filters (hotel-power-sort): species, stage, rarity, all hatched pets (not only the ones that can breed now), free gear slot */
   function fbar(w, s, pets) { var sps = {}, o = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
     pets.forEach(function (p) { sps[p.species] = spL(p); }); var spk = Object.keys(sps).sort(function (a, b) { return sps[a] < sps[b] ? -1 : sps[a] > sps[b] ? 1 : 0; });
-    var SN = (V().STAGE_NAMES || ['Egg', 'Baby', 'Kid', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fall ? 1 : 0) + (s.fslot ? 1 : 0);
+    var SN = (V().STAGE_NAMES || ['Egg', 'Baby', 'Kid', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fslot ? 1 : 0); /* '🐣 All hatched' chip removed (Dec 6 2026 audit): no list ever read it; 📋 All my pets is that list */
     return '<div class="ez-fb" role="group" aria-label="Filters"><span class="ez-fbl">🔎 Filter</span>' +
       '<label class="ez-so"><xc-select id="ezFsp" aria-label="Species">' + o('', 'All species', s.fsp) + spk.map(function (k) { return o(k, sps[k], s.fsp); }).join('') + '</xc-select></label>' +
       '<label class="ez-so"><xc-select id="ezFst" aria-label="Stage">' + o('', 'All stages', s.fst) + SN.map(function (l, i) { return i ? o(i, l, s.fst) : ''; }).join('') + '</xc-select></label>' +
       '<label class="ez-so"><xc-select id="ezFrar" aria-label="Rarity">' + o('', 'All rarities', s.frar) + TL.map(function (l, i) { return o(i, l, s.frar); }).join('') + '</xc-select></label>' +
-      '<button type="button" class="ez-tab ez-chip' + (s.fall ? ' on' : '') + '" id="ezFall" aria-pressed="' + !!s.fall + '" title="Show every hatched, living pet, not only the ones that can breed now">🐣 All hatched</button>' +
       '<button type="button" class="ez-tab ez-chip' + (s.fslot ? ' on' : '') + '" id="ezFslot" aria-pressed="' + !!s.fslot + '">🛡️ Free gear slot</button>' +
       (n ? '<button type="button" class="ez-tab ez-chip" id="ezFclr">✖ Clear ' + n + '</button>' : '') + '</div>'; }
   function fok(s, p) { return (!s.fsp || p.species === s.fsp) && (s.fst === '' || String(p.stage) === String(s.fst)) && (s.frar === '' || String(p.tier) === String(s.frar)) && (!s.fslot || (window.PetSort && PetSort.free ? PetSort.free(p) : 0) > 0); }
@@ -294,7 +293,7 @@
     var SORT_B = (A && window.EggPower ? [['mate', '🥚 Best egg'], ['egg', '🥚 Egg power'], ['pass', '🧬 Traits']] : []).concat([['pow', '⚡ Power'], ['sc', '⭐ Score'], ['rar', '💎 Rarity']]);
     var asks = reqs.map(function (r) { var Y = w.byId[r.a], X = w.byId[r.b], k = r.b + ':' + r.a, kw = v2 && Vr.kinWhy ? Vr.kinWhy(X, Y) : null, rw = Vr.resPairWhy ? Vr.resPairWhy(X, Y, T + 1) : null, e = eggOf(Y, X, T + 1);
       return { p: Y, key: 'r' + k, why: kw ? kw + ' (no inbreeding)' : rw || null, tag: 'asks your ' + esc(X.name) + ' #' + X.id, tagMe: true, stat: '<span' + ptA(Y) + '>⚡ ' + pw(Y) + '</span>',
-        line: esc(spL(Y)) + ' · ' + esc(tierL(Y)) + ' · 👤 ' + esc(short(Y.owner)), lines: ['⏳ until block ' + fmt(r.block + (Vr.BREED_WINDOW || 144)) + (T ? ' (~' + Math.max(1, Math.round(Math.max(0, r.block + (Vr.BREED_WINDOW || 144) - T) / 6)) + ' h left)' : '')].concat(e ? [eggLine(e)] : []).concat(info(Y)), noStar: false }; });
+        line: esc(spL(Y)) + ' · ' + esc(tierL(Y)) + ' · 👤 ' + esc(short(Y.owner)), lines: ['⏳ until block ' + fmt(r.block + (Vr.reqWin ? Vr.reqWin(r) : 144)) + (T ? ' (~' + Math.max(1, Math.round(Math.max(0, r.block + (Vr.reqWin ? Vr.reqWin(r) : 144) - T) / 6)) + ' h left)' : '')].concat(e ? [eggLine(e)] : []).concat(info(Y)), noStar: false }; });
     var sideCfg = function (sd) { var st = sd === 'A' ? (s.pa = s.pa || {}) : (s.pb = s.pb || {}), nShow = Math.max(st.n || 0, per), shelves, shelf, cfgList;
       if (sd === 'A') {
         shelves = [{ id: 'best', label: '⭐ Best', list: bestA, why: 'Your pets that can breed right now.', empty: L.mine.length ? 'None of your pets can breed right now (Adult+, fed, off cooldown). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: L.mine.length ? null : NOPETS_GO },
@@ -307,14 +306,17 @@
         shelves = (asks.length ? [{ id: 'asks', label: '💌 Asking you (' + asks.length + ')', hot: true, sort: false, list: asks, why: 'Other players asked one of your pets out. Pick one, then accept: the egg goes to them, your pet gets the stat carry.' }] : [])
           .concat([{ id: 'best', label: '⭐ Best match', list: bestB, why: A ? 'Dates with the strongest eggs for ' + esc(A.name) + ' (🥚 ⚡ = egg power, about).' : 'Pick your pet first for egg power.', empty: 'No date can breed right now. Try 🌍 Other players.' },
             { id: 'mine', label: '🏠 My pets', list: mineB, scope: function (p) { return p.owner === ME; }, why: 'Both pets yours: one burn, the egg is yours.', empty: 'No other pet of yours can breed right now.' },
-            { id: 'other', label: '🌍 Other players', list: otherB, scope: function (p) { return p.owner !== ME; }, why: 'Their owner gets ' + (Vr.BREED_WINDOW || 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
+            { id: 'other', label: '🌍 Other players', list: otherB, scope: function (p) { return p.owner !== ME; }, why: 'Their owner gets ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
             { id: 'fav', label: '★ Favorites', list: PK.favOf(allB), sort: false, why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorite dates yet. Tap the ☆ on a pet.' },
             { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allB), sort: false, why: 'Pets you picked lately.', empty: 'Nothing picked yet.' }]);
         shelf = s.shB || (asks.length && !A ? 'asks' : 'best'); cfgList = allB; }
       if (!shelves.some(function (x) { return x.id === shelf; })) shelf = shelves[0].id;
       var deco = sd === 'A' ? statA : statB;
-      shelves.forEach(function (x) { if (x.id !== 'asks') x.list = dec(x.list, deco, nShow); });
-      var hits = st.q ? cfgList.filter(function (c) { return PK.match(c.p, st.q, spL); }) : null;
+      /* sort-filter audit (Dec 6 2026): the filter bar used to narrow only the ⭐ Best shelves; ★ Favorites, 🕘 Recent, 📋 All my pets, 🌍 Other
+       * players and the search results ignored it while it still said "✖ Clear N". Every shelf (not a breed request) and the search follow it now. */
+      var fon = !!(s.fsp || (s.fst != null && s.fst !== '') || (s.frar != null && s.frar !== '') || s.fslot), fl = function (L0) { return fon ? L0.filter(function (c) { return fok(s, c.p); }) : L0; };
+      shelves.forEach(function (x) { if (x.id !== 'asks') x.list = dec(fl(x.list), deco, nShow); });
+      var hits = st.q ? fl(cfgList.filter(function (c) { return PK.match(c.p, st.q, spL); })) : null;
       if (hits && sd === 'B' && egK && A && window.EggPower) hits = eggSort(hits.filter(function (c) { return !c.why; }), s.sb, A, function (c) { return c.p; }, T + 1).concat(hits.filter(function (c) { return c.why; })); /* stat-sort-search: egg sorts too */
       var searchList = hits ? dec(hits, deco, nShow) : null;
       return { st: st, shelves: shelves, shelf: shelf, searchList: searchList, sorts: sd === 'A' ? SORT_A : SORT_B, sortOn: sd === 'A' ? s.sa : s.sb,
@@ -327,7 +329,7 @@
     if (s.req) { var q0 = s.req.split(':'); P1 = w.byId[q0[0]]; P2 = w.byId[q0[1]]; }
     if (P1 && P2) { flip = UI.breedFlip ? UI.breedFlip(w, P1.id, P2.id) : null; rmode = P1.owner === P2.owner ? 'same' : s.req || flip ? 'accept' : 'ask'; var o = null; try { o = M && M.odds ? M.odds(Vr, P1, P2) : null; } catch (e) { o = null; }
       var kw2 = kin(P2); verdict = { tone: kw2 ? 'bad' : 'good', big: kw2 ? '🚫 ' + esc(kw2) : o ? 'EGG: ' + o.tier.hi.toFixed(0) + '% ' + TL[o.hiT].toUpperCase() + (o.tier.up ? ' · ' + o.tier.up.toFixed(0) + '% ' + TL[Math.min(3, o.hiT + 1)].toUpperCase() + '!' : '') : 'READY TO CHECK IN',
-        small: rmode === 'same' ? 'Both pets are yours: one burn, the egg is yours.' : rmode === 'accept' ? (flip ? 'You are accepting their request: the egg goes to them, your pet gets the stat carry.' : 'The egg goes to the pet that asked. Your pet gets the stat carry.') : 'The egg is yours. Their owner has ' + (Vr.BREED_WINDOW || 144) + ' blocks to say yes at Gooby’s desk.' };
+        small: rmode === 'same' ? 'Both pets are yours: one burn, the egg is yours.' : rmode === 'accept' ? (flip ? 'You are accepting their request: the egg goes to them, your pet gets the stat carry.' : 'The egg goes to the pet that asked. Your pet gets the stat carry.') : 'The egg is yours. Their owner has ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks to say yes at Gooby’s desk.' };
       if (v2 && P1.species !== P2.species && !kw2) verdict.small += ' 🧬 Different species: a hybrid egg can happen.'; }
     else if (!A && reqs.length && shelfB === 'asks') verdict = { tone: 'wait', big: '💌 PICK A REQUEST', small: 'Tap a pet that asked yours out, then accept. Or pick your own pet to start a new date.' };
     else verdict = { tone: 'wait', big: !A ? 'PICK YOUR PET' : 'NOW PICK A DATE FOR ' + esc(String(A.name || '#' + A.id).toUpperCase()), small: !A ? 'Tap a pet below, or drag it onto the motel.' : '⭐ Best match shows the dates with the strongest eggs.' };
@@ -339,7 +341,7 @@
     if (A || Bp) extra += '<details class="hs-wb"' + ((s.ways == null ? dual : s.ways) ? ' open' : '') + ' id="ezWays"><summary>⚡ Ways to more power</summary><div class="hs-wg">' + waysBox(w, A, T) + (Bp && (!A || Bp.id !== A.id) ? waysBox(w, Bp, T) : '') + '</div>' + '<div class="hs-bfp"><b>💞 Breeding for Power</b><p>An egg’s stats start at its parents’ average, give or take 2 each. Pair your strongest pets, then breed the best egg with another strong pet: each generation starts from a higher average. Same-species eggs can come out bred true (+3 on one stat), a hybrid egg keeps each parent’s best stat at full value, and a carried stat sets a floor. Quest Hauls (up to +3) also pass down through the average. The block hash picks each egg, so no climb is certain.</p></div></details>';
     /* the pink bar: shown while requests wait and the Asking you shelf is not the one on screen */
     var alert = null; if (reqs.length && !s.req && shelfB !== 'asks') { var r0 = reqs[0], Y0 = w.byId[r0.a], X0 = w.byId[r0.b];
-      alert = { html: '<b>💌 ' + reqs.length + ' breed request' + (reqs.length === 1 ? '' : 's') + ' for your pets!</b><span class="pk2-ago">' + (Y0 && X0 ? esc(Y0.name || 'Pet') + ' #' + Y0.id + ' asked your ' + esc(X0.name || 'pet') + ' #' + X0.id + (reqs.length > 1 ? ' and ' + (reqs.length - 1) + ' more' : '') + '.' : '') + ' They expire after ' + (Vr.BREED_WINDOW || 144) + ' blocks (about a day).</span><span class="pk2-go">SEE WHO ▸</span>' }; }
+      alert = { html: '<b>💌 ' + reqs.length + ' breed request' + (reqs.length === 1 ? '' : 's') + ' for your pets!</b><span class="pk2-ago">' + (Y0 && X0 ? esc(Y0.name || 'Pet') + ' #' + Y0.id + ' asked your ' + esc(X0.name || 'pet') + ' #' + X0.id + (reqs.length > 1 ? ' and ' + (reqs.length - 1) + ' more' : '') + '.' : '') + ' They expire after ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks (about a day).</span><span class="pk2-go">SEE WHO ▸</span>' }; }
     var redraw = function () { breed(U().world()); };
     var setPet = function (sd, id) { $(sd === 'A' ? 'bA' : 'bB').value = id; if (sd === 'A' && $('bB').value === id) $('bB').value = ''; var S = M && M._state ? M._state() : null; if (S) { S.fresh = null; S.pickSide = null; if (id) { S.bubble = 'Room #' + id + '? Gooby pls.'; S.lt = performance.now(); } } UI.render(); };
     var cfg = { id: 'motel', w: w, mid: '+', active: side, slots: [slotA, slotB], verdict: verdict, views: true, alert: alert,
@@ -372,7 +374,7 @@
     else if (!A) label = 'Pick your pet';
     else if (!Bp) label = 'Pick a date';
     else { var bell = $('bGo'); ok = bell && !bell.disabled; label = '🛎️ ' + (bell ? bell.textContent.replace(/^🛎️\s*/, '') : 'Check in · 690') + ' XCPETS';
-      hint = Bp.owner === ME ? 'Both yours: one burn, the egg appears when it confirms.' : 'Another wallet’s pet: their owner has ' + (Vr.BREED_WINDOW || 144) + ' blocks to accept at Gooby’s desk.'; }
+      hint = Bp.owner === ME ? 'Both yours: one burn, the egg appears when it confirms.' : 'Another wallet’s pet: their owner has ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks to accept at Gooby’s desk.'; }
     if (flip) hint = UI.breedFlipText(flip);
     var od = '';
     if (P1 && P2 && M && M.odds) { try { var o2 = M.odds(Vr, P1, P2); od = '<div class="ez-odds"><b>ODDS</b> ' + o2.sp.map(function (x) { return esc(x[0]) + ' ' + x[1].toFixed(x[1] === 100 ? 0 : 1) + '%'; }).join(' · ') + ' · ' + TL[o2.hiT] + ' ' + o2.tier.hi.toFixed(1) + '%' + (o2.tier.up ? ' · ⬆ ' + TL[Math.min(3, o2.hiT + 1)] + ' ' + o2.tier.up.toFixed(1) + '%' : '') + (o2.tier.lo ? ' · ' + TL[o2.loT] + ' ' + o2.tier.lo.toFixed(1) + '%' : '') + '</div>'; } catch (e) { od = ''; }
@@ -380,9 +382,9 @@
     if (P1 && P2) { try { od = rolesBox(P1, P2, rmode, T + 1) + od; } catch (e) { } try { od = specialNote(P1, P2, T + 1) + od; } catch (e) { } }
     placeCheck('<div class="ez-checkin" role="region" aria-label="Check in">' + od + (flip ? UI.breedFlipNote(flip) : '') + '<div class="ez-acts"><button type="button" class="btn ico-egg ez-go" id="ezBGo"' + (ok ? '' : ' disabled') + '>' + esc(label) + '</button></div><div class="ez-hint">' + (flip ? '' : esc(hint)) + (view ? ' 👀 View only: connect the wallet that owns these pets to burn. Nothing is signed from this page until you confirm.' : (flip ? '' : ' Motel check-in (pet:breed), not the daily WAGMI check-in.')) + '</div></div>');
     if ($('ezCheck')) sprites($('ezCheck'), w);
-    ['A', 'B'].forEach(function (k) { var so = $('ezBs' + k); if (so) so.onchange = function () { s['s' + k.toLowerCase()] = this.value; if (k === 'A') s.shA = 'best'; else s.shB = 'best'; redraw(); }; });
+    ['A', 'B'].forEach(function (k) { var so = $('ezBs' + k); if (so) so.onchange = function () { s['s' + k.toLowerCase()] = this.value; if (k === 'A') s.shA = 'best'; else s.shB = 'best'; var pp = k === 'A' ? s.pa : s.pb; if (pp) pp.n = 0; redraw(); }; /* a new sort starts at the top of the list */ });
     [['ezFsp', 'fsp'], ['ezFst', 'fst'], ['ezFrar', 'frar']].forEach(function (f) { var se = $(f[0]); if (se) se.onchange = function () { s[f[1]] = this.value; redraw(); }; });
-    [['ezFall', 'fall'], ['ezFslot', 'fslot']].forEach(function (f) { var bt = $(f[0]); if (bt) bt.onclick = function () { s[f[1]] = !s[f[1]]; redraw(); }; });
+    [['ezFslot', 'fslot']].forEach(function (f) { var bt = $(f[0]); if (bt) bt.onclick = function () { s[f[1]] = !s[f[1]]; redraw(); }; });
     if ($('ezFclr')) $('ezFclr').onclick = function () { s.fsp = ''; s.fst = ''; s.frar = ''; s.fall = false; s.fslot = false; redraw(); };
     if ($('pkFx')) $('pkFx').ontoggle = function () { s.fx = this.open; };
     if ($('ezWays')) $('ezWays').ontoggle = function () { s.ways = this.open; };

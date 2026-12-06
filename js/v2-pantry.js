@@ -28,6 +28,9 @@
     var tip = (u.S && u.S().tip) || w.tip || 0, nb = tip + 1, gate = v.pantryGate(); return { u: u, v: v, w: w, me: u.ME, nb: nb, gate: gate, live: gate != null && nb >= gate }; }
   function blocksTo(b, nb) { var n = Math.max(0, b - nb + 1), h = Math.round(n * 10 / 60); return n + ' block' + (n === 1 ? '' : 's') + (h >= 1 ? ' (~' + h + 'h)' : ''); }
   function info(c) { var I = c.v.pantryInfo(c.w, c.me, c.nb); return I || { on: false, bal: 0, ids: [], eat: [], daily: 0, days: null, nextFeed: c.v.dayStart ? c.v.dayStart((c.v.day ? c.v.day(c.nb) : Math.floor(c.nb / 144)) + 1) : null, meals: 0, spent: 0, last: null }; }
+  /* empty state (Dec 4 2026, better-center plan step 4): a wallet with no living pet saw "Open the pantry" and an empty picker. It now says
+   * what to do first. First living pet ends the walk, so a big wallet pays one step. */
+  function noPets(c) { var O = window.V2Own; if (!O || !O.ownerPets) return false; var P = O.ownerPets(c.w, c.me); for (var i = 0; i < P.length; i++) if (O.isLiving(P[i], c.me)) return false; return true; }
   function line(c, I) { var n = I.ids.length;
     if (!c.live) return c.gate == null ? 'Preview: the Pantry opens when the rule goes live.' : 'The Pantry opens at block ' + fmt(c.gate) + ' (' + blocksTo(c.gate, c.nb) + ').';
     if (!n && !(I.bal > 0)) return 'Prepay meals and the pantry feeds the pets you pick at the start of every game day. No more daily feeding burns.';
@@ -47,19 +50,34 @@
       return { p: p, key: p.id, tag: add ? '➕ goes on' : del ? '➖ comes off' : listed ? '🥫 on the list' : '', tagMe: will, line: !canEat(c.v, c.w, p, c.me, c.nb) ? 'can\'t eat from the pantry: take it off' : eat.has(p.id) ? 'eats next serving' : p.hungry ? 'hungry' : '' }; };
     var L = { list: [], hungry: [], all: [] }; ref.forEach(function (p) { var x = item(p); L.all.push(x); if (on.has(p.id) || st.add.has(p.id)) L.list.push(x); else if (p.hungry) L.hungry.push(x); });
     return L; }
+  /* room(c, I): how many XCPETS the list (after this Save's adds and removals) can still eat before every pet on it reaches Mythic care and
+   * stops eating, at today's meal price (Dec 4 2026 flow audit: a deposit could be far more than the listed pets will ever eat, and Pantry
+   * XCPETS can't be taken back out). Same meals as the rules: V.mealFor / V.mealCost per pet, up to 400 meals each. Display only. */
+  var roomMemo = { key: '', v: null };
+  function room(c, I) { var v = c.v; if (!v.mealFor || !v.mealCost) return null; var ids = I.ids.filter(function (id) { return !st.del.has(id); }).concat(Array.from(st.add));
+    var key = c.nb + '|' + c.me + '|' + ids.join(','); if (roomMemo.key === key) return roomMemo.v; var tot = 0;
+    ids.forEach(function (id) { var p = c.w.byId && c.w.byId[id]; if (!canEat(v, c.w, p, c.me, c.nb)) return; var th = v.petThresholds ? v.petThresholds(c.w, p, c.nb) : undefined, care = Number(p.care) || 0;
+      for (var k = 0; k < 400; k++) { var m = v.mealFor(care, p.species, c.nb, th); if (!(m > 0)) break; tot += Number(v.mealCost(c.w, p, m, c.nb)) || 0; care += m; } });
+    roomMemo = { key: key, v: Math.round(tot * 100) / 100 }; return roomMemo.v; }
+  function roomNote(c, I) { var amt = Number(st.amount) || 0; if (!(amt > 0)) return ''; var R = room(c, I); if (R == null) return ''; var left = Math.max(0, R - I.bal);
+    if (amt > 0 && I.bal + amt > R + 0.5) return '<p class="pp-help pp-warn">⚠️ The pets on your list can eat about ' + fmt(Math.ceil(left)) + ' XCPETS more before they all reach Mythic care and stop eating. ' +
+      'About ' + fmt(Math.floor(I.bal + amt - R)) + ' of this would sit in the pantry until you list more pets (pantry XCPETS can\'t be taken back out).' + (left >= 1 ? ' <button type="button" class="pp-chip" data-ppamt="' + Math.ceil(left) + '">Add just ' + fmt(Math.ceil(left)) + '</button>' : '') + '</p>';
+    return ''; }
   function full(c) { return !c.w._view || c.w._full; } /* pet:pp counts places in the full list of your pets: wait until every page is in */
   function paint() { var c = ctx(), box = $('pantryCard'); var sp = d.querySelector('[data-split]'); if (!c || (c.gate == null && !PREVIEW) || window.XcpPractice || (sp && sp.getAttribute('data-split') !== 'play')) { /* Play page only: the place pages share the template */ if (box) box.style.display = 'none'; return; }
     var host = $('todayCard') || d.querySelector('main'); if (!host) return; css();
     if (!box) { box = d.createElement('section'); box.id = 'pantryCard'; box.setAttribute('aria-label', 'Pantry'); if (window.XcpTopStrip && XcpTopStrip.mountMain(box, 20)) { /* smooth: reserved top box, right under Today */ } else if (host.id === 'todayCard') host.parentNode.insertBefore(box, host.nextSibling); else host.insertBefore(box, host.firstChild); }
-    box.style.display = ''; var I = info(c), key = [c.nb, c.me, I.bal, I.ids.length, I.daily, st.open, st.shelf, st.add.size, st.del.size, st.amount, full(c)].join('|');
+    box.style.display = ''; var I = info(c), none = c.live && full(c) && !I.ids.length && !(I.bal > 0) && noPets(c), key = [c.nb, c.me, I.bal, I.ids.length, I.daily, st.open, st.shelf, st.add.size, st.del.size, st.amount, full(c), none].join('|');
     if (key === st.seen && box.firstChild) return; st.seen = key;
+    if (none) { box.innerHTML = '<h3>🥫 Pantry: prepaid meals</h3><div class="pp-line">🥚 No pets to feed yet. Hatch an egg first: once you have pets, the Pantry feeds the ones you pick every game day.<button type="button" class="pp-open" data-pp="hatch">🥚 Hatch an egg</button></div>';
+      var hb = box.querySelector('[data-pp="hatch"]'); if (hb) hb.onclick = function () { var b = $('hatchFedBtn') || $('hatchBtn'); if (b) { b.scrollIntoView({ behavior: 'smooth', block: 'center' }); try { b.focus({ preventScroll: true }); } catch (e) { } } }; return; }
     var h = '<h3>🥫 Pantry: prepaid meals</h3><div class="pp-line">' + line(c, I) + (c.live || PREVIEW ? '<button type="button" class="pp-open" data-pp="open">' + (st.open ? 'Close' : 'Open the pantry') + '</button>' : '') + '</div>';
     if (st.open) {
       h += '<p class="pp-help">Put XCPETS in, then pick which pets eat from it. At the start of every game day the pantry feeds your listed pets that are hungry, hungriest first, at that day\'s meal price. ' +
         'XCPETS in the pantry stay there until pets eat them (they can\'t be taken back out). Mythics, zombies, pets on a quest and discarded pets never eat from it.</p>' +
         '<div class="pp-fill"><b>Add XCPETS:</b>' + CHIPS.map(function (a) { return '<button type="button" class="pp-chip' + (String(st.amount) === String(a) ? ' on' : '') + '" data-ppamt="' + a + '">' + fmt(a) + '</button>'; }).join('') +
         '<input type="number" min="0" step="any" inputmode="decimal" placeholder="other amount" aria-label="XCPETS to add" data-ppin value="' + esc(st.amount) + '">' +
-        (I.daily > 0 && Number(st.amount) > 0 ? '<span>≈ ' + Math.floor((I.bal + Number(st.amount)) / I.daily) + ' days for the list</span>' : '') + '</div><div id="ppPick"></div>';
+        (I.daily > 0 && Number(st.amount) > 0 ? '<span>≈ ' + Math.floor((I.bal + Number(st.amount)) / I.daily) + ' days for the list</span>' : '') + '</div>' + roomNote(c, I) + '<div id="ppPick"></div>';
     }
     box.innerHTML = h; bind(box, c);
     if (st.open) pick(c, I); }
@@ -94,5 +112,5 @@
     u.confirmPlans('🥫 Pantry', P.plans, function () { u.toast('🥫 Sent. The pantry changes when the burn confirms.'); st.add.clear(); st.del.clear(); st.amount = ''; st.seen = ''; paint(); });
     if (P.skipped.length) u.toast(P.skipped.length + ' pet' + (P.skipped.length === 1 ? '' : 's') + ' left out: they can\'t eat from the pantry.'); }
   setInterval(paint, 2000); setTimeout(paint, 300);
-  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat };
+  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, room: function (c, I) { return room(c || ctx(), I || info(c || ctx())); } };
 })();

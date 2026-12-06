@@ -22,6 +22,8 @@
   var A = { ctx: null, grave: null, mine: [], offered: [], gear: [0, 0, 0, 0], stash: [0, 0, 0, 0], filt: 'all', shown: PAGE, fx: [], flares: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], tally: 0, raf: 0, rise: null, sample: '', lastMile: -1, sound: false, ask: null, shown0: 0 };
 
   try { A.sound = localStorage.getItem('xcpets-cem-sfx') === 'on'; } catch (e) {}
+  /* Dec 4 2026 (one sound switch): the altar's 🔊 is the site's one switch (V2Sound effects), one shared engine and volume */
+  function sndOn() { return window.V2Sound ? V2Sound.on('fx') : A.sound; }
 
   /* raise-freeze (Nov 28 2026, Jake: "it was slow then froze" tapping ripe Legendaries): restarting a CSS animation with
    * el.classList.remove(c); void el.offsetWidth; el.classList.add(c) forces the browser to lay out the WHOLE page right there, and the
@@ -59,9 +61,9 @@
 
   /* ---------------------------------------------------------------- sound (muted by default) ---------------------------------------------------------------- */
   var AC = null;
-  function tone(f, d, at, type, vol) { if (!A.sound) return; try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
+  function tone(f, d, at, type, vol) { if (!sndOn()) return; try { AC = (window.V2Sound && V2Sound.ctx()) || AC || new (window.AudioContext || window.webkitAudioContext)(); var t = AC.currentTime + (at || 0), o = AC.createOscillator(), g = AC.createGain();
     o.type = type || 'square'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(Math.max(40, f * 0.5), t + d); g.gain.setValueAtTime(vol || 0.05, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
+    o.connect(g); g.connect((window.V2Sound && V2Sound.out()) || AC.destination); o.start(t); o.stop(t + d + 0.02); } catch (e) {} }
   var SFX = { offer: function (tier) { tone(330 + tier * 110, 0.09); tone(220 + tier * 80, 0.14, 0.08); }, smoke: function () { tone(140, 0.18, 0, 'triangle', 0.04); }, gore: function (tier) { tone(120 + tier * 40, 0.12, 0.1, 'sawtooth', 0.04); tone(70, 0.18, 0.1, 'square', 0.04); },
     mile: function () { [392, 523, 659, 784].forEach(function (f, i) { tone(f, 0.1, i * 0.07); }); }, back: function () { tone(180, 0.08); },
     rise: function () { tone(70, 0.6, 0, 'sawtooth', 0.05); [196, 233, 294, 392].forEach(function (f, i) { tone(f, 0.18, 0.7 + i * 0.12); }); } };
@@ -215,7 +217,7 @@
     A.fire = Math.max(0, (A.fire || 0) - dt / 900); A.glow = Math.max(0, (A.glow || 0) - dt / 600); A.bflow = Math.min(A.bwant || 0, (A.bflow || 0) + dt / 2200); A.flares = A.flares.map(function (f) { return Math.max(0, f - dt / 520); }); if (A.rise) A.rise.t += dt;
     A.fx.forEach(function (f) { fxStep(f, dt); }); A.fx.filter(function (f) { return f.k === 'toss' && f.t >= f.d; }).forEach(burnt); var landed = A.fx.filter(function (f) { return f.k === 'fly' && f.t >= f.d; }); A.fx = A.fx.filter(function (f) { return f.t < f.d; }); landed.forEach(land);
     if (A.zc) A.zc.getContext('2d').clearRect(0, 0, A.zc.width, A.zc.height); scene(x, now); if (A.rise) drawRise(x); drawFx(x); gloom(x); bloodTop(x, dt); dockDraw();
-    var busy = A.fx.length || (A.glow > 0) || (A.drips || []).some(function (d) { return d.len < d.max; }) || A.flares.some(function (f) { return f > 0; }) || (A.rise && !A.rise.done) || A.rise; if (!reduced() && (!A.off || A.dockOn) && (busy || A.offered.length || A.grave)) A.raf = requestAnimationFrame(frame); else A.raf = 0; }
+    var busy = A.fx.length || (A.glow > 0) || (A.drips || []).some(function (d) { return d.len < d.max; }) || A.flares.some(function (f) { return f > 0; }) || (A.rise && !A.rise.done) || A.rise; if (!reduced() && (!A.off || A.dockOn) && !A.hold && (busy || A.offered.length || A.grave)) A.raf = requestAnimationFrame(frame); else A.raf = 0; }
   function kick() { if (!A.raf && A.cv) { A.last = 0; A.raf = requestAnimationFrame(frame); } if (reduced() && A.cv) { A.fx.forEach(function (f) { if (f.k === 'fly') land(f); }); A.fx = []; A.flares = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; frame(performance.now()); } }
 
   /* ---------------------------------------------------------------- data ---------------------------------------------------------------- */
@@ -290,7 +292,7 @@
    * 2 Review & sign (what you give up, what you get, the cost, then the burns), 3 Rise (dig up the grave, the meme card). Rules text sits behind "How it works".
    * Same ids, same engine calls and the same burn path as before: only the layout and the effects changed. */
   function shell() { var g = A.grave, sa = A.ctx.shortAddr, ME = A.ctx.ME, V = A.ctx.V, b = bk(), hw = V.cemHw(b), pub = V.cemPublic(b), disc = !!(V.cemTokenOfferOn && V.cemTokenOfferOn(b));
-    return '<div class="alt-head"><h2 class="alt-title">🩸 Sacrifice for ' + esc(g.name) + '</h2><div class="alt-tools"><button type="button" class="q" id="altHelpB" aria-expanded="false" aria-controls="altHelp">ⓘ How it works</button><button type="button" class="q" id="altSnd" aria-pressed="' + A.sound + '" title="Sound">' + (A.sound ? '🔊' : '🔇') + '</button><button type="button" class="q" id="altX" aria-label="Close the seance">✕</button></div></div>' +
+    return '<div class="alt-head"><h2 class="alt-title">🩸 Sacrifice for ' + esc(g.name) + '</h2><div class="alt-tools"><button type="button" class="q" id="altHelpB" aria-expanded="false" aria-controls="altHelp">ⓘ How it works</button><button type="button" class="q" id="altSnd" aria-pressed="' + sndOn() + '" title="Sound (one switch for the whole site)">' + (sndOn() ? '🔊' : '🔇') + '</button><button type="button" class="q" id="altX" aria-label="Close the seance">✕</button></div></div>' +
       '<p class="small alt-who">Raising <b>' + esc(g.name) + '</b> <span class="muted">#' + g.id + ' · ' + esc(g.spl || '') + ' · ' + (g && g.resurrected ? 'God' : (g && (g.mythic || (A.ctx.w.byId[g.id] && (A.ctx.w.byId[g.id].mythicCare || A.ctx.w.byId[g.id].stage >= 5)))) ? 'Mythic' : TL[g.tier]) + ' · owner ' + esc(sa(g.owner)) + (ME && g.owner === ME ? ' (you)' : '') + '</span></p>' +
       hsBanner() + fadeLine() +
       (hw ? '<p class="small alt-hw" id="altHwRow"><span class="alt-hwb" id="altHwB">🎃 Night of the Dead: offerings count 1.5 times (blocks ' + V.CEM.HW_FROM + ' to ' + V.CEM.HW_TO + ')</span></p>' : '') +
@@ -542,8 +544,12 @@
     /* a big burn asks once more with its price (Dec 3 2026, after a 1,000-pet pledge went out at 8,625 XCPETS). Every altar / seance / zombie
      * sheet burn signs through this run, never play.html's confirm sheet, so the check lives here. A sheet that already asked marks its plans bigOk. */
     var tot = L.reduce(function (a, p) { return a + Number(p && p.amount || 0); }, 0), nPets = L.reduce(function (a, p) { var t = V.parseTag && p && p.tag ? V.parseTag(p.tag) : null; return a + (t && t.ids ? t.ids.length : 0); }, 0);
-    if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; }) && !window.confirm('This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.\n\nSign it?')) return;
-    A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); }
+    var go = function () { L = L.map(function (p) { return Object.assign({}, p, { bigOk: true }); }); /* this run showed its total (and asked at 1,000+): V2Wallet.send's own big-burn ask never asks again */
+      A.run = { title: title, plans: L, i: 0, mode: mode, busy: false, done: false, msg: '', zombie: !!opts.zombie }; saveBuild(); if (A.grave) renderHold(); else renderSend(); step(); };
+    if (tot >= BIG_X && !L.every(function (p) { return p && p.bigOk; })) { var txt = 'This burns ' + fmt(Math.round(tot)) + ' XCPETS' + (nPets ? ' for ' + fmt(nPets) + ' pet' + (nPets === 1 ? '' : 's') : '') + ' (' + L.length + ' burn' + (L.length === 1 ? '' : 's') + '). Burned XCPETS are gone for good.';
+      /* an in-page sheet (V2Wallet.askBig), not the browser's confirm(): wallet in-app browsers can block native dialogs */
+      (V2Wallet.askBig ? V2Wallet.askBig(txt, '\ud83d\udd25 Yes, burn ' + fmt(Math.round(tot)) + ' XCPETS') : Promise.resolve(window.confirm(txt + '\n\nSign it?'))).then(function (ok) { if (ok) go(); }); return; }
+    go(); }
   function step() { var c = A.ctx, V = c.V, R = A.run; if (!R || R.busy) return; var me = c.ME;
     if (V2Wallet.current && V2Wallet.current() !== me) { connect(step); return; }
     if (R.i >= R.plans.length) return finish();
@@ -605,7 +611,7 @@
   function dropAt(ev) { var L = [A.cv, A.dockOn ? document.getElementById('altDockCv') : null]; for (var i = 0; i < L.length; i++) { if (!L[i]) continue; var r = L[i].getBoundingClientRect(); if (r.width && ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) return r; } return null; }
   function bind(el) { var R = A.ctx.R;
     el.querySelector('#altX').onclick = close; var cn = el.querySelector('#altConn'); if (cn) cn.onclick = function () { connect(); };
-    el.querySelector('#altSnd').onclick = function () { A.sound = !A.sound; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
+    el.querySelector('#altSnd').onclick = function () { A.sound = !sndOn(); if (window.V2Sound) V2Sound.speaker(A.sound); else try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} this.textContent = A.sound ? '🔊' : '🔇'; this.setAttribute('aria-pressed', A.sound); if (A.sound) SFX.offer(1); };
     el.querySelector('#altClr').onclick = function () { if (A.run && A.run.busy) return; A.run = null; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.rise = null; A.lastMile = -1; A.dc = null; A.drips = []; [0, 1, 2, 3].forEach(function (i) { document.getElementById('altG' + i).textContent = 0; }); SFX.back(); renderAll(); kick(); };
     var sp = el.querySelector('#altSpare'); if (sp) sp.onclick = function () { if (A.run && A.run.busy) return; var L = A.offered.filter(function (o) { return o.kind === 'pet' && !o.held; }); if (L.length) takeBack(L[L.length - 1].id); else toast('Nothing on the altar to spare'); };
     el.querySelector('#altMore').onclick = function () { A.shown += PAGE; renderTiles(); };
@@ -797,7 +803,8 @@
     return '<div class="alt-cardin lv' + (mi + 1) + '"><div class="alt-cap">' + esc(cp[0]) + '</div><canvas width="64" height="64" id="altCardCv" aria-hidden="true"></canvas><span class="alt-lv">' + lv + '</span><div class="alt-cap">' + esc(cp[1]) + '</div>' +
       '<div class="alt-count">' + STATS.map(function (k) { return '<div><b>' + k.charAt(0).toUpperCase() + k.slice(1) + '</b><i data-k="' + k + '">' + (A.base[k] || 0) + '</i></div>'; }).join('') + '</div><p><b>' + esc(A.grave.name) + '</b> · ⚡ ' + P.total + ' power · ' + P.times.toFixed(2) + ' times</p></div>' +
       '<div class="alt-acts"><button type="button" class="btn" id="altShare">📣 Share</button><a class="btn" href="play.html#pets">🧟 My Pets</a></div><p class="small muted">It rises for real when the last burn confirms (about 10 minutes). Then it lives in My Pets, where you feed it.</p>'; }
-  function risenCard() { var P = project(), mi = mile(P.times);
+  function risenCard() { if (A.ctx && A.ctx.lean) { var r = A.ctx.lean.risen ? A.ctx.lean.risen() : null; if (r) risenCard0(r, mile(r.times)); return; } /* lean-stage: the lean page knows the power */
+    var P = project(), mi = mile(P.times);
     var cd = document.getElementById('altCard'); if (cd && A.step === 3) { cd.hidden = false; cd.innerHTML = riseCardHtml(P, mi); var dh = document.getElementById('altDigH'); if (dh) dh.hidden = true;
       var cv = document.getElementById('altCardCv'), z = sprite(A.grave, true), zf = z && z.fr ? z.fr[0] : z; if (cv && zf) { var x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(zf, 0, 0, 32, 32, 0, 0, 64, 64); }
       var t0 = performance.now(), D = reduced() ? 0 : 1300; (function tick() { var f = D ? Math.min(1, (performance.now() - t0) / D) : 1; cd.querySelectorAll('.alt-count i').forEach(function (e) { var k = e.getAttribute('data-k'), a = A.base[k] || 0; e.textContent = Math.round(a + (P.stats[k] - a) * f); }); if (f < 1) requestAnimationFrame(tick); })();
@@ -807,5 +814,32 @@
   function risenCard0(P, mi) { var wrap = A.cv && A.cv.parentNode; if (!wrap) return;
     var d = document.createElement('div'); d.className = 'alt-risen'; d.id = 'altRisen'; d.innerHTML = '<b class="meme">RISEN!</b><span>' + esc(A.grave.name) + ' the ' + (mi >= 0 && mi < MILES.length - 1 ? MILES[mi][1] : mi === MILES.length - 1 ? 'Dread (maxed)' : 'Zombie') + ' · ⚡ ' + P.total + ' · ' + P.times.toFixed(2) + ' times</span><small>this is how it looks once the burns confirm · then it lives in <a href="play.html#pets">🧟 My Pets</a>, where you feed it</small>'; wrap.appendChild(d);
     setTimeout(function () { if (d.isConnected) d.classList.add('out'); }, 3800); setTimeout(function () { if (d.isConnected) d.remove(); }, 4300); }
-  window.V2CemeteryAltar = { _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _qr: { build: qrBuild, set: qrSet, paint: qrPaint, go: qrGo }, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
+  /* lean-stage (Dec 4 2026, Jake after playing this page in a clean browser: "it was so fun. dont lose it in the re write!"): the lean Cemetery
+   * (js/cem-lean.js) holds no world, so it cannot open this panel. stage(box, o) mounts THIS altar canvas (the stone with its ghost, the candle
+   * circle, the knife, the gore, the blood sky, the rise and the RISEN! card) for one grave and the lean page drives it:
+   *   o = { grave: the grave (with art), byId: { id: pet with art } for the pets that may fly, risen: fn() -> { total, times } }
+   *   -> { offer(pet, add), take(), level(0..1), mile(level index), rise(), hold(on), sound(on), stop() }
+   * The same frame loop as the panel: it runs only while there is something to draw and pauses off screen (A.off). Display only. */
+  function stage(box, o) {
+    if (!box || !o || !o.grave) return null;
+    A.ctx = { w: { byId: Object.assign({}, o.byId || {}) }, R: window.V2Render, V: window.V2Rules, lean: o }; A.ctx.w.byId[o.grave.id] = o.grave;
+    A.grave = o.grave; A.base = {}; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.fire = 0; A.fx = []; A.rise = null; A.dc = null; A.drips = []; A.topL = []; A.glow = 0; A.lvT = 0; A.combo = 0; A.seq = 0; A.off = false; A.hold = false; A.step = 0; SPR = {};
+    box.innerHTML = '<div class="alt-cvwrap"><canvas id="altCv" width="' + AW + '" height="' + AH + '" role="img" aria-label="A stone altar inside the candle circle beside the grave. Pets you offer are thrown on it."></canvas><canvas id="altZc" width="' + AW * ZK + '" height="' + AH * ZK + '" aria-hidden="true"></canvas><div class="alt-flash" id="altFlash" aria-hidden="true"></div><div class="alt-fxl" id="altFxl" aria-hidden="true"></div><div class="alt-combo" id="altCombo" aria-hidden="true">CARNAGE<b>x2</b></div></div>';
+    A.cv = box.querySelector('#altCv'); A.zc = box.querySelector('#altZc'); A.raf = 0;
+    if (window.IntersectionObserver) { if (A.sio) A.sio.disconnect(); A.sio = new IntersectionObserver(function (es) { A.off = !es[0].isIntersecting; if (!A.off) kick(); }); A.sio.observe(A.cv); }
+    kick();
+    var api = {
+      offer: function (p, add) { if (!p || !A.ctx || A.ctx.lean !== o) return; if (p.art) A.ctx.w.byId[p.id] = p; var now = Date.now(), q = { id: p.id, tier: Math.max(0, Math.min(3, p.tier | 0)), seq: A.seq++, add: add == null ? '' : add };
+        A.combo = now - (A.lastTap || 0) < 650 ? (A.combo || 0) + 1 : 0; A.lastTap = now; combo(); A.offered.push(q); SFX.offer(q.tier); fly(q); },
+      take: function () { if (!A.ctx || A.ctx.lean !== o) return; if (A.offered.length) A.offered.pop(); SFX.back(); kick(); },
+      level: function (lv) { if (!A.ctx || A.ctx.lean !== o) return; A.lvT = Math.max(0, Math.min(1, +lv || 0)); kick(); },
+      rise: function () { if (!A.ctx || A.ctx.lean !== o) return; A.rise = { t: 0 }; SFX.rise(); kick(); },
+      mile: function (mi) { if (!A.ctx || A.ctx.lean !== o) return; SFX.mile(); banner(mi); }, /* a new level: the meme banner + shake (SHAMBLER! it twitched) */
+      hold: function (on) { if (!A.ctx || A.ctx.lean !== o) return; A.hold = !!on; if (!on) kick(); }, /* a sheet over the altar: stop drawing what no one sees */
+      sound: function (on) { if (on != null) { A.sound = !!on; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} } return A.sound; },
+      stop: function () { if (!A.ctx || A.ctx.lean !== o) return; cancelAnimationFrame(A.raf); A.raf = 0; if (A.sio) A.sio.disconnect(); A.cv = null; A.zc = null; A.ctx = null; A.grave = null; }
+    };
+    return api;
+  }
+  window.V2CemeteryAltar = { stage: stage, _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _qr: { build: qrBuild, set: qrSet, paint: qrPaint, go: qrGo }, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
 })();

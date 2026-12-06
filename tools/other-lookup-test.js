@@ -132,7 +132,7 @@ function jsonRes(obj, status) {
     const box = bootLookup();
     const res = await box.V2Lookup.loadOwner(addr, { fetch: fetch, folder: folder });
     console.log('MEASURE ' + label + ' bytes=' + res.bytes + ' ms=' + res.ms + ' files=' + res.files + ' pets=' + res.pets.length + ' alive=' + res.alive + ' pages=' + res.pages + ' loadedPages=' + res.loadedPages + ' capped=' + res.capped);
-    ok(res.ok && res.bytes > 0 && res.ms >= 0 && res.ms < 30000, label + ' lookup finished (' + res.bytes + ' bytes, ' + res.ms + ' ms)');
+    ok(res.ok && res.bytes > 0 && res.ms >= 0 && res.ms < 30000 /* time-cap-ok: a hung lookup never ends; 30 s is the page's own give-up */, label + ' lookup finished (' + res.bytes + ' bytes, ' + res.ms + ' ms)');
     ok(res.pets.length === expect.pets && res.files === expect.files && res.loadedPages === expect.loaded && !!res.capped === expect.capped, label + ' size pets=' + res.pets.length + ' files=' + res.files + ' loaded=' + res.loadedPages);
     ok(expect.alive(res.alive) && res.pets.every(function (p) { return p.owner === addr && !p.dead && !p.released; }), label + ' pets belong to that wallet (' + res.alive + ' alive)');
     return res;
@@ -153,7 +153,7 @@ function jsonRes(obj, status) {
   await new Promise(function (res) { pctx.V2Split.prepare(function () { res(); }); });
   const petRes = await pctx.V2Lookup.load(String(petId));
   console.log('MEASURE pet bytes=' + petRes.bytes + ' ms=' + petRes.ms + ' files=' + petRes.files + ' id=' + petId + ' ok=' + petRes.ok + ' note=' + (petRes.note || petRes.error));
-  ok(petRes.ok && petRes.pets.length === 1 && petRes.pets[0].id === petId && petRes.pets[0].owner && petRes.files >= 1 && petRes.files <= 3 && petRes.bytes > 0 && petRes.ms < 30000, 'ensurePet lookup for #' + petId + ' (' + petRes.bytes + ' bytes, ' + petRes.files + ' files, ' + petRes.ms + ' ms)');
+  ok(petRes.ok && petRes.pets.length === 1 && petRes.pets[0].id === petId && petRes.pets[0].owner && petRes.files >= 1 && petRes.files <= 3 && petRes.bytes > 0 && petRes.ms < 30000 /* time-cap-ok: a hung lookup never ends */, 'ensurePet lookup for #' + petId + ' (' + petRes.bytes + ' bytes, ' + petRes.files + ' files, ' + petRes.ms + ' ms)');
   const fightable = small.pets.filter(function (p) { return p.stage >= 2 && !p.neglected && !p.dead; }).length;
   console.log('MEASURE small-fightable ' + fightable + ' of ' + small.pets.length);
   ok(fightable > 0, 'the 8-pet wallet has a pet the fight and breed lists can show');

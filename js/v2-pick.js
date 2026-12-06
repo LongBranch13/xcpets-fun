@@ -35,7 +35,7 @@
   function favOf(list) { var F = new Set(favIds()); return list.filter(function (x) { return F.has(x.p.id); }); }
   function recentOf(list) { var R = recent(), at = {}; R.forEach(function (id, i) { at[id] = i; }); return list.filter(function (x) { return x.p.id in at; }).sort(function (a, b) { return at[a.p.id] - at[b.p.id]; }); }
   function match(p, q, spL) { if (!q) return true; q = String(q).toLowerCase().trim().replace(/^#/, ''); if (!q) return true;
-    return String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0 || (spL ? String(spL(p.species) || '') : String(p.species || '')).toLowerCase().indexOf(q) === 0 || (q.length >= 4 && String(p.owner || '').toLowerCase().indexOf(q) === 0); }
+    return String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0 || (spL ? String(spL(p.species) || '') : String(p.species || '')).toLowerCase().indexOf(q) >= 0 || /* Dec 6 2026 audit: anywhere in the species name ('rabbit' finds The White Rabbit), like the name */ (q.length >= 4 && String(p.owner || '').toLowerCase().indexOf(q) === 0); }
 
   /* one-search (Nov 24 2026, Evan: "there seem to be 2 search windows, and entering a pet id shows it registers ... but the pet doesn't show up
    * at the top or at all"). The date / opponent side used to have the picker's search box AND a separate "Look up a mate" box. The lookup loaded

@@ -18,14 +18,16 @@
     if (pv) { var s = pv[1] ? { arm: tip - 2, start: tip + 4, end: tip + 40 } : { arm: tip - 10, start: tip - 4, end: tip + 32 }; f.live = pv[1] ? null : s; f.warning = pv[1] ? s : null; }
     return f; }
   var el, ctx, osc, gain, yi = 0, pets = false;
-  function sirenOn() { try { return localStorage.getItem(SK) === 'on'; } catch (e) { return false; } }
-  function siren(on) { try { if (!on) { if (osc) { osc.stop(); osc = null; } return; } if (osc) return; ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-      osc = ctx.createOscillator(); gain = ctx.createGain(); gain.gain.value = 0.04; osc.type = 'square'; osc.connect(gain); gain.connect(ctx.destination);
+  /* Dec 4 2026 (one sound switch): the siren is the 'siren' part of V2Sound (js/xc-select.js); muting the game mutes it too */
+  function sirenOn() { try { return window.V2Sound ? V2Sound.on('siren') : localStorage.getItem(SK) === 'on'; } catch (e) { return false; } }
+  function siren(on) { try { if (!on) { if (osc) { osc.stop(); osc = null; } return; } if (osc) return; ctx = (window.V2Sound && V2Sound.ctx()) || ctx || new (window.AudioContext || window.webkitAudioContext)();
+      osc = ctx.createOscillator(); gain = ctx.createGain(); gain.gain.value = 0.04; osc.type = 'square'; osc.connect(gain); gain.connect((window.V2Sound && V2Sound.out()) || ctx.destination);
       var t = ctx.currentTime; for (var i = 0; i < 600; i++) { osc.frequency.setValueAtTime(i % 2 ? 660 : 880, t + i * 0.5); } osc.start(); } catch (e) { } }
+  if (window.V2Sound) V2Sound.sub(function () { var on = sirenOn(); if (el) { siren(on && !!el.dataset.live); var b = el.querySelector('#fsSiren'); if (b) { b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); } } });
   function sirenTxt(on) { return on ? '🔊<span class="fs-sl"> Siren on</span>' : '🔈<span class="fs-sl"> Siren off</span>'; } /* phones show the speaker only */
   function build() { el = document.createElement('div'); el.id = 'fireSale'; el.className = 'firesale' + (rm ? ' fs-still' : ''); el.setAttribute('role', 'status');
     var nav = document.querySelector('nav, .nav, header'); if (window.XcpTopStrip && XcpTopStrip.mount(el)) { } /* smooth load: the reserved strip */ else if (nav && nav.parentNode) nav.parentNode.insertBefore(el, nav.nextSibling); else document.body.insertBefore(el, document.body.firstChild);
-    el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#fsSiren'); if (!b) return; var on = !sirenOn(); try { localStorage.setItem(SK, on ? 'on' : 'off'); } catch (er) { } b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); siren(on && !!el.dataset.live); }); }
+    el.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#fsSiren'); if (!b) return; var on = !sirenOn(); if (window.V2Sound) V2Sound.set('siren', on); else try { localStorage.setItem(SK, on ? 'on' : 'off'); } catch (er) { } b.innerHTML = sirenTxt(on); b.setAttribute('aria-pressed', String(on)); siren(on && !!el.dataset.live); }); }
   function drawPets(w) { if (pets || !R() || !R().animate || !R().petFrames) return; var cvs = el.querySelectorAll('.fs-pet'); if (!cvs.length) return; pets = true;
     var list = (w.pets || []).filter(function (p) { return !p.dead && !p.released && !p.community && p.stage >= 1; }).slice(-40);
     [].forEach.call(cvs, function (cv, i) { var p = list[(i * 13) % Math.max(1, list.length)]; if (!p) return; cv.setAttribute('data-pid', p.id) /* which pet this is: the play-test robot checks each pet picture on the page has one aura (Nov 29 2026) */; try { R().animate(cv, R().petFrames(p, w)); } catch (e) { } }); }

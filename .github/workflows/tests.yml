@@ -67,7 +67,7 @@ jobs:
             echo "mode=all" >> "$GITHUB_OUTPUT"; echo "parts=3" >> "$GITHUB_OUTPUT"; echo "shards=[1,2,3]" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore, include-hidden-files: true }
+        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore, include-hidden-files: true } # .ci-times is a dot folder: upload-artifact skips hidden files unless told (Dec 4 2026: only.txt never reached the parts, a 64-test PR ran all 310 on one machine)
   tests:
     needs: times
     # !cancelled(): without the times the parts use the fixture (all three alike); a cancelled run still stops them
@@ -98,6 +98,14 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
           if [ "${{ github.event_name }}" = "pull_request" ] && [ "${{ github.base_ref }}" != "main" ]; then git fetch --no-tags --depth=1 origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"; fi
+          # Dec 6 2026: a PR run that waits in the lanes while main moves used to fetch the NEWER main here, so tests that compare with
+          # origin/main saw main's later files as this PR's changes (PR 562: "rule unchanged rjs/burn-core.js" after 550 merged). The
+          # checkout is the merge commit GitHub built at trigger time: its first parent is the base it was really built on, so that is
+          # what origin/<base> must be.
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            REAL=$(git cat-file -p HEAD | awk '/^parent /{print $2; exit}')
+            if [ -n "$REAL" ] && git fetch --no-tags --depth=1 origin "$REAL"; then git update-ref "refs/remotes/origin/${{ github.base_ref }}" "$REAL"; echo "base = merge commit's first parent $REAL"; fi
+          fi
           if [ "${{ github.event_name }}" = "push" ] && [ -n "${{ github.event.before }}" ]; then git fetch --no-tags --depth=1 origin "${{ github.event.before }}" || echo "previous commit not fetchable; part 1 compares with origin/main"; fi
           # merge line: compare with the last main commit a run tested, so every merge in a batch is compared (falls back to the push before)
           if [ "${{ github.event_name }}" = "push" ]; then
@@ -118,6 +126,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then BASE="origin/${{ github.base_ref }}"; else BASE="${PREV_TESTED:-${{ github.event.before }}}"; fi
           git rev-parse --verify -q "$BASE^{commit}" >/dev/null || BASE=origin/main
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "$MODE" = some ] && [ ! -s .ci-times/only.txt ]; then echo "::error::smart checks picked some tests (on $N machine(s)) but their list (.ci-times/only.txt) did not reach this part; re-run the whole run. Never run everything on a split sized for a few."; exit 1; fi
           PICK=""; if [ "${{ github.event_name }}" = "pull_request" ] && [ "$MODE" = some ] && [ -s .ci-times/only.txt ]; then PICK="--only-file .ci-times/only.txt"; BASEARG=""; else BASEARG="--replay-base $BASE"; fi
           [ -n "$PICK" ] && echo "smart checks: $(wc -l < .ci-times/only.txt) picked test files (tools/ci-scope.js)"
           node tools/run-tests --shard ${{ matrix.shard }}/$N --times .ci-times/test-times.json $PICK $BASEARG --report "$RUNNER_TEMP/tests-report-${{ matrix.shard }}.json"
