@@ -12,6 +12,9 @@
  *   --only a,b               run only the named test files (e.g. --only feed-all-test.js,raids-test.js)
  *   --report FILE            write {bad, failing: [{test, lines}], at} as JSON (the main-red alert reads it, Nov 29 2026)
  *   --keep-tmp               keep each test's temp dir (printed at the end) instead of deleting it
+ *   --weather W[@BLOCK]      run every test as if a live chain event were on where the tests burn (sale, saleend, nosale, halving,
+ *                            or two joined with +; BLOCK defaults to the feed tip + 1). tools/lib/price-weather.js (Dec 6 2026: a real
+ *                            Fire Sale turned main red on three tests that assumed normal prices). Nightly main runs rotate it.
  * 1) rebuilds the burn snapshots from tools/fixtures (tools/lib/fixtures.js), 2) runs every tools/*-test.js,
  * 3) a test fails on a non-zero exit or on any FAIL line that is not in tools/fixtures/known-failures.txt.
  * known-failures.txt = FAIL lines that already failed on main on 2026-10-24 (the frozen fixture predates later gates).
@@ -65,6 +68,11 @@ const RUN_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'xt-'));
  * never shared: every forked test file replayed the whole chain itself (~90 s, 20 files took 88% of a CI part). One folder for the
  * run lets the first test build each checkpoint and the rest read it. XP_FORK_DISK=0 still turns it off. */
 if (!process.env.XP_FORK_DISK) process.env.XP_FORK_DISK = path.join(RUN_TMP, 'xcp-fork-cache');
+if (opt('--weather')) { /* price weather: every test process loads the rules through tools/lib/price-weather.js (resolve @BLOCK once here) */
+  const wx = require('./lib/price-weather').parse(opt('--weather'), ROOT); process.env.XP_WEATHER = opt('--weather').replace(/@\d+$/, '') + '@' + wx.from;
+  process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--require ' + JSON.stringify(path.join(T, 'lib', 'price-weather.js'))].filter(Boolean).join(' ');
+  console.log('price weather: ' + process.env.XP_WEATHER);
+}
 const CACHE = process.env.XCPETS_CACHE || path.join(os.homedir(), '.cache', 'xcpets'), TIMES = path.join(CACHE, 'run-times.json');
 let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch (e) {}
 const MEMF = path.join(CACHE, 'run-mem.json'); let mem = {}; try { mem = JSON.parse(fs.readFileSync(MEMF, 'utf8')); } catch (e) {}
