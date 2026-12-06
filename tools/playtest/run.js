@@ -454,7 +454,13 @@ const go = H.pg.locator('.mgr-bg button.mgr-go').first();
     /* Dec 5 2026: the sheet's buttons are 'Leave them out · go on with N pets' / 'Cancel' / 'Include them too' (disabled until ticked);
      * a page-wide /Yes|Continue/ press hit a button UNDER the sheet. Press the sheet's own safe choice, as a careful player would. */
     if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { const b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
-      if (sg === 'stuck') problem('button-blocked', 'GRIND safety sheet has no button that goes on'); else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
+      /* every picked pet flagged (no 'Leave them out'): the go button waits for the tick, so tick it as the player who picked them would
+       * (Dec 6 2026: the old 'stuck' report fired on a sheet that works) and note why the sheet flagged them */
+      if (sg === 'stuck') { const why = await H.pg.evaluate(() => (document.querySelector('.sg-bg') || {}).textContent || '').catch(() => '');
+        console.log('    note: GRIND safety sheet flagged every picked pet: ' + String(why).replace(/\s+/g, ' ').slice(0, 200));
+        await H.pg.locator('.sg-bg #sgSure').check({ timeout: 3000 }).catch(e => problem('button-blocked', 'GRIND safety sheet tick: ' + e.message.split('\n')[0]));
+        await H.pg.locator('.sg-bg [data-sg=all]').click({ timeout: 3000 }).then(() => ok('GRIND safety sheet: ticked, went on with them'), e => problem('button-blocked', 'GRIND safety sheet: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(500); }
+      else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
