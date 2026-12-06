@@ -46,7 +46,7 @@ ok(/not set yet/.test(V.sendBlock(w, { tag: 'pet:dc:3' }, tip, { me: Object.keys
 /* 2. gate off: same as any unknown tag */
 /* Nov 28 2026: a wallet whose chores would make its FIRST Mythic gets a one-pet plan (V2Rules.firstMythicPets, tools/feed-landing-test.js);
  * this test wants a whole chores burn, so it plays a wallet without one. */
-const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), who = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.ownEats(p, o, nb)).length, /* the planner's own eater test: discarded pets never eat in chores (Dec 6 2026: a wallet whose only eaters were discards planned 0 pets) */ spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.ownEats(p, x.o, nb)), nb).length))
+const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), cands = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.ownEats(p, o, nb)).length, /* the planner's own eater test: discarded pets never eat in chores (PR 512) */ spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.frEats(p, nb)), nb).length))
   /* up to 400 eaters is preferred (a small plan), but the chain decides who has hungry pets: on Nov 29 2026 every wallet with a pet that
    * eats had 400+, so the picker fell to a wallet with none and "fed exactly the 0 planned pets" failed. Then the smallest wallet that eats wins. */
   .sort((a, b) => (b.eat > 0) - (a.eat > 0) || (b.eat <= 400) - (a.eat <= 400) || a.said - b.said || (b.spins > 0) - (a.spins > 0) || (a.eat <= 400 ? b.eat - a.eat : a.eat - b.eat));
