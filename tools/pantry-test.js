@@ -45,7 +45,7 @@ wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its ch
 /* 2. gate on */
 V._setPantryActivation(nb);
 const owners = {}; w0.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
-const o = Object.keys(owners).filter(a => V.refList(w0, a, tip, nb).length >= 8).sort((a, b) => owners[a].length - owners[b].length)[0];
+const o = Object.keys(owners).filter(a => !(w0.pantry && w0.pantry[a]) && V.refList(w0, a, tip, nb).length >= 8) /* a wallet with no Pantry yet: the checks count the balance from 0 (Dec 6 2026: the seance payback put 370.125 in the picked wallet's Pantry) */.sort((a, b) => owners[a].length - owners[b].length)[0];
 const ref = V.refList(w0, o, tip, nb), pick = ref.filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
 const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick });
 ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: ' + (plan && plan.plans.length) + ' burn(s), every tag fits 34 bytes');
