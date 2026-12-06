@@ -87,7 +87,7 @@ const mid = res.filter(r => r.n >= 300).sort((a, b) => a.n - b.n)[0]; [big, mid]
       '   zombie meal ' + zl + ' / ' + r8(zl * U.zmeal) + ' -> ' + Math.min(zl, zr.length) + ' / ' + r8(sum(zr)) + (zl < zr.length ? ' (list/mask is fewer here, priced per pet)' : '') + '   Resurrection pledge -> ' + rr.length + ' / ' + r8(sum(rr)));
     ok(r8(sum(sr)) === r8(U.raise + ids.length * U.pledge) && r8(sum(zr)) === r8(ids.length * U.zmeal) && r8(sum(rr)) === r8(ids.length * U.rpl), '  ' + name + ': totals are exactly per pet'); }); });
 /* 3. engine: synthetic zombie meal through the real handle (zombie = a pet of the owner marked as zombie) */
-const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner && !V.mgPending(w, p.id)); /* Dec 5 2026: not one unleashed and waiting to eat (Evan's #156431 ate a Mythic at the test's block) */
+const Zs = w.pets.filter(p => p.zombie && !p.zombie.end && p.owner && !V.mgPending(w, p.id) && !V.isMythicFed(p)); /* Dec 6 2026: nor a Mythic-fed (cured) one: zombie #93723 ate a Mythic and every meal of it is refused */ /* Dec 5 2026: not one unleashed and waiting to eat (Evan's #156431 ate a Mythic at the test's block) */
 console.log('\nzombies in the live world: ' + Zs.length);
 /* a zombie that can eat right now (Dec 4 2026: the first one with 3+ offerable pets, #93723, stopped accepting meals as the chain moved on
  * (a Mythic-fed or full zombie), so all three engine checks went red with no code change): the rules' own check before signing picks it */
