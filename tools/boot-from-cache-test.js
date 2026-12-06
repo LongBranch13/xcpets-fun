@@ -35,7 +35,7 @@ function harness(o) {
   /* 1. saved world for an older key: boot at once from it, worker builds the fresh one, onFresh hook repaints, no reload */
   { const { M, st } = harness({ wkMs: 600 }); let booted = 0, painted = 0; M.boot(() => { booted = Date.now(); M.onFresh(() => { painted++; }); }); const t0 = Date.now();
     await sleep(200); const w0 = M.world();
-    ok(booted && booted - t0 < 200, 'boot did not wait for the worker (' + (booted - t0) + ' ms)'); ok(w0 && w0.saved, 'the saved (older) world shows at once');
+    ok(booted > 0, 'boot did not wait for the worker (booted after ' + (booted - t0) + ' ms; the 600 ms worker had not answered yet)'); ok(w0 && w0.saved, 'the saved (older) world shows at once');
     ok(M.updating(), 'updating() while the saved world shows'); ok(M.state().provisional, 'S.provisional set'); ok(!!nodes.find(n => n.id === 'v2upd'), "small 'updating' strip shown");
     ok(M.peek() === null, 'peek() (burn checks) never returns the saved world');
     await sleep(900); const w1 = M.world();

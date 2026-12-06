@@ -41,10 +41,10 @@
   /* phone-handoff (Nov 24 2026): no wallet on this phone -> plan mode (js/handoff.js): pick burns here, scan a code with the computer to sign there */
   function planOk() { return !!(w.XcpHandoff && w.XcpHandoff.can && w.XcpHandoff.can()); }
   function planOn() { return !!(w.XcpHandoff && w.XcpHandoff.on && w.XcpHandoff.on()); }
-  function planStart() { var H = w.XcpHandoff; if (!H) return; var cur = w.V2View && w.V2View.me ? w.V2View.me() : null, addr = null;
-    if (cur && w.confirm('Pick burns for ' + short(cur) + ' on this phone and sign them on your computer?\n\nPress Cancel to type a different address.')) addr = cur;
-    else addr = w.prompt('Your wallet address (the one in XCP Wallet on your computer):', '');
-    if (!addr) return; var err = H.start(addr); if (err) say(err, 'cc-hint'); }
+  /* Dec 3 2026: one game sheet (XcpHandoff.startSheet) instead of the browser's confirm() + prompt() boxes */
+  function planStart() { var H = w.XcpHandoff; if (!H) return; var cur = w.V2View && w.V2View.me ? w.V2View.me() : null;
+    if (H.startSheet) return H.startSheet(cur);
+    var addr = w.prompt('Your wallet address (the one in XCP Wallet on your computer):', cur || ''); if (!addr) return; var err = H.start(addr); if (err) say(err, 'cc-hint'); }
   d.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-xh-start],[data-xh-stop]') : null; if (!t) return; e.preventDefault();
     if (t.hasAttribute('data-xh-stop')) { if (w.XcpHandoff) w.XcpHandoff.stop(); } else planStart(); });
   function paint() {
