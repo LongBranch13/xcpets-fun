@@ -22,7 +22,7 @@
   var PARTY_ROUND = 200;
   function party(b) { var V = R(); return !!(V && V.qpOn && V.questPartyPlans && V.qpOn(b)); }
   function batch(b) { return party(b) ? PARTY_ROUND : BATCH; }
-  function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
+  function pendQuest(w, b) { var out = {}, V = R(); try { (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (t) { var m = /^pet:quest:(\d+):/i.exec(String(t)); if (m) { out[m[1]] = 1; return; }
       if (/^pet:qp:/i.test(String(t)) && V && V.parseTag && V.qpIds && w) { var pt = V.parseTag(String(t)), ids = pt && pt.action === 'qparty' ? V.qpIds(w, me(), pt, b) : null; (ids || []).forEach(function (id) { out[id] = 1; }); } }); } catch (e) { } return out; }
   function badge(c) { return window.V2Quests && V2Quests.badgeImg ? V2Quests.badgeImg(c, 2) : ''; }
   /* my Mythics in three groups, once per block (+ pending burns) */

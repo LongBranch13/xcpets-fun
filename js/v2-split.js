@@ -1391,7 +1391,8 @@
   function pendingForCheck(worldTip) {
     var out = [], me = pageWallet(), U = window.V2UI, S = window.V2Mock && window.V2Mock.state && window.V2Mock.state();
     function add(t) { t = tagText(t); if (t) out.push(t); }
-    try { if (U && U.myPendingTags) U.myPendingTags().forEach(add); } catch (e) { if (typeof xcErr === 'function') xcErr('split.pending', e); }
+    /* money-path #4 (Dec 3 2026): V2Mock (every page), not V2UI (js/v2.js only): pet / pantheon / cemetery / shop pages sent an empty list */
+    try { var M = window.V2Mock; (M && M.myPendingTags ? M.myPendingTags(me || undefined) : U && U.myPendingTags ? U.myPendingTags() : []).forEach(add); } catch (e) { if (typeof xcErr === 'function') xcErr('split.pending', e); }
     if (me && worldTip > 0) (S && S.rows || []).forEach(function (r) { if (r && r.source === me && Number(r.block_index) > worldTip) add(r.tag); });
     return out;
   }

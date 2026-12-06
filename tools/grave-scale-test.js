@@ -15,7 +15,7 @@ const ok = (c, m) => { if (c) console.log('ok', m); else { fail.push(m); console
 function md5(p) { return crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex'); }
 function gitFile(f) { return require('child_process').execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, maxBuffer: 64e6 }) /* js/v2-rules.js passed 1 MB (Node's default maxBuffer) on Dec 3 2026: ENOBUFS */; }
 const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
-const RULES = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/config.js'];
+const RULES = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/config.js']; /* Dec 5 2026: rjs/burn-core.js left this list: it is the pre-sign checker (compose check, fee cap), not a replay rule file (not in RULE_SCRIPTS / the rules signature or tools/fixtures/rules-pin.json), and wallet fixes change it (PR 550) */
 RULES.forEach(f => { const a = md5(path.join(ROOT, f)); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === crypto.createHash('md5').update(gitFile(f)).digest('hex'), f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule MD5 unchanged ' + f); });
 
 const scene = fs.readFileSync(path.join(ROOT, 'js/v2-cemetery-scene.js'), 'utf8');
