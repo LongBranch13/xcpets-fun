@@ -142,6 +142,6 @@
   function close(fromPop) { if (!st.open) return; st.open = false; clearInterval(st.t); var ov = $('psOv'); if (ov) ov.hidden = true; d.body.style.overflow = '';
     if (st.pushed && fromPop !== true) { st.pushed = false; try { history.back(); } catch (x) { } }
     /* bring the card into view (the sheet may have walked to another pet) and give focus back */
-    var c = d.querySelector('#pets .pet.card[data-pid="' + st.id + '"]'); if (c) { try { c.scrollIntoView({ block: 'nearest' }); c.focus && c.focus({ preventScroll: true }); } catch (x) { } } else if (st.back && st.back.focus) try { st.back.focus({ preventScroll: true }); } catch (x) { } }
+    var c = d.querySelector('#pets .pet.card[data-pid="' + st.id + '"]'); if (c && window.V2UI && V2UI.realCard) c = V2UI.realCard(c); /* on-screen cards: build a shell first */ if (c) { try { c.scrollIntoView({ block: 'nearest' }); c.focus && c.focus({ preventScroll: true }); } catch (x) { } } else if (st.back && st.back.focus) try { st.back.focus({ preventScroll: true }); } catch (x) { } }
   root.V2PetSheet = { open: open, close: close, plan: plan, isOpen: function () { return st.open; }, on: on };
 })(typeof window !== 'undefined' ? window : this);

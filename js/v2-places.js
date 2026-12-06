@@ -15,7 +15,7 @@
     { id: 'raid', ico: '🐉', name: 'Raid Boss', url: 'raid.html', line: 'hit it together', pages: ['raid.html'] },
     /* quest-board (Dec 3 2026, place audit): every Mythic on one board, send many at once */
     { id: 'quests', ico: '🗺️', name: 'The Quest Board', url: 'quests.html', line: 'mythics, go fetch', pages: ['quests.html'] },
-    { id: 'cemetery', ico: '🪦', name: 'Pet Cemetery', url: 'cemetery.html', line: 'rest in pixels', pages: ['cemetery.html'] },
+    { id: 'cemetery', ico: '🪦', name: 'Pet Cemetery', url: 'cemetery-lean.html', line: 'rest in pixels', pages: ['cemetery-lean.html', 'cemetery.html'] }, /* lean-swap-1204: the lean page is the Cemetery; cemetery.html sends plain visits there and stays as the classic page (?classic=1) */
     /* grinder-place (Jake Nov 25 2026, "It needs its own spot in places"): The Meat Grinder opens on My Pets (play.html#grinder opens the
      * Grinder screen from js/v2-grinder.js), so it has no page of its own to light up (pages: []) */
     { id: 'grinder', ico: '🥩', name: 'The Meat Grinder', url: 'play.html#grinder', line: 'junk in, sausage out', pages: [] },
