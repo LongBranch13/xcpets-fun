@@ -218,7 +218,7 @@
     A.fx.forEach(function (f) { fxStep(f, dt); }); A.fx.filter(function (f) { return f.k === 'toss' && f.t >= f.d; }).forEach(burnt); var landed = A.fx.filter(function (f) { return f.k === 'fly' && f.t >= f.d; }); A.fx = A.fx.filter(function (f) { return f.t < f.d; }); landed.forEach(land);
     if (A.zc) A.zc.getContext('2d').clearRect(0, 0, A.zc.width, A.zc.height); scene(x, now); if (A.rise) drawRise(x); drawFx(x); gloom(x); bloodTop(x, dt); dockDraw();
     var busy = A.fx.length || (A.glow > 0) || (A.drips || []).some(function (d) { return d.len < d.max; }) || A.flares.some(function (f) { return f > 0; }) || (A.rise && !A.rise.done) || A.rise; if (!reduced() && (!A.off || A.dockOn) && !A.hold && (busy || A.offered.length || A.grave)) A.raf = requestAnimationFrame(frame); else A.raf = 0; }
-  function kick() { if (!A.raf && A.cv) { A.last = 0; A.raf = requestAnimationFrame(frame); } if (reduced() && A.cv) { A.fx.forEach(function (f) { if (f.k === 'fly') land(f); }); A.fx = []; A.flares = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; frame(performance.now()); } }
+  function kick() { hum(); if (!A.raf && A.cv) { A.last = 0; A.raf = requestAnimationFrame(frame); } if (reduced() && A.cv) { A.fx.forEach(function (f) { if (f.k === 'fly') land(f); }); A.fx = []; A.flares = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; frame(performance.now()); } }
 
   /* ---------------------------------------------------------------- data ---------------------------------------------------------------- */
   function myth(p) { return !!p.mythicCare || p.stage >= 5; }
@@ -597,7 +597,17 @@
    * whole wallet) follow 300 ms after the last tap, so quick tapping never queues up seconds of work. Going to step 2 flushes it first. */
   function holdSoon() { clearTimeout(A.holdT); A.holdT = setTimeout(function () { A.holdT = 0; if (A.grave && document.getElementById('altTiles')) renderHold(); }, 300); }
   function holdFlush() { if (!A.holdT) return; clearTimeout(A.holdT); A.holdT = 0; if (A.grave) renderHold(); }
-  function renderAll(first, soft) { renderTiles(); renderPower(!first, soft); if (!first) saveBuild(); renderBtns(); renderStep(); if (A.step === 2) renderReview(); qrRender(); }
+  /* altar hum (Dec 6 2026, art/sound audit "altar loop"): a low ritual drone while offerings sit on the altar, behind the one sound switch.
+   * Two detuned saws through a slow-breathing low-pass; it fades out when the altar is cleared, the pet rises, sound is off or the tab hides. */
+  var HUM = null;
+  function hum() { var want = sndOn() && A.offered && A.offered.length > 0 && !A.rise && !document.hidden;
+    try { if (want && !HUM) { var C = (window.V2Sound && V2Sound.ctx()) || AC || new (window.AudioContext || window.webkitAudioContext)(); AC = C; var t = C.currentTime, g = C.createGain(), f = C.createBiquadFilter(), l = C.createOscillator(), lg = C.createGain();
+        f.type = 'lowpass'; f.frequency.value = 320; l.frequency.value = 0.18; lg.gain.value = 140; l.connect(lg); lg.connect(f.frequency); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.035, t + 1.2);
+        var os = [55, 55.7, 82.4].map(function (hz, i) { var o = C.createOscillator(); o.type = i === 2 ? 'triangle' : 'sawtooth'; o.frequency.value = hz; o.connect(f); o.start(t); return o; }); l.start(t);
+        f.connect(g); g.connect((window.V2Sound && V2Sound.out()) || C.destination); HUM = { g: g, os: os.concat([l]), C: C }; }
+      else if (!want && HUM) { var H = HUM, n = H.C.currentTime; HUM = null; H.g.gain.cancelScheduledValues(n); H.g.gain.setTargetAtTime(0.0001, n, 0.25); setTimeout(function () { H.os.forEach(function (o) { try { o.stop(); } catch (e) { } }); try { H.g.disconnect(); } catch (e) { } }, 1500); } } catch (e) { } }
+  try { document.addEventListener('visibilitychange', hum); if (window.V2Sound && V2Sound.sub) V2Sound.sub(hum); } catch (e) { }
+  function renderAll(first, soft) { hum(); renderTiles(); renderPower(!first, soft); if (!first) saveBuild(); renderBtns(); renderStep(); if (A.step === 2) renderReview(); qrRender(); }
   function toast(s) { var t = document.getElementById('altToast'); if (!t) return; t.textContent = s; replay(t, 'go'); }
 
   /* ---------------------------------------------------------------- actions ---------------------------------------------------------------- */
@@ -642,7 +652,7 @@
         if (over) { var r = dropAt(ev); if (r) offer(id, { x: (ev.clientX - r.left) * AW / r.width, y: (ev.clientY - r.top) * AH / r.height }); } }
       c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); });
     tiles.addEventListener('click', function (e) { if (e.target.closest('canvas.alt-sp')) e.preventDefault(); }, true);
-    el.querySelector('#altRise').onclick = function () { if (!A.offered.length && A.step !== 3) return; A.rise = { t: 0 }; SFX.rise(); toast('…the ground stirs…'); if (reduced()) { A.rise.t = 3000; } kick(); var rc = document.getElementById('altRisen'); if (rc) rc.remove(); };
+    el.querySelector('#altRise').onclick = function () { if (!A.offered.length && A.step !== 3) return; A.rise = { t: 0 }; hum(); SFX.rise(); toast('…the ground stirs…'); if (reduced()) { A.rise.t = 3000; } kick(); var rc = document.getElementById('altRisen'); if (rc) rc.remove(); };
     el.querySelector('#altHold').onclick = function () { hold('seance'); }; var rz = el.querySelector('#altRaiseNow'); if (rz) rz.onclick = function () { hold('raise'); };
     A.cv.addEventListener('click', function () { if (A.step === 3 && !A.rise) { digTap(); return; } if (!A.offered.length) toast('Pick how many below, then press SACRIFICE'); }); }
   /* ---------------------------------------------------------------- steps, bottom bar, review ---------------------------------------------------------------- */
@@ -797,7 +807,7 @@
   /* step 3: tap the grave three times, then the claw rise and the meme card */
   function digTap() { A.dig = (A.dig || 0) + 1; shake(); SFX.back(); var g = GRV; for (var i = 0; i < 10; i++) A.fx.push({ k: 'chip', x: g.x - 8 + Math.random() * 16, y: g.y - 1, vx: Math.random() * 2 - 1, vy: -(0.6 + Math.random() * 1.6), t: 0, d: 500 }); if (A.dig < 3) splat();
     var dn = document.getElementById('altDigN'); if (dn) dn.textContent = '×' + Math.max(0, 3 - A.dig); kick();
-    if (A.dig >= 3) { A.rise = { t: 0 }; SFX.rise(); if (reduced()) A.rise.t = 3000; var cd = document.getElementById('altCard'); if (cd) cd.hidden = true; renderStep(); kick(); } }
+    if (A.dig >= 3) { A.rise = { t: 0 }; hum(); SFX.rise(); if (reduced()) A.rise.t = 3000; var cd = document.getElementById('altCard'); if (cd) cd.hidden = true; renderStep(); kick(); } }
   var CAPS = [['he\'s back', 'and he\'s hungry'], ['wake up', 'it\'s feeding time'], ['they buried him', 'he dug'], ['dead?', 'not today'], ['full power', 'much undead']];
   function riseCardHtml(P, mi) { var cp = CAPS[Math.max(0, mi) % CAPS.length], lv = mi < 0 ? 'ZOMBIE' : mi === MILES.length - 1 ? 'MAXED' : MILES[mi][1].toUpperCase();
     return '<div class="alt-cardin lv' + (mi + 1) + '"><div class="alt-cap">' + esc(cp[0]) + '</div><canvas width="64" height="64" id="altCardCv" aria-hidden="true"></canvas><span class="alt-lv">' + lv + '</span><div class="alt-cap">' + esc(cp[1]) + '</div>' +
@@ -833,7 +843,7 @@
         A.combo = now - (A.lastTap || 0) < 650 ? (A.combo || 0) + 1 : 0; A.lastTap = now; combo(); A.offered.push(q); SFX.offer(q.tier); fly(q); },
       take: function () { if (!A.ctx || A.ctx.lean !== o) return; if (A.offered.length) A.offered.pop(); SFX.back(); kick(); },
       level: function (lv) { if (!A.ctx || A.ctx.lean !== o) return; A.lvT = Math.max(0, Math.min(1, +lv || 0)); kick(); },
-      rise: function () { if (!A.ctx || A.ctx.lean !== o) return; A.rise = { t: 0 }; SFX.rise(); kick(); },
+      rise: function () { if (!A.ctx || A.ctx.lean !== o) return; A.rise = { t: 0 }; hum(); SFX.rise(); kick(); },
       mile: function (mi) { if (!A.ctx || A.ctx.lean !== o) return; SFX.mile(); banner(mi); }, /* a new level: the meme banner + shake (SHAMBLER! it twitched) */
       hold: function (on) { if (!A.ctx || A.ctx.lean !== o) return; A.hold = !!on; if (!on) kick(); }, /* a sheet over the altar: stop drawing what no one sees */
       sound: function (on) { if (on != null) { A.sound = !!on; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} } return A.sound; },

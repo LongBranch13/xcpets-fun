@@ -195,6 +195,8 @@
       '#xc-music-pan .now b{font-weight:700}#xc-music-pan .now span{opacity:.75;font-size:10px}' +
       '#xc-music-pan button{padding:4px 7px;min-height:26px;box-shadow:1px 1px 0 #000}#xc-music-pan button[aria-checked="true"],#xc-music-pan button[aria-pressed="true"]{background:#3ddc84;color:#04130a;font-weight:700}' +
       '#xc-music-pan .xs-parts{flex-wrap:wrap;max-width:250px;border-top:2px solid #000;padding-top:5px}#xc-music-pan button[aria-pressed="false"]{opacity:.7}' +
+      '#xc-music-np{position:absolute;right:0;top:100%;margin-top:6px;background:#14201a;color:#e9fbe9;border:2px solid #000;box-shadow:3px 3px 0 #000;padding:5px 8px;font-size:11px;white-space:nowrap;max-width:min(70vw,260px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;z-index:5}' +
+      '#xc-music-np.show{opacity:1;transform:none}#xc-music-np i{font-style:normal;opacity:.75}@media (prefers-reduced-motion:reduce){#xc-music-np{transition:none}}' +
       '@media print{#xc-music{display:none}}';
     document.head.appendChild(st);
     var wrap = document.createElement('div'); wrap.id = 'xc-music';
@@ -205,12 +207,18 @@
     function all() { return SND ? SND.on() : on; } /* the button shows the master switch; `on` = music is playing */
     var PARTS = [['fx', '🔔 Effects'], ['music', '🎵 Music'], ['voice', '🎙️ Announcer'], ['siren', '🚨 Siren']];
     if (!LV[vol]) vol = 'med'; if (sty !== 'chill') sty = 'chip';
-    var nowTitle = '', nowSub = 'Same songs on every page';
+    var nowTitle = '', nowSub = 'Same songs on every page', places = get(KEY + '.places', 'on') === 'off' ? 'off' : 'on';
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function chips(lbl, name, opts, val) { return '<div class="r" role="radiogroup" aria-label="' + lbl + '"><span class="l">' + lbl + '</span>' + opts.map(function (o) {
       return '<button type="button" role="radio" data-' + name + '="' + o[0] + '" aria-checked="' + (o[0] === val) + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+    /* now-playing chip (Dec 6 2026, art/sound audit, Jake approved Dec 3): when a new song starts, its name shows under the speaker for 4 s
+     * (a place song says whose place it is). Once per song per page, never while the settings panel is open. */
+    var np = null, npKey = '', npT = 0;
+    function chip(m) { var key = (m.key || m.title) + '|' + (m.genre || ''); if (!on || !m.title || key === npKey || !pan.hidden) { npKey = key; return; } npKey = key;
+      if (!np) { np = document.createElement('div'); np.id = 'xc-music-np'; np.setAttribute('role', 'status'); np.setAttribute('aria-live', 'polite'); wrap.appendChild(np); }
+      np.innerHTML = '\u266a ' + esc(m.title) + (m.genre ? ' <i>\u00b7 ' + esc(m.genre) + '</i>' : ''); clearTimeout(npT); void np.offsetWidth; np.classList.add('show'); npT = setTimeout(function () { np.classList.remove('show'); }, 4000); }
     function note(m) {
-      if (!m) return;
+      if (!m) return; try { chip(m); } catch (e) { }
       nowTitle = m.title || '';
       nowSub = (m.genre || '') + (m.total ? ' · ' + (m.index + 1) + ' / ' + m.total : '');
       if (on && nowTitle) { var t = 'Music on: ' + nowTitle + (m.genre ? ' (' + m.genre + ')' : '') + '. Tap to mute, hold for settings'; b.title = t; b.setAttribute('aria-label', t); }
@@ -224,9 +232,10 @@
       pan.innerHTML = '<div class="now" id="xc-music-now"><b>' + esc(nowTitle || 'Playlist') + '</b><span>' + esc(nowSub) + '</span></div>' +
         '<div class="r"><span class="l">Track</span><button type="button" data-skip="-1" aria-label="Previous track">Prev</button><button type="button" data-skip="1" aria-label="Next track">Next</button></div>' +
         chips('Volume', 'vol', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], vol) + chips('Style', 'sty', [['chip', '8-bit'], ['chill', 'Chill']], sty) +
+        chips('Places', 'plc', [['on', 'Place songs'], ['off', 'Playlist only']], places) + /* Dec 6 2026: Cemetery / Raid / Circus / My Pets songs on top of the playlist (js/xc-music.js PLACES) */
         (SND ? '<div class="r xs-parts" aria-label="What makes sound">' + PARTS.map(function (q) { var v = SND.state()[q[0]]; return '<button type="button" data-part="' + q[0] + '" aria-pressed="' + v + '">' + q[1] + (v ? '' : ' off') + '</button>'; }).join('') + '</div>' : '');
     }
-    function apply(M) { if (!M) return; M.style = sty; M.setVolume(LV[vol]); M.onTrack = note; }
+    function apply(M) { if (!M) return; M.style = sty; M.setVolume(LV[vol]); M.onTrack = note; M.placeSongs = places !== 'off'; }
     function play() { load(function (M) { if (M && on) { apply(M); M.start(); note(M.current()); } }); }
     paint();
     var held = false, ht = 0;
@@ -249,6 +258,7 @@
       if (t.dataset.skip) { var dir = +t.dataset.skip; load(function (M) { if (!M) return; apply(M); M.skip(dir); note(M.current()); }); paint(); return; }
       if (t.dataset.part && SND) { SND.set(t.dataset.part, !SND.state()[t.dataset.part]); pan.hidden = false; if (t.dataset.part === 'fx' && SND.on('fx') && window.V2Sfx) window.V2Sfx.coin(); return; }
       if (t.dataset.vol) { vol = t.dataset.vol; if (SND) SND.volume(vol); else set(KEY + '.vol', vol); if (window.XCMusic) window.XCMusic.setVolume(LV[vol]); }
+      if (t.dataset.plc && t.dataset.plc !== places) { places = t.dataset.plc; set(KEY + '.places', places); if (window.XCMusic) { window.XCMusic.placeSongs = places !== 'off'; if (places === 'off' && window.XCMusic.place && window.XCMusic.place()) window.XCMusic.skip(1); note(window.XCMusic.current()); } }
       if (t.dataset.sty && t.dataset.sty !== sty) { sty = t.dataset.sty; set(KEY + '.style', sty); if (window.XCMusic) window.XCMusic.setStyle(sty); if (window.XCMusic) note(window.XCMusic.current()); }
       paint(); pan.hidden = false;
     });
