@@ -268,8 +268,17 @@
   };
   /** Pending-tx tracker. statusFn(txid) -> Promise<{confirmed:bool, block?:n} | null>. Stored per network in storage. */
   function Tracker(storage, key) { this.s = storage; this.k = key; }
-  Tracker.prototype.list = function () { try { return JSON.parse(this.s.getItem(this.k) || '[]'); } catch (e) { return []; } };
-  Tracker.prototype.save = function (l) { this.s.setItem(this.k, JSON.stringify(l)); };
+  /* money-path #1 (Dec 3 2026): saving runs AFTER the broadcast. A full localStorage (QuotaExceededError) used to throw into the
+   * success path, so a sent burn looked failed and "Continue from burn k" sent it again. save() never throws now: it retries with the
+   * confirmed lines dropped, and if the browser still refuses it keeps the list in this page's memory (list() reads that copy first,
+   * so the pre-sign check and the waiting list still see the burn). */
+  Tracker.prototype.list = function () { if (this.mem) return this.mem.slice(); try { return JSON.parse(this.s.getItem(this.k) || '[]'); } catch (e) { return []; } };
+  Tracker.prototype.save = function (l) { var self = this;
+    function put(x) { try { self.s.setItem(self.k, JSON.stringify(x)); return true; } catch (e) { return false; } }
+    if (put(l)) { this.mem = null; return; }
+    if (put(l.filter(function (t) { return t.status !== 'confirmed'; }))) { this.mem = l.slice(); return; }
+    this.mem = l.slice();
+    try { var g = typeof window !== 'undefined' ? window : null; if (g && g.xcErr) g.xcErr('tracker save', new Error('localStorage full: sent burns kept in memory')); } catch (e) { } };
   Tracker.prototype.add = function (tx) { var l = this.list().filter(function (x) { return x.txid !== tx.txid; }); l.push(tx); this.save(l); return tx; };
   /** Resolves the number of txs that newly confirmed. api-hardening (2026-10-27): with tip given, a tx confirmed fewer than 6 blocks below the tip
    *  is checked again; if the source now says it is not in a block (a reorg dropped that block), it goes back to mempool / sent (t.reorged). */
