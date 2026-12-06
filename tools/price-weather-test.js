@@ -29,5 +29,10 @@ ok(r(sale.at.hatch, base.at.hatch * 0.31), 'sale: hatch at the sale price (' + s
 ok(end.at.sale && !end.mid.sale, 'saleend: on at ' + B + ', prices back up 20 blocks later (a test still burning sees them rise)');
 ok(!none.at.sale && r(none.at.hatch, base.at.hatch), 'nosale: normal prices');
 ok(halv.at.era === base.at.era + 1 && r(halv.at.hatch, base.at.hatch / 2) && r(halv.before.hatch, base.before.hatch), 'halving: one more halving at ' + B + ' (era ' + base.at.era + ' -> ' + halv.at.era + ', hatch ' + base.at.hatch + ' -> ' + halv.at.hatch + '), none before');
+/* every opt-out names its reason */
+const sk = fs.readdirSync(__dirname).filter(f => /-test\.js$/.test(f)).map(f => [f, (fs.readFileSync(path.join(__dirname, f), 'utf8').match(/price-weather-skip:[^\n]*/) || [])[0]]).filter(x => x[1] && x[0] !== 'price-weather-test.js');
+sk.forEach(x => console.log('  opt-out ' + x[0] + ': ' + x[1]));
+ok(sk.every(x => /price-weather-skip:\s*[a-z, +]+\(\s*\S[^)]{8,}\)/.test(x[1])), 'every price-weather-skip says why (' + sk.length + ' tests opt out of part of the weather)');
+ok(JSON.stringify(PW.skips(path.join(__dirname, 'halving-keep-test.js'))) === '["halving"]', 'halving-keep-test opts out of the halving weather only');
 console.log('price-weather-test: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

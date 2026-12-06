@@ -11,6 +11,7 @@
  *  4. forked = full replay for the main scenario.
  *   node --max-old-space-size=9000 tools/halving-keep-test.js [--boot FILE] [--full] */
 'use strict';
+/* price-weather-skip: halving (this test makes its own Cold Storage and halving at the tip; an extra one from the weather would double it) */
 const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };

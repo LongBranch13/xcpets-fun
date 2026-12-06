@@ -46,7 +46,12 @@ function patch(text, wx) {
   return t;
 }
 
-const wx = parse(process.env.XP_WEATHER);
+/* A test that makes its own price event (halving-keep builds its own Cold Storage + halving) says so on one line of its own source:
+ *   price-weather-skip: halving (why)
+ * and that part of the weather is left out for its process. Every skip needs a reason; tools/price-weather-test.js lists them. */
+function skips(file) { try { const m = fs.readFileSync(file, 'utf8').match(/price-weather-skip:\s*([a-z, +]+)\(/); return m ? m[1].split(/[ ,+]+/).filter(Boolean) : []; } catch (e) { return []; } }
+const wx = (function () { const w = parse(process.env.XP_WEATHER); if (!w || !process.argv[1]) return w; const sk = skips(process.argv[1]);
+  if (sk.indexOf('halving') >= 0) w.halv = false; if (sk.indexOf('sale') >= 0) { w.sale = 0; w.nosale = false; } return w.halv || w.sale || w.nosale ? w : null; })();
 if (wx && !global.__xpWeather) {
   global.__xpWeather = wx;
   const orig = fs.readFileSync;
@@ -61,4 +66,4 @@ if (wx && !global.__xpWeather) {
   process.stderr.write('price-weather: ' + process.env.XP_WEATHER + ' from block ' + wx.from + '\n');
 }
 
-module.exports = { parse, patch };
+module.exports = { parse, patch, skips };
