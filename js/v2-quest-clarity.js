@@ -69,7 +69,7 @@
     else out.bWhy = why;
     if (!R.questOn || !R.questOn(b)) out.qWhy = 'quests not open';
     else if (!R.isMythic(p)) out.qWhy = 'not Mythic';
-    else { var I = R.questInfo(w, p, b) || {};
+    else { var I = (window.V2Own && V2Own.questState ? V2Own.questState(p, b) : R.questInfo(w, p, b)) || {}; /* never questInfo per pet: it sorts every look copy */
       if (I.away) { out.quest = I.away.end - b + (R.QUESTS[I.away.code].len / 2); out.qWhy = 'away: ' + I.away.name + ', home in ' + fmt(I.away.left) + ' blocks, then Nap Time'; }
       else if (I.napUntil) { out.quest = I.napUntil - b; out.qWhy = 'Nap Time'; }
       else out.quest = 0; }

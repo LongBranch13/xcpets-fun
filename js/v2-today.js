@@ -6,7 +6,6 @@
  *      (js/v2-save-best.js), with the price and a 3 / 12 / 24 / all picker, and Feed these N opens the normal Feed selected sheet.
  *      The plain ones can be let go: Discard them (the usual Discard pile, free, undo) or take them to the Meat Grinder.
  *   ⚔️ pets that can fight today -> X Circus Kekimus
- *   🧹 one-burn button for the existing Daily chores (feed + WAGMI + spins), shown while pets are hungry
  *   🍽️ countdown to the next feed day (every 144 blocks)
  *   ⏱️ ready now: how many pets can breed / quest right now and when the next one is ready (timers from V2QuestClarity.timers,
  *      the same numbers as "My cooldowns" in the Motel on breed.html, which the button opens). Quest counts only once the full
@@ -59,8 +58,6 @@
       '#todayCard .td-ok{opacity:.8}' +
       '@keyframes tdPulse{50%{box-shadow:0 4px 0 #2b2b2b,0 0 0 3px rgba(255,91,91,.45)}}' +
       '@media (prefers-reduced-motion:reduce){#todayCard .td-hot{animation:none}}' +
-      '#todayCard .td-chores{display:block;width:100%;margin-top:10px;font:12px/1.5 "Press Start 2P",monospace;padding:12px;border:3px solid #2b2b2b;border-radius:10px;background:#ffe27a;color:#2b2b2b;box-shadow:0 4px 0 #2b2b2b;cursor:pointer}' +
-      '#todayCard .td-chores:active{transform:translateY(2px);box-shadow:0 1px 0 #2b2b2b}' +
       '#todayCard .td-ready{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;width:100%;margin-top:10px;text-align:left;font:inherit;font-size:13px;color:inherit;cursor:pointer;padding:10px 12px;border:2px dashed #2b2b2b;border-radius:10px;background:rgba(255,255,255,.04)}' +
       '#todayCard .td-ready b{font:12px "Press Start 2P",monospace}#todayCard .td-ready .td-go{margin-left:auto;opacity:.8;white-space:nowrap}' +
       '#todayCard .td-next-btn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0 10px;padding:12px 14px;text-align:left;font:inherit;color:#2b2b2b;cursor:pointer;border:3px solid #2b2b2b;border-radius:12px;background:#ffe27a;box-shadow:0 4px 0 #2b2b2b;animation:tdGlow 1.4s steps(2) infinite}' +
@@ -77,7 +74,7 @@
       '#todayCard .td-feedn{font:19px Bangers,Impact,sans-serif;letter-spacing:.5px;border:3px solid #2b2b2b;border-radius:10px;padding:6px 14px;background:#5ee07d;color:#14301b;box-shadow:0 3px 0 #2b2b2b;cursor:pointer}' +
       '#todayCard .td-feedn:active{transform:translateY(2px);box-shadow:0 1px 0 #2b2b2b}' +
       '#todayCard .td-let{font:inherit;font-size:13px;line-height:1.3;border:2px dashed #2b2b2b;border-radius:10px;padding:7px 10px;background:transparent;color:#2b2b2b;cursor:pointer}' +
-      '#todayCard .td-star{border-color:#ffc93c;background:rgba(255,201,60,.08)}#todayCard .td-chores i{display:block;font:12px/1.4 system-ui,sans-serif;font-style:normal;opacity:.8;margin-top:4px}' +
+      '#todayCard .td-star{border-color:#ffc93c;background:rgba(255,201,60,.08)}' +
       '@media (max-width:640px){#todayCard .td-n4{width:100%}#todayCard .td-n4 button{flex:1 1 0}#todayCard .td-feedn,#todayCard .td-let{flex:1 1 100%}}' +
       'body.has-today #ipNba{display:none}';
     d.head.appendChild(s);
@@ -92,7 +89,6 @@
       if (k === 'feed') { var fb = $('bFeedHungry'); if (fb) { if (!fb.getClientRects().length) { if (!fb.disabled) fb.click(); } else { fb.scrollIntoView({ block: 'center', behavior: 'smooth' }); fb.classList.add('ip-flash'); setTimeout(function () { fb.classList.remove('ip-flash'); }, 1600); } } /* hungry-tile (Dec 3 2026 flow audit): Feed all hungry lives in the folded ⚙️ More, so scrolling to it was a dead tap; a hidden button is pressed instead (its Sign sheet shows the cost and Cancel) */ }
       else if (k === 'urgent') { var s = $('fSort'); if (s) { s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); } var pp = $('petsPanel'); if (pp) pp.scrollIntoView({ behavior: 'smooth' }); }
       else if (k === 'fight') location.href = 'fight.html';
-      else if (k === 'chores') { var db = $('dcBtn'); if (db && !db.disabled) db.click(); else if (db) db.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
       else if (k === 'ready') location.href = 'breed.html#myCooldowns';
       else if (k === 'pets') { var p2 = $('petsPanel'); if (p2) p2.scrollIntoView({ behavior: 'smooth' }); }
       else if (k === 'dex' && window.V2Petdex) V2Petdex.open(); /* Petdex (Nov 23 2026, js/v2-petdex.js) */
@@ -172,15 +168,15 @@
     var w = null; try { w = window.V2Mock && V2Mock.world && V2Mock.world(); } catch (e) { w = null; }
     var m = me(), c = $('todayCard');
     if (!w || !w.pets || !m) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
-    var dcb = $('dcBtn'), LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (dcb && !dcb.disabled ? 1 : 0) + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
-    var day = Math.floor((w.tip || 0) / BPD), L = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); });
+    var LT = window.V2Loot ? V2Loot.state() : null, key = m + '|' + w.tip + '|' + w.pets.length + '|' + (w._full ? 1 : 0) + '|' + (V2Own.stamp ? V2Own.stamp(w, m) : '') + '|' + (LT ? JSON.stringify(LT.t) + LT.opened : ''); if (key === last && c && !c.hidden) return; last = key;
+    var day = Math.floor((w.tip || 0) / BPD), L0 = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); }), eo = V2Own.eatOpts ? V2Own.eatOpts(m) : undefined, L = L0.filter(function (p) { return !V2Own.discarded(p, m, eo || {}); }); /* discards-never-nag (Dec 4 2026): discarded pets leave every count and nudge on this card */
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m, eo)) { feedAll += p.nextMeal; if (p.lastFed != null && Math.floor(p.lastFed / BPD) === day) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
-    var gone = 0, dzo = { set: V2Own.pileIds(m), pend: null }; L.forEach(function (p) { if (V2Own.starving(p, m, w.tip) && V2Own.discarded(p, m, dzo)) gone++; }); /* shown so the drop from the old count makes sense */
+    var gone = 0; L0.forEach(function (p) { if (V2Own.starving(p, m, w.tip) && V2Own.discarded(p, m, eo || {})) gone++; }); /* shown so the drop from the old count makes sense */
     var soon = danger.length ? Math.min.apply(null, danger.map(function (p) { return p.deathBlock - w.tip; })) : 0;
     var fight = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); }).length;
     var partial = w._pages && !w._full;
@@ -196,12 +192,10 @@
       (danger.length ? tile('urgent', '🪦', cnt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
       (fight ? tile('fight', '⚔️', cnt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
       '</div>' + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
-      /* one burn for the whole routine: the existing Daily chores (pet:dc, live since block 974,163); the wallet still signs it */
-      /* Nov 28 2026: the price is on the button before anyone taps it (Jake's 1,608 hungry pets were about 832,000 XCPETS) */
-      /* Dec 3 2026 replay audit (truth check A1): while a big wallet is still loading the card counted only the pets loaded so far, so
-       * gmoney's showed "2 pets · about 1,035 XCPETS" for what was 18,964 pets · ~168,000 XCPETS. No price until every pet is counted. */
-      (hungry && partial && $('dcBtn') ? '<button type="button" class="td-chores" disabled>🧹 Do it all in one burn<i>still counting your pets… the price shows when they have all loaded</i></button>' :
-      hungry && $('dcBtn') && !$('dcBtn').disabled ? '<button type="button" class="td-chores" data-td="chores">🧹 Do it all in one burn: feed everyone, WAGMI, use your spins<i>' + fmt(hungry) + ' pet' + (hungry === 1 ? '' : 's') + ' · about ' + fmt(Math.round(feedAll)) + ' XCPETS' + (SB && SB.worth && hungry > 2 * SB.worth ? ' · most of them are plain pets: saving your best costs less' : '') + '</i></button>' : '');
+      /* one-chores-button (Dec 4 2026, Jake: "do it all in one burn and daily chores are the same right?"): this card had its own copy of the
+       * Daily chores button with its own count and price (1,007 pets · ~11,739 XCPETS, counting pets discarded in this browser or still being
+       * discarded, while the chores burn fed 8). Daily chores on My Pets is the one button now; its line shows the plan's own count and price. */
+      '';
   }
   /* smooth (Nov 26 2026): the card used to wait for the 2 s timer, so it landed ~2.3 s after opening Play and pushed the page down. Until the
    * page has a world it checks every 150 ms (just a null check) and paints the moment one is there, then every 2 s as before. */

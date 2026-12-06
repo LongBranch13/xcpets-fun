@@ -2,6 +2,7 @@
 /* habits-ux tests (Oct 27 2026, UI only): js/v2-habits.js feed check before signing + never-fed folding, against the real V2Rules tags.
  *   node tools/habits-ux-test.js */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const REPO = path.resolve(__dirname, '..'), rd = f => fs.readFileSync(path.join(REPO, f), 'utf8');
 const st = {}, ls = { getItem: k => st[k] || null, setItem: (k, v) => { st[k] = String(v); }, removeItem: k => { delete st[k]; } };
@@ -51,7 +52,7 @@ let s = H.splitNeverFed(L, new Set([3]), new Set([4])); ok(JSON.stringify(s.show
 s = H.splitNeverFed(L); ok(s.nf.length === 3 && s.shown.length === 1, 'plain split (cemetery)');
 const big = []; for (let i = 0; i < 9000; i++) big.push({ id: i, lastFed: i % 20 ? null : 1 }); const t0 = process.hrtime.bigint();
 for (let r = 0; r < 20; r++) s = H.splitNeverFed(big, new Set([1, 2, 3]), new Set()); const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 20;
-ok(s.nf.length === 8547 && ms < 15, '9k-pet split fast (' + ms.toFixed(2) + ' ms)');
+ok(s.nf.length === 8547 && ms < WC.cap(15), '9k-pet split fast (' + ms.toFixed(2) + ' ms, ' + WC.note() + ')');
 // 5) wiring: v2.js uses the shared check, blocks instead of the unguarded queue, folds; pages load the helper before their users
 const v2 = rd('js/v2.js'), pg = rd('js/v2-pages.js');
 ok(/V2Habits\.feedWhy\(/.test(v2) && /V2Habits\.feedGuardPlans\(/.test(v2), 'v2.js uses V2Habits checks');

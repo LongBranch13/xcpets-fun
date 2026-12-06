@@ -19,12 +19,14 @@ srv.listen(0, '127.0.0.1', async () => {
   await t('an unpaced URL is still counted as passthrough', async () => { const r = await f(B + '/ok'); assert.deepStrictEqual(await r.json(), { ok: 1 }); assert.strictEqual(f.stats.passthrough, 1); });
   await t('an unpaced body that stalls fails within the idle limit', async () => { const t0 = Date.now(); let err = null;
     try { const r = await f(B + '/stall'); await r.json(); } catch (e) { err = e; }
-    assert.ok(err, 'no error'); assert.ok(Date.now() - t0 < 3000, 'took ' + (Date.now() - t0) + ' ms'); });
+    assert.ok(err, 'no error'); assert.ok(Date.now() - t0 < 3000, 'took ' + (Date.now() - t0) + ' ms'); }); /* time-cap-ok: a stalled body without the idle limit never ends */
   await t('an unpaced read with no headers fails within timeoutMs', async () => { const t0 = Date.now(); let err = null;
-    try { await f(B + '/hang'); } catch (e) { err = e; } assert.ok(err && /timeout/.test(err.message), String(err)); assert.ok(Date.now() - t0 < 3000); });
+    try { await f(B + '/hang'); } catch (e) { err = e; } assert.ok(err && /timeout/.test(err.message), String(err)); assert.ok(Date.now() - t0 < 3000); }); /* time-cap-ok: a read with no headers and no timeout never ends */
   await t('a slow body that keeps sending still arrives', async () => { const r = await f(B + '/trickle'); assert.deepStrictEqual(await r.json(), { ok: 1 }); });
   await t("the caller's abort still cancels an unpaced read", async () => { const ac = new AbortController(), t0 = Date.now(); setTimeout(() => ac.abort(), 200); let err = null;
-    try { await f(B + '/hang', { signal: ac.signal }); } catch (e) { err = e; } assert.ok(err); assert.ok(Date.now() - t0 < 1200, 'took ' + (Date.now() - t0) + ' ms'); });
+    /* its own limiter with a 20 s timeout, so the abort (200 ms) and the timeout are far apart and a busy machine can't blur them */
+    const fa = LIM.makeFetch(fetch, { timeoutMs: 20000 });
+    try { await fa(B + '/hang', { signal: ac.signal }); } catch (e) { err = e; } assert.ok(err); assert.ok(Date.now() - t0 < 10000, 'took ' + (Date.now() - t0) + ' ms'); }); /* time-cap-ok: half the 20 s timeout it must not wait out */
   srv.close(); srv.closeAllConnections && srv.closeAllConnections();
   console.log('\nfeed-stall-test: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 });
