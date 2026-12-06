@@ -27,6 +27,7 @@
     both('.chips .chip, .chips .pill') + '{line-height:1.25;padding-top:2px;padding-bottom:2px;min-height:0;height:auto}' +
     both('.chips .era-badge') + '{width:20px;height:20px;padding:0;border:0;background:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center}' +
     both('.chips .era-badge svg') + '{width:18px;height:18px}' +
+    both('.chips .era-badge.mythic-era') + '{width:auto;max-width:100%;min-width:0;overflow:hidden;height:auto;min-height:20px;gap:3px;padding:0 6px 0 2px;border:1px solid #ffd23f;border-radius:9px;background:#2d2410;color:#ffe9a8;font-size:10px;font-weight:700;white-space:normal;line-height:1.1;text-align:left}' + /* Mythic era words (Dec 3 2026) */
     both('.chips .tok-yes') + '{font-size:10px}' +
     /* zombie cards: the two rows become one wrap, same rules */
     both('.zb-groups') + '{display:flex;flex-direction:column;gap:4px}' + both('.zb-groups .zb-chiprow') + '{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0;border:0;background:none}' +

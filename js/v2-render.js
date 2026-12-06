@@ -2608,8 +2608,13 @@
     var label = e.name + ' era';
     var tip = label + '. Born in block ' + e.birth.toLocaleString('en-US') + '. Community pet era: ' + e.name +
       (e.start ? ' (from block ' + e.start.toLocaleString('en-US') + ')' : '') + '. The hand-off block belongs to the new era. Looks only.';
-    return '<span class="era-badge" data-era="' + esc(e.id) + '" role="img" title="' + esc(tip) + '" aria-label="' + esc(label) + '">' + eraIcon(e) + '</span>';
+    return '<span class="era-badge" data-era="' + esc(e.id) + '" role="img" title="' + esc(tip) + '" aria-label="' + esc(label) + '">' + eraIcon(e) + '</span>' + mythicEraChip(w, p);
   }
+  /* MYTHIC ERA (fairness check Dec 3 2026, Jake: "We have an era badge"): a Mythic also shows the era it REACHED Mythic in, as words beside its
+   * birth-era face, so a Mythic raised when it cost 69,069 XCPETS reads differently from one raised at 2,625. Reads w.everMythic. Display only. */
+  function mythicEraChip(w, p) { var C = window.V2Community, m = C && C.mythicEraOf && C.mythicEraOf(w, p); if (!m) return '';
+    var tip = 'Reached Mythic at block ' + m.birth.toLocaleString('en-US') + ', in the ' + m.name + ' era' + (m.start ? ' (from block ' + m.start.toLocaleString('en-US') + ')' : '') + '. Each halving makes Mythics cheaper, so an early era means it cost more to raise.';
+    return '<span class="era-badge mythic-era" data-mythic-era="' + esc(m.id) + '" title="' + esc(tip) + '">' + eraIcon(m) + '<span class="mythic-era-t">Mythic \u00b7 ' + esc(m.name) + ' era</span></span>'; }
   /** genChip(w, p): 'Gen N' chip (Gen 0 = hatched) plus 'n/6 breeds' for cards. Display only. */
   /** breedCool(p, tip): the breeding cooldown still to go at the next block, the rules' own sum (V2Rules breed check: mgBreedCool - span, so a God's
    * longer cooldown, a Pool Dip cut and the downtime pause all count). { left: blocks, text: 'about 3 hours' } or null when it can breed again.
