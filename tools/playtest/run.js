@@ -450,10 +450,13 @@ FLOWS.grinder = async (H, T, ctx) => {
 const go = H.pg.locator('.mgr-bg button.mgr-go').first();
   if (await go.count()) { await go.click({ timeout: 5000 }).catch(e => problem('button-blocked', 'GRIND: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(1500);
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
-    /* Dec 6 2026: when the pick also holds ordinary pets the sheet offers '✅ Leave them out · go on with N pets' (sg-ok), which a careful
-     * player takes; the old words matched a button BEHIND the sheet ('covered by DIV.sg-bg') */
-    if (!(await H.sheet())) { if (await H.pg.locator('.sg-bg .sg-ok').filter({ visible: true }).count()) await H.press('.sg-bg .sg-ok', 'GRIND safety sheet', { wait: 500 });
-      else await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true }); }
+    /* Dec 6 2026: the safety sheet (V2SacGuard) never had a 'Grind them' button: the Grinder is all-or-nothing (all: true), so the way on is
+     * '☑ I'm sure' then '🔥 Go on · N pets in all' (nothing is signed: the robot's wallet only records). The old words matched a button BEHIND
+     * the sheet ('covered by DIV.sg-bg') once the keen wallet's grind held special pets. A pick that can leave them out offers sg-ok first. */
+    if (!(await H.sheet()) && await H.pg.locator('.sg-bg').filter({ visible: true }).count()) {
+      if (await H.pg.locator('.sg-bg .sg-ok').filter({ visible: true }).count()) await H.press('.sg-bg .sg-ok', 'GRIND safety sheet: leave them out', { wait: 500 });
+      else { await H.pg.locator('.sg-bg #sgSure').first().check().catch(e => problem('button-blocked', 'GRIND safety sheet: I\'m sure box: ' + e.message.split('\n')[0]));
+        await H.press('.sg-bg .sg-yes', 'GRIND safety sheet: go on', { wait: 500 }); } }
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
