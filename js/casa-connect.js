@@ -74,7 +74,7 @@
     w.V2Wallet.connect().then(function (a) { busy = false; paint(); say('Connected <b>' + short(a) + '</b>.');
       var x = d.getElementById('xcpConnect'); if (x) x.textContent = 'Connected: ' + a.slice(0, 8) + '\u2026';
       if (d.getElementById('wconnect') && before !== a) setTimeout(function () { location.replace(location.href.replace(/[?&]cc=1/, '')); }, 600); /* game pages draw for one address: reload, as the top-bar button does */
-    }, function (e) { busy = false; paint(); var h = (w.V2Wallet.errHtml || function (x) { return String(x && x.message || x); })(e); say(h + (e && e.notFound && !inCasa() && phone() ? ' ' + openLink() : ''), 'cc-hint'); });
+    }, function (e) { busy = false; paint(); var h = (w.V2Wallet.errHtml || function (x) { return String(x && x.message || x); })(e); say(h + (e && e.notFound && !inCasa() && phone() && h.indexOf('casatookan://') < 0 ? ' ' + openLink() : ''), 'cc-hint'); });
   }
   function tick() { paint(); if (Date.now() - t0 < POLL_FOR && !anyProv()) timer = setTimeout(tick, POLL_MS); else { timer = null; paint(); } }
   function again() { if (timer) return; if (!anyProv()) { t0 = Date.now(); } tick(); }
