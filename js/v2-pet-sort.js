@@ -21,7 +21,7 @@
       case 'new': return function (p) { return born(p) * 1e6 + p.id; };
       case 'old': return function (p) { return -(born(p) * 1e6 + p.id); };
       case 'num': return function (p) { return -p.id; };
-      case 'tier': return function (p) { return (p.tier || 0); };
+      case 'tier': return function (p) { return root.XcFind ? root.XcFind.rank(p) : (p.tier || 0); }; /* Dec 6 2026 audit: one rarity order (js/xc-find.js): Mythic God, God, Mythic, Legendary..Common */
       case 'stage': return function (p) { return (p.stage || 0) * 1e9 + (Number(p.care) || 0); };
       case 'power': return total;
       case 'wins': return function (p) { return Number(p.wins) || 0; };

@@ -9,6 +9,7 @@
  *   6. moments: the old page's animation code finds a wallet's confirmed raises / rolls / meals on the server (small, quick)
  *   7. bad asks: unknown view, not a grave, no wallet -> a plain error, never a throw */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
@@ -34,7 +35,7 @@ const WAL = [['biggest', LAD.biggest.addr], ['huge', LAD.huge.addr], ['keen', LA
 for (const [k, me] of WAL) {
   const h = ask(me, { view: 'home' });
   ok(h.ok && Array.isArray(h.zombies) && h.pile.length === 4 && h.costs.pledge > 0, k + ': home answers (' + h.zombies.length + ' zombies, pile ' + h.pile.join('/') + ') in ' + h._ms + ' ms, ' + h._kb + ' KB');
-  ok(h._ms < 3000 && h._kb < 400, k + ': home is quick and small');
+  ok(h._ms < WC.cap(3000) && h._kb < 400, k + ': home is quick and small');
 }
 const G0 = V.cemGraves(w, nb, { sort: 'easiest' }).find(g => g.raisable && !g.mythic && g.tier >= 1 && !(w.cem.altars[g.id] && w.cem.altars[g.id].status === 'open'));
 ok(!!G0, 'a raisable grave to test on: #' + (G0 && G0.id));
@@ -62,9 +63,9 @@ const MG = V.cemGraves(w, nb, { sort: 'rarest' }).find(x => x.mythic && x.raisab
 if (MG) { const m = ask(me, { view: 'grave', id: String(MG.id) }); ok(m.ok && m.need === 3 && m.needLabel === 'Legendary', 'a Mythic grave (#' + MG.id + ') asks for 1 Legendary+ on the screen (rules\' cemView said ' + (V.cemView(w, w.byId[MG.id], nb) || {}).need + ')'); }
 else console.log('skip Mythic grave: none raisable at ' + tip);
 /* 5. halo points */
-const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed)) && offer[a]);
+const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */) && offer[a]);
 if (zw) {
-  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed)).id, z = ask(zw, { view: 'zombie', id: String(zid) });
+  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */).id, z = ask(zw, { view: 'zombie', id: String(zid) });
   ok(z.ok && z.mine && z.halo && z.halo.curve.length === z.halo.tiers.length + 1, 'zombie #' + zid + ': halo curve for ' + z.halo.tiers.length + ' pets, ' + z._ms + ' ms');
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
@@ -77,7 +78,7 @@ if (zw) {
   const mw = Object.keys(act).sort((a, b) => act[b] - act[a])[0];
   if (mw) { const m = ask(mw, { view: 'moments' }), E = (m.anim && m.anim.events) || [];
     ok(m.ok && E.length > 0 && E.every(e => e.key && e.kind && m.anim.pets[e.id] && m.anim.pets[e.id].art), 'moments for the busiest Cemetery wallet: ' + E.length + ' (' + E.map(e => e.kind).slice(0, 8).join(', ') + '), every one with its pet\'s art, ' + m._ms + ' ms, ' + m._kb + ' KB');
-    ok(m._ms < 3000 && m._kb < 200 && E.length <= 16, 'moments are quick and small');
+    ok(m._ms < WC.cap(3000) && m._kb < 200 && E.length <= 16, 'moments are quick and small');
     ok(E.every(e => e.block == null || tip - e.block <= 1008), 'moments: only the last week'); }
   else console.log('skip moments: no Cemetery activity in the last week');
   ok(ask('', { view: 'moments' }).anim === null, 'moments with no wallet: none');

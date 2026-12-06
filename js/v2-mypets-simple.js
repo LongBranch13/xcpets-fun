@@ -17,8 +17,8 @@
    *  mypets-species-filter (Oct 28 2026): while species are ticked, only the checked pets that are shown (UXB.shownSel) */
   function selHungry() { var d = D(), w = d && d.world && d.world(); if (!w || !d.mine) return { w: w, sel: [], hungry: [] };
     var s0 = (d.S().sel || []).map(Number), s = new Set(window.UXB && UXB.shownSel ? UXB.shownSel(s0) : s0);
-    var sel = d.mine(w).filter(function (p) { return s.has(p.id) && !p.dead && !p.released; }); /* d.mine already leaves out the whole Discard pile (V2Own.inPile) */
-    return { w: w, sel: sel, hungry: sel.filter(function (p) { return p.hungry; }) }; }
+    var me = window.V2UI && V2UI.ME, eo = V2Own.eatOpts && me ? V2Own.eatOpts(me) : undefined, sel = d.mine(w).filter(function (p) { return s.has(p.id) && !p.dead && !p.released; }); /* d.mine already leaves out the whole Discard pile (V2Own.inPile) */
+    return { w: w, sel: sel, hungry: sel.filter(function (p) { return V2Own.canEat(p, me, eo); }) }; } /* discards-never-nag (Dec 4 2026): a pet being discarded is never fed */
   /* smooth-select (Nov 26 2026): this label re-planned the checked pets' meals after every page update (the count text is rewritten each time),
    * 40,000 pets on a Select all. The plan is kept while the world, tip, checked hungry pets, discards and unconfirmed burns are the same. Label only:
    * the button plans fresh when pressed. */

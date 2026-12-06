@@ -36,7 +36,7 @@ function stallServer() {
   const { timedFetch } = require('./sync-server/net');
   let t0 = Date.now(), err = null;
   try { const r = await timedFetch(base + '/v2/assets/XCPETS/destructions', {}, 400); await r.json(); } catch (e) { err = e; }
-  ok('timedFetch: a body that stalls after the headers fails within the limit', err && Date.now() - t0 < 2500, err ? (Date.now() - t0) + ' ms' : 'no error');
+  ok('timedFetch: a body that stalls after the headers fails within the limit', err && Date.now() - t0 < 2500, err ? (Date.now() - t0) + ' ms' : 'no error'); /* time-cap-ok: a stalled body without the idle limit never ends */
   const good = await timedFetch(base + '/v2/', {}, 2000).then(r => r.json());
   ok('timedFetch: a normal answer still reads as JSON', good && good.result && good.result.counterparty_height === 977289);
   t0 = Date.now(); const slow = await timedFetch(base + '/v2/slow', {}, 400).then(r => r.json()).catch(e => ({ err: e.message }));
@@ -45,7 +45,7 @@ function stallServer() {
   const lim = LIM.makeFetch((u, o) => fetch(u, o), { timeoutMs: 400, match: () => true, rps: 50 });
   t0 = Date.now(); err = null;
   try { const r = await lim(base + '/v2/assets/XCPETS/destructions'); await r.json(); } catch (e) { err = e; }
-  ok('core limiter: a stalled body fails within timeoutMs (the feed and the sales reads use it)', err && Date.now() - t0 < 2500, err ? (Date.now() - t0) + ' ms' : 'no error');
+  ok('core limiter: a stalled body fails within timeoutMs (the feed and the sales reads use it)', err && Date.now() - t0 < 2500, err ? (Date.now() - t0) + ' ms' : 'no error'); /* time-cap-ok: a stalled body without the limit never ends */
   const fake = { status: 200, ok: true, json: async () => ({ x: 1 }) };
   const lim2 = LIM.makeFetch(async () => fake, { match: () => true, rps: 50 });
   { const slow2 = await lim(base + '/v2/slow').then(r => r.json()).catch(e => ({ err: e.message }));

@@ -44,7 +44,7 @@ if (shard && !(shard[1] >= 1 && shard[0] >= 1 && shard[0] <= shard[1])) { consol
  * has finished, on the same machine (its part follows the first one's). resume-equiv-half / -back read -live's reference full replay and -tip its tip checkpoint;
  * pantry-interactions-full reads pantry-interactions' live checkpoint. Each one still works alone (it builds what it misses). */
 const AFTER = { 'resume-equiv-half-test.js': 'resume-equiv-live-test.js', 'resume-equiv-back-test.js': 'resume-equiv-live-test.js', 'resume-equiv-tip-test.js': 'resume-equiv-live-test.js',
-  'pantry-interactions-full-test.js': 'pantry-interactions-test.js' };
+  'pantry-interactions-full-test.js': 'pantry-interactions-test.js', 'pantry-full-test.js': 'pantry-test.js' };
 function shardOf(list, n) { let ct = {}; try { ct = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'test-times.json'), 'utf8')); } catch (e) {}
   if (opt('--times')) try { Object.assign(ct, JSON.parse(fs.readFileSync(opt('--times'), 'utf8'))); } catch (e) {}
   const v = Object.values(ct).sort((a, b) => a - b), med = v.length ? v[v.length >> 1] : 30, load = Array(n).fill(0), out = {}; if (opt('--replay-base')) load[0] = 900; /* part 1 also runs the 3 replay checks */
@@ -116,8 +116,12 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
   const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0;
   for (const r of results) {
-    const fails = r.out.split('\n').map(l => l.replace(/\s+$/, '').replace(/\d+(\.\d+)?\s?ms\b/g, '')).filter(failLine).map(l => r.f + ' | ' + l.trim());
-    const fresh = fails.filter(l => !KNOWN.has(l)); fails.filter(l => KNOWN.has(l)).forEach(l => seenKnown.add(l));
+    /* Dec 6 2026: the "NNN ms" numbers are left out only to MATCH known-failures.txt; the line shown and reported keeps them, so a time
+     * failure on CI says how slow it was (places-perf's mate search showed "()" in issue 572) */
+    const rawFails = r.out.split('\n').map(l => l.replace(/\s+$/, '')).filter(l => failLine(l.replace(/\d+(\.\d+)?\s?ms\b/g, '')));
+    const keyOf = l => r.f + ' | ' + l.replace(/\d+(\.\d+)?\s?ms\b/g, '').trim(), shown = {};
+    const fails = rawFails.map(l => { const k = keyOf(l); if (!(k in shown)) shown[k] = r.f + ' | ' + l.trim(); return k; });
+    const fresh = fails.filter(l => !KNOWN.has(l)).map(l => shown[l]); fails.filter(l => KNOWN.has(l)).forEach(l => seenKnown.add(l));
     skips += r.out.split('\n').filter(l => /^\s*SKIP\b/.test(l)).length; /* Dec 3 2026: counted so 'all pass' can say what was skipped */
     const exitBad = r.code !== 0 && !fails.length;
     const ok = !fresh.length && !exitBad; if (!ok) bad++;

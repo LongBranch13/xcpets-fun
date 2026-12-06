@@ -97,7 +97,7 @@
    * per pet first. Inside one rarity the order is unchanged (ripe first for a meal, ripe last for a pledge, then lowest stage, then lowest number),
    * the same order the rules' count burns use (cemCountPick), so one count burn still carries the whole pick. Only Discard pile pets are listed. */
   function order(halo) { return function (a, c) { var ra = a.neglected ? 1 : 0, rc = c.neglected ? 1 : 0;
-    if (halo) return ra - rc || tierOf(c) - tierOf(a) || (a.stage | 0) - (c.stage | 0) || a.id - c.id;
+    if (halo) return tierOf(c) - tierOf(a) || ra - rc || (a.stage | 0) - (c.stage | 0) || a.id - c.id; /* sort-filter audit (Dec 6 2026): ripeness came before rarity here, so every non-ripe Common went in before a ripe Legendary (1 point vs 33 for the same XCPETS). Rarity first, ripe last inside one rarity, as the comment above and the lean page (places/cemetery.js haloCurve) say. */
     return (MS ? MS[tierOf(c)] * (rc ? 1.5 : 1) - MS[tierOf(a)] * (ra ? 1.5 : 1) : 0) || tierOf(c) - tierOf(a) || rc - ra || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }; }
   var MS = null; /* V2Rules.CEM.MEAL_SHARE, set by open() */
   /* a pet goes on the halo slider only if it adds at least this much chance (0.05 points of a percent: one more percent never costs more than
