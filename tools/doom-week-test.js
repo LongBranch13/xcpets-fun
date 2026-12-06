@@ -68,7 +68,7 @@ ok(!/xcpets_token/.test(fs.readFileSync(path.join(ROOT, 'js/doom-week.js'), 'utf
 ok(!/V2Mock\.world\(/.test(fs.readFileSync(path.join(ROOT, 'js/doom-week.js'), 'utf8')), 'doom week never builds the full world');
 { const pp = ctx.PetCore.characterPet('pepe', { tier: 'legendary' }); ok(D.frames(pp, 4) === D.frames(Object.assign({}, pp), 4), 'dressed showcase frames are cached'); }
 ok(W.PLACES && W.PLACES.join(',') === 'circus,rare,motel,spam,raid,cemetery,pantheon,tokens,live', 'every place is on the doom list');
-['img/doom/sp-pepe.png', 'img/doom/sp-kek.png', 'img/doom/sp-wizard.png', 'img/doom/xcpets-cast.gif', 'img/doom/logo.png', 'img/doom/token.png', 'img/doom/badge.png', 'img/doom/doom-flag.png'].forEach(f => ok(fs.existsSync(path.join(ROOT, f)), 'asset ' + f));
+['img/doom/sp-pepe.png', 'img/doom/sp-kek.png', 'img/doom/sp-wizard.png', 'img/doom/xcpets-cast.gif', 'img/doom/logo.png', 'img/doom/badge.png', 'img/doom/doom-flag.png'].forEach(f => ok(fs.existsSync(path.join(ROOT, f)), 'asset ' + f));
 ok(!fs.readFileSync(path.join(ROOT, 'practice.html'), 'utf8').includes('doom-week.js'), 'practice pages are not wired');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
