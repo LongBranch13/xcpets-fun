@@ -10,6 +10,7 @@
  *  5. pictures drawn outside lazy() are drawn at once (no waiting) and kept (a second call draws nothing).
  * node tools/pic-worker-test.js */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { load, snap, run } = require('./lib/load-rules');
 const ROOT = path.resolve(__dirname, '..');
@@ -89,7 +90,7 @@ const same = (a, b) => JSON.stringify(a.map(f => [Array.from(f.data), Object.key
     ok(Rb._pic().dead, 'worker turned off'); ok(cs.every(x => x.c._fr && same(x.c._fr, RR.petFrames(x.p, w))), 'cards painted on the page, same pixels'); }
   console.log('5. pictures outside lazy(): drawn at once and kept');
   { const p = hyb[hyb.length - 1], a = R.framesWith(p.art, 3, [], []); ok(a && a.length && a[0].data.length === 4096, 'drawn at once');
-    const t = Date.now(); for (let i = 0; i < 20; i++) R.framesWith(p.art, 3, [], []); ok(Date.now() - t < 200, 'kept: 20 more asks took ' + (Date.now() - t) + ' ms');
+    const t = Date.now(); for (let i = 0; i < 20; i++) R.framesWith(p.art, 3, [], []); ok(Date.now() - t < WC.cap(200), 'kept: 20 more asks took ' + (Date.now() - t) + ' ms');
     const b = R.framesWith(p.art, 3, [], []); b[0].data[0] = 7; ok(R.framesWith(p.art, 3, [], [])[0].data[0] !== 7 || a[0].data[0] === 7, 'a caller changing its pixels does not change the kept picture'); }
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

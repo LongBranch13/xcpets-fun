@@ -69,7 +69,7 @@
   /** looksFor(w, me, p, slot): every piece of that slot the wallet owns and the pet can show, rarest first */
   function looksFor(w, me, p, slot) { var V = RL(), o = owned(w, me), by = V.GEAR_BY_ID || {}, out = [];
     Object.keys(o).forEach(function (id) { var it = by[id]; if (it && it.slot === slot && fits(w, me, p, id)) out.push({ id: id, n: o[id], tier: it.tier || 0 }); });
-    return out.sort(function (a, b) { return b.tier - a.tier || (label(a.id) < label(b.id) ? -1 : 1); }); }
+    return out.sort(function (a, b) { var x = label(a.id), y = label(b.id); return b.tier - a.tier || (x < y ? -1 : x > y ? 1 : 0); }); } /* equal labels compare as equal (a comparator must return 0) */
   function label(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id], s = it ? it.label || id : id; return root.XcpSlots ? root.XcpSlots.text(s) : s; }
   function slotName(sl) { try { if (root.XcpSlots) return root.XcpSlots.label(sl); return RL().slotLabel(sl); } catch (e) { return sl; } }
   function tierOf(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id]; return it ? it.tier || 0 : 0; }

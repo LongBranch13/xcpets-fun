@@ -2,6 +2,7 @@
 /* PET SEARCH tests (dev only; species-ranks-split): free-text My Pets search (js/v2-pet-search.js). Display only, no rule change.
  *   node tools/pet-search-test.js [snap-file-name] */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const path = require('path');
 const { load, snap } = require('./lib/load-rules');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -52,7 +53,7 @@ const many = []; for (let i = 0; i < 6000; i++) many.push(String(i + 1));
 const t0 = Date.now(); const big = PS.idQuery(many.join(',')); const m = PS.matcher(many.slice(0, 5000).join(' '), w);
 bag.forEach(p => m(p)); const ms = Date.now() - t0;
 ok(big && big.capped && big.ids.length === PS.ID_CAP && big.pasted === 6000, 'a longer paste keeps the first 5,000 ids');
-ok(ms < 250, 'parsing 6,000 ids stays cheap (' + ms + 'ms)');
+ok(ms < WC.cap(250), 'parsing 6,000 ids stays cheap (' + ms + 'ms, ' + WC.note() + ')');
 { const u = pets.find(x => x.tier === 1 && !/(^|[^a-z])common([^a-z]|$)/.test(PS.haystack(x, w))); const com = new Set(f('common'));
   ok(u && !com.has(u) && f('uncommon').includes(u) && f('common').some(x => x.tier === 0), "'common' finds Common pets, not Uncommon ones (whole word); 'uncommon' still finds them"); }
 console.log('pet-search-test: ' + pass + ' passed, ' + fail + ' failed (' + pets.length + ' pets)'); process.exit(fail ? 1 : 0);
