@@ -673,7 +673,10 @@
    * wait 1 block, Step 2 = the 1-dander pet:deed tie burn. Reuses freeDeed / V.mintPlan / V.deedPlan / tokenAt / pend (same pending key as Sell). */
   function pressable(p) { return V2Own.isLiving(p, ME) && V.sellStep(W, p, ME) !== 'list' && !V.deedWhy(W, { petId: p.id }, ME, TIP + 1) && !(V.giveLocks && V.giveLocks(W, p, TIP + 1)); }
   function pressPick() { fresh(pressPickNow); }
-  function pressPickNow() { freshW(); var free = W.pets.filter(pressable), fS = PF.load('press'), mine = V.petFilter(W, free.map(function (p) { return { p: p }; }), fS, TIP + 1).map(function (x) { return x.p; });
+  /* pet-filter audit (Dec 6 2026): the press picker's pets come from the wallet's own index (V2Own.ownerPets), kept per V2Own.stamp + tip, so a
+   * filter change never walks every pet in the world (was W.pets.filter on each change). Callers never change the list (filter / map only). */
+  function pressFree() { return V2Own.memo(W, ME, 'press|' + TIP, function () { return V2Own.ownerPets(W, ME).filter(pressable); }); }
+  function pressPickNow() { freshW(); var free = pressFree(), fS = PF.load('press'), mine = V.petFilter(W, free.map(function (p) { return { p: p }; }), fS, TIP + 1).map(function (x) { return x.p; });
     var tied = V2Own.living(W, ME).filter(function (p) { return V.sellStep(W, p, ME) === 'list'; }).length;
     modal('<h3>🏭 Token Press</h3><p class="sh-hint">Pick a pet without a token. The press makes its 🎟 pet token and ties it to the pet: then the pet can be gifted or listed in one wallet window. ' + (tied ? 'You already have ' + tied + ' tokenized pet' + (tied === 1 ? '' : 's') + '.' : '') + ' Pets in a fight, a breed request, a Rug Me ad, a listing or a pending gift/swap are locked and are not shown.</p>' +
       PF.html(fS, PICK_F, { species: PF.species(free), count: mine.length, total: free.length }) + '<div class="sh-pick">' +

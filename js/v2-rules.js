@@ -3207,15 +3207,26 @@
   var OLD_MONEY_LABEL = 'Old Money 💰';
   function oldMoney(p) { if (!p || !p.parents || p.parents.length !== 2 || (p.art && p.art.community)) return false; var g = ACTIVATE_BREED_135_BLOCK; return g == null || (p.hatchBlock != null && p.hatchBlock < g); }
   /* ---- shared pet filter (UI only, never read by replay): one filter object used by the shop binder, My listings, the sell picker and the
-   * pet-gift batch / swap pickers. f = { sp, tier ('0'-'3' | 'M'), st, badge ('om' Old Money | 'hyb' hybrid), cur ('XCPETS'|'XCP'), min, max (whole
+   * pet-gift batch / swap pickers. f = { sp, tier ('0'-'3' base rarity | 'M' Mythic | 'G' God), st, badge ('om' Old Money | 'hyb' hybrid), cur ('XCPETS'|'XCP'), min, max (whole
    * XCPETS or sats), pw (min Power), bl (min breeds left), gear ('1' = wears gear), buy ('1' = would fill first), state, sort ('cost'|'-cost'|'power'|'new'|'rarity') }.
    * x = { p: pet, S: listing (optional), buy: bool (optional) }. */
-  function pfMyth(p) { return !!p.mythicCare || p.stage >= 5; }
-  function pfRank(p) { return pfMyth(p) ? 4 : p.tier || 0; }
+  /* pet-filter order (Dec 6 2026, sort + filter audit): the same rarity order as the pages' XcFind.rank (js/xc-find.js; the rules never load
+   * page code, so it is mirrored here): 0 Common, 1 Uncommon, 2 Rare, 3 Legendary, 4 Mythic, 5 God, 6 Mythic God. The tier filter '0'-'3'
+   * matches a pet's base rarity whatever it became (a Mythic Legendary or a Legendary God is still Legendary); 'M' picks Mythics that are not Gods and 'G' Gods (Mythic Gods too), like the
+   * rarity ranks (Mythic 4, God 5): the two options never overlap. */
+  function pfMyth(p) { return isMythic(p); }
+  function pfBase(p) { var t = p && p.art && p.art.tierIndex != null ? p.art.tierIndex : p && p.tier; t = Number(t) || 0; return t < 0 ? 0 : t > 3 ? 3 : t; }
+  function pfRank(p) { if (!p) return 0; if (p.mythicGod) return 6; if (isRes(p)) return 5; if (pfMyth(p)) return 4; return pfBase(p); }
   function pfUnits(S) { return S.price / 1e8; } /* shop-safety: XCP and XCPETS both in whole coins (was XCP in sats) */
+  /* cost sort: 1 XCP is not 1 XCPETS, so listings group by currency first (XCPETS, then XCP, then any other asset by name) and sort by price
+   * inside it; '-cost' flips the price only, never the currency order. A row with no listing goes last either way. */
+  var PF_CUR = { XCPETS: 0, XCP: 1 };
+  function pfCur(a, z) { var ca = PF_CUR[a.asset], cz = PF_CUR[z.asset]; ca = ca == null ? 2 : ca; cz = cz == null ? 2 : cz;
+    return (ca - cz) || (String(a.asset) < String(z.asset) ? -1 : String(a.asset) > String(z.asset) ? 1 : 0); }
+  function pfCost(a, z, dir) { if (!a.S || !z.S) return (a.S ? 0 : 1) - (z.S ? 0 : 1); return pfCur(a.S, z.S) || dir * (pfUnits(a.S) - pfUnits(z.S)); }
   function petFilterMatch(w, x, f, b) { var p = x.p, S = x.S; f = f || {};
     if (f.sp && p.species !== f.sp) return false;
-    if (f.tier !== undefined && f.tier !== '' && (f.tier === 'G' ? !isRes(p) : isRes(p) || (f.tier === 'M' ? !pfMyth(p) : pfMyth(p) || String(p.tier) !== String(f.tier)))) return false;
+    if (f.tier !== undefined && f.tier !== '' && (f.tier === 'G' ? !isRes(p) : f.tier === 'M' ? isRes(p) || !pfMyth(p) : String(pfBase(p)) !== String(f.tier))) return false;
     if (f.st !== undefined && f.st !== '' && String(p.stage) !== String(f.st)) return false;
     if (f.badge === 'om' && !oldMoney(p)) return false; if (f.badge === 'hyb' && !isHybrid(p.species)) return false;
     if (f.pw && petPower(p) < Number(f.pw)) return false;
@@ -3225,9 +3236,9 @@
       if (f.state && saleState(w, S, b) !== f.state) return false; }
     if (f.buy === '1' && !x.buy) return false;
     return true; }
-  function petFilterSort(list, sort) { var c = { cost: function (a, z) { return (a.S ? pfUnits(a.S) : 0) - (z.S ? pfUnits(z.S) : 0); }, power: function (a, z) { return petPower(z.p) - petPower(a.p); },
+  function petFilterSort(list, sort) { var c = { cost: function (a, z) { return pfCost(a, z, 1); }, power: function (a, z) { return petPower(z.p) - petPower(a.p); },
       'new': function (a, z) { return ((z.S && z.S.block) || z.p.hatchBlock || 0) - ((a.S && a.S.block) || a.p.hatchBlock || 0); }, rarity: function (a, z) { return pfRank(z.p) - pfRank(a.p); } };
-    var fn = sort === '-cost' ? function (a, z) { return -c.cost(a, z); } : c[sort]; if (!fn) return list.slice();
+    var fn = sort === '-cost' ? function (a, z) { return pfCost(a, z, -1); } : c[sort]; if (!fn) return list.slice();
     return list.map(function (x, i) { return [x, i]; }).sort(function (a, z) { return fn(a[0], z[0]) || ((a[0].S && z[0].S) ? (a[0].S.asset < z[0].S.asset ? -1 : a[0].S.asset > z[0].S.asset ? 1 : 0) : 0) || a[0].p.id - z[0].p.id || a[1] - z[1]; }).map(function (a) { return a[0]; }); }
   function petFilter(w, list, f, b) { return petFilterSort(list.filter(function (x) { return petFilterMatch(w, x, f, b); }), f && f.sort); }
   /* ---- sales: pure UI helpers (never sign; the page hands these to js/v2-wallet.js) */
