@@ -451,10 +451,10 @@
   /* motel audit (Dec 3 2026): is breed request r still open for a burn sent now? The rules (handle + sendBlock) judge it at the LANDING block with the
    * game clock: span(tip + 1, r.block) <= BREED_WINDOW (span skips the downtime pause). Twelve page checks used tip - r.block instead, so on the window's
    * last block the bell still said 'Accept' and the burn landed as a new paid request. Every page check now asks this one function. */
-  function reqLive(r, tip) { if (!r || r.used) return false; if (!tip) return true; var b = tip + 1; return (V.span ? V.span(b, r.block) : b - r.block) <= (V.BREED_WINDOW || 144); }
+  function reqLive(r, tip) { if (!r || r.used) return false; if (!tip) return true; var b = tip + 1; return (V.span ? V.span(b, r.block) : b - r.block) <= (V.reqWin ? V.reqWin(r) : 144); }
   /* the accept check for request r with this wallet's other burns on their way (the desk used to ignore them: two requests for one pet both showed Accept) */
   function accWhy(w, r, tip) { var tag = 'pet:breed:' + r.b + ':' + r.a; return V.sendBlock ? V.sendBlock(w, { tag: tag, accept: true }, tip, { me: ME, pending: myPendingTags().filter(function (g) { return g !== tag; }) }) : null; }
-  function reqLeft(r, tip) { if (!r || !tip) return null; var b = tip + 1; return Math.max(0, (V.BREED_WINDOW || 144) - (V.span ? V.span(b, r.block) : b - r.block) + 1); }
+  function reqLeft(r, tip) { if (!r || !tip) return null; var b = tip + 1; return Math.max(0, (V.reqWin ? V.reqWin(r) : 144) - (V.span ? V.span(b, r.block) : b - r.block) + 1); }
 
   // ---------------------------------------------------------------- chain state (shared with the other pages: js/v2-chain.js, V2Mock interface)
   var M = window.V2Mock, S = M.state();
@@ -1890,12 +1890,24 @@
    * View pets by address box). Everything stays viewable; wallet actions (burns, equip / unequip, auto-equip, outfits) show the same
    * connect prompt as the not-connected case instead. Nothing is signed or sent. */
   /* flow-fixes (2026-10-22): no wallet / view-only burn tap -> small sheet: Connect XCP Wallet · View by address · Cancel. Nothing moves until you pick. */
+  /* wallet-audit (Dec 3 2026, Jake on Android: the sheet offered only "Connect XCP Wallet", a desktop Chrome extension): the buttons
+   * come from V2Wallet.ways(), i.e. what can work on THIS device. Wallet in the page: Connect it. Phone with none: Open in Casa Tookan +
+   * plan here and sign on a computer (js/handoff.js). Computer with none: get XCP Wallet or Wonder Wallet, then refresh. */
   function nwSheet(msg) { var b = $('nwBox'); if (!b) { b = document.createElement('div'); b.className = 'reveal'; b.id = 'nwBox'; b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true');
-      b.innerHTML = '<div class="box"><h2 class="sec" data-ico="flame">Connect to burn</h2><p class="small" id="nwMsg"></p><div class="row" style="justify-content:center"><button type="button" class="btn" id="nwConnect">🔌 Connect ' + esc((window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet')) + '</button><button type="button" class="btn ghost" id="nwView">👀 View by address</button><button type="button" class="q" id="nwCancel">Cancel</button></div></div>';
-      document.body.appendChild(b); b.addEventListener('click', function (e) { if (e.target === b) close('nwBox'); });
-      $('nwCancel').onclick = function () { close('nwBox'); };
-      $('nwConnect').onclick = function () { close('nwBox'); var wc = $('wconnect'); if (wc) wc.click(); };
-      $('nwView').onclick = function () { close('nwBox'); var av = $('addrView'), inp = $('avAddr'); if (av) { av.hidden = false; try { av.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { } } if (inp) try { inp.focus({ preventScroll: true }); } catch (e) { } }; }
+      b.innerHTML = '<div class="box"><h2 class="sec" data-ico="flame">Connect to burn</h2><p class="small" id="nwMsg"></p><div class="row" id="nwRow" style="justify-content:center"></div><p class="small muted" id="nwNote"></p></div>';
+      document.body.appendChild(b); b.addEventListener('click', function (e) { if (e.target === b) close('nwBox'); }); }
+    var wy = window.V2Wallet && V2Wallet.ways ? V2Wallet.ways() : { here: true, label: 'XCP Wallet' }, h = '', note = '';
+    if (wy.here) h = '<button type="button" class="btn" id="nwConnect">🔌 Connect ' + esc(wy.label) + '</button>';
+    else if (wy.phone) { h = '<a class="btn" id="nwCasa" href="' + esc(wy.casa) + '">📱 Open in Casa Tookan</a>' + (window.XcpHandoff && XcpHandoff.can && XcpHandoff.can() ? '<button type="button" class="btn ghost" id="nwPlan">📲 Plan here, sign on computer</button>' : '');
+      note = 'On a phone, burns are signed in the Casa Tookan app (open xcpets.fun in its browser). XCP Wallet and Wonder Wallet are Chrome extensions for computers, so they can\'t run on a phone: plan your burns here and sign them on your computer.'; }
+    else { h = '<a class="btn" id="nwGet" href="' + esc(wy.store) + '" target="_blank" rel="noopener">🔌 Get XCP Wallet</a>';
+      note = 'No wallet found in this browser. Add the XCP Wallet or <a href="' + esc(wy.wonder) + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension, then refresh this page.'; }
+    $('nwRow').innerHTML = h + '<button type="button" class="btn ghost" id="nwView">👀 View by address</button><button type="button" class="q" id="nwCancel">Cancel</button>';
+    $('nwNote').innerHTML = note; $('nwNote').hidden = !note;
+    $('nwCancel').onclick = function () { close('nwBox'); };
+    if ($('nwConnect')) $('nwConnect').onclick = function () { close('nwBox'); var wc = $('wconnect'); if (wc) wc.click(); };
+    if ($('nwPlan')) $('nwPlan').onclick = function () { var a = ME || ''; if (a) { var err = XcpHandoff.start(a); if (!err) return close('nwBox'); } close('nwBox'); $('nwView').onclick(); };
+    $('nwView').onclick = function () { close('nwBox'); var av = $('addrView'), inp = $('avAddr'); if (av) { av.hidden = false; try { av.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { } } if (inp) try { inp.focus({ preventScroll: true }); } catch (e) { } };
     var SR = window.XcpStartReal; $('nwMsg').innerHTML = msg + (SR && !ME && !SR.walletIn() ? SR.html() : ''); /* new-player audit (Dec 3 2026): no wallet in this browser yet = the three steps to play for real */ open('nwBox'); }
   function viewOnly() { return !!(ME && window.V2View && window.V2View.viewOnly()); }
   function viewBlock() { if (!viewOnly()) return false;
@@ -1939,7 +1951,7 @@
     if (window.V2Split && V2Split.ownersReady && !V2Split.ownersKnown()) { toast('loading owners'); return V2Split.ownersReady().then(function () { confirmPlans(title, plans, after, pre); }); }
     if (window.XcpMaint && XcpMaint.on()) return XcpMaint.stop();
     if (viewBlock()) return;
-    if (!ME) { /* no wallet: a small sheet (flow-fixes 2026-10-22: no auto-scroll / auto-click any more) */ nwSheet('🔌 Every action is a burn signed in your own wallet: XCP Wallet on desktop Chrome, or the Casa Tookan app on your phone (open xcpets.fun inside it). Connect it to play, or look up any address to view its pets.'); return; }
+    if (!ME) { /* no wallet: a small sheet (flow-fixes 2026-10-22: no auto-scroll / auto-click any more) */ nwSheet('🔌 Every action is a burn signed in your own wallet. Connect it to play, or look up any address to view its pets.'); return; }
     if (FEED_ALL_PAUSED && plans.some(function (q) { return isFeedAllTag(q && q.tag); })) { plans = plans.filter(function (q) { return !isFeedAllTag(q && q.tag); }); toast(FA_NOTE + ' Those burns were not sent.'); if (!plans.length) return; }
     var bw = world(), skip = []; if (window.V2Split && V2Split.resolveWorld) V2Split.resolveWorld(bw, sendIds(plans)); if (V.planAmount) plans = plans.map(function (p) { return V.planAmount(bw, p, priceTip() + 1); }); if (V.cemPetAmount) plans = plans.map(function (p) { return V.cemPetAmount(bw, p, priceTip() + 1); }); /* cemetery: per pet from the runs gate */ /* halving: burn the price at the next block */ plans = plans.filter(function (p) { var m = V.battleBlock(bw, p.tag, S.tip); if (m) skip.push(m); return !m; }); /* battle cap (2026-10-14) */
     var sp = myPendingTags(); plans = plans.filter(function (p) { if (bw && bw._view) return true; /* the background check judges this burn before anything is signed */ var m = V.sendBlock ? V.sendBlock(bw, p, S.tip, { me: ME, pending: sp }) : null; if (m) skip.push('🚫 Not sent (' + p.tag + '): ' + m); else sp.push(p.tag); return !m; }); /* wasted-burn guard (2026-10-20): one shared check mirroring the engine (breed, accept, fight, rolls); never ask the wallet to sign a burn the replay would reject */
@@ -2166,6 +2178,14 @@
   function eggButtons() { EGGS.forEach(function (e) { var b = $(e[0]); if (!b) return; var c = eggCost(e[3]), t = e[1] + ' (' + (c == null ? '…' : fmt(c)) + ')'; if (b.textContent !== t) b.textContent = t; if (b.disabled !== (c == null)) b.disabled = c == null; }); }
   EGGS.forEach(function (e) { var b = $(e[0]); if (b) b.onclick = function () { var c = eggCost(e[3]); if (c == null) { eggButtons(); toast('Still loading the current egg cost… try again in a moment.'); return; } confirmPlans(e[1], [{ tag: e[2], amount: c }]); }; });
   eggButtons(); setInterval(eggButtons, 1000);
+  /* BUY AND HATCH (Jake Dec 3 2026, new-player audit): one pet:hatchfed burn = an egg + its hatching meal, so the pet arrives a Hatchling after one
+   * signature and one block. Shown first on the Hatch panel once the chain reaches V.hatchFedGate(); before that it stays hidden. Price = UI_COSTS.hatchfed. */
+  (function () { var hb = $('hatchBtn'); if (!hb || !V.hatchFedGate) return; var fb = document.createElement('button'); fb.type = 'button'; fb.className = 'btn ico-egg'; fb.id = 'hatchFedBtn'; fb.hidden = true;
+    fb.title = 'One burn buys an egg and its first meal: your pet arrives already hatched. You see the burn before you sign it.'; hb.parentNode.insertBefore(fb, hb);
+    function sync() { var g = V.hatchFedGate(), on = g != null && ((S && S.tip) || 0) + 1 >= g, c = eggCost('hatchfed'), t = '🐣 Buy and hatch (' + (c == null ? '…' : fmt(c)) + ')';
+      if (fb.hidden !== !on) { fb.hidden = !on; hb.classList.toggle('ghost', on); } if (fb.textContent !== t) fb.textContent = t; if (fb.disabled !== (c == null)) fb.disabled = c == null; }
+    fb.onclick = function () { var c = eggCost('hatchfed'); if (c == null) { sync(); toast('Still loading the current egg cost… try again in a moment.'); return; } confirmPlans('🐣 Buy and hatch', [{ tag: 'pet:hatchfed', amount: c }]); };
+    sync(); setInterval(sync, 1000); })();
   /* ELECTRIC EGGS (preview): one pet:hatchzap burn = 1,000 eggs with boosted tier odds. The button stays locked until the chain tip reaches the gate block. */
   if ($('zapBtn')) { var zapSync = function () { var g = V.electricGate && V.electricGate(), tip = (S && S.tip) || 0, on = g != null && tip + 1 >= g; $('zapBtn').disabled = !on; var zw = $('zapWhen'); if (zw) zw.textContent = g == null ? 'coming soon' : on ? 'live' : 'from block ' + fmt(g);
       /* shockbox-price-1123 (Jake Nov 23 2026: "wrong price on the shock box"): the label showed the base 100,000 on the fast load, where the
@@ -2176,7 +2196,10 @@
    * Hidden until the rules know the box (V.stentorGate), locked until the chain tip reaches its gate; the label shows the current cost like the Shock Box. */
   if ($('stentorBtn')) { var stentorSync = function () { var g = V.stentorGate ? V.stentorGate() : null, tip = (S && S.tip) || 0, on = g != null && tip + 1 >= g, st = $('stentorStage'), od = $('stentorOdds');
       if (st) st.hidden = g == null; if (od) od.hidden = g == null; $('stentorBtn').disabled = !on; var bw = $('stentorWhen'); if (bw) bw.textContent = g == null ? 'coming soon' : on ? 'live' : 'from block ' + fmt(g);
-      var bc = eggCost('hatchstentor'), bt = document.querySelector('#stentorBtn .stentor-t'), bs = bc == null ? null : '\ud83d\udd0a Stentorian Shriek Ark \u00b7 1,000 eggs (' + fmt(bc) + ')'; if (bt && bs && bt.textContent !== bs) bt.textContent = bs; };
+      var bc = eggCost('hatchstentor'), bt = document.querySelector('#stentorBtn .stentor-t'), bs = bc == null ? null : '\ud83d\udd0a Stentorian Shriek Ark \u00b7 1,000 eggs (' + fmt(bc) + ')'; if (bt && bs && bt.textContent !== bs) bt.textContent = bs;
+      /* ARK ALIENS (Jake Dec 4 2026): the odds line names the 1 in 7,777 Grey Pepe / Starman roll once the rules know its gate */
+      var ag = V.arkAliensGate ? V.arkAliensGate() : null, as = od && od.querySelector('.ark-aliens'); if (od && ag != null && !as) { as = document.createElement('span'); as.className = 'ark-aliens'; od.insertBefore(as, od.querySelector('a')); }
+      if (as) { var at = '\ud83d\udc7d Every egg also has a 1 in ' + fmt(V.ARK_ALIEN_ODDS || 7777) + ' shot at a Grey Pepe and a 1 in ' + fmt(V.ARK_ALIEN_ODDS || 7777) + ' shot at a Starman (' + (tip + 1 >= ag ? 'live' : 'from block ' + fmt(ag)) + '). '; if (as.textContent !== at) as.textContent = at; } };
     stentorSync(); setInterval(stentorSync, 5000); $('stentorBtn').onclick = function () { var bc = eggCost('hatchstentor'); if (bc == null) { stentorSync(); toast('Still loading the current Stentorian Shriek Ark cost… try again in a moment.'); return; } confirmPlans('🔊 Stentorian Shriek Ark · 1,000 eggs', [{ tag: 'pet:hatchstentor', amount: bc }]); }; }
   if ($('wizEggBtn') && WIZARD_EGG_ON_SALE) { $('wizEggBtn').textContent = '🧙 Bitcoin Wizard egg (' + fmt(V.WIZ_EGG_COST) + ')'; $('wizEggBtn').onclick = function () { confirmPlans('Bitcoin Wizard egg', [{ tag: 'pet:hatchwiz', amount: V.WIZ_EGG_COST }]); }; }
   if ($('wizSignBtn') && WIZARD_SIGN_CLAIM_ON) $('wizSignBtn').onclick = function () { confirmPlans('"Join us" sign (free claim)', [{ tag: 'pet:sign', amount: V.WIZ_SIGN_MIN }]); };
@@ -2222,7 +2245,7 @@
     var conf = {}, seen = {}, hit = null; (S.rows || []).forEach(function (r) { if (r && r.tx_hash) conf[r.tx_hash] = 1; });
     function look(h, tag, src) { if (hit || !h || conf[h] || seen[h]) return; seen[h] = 1; if (src && src === me) return; var t = V.parseTag(breedTagText(tag)); if (t && t.action === 'breed' && +t.a === b && +t.b === a) hit = h; }
     (S.mempool || []).forEach(function (x) { if (x) look(x.tx_hash, x.tag, x.source); });
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') look(t.txid, t.tag, ME); }); } catch (e) { } /* pending-list-ok: looks for anyone's waiting breed (mempool first), not this wallet's pending list */
+    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed') look(t.txid, t.tag, t.from || ME); }); } catch (e) { } /* pending-list-ok: looks for anyone's waiting breed (mempool first), not this wallet's pending list */
     return hit ? { kind: 'pending', tx: hit } : null; }
   function breedFlipText(flip) { if (!flip) return ''; return flip.kind === 'pending'
     ? 'They already asked for this pair, still waiting to confirm. If theirs confirms first, this accepts it: they get the egg, your pet gets the stat carry.'
@@ -2246,7 +2269,7 @@
     var accepting = {}, unconf = [], seen = {};
     function addU(x, mine) { if (!x || !x.tx_hash || seen[x.tx_hash] || confirmed[x.tx_hash]) return; seen[x.tx_hash] = 1; var t = V.parseTag(x.tag); if (t) unconf.push({ x: x, t: t, mine: mine || x.source === ME }); }
     (S.mempool || []).forEach(function (x) { addU(x); });
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { addU({ tx_hash: t.txid, source: ME, tag: t.tag, amount: t.amount, at: t.at }, true); }); } catch (e) { }
+    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { if (t.from && t.from !== ME) return; addU({ tx_hash: t.txid, source: ME, tag: t.tag, amount: t.amount, at: t.at }, true); }); /* pending-list-ok: this wallet's own entries only (from) */ } catch (e) { }
     unconf.forEach(function (u) { if (u.t.action === 'accept') accepting[u.t.fightId] = u.x; });
     function txa(h) { return h ? ' · <a target="_blank" rel="noopener" href="https://mempool.space/tx/' + h + '">tx ' + h.slice(0, 8) + '…</a>' : ''; }
     function left(f) { var n = f.expires - tip; return n > 0 ? 'expires at block ' + fmt(f.expires) + ' (~' + (n >= 12 ? Math.round(n / 6) + ' h' : n * 10 + ' min') + ' left)' : 'expires at block ' + fmt(f.expires); }
@@ -2260,7 +2283,7 @@
       else if (B && B.owner === ME) out.push('<div class="txrow pend-in">⏳ <b>Challenged by:</b> ' + petLbl(w, u.t.a) + ' vs your ' + petLbl(w, u.t.b) + ' · pending confirmation' + (when ? ' · seen ' + when : '') + ' · you can accept once it confirms' + txa(u.x.tx_hash) + '</div>'); });
     /* breed requests (2026-10-15): incoming = a request for one of your pets (Accept burns the mirrored pet:breed:B:A), outgoing = yours, waiting */
     var bwin = V.BREED_WINDOW, bacc = {}; unconf.forEach(function (u) { if (u.t.action === 'breed') bacc[u.t.b + ':' + u.t.a] = u.x; });
-    w.breedReqs.forEach(function (r) { if (!reqLive(r, tip)) return; var A = w.byId[r.a], B = w.byId[r.b], m = bacc[r.a + ':' + r.b], until = 'until block ' + fmt(r.block + bwin);
+    w.breedReqs.forEach(function (r) { if (!reqLive(r, tip)) return; var A = w.byId[r.a], B = w.byId[r.b], m = bacc[r.a + ':' + r.b], until = 'until block ' + fmt(r.block + (V.reqWin ? V.reqWin(r) : 144));
       if (r.owner === ME) out.push('<div class="txrow pend-out">💞 <b>Breed request sent:</b> ' + petLblT(w, r.a) + ' × ' + petLblT(w, r.b) + ' · ' + (m ? 'partner accepted, pending confirmation' : 'waiting for the owner of #' + r.b + ' to accept') + ' · sent at block ' + fmt(r.block) + ' · ' + until + txa(r.tx) + '</div>');
       else if (B && B.owner === ME) out.push('<div class="txrow pend-in">💞 <b>Breed request:</b> ' + petLblT(w, r.a) + ' asks your ' + petLblT(w, r.b) + ' · from ' + shortAddr(r.owner) + ' at block ' + fmt(r.block) + ' · ' + until + ' · the egg goes to the requester · your pet gets the stat carry, not the egg' +
         (m ? ' · ⏳ Accepted, waiting for confirmation' + txa(m.tx_hash) + (V.sendBlock && accWhy(w, r, tip) ? ' · 🚫 Can\'t accept: ' + esc(accWhy(w, r, tip)) + ' · this accept will be rejected when it confirms' : '') : V.sendBlock && accWhy(w, r, tip) ? ' · 🚫 Can\'t accept: ' + esc(accWhy(w, r, tip)) + (function (j) { return j ? ' · your accept at block ' + fmt(j.block) + ' was rejected' + txa(j.tx) : ''; })(V.acceptRejected && V.acceptRejected(w, S.rows, r)) : (function (j) { return j ? ' · Accept rejected: ' + esc(j.msg) + txa(j.tx) : ''; })(V.acceptRejected && V.acceptRejected(w, S.rows, r)) + ' <a class="btn ico-flame" href="#no-tail-motel" data-bmotel="' + r.b + ':' + r.a + '">🏨 Answer at the Gooby’s No-Tail Motel desk</a>') + '</div>'); }); /* tonight bundle: breeding happens only at the motel; this heads-up row links to Gooby's desk (same Accept burn there) */
@@ -2506,12 +2529,12 @@
     open = open.map(function (r, i) { return { r: r, i: i, m: mineR(r) }; }).sort(function (x, y) { return x.m - y.m || y.i - x.i; }).map(function (x) { return x.r; });
     var shown = open.slice(0, REQ_SHOWN);
     box.innerHTML = shown.map(function (r) { var why = (w.byId[r.b] || {}).owner === ME && V.sendBlock ? accWhy(w, r, S.tip) : '';
-      return '<div data-btx="' + esc(r.tx || '') + '">' + petLblT(w, r.a) + ' → ' + petLblT(w, r.b) + ' (until block ' + (r.block + V.BREED_WINDOW) + ') ' + ((w.byId[r.b] || {}).owner !== ME ? '<span class="muted">waiting for the owner of #' + r.b + ' to accept</span>' : (why ? '<span class="muted">can\'t accept: ' + esc(why) + '</span>' : '<span class="muted">accept it in Your pending challenges above</span>')) + '</div>'; }).join('') +
+      return '<div data-btx="' + esc(r.tx || '') + '">' + petLblT(w, r.a) + ' → ' + petLblT(w, r.b) + ' (until block ' + (r.block + (V.reqWin ? V.reqWin(r) : 144)) + ') ' + ((w.byId[r.b] || {}).owner !== ME ? '<span class="muted">waiting for the owner of #' + r.b + ' to accept</span>' : (why ? '<span class="muted">can\'t accept: ' + esc(why) + '</span>' : '<span class="muted">accept it in Your pending challenges above</span>')) + '</div>'; }).join('') +
       (open.length > shown.length ? '<div class="muted">+ ' + fmt(open.length - shown.length) + ' more open requests</div>' : '') + un || '<div class="muted">none</div>'; }
   /* unconfirmed breed burns (node mempool + this browser's tracker) shown in the open list until the tx is in S.rows (display only) */
   function unconfBreeds(w) { var conf = {}, seen = {}, out = []; (S.rows || []).forEach(function (r) { conf[r.tx_hash] = 1; });
     var L = (S.mempool || []).map(function (x) { return { h: x.tx_hash, tag: x.tag, src: x.source }; });
-    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { L.push({ h: t.txid, tag: t.tag, src: ME }); }); } catch (e) { }
+    try { if (window.V2Wallet && V2Wallet.tracker) V2Wallet.tracker.list().forEach(function (t) { L.push({ h: t.txid, tag: t.tag, src: t.from || ME }); }); } catch (e) { }
     L.forEach(function (x) { if (!x.h || conf[x.h] || seen[x.h]) return; seen[x.h] = 1; var t = V.parseTag(x.tag); if (!t || t.action !== 'breed') return; var A = w.byId[t.a], B = w.byId[t.b];
       var tx = ' · <a target="_blank" rel="noopener" href="https://mempool.space/tx/' + esc(x.h) + '">tx ' + esc(String(x.h).slice(0, 8)) + '…</a>';
       if (A && B && A.owner === B.owner) { if (A.owner === ME) out.push('<div>⏳ Breeding ' + petLblT(w, t.a) + ' × ' + petLblT(w, t.b) + ': your egg appears once this confirms' + tx + '</div>'); return; }
@@ -2545,7 +2568,7 @@
     (w.fights || []).forEach(function (f) { if (f.status !== 'open' || (tip && (V.span ? V.span((tip + 1), f.block) : (tip + 1) - f.block) > V.FIGHT_WINDOW)) return; /* the rules' clock: span at the landing block (place audit Dec 3 2026) */ var A = w.byId[f.a], B = w.byId[f.b]; if (!B || B.owner !== ME) return; if (V.sendBlock && V.sendBlock(w, { tag: 'pet:accept:' + f.id }, tip, { me: ME })) return; /* wasted-burn guard: no pop-up for a challenge that can't be accepted */
       var k = 'f' + f.id; if (seen[k] || have[k]) return; IRQ.push({ k: k, sel: '[data-acc="' + f.id + '"]', kind: 'fight', a: f.a, b: f.b, title: '📥 Battle challenge', who: f.challenger || (A && A.owner), pets: petLblT(w, f.a) + ' vs your ' + petLblT(w, f.b), cost: accNow(w, f.id), until: f.block + V.FIGHT_WINDOW, label: 'Accept (' + fmt(accNow(w, f.id)) + ')' }); });
     w.breedReqs.forEach(function (r) { if (!reqLive(r, tip)) return; var B = w.byId[r.b]; if (!B || B.owner !== ME || r.owner === ME) return; if (V.sendBlock && accWhy(w, r, tip)) return; /* breed-accept-guard: no pop-up for a request that can't be accepted */
-      var k = 'b' + (r.tx || r.a + ':' + r.b); if (seen[k] || have[k]) return; IRQ.push({ k: k, sel: '[data-bracc="' + r.b + ':' + r.a + '"]', kind: 'breed', a: r.a, b: r.b, title: '💞 Breed request', who: r.owner, pets: petLblT(w, r.a) + ' asks your ' + petLblT(w, r.b) + ' · the egg goes to the requester · your pet gets the stat carry, not the egg', cost: V.COSTS.breed, until: r.block + V.BREED_WINDOW, label: 'Accept breed (' + fmt(V.COSTS.breed) + ')' }); });
+      var k = 'b' + (r.tx || r.a + ':' + r.b); if (seen[k] || have[k]) return; IRQ.push({ k: k, sel: '[data-bracc="' + r.b + ':' + r.a + '"]', kind: 'breed', a: r.a, b: r.b, title: '💞 Breed request', who: r.owner, pets: petLblT(w, r.a) + ' asks your ' + petLblT(w, r.b) + ' · the egg goes to the requester · your pet gets the stat carry, not the egg', cost: V.COSTS.breed, until: r.block + (V.reqWin ? V.reqWin(r) : 144), label: 'Accept breed (' + fmt(V.COSTS.breed) + ')' }); });
     irqNext(); }
   /* side-by-side decision info (theirs | yours). Fight numbers follow V2Rules.simulateFight: HP 40+2·vigor+grit+6·stage, gear bonus Σ(1+2·tier),
    * crit 5+⌊luck/4⌋ %, dodge ⌊zoom/5⌋ % (defender's zoom), first strike zoom + d10. Breed numbers follow breedChild/breed. No win % is shown. */
@@ -2613,7 +2636,7 @@
     if (V2Wallet.sweepPending) V2Wallet.sweepPending();
     var pl = V2Wallet.tracker.list(); if (V2Wallet.pollPending && pl.some(function (t) { return t.status !== 'confirmed'; })) V2Wallet.pollPending().then(function (n) { if (n) try { renderLog(world()); } catch (e) { } }); /* post-buy-fixes */
     pl = V2Wallet.tracker.list();
-    var pend = pl.filter(function (t) { return t.status !== 'confirmed' && !S.rows.some(function (x) { return x.tx_hash === t.txid; }); }).reverse().map(function (t) { var dex = t.kind === 'dex' || /^(order|cancel|issuance|send|mpma)$/.test(t.tag || ''), act = t.act || { issuance: 'token', mpma: 'send' }[t.tag] || t.tag; var what = dex ? (t.give && t.give.qty ? 'gives ' + fmt(t.give.qty) + ' ' + esc(t.give.asset) : esc({ token: 'token issue', cancel: 'cancel', send: 'token send', order: 'order' }[act] || act || 'order')) : t.amount != null ? fmt(t.amount) + ' XCPETS' : '';
+    var pend = pl.filter(function (t) { return t.status !== 'confirmed' && (!t.from || t.from === ME) && !S.rows.some(function (x) { return x.tx_hash === t.txid; }); }).reverse().map(function (t) { var dex = t.kind === 'dex' || /^(order|cancel|issuance|send|mpma)$/.test(t.tag || ''), act = t.act || { issuance: 'token', mpma: 'send' }[t.tag] || t.tag; var what = dex ? (t.give && t.give.qty ? 'gives ' + fmt(t.give.qty) + ' ' + esc(t.give.asset) : esc({ token: 'token issue', cancel: 'cancel', send: 'token send', order: 'order' }[act] || act || 'order')) : t.amount != null ? fmt(t.amount) + ' XCPETS' : '';
       return '<div class="small">⏳ ' + esc(t.label || t.tag) + (what ? ' · ' + what : '') + ' · <a target="_blank" rel="noopener" href="https://mempool.space/tx/' + t.txid + '">' + t.txid.slice(0, 8) + '…</a> · waiting for a block <button type="button" class="q" data-drop="' + t.txid + '">Dismiss</button></div>'; }).join('');
     $('pending').innerHTML = pend + (w.log.filter(mineLine).slice(-8).reverse().map(row).join('') || (pend ? '' : 'None yet.'));
     /* bigfix 2026-10-20: say how many lines are shown and let players load older ones (200 at a time) */

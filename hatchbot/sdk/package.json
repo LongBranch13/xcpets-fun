@@ -1,0 +1,8 @@
+{
+  "name": "hatchbot-worker",
+  "private": true,
+  "description": "HatchBot Worker dependencies, kept in their own folder so the hatchbot/ scripts keep plain Node module rules. wrangler.toml [alias] points the bundle here. The Anthropic SDK answers player questions (hatchbot/ask.js).",
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.16.0"
+  }
+}
