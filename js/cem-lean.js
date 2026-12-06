@@ -25,6 +25,9 @@
   function petName(p) { return (p && p.name ? p.name : 'Pet') + ' #' + (p ? p.id : '?'); }
   function tierChip(t) { return '<span class="cl-tier" style="--tc:' + TC[t] + '">' + TIERS[t] + '</span>'; }
   function busy(on, text) { var b = $('clBusy'); if (!b) return; b.hidden = !on; b.textContent = text || 'Digging…'; }
+  /* the game server is reloading its check world: say so while xcp-lean asks again (about 2 minutes), never a bare spinner */
+  function waitNote(el, my, mine) { return function (n, secs, err) { if (!el || my !== mine()) return; var p = el.querySelector('.cl-wait') || el.querySelector('p.muted'); if (!p) return;
+    p.className = 'muted cl-wait'; p.textContent = err === 'not ready' ? '⏳ The game server is catching up with the newest block. Trying again in ' + secs + ' s…' : '⏳ No answer from the game server yet. Trying again in ' + secs + ' s…'; }; }
   function trouble(j, what) {
     var e = (j && j.error) || 'no answer';
     var plain = e === 'no server' ? 'This page needs the game server, and this copy of the site has none.' : e === 'not ready' || e === 'slow' ? 'The game server is catching up with the newest block.' : e === 'offline' ? 'The game server did not answer (weak connection?).' : e === 'off' ? 'The game server has not been updated for the new Cemetery yet.' : 'The game server said: ' + e + '.';
@@ -142,21 +145,21 @@
     root.innerHTML = '<section class="cl-crypt" id="clCrypt"><p class="muted">' + (me ? 'Reading your crypt…' : '') + '</p></section>' +
       '<section class="cl-find"><h2 class="meme">⚰️ Raise a grave</h2><p class="small muted">Dead pets can come back as zombies. Pick a grave, feed it your discarded pets, and it rises with up to 3 times its old power.</p>' +
       '<div class="cl-search"><input id="clQ" type="search" placeholder="Pet #, name or species" autocomplete="off" value="' + esc(finder.q) + '"><button type="button" class="btn" id="clGo">Find</button></div>' +
-      '<div class="cl-chips" role="group" aria-label="Which graves">' + [['', 'All'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']].map(function (d) { return '<button type="button" class="cl-chip' + (finder.diff === d[0] && !finder.mine ? ' on' : '') + '" data-diff="' + d[0] + '">' + d[1] + '</button>'; }).join('') + (me ? '<button type="button" class="cl-chip' + (finder.mine ? ' on' : '') + '" data-mine="1">My graves</button>' : '') +
+      '<div class="cl-chips" role="group" aria-label="Which graves">' + [['', finder.closed ? 'All' : 'All open'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']].map(function (d) { return '<button type="button" class="cl-chip' + (finder.diff === d[0] && !finder.mine ? ' on' : '') + '" data-diff="' + d[0] + '">' + d[1] + '</button>'; }).join('') + (me ? '<button type="button" class="cl-chip' + (finder.mine ? ' on' : '') + '" data-mine="1">My graves</button>' : '') +
       '<select id="clSort" aria-label="Order">' + [['easiest', 'Easiest first'], ['newest', 'Newest'], ['rarest', 'Rarest'], ['strongest', 'Strongest']].map(function (s) { return '<option value="' + s[0] + '"' + (finder.sort === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></div>' +
       '<div id="clGraves" class="cl-graves"></div><div class="cl-pager" id="clPager"></div></section>';
     $('clGo').onclick = function () { finder.q = $('clQ').value.trim(); finder.page = 0; graves(); };
     $('clQ').onkeydown = function (e) { if (e.key === 'Enter') { finder.q = this.value.trim(); finder.page = 0; graves(); } };
-    root.querySelectorAll('[data-diff]').forEach(function (b) { b.onclick = function () { finder.diff = b.getAttribute('data-diff'); finder.mine = false; finder.page = 0; showHome(); }; });
-    var mb = root.querySelector('[data-mine]'); if (mb) mb.onclick = function () { finder.mine = !finder.mine; finder.page = 0; showHome(); };
+    root.querySelectorAll('[data-diff]').forEach(function (b) { b.onclick = function () { finder.diff = b.getAttribute('data-diff'); finder.mine = false; finder.closed = false; finder.page = 0; showHome(); }; });
+    var mb = root.querySelector('[data-mine]'); if (mb) mb.onclick = function () { finder.mine = !finder.mine; finder.diff = ''; finder.page = 0; showHome(); }; /* the difficulty chips go dark under My graves, so their filter goes too (it used to stay on unseen) */
     $('clSort').onchange = function () { finder.sort = this.value; finder.page = 0; graves(); };
     crypt(); graves();
   }
-  function crypt() {
-    var me = L.me(), box = $('clCrypt'); if (!box) return;
+  function crypt(quiet) {
+    var me = L.me(), box = $('clCrypt'); if (!box) return; quiet = quiet === true && !!home;
     if (!me) { box.innerHTML = '<div class="cl-card"><p>Connect your wallet to raise graves and care for your zombies. You can look around without one.</p><p><button type="button" class="btn" id="clConnect">Connect wallet</button></p></div>'; $('clConnect').onclick = connect; return; }
-    var my = ++req.crypt; L.place('cem', { view: 'home' }).then(function (j) {
-      if (my !== req.crypt || !cur || cur.kind !== 'home') return; home = j;
+    var my = ++req.crypt; L.place('cem', { view: 'home' }, quiet ? null : waitNote(box, my, function () { return req.crypt; })).then(function (j) {
+      if (my !== req.crypt || !cur || cur.kind !== 'home') return; if (quiet && !(j && j.ok)) return; home = j;
       if (!j || !j.ok) { box.innerHTML = trouble(j, 'Your zombies could not be read.'); box.querySelector('[data-retry]').onclick = crypt; return; }
       var Z = j.zombies || [], pile = j.pile || [0, 0, 0, 0], n = pile[0] + pile[1] + pile[2] + pile[3];
       box.innerHTML = '<h2 class="meme">🧟 Your crypt</h2>' +
@@ -176,13 +179,13 @@
     host.innerHTML = '<p class="muted">Reading the graves…</p>';
     var per = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 12 : 24, me = L.me();
     var qs = ['per=' + per, 'page=' + finder.page, 'sort=' + finder.sort];
-    if (finder.diff) qs.push('diff=' + finder.diff); if (finder.q) qs.push('text=' + encodeURIComponent(finder.q)); if (finder.mine && me) qs.push('owner=' + encodeURIComponent(me));
-    if (!finder.q && !finder.mine) qs.push('raisable=1');
+    if (finder.diff) qs.push('diff=' + finder.diff); if (finder.q) qs.push('text=' + encodeURIComponent(finder.q)); if (finder.mine && me) qs.push('mine=1', 'owner=' + encodeURIComponent(me)); /* sort-filter audit (Dec 6 2026): the server's index filters by owner only with mine=1, so My graves listed everybody's graves */
+    if (!finder.q && !finder.mine && !finder.closed) qs.push('raisable=1'); /* the plain list holds graves that can be raised now (chip says 'All open'); 'Show every grave' really shows every grave, closed ones too */
     var my = ++req.graves;
     fetch(b + '/xp/v1/graves?' + qs.join('&'), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { error: 'server ' + r.status }; }, function () { return { error: 'offline' }; }).then(function (j) {
       if (my !== req.graves || !cur || cur.kind !== 'home') return;
       if (!j || j.error || !Array.isArray(j.rows)) { host.innerHTML = trouble(j, 'The graves could not be read.'); host.querySelector('[data-retry]').onclick = graves; return; }
-      if (!j.rows.length) { host.innerHTML = '<p class="muted">No grave matches' + (finder.q ? ' "' + esc(finder.q) + '"' : '') + '. <button type="button" class="btn ghost" id="clAll">Show every grave</button></p>'; $('clAll').onclick = function () { finder = { q: '', diff: '', sort: 'easiest', page: 0, mine: false }; showHome(); }; pager.innerHTML = ''; return; }
+      if (!j.rows.length) { host.innerHTML = '<p class="muted">No grave matches' + (finder.q ? ' "' + esc(finder.q) + '"' : '') + '. <button type="button" class="btn ghost" id="clAll">Show every grave</button></p>'; $('clAll').onclick = function () { finder = { q: '', diff: '', sort: 'easiest', page: 0, mine: false, closed: true }; showHome(); }; pager.innerHTML = ''; return; }
       host.innerHTML = j.rows.map(function (g) { var t = Math.max(0, Math.min(3, g.tier | 0));
         return '<button type="button" class="cl-grave" data-g="' + g.id + '"><canvas width="52" height="62" data-stone="' + g.id + '" aria-hidden="true"></canvas><span class="cl-gname">' + esc(g.name || '#' + g.id) + '</span><span class="small">#' + g.id + ' · ' + esc(g.spl || g.species) + '</span>' + tierChip(g.mythic ? 3 : t) +
           '<span class="small">' + (g.state ? '🔒 ' + esc(g.state) : g.open ? '🕯️ altar open' : 'needs 1 ' + esc(TIERS[g.need | 0]) + '+') + ' · ⚡' + fmt(g.power) + '</span></button>'; }).join('');
@@ -224,10 +227,12 @@
     }
     return cnt;
   }
-  function showGrave(id) {
-    cur = { kind: 'grave', id: id }; scene(false); root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>';
-    var my = ++req.screen; L.place('cem', { view: 'grave', id: id }).then(function (G) {
+  /* quiet = a new block: the grave on screen stays as it is until the fresh answer is here, and a failed refresh keeps it (Dec 6 2026) */
+  function showGrave(id, quiet) {
+    if (!quiet) { cur = { kind: 'grave', id: id }; scene(false); root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>'; }
+    var my = ++req.screen; L.place('cem', { view: 'grave', id: id }, quiet ? null : waitNote(root, my, function () { return req.screen; })).then(function (G) {
       if (my !== req.screen || !cur || cur.id !== id) return;
+      if (quiet && !(G && (G.ok || G.risen))) return;
       if (G && G.risen) { location.hash = 'z=' + G.risen; return; } /* it rose (maybe our own raise): its zombie screen */
       if (!G || !G.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← All graves</a></p>' + trouble(G, 'This grave could not be read.'); root.querySelector('[data-retry]').onclick = function () { showGrave(id); }; return; }
       cur.G = G; paintGrave(G);
@@ -285,10 +290,11 @@
     });
   }
   /* ---------- one zombie ---------- */
-  function showZombie(id) {
-    cur = { kind: 'zombie', id: id }; scene(false); root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>';
-    var my = ++req.screen; L.place('cem', { view: 'zombie', id: id }).then(function (Z) {
+  function showZombie(id, quiet) {
+    if (!quiet) { cur = { kind: 'zombie', id: id }; scene(false); root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>'; }
+    var my = ++req.screen; L.place('cem', { view: 'zombie', id: id }, quiet ? null : waitNote(root, my, function () { return req.screen; })).then(function (Z) {
       if (my !== req.screen || !cur || cur.id !== id) return;
+      if (quiet && !(Z && Z.ok)) return;
       if (!Z || !Z.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← Cemetery</a></p>' + trouble(Z, 'This zombie could not be read.'); root.querySelector('[data-retry]').onclick = function () { showZombie(id); }; return; }
       cur.Z = Z; paintZombie(Z);
     });
@@ -332,7 +338,7 @@
     showHome();
   }
   function onBlock() { if (!$('clSheet').hidden) return; /* never repaint under an open burn sheet */
-    if (cur && cur.kind === 'grave') { var keep = cur.cnt; showGrave(cur.id); cur.cnt = keep; } else if (cur && cur.kind === 'zombie') showZombie(cur.id); else crypt();
+    if (cur && cur.kind === 'grave') showGrave(cur.id, true); else if (cur && cur.kind === 'zombie') showZombie(cur.id, true); else crypt(true);
     var t = $('clTip'); if (t) t.textContent = 'Block ' + fmt(L._last.tip); moments(); }
   function start() {
     root = $('clMain'); if (!root || !L) return;

@@ -1,6 +1,7 @@
 /* mypets-tok-filter: token group uses V2Rules.deedOf only. No network.
  *   node tools/mypets-tok-filter-test.js */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path');
 const TF = require(path.join(__dirname, '..', 'js', 'v2-tok-filter.js'));
 let pass = 0, fail = 0;
@@ -22,7 +23,7 @@ const sorted = [none, away, yes, minted].slice().sort(TF.comparator(w)).map(p =>
 ok(sorted.join() === '1,2,3,4', 'tokenized first, you hold it before held elsewhere, then pet # (' + sorted + ')');
 const big = []; for (let i = 0; i < 8000; i++) big.push({ id: i + 10, owner: me, deed: i % 5 === 0 ? 'Ayes' : null });
 const t0 = Date.now(); TF.counts(w, big); TF.counts(w, big); const ms = Date.now() - t0;
-ok(ms < 200, '8,000 pets classified twice stays cheap (' + ms + 'ms)');
+ok(ms < WC.cap(200), '8,000 pets classified twice stays cheap (' + ms + 'ms, ' + WC.note() + ')');
 const v2 = fs.readFileSync(path.join(__dirname, '..', 'js', 'v2.js'), 'utf8');
 ok(/fS === 'tok'/.test(v2) && /noTok/.test(v2) && /\|t' \+ tokKind\(\)/.test(v2) && /fTok/.test(v2), 'v2.js: sort, filter, paging key and control wired');
 ok(/fS === 'weird'/.test(v2) && /DS_SORTS = \[\['recent'/.test(v2) && /'weird', 'Weird first'/.test(v2), 'Weird sort on My Pets and the discard pile stays');

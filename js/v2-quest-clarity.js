@@ -69,7 +69,7 @@
     else out.bWhy = why;
     if (!R.questOn || !R.questOn(b)) out.qWhy = 'quests not open';
     else if (!R.isMythic(p)) out.qWhy = 'not Mythic';
-    else { var I = R.questInfo(w, p, b) || {};
+    else { var I = (window.V2Own && V2Own.questState ? V2Own.questState(p, b) : R.questInfo(w, p, b)) || {}; /* never questInfo per pet: it sorts every look copy */
       if (I.away) { out.quest = I.away.end - b + (R.QUESTS[I.away.code].len / 2); out.qWhy = 'away: ' + I.away.name + ', home in ' + fmt(I.away.left) + ' blocks, then Nap Time'; }
       else if (I.napUntil) { out.quest = I.napUntil - b; out.qWhy = 'Nap Time'; }
       else out.quest = 0; }
@@ -85,7 +85,7 @@
     if (dipPending()[p.id]) return '<small class="qc-dipped">💦 dip waiting to confirm</small>';
     if (I.why || dipCapWhy(p, b)) return ''; return '<button type="button" class="qc-dip" data-dip="' + p.id + '" title="Burn ' + I.cost + ' XCPETS: cooldown ' + fmt(I.left) + ' → ' + fmt(I.after) + ' blocks">🛁 DIP ' + I.cost + '</button>'; }
   /* pets with a pet:dip burn sent but not confirmed yet (sendBlock refuses a second one; the buttons say so before anyone presses) */
-  function dipPending() { var o = {}, U = window.V2UI; try { (U && U.myPendingTags ? U.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
+  function dipPending() { var o = {}, U = window.V2UI; try { (window.V2Mock && V2Mock.myPendingTags ? V2Mock.myPendingTags() : window.V2UI && V2UI.myPendingTags ? V2UI.myPendingTags() : []).forEach(function (g) { var m = /^pet:dip:(\d+)$/.exec(String(g)); if (m) o[m[1]] = 1; }); } catch (e) { } return o; }
   /* dipGo(ids, done): the one Pool Dip path (My cooldowns DIP, the pool sheet in js/v2-motel-match.js, Dip all). Every pet is judged again with
    * dipInfo at the next block; the burns go through V2UI.confirmPlans (sendBlock pre-sign checks, price at the next block). After signing, the pet
    * cannonballs into Gooby's pool (V2Motel.splash). */

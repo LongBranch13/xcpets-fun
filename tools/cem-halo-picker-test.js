@@ -13,6 +13,7 @@
  *  6. the sheet opens in well under a second with 37,000 pets.
  *   node tools/cem-halo-picker-test.js [--shots DIR] */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with the page's load right now (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 function chromium() { for (const p of [process.env.PW, 'playwright-core', 'playwright']) { if (!p) continue; try { return require(p).chromium; } catch (e) {} } throw new Error('playwright not found'); }
@@ -62,7 +63,8 @@ function chanceCheck(ok) { const Lr = require('./lib/load-rules'), vm = require(
 
     /* 2. Add halo, Legendary chip */
     const ms = await page.evaluate(() => window.openSheet('rpl'));
-    ok(ms < 1500, 'the halo sheet opens with 37,000 Discarded pets in ' + Math.round(ms) + ' ms');
+    const fPage = await page.evaluate(WC.PAGE);
+    ok(ms < WC.capAt(1500, fPage), 'the halo sheet opens with 37,000 Discarded pets in ' + Math.round(ms) + ' ms (page ' + fPage.toFixed(1) + 'x slower than quiet)');
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'halo-phone-open.png') }); }
     const leg = await page.evaluate(() => { const S = V2CemSacrifice._sheet(), cnt = document.querySelector('[data-kn="3"]').textContent; document.querySelector('[data-k="3"]').click();
       const Q = S.build(), best = [...document.querySelectorAll('#csacChips [data-qn]')].pop(); best.click(); const I = S.ids(), w = window.T.w;

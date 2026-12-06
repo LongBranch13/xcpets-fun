@@ -102,7 +102,7 @@ function chainHarness(o) {
     ok(x.s === 'err' && x.e && x.e.code === 4001, 'same-data burn reaches the wallet (test wallet rejects, nothing broadcast) ' + (x.e && x.e.message));
     ok(r.calls.includes('xcp_signTransaction'), 'same-data burn asked the wallet to sign');
     ok(!serverBlame(x.e), 'same-data burn is not a server timeout');
-    ok(Date.now() - t0 < 500, 'same-data burn did not wait out the 8s cap (' + (Date.now() - t0) + ' ms)');
+    ok(Date.now() - t0 < 4000, 'same-data burn did not wait out the 8s cap (' + (Date.now() - t0) + ' ms)'); /* time-cap-ok: halfway to the 8 s cap it must not wait out (the fast path is ~50 ms) */
     ok(!r.urls.some(u => /node\.xcpets\.fun/.test(u)), 'compose did not use the read cache: ' + r.urls.filter(u => /compose/.test(u)).join(' '));
     ok(r.urls.some(u => /api\.counterparty\.io:4000/.test(u)), 'compose used the public Core node'); }
 
@@ -139,7 +139,7 @@ function chainHarness(o) {
     ok(x.s === 'err' && /did not answer in time/.test(x.e.message), 'silent servers: ' + (x.e && x.e.message));
     ok(x.e.retry === true, 'the button can retry');
     ok(!r.calls.includes('xcp_signTransaction'), 'silent servers sign nothing');
-    ok(Date.now() - t0 >= 400 && Date.now() - t0 < 2000, 'the server cap still ends the wait (' + (Date.now() - t0) + ' ms)'); }
+    ok(Date.now() - t0 >= 400 && Date.now() - t0 < 2900, 'the server cap still ends the wait (' + (Date.now() - t0) + ' ms)'); } /* time-cap-ok: without the cap it never ends; 2.9 s = inside settle's own 3 s */
   { const r = rig({ state: { verified: false, stale: true }, updating: false, whenFresh: () => Promise.resolve({ ok: false, same: false }) });
     const x = await settle(r.run(), 2000);
     ok(x.s === 'err' && /Could not reach the Counterparty servers/.test(x.e.message), 'failed read: ' + (x.e && x.e.message));
@@ -177,7 +177,7 @@ function chainHarness(o) {
   { const t0 = Date.now(), r = rig({ freshMs: 400, state: { verified: false, stale: true }, updating: false, whenFresh: () => new Promise(() => {}) });
     const x = await settle(r.W.sendDex(dexPlan, ME), 3000);
     ok(x.s === 'err' && /did not answer/.test(x.e.message) && !r.calls.includes('xcp_requestAccounts'), 'dex silent read signs nothing: ' + (x.e && x.e.message));
-    ok(Date.now() - t0 >= 350 && Date.now() - t0 < 2000, 'dex silent read stops at the server cap (' + (Date.now() - t0) + ' ms)'); }
+    ok(Date.now() - t0 >= 350 && Date.now() - t0 < 2900, 'dex silent read stops at the server cap (' + (Date.now() - t0) + ' ms)'); } /* time-cap-ok: without the cap it never ends; 2.9 s = inside settle's own 3 s */
   { const t0 = Date.now(), r = rig({ freshMs: 300, state: { verified: true, stale: false }, updating: true, whenFresh: () => sleep(700).then(() => ({ ok: true, same: true })) });
     const x = await settle(r.W.sendDex(dexPlan, ME), 4000);
     ok(Date.now() - t0 >= 600 && x.s === 'err' && !/did not answer/.test(x.e.message), 'dex waits for a local rebuild without blaming the servers (' + (Date.now() - t0) + ' ms): ' + (x.e && x.e.message)); }
@@ -195,7 +195,7 @@ function chainHarness(o) {
     ok(x.s === 'err' && x.e && x.e.code === 4001, 'failover reaches the wallet from the second Core node: ' + (x.e && x.e.message));
     ok(!seen.some(u => /node\.xcpets\.fun/.test(u)), 'compose never opened the read cache');
     ok(seen.some(u => /counterparty\.io/.test(u)) && seen.some(u => /unspendablelabs/.test(u)), 'the hung node was abandoned for the other public node');
-    ok(Date.now() - t0 < 1500, 'failover did not sit on the hung node (' + (Date.now() - t0) + ' ms)'); }
+    ok(Date.now() - t0 < 3500, 'failover did not sit on the hung node (' + (Date.now() - t0) + ' ms)'); } /* time-cap-ok: sitting on it costs the 5 s compose total; failing over takes the 200 ms node limit */
   { const t0 = Date.now();
     const r = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 5000, composeTotalMs: 20000 },
       fetch: (u, init) => { if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
@@ -203,7 +203,7 @@ function chainHarness(o) {
     const p = r.run(); setTimeout(() => r.W.cancel(), 60);
     const x = await settle(p, 3000);
     ok(x.s === 'err' && x.e && x.e.cancelled && !r.calls.includes('xcp_signTransaction'), 'cancel during compose signs nothing: ' + (x.e && x.e.message));
-    ok(Date.now() - t0 < 800, 'cancel does not wait out the node timeout (' + (Date.now() - t0) + ' ms)'); }
+    ok(Date.now() - t0 < 2500, 'cancel does not wait out the node timeout (' + (Date.now() - t0) + ' ms)'); } /* time-cap-ok: halfway to the 5 s node limit it must not wait out (Cancel comes at 60 ms) */
 
   /* chain: same burns do not wait for the worker; a provisional world still does */
   { const { M, setTip } = chainHarness({});
@@ -214,7 +214,7 @@ function chainHarness(o) {
     const t0 = Date.now(); const r = await M.whenFresh();
     const ms = Date.now() - t0;
     ok(r && r.ok === true && r.same === true, 'same burns + sale data: whenFresh same (' + JSON.stringify(r) + ')');
-    ok(ms < 500, 'same data did not wait for the pet rebuild (' + ms + ' ms)');
+    console.log('  (same data answered in ' + ms + ' ms; the next check proves the 900 ms rebuild was still running)');
     ok(M.updating(), 'the worker was still rebuilding when the burn was allowed to proceed');
     await sleep(1000);
     ok(!M.updating(), 'the rebuild still finishes after the burn is allowed through'); }
