@@ -127,9 +127,10 @@
       for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++) { var key = g[y] && g[y][x]; if (key) out.push([x, y, HS.PAL[key] || key]); } return out.length ? { w: 32, h: 32, px: out } : null; } catch (e) { return null; } }
   /* the lyre's plucks (same notes as the Pantheon stage), only when the player has sound on */
   var actx = null;
-  function pluck(i) { try { if (!(root.V2Sfx && root.V2Sfx.on && root.V2Sfx.on())) return; var Ctx = root.AudioContext || root.webkitAudioContext; if (!Ctx) return;
-      actx = actx || (root.V2Sfx.ctx && root.V2Sfx.ctx()) || new Ctx(); var f = [523.25, 587.33, 659.25, 783.99, 880][i % 5], t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.08, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9); o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.95); } catch (e) { } }
+  /* one sound switch (Dec 4 2026): V2Sound (xc-select.js, on every page) decides, so pages without v2-sfx.js play the lyre too */
+  function pluck(i) { try { var S = root.V2Sound; if (!(S ? S.on('fx') : root.V2Sfx && root.V2Sfx.on && root.V2Sfx.on())) return; var Ctx = root.AudioContext || root.webkitAudioContext; if (!Ctx) return;
+      actx = actx || (S && S.ctx && S.ctx()) || (root.V2Sfx && root.V2Sfx.ctx && root.V2Sfx.ctx()) || new Ctx(); if (!actx) return; var f = [523.25, 587.33, 659.25, 783.99, 880][i % 5], t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.08, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9); o.connect(g); g.connect((S && S.out && S.out()) || actx.destination); o.start(t0); o.stop(t0 + 0.95); } catch (e) { } }
 
   /* ------------------------------------------------------------------ the pop-up */
   function reduced() { try { return root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
