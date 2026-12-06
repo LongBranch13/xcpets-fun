@@ -12,7 +12,8 @@ files.filter(f => /-test\.(js|mjs)$/.test(f)).forEach(f => fs.readFileSync(f, 'u
   if (/^\s*(\*|\/\/|\/\*)/.test(l) || !/\.launch\(/.test(l) || /launch-guard-ok/.test(l)) return;
   const m = /\.launch\((.*?)\)\s*[,;)]/.exec(l), arg = m ? m[1].trim() : null; if (arg == null) return;
   /* no options, {}, or "CHROME ? {...} : {}" alone: Playwright's own browser whenever CHROME is unset (run-tests never sets it) */
-  if (!arg || /^\{\s*\}$/.test(arg) || (/\?/.test(arg) && /:\s*\{\s*\}$/.test(arg) && !/Object\.assign/.test(arg))) bad.push(path.relative(T, f) + ':' + (i + 1));
+  /* Dec 4 2026: an inline options object with no browser path ({ args: ['--no-sandbox'] }) is Playwright's own browser too (status-chip-test) */
+  if (!arg || /^\{\s*\}$/.test(arg) || (/\?/.test(arg) && /:\s*\{\s*\}$/.test(arg) && !/Object\.assign/.test(arg)) || (/^\{[^}]*\}$/.test(arg) && !/executablePath|channel/.test(arg))) bad.push(path.relative(T, f) + ':' + (i + 1));
 }));
 ok(!bad.length, 'every browser launch in tools/ names a real browser (launchOpts)' + (bad.length ? ': ' + bad.join(', ') : ''));
 const { launchOpts } = require('./lib/chrome'); const o = launchOpts();
