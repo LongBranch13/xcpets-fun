@@ -12,7 +12,8 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 function md5(buf) { return crypto.createHash('md5').update(buf).digest('hex'); }
 function gitFile(f) { return cp.execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, maxBuffer: 64e6 }) /* js/v2-rules.js passed 1 MB (Node's default maxBuffer) on Dec 3 2026: ENOBUFS */; }
-const RULES = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/config.js'];
+/* Dec 3 2026: rjs/burn-core.js left this list: it is the pre-sign checker (compose check, fee cap), not a replay rule file (not in the rules signature or tools/fixtures/rules-pin.json), and wallet fixes change it */
+const RULES = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/config.js'];
 console.log('rule MD5 versus origin/main');
 RULES.forEach(f => {
   const now = md5(fs.readFileSync(path.join(ROOT, f))), was = md5(gitFile(f));

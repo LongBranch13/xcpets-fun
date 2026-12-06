@@ -71,7 +71,7 @@
   /* hotfix-chain: chained burns. The compose node does not see our own just-broadcast (unconfirmed) burns, so burn 3 could be built on an
    * input that burn 1 or 2 already spent -> the wallet's broadcast is rejected as a double-spend ('Wallet error.'). We remember every input we
    * spent this session and pass exclude_utxos; if that leaves no confirmed input, we spend the previous burn's change with inputs_set. */
-  var spent = [], lastChange = null, SPENT_MS = 3 * 3600e3;
+  var spent = [], lastChange = null, SPENT_MS = 48 * 3600e3, SPENT_FREE_MS = 3 * 3600e3; /* money-path #8 (Dec 3 2026): a cheap burn can wait many hours. A spent coin is kept until its burn confirms or mempool.space no longer knows it (gone); 3 h only for coins with no tracked tx, 48 h as the last resort */
   function rd(h, o, n) { return h.slice(o * 2, (o + n) * 2); }
   function le(hex) { return hex.match(/../g).reverse().join(''); }
   function decodeTx(hex) {
@@ -85,16 +85,21 @@
   /* hotfix-compose (2026-10-15): exclusions are only for OUR still-unconfirmed burns. Drop an entry once its burn is confirmed (tracker), after 3 h,
    * and keep at most MAX_EX so the compose URL stays short; chainClear() wipes them after a failed compose. */
   var MAX_EX = 30, CHAIN_CAP = 20; /* feed-chain (2026-10-27): our own burns may chain on their unconfirmed change up to 20 in a row (Bitcoin's ancestor limit is 25) */
+  /* a tracked burn mempool.space has not known for 30+ min (goneAt) is gone: its coins are free again */
+  function goneTx() { var o = {}, t = Date.now(); try { tracker.list().forEach(function (x) { if (x.status !== 'confirmed' && x.goneAt && t - x.goneAt > 30 * 60e3) o[x.txid] = 1; }); } catch (e) { } return o; }
   function confirmedTx() { var o = {}; try { tracker.list().forEach(function (x) { if (x.status === 'confirmed') o[x.txid] = 1; }); } catch (e) { }
     /* fix (2026-10-17): the tracker is never polled, so also treat any burn already in the confirmed chain rows as confirmed (the pending count used to clear only after 3 h) */
     try { ((window.V2Mock && V2Mock.state().rows) || []).forEach(function (r) { if (r && r.tx_hash) o[r.tx_hash] = 1; }); } catch (e) { } return o; }
-  function live() { var t = Date.now(), c = confirmedTx(); spent = spent.filter(function (x) { return t - x.at < SPENT_MS && !(x.tx && c[x.tx]); }).slice(-MAX_EX);
-    if (lastChange && (t - lastChange.at >= SPENT_MS || c[lastChange.u.split(':')[0]])) lastChange = null; return spent.map(function (x) { return x.u; }); }
+  function live() { var t = Date.now(), c = confirmedTx(), g = goneTx(); spent = spent.filter(function (x) { return t - x.at < (x.tx ? SPENT_MS : SPENT_FREE_MS) && !(x.tx && (c[x.tx] || g[x.tx])); }).slice(-MAX_EX);
+    if (lastChange && (t - lastChange.at >= SPENT_MS || c[lastChange.u.split(':')[0]] || g[lastChange.u.split(':')[0]])) lastChange = null; return spent.map(function (x) { return x.u; }); }
   function chainClear() { spent = []; lastChange = null; saveSpent(); }
   /* build 2 (2026-10-16): the spent-input list survives a reload (per network + address) so Continue after a reload does not rebuild on spent inputs */
   var spentAddr = null; function spentKey(a) { return 'xcpets-v2-spent-' + NET + '-' + a; }
   function saveSpent() { if (!spentAddr) return; try { if (spent.length || lastChange) store.setItem(spentKey(spentAddr), JSON.stringify({ spent: spent, lastChange: lastChange })); else store.removeItem(spentKey(spentAddr)); } catch (e) { } }
   function loadSpent(a) { if (spentAddr === a) return; spentAddr = a; try { var o = JSON.parse(store.getItem(spentKey(a)) || 'null'); if (o && Array.isArray(o.spent)) { var have = {}; spent.forEach(function (x) { have[x.u] = 1; }); o.spent.forEach(function (x) { if (x && x.u && !have[x.u]) spent.push(x); }); if (!lastChange && o.lastChange) lastChange = o.lastChange; } } catch (e) { } live(); saveSpent(); }
+  function unconfCoin(addr) { return withTimeout(F(CFG.mempoolApi + '/address/' + encodeURIComponent(addr) + '/utxo').then(function (r) { if (!r || !r.ok) return null; return r.json().then(function (u) { return Array.isArray(u) ? u.some(function (x) { return x && x.status && x.status.confirmed === false; }) : null; }); }), 8000, 'utxo read timed out').catch(function () { return null; }); }
+  function waitOrFee(addr, e, friendly) { if (ownWaiting()) return Promise.reject(confirmErr()); return unconfCoin(addr).then(function (u) { throw u === false ? friendly(e) : confirmErr(); }); }
+  function ownWaiting() { if (pendingChain() > 0) return true; try { var M = win.V2Mock || (typeof window !== 'undefined' ? window.V2Mock : null); return !!(M && M.myPending && M.myPending(spentAddr || undefined).length); } catch (e) { return false; } }
   function pendingChain() { live(); var o = {}; spent.forEach(function (x) { if (x.tx) o[x.tx] = 1; }); return Object.keys(o).length; }
   function noteSent(res, txid) {
     try { var d = decodeTx(res.rawtransaction), t = Date.now(); d.ins.forEach(function (u) { spent.push({ u: u, at: t, tx: txid }); });
@@ -325,8 +330,10 @@
         if (e && e.cancelled) throw e;
         if (!e.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e.message) && !allowUnconf) {
           /* burn-wait-confirm: no confirmed coin left. Stop with the wait note (nothing composed on unconfirmed change) unless 'Try anyway'. */
-          if (chained && !plainRetry) { if (pendingChain() > 0) throw confirmErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { if (!e3.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e3.message)) throw confirmErr(); throw friendly(e3); }); }
-          throw confirmErr(); }
+          if (chained && !plainRetry) { if (pendingChain() > 0) throw confirmErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { if (!e3.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e3.message)) return waitOrFee(me, e3, friendly); throw friendly(e3); }); }
+          /* money-path #6 (Dec 3 2026): "still confirming" only when a burn of this wallet is on its way or mempool.space shows an
+           * unconfirmed coin; a wallet with no spendable BTC at all gets the fee message (it used to be told to wait for a burn it never sent) */
+          return waitOrFee(me, e, friendly); }
         if (!e.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e.message)) return (lastChange ? call(i, 'change').catch(function () { return call(i, 'unconf'); }) : call(i, 'unconf')).catch(function (e2) {
           if (chained && !plainRetry) { if (pendingChain() > 0) throw waitErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { throw friendly(e3); }); } throw friendly(e2); });
         if (e.retryable) { errs.push(host(urls[i]) + ': ' + e.message); return go(i + 1); }
@@ -517,6 +524,22 @@
       var VB0 = mockState();
       if (VB0 && !VB0.balanceAt && Number(plan && plan.amount) > 0 && window.V2Mock && window.V2Mock.readBalance) return window.V2Mock.readBalance({ force: true }).then(goBal, goBal);
       return goBal(); }, function (e) { cancelWait = []; throw e; }); }
+  /* money-path #7 (Dec 3 2026): Counterparty builds a burn against the CONFIRMED balance, so two burns sent in the same block can both be
+   * signed while only the first fits: the second is refused on chain and its BTC fee is lost. Before the wallet opens: balance (re-read
+   * when this wallet sent something since the last read) minus this wallet's burns still on their way (tracker amounts) must cover the
+   * burn. Before refusing, the waiting list is checked once more with mempool.space. No balance known = no new refusal here. */
+  function waitingAmt(addr) { var n = 0, g = goneTx(), t0 = Date.now(); try { tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed' && !g[t.txid] && (!t.from || t.from === addr) && !(t.at && t0 - t.at > 24 * 3600e3) && Number(t.amount) > 0 && !t.asset) n += Number(t.amount); }); } catch (e) { } return n; }
+  function sentSince(addr, at) { try { return tracker.list().some(function (t) { return t && (!t.from || t.from === addr) && t.at > at; }); } catch (e) { return false; } }
+  function enoughLeft(addr, plan) { var amt = Number(plan && plan.amount) || 0, M = win.V2Mock || (typeof window !== 'undefined' ? window.V2Mock : null);
+    if (!(amt > 0) || plan.kind || !M || !M.state) return Promise.resolve();
+    var VS = M.state(), re = VS && VS.balanceAt && sentSince(addr, VS.balanceAt) && M.readBalance ? M.readBalance({ force: true }).catch(function () { }) : Promise.resolve();
+    return re.then(function () { var S2 = M.state(); if (!S2 || !S2.balanceAt || !(Number(S2.balance) >= 0)) return;
+      function over() { return amt + waitingAmt(addr) > Number(S2.balance) + 1e-8; }
+      if (!over()) return; pollAt = 0; return pollPending().catch(function () { }).then(function () { if (!over()) return; var wa = waitingAmt(addr);
+        var e = new Error('Not enough XCPETS left for this burn: you have ' + fmtAmt(S2.balance) + ' XCPETS, and your burns still on their way use ' + fmtAmt(wa) + '. This one needs ' + fmtAmt(amt) + '. Nothing was signed or sent. Wait for the next block, then try again.'); e.retry = true; e.waitBalance = true; throw e; }); }); }
+  function fmtAmt(n) { n = Math.round(Number(n) * 1e4) / 1e4; return n.toLocaleString ? n.toLocaleString('en-US') : String(n); }
+  /* the published view (server-built world whose rules signature matches this page) is the trusted base on view pages: one rule for burns and orders */
+  function viewOk(VS) { return !!(VS && VS.view && !VS.stale && window.V2Split); }
   function send0(plan, viewed, onTry, g0, freshSame, checked) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); if (g0 == null) g0 = cancelGen; if (g0 !== cancelGen) return Promise.reject(cancelErr());
     /* family-tree-fix (2026-10-19): no burn tag may be built from an incomplete replay. js/v2-chain.js only sets verified after every block hash
      * checked out; until then refuse before connecting/composing (nothing is signed or sent). */
@@ -552,6 +575,8 @@
     return getWallet().then(function (w) {
       if (viewed && viewed !== w.address) { var e = new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + '). Reload to view the connected wallet.'); e.reload = true; throw e; }
       if (pendingChain() >= CHAIN_CAP) { var ec = new Error(CHAIN_CAP + ' of your burns are still waiting for their first confirmation (Bitcoin allows about 25 unconfirmed in a row). Wait for the next block, then press Continue.'); ec.chainCap = true; throw ec; }
+      return enoughLeft(w.address, plan).then(function () {
+      if (g0 !== cancelGen) throw cancelErr();
       if (onTry) onTry(0, 0, 'fee');
       var fee; return feeRate().then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) { return gateCheck('burn', judge, fee).then(function () { return res; }); }).then(function (res) {
         var fi = feeInfo(res, fee); if (onTry) onTry(0, 0, 'sign', fi); else feeToast(fi, plan && (plan.label || plan.tag));
@@ -564,6 +589,7 @@
           noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent', from: w.address });
           return { txid: r.txid, composed: res };
         });
+      });
       });
     }).then(done, function (e) { release(); if (e && e.code === -32005) { var b = busyErr(); b.raw = e.message; throw b; } throw e; });
   }
@@ -615,9 +641,12 @@
     for (i = 0; i < l.length; i++) { t = l[i]; if (t.status !== 'confirmed' && ((t.at && now - t.at > OLD_MS) || (t.goneAt && now - t.goneAt > GONE_MS) || (t.maybe && t.status === 'sent' && t.goneAt && t.at && now - t.at > MAYBE_MS))) { changed = true; continue; } next.push(t); }
     if (changed) tracker.save(next); return changed; }
   function dismissPending(txid) { var l = tracker.list().filter(function (t) { return t.txid !== txid; }); tracker.save(l); return l; }
+  /* money-path #5 (Dec 3 2026): only js/v2.js pages polled the tracker, so a burn sent on the pet, cemetery or shop page stayed "on its
+   * way" after it confirmed. Every page with this wallet module now polls while the tracker holds a burn that is not confirmed. */
+  var autoT = null; function autoPoll() { try { if (autoT || !win.document || typeof win.setInterval !== 'function') return; autoT = win.setInterval(function () { try { if (tracker.list().some(function (t) { return t && t.status !== 'confirmed'; })) pollPending(); } catch (e) { } }, 65000); } catch (e) { } }
   function pollPending() { if (pollP || Date.now() - pollAt < 60000) return pollP || Promise.resolve(0); pollAt = Date.now(); sweepPending();
     var VS = window.V2Mock && window.V2Mock.state && window.V2Mock.state(), tipN = VS && (VS.chainTip || VS.tip) || 0, goneNow = {}; /* api-hardening: recheck burns < 6 deep (reorg) */
-    pollP = tracker.poll(function (txid) { return F('https://mempool.space/api/tx/' + encodeURIComponent(txid) + '/status').then(function (r) { return r.ok ? r.json() : r.status === 404 ? { gone: true } : null; })
+    pollP = tracker.poll(function (txid) { return F(CFG.mempoolApi + '/tx/' + encodeURIComponent(txid) + '/status').then(function (r) { return r.ok ? r.json() : r.status === 404 ? { gone: true } : null; })
       .then(function (j) { if (j && j.gone) goneNow[txid] = 1; return j ? (j.gone ? { confirmed: false, seen: false } : { confirmed: !!j.confirmed, block: j.block_height, seen: true }) : null; }, function () { return null; }); }, tipN)
       .then(function (n) { var now = Date.now(), l = tracker.list(), touched = false; l.forEach(function (t) { if (!t || t.status === 'confirmed') return; if (goneNow[t.txid]) { if (!t.goneAt) { t.goneAt = now; touched = true; } } else if (t.goneAt) { delete t.goneAt; touched = true; } }); if (touched) tracker.save(l); if (sweepPending(now)) touched = true; pollP = null; return n || (touched ? 1 : 0); }, function () { pollP = null; return 0; }); return pollP; }
   /* api-hardening (2026-10-27): pets held on UTXOs. A pet token attached to a Bitcoin output (Counterparty attach) still belongs to that output's
@@ -645,7 +674,11 @@
   function sendDex0(plan, viewed, freshSame) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     var VS = mockState();
     if (VS && VS.prod && upd() && !(freshSame && VS.verified && !VS.provisional)) return Promise.reject(new Error('Still updating pets to the latest block. Nothing was sent. Try again in a moment.'));
-    if (VS && VS.prod && !VS.verified) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
+    /* money-path #3 (Dec 3 2026): the same view rule as a burn (viewOk). On the published view, verified is set only by this device's own
+     * check, which never starts when the game server's check is ready, so every shop buy / list / gift / mint was refused with "reload"
+     * (a reload landed in the same state). The order itself is still checked field by field (dexCheck) and Counterparty refuses a token
+     * the wallet does not hold. */
+    if (VS && VS.prod && !VS.verified && !viewOk(VS)) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now(); function release() { if (signing === mine) signing = 0; }
     return getWallet().then(function (w) {
@@ -654,7 +687,7 @@
         /* buy-fix 2026-10-24: a node says "No UTXOs found" when the wallet's only bitcoin is unconfirmed change (e.g. from a burn/order still in the
          * mempool). Like the burn flow, read the address's UTXOs from mempool.space and retry once with inputs_set + allow_unconfirmed_inputs. */
         function noUtxo() { return errs.length && errs.every(function (e) { return /no utxos/i.test(e); }); }
-        function retryUtxos() { tried = true; return F('https://mempool.space/api/address/' + encodeURIComponent(w.address) + '/utxo').then(function (r) { return r.json(); }).then(function (u) {
+        function retryUtxos() { tried = true; return F(CFG.mempoolApi + '/address/' + encodeURIComponent(w.address) + '/utxo').then(function (r) { return r.json(); }).then(function (u) {
             u = (Array.isArray(u) ? u : []).filter(function (x) { return x && /^[0-9a-f]{64}$/.test(x.txid) && x.value > 1000; });
             if (!u.length) throw new Error('This wallet has no bitcoin to pay the network fee. Add a little BTC to ' + w.address + ' and try again. Nothing was sent.');
             extra = '&inputs_set=' + encodeURIComponent(u.map(function (x) { return x.txid + ':' + x.vout; }).join(',')) + '&allow_unconfirmed_inputs=true'; errs = []; return go(0); }); }
@@ -859,6 +892,7 @@
     try { ph = !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) || (win.innerWidth || 1000) <= 600; } catch (e) { }
     var href = ''; try { href = String(win.location.href).replace(/[?&]cc=1/, ''); } catch (e) { }
     return { here: here, phone: !here && ph, label: label(), store: STORE, wonder: WONDER, casa: 'casatookan://browse/' + encodeURIComponent(href) }; }
-  return { ways: ways, askBig: bigSheet, _bigAsk: bigAsk, _bigSent: bigSent, signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
+  autoPoll();
+  return { _enoughLeft: enoughLeft, _waitingAmt: waitingAmt, ways: ways, askBig: bigSheet, _bigAsk: bigAsk, _bigSent: bigSent, signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });
