@@ -152,6 +152,19 @@
     b.forEach(function (x) { if (cur.length && !fits(cur.concat([x]))) { out.push(url(cur)); cur = []; } cur.push(x); });
     if (cur.length) out.push(url(cur)); return out;
   }
+  /* startSheet(cur) (Dec 3 2026, player run: the plan-mode link opened two plain browser boxes, confirm() then prompt()): one game sheet
+   * that asks which wallet to plan for, filled with the address this page shows. Start checks it (same check as start) and says why inline. */
+  function startSheet(cur) { var o = sheet('<h2>📲 Plan on this phone</h2><p class="xh-t">Pick burns here, then scan one code on your computer and sign them there in your wallet.</p>' +
+      '<p class="xh-s">Your wallet address (the one in XCP Wallet or Wonder Wallet on your computer):</p>' +
+      '<input type="text" data-xh-addr autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;box-sizing:border-box;font:inherit;font-size:14px;padding:8px;border:2px solid #000;background:#0b1020;color:#fff" value="' + esc(cur || '') + '" placeholder="bc1… or 1…">' +
+      '<p class="xh-s" data-xh-msg hidden style="color:#ffc93c"></p>' +
+      '<div class="xh-b"><button type="button" class="xh-go" data-xh-begin>Start planning</button><button type="button" data-xh-close>Cancel</button></div>');
+    o.setAttribute('aria-label', 'Plan on this phone');
+    var inp = o.querySelector('[data-xh-addr]'), msg = o.querySelector('[data-xh-msg]');
+    o.querySelector('[data-xh-begin]').onclick = function () { var e = start(inp.value); if (e) { msg.textContent = e; msg.hidden = false; } };
+    inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') o.querySelector('[data-xh-begin]').click(); });
+    if (!cur) try { inp.focus(); } catch (e) { }
+    return o; }
   function oneMsg(h, t) { sheet('<h2>' + h + '</h2><p class="xh-t">' + t + '</p><div class="xh-b"><button type="button" class="xh-go" data-xh-close>OK</button></div>'); }
   /** show(title, plans): add this burn (or batch) to the phone's list, then show the code for the whole list. Returns true when added. */
   function show(title, plans) {
@@ -261,5 +274,5 @@
   /* plan mode counts as "your own pets" for the page (v2-view.js viewOnly asks XcpHandoff.on()); mark it on <html> for styling */
   try { if (on()) d.documentElement.classList.add('handoff'); } catch (e) { }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
-  w.XcpHandoff = { list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar, _warnText: warnText };
+  w.XcpHandoff = { startSheet: startSheet, list: list, listSheet: listSheet, on: on, can: can, start: start, stop: stop, show: show, intercept: intercept, plain: plain, planAddr: planAddr, pending: pending, _encode: encode, _encodeBatches: encodeBatches, _codes: codes, _decode: decode, _bar: bar, _warnText: warnText };
 })(typeof self !== 'undefined' ? self : this);
