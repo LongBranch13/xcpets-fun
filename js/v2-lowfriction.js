@@ -44,8 +44,8 @@
     '.lf-p .ow{font-size:10px;color:#9fd3ff;max-width:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lf-row[hidden]{display:none}' +
     '.lf-ghost{position:fixed;z-index:99980;pointer-events:none;opacity:.9;transform:translate(-50%,-60%) scale(1.1)}' +
     '.lf-hint{font-size:11px;opacity:.75;text-align:center;margin-top:2px}' +
-    '.lf-acts{display:flex;gap:4px;justify-content:center;margin-top:4px;flex-wrap:wrap}.lf-acts button{font:inherit;font-size:12px;font-weight:700;min-height:34px;min-width:40px;padding:3px 10px;border-radius:8px;border:2px solid #000;background:#1f2d23;color:var(--ink,#e9fbe9);cursor:pointer}' +
-    '.lf-acts button[aria-disabled="true"]{opacity:.4;cursor:not-allowed}.lf-acts button:hover{border-color:#3ddc84}.lf-acts .lf-quest{background:#c9a7ff;color:#16141f}.lf-acts .lf-quest:hover{border-color:#000;filter:brightness(1.08)}' +
+    '.lf-acts{display:flex;gap:4px;justify-content:center;margin-top:4px;flex-wrap:wrap}.lf-acts button{font:inherit;font-size:12px;min-height:34px;min-width:40px;padding:3px 7px;border-radius:8px;border:2px solid #000;background:#1f2d23;color:var(--ink,#e9fbe9);cursor:pointer}' +
+    '.lf-acts button[aria-disabled="true"]{opacity:.4;cursor:not-allowed}.lf-acts button:hover{border-color:#3ddc84}' +
     '@media (max-width:520px){.lf-drop{font-size:13px;bottom:6px;padding:6px 10px}.lf-c{min-height:36px}}';
     document.head.appendChild(s); }
   function W() { var u = U(); try { return u && u.world ? u.world() : null; } catch (e) { return null; } }
@@ -162,26 +162,17 @@
     function end() { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', end); if (g) { g.remove(); setTimeout(function () { st.dragged = false; }, 0); } if (hot) { hot = false; target(false); } }
     function up(ev) { var t = g ? at(ev.clientX, ev.clientY) : false, was = !!g; end(); if (was && t) sceneTap(); }
     document.addEventListener('pointermove', mv, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', end); }
-  /* --- one-tap button on each My Pets card ---
-   * Dec 6 2026 (Jake: "i dont like these buttons"): every card had three unlabelled icons (🍼 feed, greyed on every fed pet; 💞 breed; 🧹 Daily
-   * chores, which is for ALL pets and already a full button above the list). Now a card shows at most ONE labelled button, only when it does
-   * something for this pet now: "🍼 Feed · price" on your hungry pet (play), "💞 To the Nest" on your pet at Gooby's (breed), "🗺️ Quest ready" on your Mythic that can start a quest now. Breed, Gear,
-   * Battle and Quest stay one tap away on the pet's quick sheet (tap the card). */
-  /* QUEST READY (Jake Dec 6 2026: "i like the quest bar ... it just needs better placement and look. maybe move it where the 3 buttons at the
-   * bottom left are"): the bar sat on EVERY Mythic because it only asked "is it a Mythic". Now it is the card's bottom-left button, only on your
-   * Mythic that can start a quest at the next block (quests on, not away or resting, not a community pet or zombie). It opens the pet's quick
-   * sheet with SEND ON A QUEST (Jake likes that pop-up). View-only pages show it too: the sheet then says to connect the wallet. */
-  function questable(w, p) { var V = window.V2Rules, u = U(), nb = ((u.S && u.S().tip) || w.tip || 0) + 1; if (!u.ME || !V2Own.isLiving(p, u.ME) || p.community || !(p.stage >= 5 || p.mythicCare) || (p.zombie && !p.zombie.end)) return false;
-    try { return !!(V && V.questOn && V.questOn(nb) && !(V.questBusyWhy && V.questBusyWhy(p, nb)) && !(V.questNap && V.questNap(p, nb))); } catch (e) { return false; } }
-  function cardActs() { var box = $('pets'), w = W(); if (!box || !w) return; css(); var brd = mode() === 'breed';
-    box.querySelectorAll('.pet.card[data-pid]').forEach(function (c) { var p = w.byId[c.dataset.pid], r = c.querySelector(':scope > .lf-acts'); if (!p || p.dead || p.released) { if (r) r.remove(); return; }
-      var eat = !whyBowl(w, p) && (!window.V2Own || !V2Own.canEat || V2Own.canEat(p, U().ME)), act = brd ? (owns(p) && !vo() ? 'breed' : '') : eat ? 'feed' : questable(w, p) ? 'quest' : '', k = act + (act === 'feed' ? '|' + (p.nextMeal || '') : '');
-      if (!act) { if (r) r.remove(); return; } if (r && r.dataset.k === k) return; if (!r) { r = document.createElement('div'); r.className = 'lf-acts'; c.appendChild(r); } r.dataset.k = k;
-      r.innerHTML = act === 'quest' ? '<button type="button" class="lf-quest" data-lfa="quest" aria-label="Quest ready: send #' + p.id + ' on a quest">🗺️ Quest ready</button>' : act === 'feed' ? '<button type="button" data-lfa="feed" aria-label="Feed #' + p.id + '">🍼 Feed' + (p.nextMeal ? ' · ' + Number(p.nextMeal).toLocaleString('en-US') : '') + '</button>'
-        : '<button type="button" data-lfa="breed" aria-label="Put #' + p.id + ' in the Nest">💞 To the Nest</button>'; }); }
+  /* --- one-tap buttons on each My Pets card --- */
+  function cardActs() { var box = $('pets'), w = W(); if (!box || !w) return; css(); var dc = $('dcBtn'), dcOk = !!(dc && !dc.disabled);
+    box.querySelectorAll('.pet.card[data-pid]:not(.shell)').forEach(function (c) { var p = w.byId[c.dataset.pid]; if (!p || p.dead || p.released) return; var k = (p.hungry ? 'h' : 'f') + (owns(p) ? 'o' : 'v') + (dcOk ? 'c' : ''), r = c.querySelector(':scope > .lf-acts');
+      if (r && r.dataset.k === k) return; if (!r) { r = document.createElement('div'); r.className = 'lf-acts'; c.appendChild(r); } r.dataset.k = k;
+      var fw = whyBowl(w, p), bw = owns(p) ? null : 'Only the owner can breed a pet', cw = dcOk ? null : 'Daily chores are not open right now';
+      r.innerHTML = '<button type="button" data-lfa="feed" aria-label="Feed #' + p.id + (fw ? ': ' + esc(fw) : '') + '" title="' + esc(fw || 'Feed #' + p.id + (p.nextMeal ? ' · ' + Number(p.nextMeal).toLocaleString('en-US') : '')) + '"' + (fw ? ' aria-disabled="true"' : '') + '>🍼</button>' +
+        '<button type="button" data-lfa="breed" aria-label="Breed #' + p.id + (bw ? ': ' + bw : '') + '" title="' + esc(bw || 'Breed #' + p.id + ' at Gooby’s') + '"' + (bw ? ' aria-disabled="true"' : '') + '>💞</button>' +
+        '<button type="button" data-lfa="chores" aria-label="Daily chores (all pets)' + (cw ? ': ' + cw : '') + '" title="' + esc(cw || 'Daily chores: WAGMI + feed + spins for all pets, one burn') + '"' + (cw ? ' aria-disabled="true"' : '') + '>🧹</button>'; }); }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.lf-acts [data-lfa]'); if (!b) return; e.stopPropagation(); e.preventDefault(); var c = b.closest('.pet.card[data-pid]'), w = W(), p = w && c && w.byId[c.dataset.pid]; if (!p) return;
     if (b.getAttribute('aria-disabled') === 'true') return toast(b.title); var a = b.dataset.lfa; remember(p.id);
-    if (a === 'feed') return U().feed(p.id); if (a === 'breed') return nest(w, p); if (a === 'quest') { if (window.V2PetSheet && V2PetSheet.open(p.id, e)) return; location.href = 'pet.html?id=' + p.id + '#pcQuests'; } }, true);
+    if (a === 'feed') return U().feed(p.id); if (a === 'breed') return nest(w, p); if (a === 'chores') { var dc = $('dcBtn'); if (dc && !dc.disabled) dc.click(); } }, true);
   /* smart default: on the breed page an empty Nest gets the last pet used, if it can check in */
   var seeded = false; function seed() { if (seeded || mode() !== 'breed' || /^#breed-\d+/.test(location.hash)) return; var a = $('bA'), w = W(), id = Number(get(KL)) || 0; if (!a || !w || !U().ME || !w.pets || !w.pets.length) return; seeded = true; var p = w.byId[id];
     if (!a.value && p && !whyNest(w, p)) { a.value = String(id); U().render(); toast('🥚 Your last pet #' + id + ' is in the Nest. Tap ✕ or another pet to change.'); } }
