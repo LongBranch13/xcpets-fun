@@ -38,6 +38,12 @@ const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.spl
   await pg.waitForFunction(() => /GOLDEN EGG/.test((document.getElementById('dlOv') || {}).textContent || ''), null, { timeout: 8000 }); await pg.waitForTimeout(1600);
   const rv = await pg.textContent('#dlOv'); ok(/#9001/.test(rv) && /Legendary Pepe/.test(rv) && /SEE YOUR EGG/.test(rv), 'reveal: Golden Egg #9001, Legendary Pepe, See your egg');
   if (shots) await pg.screenshot({ path: path.join(shots, 'reveal-golden.png') });
+  /* GEAR CRATES: a claim from ACTIVATE_GEAR_CRATE_BLOCK carries LR.last.crate; the reveal names the piece (stash) or the Gear Dust */
+  await pg.evaluate(() => { const c = V2Loot.chain(); V2Loot.reveal(c, Object.assign({}, STATE.last, { crate: { kind: 'piece', label: 'Laser <Visor>', petId: 9001, slot: 'head' } }), false); });
+  await pg.waitForTimeout(300); const cr = await pg.textContent('#dlOv');
+  ok(/Gear crate: Laser <Visor> for #9001/.test(cr) && /gear stash/.test(cr), 'reveal names the gear crate piece and its pet (escaped)');
+  await pg.evaluate(() => { const c = V2Loot.chain(); V2Loot.reveal(c, Object.assign({}, STATE.last, { crate: { kind: 'dust', dust: 30 } }), false); });
+  await pg.waitForTimeout(300); ok(/Gear crate: \+30 Gear Dust/.test(await pg.textContent('#dlOv')), 'reveal shows a Gear Dust crate');
   await pg.click('#dlOv [data-dl="pet"]'); ok(await pg.evaluate(() => window.DETAIL) === 9001, 'See your egg opens the pet');
   await pg.evaluate(() => { STATE.last = { day: 6791, block: 978101, prize: 'meal3', chest: 'gold', meals: 3, credit: 25.875, petId: null, tier: null, streak: 7 }; });
   await pg.click('[data-loot="open"]'); await pg.waitForTimeout(300); const rv2 = await pg.textContent('#dlOv');
