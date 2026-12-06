@@ -50,7 +50,7 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
    * instead of replaying the whole game a second time. Everything else is checked at both widths as before. */
   const profile = fs.mkdtempSync(path.join(require('os').tmpdir(), 'xcpets-feed-smoke-'));
   const times = [];
-  let ctx = null;
+  let ctx = null, first = true;
   try {
     for (const width of [1280, 390]) {
       ctx = await chromium().launchPersistentContext(profile, Object.assign({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'],
@@ -69,7 +69,10 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
         page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()); });
         const t0 = Date.now();
         await page.goto(origin + '/' + pg.file, { waitUntil: 'domcontentloaded', timeout: 120000 });
-        await page.waitForFunction(pg.ready, null, { timeout: 180000 });
+        /* the first page replays the whole chain once (~100 s locally, about twice that on a 4-job CI runner), so its wait is sized
+         * for that; every later page starts from the saved world and keeps 180 s. */
+        await page.waitForFunction(pg.ready, null, { timeout: first ? 420000 : 180000 });
+        first = false;
         const ms = Date.now() - t0;
         const info = await page.evaluate(() => ({
           pets: window.V2Mock && V2Mock.world ? V2Mock.world().pets.length : 0,

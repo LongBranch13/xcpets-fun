@@ -47,6 +47,10 @@ jobs:
           mkdir -p _site
           rsync -a --exclude _site --exclude .git --exclude previews --exclude templates --exclude node_modules ./ _site/
           node tools/pets-pack.js --compact _site/api/pets.json
+          # Dec 6 2026 (cheap-phone audit): the published scripts go out without comments and indentation (~1/4 fewer bytes for
+          # phones). Lines and code stay exactly as written (checked token by token); rule files are never touched. The repo keeps
+          # the full source. A packer problem never blocks a deploy: the scripts then go out as they are.
+          node tools/site-pack.js _site | tee -a "$GITHUB_STEP_SUMMARY" || echo "::warning::site-pack failed; scripts published unpacked"
           # Dec 3 2026 (alerts audit): which commit of main this deploy is. World watch compares it with main and alerts (and re-runs
           # this deploy) when the newest change has waited 30+ minutes to reach the site (Dec 3: a deploy sat queued ~30 min unseen).
           printf '{"sha":"%s","at":"%s","run":"%s"}\n' "$GITHUB_SHA" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GITHUB_RUN_ID" > _site/deployed.json
