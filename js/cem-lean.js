@@ -39,9 +39,11 @@
   function drainStones() { stoneT = 0; var t0 = Date.now(); while (stoneQ.length && Date.now() - t0 < 10) { var j = stoneQ.shift(); if (j[0].isConnected && window.V2Gravestone) try { V2Gravestone.draw(j[0], j[1]); } catch (e) { } } if (stoneQ.length) stoneT = setTimeout(drainStones, 16); }
   var FAKE_W = { pets: [], byId: {}, items: {}, deeds: {}, cem: { altars: {} }, tip: 0 };
   /* the drawing scripts (the same ones every page uses) load once, after the first screen is up, in order */
-  var artQ = null;
+  var artQ = null, LIST_OK = /^(js|css)\/[\w.-]+\.(js|css)(\?v=[\w-]+)?(#\w+)?$/;
   function art(fn) { if (window.V2Render && V2Render.petFrames) { fn(); return; } if (artQ) { artQ.push(fn); return; } artQ = [fn];
-    var el = $('clArt'), list = el ? el.textContent.trim().split(/\s+/) : [], left = list.length;
+    /* only file paths: a lost </script> once put <script ...> tags into this list (Dec 6 2026), every load asked for 'src="js/...' and
+     * the script heal reloaded the page. tools/lean-lists-test.js checks the lists. */
+    var el = $('clArt'), list = el ? el.textContent.trim().split(/\s+/).filter(function (u) { return LIST_OK.test(u); }) : [], left = list.length;
     function done() { if (--left > 0) return; var q = artQ; artQ = []; q.forEach(function (f) { try { f(); } catch (e) { } }); }
     if (!left) { left = 1; done(); return; }
     list.forEach(function (src) { var t = document.createElement('script'); t.src = src; t.async = false; t.onload = done; t.onerror = done; document.body.appendChild(t); }); }
@@ -90,7 +92,7 @@
    * Only one of them draws at a time: the scene shows on the home screen, the altar on a grave, and each loop stops off screen. */
   var FUN = {}, funQ = {};
   function funJs(key, fn) { if (FUN[key]) return fn(); if (funQ[key]) { funQ[key].push(fn); return; } funQ[key] = [fn];
-    var el = $('clFun'), all = el ? el.textContent.trim().split(/\s+/) : [], list = all.filter(function (u) { return u.split('#')[1] === key; }).map(function (u) { return u.split('#')[0]; }), left = list.length;
+    var el = $('clFun'), all = el ? el.textContent.trim().split(/\s+/).filter(function (u) { return LIST_OK.test(u); }) : [], list = all.filter(function (u) { return u.split('#')[1] === key; }).map(function (u) { return u.split('#')[0]; }), left = list.length;
     function done() { if (--left > 0) return; FUN[key] = 1; var q = funQ[key]; funQ[key] = null; q.forEach(function (f) { try { f(); } catch (e) { if (window.console) console.warn('cem fun', e); } }); }
     if (!left) { left = 1; done(); return; }
     list.forEach(function (src) { if (/\.css(\?|$)/.test(src)) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src; document.head.appendChild(l); done(); return; }
