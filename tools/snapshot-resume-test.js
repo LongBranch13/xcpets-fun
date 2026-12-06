@@ -15,7 +15,11 @@ function knownHashes() { const c = { window: {} }; c.window.window = c.window; c
   /* A tip part way through the chain keeps this under the suite's 600 s limit as the game grows (three builds). The resume is the same
    * code at any height; --tip N (or 'live') picks another one. */
   const tipArg = (process.argv.indexOf('--tip') >= 0 ? process.argv[process.argv.indexOf('--tip') + 1] : '') || '';
-  const T = tipArg === 'live' ? boot.tip : +tipArg || all[Math.floor(all.length * 0.6)].block_index;
+  /* Dec 6 2026: a FIXED height (was 60% of the burn list, which moved up with every burn: 361-600 s on CI, timing out on busy runners).
+   * The resume is the same code at any height (as before, a point part way through the chain); the builds now cost the same every day
+   * (~200 s locally instead of ~370 s). --tip live checks today's tip. */
+  const FIXED_TIP = 975000;
+  const T = tipArg === 'live' ? boot.tip : +tipArg || Math.min(FIXED_TIP, all[all.length - 1].block_index);
   const rows = all.filter(r => r.block_index <= T);
   const hashes = Object.assign({}, knownHashes(), boot.hashes);
   /* resume point: a few blocks back that still leaves burns to apply */
