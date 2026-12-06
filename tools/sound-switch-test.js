@@ -65,4 +65,11 @@ t('the announcer, altar and siren read the one switch (with their old key as the
   /* no new private engine outside the known fallbacks */
   const engines = fs.readdirSync(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).filter(f => /new\s*\(?\s*(window\.|root\.)?(AudioContext|webkitAudioContext|C\b|Ctx\b|AC\b)/.test(rd('js/' + f)));
   engines.forEach(f => assert(/V2Sound|V2Sfx\.ctx/.test(rd('js/' + f)), f + ' makes its own AudioContext: use V2Sound.ctx()')); });
+t('the coin clink still wraps V2Wallet.send when v2-sfx.js loads before v2-wallet.js, and only once', () => { const B = withSound(), ev = {};
+  B.c.document.addEventListener = (k, f) => { ev[k] = f; }; B.c.addEventListener = (k, f) => { ev[k] = f; }; const X = sfx(B); X.set(true);
+  let calls = 0; B.c.V2Wallet = { send: () => { calls++; return { then: () => {} }; } }; (ev.DOMContentLoaded || (() => {}))();
+  const w1 = B.c.V2Wallet.send; assert(w1._sfx, 'wrapped after the page loaded'); const outer = function () { return w1.apply(this, arguments); }; B.c.V2Wallet.send = outer;
+  (ev.load || (() => {}))(); assert.strictEqual(B.c.V2Wallet.send, outer, 'a later wrapper (ux-polish) is not wrapped again'); B.c.V2Wallet.send(); assert.strictEqual(calls, 1); });
+t('God arrivals play their lyre from the one switch on pages without v2-sfx.js', () => { const g = rd('js/v2-god-arrival.js');
+  assert(/V2Sound/.test(g) && /S\.on\('fx'\)/.test(g) && /S\.out/.test(g), 'god-arrival reads V2Sound'); });
 console.log(`sound-switch: ${n} passed, 0 failed`);
