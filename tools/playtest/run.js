@@ -450,7 +450,9 @@ FLOWS.grinder = async (H, T, ctx) => {
 const go = H.pg.locator('.mgr-bg button.mgr-go').first();
   if (await go.count()) { await go.click({ timeout: 5000 }).catch(e => problem('button-blocked', 'GRIND: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(1500);
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
-    if (!(await H.sheet())) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
+    /* Dec 6 2026 (play desktop on PR 523: "GRIND safety sheet: covered by DIV.sg-bg"): when only some picked pets are special the sheet's
+     * safe button is "✅ Leave them out · go on with N pets" (.sg-ok); the old text match found a "Yes" button behind the sheet instead */
+    if (!(await H.sheet()) && !(await H.press('.sg-bg .sg-ok', 'GRIND safety sheet', { wait: 500, quiet: true }))) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
