@@ -64,7 +64,7 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
         page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()); });
         const t0 = Date.now();
         await page.goto(origin + '/' + pg.file, { waitUntil: 'domcontentloaded', timeout: 120000 });
-        await page.waitForFunction(pg.ready, null, { timeout: 180000 });
+        await page.waitForFunction(pg.ready, null, { timeout: 300000 }); /* Dec 6 2026: My Pets replays the whole game here (network cut, no published world): ~110 s locally, past 180 s on busy CI runners (PRs 561, 565); the check is the same, only the wait is longer */
         const ms = Date.now() - t0;
         const info = await page.evaluate(() => ({
           pets: window.V2Mock && V2Mock.world ? V2Mock.world().pets.length : 0,
