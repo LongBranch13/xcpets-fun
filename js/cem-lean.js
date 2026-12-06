@@ -25,6 +25,9 @@
   function petName(p) { return (p && p.name ? p.name : 'Pet') + ' #' + (p ? p.id : '?'); }
   function tierChip(t) { return '<span class="cl-tier" style="--tc:' + TC[t] + '">' + TIERS[t] + '</span>'; }
   function busy(on, text) { var b = $('clBusy'); if (!b) return; b.hidden = !on; b.textContent = text || 'Digging…'; }
+  /* the game server is reloading its check world: say so while xcp-lean asks again (about 2 minutes), never a bare spinner */
+  function waitNote(el, my, mine) { return function (n, secs, err) { if (!el || my !== mine()) return; var p = el.querySelector('.cl-wait') || el.querySelector('p.muted'); if (!p) return;
+    p.className = 'muted cl-wait'; p.textContent = err === 'not ready' ? '⏳ The game server is catching up with the newest block. Trying again in ' + secs + ' s…' : '⏳ No answer from the game server yet. Trying again in ' + secs + ' s…'; }; }
   function trouble(j, what) {
     var e = (j && j.error) || 'no answer';
     var plain = e === 'no server' ? 'This page needs the game server, and this copy of the site has none.' : e === 'not ready' || e === 'slow' ? 'The game server is catching up with the newest block.' : e === 'offline' ? 'The game server did not answer (weak connection?).' : e === 'off' ? 'The game server has not been updated for the new Cemetery yet.' : 'The game server said: ' + e + '.';
@@ -152,11 +155,11 @@
     $('clSort').onchange = function () { finder.sort = this.value; finder.page = 0; graves(); };
     crypt(); graves();
   }
-  function crypt() {
-    var me = L.me(), box = $('clCrypt'); if (!box) return;
+  function crypt(quiet) {
+    var me = L.me(), box = $('clCrypt'); if (!box) return; quiet = quiet === true && !!home;
     if (!me) { box.innerHTML = '<div class="cl-card"><p>Connect your wallet to raise graves and care for your zombies. You can look around without one.</p><p><button type="button" class="btn" id="clConnect">Connect wallet</button></p></div>'; $('clConnect').onclick = connect; return; }
-    var my = ++req.crypt; L.place('cem', { view: 'home' }).then(function (j) {
-      if (my !== req.crypt || !cur || cur.kind !== 'home') return; home = j;
+    var my = ++req.crypt; L.place('cem', { view: 'home' }, quiet ? null : waitNote(box, my, function () { return req.crypt; })).then(function (j) {
+      if (my !== req.crypt || !cur || cur.kind !== 'home') return; if (quiet && !(j && j.ok)) return; home = j;
       if (!j || !j.ok) { box.innerHTML = trouble(j, 'Your zombies could not be read.'); box.querySelector('[data-retry]').onclick = crypt; return; }
       var Z = j.zombies || [], pile = j.pile || [0, 0, 0, 0], n = pile[0] + pile[1] + pile[2] + pile[3];
       box.innerHTML = '<h2 class="meme">🧟 Your crypt</h2>' +
@@ -224,10 +227,12 @@
     }
     return cnt;
   }
-  function showGrave(id) {
-    cur = { kind: 'grave', id: id }; scene(false); root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>';
-    var my = ++req.screen; L.place('cem', { view: 'grave', id: id }).then(function (G) {
+  /* quiet = a new block: the grave on screen stays as it is until the fresh answer is here, and a failed refresh keeps it (Dec 6 2026) */
+  function showGrave(id, quiet) {
+    if (!quiet) { cur = { kind: 'grave', id: id }; scene(false); root.innerHTML = '<p class="muted">Digging up grave #' + esc(id) + '…</p>'; }
+    var my = ++req.screen; L.place('cem', { view: 'grave', id: id }, quiet ? null : waitNote(root, my, function () { return req.screen; })).then(function (G) {
       if (my !== req.screen || !cur || cur.id !== id) return;
+      if (quiet && !(G && (G.ok || G.risen))) return;
       if (G && G.risen) { location.hash = 'z=' + G.risen; return; } /* it rose (maybe our own raise): its zombie screen */
       if (!G || !G.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← All graves</a></p>' + trouble(G, 'This grave could not be read.'); root.querySelector('[data-retry]').onclick = function () { showGrave(id); }; return; }
       cur.G = G; paintGrave(G);
@@ -285,10 +290,11 @@
     });
   }
   /* ---------- one zombie ---------- */
-  function showZombie(id) {
-    cur = { kind: 'zombie', id: id }; scene(false); root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>';
-    var my = ++req.screen; L.place('cem', { view: 'zombie', id: id }).then(function (Z) {
+  function showZombie(id, quiet) {
+    if (!quiet) { cur = { kind: 'zombie', id: id }; scene(false); root.innerHTML = '<p class="muted">Calling zombie #' + esc(id) + '…</p>'; }
+    var my = ++req.screen; L.place('cem', { view: 'zombie', id: id }, quiet ? null : waitNote(root, my, function () { return req.screen; })).then(function (Z) {
       if (my !== req.screen || !cur || cur.id !== id) return;
+      if (quiet && !(Z && Z.ok)) return;
       if (!Z || !Z.ok) { root.innerHTML = '<p><a href="#" class="btn ghost">← Cemetery</a></p>' + trouble(Z, 'This zombie could not be read.'); root.querySelector('[data-retry]').onclick = function () { showZombie(id); }; return; }
       cur.Z = Z; paintZombie(Z);
     });
@@ -332,7 +338,7 @@
     showHome();
   }
   function onBlock() { if (!$('clSheet').hidden) return; /* never repaint under an open burn sheet */
-    if (cur && cur.kind === 'grave') { var keep = cur.cnt; showGrave(cur.id); cur.cnt = keep; } else if (cur && cur.kind === 'zombie') showZombie(cur.id); else crypt();
+    if (cur && cur.kind === 'grave') showGrave(cur.id, true); else if (cur && cur.kind === 'zombie') showZombie(cur.id, true); else crypt(true);
     var t = $('clTip'); if (t) t.textContent = 'Block ' + fmt(L._last.tip); moments(); }
   function start() {
     root = $('clMain'); if (!root || !L) return;

@@ -306,8 +306,8 @@
   /** tokenAt(A) -> {issued, block, holder, utxo} from the API (live); utxo = 'txid:vout' when the token is attached to a Bitcoin output */
   function tokenAt(A) { return Promise.all([coreJ('/assets/' + A + '/issuances?verbose=true').then(function (j) { return j.result || []; }, function () { return []; }),
       coreJ('/assets/' + A + '/balances').then(function (j) { return j.result || []; }, function () { return []; })]).then(function (r) {
-      var i = r[0].filter(function (x) { return x.status == null || x.status === 'valid'; })[0], h = r[1].filter(function (x) { return Number(x.quantity) > 0; })[0];
-      return { issued: !!i, block: i ? i.block_index : null, holder: h ? h.address || h.utxo_address || null : null, utxo: h && h.utxo || null }; }); } /* api-hardening: a token attached to a UTXO is held by utxo_address (was: holder null) */
+      var i = r[0].filter(function (x) { return x.status == null || x.status === 'valid'; }).sort(function (a, b) { return Number(a.tx_index) - Number(b.tx_index); })[0], h = r[1].filter(function (x) { return Number(x.quantity) > 0; })[0];
+      return { issued: !!i, block: i ? i.block_index : null, holder: h ? h.address || h.utxo_address || null : null, utxo: h && h.utxo || null, iss: i || null }; }); } /* api-hardening: a token attached to a UTXO is held by utxo_address (was: holder null) */
   /* a token made in window 1 waits here (per pet) until it confirms; shared with the pet card's Tokenize button (js/v2-pet-card.js) */
   var PK = 'xcpets-deed-pending'; function pendAll() { try { return JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { return {}; } }
   function pend(id, v) { var a = pendAll(); if (v === undefined) return a[id] || null; if (v) a[id] = v; else delete a[id]; try { localStorage.setItem(PK, JSON.stringify(a)); } catch (e) { } return null; }
