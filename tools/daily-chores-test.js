@@ -27,7 +27,7 @@ const rows0 = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || 
 /* fixtures age: the test plans at the tip for block tip+1 and checks tip+1..tip+3 as one chain day. When a chain day starts inside that window,
  * pets fed earlier today turn hungry at the roll, after the plan was made, and "nothing left to do" fails (Nov 27 2026, tip 977,740 = the last
  * block of day 6784). Start from the newest tip whose next three blocks share its chain day (at most 3 blocks back). */
-let tipD = tip0; while (V.day(tipD) !== V.day(tipD + 3)) tipD--;
+const tipD = require('./lib/live-pick').dayTip(V, tip0, 3);
 const rows = rows0.filter(r => r.block_index <= tipD), tip = tipD, nb = tip + 1;
 if (tip !== tip0) console.log('  tip ' + tip0 + ' is at a chain-day roll: testing from ' + tip);
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}); [nb, nb + 1, nb + 2].forEach(b => { if (!hashes[b]) hashes[b] = crypto.createHash('sha256').update('fake-block-' + b).digest('hex'); });
