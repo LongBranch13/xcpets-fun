@@ -450,13 +450,10 @@ FLOWS.grinder = async (H, T, ctx) => {
 const go = H.pg.locator('.mgr-bg button.mgr-go').first();
   if (await go.count()) { await go.click({ timeout: 5000 }).catch(e => problem('button-blocked', 'GRIND: ' + e.message.split('\n')[0])); await H.pg.waitForTimeout(1500);
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
-    /* Dec 6 2026: the safety sheet (js/v2-sac-guard.js) says "Leave them out · go on with N pets", or for a whole-pile grind "Go on · N pets
-     * in all" behind an "I'm sure" tick; the old /Grind them|Yes|Continue/ matched neither and pressed a page button under the sheet. Press
-     * the sheet's own buttons: leave the special pets out when it can, else tick and go on (nothing is signed: the robot's wallet is fake). */
-    if (!(await H.sheet()) && await H.pg.locator('.sg-bg').count()) {
-      if (await H.pg.locator('.sg-bg [data-sg=ok]').count()) await H.press('.sg-bg [data-sg=ok]', 'GRIND safety sheet: leave the special pets out', { wait: 500 });
-      else { await H.pg.locator('.sg-bg #sgSure').check().catch(() => {}); await H.press('.sg-bg [data-sg=all]', 'GRIND safety sheet: go on', { wait: 500 }); } }
-    else if (!(await H.sheet())) await H.press(/Grind them|Yes|Continue/i, 'GRIND safety sheet', { wait: 500, quiet: true });
+    /* Dec 5 2026: the sheet's buttons are 'Leave them out · go on with N pets' / 'Cancel' / 'Include them too' (disabled until ticked);
+     * a page-wide /Yes|Continue/ press hit a button UNDER the sheet. Press the sheet's own safe choice, as a careful player would. */
+    if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { const b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
+      if (sg === 'stuck') problem('button-blocked', 'GRIND safety sheet has no button that goes on'); else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();
     if (sh) {
