@@ -28,13 +28,19 @@ const run = (extra, t, full) => V.replay(rows.concat(extra), H(t), [], Object.as
 const w0 = V.replay(rows, H(tip), [], Object.assign(opts(tip), { _forkSave: true }));
 if (w0.rabbitMythic) { console.log('skip: the White Rabbit is already in Cold Storage at ' + tip + ' (move this test to the next community pet)'); process.exit(0); }
 const need = V.COMMUNITY_THRESHOLDS[5] - (w0.rabbit ? w0.rabbit.fed : 0), eraNow = V.eraAt(w0, tip + 1);
+/* Cold Storage block: the first one from tip + 2 whose halving window (g .. g + HALVING_KEEP_BLOCKS) has no Fire Sale and no sale grace
+ * (halving keep stands aside for those: GRACE KEEP covers them). A real sale was live at 979,016-979,052 and turned this test red (Dec 6 2026). */
+const quiet = b => !V.saleAt(w0, b) && !V.graceSale(w0, b);
+let cs = tip + 2; for (let k = 0; k < 400; k++) { let bad = 0; for (let b = cs; b <= cs + 2 * V.HALVING_KEEP_BLOCKS + 1; b++) if (!quiet(b)) bad = b; if (!bad) break; cs = bad + 1; }
 /* the feeder: the living, hungry, non-Mythic pet whose owner holds the most pets (a big real wallet) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
-const pet = w0.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(tip + 3 + V.HALVING_KEEP_BLOCKS, V.FEED_LAND_BLOCKS)) /* fed at g + 1 */ && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
+const pet = w0.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(cs + 1 + V.HALVING_KEEP_BLOCKS, V.FEED_LAND_BLOCKS)) /* fed at g + 1 */ && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
   .sort((a, b) => (cnt[b.owner] - cnt[a.owner]) || (a.id - b.id))[0];
 const who = pet.owner, other = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', big = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
-const cs = tip + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0, 69, tip + 1), oldMeal = pet.nextMeal;
-console.log('tip ' + tip + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
+/* the world just before Cold Storage (outside any sale): its prices are the old prices (p.nextMeal is the sale price while a sale is on) */
+const wQ = cs - 1 > tip ? run([], cs - 1) : w0, bQ = cs - 1 > tip ? cs - 1 : tip;
+const g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(wQ, 69, bQ + 1), oldMeal = wQ.byId[pet.id].nextMeal;
+console.log('tip ' + tip + ', Cold Storage at ' + cs + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
 
 /* 1 + 2: Cold Storage at cs, halving at cs + 6 */
 V._setHalvingKeep(tip + 1);
@@ -70,10 +76,10 @@ const wPre = run(ex.slice(0, 1), g - 1); /* world at g - 1: the next block is th
 const why = V.sendBlock(wPre, { tag: 'pet:hatch', amount: oldHatch }, g - 1, { me: who }) || '';
 ok(/pays .* but the price at block .* is .*prices halved at block/.test(why), 'old-price hatch for the halving block is refused before signing: ' + why);
 ok(!V.sendBlock(wPre, { tag: 'pet:hatch', amount: oldHatch / 2 }, g - 1, { me: who }), 'the new price passes');
-ok(!V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch }, tip, { me: who }), 'before the halving the old price passes');
-ok(/below/.test(V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch / 2 }, tip, { me: who }) || ''), 'before the halving, half the price is refused (the replay would reject it): ' + V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch / 2 }, tip, { me: who }));
-ok(/pays/.test(V.sendBlock(w0, { tag: 'pet:hatch12', amount: V.costAt(w0, 690, tip + 1) * 2 }, tip, { me: who }) || ''), 'a 12-egg pack at twice its price is refused');
-ok(!V.sendBlock(w0, { tag: 'pet:hatch12', amount: V.costAt(w0, 690, tip + 1) }, tip, { me: who }), 'a 12-egg pack at its price passes');
+ok(!V.sendBlock(wQ, { tag: 'pet:hatch', amount: oldHatch }, bQ, { me: who }), 'before the halving the old price passes');
+ok(/below/.test(V.sendBlock(wQ, { tag: 'pet:hatch', amount: oldHatch / 2 }, bQ, { me: who }) || ''), 'before the halving, half the price is refused (the replay would reject it): ' + V.sendBlock(wQ, { tag: 'pet:hatch', amount: oldHatch / 2 }, bQ, { me: who }));
+ok(/pays/.test(V.sendBlock(wQ, { tag: 'pet:hatch12', amount: V.costAt(wQ, 690, bQ + 1) * 2 }, bQ, { me: who }) || ''), 'a 12-egg pack at twice its price is refused');
+ok(!V.sendBlock(wQ, { tag: 'pet:hatch12', amount: V.costAt(wQ, 690, bQ + 1) }, bQ, { me: who }), 'a 12-egg pack at its price passes');
 
 /* 4: forked = full */
 if (A.includes('--full') || !process.env.CI) {
