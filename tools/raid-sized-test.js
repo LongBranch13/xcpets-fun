@@ -14,13 +14,16 @@ const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'ut
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
-const gate = V.raidSizedGate(); V._setRaidSizedActivation(null);
+// The checkpoint is replayed with the REAL gate: once a sized raid has opened on the chain (raid 7 onward), replaying it with the gate
+// off changes that raid, so 'the raid before it' must be the chain's own raid (Dec 6 2026, the test aged red).
+const gate = V.raidSizedGate();
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const last = (w0.raids || []).slice(-1)[0];
 if (!last || !last.v2) { console.log('skip: no rebalanced raid on the chain yet'); process.exit(0); }
 const next = last.open + 1008, at = next + 1;
 console.log('last raid ' + last.n + ' (open ' + last.open + ', chip ' + last.chipTotal + ', HP ' + last.hp + '), next opens at ' + next);
 const run = () => V.replay(rows, H(at), [], Object.assign(opts(at), { _forkUse: tip }));
+V._setRaidSizedActivation(null);
 let w = run(), R = w.raids.find(x => x.n === last.n + 1);
 const before = R && R.hp;
 ok(R && R.open === next && R.hp > 0, 'gate off: raid ' + (last.n + 1) + ' opens with HP ' + before + ' (as always)');

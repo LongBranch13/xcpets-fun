@@ -257,6 +257,13 @@ async function renderMeasure(page, label) {
     const after = await desk.evaluate(() => ({ on: document.getElementById('confirmBox').classList.contains('on'), sends: window.__sends || 0 }));
     ok(!after.on && after.sends === 0, 'cancel leaves the wallet uncalled');
     await desk.screenshot({ path: path.join(ART, 'breed-checkin-1280.png') });
+    /* the My Pets checks below need My Pets on screen. On the Motel (a split page) the panel is hidden (.split-off), and since Dec 6 2026 a
+     * hidden My Pets panel is not drawn at all (js/v2.js petsOff: the Motel pair pick rebuilt it on every tap, ~3 s on a 100k wallet), so
+     * show it the way a player who opens it would, and check it draws the moment it shows. */
+    const shown = await desk.evaluate(async () => { const pp = document.getElementById('petsPanel'), was = pp.getClientRects().length > 0; pp.classList.remove('split-off'); pp.classList.add('split-keep');
+      for (let i = 0; i < 50 && !document.querySelector('#pets .pet.card[data-pid]'); i++) await new Promise(r => setTimeout(r, 20));
+      return { was: was, cards: document.querySelectorAll('#pets .pet.card[data-pid]').length }; });
+    ok(shown.was || shown.cards > 0, 'a hidden My Pets panel draws its list the moment it shows (' + shown.cards + ' cards)');
     const pile = await desk.evaluate(() => {
       const ids = window.__stressIds.weird.slice(0, 180);
       const star = ids[0];
