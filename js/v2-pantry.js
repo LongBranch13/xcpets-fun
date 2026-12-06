@@ -47,6 +47,19 @@
       return { p: p, key: p.id, tag: add ? '➕ goes on' : del ? '➖ comes off' : listed ? '🥫 on the list' : '', tagMe: will, line: !canEat(c.v, c.w, p, c.me, c.nb) ? 'can\'t eat from the pantry: take it off' : eat.has(p.id) ? 'eats next serving' : p.hungry ? 'hungry' : '' }; };
     var L = { list: [], hungry: [], all: [] }; ref.forEach(function (p) { var x = item(p); L.all.push(x); if (on.has(p.id) || st.add.has(p.id)) L.list.push(x); else if (p.hungry) L.hungry.push(x); });
     return L; }
+  /* room(c, I): how many XCPETS the list (after this Save's adds and removals) can still eat before every pet on it reaches Mythic care and
+   * stops eating, at today's meal price (Dec 4 2026 flow audit: a deposit could be far more than the listed pets will ever eat, and Pantry
+   * XCPETS can't be taken back out). Same meals as the rules: V.mealFor / V.mealCost per pet, up to 400 meals each. Display only. */
+  var roomMemo = { key: '', v: null };
+  function room(c, I) { var v = c.v; if (!v.mealFor || !v.mealCost) return null; var ids = I.ids.filter(function (id) { return !st.del.has(id); }).concat(Array.from(st.add));
+    var key = c.nb + '|' + c.me + '|' + ids.join(','); if (roomMemo.key === key) return roomMemo.v; var tot = 0;
+    ids.forEach(function (id) { var p = c.w.byId && c.w.byId[id]; if (!canEat(v, c.w, p, c.me, c.nb)) return; var th = v.petThresholds ? v.petThresholds(c.w, p, c.nb) : undefined, care = Number(p.care) || 0;
+      for (var k = 0; k < 400; k++) { var m = v.mealFor(care, p.species, c.nb, th); if (!(m > 0)) break; tot += Number(v.mealCost(c.w, p, m, c.nb)) || 0; care += m; } });
+    roomMemo = { key: key, v: Math.round(tot * 100) / 100 }; return roomMemo.v; }
+  function roomNote(c, I) { var amt = Number(st.amount) || 0; if (!(amt > 0)) return ''; var R = room(c, I); if (R == null) return ''; var left = Math.max(0, R - I.bal);
+    if (amt > 0 && I.bal + amt > R + 0.5) return '<p class="pp-help pp-warn">⚠️ The pets on your list can eat about ' + fmt(Math.ceil(left)) + ' XCPETS more before they all reach Mythic care and stop eating. ' +
+      'About ' + fmt(Math.floor(I.bal + amt - R)) + ' of this would sit in the pantry until you list more pets (pantry XCPETS can\'t be taken back out).' + (left >= 1 ? ' <button type="button" class="pp-chip" data-ppamt="' + Math.ceil(left) + '">Add just ' + fmt(Math.ceil(left)) + '</button>' : '') + '</p>';
+    return ''; }
   function full(c) { return !c.w._view || c.w._full; } /* pet:pp counts places in the full list of your pets: wait until every page is in */
   function paint() { var c = ctx(), box = $('pantryCard'); var sp = d.querySelector('[data-split]'); if (!c || (c.gate == null && !PREVIEW) || window.XcpPractice || (sp && sp.getAttribute('data-split') !== 'play')) { /* Play page only: the place pages share the template */ if (box) box.style.display = 'none'; return; }
     var host = $('todayCard') || d.querySelector('main'); if (!host) return; css();
@@ -59,7 +72,7 @@
         'XCPETS in the pantry stay there until pets eat them (they can\'t be taken back out). Mythics, zombies, pets on a quest and discarded pets never eat from it.</p>' +
         '<div class="pp-fill"><b>Add XCPETS:</b>' + CHIPS.map(function (a) { return '<button type="button" class="pp-chip' + (String(st.amount) === String(a) ? ' on' : '') + '" data-ppamt="' + a + '">' + fmt(a) + '</button>'; }).join('') +
         '<input type="number" min="0" step="any" inputmode="decimal" placeholder="other amount" aria-label="XCPETS to add" data-ppin value="' + esc(st.amount) + '">' +
-        (I.daily > 0 && Number(st.amount) > 0 ? '<span>≈ ' + Math.floor((I.bal + Number(st.amount)) / I.daily) + ' days for the list</span>' : '') + '</div><div id="ppPick"></div>';
+        (I.daily > 0 && Number(st.amount) > 0 ? '<span>≈ ' + Math.floor((I.bal + Number(st.amount)) / I.daily) + ' days for the list</span>' : '') + '</div>' + roomNote(c, I) + '<div id="ppPick"></div>';
     }
     box.innerHTML = h; bind(box, c);
     if (st.open) pick(c, I); }
@@ -94,5 +107,5 @@
     u.confirmPlans('🥫 Pantry', P.plans, function () { u.toast('🥫 Sent. The pantry changes when the burn confirms.'); st.add.clear(); st.del.clear(); st.amount = ''; st.seen = ''; paint(); });
     if (P.skipped.length) u.toast(P.skipped.length + ' pet' + (P.skipped.length === 1 ? '' : 's') + ' left out: they can\'t eat from the pantry.'); }
   setInterval(paint, 2000); setTimeout(paint, 300);
-  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat };
+  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, room: function (c, I) { return room(c || ctx(), I || info(c || ctx())); } };
 })();
