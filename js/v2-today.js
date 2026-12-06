@@ -31,6 +31,15 @@
     fight: ['sand, blood, glory', 'the Circus is calling', 'go get that W'],
     rest: ['all fought out for today', 'rest day. hydrate.']
   };
+  /* begging (Dec 6 2026, Jake tapped "Build all"; plan doc: "Hungry pets beg in meme captions ('bro I haven't eaten in 3 blocks') on the
+   * Today screen"): the hungry tile is voiced by the wallet's hungriest pet, by name, with the real blocks since its last meal.
+   * Picked from the same hungry list the tile counts (V2Own.canEat: never a discarded pet or a zombie). Display only. */
+  var BEG = ['bro I haven’t eaten in {n} blocks', '{n} blocks, no snacks. this is a rug.', 'ser… {n} blocks. I am literally NGMI', 'I can see the cemetery from here ({n} blocks hungry)',
+    '{n} blocks. even the mempool eats more than me', 'fren pls. {n} blocks. one meal. WAGMI', 'my tummy is down bad ({n} blocks)', 'not financial advice but FEED ME ({n} blocks)'];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function petName(p) { var V = window.V2Rules, sp = p.species; try { if (V && V.speciesLabel) sp = V.speciesLabel(p.species); } catch (e) { } return (p.name ? p.name + ' ' : String(sp).replace(/ \(hybrid\)$/, '') + ' ') + '#' + p.id; }
+  function begLine(p, tip, day) { if (!p) return ''; var last = p.lastFed != null ? p.lastFed : p.hatchBlock, n = Math.max(1, (tip || 0) - (last | 0));
+    return '<b>' + esc(petName(p)) + ':</b> “' + esc(BEG[(p.id + day) % BEG.length].replace('{n}', Number(n).toLocaleString('en-US'))) + '”'; }
   /* check-in streak: one count per calendar day this browser opens Play. Kept per device, visits only. */
   function streak() {
     var today = new Date(); today.setHours(0, 0, 0, 0); var t = today.getTime(), s = null;
@@ -172,7 +181,7 @@
     var day = window.V2Rules && V2Rules.day ? V2Rules.day(w.tip || 0) : Math.floor((w.tip || 0) / BPD), /* grok-audit: rules day game-day-ok */ L0 = V2Own.ownerPets(w, m).filter(function (p) { return V2Own.isLiving(p, m); }), eo = V2Own.eatOpts ? V2Own.eatOpts(m) : undefined, L = L0.filter(function (p) { return !V2Own.discarded(p, m, eo || {}); }); /* discards-never-nag (Dec 4 2026): discarded pets leave every count and nudge on this card */
     if (!L.length) { if (c) c.hidden = true; d.body.classList.remove('has-today'); return; }
     c = card(); if (!c) return; c.hidden = false; d.body.classList.add('has-today');
-    var feedAll = 0, bonus = 0, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m, eo)) { feedAll += p.nextMeal; if (p.lastFed != null && (window.V2Rules && V2Rules.day ? V2Rules.day(p.lastFed) : Math.floor(p.lastFed / BPD)) === day /* game-day-ok: same rules day as `day` */) bonus++; return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
+    var feedAll = 0, bonus = 0, beggar = null, hungry = L.filter(function (p) { if (p.nextMeal && V2Own.canEat(p, m, eo)) { feedAll += p.nextMeal; if (p.lastFed != null && (window.V2Rules && V2Rules.day ? V2Rules.day(p.lastFed) : Math.floor(p.lastFed / BPD)) === day /* game-day-ok: same rules day as `day` */) bonus++; else { var t = p.lastFed != null ? p.lastFed : p.hatchBlock; if (t != null && (!beggar || t < beggar.t)) beggar = { p: p, t: t }; } return true; } return false; }).length; /* bonus (Dec 3 2026 flow audit): a pet whose egg hatched on a meal today may eat again today (EGG HATCH: the hatching meal is free of the daily limit), so it isn't starving */ /* Nov 25 2026: discarded pets and zombies can't be fed, so they aren't "hungry" here */
     /* Nov 28 2026: discarded pets are never "in danger" (V2Own.riskList), and the nudge names the few worth saving (V2SaveBest) */
     SB = window.V2SaveBest ? V2SaveBest.rank(w, m, { kept: window.V2UI && V2UI.isKept }) : null;
     var danger = SB ? SB.risk : V2Own.riskList(w, m);
@@ -188,7 +197,7 @@
       nextBtn(w, L, danger, soon, fight, LT) +
       '<div class="td-grid">' +
       (danger.length && SB ? tile('urgent', '⭐', cnt(SB.worth), 'worth saving', SB.worth ? 'favourites, gear, Legendary, weird, grown-up and about-to-level pets' : 'the pets in danger are all plain ones', SB.worth ? 'td-star' : 'td-ok')
-        : hungry ? tile('feed', '🍖', cnt(hungry), bonus === hungry ? 'bonus meals' : 'hungry', bonus === hungry ? 'just hatched today: the hatching meal didn’t use up today’s meal, so they can eat once more' : bonus ? fmt(bonus) + ' of them just hatched and can have a bonus meal today' : pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
+        : hungry ? tile('feed', '🍖', cnt(hungry), bonus === hungry ? 'bonus meals' : 'hungry', bonus === hungry ? 'just hatched today: the hatching meal didn’t use up today’s meal, so they can eat once more' : bonus ? fmt(bonus) + ' of them just hatched and can have a bonus meal today' : beggar ? begLine(beggar.p, w.tip, day) : pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
       (danger.length ? tile('urgent', '🪦', cnt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
       (fight ? tile('fight', '⚔️', cnt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
       '</div>' + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
