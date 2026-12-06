@@ -36,6 +36,10 @@ const who = pet.owner, other = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', big
 const cs = tip + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0, 69, tip + 1), oldMeal = pet.nextMeal;
 console.log('tip ' + tip + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
 
+/* Dec 6 2026 (fixture aging): a Fire Sale (or its grace) on the chain right now changes every price and the keep stands aside by design
+ * (halvingKeep: not during saleAt / graceSale). Sales last hours; the test checks the keep again once none covers the blocks it uses. */
+{ const sb = []; for (let b = tip + 1; b <= g + V.HALVING_KEEP_BLOCKS + 2; b++) if (V.saleAt(w0, b) || (V.graceSale && V.graceSale(w0, b))) sb.push(b);
+  if (sb.length) { console.log('skip: a Fire Sale (or its grace) covers blocks ' + sb[0] + '-' + sb[sb.length - 1] + ', where the halving keep stands aside by design'); process.exit(0); } }
 /* 1 + 2: Cold Storage at cs, halving at cs + 6 */
 V._setHalvingKeep(tip + 1);
 const ex = [row(big, 'xcpets community', cs, need + 10),
