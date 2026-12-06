@@ -99,12 +99,11 @@
   /* hotel quick filters (hotel-power-sort): species, stage, rarity, all hatched pets (not only the ones that can breed now), free gear slot */
   function fbar(w, s, pets) { var sps = {}, o = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
     pets.forEach(function (p) { sps[p.species] = spL(p); }); var spk = Object.keys(sps).sort(function (a, b) { return sps[a] < sps[b] ? -1 : sps[a] > sps[b] ? 1 : 0; });
-    var SN = (V().STAGE_NAMES || ['Egg', 'Baby', 'Kid', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fall ? 1 : 0) + (s.fslot ? 1 : 0);
+    var SN = (V().STAGE_NAMES || ['Egg', 'Baby', 'Kid', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fslot ? 1 : 0); /* '🐣 All hatched' chip removed (Dec 6 2026 audit): no list ever read it; 📋 All my pets is that list */
     return '<div class="ez-fb" role="group" aria-label="Filters"><span class="ez-fbl">🔎 Filter</span>' +
       '<label class="ez-so"><xc-select id="ezFsp" aria-label="Species">' + o('', 'All species', s.fsp) + spk.map(function (k) { return o(k, sps[k], s.fsp); }).join('') + '</xc-select></label>' +
       '<label class="ez-so"><xc-select id="ezFst" aria-label="Stage">' + o('', 'All stages', s.fst) + SN.map(function (l, i) { return i ? o(i, l, s.fst) : ''; }).join('') + '</xc-select></label>' +
       '<label class="ez-so"><xc-select id="ezFrar" aria-label="Rarity">' + o('', 'All rarities', s.frar) + TL.map(function (l, i) { return o(i, l, s.frar); }).join('') + '</xc-select></label>' +
-      '<button type="button" class="ez-tab ez-chip' + (s.fall ? ' on' : '') + '" id="ezFall" aria-pressed="' + !!s.fall + '" title="Show every hatched, living pet, not only the ones that can breed now">🐣 All hatched</button>' +
       '<button type="button" class="ez-tab ez-chip' + (s.fslot ? ' on' : '') + '" id="ezFslot" aria-pressed="' + !!s.fslot + '">🛡️ Free gear slot</button>' +
       (n ? '<button type="button" class="ez-tab ez-chip" id="ezFclr">✖ Clear ' + n + '</button>' : '') + '</div>'; }
   function fok(s, p) { return (!s.fsp || p.species === s.fsp) && (s.fst === '' || String(p.stage) === String(s.fst)) && (s.frar === '' || String(p.tier) === String(s.frar)) && (!s.fslot || (window.PetSort && PetSort.free ? PetSort.free(p) : 0) > 0); }
@@ -327,8 +326,11 @@
         shelf = s.shB || (asks.length && !A ? 'asks' : 'best'); cfgList = allB; }
       if (!shelves.some(function (x) { return x.id === shelf; })) shelf = shelves[0].id;
       var deco = sd === 'A' ? statA : statB;
-      shelves.forEach(function (x) { if (x.id !== 'asks') x.list = dec(x.list, deco, nShow); });
-      var hits = st.q ? cfgList.filter(function (c) { return PK.match(c.p, st.q, spL); }) : null;
+      /* sort-filter audit (Dec 6 2026): the filter bar used to narrow only the ⭐ Best shelves; ★ Favorites, 🕘 Recent, 📋 All my pets, 🌍 Other
+       * players and the search results ignored it while it still said "✖ Clear N". Every shelf (not a breed request) and the search follow it now. */
+      var fon = !!(s.fsp || (s.fst != null && s.fst !== '') || (s.frar != null && s.frar !== '') || s.fslot), fl = function (L0) { return fon ? L0.filter(function (c) { return fok(s, c.p); }) : L0; };
+      shelves.forEach(function (x) { if (x.id !== 'asks') x.list = dec(fl(x.list), deco, nShow); });
+      var hits = st.q ? fl(cfgList.filter(function (c) { return PK.match(c.p, st.q, spL); })) : null;
       if (hits && sd === 'B' && egK && A && window.EggPower) hits = eggSort(hits.filter(function (c) { return !c.why; }), s.sb, A, function (c) { return c.p; }, T + 1).concat(hits.filter(function (c) { return c.why; })); /* stat-sort-search: egg sorts too */
       var searchList = hits ? dec(hits, deco, nShow) : null;
       return { st: st, shelves: shelves, shelf: shelf, searchList: searchList, sorts: sd === 'A' ? SORT_A : SORT_B, sortOn: sd === 'A' ? s.sa : s.sb,
@@ -394,9 +396,9 @@
     if (P1 && P2) { try { od = rolesBox(P1, P2, rmode, T + 1) + od; } catch (e) { } try { od = specialNote(P1, P2, T + 1) + od; } catch (e) { } }
     placeCheck('<div class="ez-checkin" role="region" aria-label="Check in">' + od + (flip ? UI.breedFlipNote(flip) : '') + '<div class="ez-acts"><button type="button" class="btn ico-egg ez-go" id="ezBGo"' + (ok ? '' : ' disabled') + '>' + esc(label) + '</button></div><div class="ez-hint">' + (flip ? '' : esc(hint)) + (view ? ' 👀 View only: connect the wallet that owns these pets to burn. Nothing is signed from this page until you confirm.' : (flip ? '' : ' Motel check-in (pet:breed), not the daily WAGMI check-in.')) + '</div></div>');
     if ($('ezCheck')) sprites($('ezCheck'), w);
-    ['A', 'B'].forEach(function (k) { var so = $('ezBs' + k); if (so) so.onchange = function () { s['s' + k.toLowerCase()] = this.value; if (k === 'A') s.shA = 'best'; else s.shB = 'best'; redraw(); }; });
+    ['A', 'B'].forEach(function (k) { var so = $('ezBs' + k); if (so) so.onchange = function () { s['s' + k.toLowerCase()] = this.value; if (k === 'A') s.shA = 'best'; else s.shB = 'best'; var pp = k === 'A' ? s.pa : s.pb; if (pp) pp.n = 0; redraw(); }; /* a new sort starts at the top of the list */ });
     [['ezFsp', 'fsp'], ['ezFst', 'fst'], ['ezFrar', 'frar']].forEach(function (f) { var se = $(f[0]); if (se) se.onchange = function () { s[f[1]] = this.value; redraw(); }; });
-    [['ezFall', 'fall'], ['ezFslot', 'fslot']].forEach(function (f) { var bt = $(f[0]); if (bt) bt.onclick = function () { s[f[1]] = !s[f[1]]; redraw(); }; });
+    [['ezFslot', 'fslot']].forEach(function (f) { var bt = $(f[0]); if (bt) bt.onclick = function () { s[f[1]] = !s[f[1]]; redraw(); }; });
     if ($('ezFclr')) $('ezFclr').onclick = function () { s.fsp = ''; s.fst = ''; s.frar = ''; s.fall = false; s.fslot = false; redraw(); };
     if ($('pkFx')) $('pkFx').ontoggle = function () { s.fx = this.open; };
     if ($('ezWays')) $('ezWays').ontoggle = function () { s.ways = this.open; };

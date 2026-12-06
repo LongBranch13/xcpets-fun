@@ -54,6 +54,14 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('page error: already alerted today -> quiet', PA.due({ k: 'error', n: 25, alerted: true }, { k: 'error', n: 26, alerted: true }) === false);
   ok('page error: a few reports -> quiet (daily issue only)', PA.due({ k: 'error', n: 3 }, { k: 'error', n: 4 }) === false);
   ok('freezes: 10 a day on one page -> alert', PA.due(null, { k: 'freeze', n: 10 }) === true);
+  /* blocked-action watch (Dec 5 2026: every tokenize tie refused for 2 days, nobody knew) */
+  const TIE = 'presign.deed: shop token: token issuance not found (not confirmed yet, or data not loaded: retry)';
+  ok('blocked action: a system-looking refusal yesterday and twice today -> one alert', PA.due({ k: 'caught', m: TIE, n: 1 }, { k: 'caught', m: TIE, n: 2 }, { k: 'caught', m: TIE, n: 5 }) === true);
+  ok('blocked action: first day only -> quiet', PA.due({ k: 'caught', m: TIE, n: 1 }, { k: 'caught', m: TIE, n: 9 }, null) === false);
+  ok('blocked action: already alerted today -> quiet', PA.due({ k: 'caught', m: TIE, n: 3, alerted: true }, { k: 'caught', m: TIE, n: 4, alerted: true }, { n: 5 }) === false);
+  const OWN = 'presign.feed: owner only';
+  ok('a plain player refusal (owner only) never counts as blocked', PA.due({ k: 'caught', m: OWN, n: 5 }, { k: 'caught', m: OWN, n: 6 }, { n: 30 }) === false);
+  ok('blocked action alert says which action and that nothing was burned', /"deed"/.test(PA.text({ k: 'caught', m: TIE, n: 4, p: '/pet.html' })) && /Nothing was burned/.test(PA.text({ k: 'caught', m: TIE, n: 4, p: '/pet.html' })));
   const ft = PA.text({ k: 'freeze', n: 12, m: 'froze 5-10 s', p: '/cemetery.html', pages: ['/cemetery.html'] });
   ok('freeze alert is plain English and names the page (' + ft.slice(0, 70) + '...)', /froze on cemetery\.html 12 times/.test(ft) && /Claude/.test(ft));
   /* 4 */

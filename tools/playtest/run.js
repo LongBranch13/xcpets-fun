@@ -452,7 +452,7 @@ const go = H.pg.locator('.mgr-bg button.mgr-go').first();
     /* special pets in the grind get the safety sheet first (V2SacGuard), then the ~3 s wind-up, then Sign & burn */
     /* Dec 5 2026: the sheet's buttons are 'Leave them out · go on with N pets' / 'Cancel' / 'Include them too' (disabled until ticked);
      * a page-wide /Yes|Continue/ press hit a button UNDER the sheet. Press the sheet's own safe choice, as a careful player would. */
-    if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { const b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
+    if (!(await H.sheet())) { const sg = await H.pg.evaluate(() => { let b = document.querySelector('.sg-bg .sg-ok') || document.querySelector('.sg-bg .sg-yes:not([disabled])'); /* a whole-pile grind has no 'Leave them out': tick 'I'm sure' like a player, then go on (Dec 6 2026) */ const sure = document.querySelector('.sg-bg #sgSure'); if (!b && sure) { sure.checked = true; sure.dispatchEvent(new Event('change', { bubbles: true })); b = document.querySelector('.sg-bg .sg-yes:not([disabled])'); } if (!b) return document.querySelector('.sg-bg') ? 'stuck' : ''; b.click(); return b.textContent.trim().slice(0, 60); });
       if (sg === 'stuck') problem('button-blocked', 'GRIND safety sheet has no button that goes on'); else if (sg) { ok('GRIND safety sheet: ' + sg); await H.pg.waitForTimeout(500); } }
     for (let i = 0; i < 10 && !(await H.sheet()); i++) await H.pg.waitForTimeout(500); await H.freezes(t, 'GRIND');
     const sh = await H.sheet();

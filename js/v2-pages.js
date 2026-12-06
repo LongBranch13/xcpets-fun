@@ -882,8 +882,8 @@
    * Order inside a species (owner Oct 28 2026): ⚡ Power first (stat total, no gear), then tier (Mythic > Legendary > Rare > Uncommon > Common; Mythic = a pet at the Mythic stage, whatever its hatch tier),
    * then gear (worn pieces, then the tier sum of those pieces), then battle wins, then the lowest pet number. Living, non-community pets only.
    * Gear = replayed items with .on === pet id (the same list api/pets.json shows). Hybrids get their own tab. Nothing is written or burned. */
-  var HOF_TIER = ['Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic'];
-  function hofTier(p) { return p.stage >= 5 ? 4 : (p.tier | 0); }
+  var HOF_TIER = ['Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic', 'God', 'Mythic God'];
+  function hofTier(p) { return window.XcFind ? XcFind.rank(p) : p.stage >= 5 ? 4 : (p.tier | 0); } /* Dec 6 2026 audit: the one rarity order (Mythic incl. Mythic-care, God, Mythic God) */
   function hofRank(w) { var worn = {};
     Object.keys(w.items || {}).forEach(function (k) { var g = w.items[k]; if (!g || g.on == null) return; var o = worn[g.on] || (worn[g.on] = { n: 0, t: 0 }); o.n++; o.t += g.legendary ? 3 : (g.tier | 0); });
     var groups = {};
@@ -897,7 +897,7 @@
     Object.keys(groups).forEach(function (k) { if (k !== 'hybrid' && order.indexOf(k) < 0) order.push(k); }); if (groups.hybrid) order.push('hybrid'); return order; }
   function hallOfFame(O) { O = O || {};
     var w = M.world(), groups = hofRank(w), order = hofOrder(groups);
-    var STEP = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 25 : 50, MED = ['🥇', '🥈', '🥉'], TCOL = ['#9aa3b5', '#4fd18b', '#4f9dff', '#ffc93c', '#ff8be0'];
+    var STEP = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 25 : 50, MED = ['🥇', '🥈', '🥉'], TCOL = ['#9aa3b5', '#4fd18b', '#4f9dff', '#ffc93c', '#ff8be0', '#fff3b0', '#fff3b0'];
     var q = new URLSearchParams(location.search), st = { sp: (O.sp || q.get('species') || location.hash.slice(1) || '').toLowerCase(), n: STEP };
     /* hof-all (Dec 6 2026, playthrough audit: "opens on Pepe, odd as a default"): no species = every species in one board ('all'), same order */
     if (order.indexOf(st.sp) < 0) st.sp = 'all';

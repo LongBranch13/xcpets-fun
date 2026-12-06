@@ -289,7 +289,7 @@
   /* grave finder: sort and filter run on the compact index (one page painted). Opening a grave loads V.cemView for that pet.
    * cemetery-rarity-1103: each sort does what its label says. Rarity score is filled in when that grave is opened.
    * "⚡ Most powerful" (was "Most power at death") is the power sort. */
-  var SORTS = [['rarest', '💎 Rarest first'], ['newest', 'Newest graves'], ['oldest', 'Longest dead'], ['easiest', 'Easiest to raise'], ['strongest', '⚡ Most powerful'], ['gear', 'Most gear'], ['lived', 'Longest lived'], ['id', 'Pet number']];
+  var SORTS = [['rarest', '💎 Rarest first'], ['newest', 'Newest graves'], ['oldest', 'Longest dead'], ['easiest', 'Easiest to raise'], ['strongest', '⚡ Most powerful'], ['lived', 'Longest lived'], ['id', 'Pet number']];
   /* rarity rank, same tier logic as the hatch review (js/pet-sort.js, hatch-review-tiers-1103): Mythic (a stage, shown above every tier), then
    * Legendary, Rare, Uncommon, Common (the hatch tier, art.tierIndex). The game has no Epic tier. Inside a rank: 💎 Rarity score, then power. */
   var RK_LABEL = { 4: 'Mythic', 3: 'Legendary', 2: 'Rare', 1: 'Uncommon', 0: 'Common' }, RK_ID = { 4: 'mythic', 3: 'legendary', 2: 'rare', 1: 'uncommon', 0: 'common' };
@@ -395,7 +395,7 @@
       '<div class="cv2-row cv2-sel">' +
       '<label class="small">Stage <xc-select id="cemStage"><option value="">All stages</option></xc-select></label>' +
       '<label class="small">Days dead <xc-select id="cemDays">' + opt(DAYS, '') + '</xc-select></label>' +
-      '<label class="small">Difficulty <xc-select id="cemDiff"><option value="">Any</option><option value="easy">Easy (Common+ offering)</option><option value="medium">Medium (Uncommon+)</option><option value="hard">Hard (Rare+)</option><option value="closed">Closed graves</option></xc-select></label>' +
+      '<label class="small">Difficulty <xc-select id="cemDiff"><option value="">Any</option><option value="easy">Easy (Common+ offering)</option><option value="medium">Medium (Uncommon+)</option><option value="hard">Hard (Rare+, Mythic graves Legendary)</option><option value="closed">Closed graves</option></xc-select></label>' +
       '<label class="small">Meals <xc-select id="cemMeals"><option value="">All graves</option><option value="fed">Fed at least once</option><option value="nf">Never fed</option></xc-select></label>' +
       '<label class="small cv2-chk"><input type="checkbox" id="cemRaisable"> Raisable only</label></div>' +
       '<div class="cv2-row cv2-quick"><button type="button" class="q" id="cemOpen" aria-pressed="false">' + art('candle', 12) + ' Open altars only</button><button type="button" class="q" id="cemClear">↺ Back to best picks</button></div></details>' +
@@ -442,7 +442,7 @@
         hsHtml(hs) +
         (canRaise(p) ? '<button type="button" class="btn cv2-raise" data-raise="' + p.id + '">' + art('shovel', 12) + ' ' + (p.open ? 'Join the raising' : 'Raise it') + '</button>' : p.raisable && on && !pub ? '<div class="small muted cv2-lock">🧪 Owner test: ' + (p.id === CE.OWNER_GRAVE ? 'only the owner wallet can raise this grave' : 'only grave #' + CE.OWNER_GRAVE + ' can be raised for now') + '</div>' : '') +
         '<details class="cv2-tmore"><summary>More about this grave</summary>' + rarChip(p) + (wp && R.eraChip ? R.eraChip(w, wp) : '') +
-        '<div class="small">reached ' + esc(p.stageName) + ' · 🎒 ' + fmt(p.gear) + ' gear' + (p.raisable && p.af < 1 ? ' · grave strength ' + Math.round(p.af * 100) + '%' : '') + (p.crumbles ? ' · crumbled ' + p.crumbles + ' time' + (p.crumbles === 1 ? '' : 's') : '') + '</div>' +
+        '<div class="small">reached ' + esc(p.stageName) + (p.gear ? ' · 🎒 ' + fmt(p.gear) + ' gear' : '') + (p.raisable && p.af < 1 ? ' · grave strength ' + Math.round(p.af * 100) + '%' : '') + (p.crumbles ? ' · crumbled ' + p.crumbles + ' time' + (p.crumbles === 1 ? '' : 's') : '') + '</div>' +
         '<div class="small muted tombowner" title="' + esc(p.owner) + '" style="overflow-wrap:anywhere">owner ' + esc(sa(p.owner)) + (ME && p.owner === ME ? ' (you)' : '') + ' · ⏳ ' + (lf >= 0 ? '~' + fmt(Math.floor(lf / 144)) + ' day' + (Math.floor(lf / 144) === 1 ? '' : 's') + ' lived' : '?') + '</div>' + /* game-day-ok: blocks left as a rough duration */
         (p.restUntil ? '<div class="small">Its owner can raise it again from block ' + fmt(p.restUntil) + ' · comes back at its death power</div>' : '') + '<div class="died">🥚 hatched ' + (p.born != null ? 'block ' + fmt(p.born) : '?') + '<br>🪦 died at block ' + fmt(p.died) + '</div>' + (gl ? '<div class="small buried">' + gl + '</div>' : '') + '</details></div>'; }
     /* risen zombies: hunger, feral, crumble countdown; Hunt (anyone, feral only), zombie feed / Resurrection (owner only) */
@@ -494,7 +494,7 @@
       var sc = e.target.closest('[data-zsac]'); if (sc) { var zid = +sc.getAttribute('data-z'); sacJs(function () { syncWorld(); if (window.V2CemSacrifice) V2CemSacrifice.open({ kind: 'zfeed', z: zid, w: w, V: V, R: R, ME: ME, b: b, send: function (L, title) { go(L, title); } }); }); } });
     function zombies() { var Z = zAll(), C = w.cem || {}, HB = C.huntedBy || {}, top = Object.keys(HB).sort(function (a, c) { return HB[c] - HB[a]; }).slice(0, 5);
       var vw = {}; Z.forEach(function (p) { vw[p.id] = V.cemView(w, p, b); });
-      Z.sort(function (a, c) { var x = vw[a.id], y = vw[c.id]; return (y.feral - x.feral) || (x.crumbleIn - y.crumbleIn) || a.id - c.id; });
+      Z.sort(function (a, c) { var x = vw[a.id], y = vw[c.id]; var cx = x.crumbleIn == null ? Infinity : x.crumbleIn, cy = y.crumbleIn == null ? Infinity : y.crumbleIn; return (y.feral - x.feral) || (cx < cy ? -1 : cx > cy ? 1 : 0) || a.id - c.id; }); /* a Mythic-fed zombie (no clock) sorts last, not first */
       var H = gods();
       var mine = ME ? Z.filter(function (p) { return p.owner === ME; }) : [], prey = Z.filter(function (p) { return p.owner !== ME && vw[p.id].feral && !vw[p.id].mfed; }), calm = Z.filter(function (p) { return p.owner !== ME && !(vw[p.id].feral && !vw[p.id].mfed); });
       var need = mine.filter(function (p) { return vw[p.id].feral || (!vw[p.id].mfed && vw[p.id].hungerLeft <= 144); }).length;
@@ -573,7 +573,7 @@
       return st.diff === 'easy' ? t >= 2 : st.diff === 'medium' ? t !== 2 : st.diff === 'hard' ? t < 2 : false; }
     function onFilters() { var on = [], o = function (id) { var e = $(id), x = e && e.querySelector && e.querySelector('option[value="' + e.value + '"]'); return x ? x.textContent.replace(/\s*\(.*$/, '') : ''; };
       if (st.tier !== '') on.push('Rarity ' + o('cemTier')); if (st.diff) on.push('Difficulty ' + o('cemDiff')); if (st.stage !== '') on.push('Stage ' + o('cemStage')); if (st.days) on.push('Days dead ' + o('cemDays'));
-      if (st.sp) on.push('Species ' + o('cemSp')); if (st.meals) on.push(o('cemMeals')); if (st.raisable) on.push('Raisable only'); if (st.open) on.push('Open graves'); if (st.mine) on.push('My pets');
+      if (st.sp) on.push('Species ' + o('cemSp')); if (st.meals && !String(st.q || '').trim()) on.push(o('cemMeals')); /* a search skips the Meals box (apply), so it isn't listed as on */ if (st.raisable) on.push('Raisable only'); if (st.open) on.push('Open graves'); if (st.mine) on.push('My pets');
       return on.filter(Boolean); }
     function reset() { st.tier = st.stage = st.days = st.diff = st.sp = st.meals = st.q = ''; st.raisable = false; st.open = false; st.mine = false; }
     function onPager(e) { var t = e.target.closest('[data-pg]'); if (!t) return; var pages = Math.ceil((st.matched || 0) / PER) || 1, k = t.getAttribute('data-pg'); st.page = k === 'first' ? 0 : k === 'last' ? pages - 1 : k === 'prev' ? st.page - 1 : st.page + 1; apply(true); if (this === pBot) pTop.scrollIntoView({ block: 'start' }); }
