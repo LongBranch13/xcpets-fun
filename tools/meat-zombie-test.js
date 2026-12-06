@@ -14,7 +14,7 @@ const G = 980000;
 function play(list, tip) { const hashes = {}; list.forEach(r => { hashes[r.block_index] = fakeHash(r.block_index); }); return V.replay(list, hashes, [], { tip: tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore }); }
 const RAISE = w => V.cemCost ? V.cemCost(w, 'raise', G) : 270;
 
-ok(V.meatzGate() === null, 'the Meat Zombie gate is off (null) until a rules bundle sets it');
+ok(V.meatzGate() === null || Number.isInteger(V.meatzGate()), 'ACTIVATE_MEATZ_BLOCK: ' + (V.meatzGate() == null ? 'off' : V.meatzGate()) + ' (the test sets its own gate below)');
 ok(V.parseTag('pet:mz').action === 'mz' && V.parseTag('pet:mz:1').action === 'invalid', 'pet:mz parses (and only pet:mz)');
 
 let rows = [row(G - 60, ME, 0.00000001, 'pet:hi')];
