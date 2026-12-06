@@ -56,7 +56,23 @@ const hex = s => Buffer.from(String(s), 'utf8').toString('hex');
     state.tip = state.coreHeight = blk; state.tipHash = hashes[blk]; state.added.push({ block: blk, n: list.length }); state.mempoolGen++;
     return { tip: blk, hash: hashes[blk], rows: list.length };
   }
-  const api = createServer({ getState: () => state, dataDir: DATA, ratePer10s: 1e6 }).server;
+  /* --check (Dec 4 2026, lean pages): also run the real burn check service (tools/sync-server/checker.js) on this world, so pages get
+   * POST /xp/v1/check and GET /xp/v1/place/<name> exactly as from node.xcpets.fun. It follows /_t/block like the server (advance). */
+  const CKR = A.includes('--check') || process.env.XP_RIG_CHECK === '1' ? { proc: null, ready: false, seq: 0, pend: new Map(), tip: 0, busy: null } : null;
+  function ckSend(m) { return new Promise(res => { if (!CKR || !CKR.proc) return res({ ok: false, error: 'off' }); const id = ++CKR.seq; CKR.pend.set(id, res); CKR.proc.send(Object.assign({ id: id }, m)); }); }
+  if (CKR) {
+    CKR.proc = require('child_process').fork(path.join(ROOT, 'tools/sync-server/checker.js'), [], { execArgv: ['--max-old-space-size=6000'], stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    CKR.proc.on('message', m => { if (m.cmd === 'loaded' || m.cmd === 'advanced') { CKR.ready = !!m.ok; CKR.tip = m.tip || 0; if (CKR.busy) { const f = CKR.busy; CKR.busy = null; f(m); } console.log('rig: check ' + m.cmd + ' ' + (m.ok ? 'at ' + m.tip : m.error)); return; }
+      const f = CKR.pend.get(m.id); if (f) { CKR.pend.delete(m.id); f(m); } });
+    const wd = path.join(DATA, 'world', latest.rsig, String(latest.tip));
+    CKR.loadP = new Promise(r => { CKR.busy = r; }); CKR.proc.send({ cmd: 'load', codeDir: ROOT, worldDir: wd, rsig: latest.rsig, rows: rows, hashes: hashes, tip: state.tip, dex: state.dex });
+  }
+  const ckAdvance = () => { if (!CKR) return Promise.resolve(); return (CKR.loadP || Promise.resolve()).then(() => new Promise(r => { CKR.busy = r; CKR.proc.send({ cmd: 'advance', rows: rows, hashes: hashes, tip: state.tip, dex: state.dex }); })); };
+  const ckReady = () => CKR && CKR.ready && CKR.tip >= state.tip;
+  const api = createServer({ getState: () => state, dataDir: DATA, ratePer10s: 1e6,
+    check: CKR ? body => (ckReady() ? ckSend({ cmd: 'check', plans: body.plans, me: body.me, pending: body.pending }) : { ok: false, error: 'not ready' }) : undefined,
+    place: CKR ? (name, q, me) => { if (!ckReady()) return { ok: false, error: 'not ready' }; const mp = (state.mempool || []).filter(r => r.source === me).map(r => ({ tx: r.tx_hash, tag: Buffer.from(r.tag, 'hex').toString('utf8'), amount: r.quantity / 1e8 }));
+      return ckSend({ cmd: 'place', name: name, q: q, me: me, pending: mp.map(r => r.tag) }).then(m => Object.assign({}, m, { cmd: undefined, id: undefined, mempool: mp })); } : undefined }).server;
   /* wrap the real sync server: the /_t/ routes first, everything else is the real thing */
   const real = api.listeners('request').slice(); api.removeAllListeners('request');
   api.on('request', (q, r) => {
@@ -71,7 +87,7 @@ const hex = s => Buffer.from(String(s), 'utf8').toString('hex');
     let body = ''; q.on('data', d => { body += d; }); q.on('end', () => {
       let j = {}; try { j = JSON.parse(body || '{}'); } catch (e) {}
       if (q.url.startsWith('/_t/mempool')) { (j.burns || []).forEach(b => { const x = rowOf(b, state.tip + 1); x.mempool = true; state.mempool.push(x); }); state.mempoolGen++; return done({ mempool: state.mempool.length }); }
-      if (q.url.startsWith('/_t/block')) return done(mine(j.burns, j.hash));
+      if (q.url.startsWith('/_t/block')) { const o = mine(j.burns, j.hash); return ckAdvance().then(() => done(o)); }
       if (q.url.startsWith('/_t/world')) {
         const f = path.join(DATA, 'build-input.json'); fs.writeFileSync(f, JSON.stringify({ rows, hashes, tip: state.tip, dex: state.dex }));
         const ch = require('child_process').spawn(process.execPath, ['--max-old-space-size=6000', path.join(__dirname, 'build-world.js'), f, DATA], { stdio: ['ignore', 'pipe', 'inherit'] });
