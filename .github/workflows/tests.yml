@@ -67,7 +67,9 @@ jobs:
             echo "mode=all" >> "$GITHUB_OUTPUT"; echo "parts=3" >> "$GITHUB_OUTPUT"; echo "shards=[1,2,3]" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-artifact@v4
-        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: ignore }
+        # include-hidden-files (Dec 6 2026): .ci-times is a hidden folder, which upload-artifact v4 skips by default, so the parts never got
+        # the picked list (every PR ran every test; a 1-machine pick ran all 414 files on one machine and hit the time limit)
+        with: { name: test-times, path: '.ci-times/*', retention-days: 3, if-no-files-found: warn, include-hidden-files: true }
   tests:
     needs: times
     # !cancelled(): without the times the parts use the fixture (all three alike); a cancelled run still stops them
