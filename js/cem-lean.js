@@ -176,7 +176,9 @@
   function graves() {
     var host = $('clGraves'), pager = $('clPager'), b = L.base(); if (!host) return;
     if (!b) { host.innerHTML = trouble({ error: 'no server' }); return; }
-    host.innerHTML = '<p class="muted">Reading the graves…</p>';
+    /* Dec 6 2026 (live probe at 4x CPU): a second read of the same list blanked the graves for a moment, so a tap landed on nothing. Rows on
+     * screen stay (dimmed) until the new answer replaces them. */
+    if (host.querySelector('[data-g]')) host.style.opacity = '0.6'; else host.innerHTML = '<p class="muted">Reading the graves…</p>';
     var per = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 12 : 24, me = L.me();
     var qs = ['per=' + per, 'page=' + finder.page, 'sort=' + finder.sort];
     if (finder.diff) qs.push('diff=' + finder.diff); if (finder.q) qs.push('text=' + encodeURIComponent(finder.q)); if (finder.mine && me) qs.push('mine=1', 'owner=' + encodeURIComponent(me)); /* sort-filter audit (Dec 6 2026): the server's index filters by owner only with mine=1, so My graves listed everybody's graves */
@@ -184,6 +186,7 @@
     var my = ++req.graves;
     fetch(b + '/xp/v1/graves?' + qs.join('&'), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { error: 'server ' + r.status }; }, function () { return { error: 'offline' }; }).then(function (j) {
       if (my !== req.graves || !cur || cur.kind !== 'home') return;
+      host.style.opacity = '';
       if (!j || j.error || !Array.isArray(j.rows)) { host.innerHTML = trouble(j, 'The graves could not be read.'); host.querySelector('[data-retry]').onclick = graves; return; }
       if (!j.rows.length) { host.innerHTML = '<p class="muted">No grave matches' + (finder.q ? ' "' + esc(finder.q) + '"' : '') + '. <button type="button" class="btn ghost" id="clAll">Show every grave</button></p>'; $('clAll').onclick = function () { finder = { q: '', diff: '', sort: 'easiest', page: 0, mine: false, closed: true }; showHome(); }; pager.innerHTML = ''; return; }
       host.innerHTML = j.rows.map(function (g) { var t = Math.max(0, Math.min(3, g.tier | 0));
