@@ -215,7 +215,7 @@
     A.fire = Math.max(0, (A.fire || 0) - dt / 900); A.glow = Math.max(0, (A.glow || 0) - dt / 600); A.bflow = Math.min(A.bwant || 0, (A.bflow || 0) + dt / 2200); A.flares = A.flares.map(function (f) { return Math.max(0, f - dt / 520); }); if (A.rise) A.rise.t += dt;
     A.fx.forEach(function (f) { fxStep(f, dt); }); A.fx.filter(function (f) { return f.k === 'toss' && f.t >= f.d; }).forEach(burnt); var landed = A.fx.filter(function (f) { return f.k === 'fly' && f.t >= f.d; }); A.fx = A.fx.filter(function (f) { return f.t < f.d; }); landed.forEach(land);
     if (A.zc) A.zc.getContext('2d').clearRect(0, 0, A.zc.width, A.zc.height); scene(x, now); if (A.rise) drawRise(x); drawFx(x); gloom(x); bloodTop(x, dt); dockDraw();
-    var busy = A.fx.length || (A.glow > 0) || (A.drips || []).some(function (d) { return d.len < d.max; }) || A.flares.some(function (f) { return f > 0; }) || (A.rise && !A.rise.done) || A.rise; if (!reduced() && (!A.off || A.dockOn) && (busy || A.offered.length || A.grave)) A.raf = requestAnimationFrame(frame); else A.raf = 0; }
+    var busy = A.fx.length || (A.glow > 0) || (A.drips || []).some(function (d) { return d.len < d.max; }) || A.flares.some(function (f) { return f > 0; }) || (A.rise && !A.rise.done) || A.rise; if (!reduced() && (!A.off || A.dockOn) && !A.hold && (busy || A.offered.length || A.grave)) A.raf = requestAnimationFrame(frame); else A.raf = 0; }
   function kick() { if (!A.raf && A.cv) { A.last = 0; A.raf = requestAnimationFrame(frame); } if (reduced() && A.cv) { A.fx.forEach(function (f) { if (f.k === 'fly') land(f); }); A.fx = []; A.flares = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; frame(performance.now()); } }
 
   /* ---------------------------------------------------------------- data ---------------------------------------------------------------- */
@@ -797,7 +797,8 @@
     return '<div class="alt-cardin lv' + (mi + 1) + '"><div class="alt-cap">' + esc(cp[0]) + '</div><canvas width="64" height="64" id="altCardCv" aria-hidden="true"></canvas><span class="alt-lv">' + lv + '</span><div class="alt-cap">' + esc(cp[1]) + '</div>' +
       '<div class="alt-count">' + STATS.map(function (k) { return '<div><b>' + k.charAt(0).toUpperCase() + k.slice(1) + '</b><i data-k="' + k + '">' + (A.base[k] || 0) + '</i></div>'; }).join('') + '</div><p><b>' + esc(A.grave.name) + '</b> · ⚡ ' + P.total + ' power · ' + P.times.toFixed(2) + ' times</p></div>' +
       '<div class="alt-acts"><button type="button" class="btn" id="altShare">📣 Share</button><a class="btn" href="play.html#pets">🧟 My Pets</a></div><p class="small muted">It rises for real when the last burn confirms (about 10 minutes). Then it lives in My Pets, where you feed it.</p>'; }
-  function risenCard() { var P = project(), mi = mile(P.times);
+  function risenCard() { if (A.ctx && A.ctx.lean) { var r = A.ctx.lean.risen ? A.ctx.lean.risen() : null; if (r) risenCard0(r, mile(r.times)); return; } /* lean-stage: the lean page knows the power */
+    var P = project(), mi = mile(P.times);
     var cd = document.getElementById('altCard'); if (cd && A.step === 3) { cd.hidden = false; cd.innerHTML = riseCardHtml(P, mi); var dh = document.getElementById('altDigH'); if (dh) dh.hidden = true;
       var cv = document.getElementById('altCardCv'), z = sprite(A.grave, true), zf = z && z.fr ? z.fr[0] : z; if (cv && zf) { var x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(zf, 0, 0, 32, 32, 0, 0, 64, 64); }
       var t0 = performance.now(), D = reduced() ? 0 : 1300; (function tick() { var f = D ? Math.min(1, (performance.now() - t0) / D) : 1; cd.querySelectorAll('.alt-count i').forEach(function (e) { var k = e.getAttribute('data-k'), a = A.base[k] || 0; e.textContent = Math.round(a + (P.stats[k] - a) * f); }); if (f < 1) requestAnimationFrame(tick); })();
@@ -807,5 +808,32 @@
   function risenCard0(P, mi) { var wrap = A.cv && A.cv.parentNode; if (!wrap) return;
     var d = document.createElement('div'); d.className = 'alt-risen'; d.id = 'altRisen'; d.innerHTML = '<b class="meme">RISEN!</b><span>' + esc(A.grave.name) + ' the ' + (mi >= 0 && mi < MILES.length - 1 ? MILES[mi][1] : mi === MILES.length - 1 ? 'Dread (maxed)' : 'Zombie') + ' · ⚡ ' + P.total + ' · ' + P.times.toFixed(2) + ' times</span><small>this is how it looks once the burns confirm · then it lives in <a href="play.html#pets">🧟 My Pets</a>, where you feed it</small>'; wrap.appendChild(d);
     setTimeout(function () { if (d.isConnected) d.classList.add('out'); }, 3800); setTimeout(function () { if (d.isConnected) d.remove(); }, 4300); }
-  window.V2CemeteryAltar = { _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _qr: { build: qrBuild, set: qrSet, paint: qrPaint, go: qrGo }, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
+  /* lean-stage (Dec 4 2026, Jake after playing this page in a clean browser: "it was so fun. dont lose it in the re write!"): the lean Cemetery
+   * (js/cem-lean.js) holds no world, so it cannot open this panel. stage(box, o) mounts THIS altar canvas (the stone with its ghost, the candle
+   * circle, the knife, the gore, the blood sky, the rise and the RISEN! card) for one grave and the lean page drives it:
+   *   o = { grave: the grave (with art), byId: { id: pet with art } for the pets that may fly, risen: fn() -> { total, times } }
+   *   -> { offer(pet, add), take(), level(0..1), mile(level index), rise(), hold(on), sound(on), stop() }
+   * The same frame loop as the panel: it runs only while there is something to draw and pauses off screen (A.off). Display only. */
+  function stage(box, o) {
+    if (!box || !o || !o.grave) return null;
+    A.ctx = { w: { byId: Object.assign({}, o.byId || {}) }, R: window.V2Render, V: window.V2Rules, lean: o }; A.ctx.w.byId[o.grave.id] = o.grave;
+    A.grave = o.grave; A.base = {}; A.offered = []; A.gear = [0, 0, 0, 0]; A.tally = 0; A.splats = 0; A.bwant = 0; A.bflow = 0; A.fire = 0; A.fx = []; A.rise = null; A.dc = null; A.drips = []; A.topL = []; A.glow = 0; A.lvT = 0; A.combo = 0; A.seq = 0; A.off = false; A.hold = false; A.step = 0; SPR = {};
+    box.innerHTML = '<div class="alt-cvwrap"><canvas id="altCv" width="' + AW + '" height="' + AH + '" role="img" aria-label="A stone altar inside the candle circle beside the grave. Pets you offer are thrown on it."></canvas><canvas id="altZc" width="' + AW * ZK + '" height="' + AH * ZK + '" aria-hidden="true"></canvas><div class="alt-flash" id="altFlash" aria-hidden="true"></div><div class="alt-fxl" id="altFxl" aria-hidden="true"></div><div class="alt-combo" id="altCombo" aria-hidden="true">CARNAGE<b>x2</b></div></div>';
+    A.cv = box.querySelector('#altCv'); A.zc = box.querySelector('#altZc'); A.raf = 0;
+    if (window.IntersectionObserver) { if (A.sio) A.sio.disconnect(); A.sio = new IntersectionObserver(function (es) { A.off = !es[0].isIntersecting; if (!A.off) kick(); }); A.sio.observe(A.cv); }
+    kick();
+    var api = {
+      offer: function (p, add) { if (!p || !A.ctx || A.ctx.lean !== o) return; if (p.art) A.ctx.w.byId[p.id] = p; var now = Date.now(), q = { id: p.id, tier: Math.max(0, Math.min(3, p.tier | 0)), seq: A.seq++, add: add == null ? '' : add };
+        A.combo = now - (A.lastTap || 0) < 650 ? (A.combo || 0) + 1 : 0; A.lastTap = now; combo(); A.offered.push(q); SFX.offer(q.tier); fly(q); },
+      take: function () { if (!A.ctx || A.ctx.lean !== o) return; if (A.offered.length) A.offered.pop(); SFX.back(); kick(); },
+      level: function (lv) { if (!A.ctx || A.ctx.lean !== o) return; A.lvT = Math.max(0, Math.min(1, +lv || 0)); kick(); },
+      rise: function () { if (!A.ctx || A.ctx.lean !== o) return; A.rise = { t: 0 }; SFX.rise(); kick(); },
+      mile: function (mi) { if (!A.ctx || A.ctx.lean !== o) return; SFX.mile(); banner(mi); }, /* a new level: the meme banner + shake (SHAMBLER! it twitched) */
+      hold: function (on) { if (!A.ctx || A.ctx.lean !== o) return; A.hold = !!on; if (!on) kick(); }, /* a sheet over the altar: stop drawing what no one sees */
+      sound: function (on) { if (on != null) { A.sound = !!on; try { localStorage.setItem('xcpets-cem-sfx', A.sound ? 'on' : 'off'); } catch (e) {} } return A.sound; },
+      stop: function () { if (!A.ctx || A.ctx.lean !== o) return; cancelAnimationFrame(A.raf); A.raf = 0; if (A.sio) A.sio.disconnect(); A.cv = null; A.zc = null; A.ctx = null; A.grave = null; }
+    };
+    return api;
+  }
+  window.V2CemeteryAltar = { stage: stage, _gain: gainOf, _gainSlow: gainOfSlow, _plansV: plansV, open: open, close: close, project: project, plans: plans, sendPlans: sendPlans, memo: function () { return A.grave ? memoText(memoPlans()) : ''; }, saved: function (me) { try { return JSON.parse(localStorage.getItem(BK + (me || '')) || '{}'); } catch (e) { return {}; } }, _state: function () { return A; }, _offer: offer, _qr: { build: qrBuild, set: qrSet, paint: qrPaint, go: qrGo }, _gear: function (t, n) { A.gear[t] = Math.max(0, Math.min(A.stash[t], n)); renderPower(false); } };
 })();
