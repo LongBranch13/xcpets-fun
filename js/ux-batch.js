@@ -404,7 +404,9 @@
     return '<button type="button" class="fside t' + p.tier + (why ? ' no' : '') + (FT && FT.mine(p) ? ' fme' : '') + '" data-side="' + (mine ? 'a' : 'b') + '" aria-label="' + (mine ? 'Change your pet' : 'Change opponent') + '">' + (FT ? FT.html(p, other) : '') + '<span class="fsp" data-fsp="' + p.id + '"></span><span class="fn"><b>' + esc(p.name) + '</b> <span class="muted">#' + p.id + '</span>' + (p.blackEye ? ' 🤕' : '') + '</span><span class="small">' + pill(p.tier, p) + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="fpow"' + ptA(p) + '>⚡ ' + power(p) + ' Power</span>' +
       '<span class="fstats">' + STATS.map(function (k) { var v = (p.stats || {})[k] || 0, o = other ? (other.stats || {})[k] || 0 : 0; return '<span class="fst"><span class="sk">' + k.slice(0, 3).toUpperCase() + '</span><span class="fb"><i class="' + (other && v > o ? 'up' : other && v < o ? 'dn' : '') + '" style="width:' + Math.min(100, 100 * v / 35).toFixed(0) + '%"></i></span><b>' + v + '</b></span>'; }).join('') + '</span>' +
       '<span class="fgear">' + (g.length ? g.map(function (x) { return '<span class="gi" data-icon="' + esc(x.item) + '" title="' + esc(x.label) + (x.legendary ? ' ★ (safe)' : '') + '"></span>'; }).join('') : '<span class="small muted">no gear worn</span>') + '</span>' + (why ? '<span class="small warn">✋ ' + esc(why) + '</span>' : '') + (mine ? '<span class="fchg">✎ Change</span>' : '') + '</button>'; }
-  function paintFace(w) { var box = $('faceoff'); if (!box) return; var mine = U.mine(w).filter(function (p) { return !p.dead; });
+  /* not drawn (a page that hides the Kekimus face-off, like the Motel): skip it; the next render after it shows paints it (Dec 6 2026, Motel pair pick) */
+  var faceRO = null, faceWait = false;
+  function paintFace(w) { var box = $('faceoff'); if (!box) return; if (!box.getClientRects().length) { faceWait = true; if (!faceRO && typeof ResizeObserver === 'function') { faceRO = new ResizeObserver(function () { if (faceWait && box.getClientRects().length && lastW) paintFace(lastW); }); faceRO.observe(box); } return; } faceWait = false; var mine = U.mine(w).filter(function (p) { return !p.dead; });
     if (FO.a && (!w.byId[FO.a] || w.byId[FO.a].owner !== ME)) FO.a = null; if (FO.b && (!w.byId[FO.b] || w.byId[FO.b].owner === ME)) FO.b = null;
     /* 2026-10-19: no default pet on your side. It used to auto-pick your first eligible fighter (lowest pet number), which hid that the card opens the picker.
      * Your side now starts empty ('Pick your pet') unless you arrived with a pet on purpose (UXB.battleWith / play.html#battle-ID). */
@@ -466,7 +468,8 @@
   window.addEventListener('hashchange', battleRoute);
 
   // ================================================================ wiring
-  UXB.after = function (w) { lastW = w; paintControls(w); UXB.sel(); if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
+  /* the My Pets controls and the Select bar live in #petsPanel: while it is not drawn (the Motel keeps it hidden) they wait; v2.js draws the list and them when it shows */
+  UXB.after = function (w) { lastW = w; var pp = $('petsPanel'); if (!pp || pp.getClientRects().length) { paintControls(w); UXB.sel(); } if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
   UXB.paintInv = function (w) { paintInv(w || U.world()); };
   bindControls(); bindSel(); bindTokens();
   U.render(); battleRoute();
