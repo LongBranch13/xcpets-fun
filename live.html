@@ -113,7 +113,7 @@
 </section></main><script>/* live-merge-1123: one Live page. 📜 List is the Live Feed; 📺 Big screen is the old Watch page (js/v2-watch.js, loaded the first time it is switched on). ?view=big or ?addr= opens Big screen; watch.html sends people here. Display only. */
 (function(){var d=document,box=d.getElementById('lvMode'),big=d.getElementById('lvBig'),lst=d.getElementById('lvListMode'),sec=d.querySelector('.livefeed'),loaded=0;if(!box||!big||!lst)return;
 function q(){try{return new URLSearchParams(location.search);}catch(e){return null;}}
-function load(){if(loaded)return;loaded=1;(function go(n){if(window.V2Live&&window.V2Mock&&window.V2Render&&window.V2Rules&&d.body){var t=d.createElement('script');t.src='js/v2-watch.js?v=a5ebc49b10';d.body.appendChild(t);return;}if(n<600)setTimeout(function(){go(n+1);},200);})(0);}
+function load(){if(loaded)return;loaded=1;(function go(n){if(window.V2Live&&window.V2Mock&&window.V2Render&&window.V2Rules&&d.body){var t=d.createElement('script');t.src='js/v2-watch.js?v=c1203a';d.body.appendChild(t);return;}if(n<600)setTimeout(function(){go(n+1);},200);})(0);}
 function set(m,push){var b=m==='big';big.hidden=!b;lst.hidden=b;if(sec)sec.classList.toggle('lv-isbig',b);Array.prototype.forEach.call(box.querySelectorAll('.lv-m'),function(x){var on=x.getAttribute('data-m')===m;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on?'true':'false');});
 if(b)load();if(push){try{var p=q()||new URLSearchParams();if(b)p.set('view','big');else{p.delete('view');p.delete('addr');}var s=p.toString();history.replaceState(null,'',location.pathname+(s?'?'+s:'')+location.hash);}catch(e){}}}
 box.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.lv-m');if(b)set(b.getAttribute('data-m'),true);});
