@@ -729,6 +729,8 @@ html.viewonly #pkiStar{display:none} /* box-reveal-1124: starring is for the wal
 .petchip:focus-visible{outline:3px solid var(--acc2,#ffd23f);outline-offset:2px}
 /* pets-first (Dec 3 2026): Play with living pets = Today, then My Pets, then the rest. The same boxes, only their order changes. */
 html.pets-first main{display:flex;flex-direction:column}
-html.pets-first main>*{order:3}
+html.pets-first main>*{order:4}
 html.pets-first main>#mainTop{order:1}
-html.pets-first main>#app{order:2}
+html.pets-first main>#app{order:3}
+/* hatch-up (Dec 6 2026, Jake chose "Egg boxes above My Pets": the boxes were buried under a big wallet's whole pet list): Today, then Hatch Eggs, then My Pets */
+html.pets-first main>#hatchPanel{order:2}
