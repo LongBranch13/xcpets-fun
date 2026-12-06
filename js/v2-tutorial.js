@@ -479,7 +479,7 @@
     ['mythic', function (s) { return s.stage >= 5; }, '<b>MYTHIC!</b> Your other pets now reach Mythic at just ' + fmt(N.mythicLine) + ' care.']
   ];
   var SHEETS = '.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv'; /* every sheet and full-screen pop-up (same list as css/screens.css 1) */
-  var lastKey = '', tipOpen = false;
+  var lastKey = '', tipOpen = false, statW = null, statK = '';
   function playTick() {
     /* pet-flow-smoother: no coach tips while the hatch review (#packBox) is open; they wait until it closes (lastKey is not touched, so the next tick retries) */
     if (document.querySelector(SHEETS) || (!/(^| )(lair-calm|ip-hold)( |$)/.test(document.documentElement.className) && document.querySelector('#inReqBox.on, #eggPop'))) return;
@@ -487,7 +487,7 @@
      * shared idle answer like every other such pop-up (js/v2-dock.js: 6 s with no tap, no sheet up, tab visible). The next tick retries. */
     if (window.XcpDock && XcpDock.idle && !XcpDock.idle()) return; /* screens (Nov 25 2026): not over ANY open sheet (it covered Sign & burn's fee buttons); css/screens.css also hides an already-open tip while a sheet is up */
     if (!window.V2UI || !V2UI.world) return; var w; try { w = V2UI.world(); } catch (e) { return; } if (!w || !w.pets) return;
-    var me = V2UI.ME || null; if (!me) return; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
+    var me = V2UI.ME || null; if (!me) return; /* Dec 3 2026 (GMONEY's 30,345 pets): stats() walked every pet every 4 s; now only when the world, its pets or its tip changed */ var sk = w.pets.length + ':' + (w.tip || 0) + ':' + me + ':' + graduated() + ':' + JSON.stringify((w.streakSpin && w.streakSpin[me]) || null); if (w === statW && sk === statK) return; statW = w; statK = sk; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
     questsPanel(s);
     if (tipOpen || document.querySelector('.tut-spot')) return; var seen = jget(TIPS);
     for (var i = 0; i < TIPLIST.length; i++) if (!seen[TIPLIST[i][0]] && TIPLIST[i][1](s)) { tipOpen = true; tip(TIPLIST[i][2], [['Got it', function () { tipOpen = false; }, 'btn']], TIPLIST[i][0]); break; }

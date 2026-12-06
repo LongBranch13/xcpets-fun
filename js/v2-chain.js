@@ -733,13 +733,51 @@
     if (window.V2Split && V2Split.prepare && !S.viewVerify && !/[?&]split=(0|off)(?:&|$)/.test(location.search)) {
       var st0 = document.getElementById('v2boot');
       if (st0) st0.textContent = 'Reading the published world…';
-      return V2Split.prepare(function (view) {
-        if (!view) return bootChain(then);
-        return bootFromView(view, then);
-      });
+      return prepareOrWait(then);
     }
     return bootChain(then);
   }
+  /* Never rebuild the whole game in a big wallet's tab (Dec 3 2026, G Money, 30,271 pets: Chrome 'Page Unresponsive' on Play every visit).
+   * One missed published-world read (a slow summary, a server restart) dropped the page to bootChain: every pet of the game rebuilt in this
+   * tab (~240k pets, 40-60 s, 350+ MB), and a wallet that big then froze the page. Now a missed read is asked again twice (3 s, 10 s) for every
+   * wallet. A wallet this browser has seen with BIG+ pets then keeps waiting for the server (every 30 s) with a bar and a button that still
+   * allows the slow load; smaller wallets fall back as before. Display only: the rules and the check before signing are unchanged. */
+  /* bigwait:start (tools/big-wallet-wait-test.js runs this part with stubs) */
+  var BIG = 3000, BIG_KEY = 'xcpets-v2-bigwallet';
+  function bigMap() { try { var m = JSON.parse(localStorage.getItem(BIG_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } }
+  function isBig(addr) { return !!(addr && bigMap()[addr]); }
+  function noteBig(view) {
+    try { var me = ME; if (!me || !view) return; var r = view._roster || {}, p = view._pages || {}, n = Math.max((r.alive | 0) + (r.dead | 0), p.n | 0, (p.total | 0) * 24);
+      var m = bigMap(), was = !!m[me]; if (n >= BIG) m[me] = n; else if (p.got && !(p.pages > 1) && n < BIG) delete m[me]; else return;
+      if (was !== !!m[me] || m[me]) localStorage.setItem(BIG_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function prepareOrWait(then) {
+    var tries = 0, done = false, st0 = document.getElementById('v2boot');
+    function go() {
+      V2Split.prepare(function (view) {
+        if (done) return;
+        if (view) { done = true; hideWait(); noteBig(view); return bootFromView(view, then); }
+        tries++;
+        if (tries <= 2) { if (st0) st0.textContent = 'The game server is slow, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
+        if (!isBig(ME)) { done = true; return bootChain(then); }
+        showWait(); setTimeout(go, 30000);
+      });
+    }
+    function slow() { if (done) return; done = true; hideWait(); bootChain(then); }
+    function showWait() {
+      if (st0) st0.textContent = 'Waiting for the game server…';
+      var b = document.getElementById('v2bigwait'); if (b) return;
+      b = document.createElement('div'); b.id = 'v2bigwait';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffd54a;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+      b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
+      var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
+      a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffd54a;color:#ffd54a;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
+      a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);
+    }
+    function hideWait() { var b = document.getElementById('v2bigwait'); if (b && b.parentNode) b.parentNode.removeChild(b); }
+    go();
+  }
+  /* bigwait:end */
   function bootChain(then) {
     var B = window.V2BootSync;
     if (B && B.bootFirst && B.enabled() && !B.localOnly() && !B.saveData()) {
