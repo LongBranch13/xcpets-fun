@@ -35,10 +35,13 @@ let bad = 0; const log = (...a) => console.log(a.join(' ')), fail = (...a) => { 
   if (!opened) fail('no raisable grave among', ids.join(','));
   else { log(at(), 'grave #' + opened + ' open:', ((await pg.textContent('.cl-raise').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 260));
     await pg.screenshot({ path: path.join(SHOTS, '2-grave.png') });
-    const pre = await pg.$$('[data-pre]'); if (pre.length) { await pre[Math.min(2, pre.length - 1)].click(); await pg.waitForTimeout(1500); }
+    const tap = async (sel, nth) => { const els = await pg.$$(sel), el = els[Math.min(nth || 0, els.length - 1)]; if (!el) { fail('nothing to press:', sel); return false; }
+      const t = Date.now(); try { await el.click({ timeout: 20000 }); log(at(), 'pressed', sel, (Date.now() - t) + ' ms'); return true; }
+      catch (e) { const who = await el.evaluate(x => { const r = x.getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return x.outerHTML.slice(0, 80) + ' | at its centre: ' + (o ? o.tagName + '#' + o.id + '.' + o.className + ' ' + (o.textContent || '').slice(0, 60) : 'nothing') + ' | box ' + [r.left, r.top, r.width, r.height].map(Math.round); });
+        const lt = await pg.evaluate(() => (window.__lt || []).slice(-8)); fail('could not press', sel, 'in 20 s:', who, '| last long tasks', JSON.stringify(lt)); await pg.screenshot({ path: path.join(SHOTS, 'press-fail.png') }); return false; } };
+    await tap('[data-pre]', 2); await pg.waitForTimeout(1500);
     log(at(), 'button:', ((await pg.textContent('#clRaise')) || '').trim());
-    await pg.click('#clRaise');
-    try { await pg.waitForSelector('#clSheetT', { timeout: 60000 }); await pg.waitForTimeout(4000); log(at(), 'sheet:', ((await pg.textContent('.cl-sheet-card')) || '').replace(/\s+/g, ' ').slice(0, 300)); await pg.screenshot({ path: path.join(SHOTS, '3-sheet.png') }); await pg.click('#clNo'); }
+    if (await tap('#clRaise')) try { await pg.waitForSelector('#clSheetT', { timeout: 60000 }); await pg.waitForTimeout(4000); log(at(), 'sheet:', ((await pg.textContent('.cl-sheet-card')) || '').replace(/\s+/g, ' ').slice(0, 300)); await pg.screenshot({ path: path.join(SHOTS, '3-sheet.png') }); await pg.click('#clNo'); }
     catch (e) { fail('burn sheet did not open:', ((await pg.textContent('#clMain').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 200)); } }
   await pg.waitForTimeout(WATCH * 1000);
   const lt = await pg.evaluate(() => window.__lt || []), big = lt.filter(x => x[1] >= 1000);
