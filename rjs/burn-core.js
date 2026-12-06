@@ -22,49 +22,9 @@
   var ESCROW_ADDRESS = CFG ? CFG.burnAddr : '1CounterpartyXXXXXXXXXXXXXXXUWLpVr';
   var NETWORK = CFG ? CFG.network : 'mainnet';
 
-  /** Actions offered by the builder (WHITEPAPER §4). minKey indexes GameCore.COSTS; null = no minimum. */
-  var ACTIONS = [
-    { id: 'plain', label: 'Plain burn (no tag): feeds the community pet', minKey: null, id_: 'none', name: false, help: 'Any XCPETS destroy feeds the community pet and counts on the burner board. No tag needed.' },
-    { id: 'feed', label: 'pet:feed — feed the community pet (feeder board)', minKey: 'feed', id_: 'none', name: false, help: 'Feeds the community pet and also counts on the community feeder board.' },
-    { id: 'hatch', label: 'pet:hatch — hatch your own pet', minKey: 'hatch', id_: 'none', name: false, help: 'Hatches a new pet owned by this address. Its look comes from the block hash your burn lands in plus the tx hash. The whole amount becomes its starting care.' },
-    { id: 'feedPet', label: 'pet:feed:ID — feed pet #ID (anyone can)', minKey: 'feedPet', id_: 'required', name: false, help: 'Adds the amount to pet #ID\'s care. Gifting to other players\' pets is allowed.' },
-    { id: 'play', label: 'pet:play / pet:play:ID — play with your newest pet (or #ID)', minKey: 'play', id_: 'optional', name: false, help: 'Adds care and +1 play to your newest pet, or to pet #ID.' }
-  ];
-  function action(id) { for (var i = 0; i < ACTIONS.length; i++) if (ACTIONS[i].id === id) return ACTIONS[i]; return null; }
 
+  /* money-path #10 (Dec 3 2026): the old burn builder's ACTIONS / action / buildTag / burnable / checkAmount (69-XCPETS-era minimums) are gone: no page called them */
   function utf8Len(s) { return unescape(encodeURIComponent(s)).length; }
-
-  /**
-   * buildTag(actionId, {petId, name}) -> {ok, tag, parsed} | {ok:false, error}
-   * The tag is lowercase "pet:" + uppercase name (the indexer uppercases anyway). Every tag is parsed back with
-   * GameCore.parseTag and must give the same action, pet id and name, and must fit the 34-byte destroy tag.
-   */
-  function buildTag(actionId, opts) {
-    opts = opts || {};
-    var a = action(actionId); if (!a) return { ok: false, error: 'unknown action' };
-    var idStr = opts.petId == null ? '' : String(opts.petId).trim().replace(/^#/, '');
-    var name = opts.name == null ? '' : String(opts.name).trim().toUpperCase();
-    if (a.id_ === 'none' && idStr) return { ok: false, error: 'this action takes no pet id' };
-    if (a.id_ === 'required' && !idStr) return { ok: false, error: 'enter a pet id' };
-    if (idStr && !/^[0-9]{1,9}$/.test(idStr)) return { ok: false, error: 'pet id must be a whole number (1-9 digits)' };
-    if (idStr && Number(idStr) < 1) return { ok: false, error: 'pet ids start at 1' };
-    idStr = idStr ? String(Number(idStr)) : '';
-    if (a.name && !/^[A-Z][A-Z0-9_-]{0,15}$/.test(name)) return { ok: false, error: 'name must be 1-16 characters A-Z 0-9 _ -, starting with a letter' };
-    var tag;
-    switch (a.id) {
-      case 'plain': tag = ''; break;
-      case 'feed': tag = 'pet:feed'; break;
-      case 'hatch': tag = 'pet:hatch'; break;
-      case 'feedPet': tag = 'pet:feed:' + idStr; break;
-      default: tag = 'pet:' + a.id + (idStr ? ':' + idStr : '');
-    }
-    if (utf8Len(tag) > MAX_TAG_BYTES) return { ok: false, error: 'tag is ' + utf8Len(tag) + ' bytes; destroy tags are cut at ' + MAX_TAG_BYTES };
-    var p = GameCore.parseTag(tag), want = a.id === 'plain' ? 'none' : a.id;
-    if (p.action !== want) return { ok: false, error: 'internal: tag did not round-trip (' + p.action + ')' };
-    if (idStr && p.petId !== Number(idStr)) return { ok: false, error: 'internal: pet id did not round-trip' };
-    if (a.name && p.name !== name) return { ok: false, error: 'internal: name did not round-trip' };
-    return { ok: true, tag: tag, parsed: p };
-  }
 
   /** "1,234.5" -> "123450000000" (string, exact; no floating point). Throws on bad input. */
   function toRaw(amount, divisible) {
@@ -95,38 +55,6 @@
     if (CFG) return CFG.isAddress(a);
     a = String(a || '').trim();
     return /^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(a) || /^bc1q[02-9ac-hj-np-z]{38}([02-9ac-hj-np-z]{20})?$/.test(a) || /^bc1p[02-9ac-hj-np-z]{58}$/.test(a);
-  }
-
-  /**
-   * burnable({asset, launch, balanceRaw}) -> {burnable, state, message}
-   * asset: GET /assets/XCPETS result (or null), launch: xcp.fun launch record (or null), balanceRaw: the address's
-   * XCPETS balance in raw units (string; null = unknown / no address).
-   */
-  function burnable(info) {
-    info = info || {};
-    var launch = info.launch, phase = launch && launch.phase;
-    if (!info.asset) return { burnable: false, state: 'missing', message: ASSET + ' was not found on Counterparty.' };
-    if (phase && phase !== 'graduated') {
-      var sold = launch.earned_quantity ? fromRaw(launch.earned_quantity) : '?';
-      return { burnable: false, state: 'escrow', message: 'Not burnable until graduation. The xcp.fun sale is still ' + phase + ' (' + sold + ' of 69,000,000 sold' +
-        (launch.current_deadline_block ? ', deadline block ' + launch.current_deadline_block : '') + '). Until it sells out, every minted ' + ASSET +
-        ' sits in protocol escrow, so no wallet holds any to burn. If the sale misses the deadline, minters are refunded and there is no game.' };
-    }
-    if (info.balanceRaw == null) return { burnable: true, state: 'open', message: ASSET + ' has graduated: tokens are burnable. Enter your address to check your balance.' };
-    if (cmpRaw(info.balanceRaw, '0') <= 0) return { burnable: false, state: 'empty', message: 'This address holds no ' + ASSET + '.' };
-    return { burnable: true, state: 'open', message: 'Balance: ' + fromRaw(info.balanceRaw) + ' ' + ASSET + '.' };
-  }
-
-  /** validate({actionId, raw, balanceRaw, costs}) -> {errors:[], warnings:[]}; raw = toRaw(amount). */
-  function checkAmount(o) {
-    var errors = [], warnings = [], a = action(o.actionId), costs = o.costs || GameCore.COSTS;
-    if (a && a.minKey) {
-      var minRaw = toRaw(costs[a.minKey], true);
-      if (cmpRaw(o.raw, minRaw) < 0) errors.push('Minimum for ' + (a.id === 'feedPet' ? 'pet:feed:ID' : 'pet:' + a.id) + ' is ' + fromRaw(minRaw) + ' ' + ASSET +
-        '. A smaller burn would only feed the community pet and do nothing else.');
-    }
-    if (o.balanceRaw != null && cmpRaw(o.raw, o.balanceRaw) > 0) errors.push('Amount is more than this address holds (' + fromRaw(o.balanceRaw) + ' ' + ASSET + ').');
-    return { errors: errors, warnings: warnings };
   }
 
   /** The compose URL (GET). Refuses anything that is not a compose/destroy route. */
@@ -240,6 +168,11 @@
   function assetHex(name) { name = String(name || '').toUpperCase(); if (name === 'XCP') return decToHex16('1'); if (name === 'BTC') return decToHex16('0');
     var m = /^A([0-9]{17,20})$/.exec(name); if (m) return decToHex16(m[1]); var n = assetId(name); return n == null ? null : decToHex16(String(n)); }
   /** checkSpend(r, tx, me, exp, problems): OP_RETURN carries 0 sats, every other output is change to me, at most maxOuts outputs, fee known and capped. */
+  /* money-path #9 (Dec 3 2026): tx.vsize is the UNSIGNED size. Signing adds per input ~107 vB (legacy 1...), ~50 (3...), ~27 (bc1q), ~17
+   * (bc1p), so the fee cap refused Casa Tookan's legacy burns with a few coins at ordinary fee rates. Cap on the size the tx will have signed
+   * (an upper estimate: the unsigned input is taken as empty). */
+  function sigExtra(me) { me = String(me || ''); if (/^(bc1p|tb1p|bcrt1p)/i.test(me)) return 17; if (/^(bc1q|tb1q|bcrt1q)/i.test(me)) return me.length > 50 ? 70 : 27; if (/^[23]/.test(me)) return 50; return 107; }
+  function signedVsize(tx, me) { return (tx.vsize || 0) + ((tx.ins && tx.ins.length) || 1) * sigExtra(me); }
   function checkSpend(r, tx, me, exp, problems) {
     var mine = addressScript(me), outSum = 0, maxOuts = exp.maxOuts || 2;
     if (!mine) problems.push('cannot read your address to check change');
@@ -249,7 +182,7 @@
     if (!(btcIn > 0)) { problems.push('node did not report input value (btc_in): cannot check the fee'); return null; }
     if (r.btc_fee != null && Number(r.btc_fee) !== fee) problems.push('node fee ' + r.btc_fee + ' does not match the decoded tx (' + fee + ')');
     var cap = exp.maxFeeSats || MAX_FEE_SATS;
-    if (exp.satPerVbyte > 0) cap = Math.min(cap, Math.ceil(exp.satPerVbyte * tx.vsize * 2) + 1000);
+    if (exp.satPerVbyte > 0) cap = Math.min(cap, Math.ceil(exp.satPerVbyte * signedVsize(tx, me) * 2) + 1000);
     if (!(fee >= 0)) problems.push('outputs are more than inputs');
     else if (fee > cap) problems.push('network fee ' + fee + ' sats is above the cap of ' + cap + ' sats');
     return fee;
@@ -338,7 +271,7 @@
       else {
         if (r.btc_fee != null && Number(r.btc_fee) !== fee) problems.push('node fee ' + r.btc_fee + ' does not match the decoded tx (' + fee + ')');
         var cap = exp.maxFeeSats || MAX_FEE_SATS;
-        if (exp.satPerVbyte > 0) cap = Math.min(cap, Math.ceil(exp.satPerVbyte * tx.vsize * 2) + 1000);
+        if (exp.satPerVbyte > 0) cap = Math.min(cap, Math.ceil(exp.satPerVbyte * signedVsize(tx, exp.address) * 2) + 1000);
         if (!(fee >= 0)) problems.push('outputs are more than inputs');
         else if (fee > cap) problems.push('network fee ' + fee + ' sats is above the cap of ' + cap + ' sats');
       }
@@ -347,9 +280,9 @@
   }
 
   return {
-    ASSET: ASSET, ACTIONS: ACTIONS, MAX_TAG_BYTES: MAX_TAG_BYTES, DEFAULT_COMPOSE_API: DEFAULT_COMPOSE_API, READ_API: READ_API, LAUNCH_API: LAUNCH_API,
-    ESCROW_ADDRESS: ESCROW_ADDRESS, NETWORK: NETWORK, action: action, buildTag: buildTag, toRaw: toRaw, fromRaw: fromRaw, cmpRaw: cmpRaw, isAddress: isAddress,
-    burnable: burnable, checkAmount: checkAmount, composeUrl: composeUrl, checkComposeResult: checkComposeResult,
+    ASSET: ASSET, MAX_TAG_BYTES: MAX_TAG_BYTES, DEFAULT_COMPOSE_API: DEFAULT_COMPOSE_API, READ_API: READ_API, LAUNCH_API: LAUNCH_API,
+    ESCROW_ADDRESS: ESCROW_ADDRESS, NETWORK: NETWORK, toRaw: toRaw, fromRaw: fromRaw, cmpRaw: cmpRaw, isAddress: isAddress,
+    composeUrl: composeUrl, checkComposeResult: checkComposeResult,
     checkDexTx: checkDexTx, decodeRawTx: decodeRawTx, decodeDestroy: decodeDestroy, cpMessage: cpMessage, addressScript: addressScript, assetHex: assetHex, MAX_FEE_SATS: MAX_FEE_SATS
   };
 });
