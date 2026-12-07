@@ -57,7 +57,7 @@ function start(root, api) {
   var d = root.document, nav = root.navigator || {};
   function css() {
     if (d.getElementById('shCss')) return;
-    var l = d.createElement('link'); l.id = 'shCss'; l.rel = 'stylesheet'; l.href = '/css/v2-share.css?v=sh1124';
+    var l = d.createElement('link'); l.id = 'shCss'; l.rel = 'stylesheet'; l.href = '/css/v2-share.css?v=0000000000';
     (d.head || d.documentElement).appendChild(l);
   }
   function world() { try { return root.V2Mock && root.V2Mock.world ? root.V2Mock.world() : null; } catch (e) { return null; } }

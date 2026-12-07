@@ -1,6 +1,7 @@
 /* Static /pet/<id>/index.html for crawlers (X, Telegram). They do not run JavaScript.
  * Humans are handed to pet.html by js/v2-pet-route.js, which keeps the /pet/<id> address. */
 'use strict';
+var PH = require('./vtok').PH; /* Dec 7 2026: pages.yml stamps the real token */
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function shortAddr(s) { s = String(s || ''); return s.length > 16 ? s.slice(0, 6) + '\u2026' + s.slice(-4) : s; }
 function page(p) {
@@ -13,7 +14,7 @@ function page(p) {
   var desc = bits.join(' · ') + ' · XCPETS';
   var url = 'https://xcpets.fun/pet/' + id + '?ref=';
   var img = 'https://xcpets.fun/pet/' + id + '/card.png';
-  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><script src="/js/maintenance.js?v=d07dd5aa9c"></script>\n' + /* grok-audit: root path, so the maintenance switch runs on /pet/<id>/ too */
+  return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><script src="/js/maintenance.js?v=' + PH + '"></script>\n' + /* grok-audit: root path, so the maintenance switch runs on /pet/<id>/ too */
     '<title>' + esc(title) + ' · XCPETS</title>\n' +
     '<meta name="viewport" content="width=device-width,initial-scale=1">\n' +
     '<meta name="description" content="' + esc(desc) + '">\n' +
@@ -37,7 +38,7 @@ function page(p) {
     '</head><body>\n' +
     '<p>' + esc(title) + '</p>\n' +
     '<p><a href="/pet.html?id=' + id + '">Open this pet</a></p>\n' +
-    '<script src="/js/v2-pet-route.js?v=e6db15afb2"></script>\n' +
+    '<script src="/js/v2-pet-route.js?v=' + PH + '"></script>\n' +
     '</body></html>\n';
 }
 module.exports = { esc: esc, shortAddr: shortAddr, page: page };
