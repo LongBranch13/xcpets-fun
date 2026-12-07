@@ -5,3 +5,7 @@
 # picture cache, not a page change; remove each line when its press passes.
 biggest | breed.html | tap-freeze | ⭐ Score
 biggest | rare-room.html | tap-freeze | Sort direction
+# Dec 7 2026, owner: Gooby's pair-pick thread (PR 621 follow-up, next fix). On the made-up 100k wallet these breed.html presses are still
+# ~1.1-1.4 s at 4x CPU: the "Your burns" list and the Gen chip. Remove each line when its press passes.
+giant | breed.html | tap-freeze | Your burns
+giant | breed.html | tap-freeze | 🌳 Gen
