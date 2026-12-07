@@ -803,11 +803,10 @@
      * not load js/v2-view-log.js), so History showed only the hatch row. On a fast world the table now reads the replay's own lines of the last
      * 432 blocks, published with the world (V2Split.recentLog, view/p/99903.json, the same file the Play page reads), asked once when the page
      * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
-    var histMem = { recent: null, asked: 0 };
     function histDraw() {
       w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
-      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? histMem.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
-      if (fast && !histMem.asked && window.V2Split && V2Split.recentLog) { histMem.asked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { histMem.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
+      var PB = /** @type {any} */ (pet), fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? PB.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !PB.recentAsked && window.V2Split && V2Split.recentLog) { PB.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { PB.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;

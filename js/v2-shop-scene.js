@@ -167,7 +167,7 @@
   /* ---- binder overlay: big binder, 9 sleeves a page, page flip, tap a card to flip it */
   var BP = 0, PER = 9;
   function ov(id, cls) { var m = $(id); if (!m) { m = document.createElement('div'); m.id = id; m.className = 'cs-ov ' + cls; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m);
-      m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-csclose]')) shut(m); }); } return m; }
+      m.addEventListener('click', function (e) { if (e.target === m || /** @type {Element} */ (e.target).closest('[data-csclose]')) shut(m); }); } return m; }
   function shut(m) { m.classList.remove('on'); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.cs-ov.on').forEach(shut); });
   function gearList(d, p) { var V = window.V2Rules, g = []; try { g = (V.wornOf ? V.wornOf(d.W, p.id) : []) || []; } catch (e) { g = []; }
@@ -192,7 +192,7 @@
   function turn(dir) { var m = $('csBinder'), pgEl = $('csPage'); if (!m) return; sfx('flip');
     var go = function () { BP += dir; m.innerHTML = binderHtml(D()); paintArt(); var n = $('csPage'); if (n && !reduced()) n.classList.add(dir > 0 ? 'cs-in-r' : 'cs-in-l'); };
     if (reduced() || !pgEl) return go(); pgEl.classList.add(dir > 0 ? 'cs-out-r' : 'cs-out-l'); setTimeout(go, 230); }
-  document.addEventListener('click', function (e) { var t = e.target; if (!t.closest) return; var m;
+  document.addEventListener('click', function (e) { var t = /** @type {any} */ (e.target); if (!t.closest) return; var m;
     if ((m = t.closest('[data-csturn]'))) { turn(Number(m.getAttribute('data-csturn'))); return; }
     if ((m = t.closest('[data-cscancel]'))) { e.stopPropagation(); document.querySelectorAll('.cs-ov.on').forEach(shut); SC().cancel(Number(m.getAttribute('data-cscancel'))); return; }
     if ((m = t.closest('[data-csbuy]'))) { e.stopPropagation(); document.querySelectorAll('.cs-ov.on').forEach(shut); sfx('coin'); SC().buy(Number(m.getAttribute('data-csbuy'))); return; }

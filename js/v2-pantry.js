@@ -138,9 +138,9 @@
   function autopay(ids) { if (!ids || !ids.length) return; var c = ctx(); if (!c) return; var I = info(c), on = new Set(I.ids);
     st.open = true; if (ids.length > AUTO_MAX) st.shelf = 'hungry'; else { ids.forEach(function (id) { if (!on.has(id)) { st.add.add(id); st.del.delete(id); } }); st.shelf = 'list'; } st.seen = ''; paint();
     var box = $('pantryCard'); if (box) { try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } } }
-  if (d.addEventListener) d.addEventListener('click', function (e) { var tg = /** @type {Element} */ (e.target), b = tg && tg.closest && tg.closest('[data-ppauto]'); if (!b) return; var ids = AUTO.ids; if (!ids) return;
+  if (d.addEventListener) d.addEventListener('click', function (e) { var et = /** @type {any} */ (e.target), b = et && et.closest && et.closest('[data-ppauto]'); if (!b) return; var ids = AUTO.ids; if (!ids) return;
     var pg = $('pg'); if (pg && parseFloat(pg.style.width) > 0) return; /* burns are being signed: never cancel a running send from here */
-    var no = /** @type {HTMLButtonElement} */ ($('cfNo')); if (no && !no.disabled) no.click(); setTimeout(function () { autopay(ids); }, 0); });
+    var no = /** @type {any} */ ($('cfNo')); if (no && !no.disabled) no.click(); setTimeout(function () { autopay(ids); }, 0); });
   setInterval(paint, 2000); setTimeout(paint, 300);
   window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, cfNote: cfNote, autopay: autopay, room: function (c, I) { return room(c || ctx(), I || info(c || ctx())); } };
 })();
