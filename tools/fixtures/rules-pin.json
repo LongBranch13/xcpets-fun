@@ -4,12 +4,12 @@
   "rjs/game-core.js": "2784e9ccac773c4e0e58d646fc47b05f",
   "rjs/bonus-gear.js": "deaa0b54f40c5ab1887ea9e5fa641e6c",
   "rjs/real-core.js": "601044a00a67c15f6013235f73fe9cdc",
-  "rjs/chain.js": "0767140323f23834ffac525de41f823e",
+  "rjs/chain.js": "e47087393867b3896706e6cbc995d824",
   "js/pet-core.js": "1c45c5e9f400faf17b3b57fe72166f0e",
   "js/bonus-gear.js": "36734cff209497808af0142e2510630d",
   "js/v2-gear.js": "d88ce2560fb5b831bad8356f9fd3fec5",
   "js/v2-fit.js": "4930f92ad62596d94c263173c4b61cdb",
-  "js/v2-rules.js": "e389cc41c16ba66170f6b262e38f5a31",
+  "js/v2-rules.js": "a8ba6fded3dee1acd413bf8f5e322d2c",
   "js/v2-sales.js": "0505194d81286e56f15f9090347d7470",
   "js/v2-replay-worker.js": "6213455fe340783f1d1992155599543f"
 }
