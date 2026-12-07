@@ -55,7 +55,7 @@ html.hd3 .hd-panel button.hd-item.hd-sound{display:none!important}
  * the old top-bar and Casa-bar buttons stay in the page, hidden, because the chip presses them */
 html.hd-one body #wconnect,html.hd-one body #ccBar #ccBtn{display:none!important}
 html.hd-one body #ccBar:has(.cc-t:empty){display:none}
-.hd-wallet.hd-re{background:#2b2110;border-color:#ffb84d;color:#ffcf7a}
+.hd-wallet.hd-re{background:#18221b;border-color:#ffc93c;color:#ffc93c}
 /* one status chip (Dec 4 2026): on phones the strip's news and status bars fold into one tappable line (js/v2-header.js chip); warnings
  * (#v2stale, #v2upd, #dataLagBar, a status line that is not plain "Up to date") are never folded. A tap opens them all (html.ts-open). */
 #topStrip .ts-chip{display:none}
