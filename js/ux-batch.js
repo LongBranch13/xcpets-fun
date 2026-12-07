@@ -180,9 +180,12 @@
     var h = 0; for (var i = 0; i < hungry.length; i++) h = (h * 31 + hungry[i].id + (Number(hungry[i].nextMeal) || 0) * 7) % 2147483647;
     return [w.tip, ME, hungry.length, h, (w.pets || []).length, pt, hd, dh].join('|'); }
   UXB.sel = function () { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), shown = U.petList(w).filter(function (p) { return !p.dead; });
-    var n = S.sel.length, selS0 = new Set(S.sel), onShown = shown.filter(function (p) { return selS0.has(p.id); }).length, cb = $('selAll');
+    var selS0 = new Set(S.sel), onShown = shown.filter(function (p) { return selS0.has(p.id); }).length, cb = $('selAll');
+    /* one-selected-set (Dec 7 2026): the count is the set every bulk action uses (V2UI.pickIds: checked, living, not discarded, and while species
+     * are ticked only the shown ones), so the number on the bar is the number of pets Feed / Discard / Roll selected act on */
+    var act = U.pickIds ? U.pickIds() : S.sel, n = act.length; /* the live world, as the buttons read it when pressed */
     cb.checked = shown.length > 0 && onShown === shown.length; cb.indeterminate = onShown > 0 && onShown < shown.length;
-    if (F.sps.length) { var hidN = n - onShown; n = onShown; $('selCount').textContent = fmt(onShown) + ' of ' + fmt(shown.length) + ' shown selected' + (hidN > 0 ? ' (+' + fmt(hidN) + ' not shown)' : ''); } else /* mypets-species-filter */
+    if (F.sps.length) { var hidN = (U.pickIds ? U.pickIds(null, true).length : S.sel.length) - n; $('selCount').textContent = fmt(n) + ' of ' + fmt(shown.length) + ' shown selected' + (hidN > 0 ? ' (+' + fmt(hidN) + ' not shown, left out)' : ''); } else /* mypets-species-filter */
     $('selCount').textContent = fmt(n) + ' of ' + fmt(shown.length) + ' selected';
     var bar = $('selBar'); bar.hidden = !n; document.body.classList.toggle('has-sel', !!n); if (n && $('bFeedSel')) $('bFeedSel').disabled = false;
     /* wallet-ladder (Nov 28 2026): the count above follows each tap at once; the prices below (Feed all hungry, Roll gear, Auto-equip, Feed
@@ -194,8 +197,7 @@
   UXB.selFlush = function () { if (selPT) { clearTimeout(selPT); selPT = 0; selPrice(); } };
   /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js): the Feed all hungry label prices the same pets the button feeds */
   function mhKeep(w, ids) { try { var m = window.V2MythHold && V2MythHold.split(w, ME, ids, (w.tip || 0) + 1); return m ? m.keep : ids; } catch (e) { return ids; } }
-  function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), n = S.sel.length;
-    if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
+  function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), act = U.pickIds ? U.pickIds() : spsShown(S.sel.slice()), n = act.length; /* one-selected-set: the same set as the buttons */
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
     var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, hungry = alive.filter(function (p) { return V2Own.canEat(p, ME, eo); }) /* discards-never-nag (Dec 4 2026): a pet being discarded is not hungry here either */, hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
@@ -209,7 +211,7 @@
     $('bRoll').innerHTML = 'Roll gear ' + rn0 + ' time' + (rn0 === 1 ? '' : 's') + ' <span class="cost">' + (rq0.length ? fmt(rq0.length) + ' roll' + (rq0.length === 1 ? '' : 's') + ' · ' + fmt(sum(rq0)) + ' XCPETS · ' + fmt(sIds.length) + ' selected' : fmt(V.COSTS.roll) + ' XCPETS per roll · select pets first') + '</span>'; $('bRoll').disabled = !rq0.length;
     $('bAuto').innerHTML = '✨ Auto-equip <span class="cost">' + (ae0 && ae0.length ? ae0.length + ' piece' + (ae0.length === 1 ? '' : 's') + ' · free' : '') + '</span>'; $('bAuto').disabled = ae0 ? !ae0.length : !sIds.length;
     if (!n) return;
-    var ids = spsShown(S.sel.slice()), idS = new Set(ids), fq = ids.length > 200 ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
+    var ids = act.slice(), idS = new Set(ids), fq = ids.length > 200 ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
     /* sticky-feed-bar: the bar is about feeding only (roll gear / auto-equip moved to the Lair, same #bRoll/#bAuto handlers). */
     var fedN = fq.reduce(function (t, x) { return t + ((x.petIds && x.petIds.length) || (x.petId != null ? 1 : 0) || 1); }, 0);
     $('selBarCount').innerHTML = '<b>' + fmt(n) + '</b> selected';

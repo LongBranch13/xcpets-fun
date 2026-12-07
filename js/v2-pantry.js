@@ -4,6 +4,7 @@
  * On Play, under the Today card:
  *   - one line: balance, pets on the list, how long it lasts, when the next serving is;
  *   - Open: put XCPETS in (quick chips or any amount) and pick pets with the shared big picker (js/v2-pick.js):
+ *   - Autopay (Dec 7 2026): every feed sheet offers the Pantry for the pets it feeds (cfNote below), so the Feed button is the one way in;
  *     shelves "On the list", "Hungry now", "All my pets". Tapping a card marks it to go on (➕) or come off (➖); one Save burn does it all.
  * At the first block of every game day the pantry feeds the listed pets that are hungry, hungriest first, while the balance pays. */
 (function () {
@@ -35,9 +36,11 @@
     if (!c.live) return c.gate == null ? 'Preview: the Pantry opens when the rule goes live.' : 'The Pantry opens at block ' + fmt(c.gate) + ' (' + blocksTo(c.gate, c.nb) + ').';
     if (!n && !(I.bal > 0)) return 'Prepay meals and the pantry feeds the pets you pick at the start of every game day. No more daily feeding burns.';
     return '<span>💰 <b>' + fmt(I.bal) + '</b> XCPETS</span><span>🐾 <b>' + fmt(n) + '</b> pet' + (n === 1 ? '' : 's') + ' on the list</span>' +
-      (I.daily > 0 ? '<span>🍽️ ~' + fmt(I.daily) + ' a day · ' + (I.days >= 1 ? 'lasts ~<b>' + I.days + '</b> day' + (I.days === 1 ? '' : 's') : '<span class="pp-warn">not enough for the next serving</span>') + '</span>' : '<span>🍽️ nobody on the list is hungry</span>') +
+      (!n ? '' : I.daily > 0 ? '<span>🍽️ ~' + fmt(I.daily) + ' a day · ' + (I.days >= 1 ? 'lasts ~<b>' + I.days + '</b> day' + (I.days === 1 ? '' : 's') : '<span class="pp-warn">not enough for the next serving</span>') + '</span>' : '<span>🍽️ nobody on the list is hungry</span>') +
       (I.nextFeed ? '<span>⏰ next serving in ' + blocksTo(I.nextFeed, c.nb) + '</span>' : '') +
-      (I.last && I.last.short ? '<span class="pp-warn">' + I.last.short + ' pet' + (I.last.short === 1 ? '' : 's') + ' went without last time: top up</span>' : ''); }
+      (I.last && I.last.short ? '<span class="pp-warn">' + I.last.short + ' pet' + (I.last.short === 1 ? '' : 's') + ' went without last time: top up</span>' : '') +
+      /* stranded (Dec 6 2026, playthrough audit: 3,592 XCPETS in a pantry with nobody on its list): one line and the button that opens the picker on Hungry now */
+      (!n && I.bal > 0 && !st.open ? '<span class="pp-warn">💤 Nobody is on the list, so these XCPETS feed no one.</span><button type="button" class="pp-open" data-pp="pick">🐾 Pick pets to feed</button>' : ''); }
   /* the picker's lists: my pets the pantry can feed (the eater list the tags count over), newest-hungry first */
   /* canEat(v, w, p, me, b): will the Pantry ever feed this pet? The SAME test as the rules' pantryEats/pantryInfo (js/v2-rules.js): not a zombie,
    * not dead or discarded on chain, not a Mythic (Mythics don't take normal meals), not away on a quest, and still mine. Nov 24 2026: the picker
@@ -101,6 +104,7 @@
     return bits.length ? 'Save will ' + bits.join(', ') + '.' : 'Pick an amount or some pets, then Save.'; }
   function saveHtml(c) { var any = (Number(st.amount) || 0) > 0 || st.add.size || st.del.size; return '<button type="button" class="pp-save" data-pp="save"' + (any && c.live ? '' : ' disabled') + '>🥫 Save to the pantry</button>'; }
   function bind(box, c) { box.querySelectorAll('[data-pp="open"]').forEach(function (b) { b.onclick = function () { st.open = !st.open; st.seen = ''; paint(); }; });
+    box.querySelectorAll('[data-pp="pick"]').forEach(function (b) { b.onclick = function () { st.open = true; st.shelf = 'hungry'; st.seen = ''; paint(); var el = $('ppPick'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     box.querySelectorAll('[data-ppamt]').forEach(function (b) { b.onclick = function () { st.amount = String(st.amount) === b.dataset.ppamt ? '' : b.dataset.ppamt; st.seen = ''; paint(); }; });
     var inp = box.querySelector('[data-ppin]'); if (inp) inp.onchange = function () { st.amount = inp.value; st.seen = ''; paint(); }; }
   function bindSave(c) { var b = d.querySelector('#pantryCard [data-pp="save"]'); if (b) b.onclick = function () { save(); }; }
@@ -111,6 +115,32 @@
     var why = u.sendWhy(P.plans[0]); if (why) return u.toast('⚠️ ' + why);
     u.confirmPlans('🥫 Pantry', P.plans, function () { u.toast('🥫 Sent. The pantry changes when the burn confirms.'); st.add.clear(); st.del.clear(); st.amount = ''; st.seen = ''; paint(); });
     if (P.skipped.length) u.toast(P.skipped.length + ' pet' + (P.skipped.length === 1 ? '' : 's') + ' left out: they can\'t eat from the pantry.'); }
+  /* AUTOPAY on the one Feed sheet (Dec 7 2026, My Pets polish item 3, Jake: "Build all four"): the Pantry is the game's autopay, but it was
+   * only on its own card. Every feed sheet (Feed all hungry, Feed selected, a pet's Feed, Save your best) now carries one line under the price:
+   * "🥫 Autopay: the Pantry can feed these N pets every game day, no daily burn". Its button closes the sheet (nothing signed) and opens the Pantry
+   * card with those pets already marked to go on the list; the player adds XCPETS and signs the usual Pantry burn there. Pets the Pantry can't
+   * feed (Mythics, zombies, pets on a quest, discarded) are left out with the Pantry's own test (canEat above). Play page only, rule live only.
+   * A plan's pets come from the plan itself (petIds / the feed tag), so the count is the sheet's own pets. Over AUTO_MAX pets the button opens
+   * the Pantry's Hungry now shelf instead of marking them all (the picker and the deposit check work per listed pet). */
+  var AUTO = { ids: null }, AUTO_MAX = 1000, FEED_TAG = /^pet:(feed|fm|fl|fr|fa|fx|fy|dc):/i;
+  function planIds(c, plans) { var out = [], seen = {}; (plans || []).forEach(function (q) { if (!q || !FEED_TAG.test(String(q.tag || '') + ':')) return; var ids = q.petIds;
+      if (!ids) { var t = null; try { t = c.v.parseTag ? c.v.parseTag(q.tag) : null; } catch (e) { t = null; } ids = !t ? [] : t.action === 'feed' ? [t.petId] : (t.action === 'feedm' || t.action === 'feedl') ? (t.ids || []) : []; }
+      for (var i = 0; i < ids.length; i++) { var id = Number(ids[i]); if (!seen[id]) { seen[id] = 1; out.push(id); } } }); return out; }
+  function onPlay() { var sp = d.querySelector('[data-split]'); return !!(sp && sp.getAttribute('data-split') === 'play') && !window.XcpPractice; }
+  function cfNote(plans, w) { try { var c = ctx(); AUTO.ids = null; if (!c || !c.live || !onPlay() || !$('pantryCard')) return ''; if (w) c.w = w;
+      var all = planIds(c, plans); if (!all.length) return ''; var I = info(c), on = new Set(I.ids), add = [], listed = 0;
+      all.forEach(function (id) { var p = c.w.byId && c.w.byId[id]; if (!canEat(c.v, c.w, p, c.me, c.nb)) return; if (on.has(id)) listed++; else add.push(id); });
+      if (!add.length && !listed) return '';
+      if (!add.length) return '<p class="small cf-autopay">🥫 Autopay is on for ' + (listed === 1 ? 'this pet' : 'these ' + fmt(listed) + ' pets') + ': the Pantry feeds ' + (listed === 1 ? 'it' : 'them') + ' at the start of every game day while it has XCPETS (' + fmt(I.bal) + ' in it now).</p>';
+      AUTO.ids = add; var big = add.length > AUTO_MAX;
+      return '<p class="small cf-autopay">🥫 <b>Autopay:</b> the Pantry can feed ' + (add.length === 1 ? 'this pet' : 'these ' + fmt(add.length) + ' pets') + ' every game day, no daily burn. ' +
+        '<button type="button" class="q" data-ppauto="1" title="Closes this sheet (nothing is signed) and opens the Pantry' + (big ? ' on its Hungry now shelf' : ' with ' + (add.length === 1 ? 'this pet' : 'these pets') + ' marked to go on the list') + '. You add XCPETS and sign the Pantry burn there.">Set up autopay ›</button></p>'; } catch (e) { return ''; } }
+  function autopay(ids) { if (!ids || !ids.length) return; var c = ctx(); if (!c) return; var I = info(c), on = new Set(I.ids);
+    st.open = true; if (ids.length > AUTO_MAX) st.shelf = 'hungry'; else { ids.forEach(function (id) { if (!on.has(id)) { st.add.add(id); st.del.delete(id); } }); st.shelf = 'list'; } st.seen = ''; paint();
+    var box = $('pantryCard'); if (box) { try { box.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { } } }
+  if (d.addEventListener) d.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-ppauto]'); if (!b) return; var ids = AUTO.ids; if (!ids) return;
+    var pg = $('pg'); if (pg && parseFloat(pg.style.width) > 0) return; /* burns are being signed: never cancel a running send from here */
+    var no = $('cfNo'); if (no && !no.disabled) no.click(); setTimeout(function () { autopay(ids); }, 0); });
   setInterval(paint, 2000); setTimeout(paint, 300);
-  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, room: function (c, I) { return room(c || ctx(), I || info(c || ctx())); } };
+  window.V2Pantry = { paint: paint, state: function () { return st; }, canEat: canEat, cfNote: cfNote, autopay: autopay, room: function (c, I) { return room(c || ctx(), I || info(c || ctx())); } };
 })();
