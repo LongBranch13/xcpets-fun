@@ -80,7 +80,9 @@ const left1 = V.dipLeft(a1, b2);
 ok(left1 === left0 - Math.floor(left0 / 2), 'cooldown left ' + left0 + ' -> ' + left1);
 const ready = nb + V.mgBreedCool(a1);
 ok(/cooldown/.test(V.breedable(a1, ready - 1) || '') && !V.breedable(a1, ready), 'breedable() agrees: on cooldown at ' + (ready - 1) + ', ready at ' + ready);
-ok(!wOn.byId[PB.id].dipFor && V.dipLeft(wOn.byId[PB.id], b2) === left0, 'the partner keeps its full cooldown');
+/* Dec 7 2026 (CI red): pet #2 carries a real dip from 977,854 (dipFor stays on the pet), so "no dipFor" was the chain's history, not
+ * this dip: the partner's dip mark must be what it was before this burn */
+ok(wOn.byId[PB.id].dipFor === wB.byId[PB.id].dipFor && V.dipLeft(wOn.byId[PB.id], b2) === left0, 'the partner keeps its full cooldown');
 wOn = null;
 
 /* 3. rejections */
