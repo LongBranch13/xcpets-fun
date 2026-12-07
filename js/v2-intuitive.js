@@ -98,7 +98,7 @@
       return '<h3>📈 #' + p.id + ' care: ' + fmt(p.care) + '</h3>' + stageLadder(w, p) +
         (n ? '<p>' + esc(stageNames()[p.stage]) + ' → <b>' + n.next + '</b> at ' + fmt(n.at) + ' care: ' + fmt(n.need) + ' to go' + (n.meals ? ' · ' + n.meals + ' meal' + (n.meals === 1 ? '' : 's') + ' (one per chain day, up to ' + fmt(n.per) + ' care each) · earliest ~block ' + fmt(n.earliest) : '') + '.' + (n.skip && p.stage < 4 ? ' The Mythic shortcut comes first, so it skips ' + (p.stage < 3 ? 'Adult and Elder' : 'Elder') + '.' : '') + '</p>' : p.stage >= 5 ? '<p>Mythic: fully grown. Mythic pets never starve.</p>' : '') +
         (p.stage < 5 ? mythicRoad(w, p, false) + '<p class="small"><button type="button" class="q" data-ip="mythicPath" data-arg="' + p.id + '">🌕 How the short road works ▸</button></p>' : '') + more('feed', 'Stages and meals'); },
-    mythic: function () { var c = V() && V().MYTHIC_DISCOUNT_CARE; return '<b>Mythic shortcut:</b> once an address raises a living Mythic, every pet it owns reaches Mythic at ' + fmt(c || 21000) + ' care instead of 69,069. That\'s why a Mythic can show less care than a pet still growing.'; },
+    mythic: function () { var c = V() && V().MYTHIC_DISCOUNT_CARE; return '<b>Mythic shortcut:</b> once an address raises a living Mythic, every pet it owns reaches Mythic at ' + fmt(c || 21000) + ' care instead of ' + fmt((V() && V().THRESHOLDS && V().THRESHOLDS[5]) || 69069) + '. That\'s why a Mythic can show less care than a pet still growing.'; },
     mythicRank: function () { return '<h3>Why is this Mythic\'s care lower?</h3><p>' + TIPS.mythic() + '</p>' + more('feed', 'Stages'); },
     mythicPath: function (id) { var w = W(), p = id ? pet(id) : null; if (!w) return '<p>Loading…</p>'; return '<h3>🌕 The road to Mythic</h3>' + (mythicRoad(w, p, true) || '<p>' + TIPS.mythic() + '</p>') + more('feed', 'Stages and meals'); },
     hatch: function () { var T = (window.PetCore && PetCore.TIERS) || [], rows = T.slice(0, 4).map(function (t) { return '<tr><td>' + esc(t.name) + '</td><td>' + (t.chance / 100) + '%</td><td>+' + (t.statBonus || 0) + ' stats</td></tr>'; }).join('');
@@ -131,7 +131,10 @@
   };
 
   // ------------------------------------------------------------------ item 11: glossary
-  var GLOSS = [['care', 'Care', 'What a pet gets from its meals. Halvings make meals cost less, never give less care: each meal still gives its full care. Care moves it up the stages: Hatchling 69 · Juvenile 8,349 · Adult 22,149 · Elder 41,469 · Mythic 69,069.'],
+  /* the stage care lines, from the rules (V2Rules.THRESHOLDS; Dec 6 2026 playthrough audit: no hand-typed rule numbers in help text) */
+  function careLadder() { var T = window.V2Rules && V2Rules.THRESHOLDS, N = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
+    if (!T || T.length < 6) T = [0, 69, 8349, 22149, 41469, 69069]; /* only before the rules load */ return N.slice(1).map(function (n, i) { return n + ' ' + Number(T[i + 1]).toLocaleString('en-US'); }).join(' · '); }
+  var GLOSS = [['care', 'Care', 'What a pet gets from its meals. Halvings make meals cost less, never give less care: each meal still gives its full care. Care moves it up the stages: ' + careLadder() + '.'],
     ['chainday', 'Chain day', '144 Bitcoin blocks (~24 h). One meal per pet per chain day; one fight per pet per chain day.'],
     ['block', 'Block', 'A Bitcoin block, about every 10 minutes. Burns count once they are in a block.'],
     ['neglected', 'Neglected', '3+ chain days unfed: can\'t fight or breed. 7 full days unfed and it dies.'],

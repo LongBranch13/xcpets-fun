@@ -6,7 +6,8 @@
  *      (js/v2-save-best.js), with the price and a 3 / 12 / 24 / all picker, and Feed these N opens the normal Feed selected sheet.
  *      The plain ones can be let go: Discard them (the usual Discard pile, free, undo) or take them to the Meat Grinder.
  *   ⚔️ pets that can fight today -> X Circus Kekimus
- *   🍽️ countdown to the next feed day (every 144 blocks)
+ *   🍽️ countdown to the next feed day (every 144 blocks), and the feed-day line: the pets that can eat now (the closest to starving by name, tap
+ *      one for its quick sheet), how many were fed today and when they eat again, Mythics that never eat (Dec 7 2026, feedDay below)
  *   ⏱️ ready now: how many pets can breed / quest right now and when the next one is ready (timers from V2QuestClarity.timers,
  *      the same numbers as "My cooldowns" in the Motel on breed.html, which the button opens). Quest counts only once the full
  *      world is loaded, because the fast world has no quest data.
@@ -60,6 +61,11 @@
       '@media (prefers-reduced-motion:reduce){#todayCard .td-hot{animation:none}}' +
       '#todayCard .td-ready{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;width:100%;margin-top:10px;text-align:left;font:inherit;font-size:13px;color:inherit;cursor:pointer;padding:10px 12px;border:2px dashed #2b2b2b;border-radius:10px;background:rgba(255,255,255,.04)}' +
       '#todayCard .td-ready b{font:12px "Press Start 2P",monospace}#todayCard .td-ready .td-go{margin-left:auto;opacity:.8;white-space:nowrap}' +
+      '#todayCard .td-fd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:10px;font-size:13px;padding:10px 12px;border:2px dashed #2b2b2b;border-radius:10px;background:rgba(255,255,255,.04)}' +
+      '#todayCard .td-fd b{font:12px "Press Start 2P",monospace}#todayCard .td-fd .td-fdl{width:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}' +
+      '#todayCard .td-pc{font:inherit;font-size:12px;line-height:1.2;color:inherit;cursor:pointer;padding:5px 9px;border:2px solid #2b2b2b;border-radius:20px;background:rgba(255,255,255,.08);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '#todayCard .td-pc.td-late{border-color:#ff5b5b;background:rgba(255,91,91,.14)}#todayCard .td-pc small{opacity:.8}' +
+      '#todayCard .td-fdgo{margin-left:auto;font:inherit;font-size:13px;color:inherit;cursor:pointer;background:none;border:0;text-decoration:underline;white-space:nowrap;padding:4px 0}' +
       '#todayCard .td-next-btn{display:flex;align-items:center;gap:10px;width:100%;margin:4px 0 10px;padding:12px 14px;text-align:left;font:inherit;color:#2b2b2b;cursor:pointer;border:3px solid #2b2b2b;border-radius:12px;background:#ffe27a;box-shadow:0 4px 0 #2b2b2b;animation:tdGlow 1.4s steps(2) infinite}' +
       '#todayCard .td-next-btn b{display:block;font:20px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px}#todayCard .td-next-btn small{display:block;font-size:12px;opacity:.8}' +
       '#todayCard .td-next-btn .td-nx{font:9px "Press Start 2P",monospace;background:#2b2b2b;color:#ffe27a;padding:4px 6px;border-radius:6px}#todayCard .td-next-btn .td-ico{font-size:26px}#todayCard .td-next-btn .td-go{margin-left:auto;font-size:26px}' +
@@ -91,6 +97,7 @@
       else if (k === 'fight') location.href = 'fight.html';
       else if (k === 'ready') location.href = 'breed.html#myCooldowns';
       else if (k === 'pets') { var p2 = $('petsPanel'); if (p2) p2.scrollIntoView({ behavior: 'smooth' }); }
+      else if (k === 'pet') { var pid = +t.getAttribute('data-id'); if (!(window.V2PetSheet && V2PetSheet.open(pid))) { if (window.V2UI && V2UI.detail) V2UI.detail(pid); } } /* feed-day list: the pet's quick sheet (its Feed button is the normal one-pet feed sheet) */
       else if (k === 'dex' && window.V2Petdex) V2Petdex.open(); /* Petdex (Nov 23 2026, js/v2-petdex.js) */
       else if (k === 'loot' && window.V2Loot) V2Loot.open();
       else if (k === 'raid') location.href = 'raid.html';
@@ -117,6 +124,32 @@
     var bits = ['<span>🥚 <b>' + fmt(nB) + '</b> can breed now' + (!nB && nextB < Infinity ? ' · next in ~' + left(nextB) : '') + '</span>'];
     if (quests && (nQ || nextQ < Infinity)) bits.push('<span>🗺️ <b>' + fmt(nQ) + '</b> can quest now' + (!nQ && nextQ < Infinity ? ' · next in ~' + left(nextQ) : '') + '</span>');
     return '<button type="button" class="td-ready" data-td="ready" title="Breed and quest timers for every pet: My cooldowns in the Motel">⏱️ ' + bits.join('') + '<span class="td-go">see every timer ›</span></button>';
+  }
+  /* FEED DAY (Dec 7 2026, My Pets polish item 1, Jake: "Build all four"): when each pet next needs food and which ones can eat right now, so
+   * feeding stops being guesswork. Every number is the rules' own answer on the pet: p.hungry / p.nextMeal / p.fedToday (V2Rules finish: one
+   * meal per game day, a Mythic's next meal is 0), p.deathBlock (the starve line) and V2Rules.dayStart for the next game day. L is this card's
+   * list (living, discards already out), so a discarded pet is never listed or counted. "Ready now" = the pets the hungry tile counts, minus
+   * pets away on a quest (they can't eat until they're back); the list shows the ones closest to starving. One pass over the wallet, only when
+   * the card repaints (its key: tip, wallet, V2Own.stamp). Tapping a pet opens its quick sheet; "feed them" is the same Feed all hungry button. */
+  var FD_SHOW = 5;
+  function feedDay(w, L, m, eo, nextIn, partial) {
+    var R = window.V2Rules, nb = (w.tip || 0) + 1, qOn = false; try { qOn = !!(w._full && R && R.questOn && R.questAway && R.questOn(nb)); } catch (e) { qOn = false; }
+    var now = 0, away = 0, later = 0, never = 0, top = [];
+    for (var i = 0; i < L.length; i++) { var p = L[i]; if (p.zombie && !p.zombie.end) continue; /* zombies eat pets in the Cemetery, never XCPETS meals */
+      if (!p.nextMeal) { never++; continue; }
+      if (V2Own.canEat(p, m, eo)) { var aw = false; if (qOn) { try { aw = !!R.questAway(p, nb); } catch (e) { aw = false; } } if (aw) { away++; continue; } now++;
+        var lf = p.deathBlock != null ? p.deathBlock - (w.tip || 0) : Infinity, j = top.length; if (j < FD_SHOW || lf < top[j - 1].lf) { while (j > 0 && top[j - 1].lf > lf) j--; top.splice(j, 0, { p: p, lf: lf }); if (top.length > FD_SHOW) top.pop(); } }
+      else if (p.fedToday) later++; }
+    if (!now && !later && !never && !away) return '';
+    var plus = partial ? '+' : '', chips = top.map(function (x) { var q = x.p, nm = String(q.name || 'Pet').replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+      return '<button type="button" class="td-pc' + (q.neglected ? ' td-late' : '') + '" data-td="pet" data-id="' + q.id + '" title="#' + q.id + (x.lf < Infinity ? (x.lf > 0 ? ': starves in ~' + left(x.lf) + ' without a meal' : ': starving, feed it now') : '') + '">' + (q.neglected ? '⚠️ ' : '') + nm + ' <small>#' + q.id + (x.lf < Infinity && q.neglected ? ' · ' + (x.lf > 0 ? left(x.lf) + ' left' : 'feed it now') : '') + '</small></button>'; }).join('');
+    var bits = []; /* the hungry tile above already says how many are hungry: this line names them and says when the rest eat */
+    if (later) bits.push('<span>😋 <b>' + fmt(later) + plus + '</b> fed today, next meal in ~' + left(nextIn) + '</span>');
+    if (away) bits.push('<span>🗺️ <b>' + fmt(away) + '</b> on a quest, they eat when back</span>');
+    if (never) bits.push('<span>🌕 <b>' + fmt(never) + plus + '</b> Mythic' + (never === 1 ? '' : 's') + ', never need food</span>');
+    return '<div class="td-fd" id="tdFeedDay" role="group" aria-label="When your pets eat">' +
+      (now ? '<div class="td-fdl"><span>🍖 Ready now:</span>' + chips + (now > top.length ? '<span class="small">+' + fmt(now - top.length) + plus + ' more</span>' : '') + '<button type="button" class="td-fdgo" data-td="feed">feed them ›</button></div>'
+        : '<div class="td-fdl"><span>🍖 Nobody can eat right now.' + (later ? ' Pets fed today eat again when the new feed day starts.' : '') + '</span></div>') + bits.join('') + '</div>';
   }
   /* NEXT (Nov 23 2026, "who does it best" #3: one glowing "next thing" button). Exactly one suggestion, in this order: pets about to die (the one
    * thing worth a burn, because it saves them), then the free daily loot steps, then the fun stuff. It never suggests spending for its own sake. */
@@ -191,7 +224,7 @@
         : hungry ? tile('feed', '🍖', cnt(hungry), bonus === hungry ? 'bonus meals' : 'hungry', bonus === hungry ? 'just hatched today: the hatching meal didn’t use up today’s meal, so they can eat once more' : bonus ? fmt(bonus) + ' of them just hatched and can have a bonus meal today' : pick(SAY.hungry, day), '') : tile('pets', '🍖', '0', 'hungry', pick(SAY.fed, day), 'td-ok')) +
       (danger.length ? tile('urgent', '🪦', cnt(danger.length), 'in danger', 'first one dies in ~' + left(soon) + ' · ' + (gone ? 'your ' + fmt(gone) + ' discarded pets aren’t counted' : pick(SAY.danger, day)), SB && !SB.worth ? '' : 'td-hot') : tile('pets', '🪦', '0', 'in danger', pick(SAY.safe, day), 'td-ok')) +
       (fight ? tile('fight', '⚔️', cnt(fight), 'can fight', pick(SAY.fight, day), '') : tile('pets', '⚔️', '0', 'can fight', pick(SAY.rest, day), 'td-ok')) +
-      '</div>' + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
+      '</div>' + feedDay(w, L, m, eo, nextIn, partial) + ready(w, L) + (window.V2Loot ? V2Loot.html() : '') + (window.V2Petdex ? V2Petdex.todayHtml() : '') +
       /* one-chores-button (Dec 4 2026, Jake: "do it all in one burn and daily chores are the same right?"): this card had its own copy of the
        * Daily chores button with its own count and price (1,007 pets · ~11,739 XCPETS, counting pets discarded in this browser or still being
        * discarded, while the chores burn fed 8). Daily chores on My Pets is the one button now; its line shows the plan's own count and price. */

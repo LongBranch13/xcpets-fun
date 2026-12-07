@@ -34,7 +34,7 @@ const PLAN = {
   grind: Q('Meat Grinder runs: many a day'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), raidPrize: Q('the raid result post already covers it: 1 Pantry meal per hitter'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),
   raid: Q('raid hits: the raid table posts boss in / HP / kill / escape'), season: Q('season steps: the season table posts'),
-  breedReq: Q('a breed request; the breed posts'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
+  breedReq: P('motel'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
   aura: Q('a look change'), look: Q('a look change'),
   tokenBurnAddr: Q('token housekeeping'), tokenGone: Q('token housekeeping'), tokenMoveIgnored: Q('token housekeeping'),
   wizcold: Q('Wizard era, done (Oct 2026)'), kekcold: Q('Lord Kek era, done'), funtrumpcold: Q('FUNTRUMP era, done'), wizhat: Q('Wizard era, done')

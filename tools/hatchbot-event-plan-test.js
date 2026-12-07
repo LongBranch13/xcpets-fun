@@ -31,7 +31,7 @@ const COLD = (ann.match(/const COLD_POST = \{([\s\S]*?)\};/) || [])[1] || '';
 Object.entries(PLAN.PLAN).filter(([, v]) => v.post === 'announce').forEach(([k, v]) => {
   const has = v.via === 'log' ? (ann.includes("x.kind === '" + k + "'") || new RegExp('\\b' + k + ':').test(COLD))
     : v.via === 'pantheon' ? /hatchbot-pantheon\.js'\)\)\.events\(w\)/.test(ann) && (k === 'mgrise' ? /kind !== 'mgrise'/.test(fs.readFileSync(path.join(__dirname, 'hatchbot-pantheon.js'), 'utf8')) : true)
-    : v.via === 'motel' ? ann.includes("x.kind === 'breed'") : v.via === 'gifts' ? ann.includes("hatchbot-gifts.js')).messages(w)") : false;
+    : v.via === 'motel' ? ann.includes("x.kind === '" + k + "'") : v.via === 'gifts' ? ann.includes("hatchbot-gifts.js')).messages(w)") : false;
   ok(k + ' is posted by announce.js (' + v.via + ')', has); });
 const pan = fs.readFileSync(path.join(__dirname, 'hatchbot-pantheon.js'), 'utf8');
 PLAN.BIG_TABLES.forEach(pre => ok('a post exists for ' + pre + '*', ann.includes("'" + pre) || pan.includes("'" + pre)));
