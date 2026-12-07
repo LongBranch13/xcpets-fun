@@ -54,6 +54,11 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowLeft' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { e.preventDefault(); step(-1); } else if (e.key === 'ArrowRight' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { e.preventDefault(); step(1); } });
     swipe($('psSheet'));
+    /* Escape (Dec 7 2026, My Pets leftovers): the key above only reached the sheet while focus was inside it; after a tap on the backdrop's
+     * edge, the sprite canvas or a scroll, focus sat on the page and Esc did nothing. Now Esc closes it from anywhere, unless a sheet that
+     * opened on top of it (the confirm sheet, a dialog) is the one Esc is for. */
+    d.addEventListener('keydown', function (e) { if (!st.open || e.defaultPrevented || (e.key !== 'Escape' && e.key !== 'Esc')) return; var cb = $('confirmBox');
+      if ((cb && cb.classList.contains('on')) || d.querySelector('dialog[open]')) return; e.preventDefault(); close(); });
     root.addEventListener('popstate', function () { if (st.open) { st.pushed = false; close(true); } }); }
   function swipe(el) { var x0 = null, y0 = 0; el.addEventListener('pointerdown', function (e) { if (e.target.closest('a,button,summary,input')) return; x0 = e.clientX; y0 = e.clientY; });
     el.addEventListener('pointerup', function (e) { if (x0 == null) return; var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); });
