@@ -66,7 +66,7 @@
     { k: 'unleash', t: 'Unleash', d: 'Six blocks later it eats one of your own Mythics, picked by that block\'s hash.' },
     { k: 'fed', t: 'Mythic-fed', d: 'The zombie is cured forever. The eaten Mythic leaves a violet grave.' },
     { k: 'raise', t: 'Raise the grave', d: 'One Legendary offering raises the violet grave as a Mythic zombie.' },
-    { k: 'pledge', t: 'Sacrifice for halo', d: 'Sacrifice pets and gear to fill its halo bar (a Mythic zombie\'s bar stops at 700, the best odds) until it has enough points to try.' },
+    { k: 'pledge', t: 'Sacrifice for halo', d: 'Sacrifice pets and gear to fill its halo bar (a Mythic zombie\'s bar stops where its odds reach the top) until it has enough points to try.' },
     { k: 'roll', t: 'The roll', d: 'One Resurrection roll. Win and it rises as a Mythic God with a Pantheon seat.' }
   ];
   function at(k) { for (var i = 0; i < STEPS.length; i++) if (STEPS[i].k === k) return i; return -1; }
