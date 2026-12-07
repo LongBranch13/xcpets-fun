@@ -239,7 +239,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
 }
 {
   A.resetGuide();
-  const g = await A.guide(local), meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {};
+  const g = await A.guide(local), meta = (await local('https://xcpets.fun/api/meta.json')).community || {}; /* the same community state the Guide was built from (local pins halvingsDone) */
   /* Dec 7 2026: compare with the pages' own builder (hatchbot/cp-text.js), not a fixed wording: once a halving is scheduled the line says
    * 'Next halving at block N' instead of '6 blocks after <pet> goes to Cold Storage' (went red when the White Rabbit reached Cold Storage). */
   const { cpText } = await import('../hatchbot/cp-text.js'), hc = cpText('halving-count', meta);
