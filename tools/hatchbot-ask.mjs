@@ -240,7 +240,27 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
 {
   A.resetGuide();
   const g = await A.guide(local), meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {};
-  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', !/Halvings so far: 2\b/.test(g) && (!meta.current || g.includes('after ' + meta.current.the + meta.current.name) || g.includes('after ' + meta.current.name)), (g.match(/Halvings so far[^\n]*/) || [])[0]);
+  /* the count the feed itself states (never a number written here: halvings keep coming), and what comes next: a scheduled block, or
+   * "6 blocks after <the community pet now> goes to Cold Storage" (Dec 7 2026: the old check only knew the second form) */
+  const nextOk = t => meta.nextHalving ? t.includes('Next halving at block ' + Number(meta.nextHalving).toLocaleString('en-US')) : (!meta.current || t.includes('after ' + meta.current.the + meta.current.name) || t.includes('after ' + meta.current.name));
+  const hl = (g.match(/Halvings so far: \d+[^\n]*/g) || []);
+  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', hl.length > 0 && hl.every(l => l.startsWith('Halvings so far: ' + (meta.halvingsDone || 0))) && hl.some(nextOk), hl.join(' | '));
+  /* the feed is ~20 min behind the chain: once Bitcoin passes a scheduled halving block, the Guide, its prices and the FAQ count it at once */
+  {
+    /* a halving scheduled 50 blocks past the feed's tip (the real schedule may have none pending): what the feed says, then what the chain says */
+    const H = (+meta.tip || 0) + 50, n = (meta.halvingsDone || 0) + 1;
+    const local2 = async (url, kind) => { const r = await local(url, kind); if (!/\/api\/meta\.json$/.test(url)) return r;
+      const m = typeof r === 'string' ? JSON.parse(r) : JSON.parse(JSON.stringify(r)), c = m.community;
+      c.halvings = (c.halvings || []).filter(b => b <= c.tip + 1).concat([H]); c.halvingsDone = n - 1; c.nextHalving = H; return typeof r === 'string' ? JSON.stringify(m) : m; };
+    A.resetGuide(); const g1 = await A.guide(local2, async () => H - 10);
+    ok('Guide: before the halving block, the feed\'s count and the block it comes at', A.guideLive().done === n - 1 && g1.includes('Next halving at block ' + H.toLocaleString('en-US')), (g1.match(/Halvings so far[^\n]*/) || [])[0]);
+    const g2 = await A.guide(local2, async () => H + 3);
+    ok('Guide: a halving the chain passed before the feed caught up counts at once (30-minute cache rebuilt)', A.guideLive().done === n && /Halvings so far: (\d+)/.exec(g2)[1] === String(n) && !/Next halving at block/.test(g2.split('\n\n')[0]), (g2.match(/Halvings so far[^\n]*/) || [])[0]);
+    A.resetLimits(); sentTg.length = 0; await A.handle({}, M('hatchbot how many halvings so far?'), { tg, me: ME, cfg: CFG, get: local2, tipNow: async () => H + 3, tools: {} });
+    const f = (sentTg.find((x) => x.method === 'sendMessage') || { body: {} }).body.text || '';
+    ok('FAQ: the halving answer counts the passed halving', f.includes('Halvings so far: ' + n), f);
+    A.resetGuide();
+  }
   ok('Guide: no old dead-pet rule left', !/dead for 14 game days leaves\. Legendary and Mythic pets stay/.test(g));
   ok('Guide: Discard is not "free"', !/Discard a pet \| free/.test(g) && !/Discard is free/.test(g));
 }
