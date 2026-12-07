@@ -22,7 +22,8 @@ on:
   workflow_dispatch:
 permissions: { contents: read }
 concurrency:
-  group: playtest-${{ github.ref }}
+  # by PR number first: a merged PR's closed run has github.ref = refs/heads/main and would cancel main's run (Dec 6 2026)
+  group: playtest-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
