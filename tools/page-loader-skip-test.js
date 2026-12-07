@@ -27,7 +27,7 @@ for (const p of pages) {
   try { vm.runInNewContext(m[1], ctx, { timeout: 2000 }); } catch (e) { ok(false, p + ': the loader did not run (' + e.message + ')'); continue; }
   const list = JSON.parse(m[1].match(/var L=(\[[\s\S]*?\]);/)[1]);
   /* the inscription tools load only in inscription test mode (?inscribe=test): left out on purpose */
-  const left = list.filter(x => !added.includes(x) && !/js\/(btc-signer|v2-inscribe-(tx|reg|env|ui))\.js/.test(x));
+  const left = list.filter(x => !added.includes(x) && !/js\/(btc-signer|v2-inscribe(-(tx|reg|env|ui))?)\.js/.test(x));
   if (!split || split === '@MODE@') ok(split === '@MODE@' || !left.length, p + ' (no data-split): loads all ' + list.length + ' scripts' + (left.length ? ', but left out ' + left.join(', ') : ''));
   else ok(left.every(x => /\/v2-(arena|motel|shop\.js|wheel|lair)/.test(x)), p + ' (' + split + '): leaves out only other places\' scripts (' + left.length + ')');
 }

@@ -48,7 +48,7 @@
   function matches(p) { if (ST.nf && !neverFed(p)) return false; if (!ST.tiers[Math.min(3, p.tier | 0)]) return false; if (ST.sp !== 'all' && spName(p) !== ST.sp) return false;
     var q = ST.q.trim().toLowerCase(); if (!q) return true; var m = qMatch(q); return m(p.id, '#' + p.id + ' ' + (p.name || '') + ' ' + spName(p) + ' ' + TIERS[Math.min(3, p.tier | 0)][0]); }
   /* sort-filter audit (Dec 6 2026): this box feeds a permanent discard, and its old substring test made "common" find every Uncommon and
-   * "#12" find #120-#129 and #1200+. One shared rule now (js/xc-find.js): a number is that pet only, rarity words are whole words. */
+   * "#12" find #120-129 and #1200+. One shared rule now (js/xc-find.js): a number is that pet only, rarity words are whole words. */
   var QM = { q: null, m: null };
   function qMatch(q) { if (QM.q === q) return QM.m; var X = window.XcFind, m = X ? X.matcher(q) : null;
     if (!m) { var ws = q.split(/\s+/); m = function (id, h) { h = h.toLowerCase(); return ws.every(function (t) { var n = /^#?(\d+)$/.exec(t); return n ? Number(id) === Number(n[1]) : h.indexOf(t) >= 0; }); }; }

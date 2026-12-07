@@ -37,6 +37,9 @@ const server = http.createServer((q, r) => { const f = path.join(ROOT, decodeURI
   await p.evaluate(() => { const s = document.getElementById('mpcSelBtn'); if (s) s.click(); }); await p.waitForTimeout(300);
   const lastId = await p.evaluate(() => { const sh = document.querySelectorAll('#pets > .pet.card.shell'); const c = sh[sh.length - 1]; c.classList.add('selected'); return c.dataset.pid; });
   /* scroll like a player to the bottom of the list */
+  /* a player's first wheel turn ends the deep-link pin (js/v2-intuitive.js puts an UNTOUCHED page back at the top for 20 s); before Play's tabs
+   * the cards sat at the top, so the pin hid this test's script-only scrolling (Dec 6 2026) */
+  await p.mouse.move(200, 200); await p.mouse.wheel(0, 40); await p.waitForTimeout(150);
   for (let i = 0; i < 80; i++) { const done = await p.evaluate(id => { const c = document.querySelector('#pets > .pet.card[data-pid="' + id + '"]'), r = c.getBoundingClientRect(); if (r.top < innerHeight * 0.6) return true; scrollBy({ top: Math.min(700, r.top - innerHeight / 3), behavior: 'instant' }); return false; }, lastId); if (done) break; await p.waitForTimeout(60); } await p.waitForTimeout(1500);
   const c = await p.evaluate(id => { const cs = [...document.querySelectorAll('#pets > .pet.card')]; const card = document.querySelector('#pets > .pet.card[data-pid="' + id + '"]');
     const vis = cs.filter(x => { const r = x.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });

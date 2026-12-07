@@ -13,7 +13,7 @@ function chain(o) { o = o || {};
   const reads = [];
   const get = async (u) => { reads.push(u);
     if (o.cpDown && /node\.xcpets|counterparty/.test(u)) throw new Error('down');
-    if (/mempool\/events/.test(u)) return { result: mp };
+    if (/mempool\/events/.test(u)) return { result: o.emptyNode && /node\.xcpets/.test(u) ? [] : mp };
     if (/destructions/.test(u)) return { result: rows.map(b => ({ block_index: b })) };
     if (/fees\/precise/.test(u)) return o.fees || BUSY;
     if (/tip\/height/.test(u)) return String(o.tip || TIP);
@@ -30,6 +30,13 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   chk('the alert says the fee is too low and names both rates', bad && /fee is too low/.test(bad.text) && /0\.2 sat\/vB/.test(bad.text) && /3 sat\/vB/.test(bad.text), bad && bad.text);
   chk('the alert never names a wallet address or a tx', bad && !/bc1|t0000/.test(bad.text));
   chk('only a few txs are looked up (Cloudflare subrequest budget)', c.reads.filter(u => /\/tx\//.test(u)).length <= 5, c.reads.length);
+  /* Dec 3 2026 evening: one node answered an empty mempool and the watch said "Nothing is waiting" over 15 burns stuck at 0.2 sat/vB */
+  c = chain({ emptyNode: true, waiting: Array.from({ length: 13 }, (_, i) => ({ age: 80 + i * 45, rate: 0.21 })), rows: busyRows(TIP, TIP - 37) });
+  bad = judgeBurns(await readBurns(c.get, NOW), NOW);
+  chk('one node with an empty mempool does not hide stuck burns on the other', bad && bad.code === 'stuck', bad);
+  c = chain({ cpDown: true, rows: busyRows(TIP, TIP - 37) });
+  d = await readBurns(c.get, NOW);
+  chk('no mempool answer is "could not be read", never "nothing is waiting"', d.waiting === null);
   c = chain({ waiting: [{ age: 95, rate: 4 }, { age: 100, rate: 3.5 }], rows: busyRows(TIP) });
   bad = judgeBurns(await readBurns(c.get, NOW), NOW);
   chk('stuck with a good fee says Bitcoin itself is slow', bad && bad.code === 'stuck' && /Bitcoin itself is slow/.test(bad.text), bad);
@@ -39,7 +46,7 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   chk('one burn stuck 3+ hours -> alert', (judgeBurns(await readBurns(c.get, NOW), NOW) || {}).code === 'stuck');
   { const q = chain({ waiting: [], rows: busyRows(TIP, TIP - 12) }); const qd = await readBurns(q.get, NOW); qd.waiting = null; const qb = judgeBurns(qd, NOW);
     chk('quiet with the mempool unread never says "nothing is waiting"', qb && qb.code === 'quiet' && !/Nothing is waiting/.test(qb.text) && /could not be read/.test(qb.text), qb); }
-  { let calls = 0; const pg = async (u) => { if (/mempool\/events/.test(u)) { calls++; const n = calls; return { result: [{ timestamp: Math.floor((NOW - 200 * MIN) / 1000), tx_hash: 'p' + n, params: { asset: n === 3 ? 'XCPETS' : 'SPAM', source: 'x', tag: '', status: 'valid', tx_hash: ('p' + n).padEnd(64, '0') } }], next_cursor: n < 9 ? 'c' + n : null }; } return chain({ rows: busyRows(TIP) }).get(u); };
+  { let calls = 0; const pg = async (u) => { if (/mempool\/events/.test(u) && !/node\.xcpets/.test(u)) throw new Error('down'); /* count one node's pages */ if (/mempool\/events/.test(u)) { calls++; const n = calls; return { result: [{ timestamp: Math.floor((NOW - 200 * MIN) / 1000), tx_hash: 'p' + n, params: { asset: n === 3 ? 'XCPETS' : 'SPAM', source: 'x', tag: '', status: 'valid', tx_hash: ('p' + n).padEnd(64, '0') } }], next_cursor: n < 9 ? 'c' + n : null }; } return chain({ rows: busyRows(TIP) }).get(u); };
     const pd = await readBurns(pg, NOW); chk('a player burn on mempool page 3 behind spam is still seen (up to 5 pages)', pd.waiting && pd.waiting.length === 1 && calls === 5, { calls, w: pd.waiting }); }
   c = chain({ waiting: [{ age: 95, confirmed: true }, { age: 100, confirmed: true }], rows: busyRows(TIP) });
   chk('the node lagging (mempool.space says confirmed) is not "stuck"', judgeBurns(await readBurns(c.get, NOW), NOW) === null);
