@@ -28,5 +28,5 @@
  },
  "art": ["js/*-sprite.js", "js/*-sprites.js", "js/pet-core.js", "js/bonus-gear.js", "js/mythic-sig.js", "js/season-ice.js", "js/v2-art.js",
   "js/v2-cemetery-art.js", "js/v2-clown-hair.js", "js/v2-fit.js", "js/v2-gear.js", "js/v2-looks.js", "js/v2-render.js", "js/v2-sharp.js",
-  "js/v2-zombie-look.js", "js/weird-looks.js", "js/doom-gear.js"]
+  "js/v2-zombie-look.js", "js/weird-looks.js", "js/doom-gear.js", "js/v2-bg.js"]
 }

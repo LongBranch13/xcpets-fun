@@ -57,8 +57,12 @@
   /* wallet audit (Dec 3 2026): from the safety-net block a refused game burn is Pantry credit, not community food: say which one applies */
   function netOn() { try { var R = window.V2Rules, S = window.V2Mock && V2Mock.state && V2Mock.state(); return !!(R && R.safetyNetOn && R.safetyNetOn(((S && S.tip) || 0) + 1)); } catch (e) { return false; } }
   function confirmSend(plan, what) { var V = window.V2Rules, ME = window.V2Mock && V2Mock.ME;
+    /* one-sheet (Dec 6 2026, playthrough audit: "the quest confirm is a different, plain light card"): on a game page (play / quests / the place
+     * pages) the quest goes through the game's normal Sign & burn sheet (price, fee, pending list, sign gate), like every other burn. pet.html has
+     * no game sheet (it loads no v2.js), so it keeps this card; V2Wallet.send still runs the same sign gate there. */
+    var UI = window.V2UI; if (UI && typeof UI.confirmPlans === 'function') { UI.confirmPlans(what.title, [plan], function () { if (what.onSent) try { what.onSent(); } catch (e) {} }); return null; }
     var m = modal('<h3>' + esc(what.title) + '</h3>' + what.body + '<p class="small">Burn <b>' + fmt(plan.amount) + ' XCPETS</b> with the memo<br><code>' + esc(plan.tag) + '</code></p>' +
-      '<p class="small muted">The game reads this burn from the chain. If a check fails when it confirms, ' + (netOn() ? 'its XCPETS go into your Pantry to feed your pets.' : 'the burn becomes community food.') + '</p><p><button class="q" data-x>Cancel</button> <button class="btn" data-go>' + esc(what.go) + '</button></p>');
+      '<p class="small muted">When this burn confirms, the game checks the quest again (the pet is still yours and free to go). If it can\'t go by then, ' + (netOn() ? 'the XCPETS go into your Pantry to feed your pets.' : 'the burn becomes community food.') + '</p><p><button class="q" data-x>Cancel</button> <button class="btn" data-go>' + esc(what.go) + '</button></p>');
     m.querySelector('[data-x]').onclick = function () { m.remove(); };
     m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { toast('Connect the owner wallet first.'); return; }
       window.V2Wallet.send(plan, ME).then(function () { toast('Sent: ' + plan.label); if (what.onSent) try { what.onSent(); } catch (e) {} }, function (e) { toast('Not sent: ' + (e && e.message || e)); }); };

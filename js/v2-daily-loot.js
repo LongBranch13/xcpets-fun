@@ -127,7 +127,7 @@
         '<div class="dl-sub">Saved on Bitcoin for good. Streak: <b>' + (L.streak || 1) + '</b> day' + (L.streak === 1 ? '' : 's') + '. A new chest unlocks next game day.</div>' + act + mh +
         '<div class="dl-row"><button type="button" data-dl="close">Close</button></div></div>');
       ov.className = fresh && !reduced ? '' : 'open';
-      var S2 = root.V2Sfx; if (fresh && S2 && S2.knock) { [0, 300, 600, 900].forEach(function (t) { setTimeout(function () { S2.knock(); }, t); }); setTimeout(function () { S2.crack(); S2.reveal(lvl); }, 1100); }
+      var S2 = root.V2Sfx; if (fresh && S2 && S2.knock) { [0, 300, 600, 900].forEach(function (t) { setTimeout(function () { S2.knock(); }, t); }); setTimeout(function () { S2.crack(); S2.reveal(lvl); }, 1100); if (S2.streak && (L.streak || 1) > 1) setTimeout(function () { S2.streak(L.streak); }, 2300); } /* Dec 6 2026: the streak chime, one note per day of the 7-day strip */
       if (fresh && !reduced) setTimeout(function () { ov.classList.add('open'); }, 1300);
       ov.addEventListener('click', function (e) { var b = e.target.closest('[data-dl]'); if (!b) return; var k = b.getAttribute('data-dl'); e.stopPropagation();
         if (k === 'share') return share(m, b, L); ov.remove();

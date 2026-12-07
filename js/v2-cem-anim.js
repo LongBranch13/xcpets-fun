@@ -184,7 +184,8 @@
     switch (ev.kind) { case 'raise': return '🧟 ' + n + ' rose from the grave!' + b;
       case 'resurrect-win': return '😇 ' + n + ' is ALIVE again! Rolled ' + ev.roll + ', needed under ' + ev.need + b;
       case 'resurrect-fail': return '🪦 ' + n + ': Resurrection failed. Rolled ' + ev.roll + ', needed under ' + ev.need + '. Dust forever' + b;
-      case 'zmeal': return '🍖 ' + n + ' ate ' + P.victims.length + ' pet' + (P.victims.length === 1 ? '' : 's') + ' (' + P.victims.slice(0, 6).map(function (v) { return '#' + v.id; }).join(', ') + (P.victims.length > 6 ? ', …' : '') + '). Hunger full' + b;
+      case 'zmeal': if (!P.victims.length) { var c = ev.count | 0; return '🍖 ' + n + ' ate ' + (c > 0 ? c + ' sacrificed pet' + (c === 1 ? '' : 's') : 'a sacrificed meal') + '. Hunger full' + (ev.halo ? ', halo +' + ev.halo : '') + b; } /* Dec 7 2026: a sacrifice meal's log line names no pets (the live probe showed "ate 0 pets ()") */
+        return '🍖 ' + n + ' ate ' + P.victims.length + ' pet' + (P.victims.length === 1 ? '' : 's') + ' (' + P.victims.slice(0, 6).map(function (v) { return '#' + v.id; }).join(', ') + (P.victims.length > 6 ? ', …' : '') + '). Hunger full' + b;
       case 'feral': return '👁️ ' + n + ' went FERAL. Anyone can hunt it now; feed it pets at the altar to calm it';
       case 'crumble': return '🪦 ' + n + ' crumbled back into its grave (unfed). It can be raised again' + b;
       case 'hunted': return '🗡️ ' + n + ' was hunted and laid to rest' + b;
@@ -220,7 +221,7 @@
     for (var xi = 0; xi < EXT.length; xi++) { var xe = EXT[xi](w, l, ME, { zrec: zrec, mine: mine }); if (xe !== undefined) return xe; } /* MYTHIC GOD LOOP: js/v2-mg-anim.js claims its own lines (undefined = not its line) */
     if (l.kind === 'raise') { z = zrec(p, l.tx); return mine(p, z, ME) ? { kind: 'raise', id: l.petId, block: l.block, tx: l.tx, key: 'raise:' + l.tx } : null; }
     if (l.kind === 'zfeed') { z = zrec(p); m = /\((#[\d, #]+)\)/.exec(l.msg || ''); var ids = m ? m[1].replace(/#/g, '').split(/,\s*/).map(Number) : [];
-      return mine(p, z, ME) || ids.some(function (id) { var v = w.byId[id]; return v && v.owner === ME; }) ? { kind: 'zmeal', id: l.petId, victims: ids, block: l.block, tx: l.tx, key: 'zfeed:' + l.tx } : null; }
+      return mine(p, z, ME) || ids.some(function (id) { var v = w.byId[id]; return v && v.owner === ME; }) ? { kind: 'zmeal', id: l.petId, victims: ids, count: ids.length || +((/ ate (\d+) /.exec(l.msg || '') || [])[1] || 0), halo: +((/halo \+(\d+)/.exec(l.msg || '') || [])[1] || 0) || undefined, block: l.block, tx: l.tx, key: 'zfeed:' + l.tx } : null; }
     if (l.kind === 'resurrect') { z = zrec(p); m = /roll (\d+), needed under (\d+)/.exec(l.msg || ''); if (!m) return null; var ok = /ALIVE again/.test(l.msg);
       return mine(p, z, ME) ? { kind: ok ? 'resurrect-win' : 'resurrect-fail', id: l.petId, roll: +m[1], need: +m[2], block: l.block, tx: l.tx, key: 'res:' + l.tx } : null; }
     if (l.kind === 'crumble' && l.gone) return null; /* crumbled to dust, gone forever: the pet left the world, so there is no sprite to animate (the live feed says it) */

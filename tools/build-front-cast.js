@@ -40,9 +40,9 @@ function sheet(ctx, rows) { const W = FR * S, H = rows.length * S, px = Buffer.a
 const NFIRST = 8, FIRST = Array.from({ length: Math.min(NFIRST, CAST.length) }, (_, i) => Math.floor(i * CAST.length / Math.min(NFIRST, CAST.length)));
 function build() { const ctx = sandbox(); return { first: sheet(ctx, FIRST), all: sheet(ctx, CAST.map((_, k) => k)) }; }
 const HERO = path.join(ROOT, 'js/v2-front-hero.js'), ALL = path.join(ROOT, 'img/front-cast.png'), LINE = /CAST = \[[^\]]*\], FIRST = \[[^\]]*\], SHEET_ALL = '[^']*', SHEET = '[^']*'/;
-const tok = b => require('crypto').createHash('md5').update(b).digest('hex').slice(0, 10);
+/* the ?v= token stays the placeholder in git; pages.yml stamps it at publish (tools/vtok.js, Dec 7 2026) */
 const list = a => JSON.stringify(a).replace(/"/g, "'").replace(/,/g, ', ');
-const line = o => 'CAST = ' + list(CAST) + ', FIRST = ' + list(FIRST) + ", SHEET_ALL = 'img/front-cast.png?v=" + tok(o.all) + "', SHEET = 'data:image/png;base64," + o.first.toString('base64') + "'";
+const line = o => 'CAST = ' + list(CAST) + ', FIRST = ' + list(FIRST) + ", SHEET_ALL = 'img/front-cast.png?v=0000000000', SHEET = 'data:image/png;base64," + o.first.toString('base64') + "'";
 if (require.main === module) {
   const o = build(), hero = fs.readFileSync(HERO, 'utf8');
   if (process.argv.includes('--check')) { let onDisk = null; try { onDisk = fs.readFileSync(ALL); } catch (e) { }

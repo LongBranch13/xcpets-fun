@@ -57,7 +57,10 @@
     "top-feeder-all-gold.png",
     "top-feeder-all-silver.png",
     "top-feeder-week.png",
-    "upset.png"
+    "upset.png",
+    "zombie-hunter-bronze.png",
+    "zombie-hunter-gold.png",
+    "zombie-hunter-silver.png"
    ]
   },
   "img/raids/": {

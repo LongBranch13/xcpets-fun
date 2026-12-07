@@ -4,20 +4,16 @@
  *  3. live world (api/boot.json): for every owner, hungry pets vs pets that really eat, and the burns the planner needs.
  *  4. engine: the planned burns land at tip+1 and credit exactly the planned pets (no Mythic, no other pet).
  *  5. place stability: a pet that changes owner or dies after the anchor keeps its place in the list.
- *   node tools/feed-runs-test.js [--boot FILE] */
+ *  Dec 7 2026: it replayed the whole chain 3 times (233 s alone, 493 s and the 600 s limit on a busy CI machine). It now replays once and
+ *  forks the engine and gate checks from that checkpoint (tools/lib/fork-replay.js); --full is only the check that the fork gives the same
+ *  world as a full replay, run as its own file tools/feed-runs-full-test.js.
+ *   node tools/feed-runs-test.js [--boot FILE] [--full] */
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
-const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
-const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
-function load() { const store = {}; const ls = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-  const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
-  win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
-  win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win; const ctx = vm.createContext(win);
-  for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext("window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};", ctx); continue; } const p = path.join(ROOT, f); if (fs.existsSync(p)) vm.runInContext(fs.readFileSync(p, 'utf8'), ctx, { filename: f }); }
-  return ctx; }
+const fs = require('fs'), path = require('path');
+const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), FULL = A.includes('--full'), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
-const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine;
+const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 /* 1. encoding */
 let rt = true; for (let k = 0; k < 2000; k++) { const a = Array.from({ length: 1 + (k % 9) }, (_, i) => Math.floor(Math.random() * (i % 3 ? 70000 : 300))); if (JSON.stringify(V.frDecode(a.map(V.frVar).join(''))) !== JSON.stringify(a)) { rt = false; break; } }
 ok(rt, 'frVar / frDecode round trip (2,000 random lists)');
@@ -35,7 +31,7 @@ const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 const GATE0 = V.ACTIVATE_FEED_RUNS_BLOCK; V._setFeedRunsActivation(nb);
-const w = V.replay(rows, hashes, [], opts(tip));
+const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), fopts = t => Object.assign(opts(t), { _forkUse: tip });
 const owners = {}; w.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
 console.log('\nlive world tip ' + tip + ' (' + rows.length + ' burns). Per owner: hungry (the old count) / Mythic among those / really eat / burns, old plan vs one-burn plan');
 const res = []; let hid = false;
@@ -61,7 +57,11 @@ if (list.length >= 400) { const ids = list.map(p => p.id); [['400 in a row', ids
 const target = res.filter(r => r.eat > 0).sort((a, b) => b.eat - a.eat)[0];
 if (target && Array.isArray(target.fr)) { let tx = rows[rows.length - 1].tx_index + 1; const extra = target.fr.map(q => ({ tx_index: tx++, tx_hash: 'f'.repeat(64 - String(tx).length) + tx, block_index: nb, source: target.o, asset: 'XCPETS', quantity: Math.round(q.amount * 1e8), tag: hex(q.tag), status: 'valid' }));
   const h2 = Object.assign({}, hashes); if (!h2[nb]) h2[nb] = '0'.repeat(63) + '1';
-  const w2 = V.replay(rows.concat(extra), h2, [], opts(nb)), want = new Set(target.fr.reduce((a, q) => a.concat(q.petIds), []));
+  const w2 = V.replay(rows.concat(extra), h2, [], fopts(nb)), want = new Set(target.fr.reduce((a, q) => a.concat(q.petIds), []));
+  if (FULL) { /* the shortcut must not change the answer: the one-burn tags at tip+1, forked vs a full replay */
+    const j = x => JSON.stringify([x.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), x.log.filter(e => e.block === nb)]);
+    const f2 = j(w2); ok(f2 === j(V.replay(rows.concat(extra), h2, [], opts(nb))), 'forked replay = full replay (pets and the log at block ' + nb + ')');
+    V._setFeedRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok')); process.exit(fails ? 1 : 0); }
   const fed = w2.pets.filter(p => p.lastFed === nb).map(p => p.id);
   { const extraF = fed.filter(id => !want.has(id)), miss = [...want].filter(id => fed.indexOf(id) < 0);
     console.log('  engine: ' + target.fr.length + ' one-burn tag(s), ' + want.size + ' planned pets, ' + fed.length + ' fed');
@@ -69,7 +69,7 @@ if (target && Array.isArray(target.fr)) { let tx = rows[rows.length - 1].tx_inde
       JSON.stringify(w2.log.filter(e => e.block === nb && extra.some(r => r.tx_hash === e.tx) && /skipped/.test(e.msg || '')).map(e => e.msg.slice(e.msg.indexOf('skipped'), e.msg.indexOf('skipped') + 120) + ' | sent ' + (extra.find(r => r.tx_hash === e.tx) || {}).quantity / 1e8))); }
   ok(fed.length === want.size && fed.every(id => want.has(id)), 'engine: the one-burn tags fed exactly the planned pets of the top eater owner'); /* counts on the line above (they grow with the feed, so not in this label) */
   ok(fed.every(id => { const p = w.byId[id]; return !p.ascended && !p.mythicCare && p.stage !== 5; }), 'engine: no Mythic was fed');
-  V._setFeedRunsActivation(nb + 1); const w3 = V.replay(rows.concat(extra), h2, [], opts(nb));
+  V._setFeedRunsActivation(nb + 1); const w3 = V.replay(rows.concat(extra), h2, [], fopts(nb));
   ok(w3.pets.filter(p => p.lastFed === nb).length === 0, 'gate: the same burns one block before activation feed no pet (old reading: unknown tag)'); V._setFeedRunsActivation(nb); }
 /* 5. place stability */
 { const l0 = V.refList(w, big.o, tip, nb).map(p => p.id), P = w.byId[l0[Math.floor(l0.length / 2)]], Q = w.byId[l0[1]], keep = { o: P.owner, g: P.lastGot, lb: w.leftBy && w.leftBy[P.id], d: Q.dead };

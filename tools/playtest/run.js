@@ -540,10 +540,45 @@ FLOWS.places = async (H) => {
       return { h, H: innerHeight, what: [...t.querySelectorAll('.ts-in > *')].map(e => (e.id || String(e.className).split(' ')[0]) + ' ' + Math.round(e.getBoundingClientRect().height)).filter(x => !/ 0$/.test(x)).join(', ') }; }).catch(() => null);
     if (strip && strip.h > strip.H * 0.4) problem('layout', page + ': the banners at the top take ' + strip.h + ' px of a ' + strip.H + ' px screen (' + strip.what + '): the page itself starts below the fold');
   }
-  /* Pantheon on fast pages used to be empty */
-  if (await H.open('pantheon.html')) {
-    const gods = await H.pg.evaluate(() => document.querySelectorAll('canvas').length);
-    if (gods < 1) problem('empty-page', 'Pantheon shows no pets'); else ok('Pantheon draws ' + gods + ' pictures');
+};
+
+/* PET ART DRAWS (Dec 7 2026, Jake: "cant see any pet art in pantheon"). A fast page holds only the viewer's own pets, so a page that shows other
+ * wallets' pets has to load them first (V2Split.ensurePet + dress). The Pantheon never did: every seat card and throne drew empty, and the old
+ * check here only counted <canvas> tags, which were there, blank. This flow opens every page that shows pets, scrolls it like a player and fails
+ * on any pet picture still blank once it has been on screen for a few seconds; the Pantheon also has to put each seated God on its throne. */
+const ART_PAGES = process.env.ART_PAGES ? process.env.ART_PAGES.split(',') : ['pantheon.html', 'index.html', 'play.html', 'hall-of-fame.html', 'hybrids.html', 'ranking.html', 'live.html', 'watch.html', 'petdex.html',
+  'archive.html', 'inscriptions.html', 'breed.html', 'fight.html', 'raid.html', 'rare-room.html', 'cemetery.html', 'shop.html', 'quests.html'];
+/* in the page: the pet pictures on screen (a 32 x 32 canvas, or one the renderer animates / draws lazily) and which of them are still blank */
+const ART_SCAN = () => { const out = { n: 0, blank: [] };
+  for (const c of document.querySelectorAll('canvas')) { const b = c.getBoundingClientRect(); if (b.width < 16 || b.height < 16 || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
+    if (!((c.width === 32 && c.height === 32) || c._fr || c._lazyMake)) continue;
+    let e = c, gone = false; for (; e && e !== document.body; e = e.parentElement) { const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) { gone = true; break; } } if (gone) continue;
+    out.n++; let lit = false; try { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) { lit = true; break; } } catch (x) { lit = true; }
+    if (!lit) { const k = c.closest('[id]'), a = c.closest('[class]'); out.blank.push((k ? '#' + k.id : '') + (a ? ' .' + String(a.className).split(' ')[0] : '') + ' ' + c.width + 'x' + c.height + (c.getAttribute('aria-label') ? ' "' + c.getAttribute('aria-label').slice(0, 40) + '"' : '')); } }
+  return out; };
+FLOWS.art = async (H) => {
+  for (const page of ART_PAGES) {
+    if (!(await H.open(page))) continue;
+    await H.dismiss(6000); await H.pg.waitForTimeout(4000);
+    let seen = 0; const blank = new Set(); const tall = await H.pg.evaluate(() => document.documentElement.scrollHeight).catch(() => 0);
+    for (let y = 0; y < Math.min(tall, 8000); y += 700) {
+      await H.pg.evaluate(y => scrollTo(0, y), y).catch(() => {}); await H.pg.waitForTimeout(1200);
+      let r = await H.pg.evaluate(ART_SCAN).catch(() => ({ n: 0, blank: [] }));
+      if (r.blank.length) { await H.pg.waitForTimeout(3000); r = await H.pg.evaluate(ART_SCAN).catch(() => r); } /* a picture still on its way gets 3 s more */
+      seen += r.n; r.blank.forEach(b => blank.add(b));
+    }
+    if (blank.size) { problem('blank-pet-art', page + ': ' + blank.size + ' pet picture(s) stayed empty: ' + [...blank].slice(0, 6).join(' | ')); await H.shot('blank-art-' + page.replace(/\W+/g, '-')); }
+    else ok(page + ': ' + seen + ' pet picture(s) on screen, all drawn');
+    if (page === 'pantheon.html') {
+      const g = await H.pg.evaluate(() => { const w = V2Mock.world(), P = V2Rules.mgPantheon ? V2Rules.mgPantheon(w) : { seats: [] }, S = window.V2PantheonScene && V2PantheonScene._state ? V2PantheonScene._state() : null;
+        const cards = [...document.querySelectorAll('canvas[data-seat]')];
+        return { seats: P.seats.length, cards: cards.length, ready: !window.V2MgRoad || V2MgRoad.mgReady(w), noThrone: S ? (S.seats || []).filter(s => !(s.pet && s.pet.art)).map(s => s.n) : [] }; }).catch(e => ({ err: e.message }));
+      if (g.err) problem('blank-pet-art', 'Pantheon: could not read the seats (' + g.err.slice(0, 120) + ')');
+      else if (!g.ready) ok('Pantheon: the seats are still being read (no Mythic God table on this world)');
+      else if (g.cards !== g.seats) problem('blank-pet-art', 'Pantheon: ' + g.seats + ' seated Gods but ' + g.cards + ' seat pictures');
+      else if (g.noThrone.length) problem('blank-pet-art', 'Pantheon: seat(s) ' + g.noThrone.join(', ') + ' have no God picture on the thrones scene (the God was never loaded)');
+      else ok('Pantheon: ' + g.seats + ' God(s) on their thrones and seat cards');
+    }
   }
 };
 
