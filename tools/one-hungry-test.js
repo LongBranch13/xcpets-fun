@@ -24,7 +24,7 @@ const P = [pet(1), pet(2), pet(3), pet(4, { hd: me }), pet(5, { zombie: {} }), p
 const eo = O.eatOpts(me);
 ok(P.filter(p => O.canEat(p, me, eo)).map(p => p.id).join() === '1', 'canEat with eatOpts: only #1 (left out: #2 discard confirming, #3 Discard pile, #4 on chain, #5 zombie, #6 fed)');
 ok(P.filter(p => O.canEat(p, me)).map(p => p.id).join() === '1', 'canEat without options gives the same answer');
-store['xcpets-hidden-mainnet-' + me] = JSON.stringify([]);
+store['xcpets-hidden-mainnet-' + me] = JSON.stringify([]); O.pileTouched(); /* the page's one writer, v2.js setHidden, says so (Dec 7 2026: the stored pile is read once per task) */
 ok(O.canEat(pet(3), me), 'a pet put back from the Discard pile counts as hungry again at once (the pile version changes the answer)');
 pendHd = {};
 const later = O.eatOpts(me); ok(later && typeof later === 'object', 'eatOpts reads the waiting discards again (kept at most a second)');

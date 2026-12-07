@@ -53,8 +53,16 @@
   function has(set, id) { return !!(set && (typeof set.has === 'function' ? set.has(id) || set.has(String(id)) : set[id])); }
   /* Nov 28 2026 (40,000-pet freeze): kept while the stored text is unchanged; screens ask once per pet card */
   var poC = { k: null, s: null, out: [] };
+  /* Dec 7 2026 (tap robot, 100,000-pet wallet: pressing the status chip froze breed / raid 1.1-1.3 s, 560 ms in pileOrder + 370 ms in
+   * localStorage.getItem): canEat(p, me) without o asks eatOpts per pet, and its key (pileVer) read the whole stored pile, a big string, on
+   * EVERY call. The stored text is now read once per task (the memo clears itself on the next microtask) and whenever this page writes the
+   * pile (V2Own.pileTouched, from v2.js setHidden), so a loop over every pet reads it once. */
+  var poRead = { k: null, s: null }, poFlush = false;
+  function pileTouched() { poRead = { k: null, s: null }; }
+  function storedPile(ls, k) { if (poRead.k === k) return poRead.s; var s = ls ? ls.getItem(k) || '[]' : '[]'; poRead = { k: k, s: s };
+    if (!poFlush) { poFlush = true; var f = function () { poFlush = false; poRead = { k: null, s: null }; }; try { Promise.resolve().then(f); } catch (e) { setTimeout(f, 0); } } return s; }
   function pileOrder(me) { var out = [], seen = {}; if (!me) return out; try { var net = (root.LiveEngine && root.LiveEngine.CFG && root.LiveEngine.CFG.network) || 'mainnet', ls = root.localStorage;
-      var k = 'xcpets-hidden-' + net + '-' + me, s = ls ? ls.getItem(k) || '[]' : '[]'; if (poC.k === k && poC.s === s) return poC.out.slice();
+      var k = 'xcpets-hidden-' + net + '-' + me, s = storedPile(ls, k); if (poC.k === k && poC.s === s) return poC.out.slice();
       var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice(), v: (poC.v || 0) + 1 }; } catch (e) {}
     return out; }
   /* giant wallets (Dec 3 2026, gmoney: 30,000-pet Discard pile, Play "Page Unresponsive"): the { id: 1 } set was rebuilt from the whole pile on
@@ -123,6 +131,6 @@
   function questState(p, b) { var R = root.V2Rules; if (!p || !R || !R.questAway) return {}; var q = R.questAway(p, b) ? p.quest : null, Q = q && R.QUESTS && R.QUESTS[q.code];
     return { away: q ? { code: q.code, name: Q ? Q.name : q.code, start: q.start, end: q.end, left: q.end - b, free: !!q.free } : null, napUntil: R.questNapUntil ? R.questNapUntil(p, b) : (R.questNap && R.questNap(p, b) ? p.napUntil : null),
       freeQuest: !!(p.freeQuest && !(p.questHist && p.questHist.length) && !q) }; }
-  var api = root.V2Own = { kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  var api = root.V2Own = { pileTouched: pileTouched, kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);

@@ -71,8 +71,12 @@
     return '<div class="bd-dream" role="group" aria-label="Babies this pair could make"><div class="bd-h">💭 GOOBY’S DREAM <small>3 babies this pair could make</small></div><div class="bd-row">' + cards + '</div>' +
       '<div class="bd-foot"><button type="button" class="q bd-again" data-bdagain>🎲 Dream again</button><span class="small muted">Made with the game’s own baby roll. Your real egg is rolled from the block hash when the burn confirms.</span></div></div>'; }
   function dreamPaint(root, A, B, b) { if (!root || !DR.seeds) return; var w = W();
-    root.querySelectorAll('canvas[data-bdream]').forEach(function (c) { var i = +c.getAttribute('data-bdream'), d = dream(A, B, b, DR.seeds[i]), p = d && babyPet(d, DR.seeds[i], b, i), R = window.V2Render; if (!p || !R) return;
-      try { var f = (R.petFramesRaw || R.petFrames)(p, w); R.paint(c, f[0]); } catch (e) { } });
+    /* pair-pick-fast (Dec 7 2026): the three dream babies are drawn one per task after the pair shows (~0.1 s each at phone speed, hybrids more),
+     * so "PICK THIS PAIR" answers at once. Same pictures; a canvas that a newer paint replaced is skipped. */
+    var cs = [].slice.call(root.querySelectorAll('canvas[data-bdream]')), seeds = DR.seeds;
+    function one() { var c = cs.shift(); if (!c) return; if (c.isConnected !== false && DR.seeds === seeds) { var i = +c.getAttribute('data-bdream'), d = dream(A, B, b, seeds[i]), p = d && babyPet(d, seeds[i], b, i), R = window.V2Render;
+      if (p && R) try { var f = (R.petFramesRaw || R.petFrames)(p, w); R.paint(c, f[0]); } catch (e) { } } if (cs.length) setTimeout(one, 0); }
+    setTimeout(one, 0);
     var ag = root.querySelector('[data-bdagain]'); if (ag) ag.onclick = function () { DR.seeds = [randHex(), randHex(), randHex()]; var box = ag.closest('.bd-dream'); if (!box) return; var t = document.createElement('div'); t.innerHTML = dreamHtml(A, B, b); var nb = t.firstChild; if (!nb) return; box.parentNode.replaceChild(nb, box); dreamPaint(nb, A, B, b); }; }
 
   /* ---------- 🌳 Bloodline sheet ---------- */
