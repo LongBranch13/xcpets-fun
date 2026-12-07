@@ -577,7 +577,7 @@
     var card = function (r) { return { p: r.p, why: null, stat: '👕 ' + r.worn + '/' + r.open + (r.gp ? ' · ⚔ ' + r.gp : ''), line: r.can ? '+' + r.can + ' slot' + (r.can === 1 ? '' : 's') + ' to fill' : '' }; };
     var more = rows.filter(function (r) { return r.can; }).sort(function (a, b) { return b.can - a.can || a.p.id - b.p.id; }), strong = rows.slice().sort(function (a, b) { return b.gp - a.gp || a.p.id - b.p.id; });
     var shelves = [{ id: 'more', label: '👕 Can wear more', list: more.map(card), why: 'Pets with an empty slot that your spare gear fits. Most to fill first.', empty: 'Every pet already wears what fits. Spin the wheel for more gear!' }]
-      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Tap ☆ on a card.' }] : [])
+      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Star a pet in My Pets.' }] : [])
       .concat([{ id: 'recent', label: '🕘 Recent', list: PK.recentOf(rows).map(card), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'strong', label: '⚔ Most gear', list: strong.map(card), why: 'Pets with the strongest gear on.', empty: 'No pets yet.' },
         { id: 'all', label: '📋 All', list: rows.map(card), why: 'Every living pet, oldest stage first.', empty: 'No pets yet.' }]);
