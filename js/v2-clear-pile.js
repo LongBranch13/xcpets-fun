@@ -7,7 +7,7 @@
  *   3. one big button: the SAME discard as everywhere else (D.discardIds: hidden at once in this browser, Undo toast, then ONE permanent
  *      pet:hd burn is offered through the normal confirm sheet, 1 dander however many pets the tag can name).
  * Always kept, whatever the filters say: starred pets, Gods and Mythics, Bitcoin Wizards, pets fed in the last 2 chain days, one of a kind
- * pets, tokenized pets, pets listed in the shop, away on a quest or in Cold Storage. Dead pets, zombies and community pets are never in the list.
+ * pets, season pets, tokenized pets, pets listed in the shop, away on a quest or in Cold Storage. Dead pets, zombies and community pets are never in the list.
  * The game never signs: the wallet window is the only way anything reaches the chain. View-only mode can look but not clear. */
 (function () {
   'use strict';
@@ -37,12 +37,13 @@
     if (p.species === 'wizard') return 'wiz';
     if (p.lastFed != null && tip - p.lastFed >= 0 && tip - p.lastFed < FED_RECENT) return 'fed';
     if ((p.supreme && p.supreme.of === 1) || p.contest || p.burnLord) return 'one';
+    if (p.season > 0) return 'season'; /* SEASON PETS (Dec 7 2026): limited, never swept (V2Render.seasonInfo) */
     if (p.deed) return 'tok';
     if (v.saleListing && v.saleListing(w, p.id, tip + 1)) return 'sale';
     if (v.questAway && p.quest && v.questAway(p, tip)) return 'quest';
     if (p.cold) return 'cold';
     return null; }
-  var KEEP_LABEL = { star: '⭐ starred', god: '😇 God or Mythic', wiz: '🧙 Wizard', fed: '🍖 fed lately', one: '🏆 one of a kind', tok: '🎟 tokenized', sale: '🏷️ in the shop', quest: '🗺️ on a quest', cold: '🧊 Cold Storage' };
+  var KEEP_LABEL = { star: '⭐ starred', god: '😇 God or Mythic', wiz: '🧙 Wizard', fed: '🍖 fed lately', one: '🏆 one of a kind', season: '❄️ season pet', tok: '🎟 tokenized', sale: '🏷️ in the shop', quest: '🗺️ on a quest', cold: '🧊 Cold Storage' };
   function pool(w) { var d = D(), v = V(); if (!d || !w || !d.mine) return [];
     return d.mine(w).filter(function (p) { return !p.dead && !p.released && !p.community && !(v.isZ && v.isZ(p)) && !(p.zombie && !p.zombie.end) && !V2Own.onChain(p, p.owner); }); } /* not already discarded on chain by its owner (V2Own: a former owner's flag does not count, as in the rules) */
   function matches(p) { if (ST.nf && !neverFed(p)) return false; if (!ST.tiers[Math.min(3, p.tier | 0)]) return false; if (ST.sp !== 'all' && spName(p) !== ST.sp) return false;

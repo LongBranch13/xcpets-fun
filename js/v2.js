@@ -874,7 +874,10 @@
    * Discard pile). No burn, no wallet, no chain rule touched, replay unchanged. Protected pets (Legendary, Mythic, wearing gear, starred) are never
    * picked by Keep Rare and up or Select all, and need an extra confirm to select by hand; starred pets can't be hidden at all (restored Oct 29 2026). */
   function dudGuard(w, p) { var r = []; if (p.art && p.art.tierIndex >= 3) r.push(TIERS[p.art.tierIndex].label); if (p.stage === 5) r.push('Mythic');
-    var n = R.worn ? R.worn(w, p.id).length : 0; if (n) r.push('wearing ' + n + ' gear piece' + (n > 1 ? 's' : '')); if (isKept(p.id)) r.push('starred'); return r; }
+    var n = R.worn ? R.worn(w, p.id).length : 0; if (n) r.push('wearing ' + n + ' gear piece' + (n > 1 ? 's' : '')); if (revSeason(p)) r.push('a Season ' + p.season + ' pet'); if (isKept(p.id)) r.push('starred'); return r; }
+  /* SEASON PETS (Dec 7 2026, Jake: "I discarded mine i didnt know they were made of ice"): a season pet (V2Render.seasonInfo, the one answer) is
+   * limited, so bulk picks (Keep Rare & Legendary, Select all, Clear the pile) leave it alone like a Legendary, and every discard confirm names it. */
+  function revSeason(x) { return !!(R.seasonInfo && R.seasonInfo(x)); }
   var REV_SHOW = [['all', 'All'], ['wx', '🌀 Weird &amp; special'], ['my', 'Mythic'], ['3', 'Legendary'], ['2', 'Rare'], ['1', 'Uncommon'], ['0', 'Common']];
   function revShows(f, x) { return f === 'all' || !f || (f === 'wx' ? !!revStar(x) : f === 'my' ? x.stage === 5 : f === 'sel' ? !!revPick()[x.id] : String(x.art.tierIndex) === f); }
   /* hatch-tray-1124 (owner: 'Id like to see if I hatched any weird pets'). DISPLAY ONLY. 'weird' = a weird hatch (tiny, giant, two-headed, ghost...),
@@ -933,9 +936,9 @@
   function revGuard(w, x, top) { return top >= 3 ? isKept(x.id) : dudGuard(w, x).length > 0 || !!revStar(x); }
   /* what is worth a warning before it goes (not a block): Legendary, Mythic, wearing gear, weird or special */
   function revWarn(w, x) { var r = []; if (x.art && x.art.tierIndex >= 3) r.push('Legendary'); if (x.stage === 5) r.push('Mythic'); if (R.worn && R.worn(w, x.id).length) r.push('wearing gear');
-    var st = revStar(x); if (st) r.push(st === 'weird' ? 'weird' : 'special'); return r; }
+    var st = revStar(x); if (st) r.push(st === 'weird' ? 'weird' : 'special'); if (revSeason(x)) r.push('season'); return r; }
   function revWarnOf(w, ids) { var c = {}, n = 0; ids.forEach(function (id) { var x = w.byId[id]; if (!x) return; var g = revWarn(w, x); if (g.length) n++; g.forEach(function (q) { c[q] = (c[q] || 0) + 1; }); });
-    var t = ['Legendary', 'Mythic', 'wearing gear', 'weird', 'special'].filter(function (q) { return c[q]; }).map(function (q) { return c[q].toLocaleString('en-US') + ' ' + (q === 'wearing gear' ? 'wearing gear' : q === 'weird' ? 'weird find' + (c[q] > 1 ? 's' : '') : q === 'special' ? 'special find' + (c[q] > 1 ? 's' : '') : q); });
+    var t = ['season', 'Legendary', 'Mythic', 'wearing gear', 'weird', 'special'].filter(function (q) { return c[q]; }).map(function (q) { return c[q].toLocaleString('en-US') + ' ' + (q === 'season' ? '\u2744\ufe0f season pet' + (c[q] > 1 ? 's' : '') + ' (limited, never sold again)' : q === 'wearing gear' ? 'wearing gear' : q === 'weird' ? 'weird find' + (c[q] > 1 ? 's' : '') : q === 'special' ? 'special find' + (c[q] > 1 ? 's' : '') : q); });
     return { n: n, text: t.join(', ') }; }
   function revWarnLine(wo) { return wo.n ? '\n\n⚠️ THIS INCLUDES ' + wo.text + '. They go to the Discard pile too. Press Cancel if you meant to keep any of them, then tap them to keep.' : ''; }
   function revKeepTier(w, all, top) { /* top 1 = Keep Rare & Legendary (hides Common + Uncommon), top 2 = Keep Legendary only (also hides Rare), top 3 = Hide all */
@@ -949,8 +952,8 @@
    * 'Mythic, starred and gear-wearing pets always stay.' described pets a hatch never makes. dudGuard still protects them (a late review can
    * hold fed, starred or geared pets); the note now names only the protected pets that are really in the tiers the buttons would hide. */
   function revSafeNote(w, all, top) { var my = 0, sk = 0, gr = 0, wx = 0;
-    all.forEach(function (x) { if (x.art.tierIndex > top) return; if (isKept(x.id)) sk++; else if (top >= 3) return; else if (x.stage === 5) my++; else if (R.worn && R.worn(w, x.id).length) gr++; else if (revStar(x)) wx++; });
-    var bits = []; if (sk) bits.push(plural(sk, 'starred pet')); if (wx) bits.push(plural(wx, 'weird or special find')); if (gr) bits.push(plural(gr, 'pet') + ' wearing gear'); if (my) bits.push(plural(my, 'Mythic'));
+    var se = 0; all.forEach(function (x) { if (x.art.tierIndex > top) return; if (isKept(x.id)) sk++; else if (top >= 3) return; else if (x.stage === 5) my++; else if (R.worn && R.worn(w, x.id).length) gr++; else if (revSeason(x)) se++; else if (revStar(x)) wx++; });
+    var bits = []; if (sk) bits.push(plural(sk, 'starred pet')); if (se) bits.push(plural(se, '\u2744\ufe0f season pet')); if (wx) bits.push(plural(wx, 'weird or special find')); if (gr) bits.push(plural(gr, 'pet') + ' wearing gear'); if (my) bits.push(plural(my, 'Mythic'));
     return bits.length ? 'These stay too: ' + bits.join(', ') : ''; }
   /* keep-pick (Jake Nov 26 2026: 'it would be easier to select what to keep instead of discard'). DISPLAY ONLY until Done, same as before.
    * Two tap modes in the hatch review, the player's choice remembered in this browser (default Keep):
