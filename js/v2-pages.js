@@ -803,8 +803,8 @@
      * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
     function histDraw() {
       w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
-      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? pet.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
-      if (fast && !pet.recentAsked && window.V2Split && V2Split.recentLog) { pet.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { pet.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
+      var PB = /** @type {any} */ (pet), fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? PB.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !PB.recentAsked && window.V2Split && V2Split.recentLog) { PB.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { PB.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;

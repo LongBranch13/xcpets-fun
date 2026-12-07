@@ -2555,7 +2555,7 @@
    * (null = off; the daily rules bundle sets it) a burn in the keep window during a sale keeps what it paid above its due price, up to 2x: the
    * new sale price (fixed-price burns: costAt; feeds: the sale price of the pets fed), or the full price when it paid full (it still earns its
    * Fire Sale credit). The grace after a sale is GRACE KEEP's, as before. Below the gate nothing changes (replay SAME). */
-  var ACTIVATE_HALVING_SALE_BLOCK = 979170;
+  var ACTIVATE_HALVING_SALE_BLOCK = 979175;
   function halvingSaleOn(b) { return ACTIVATE_HALVING_SALE_BLOCK != null && b != null && Number(b) >= ACTIVATE_HALVING_SALE_BLOCK; }
   var ACTIVATE_HALVING_KEEP_BLOCK = 978570, HALVING_KEEP_BLOCKS = 6; // Dec 2 2026: tip ~978,522 + ~23 (a few hours; owner rule: switch-ons a few hours out)
   function halvingKeepOn(b) { return ACTIVATE_HALVING_KEEP_BLOCK != null && b != null && b >= ACTIVATE_HALVING_KEEP_BLOCK; }
@@ -3911,7 +3911,7 @@
    *  4) QUEST ODDS AT LAUNCH: a quest's haul / loot / empty odds are fixed when it sets off (stats and gear against the Mythic average of that
    *     block), the odds the player saw when sending, instead of moving with every other player's Mythics until it comes home.
    * null = off: the replay is unchanged. */
-  var ACTIVATE_GROK_FIXES_BLOCK = 979170, RUNS_ANCHOR_MAX = 900;
+  var ACTIVATE_GROK_FIXES_BLOCK = 979175, RUNS_ANCHOR_MAX = 900;
   function grokFixOn(b) { return ACTIVATE_GROK_FIXES_BLOCK != null && b != null && b >= ACTIVATE_GROK_FIXES_BLOCK; }
   /** restKeep(w, r, t, amt, res, L, kept): GROK FIXES 1 + 2. kept = what HALVING KEEP already put in the Pantry for this burn. Runs before fireCredit. */
   function restKeep(w, r, t, amt, res, L, kept) { var b = r.block_index;
@@ -4462,7 +4462,7 @@
   /* ODD RULES (Jake Dec 5 2026: "I like all the suggestions from the rules that don't make sense" list): ONE switch-on block for six fixes:
    * AMBUSH EACH (here), CHIP MIN (raidChip), HALO TOP (oneSacFull), ONE SACRIFICE ORDER (cemCountPick), CAPTURE KEEPS THE HALO (hunt capture)
    * and NO UNLEASH HOLD (mgEdibleWhy). Before the gate nothing changes: replay SAME. */
-  var ACTIVATE_ODD_RULES_BLOCK = 979170; function oddRulesOn(b) { return ACTIVATE_ODD_RULES_BLOCK != null && b != null && Number(b) >= ACTIVATE_ODD_RULES_BLOCK; }
+  var ACTIVATE_ODD_RULES_BLOCK = 979175; function oddRulesOn(b) { return ACTIVATE_ODD_RULES_BLOCK != null && b != null && Number(b) >= ACTIVATE_ODD_RULES_BLOCK; }
   function ambushEachOn(b) { return oddRulesOn(b); }
   /* ===== POWER SHARDS (quest-shards-1103, Option B; PREVIEW, NOT DEPLOYED, needs the owner's OK; gated: null or a later block = replay SAME) =====
    * From ACTIVATE_QUEST_SHARDS_BLOCK a quest that comes home with a Loot or a Haul also brings Power Shards: permanent stat points that land on the quest's
@@ -4658,7 +4658,7 @@
    * backdrop, so a pet hatched before the window lived through it (p.deathBlock is not read: living pets carry old ones, see tools/lib/live-pick.js;
    * a pet raised from the grave keeps what it had before, a detail not worth a burn's worth of state).
    * The backdrop belongs to the pet: it stays through a sale or gift. It is a picture only (no power). Unknown tag below ACTIVATE_BACKDROP_BLOCK. */
-  var ACTIVATE_BACKDROP_BLOCK = 979170; /* READY, OFF: the next daily rules bundle sets the block */
+  var ACTIVATE_BACKDROP_BLOCK = 979175; /* READY, OFF: the next daily rules bundle sets the block */
   function backdropOn(b) { return ACTIVATE_BACKDROP_BLOCK != null && b != null && b >= ACTIVATE_BACKDROP_BLOCK; }
   var BACKDROPS = { DOOM: { name: 'Doom Week', from: 977136, to: 979058 }, PAUSE: { name: 'Pause Survivor', from: 975817, to: 976518 },
     HWN26: { name: "Halloween '26", from: 973935, to: 974223 }, KEK1: { name: 'Kekmas S1', from: 979058, to: 983090 } };
@@ -5111,7 +5111,7 @@
    *   ophan    : Seraph x Seraph (both parents carry art.rareTier 'seraph'), every egg, no roll. War: Light x7.
    *   copium   : a Light-born (God-born or Seraph, not Demon-born or Grigori) x a Demon-born (not a Grigori). War: a free pet x3.
    * Twins get the same kind. Looks are drawn by the pages (display only). */
-  var ACTIVATE_CROSSES_BLOCK = 979170;
+  var ACTIVATE_CROSSES_BLOCK = 979175;
   function crossesOn(b) { return ACTIVATE_CROSSES_BLOCK != null && b != null && Number(b) >= ACTIVATE_CROSSES_BLOCK; }
   var CROSS_RES_WHY = 'a God breeds only with another God or a Mythic', CROSS_Z_WHY = 'a zombie breeds only with a God', CROSS_ZZ_WHY = 'two zombies cannot breed';
   function crossPairWhy(A, B) { var za = isZ(A), zb = isZ(B); if (za || zb) return za && zb ? CROSS_ZZ_WHY : isRes(za ? B : A) ? null : CROSS_Z_WHY;
