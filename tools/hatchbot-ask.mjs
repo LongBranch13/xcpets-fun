@@ -74,7 +74,7 @@ function kvMock() { const m = new Map(), n = { read: 0, write: 0 }; return { m, 
 /* ---------------- the Guide */
 const local = async (url, kind) => {
   const u = new URL(url), f = path.join(ROOT, u.pathname.replace(/^\//, ''));
-  if (u.pathname === '/api/meta.json') return { community: Object.assign(JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}, { halvingsDone: 3 }) };
+  if (u.pathname === '/api/meta.json') return { community: JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {} }; /* the feed as it is (it once forced halvingsDone: 3, which went stale at halving 4) */
   const s = fs.readFileSync(f, 'utf8'); return kind === 'text' ? s : JSON.parse(s);
 };
 A.resetGuide();
@@ -82,7 +82,9 @@ const G = await A.guide(local);
 ok('Guide: all four pages', ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'].every((f) => G.includes('(https://xcpets.fun/' + f + ')')));
 ok('Guide: headings link to their part of the page', /## 1\. Hatch \(https:\/\/xcpets\.fun\/rules-short\.html#g-/.test(G), (G.match(/## 1\. Hatch[^\n]*/) || [])[0]);
 ok('Guide: opens with the live community pet line', /^LIVE .*community pet/.test(G) && A.communityLine({ current: { name: 'White Rabbit', the: 'the ', no: 6 }, egg: { name: 'Homer Pepe', plural: 'Homer Pepes' }, cold: [] }) === 'The community pet now is the White Rabbit (#6). The 1 in 777 egg hatches Homer Pepes. ');
-ok('Guide: amounts as they cost now (base 69 / 2^3 = 8.625)', /pet:hatch 8\.625/.test(G), (G.match(/pet:hatch [^ ]+/) || [])[0]);
+/* priced at the feed's own halving count (never a number written here: a halving changes it, Dec 7 2026 at 979,106) */
+const DONE = +((JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}).halvingsDone) || 0, NOW = base => A.costText(base, DONE);
+ok('Guide: amounts as they cost now (base 69 / 2^' + DONE + ' = ' + NOW(69) + ')', G.includes('pet:hatch ' + NOW(69) + ' '), (G.match(/pet:hatch [^ ]+/) || [])[0]);
 const G5 = A.pageText('<main><h2 id="g-x">Feed</h2><p>Meal <span data-cost="4140">999</span></p><script>alert(1)</script></main>', 'rules.html', 5);
 ok('Guide: amount follows the halvings', /Meal 129\.375/.test(G5), G5);
 ok('Guide: heading carries its link, no script', /## Feed \(https:\/\/xcpets\.fun\/rules\.html#g-x\)/.test(G5) && !/alert/.test(G5));
@@ -223,7 +225,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
     ['whats a zombie', /^🗿 A zombie is a dead pet raised from its grave/, /unleash.*ZOMBIE_ID/],
     ['what is a halo', /^🗿 A Halo is a look a pet earns by finishing \d+ Mythic quests/],
     ['what is a grave', /^🗿 A grave is what a pet leaves/],
-    ['what is a mythic', /^🗿 Mythic is the last stage[\s\S]*8,633\.625 XCPETS in all[\s\S]*2,625 XCPETS/, /69,069|21,000 care/], /* Jake Dec 5: "69069 was the original amount before the first halving"; care is counted in base units, so the bot says XCPETS at today's prices */
+    ['what is a mythic', new RegExp('^🗿 Mythic is the last stage[\\s\\S]*' + NOW(69069).replace(/\./g, '\\.') + ' XCPETS in all[\\s\\S]*' + NOW(21000).replace(/\./g, '\\.') + ' XCPETS'), /69,069|21,000 care/], /* Jake Dec 5: "69069 was the original amount before the first halving"; care is counted in base units, so the bot says XCPETS at today's prices */
     ['what\'s the grinder', /Meat Grinder/],
     ['whats a fire sale', /Fire Sales from lucky blocks/],
     ['hatchbot qwzx flurbo?', /Not in my notes/]
