@@ -128,6 +128,7 @@ declare var V2Shop: any;
 declare var V2Sound: any;
 declare var V2Spend: any;
 declare var V2Split: any;
+declare var V2HybParts: any;
 declare var V2Sponsor: any;
 declare var V2Status: any;
 declare var V2TokFilter: any;
