@@ -129,10 +129,12 @@
     $('sndTog').innerHTML = S.toggle();
     $('snd').innerHTML = Object.keys(S).filter(function (k) { return typeof S[k] === 'function' && !SKIP[k]; }).map(function (k) {
       return k === 'reveal' ? [0, 1, 2, 3, 4].map(function (t) { return '<button type="button" data-play="reveal" data-arg="' + t + '">reveal ' + ['Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic'][t] + '</button>'; }).join('')
+        : k === 'call' ? ['pepe', 'doge', 'dodo', 'chud', 'mumu', 'wizard'].map(function (sp) { return '<button type="button" data-play="call" data-sarg="' + sp + '">call ' + sp + '</button>'; }).join('')
+        : k === 'streak' ? [2, 4, 7].map(function (n) { return '<button type="button" data-play="streak" data-arg="' + n + '">streak ' + n + ' days</button>'; }).join('')
         : '<button type="button" data-play="' + k + '">' + esc(k) + '</button>'; }).join('');
     $('snd').addEventListener('click', function (e) { var b = e.target.closest('[data-play]'); if (!b) return;
       if (!S.on()) { S.set(true); }
-      var a = b.getAttribute('data-arg'); try { S[b.getAttribute('data-play')](a == null ? undefined : +a); } catch (er) {} });
+      var a = b.getAttribute('data-arg'), sa = b.getAttribute('data-sarg'); try { S[b.getAttribute('data-play')](sa != null ? sa : a == null ? undefined : +a); } catch (er) {} });
   } else $('snd').textContent = 'js/v2-sfx.js did not load.';
 })();
 </script>

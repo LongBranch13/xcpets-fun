@@ -26,7 +26,7 @@ const w2 = { tip: 101, pets: pets.slice() }; w2.pets.push({ id: 4000, owner: 'bi
 const rp = [{ id: 1, owner: 'r', neglected: true, deathBlock: 500 }, { id: 2, owner: 'r', neglected: true, deathBlock: 600 }, { id: 3, owner: 'r' }];
 const rw = { tip: 200, pets: rp };
 ok(ids(O.riskList(rw, 'r')) === '1,2', 'riskList: the starving pets');
-store['xcpets-hidden-mainnet-r'] = '[2]'; ok(ids(O.riskList(rw, 'r')) === '1', 'riskList follows this browser\'s Discard pile');
+store['xcpets-hidden-mainnet-r'] = '[2]'; O.pileTouched(); /* as v2.js setHidden does */ ok(ids(O.riskList(rw, 'r')) === '1', 'riskList follows this browser\'s Discard pile');
 rp[0].hd = 'r'; rw.tip = 201; ok(O.riskList(rw, 'r').length === 0, 'riskList follows the block (an on-chain discard landed)');
 /* the ladder */
 const L = JSON.parse(rd('tools/wallet-ladder/ladder.json')), R = L.rungs;

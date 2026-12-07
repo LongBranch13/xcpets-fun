@@ -9,7 +9,7 @@
  *   node tools/art/one-of-ones.js check           every baked file matches its source (tools/one-of-ones-test.js runs this)
  *   node tools/art/one-of-ones.js extract [key]   rebuild the .sprite source from the js file (only if a source is ever lost again)
  *
- * After a bake, bump the file's ?v= token on the pages that load it (every game page; see CLAUDE.md "Cache-busting"). */
+ * After a bake nothing else is needed: pages.yml stamps a new ?v= token at publish (CLAUDE.md "Cache-busting"). */
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..'), SRC = path.join(ROOT, 'art', 'one-of-ones');

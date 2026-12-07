@@ -56,7 +56,10 @@ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }
 if (!V.hdOn(nb)) { console.log('skip real chain: on-chain discard is not open at ' + nb); process.exit(fails ? 1 : 0); }
 const ARVIK = '15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA';
 const place = o => V.hdPlaceList(w0, o, tip, nb);
-const mixed = o => { const L = place(o), t = [0, 0, 0, 0]; L.forEach(p => { if (!p.hd && (p.tier | 0) < 4) t[p.tier | 0]++; }); return L.length >= 800 && t.every(n => n >= 20); };
+/* Dec 7 2026 (CI red: Arvik's wallet still had 20+ of each rarity not discarded, but almost all were starving, so the picks held 2 Commons
+ * and no Uncommon to add back): count only pets that last through the add back (LP.lasts), the same filter the picks use below */
+const lastsTo = LP.until(nb, 2);
+const mixed = o => { const L = place(o), t = [0, 0, 0, 0]; L.forEach(p => { if (!p.hd && (p.tier | 0) < 4 && LP.lasts(V, w0.byId[p.id] || p, lastsTo)) t[p.tier | 0]++; }); return L.length >= 800 && t.every(n => n >= 20); };
 let who = mixed(ARVIK) ? ARVIK : null;
 if (!who) { const n = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community) n[p.owner] = (n[p.owner] || 0) + 1; });
   who = Object.keys(n).filter(o => n[o] >= 800 && n[o] <= 20000).sort((a, b) => n[a] - n[b]).find(mixed); }
@@ -65,7 +68,6 @@ const L = place(who), onSale = new Set(V.hdPlan(w0, who, L.map(p => p.id), nb).l
 console.log('wallet ' + who.slice(0, 10) + '... at block ' + tip + ': ' + L.length + ' pets in its discard list, ' + L.filter(p => p.hd === who).length + ' already discarded on chain');
 /* picks must stay usable through the add back at nb + 1 (Dec 4 2026: a picked pet that starved or changed between the tip and the
  * burns' blocks left the add back one pet off, 295 of 294); LP.lasts = alive and not starving by then */
-const lastsTo = LP.until(nb, 2);
 const free = L.filter(p => p.hd !== who && !onSale.has(p.id) && LP.lasts(V, w0.byId[p.id] || p, lastsTo));
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 const blocks = {}; free.forEach(p => { if (!(p.hatchBlock in blocks)) blocks[p.hatchBlock] = rnd() < 0.7; });
