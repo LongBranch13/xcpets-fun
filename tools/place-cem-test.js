@@ -66,9 +66,13 @@ const MG = V.cemGraves(w, nb, { sort: 'rarest' }).find(x => x.mythic && x.raisab
 if (MG) { const m = ask(me, { view: 'grave', id: String(MG.id) }); ok(m.ok && m.need === 3 && m.needLabel === 'Legendary', 'a Mythic grave (#' + MG.id + ') asks for 1 Legendary+ on the screen (rules\' cemView said ' + (V.cemView(w, w.byId[MG.id], nb) || {}).need + ')'); }
 else console.log('skip Mythic grave: none raisable at ' + tip);
 /* 5. halo points */
-const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */) && offer[a]);
+/* Dec 7 2026: a zombie whose halo bar is full and that sits at its power ceiling is rightly offered no pledge (ONE SACRIFICE: the planner
+ * never offers a burn that adds nothing). Evan's #12404 got there at 979,208 and the halo plan failed; pick a zombie the rules would
+ * really plan a small pledge for (the same picks the server takes: rarest first, up to 3). */
+const zPlan = (a, p) => { const pk = V.cemCountPick(w, a, p.id, nb, 'rpl'), ids = [].concat(pk[0], pk[1], pk[2], pk[3]).slice(0, 3).map(x => x.id); return ids.length > 0 && !!V.cemCountPlan(w, 'rpl', p.id, ids, a, nb); };
+const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(a, p)) && offer[a]);
 if (zw) {
-  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */).id, z = ask(zw, { view: 'zombie', id: String(zid) });
+  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(zw, p)).id, z = ask(zw, { view: 'zombie', id: String(zid) });
   ok(z.ok && z.mine && z.halo && z.halo.curve.length === z.halo.tiers.length + 1, 'zombie #' + zid + ': halo curve for ' + z.halo.tiers.length + ' pets, ' + z._ms + ' ms');
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
