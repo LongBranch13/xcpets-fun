@@ -34,7 +34,8 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, amount, b) => ({ tx_index: tx++, tx_hash: ('b' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
-const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; };
+/* this test's own burns only (tx hash 000…b<n>): a sweep at the same block (a quest coming home) logs after them (Dec 7 2026) */
+const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack && /^0+b\d+$/.test(w.log[i].tx || '')) return w.log[i]; };
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const end = LP.until(nb, 10);
 const old = w0.pets.find(p => p.owner && p.hatchBlock < B.PAUSE.from && !p.deed && !p.listed && LP.lasts(V, p, end));
