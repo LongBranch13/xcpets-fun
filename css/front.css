@@ -1,7 +1,7 @@
 /* front-v3 (Jake Nov 23 2026): the one-screen Home. Display only. Hero = Hatch-O-Matic conveyor + one big button; the rest folds. */
 .hero.fv3{display:block;padding:14px 0 8px}
 .fv3-belt{margin:0 auto 14px;max-width:1100px}
-#hatchBelt{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #000;border-radius:10px;box-shadow:4px 4px 0 #000;background:#0d0a24}
+#hatchBelt{display:block;width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;border:3px solid #000;border-radius:10px;box-shadow:4px 4px 0 #000;background:#0d0a24 linear-gradient(#0d0a24,#2a1c4f 81.25%,#000 81.25%,#000 84.4%,#2b2440 84.4%,#2b2440 96.9%,#000 96.9%)} /* the belt's sky and conveyor show before its script arrives (place posters, Dec 4 2026) */
 .fv3-tick{margin:8px 2px 0;font-size:13px;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink,#e9e4ff)}
 .fv3-tick b{font-family:'Press Start 2P',monospace;font-size:9px;color:#ff5a5a;letter-spacing:.5px;margin-right:4px}
 .fv3-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff5a5a;margin-right:6px;vertical-align:1px;animation:fv3Blink 1.2s steps(2) infinite}
@@ -72,5 +72,14 @@ html.fv3-quiet .fv3-dot{background:#9aa0a6;animation:none}html.fv3-quiet .fv3-ti
 /* first-home (Dec 3 2026): a brand-new visitor sees the game and its button first (js/boot-look.js sets html.fv-new) */
 html.fv-new #statusLine,html.fv-new #mainTop{display:none}
 html.fv-new #halvingRibbon{display:none}
+/* place posters (Dec 4 2026, cheap phones): the place cards are drawn by scripts that load after the whole game (20+ s on a slow phone, empty
+   dark boxes until then). Each card shows a small picture of its scene from the first paint; the live drawing covers it when it arrives.
+   Pictures: img/places/poster-<scene>.png, remade with `node tools/place-posters.js` (test: tools/place-posters-test.js). */
+.scard canvas[data-scene]{background-position:center;background-size:100% 100%;background-repeat:no-repeat}
+.scard canvas[data-scene="arena"]{background-image:url(../img/places/poster-arena.png)}
+.scard canvas[data-scene="lair"]{background-image:url(../img/places/poster-lair.png)}
+.scard canvas[data-scene="motel"]{background-image:url(../img/places/poster-motel.png)}
+.scard canvas[data-scene="spamcity"]{background-image:url(../img/places/poster-spamcity.png)}
+.scard canvas[data-scene="cemetery"]{background-image:url(../img/places/poster-cemetery.png)}
 /* the whole top strip waits on a first-visit Home (Dec 5 2026): with no saved height, each late bar (the Season bar landed at ~24 s on slow 4G) pushed the page down 69 px */
 html.fv-new #topStrip{display:none}
