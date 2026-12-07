@@ -214,29 +214,29 @@
    "by": "every page (og:image)"
   },
   "img/places/poster-arena.png": {
-   "kind": "place",
-   "use": "home page Arena card: painted at once while the live scene loads",
-   "by": "css/front.css"
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
   },
   "img/places/poster-cemetery.png": {
-   "kind": "place",
-   "use": "home page Cemetery card: painted at once while the live scene loads",
-   "by": "css/front.css"
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
   },
   "img/places/poster-lair.png": {
-   "kind": "place",
-   "use": "home page Lair card: painted at once while the live scene loads",
-   "by": "css/front.css"
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
   },
   "img/places/poster-motel.png": {
-   "kind": "place",
-   "use": "home page Gooby's Motel card: painted at once while the live scene loads",
-   "by": "css/front.css"
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
   },
   "img/places/poster-spamcity.png": {
-   "kind": "place",
-   "use": "home page Spam City card: painted at once while the live scene loads",
-   "by": "css/front.css"
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
   },
   "img/share-generic.png": {
    "kind": "share",

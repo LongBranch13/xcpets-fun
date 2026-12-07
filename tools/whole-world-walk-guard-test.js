@@ -8,8 +8,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = path.resolve(__dirname, '..');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
-/* v2-sales.js is a rule file (its bytes are in the rules signature, tools/fixtures/rules-pin.json): its two sell pickers change with the next rules PR */
-const SKIP = /^(v2-rules|v2-sales|v2-own|v2-merge|practice-engine|v2-split)\.js$|worker|\.min\.js$/;
+/* v2-sales.js is checked too since the pet-filter PR (Dec 6 2026): its sell and Token Press pickers read V2Own.ownerPets */
+const SKIP = /^(v2-rules|v2-own|v2-merge|practice-engine|v2-split)\.js$|worker|\.min\.js$/;
 const W = '\\b(?:w|W|world|wd|w0)\\.pets';
 const MINE = new RegExp(W + '\\.(?:filter|forEach|some|every|map|find)\\(function \\((\\w)\\) \\{ (?:return |if \\()?\\(?!?(?:\\1\\.owner (?:===|!==) |V2Own\\.isLiving\\(\\1, )');
 const LOOP = new RegExp('for \\(var (\\w) = 0; \\1 < ' + W + '\\.length; \\1\\+\\+\\) \\{ (?:var )?(\\w) = (?:w|W|world)\\.pets\\[\\1\\]; if \\(!?\\(?\\2\\.owner (?:===|!==) ');
