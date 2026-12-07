@@ -26,25 +26,19 @@ const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; 
 const run = (extra, t, full) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), full ? {} : { _forkUse: tip }));
 
 const w0 = V.replay(rows, H(tip), [], Object.assign(opts(tip), { _forkSave: true }));
-/* FIRE SALES (Dec 6 2026: a sale was on at the tip, 69% off, so the scenario's old prices were sale prices and a burn in a sale or its
- * grace keeps nothing by design; the test went red on main with no rules change). The scenario starts at T0: the first block from the tip
- * whose next 24 blocks are outside any Fire Sale and its grace. A sale that starts later needs the real block hashes, which a synthetic
- * future block never arms. */
-const saleNear = (w, b) => { for (let k = 1; k <= 24; k++) if (V.saleAt(w, b + k) || V.graceSale(w, b + k)) return true; return false; };
-let T0 = tip; while (saleNear(w0, T0) && T0 < tip + 200) T0++;
-const w0s = T0 > tip ? run([], T0) : w0; if (T0 > tip) console.log('a Fire Sale is on near the tip ' + tip + ': the scenario starts at ' + T0);
-if (w0s.rabbitMythic) { console.log('skip: the White Rabbit is already in Cold Storage at ' + T0 + ' (move this test to the next community pet)'); process.exit(0); }
-const need = V.COMMUNITY_THRESHOLDS[5] - (w0s.rabbit ? w0s.rabbit.fed : 0), eraNow = V.eraAt(w0s, T0 + 1);
+if (w0.rabbitMythic) { console.log('skip: the White Rabbit is already in Cold Storage at ' + tip + ' (move this test to the next community pet)'); process.exit(0); }
+const need = V.COMMUNITY_THRESHOLDS[5] - (w0.rabbit ? w0.rabbit.fed : 0), eraNow = V.eraAt(w0, tip + 1);
 /* the feeder: the living, hungry, non-Mythic pet whose owner holds the most pets (a big real wallet) */
-const cnt = {}; w0s.pets.forEach(p => { if (p.owner) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
-const pet = w0s.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(T0 + 3 + V.HALVING_KEEP_BLOCKS, V.FEED_LAND_BLOCKS)) /* fed at g + 1 */ && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
+const cnt = {}; w0.pets.forEach(p => { if (p.owner) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
+const pet = w0.pets.filter(p => !p.dead && LP.lasts(V, p, LP.until(tip + 3 + V.HALVING_KEEP_BLOCKS, V.FEED_LAND_BLOCKS)) /* fed at g + 1 */ && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest)
   .sort((a, b) => (cnt[b.owner] - cnt[a.owner]) || (a.id - b.id))[0];
 const who = pet.owner, other = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', big = '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD';
-const cs = T0 + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0s, 69, T0 + 1), oldMeal = pet.nextMeal;
-console.log('T0 ' + T0 + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
+const cs = tip + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0, 69, tip + 1), oldMeal = pet.nextMeal;
+console.log('tip ' + tip + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
 
 /* 1 + 2: Cold Storage at cs, halving at cs + 6 */
-V._setHalvingKeep(T0 + 1);
+V._setHalvingKeep(tip + 1); V._setHalvingSale(tip + 1); /* Dec 6 2026: a real Fire Sale can be on at the made-up halving (979,016-979,052 was) */
+const inSale = !!V.saleAt(w0, tip + 1); console.log('Fire Sale at the halving: ' + (inSale ? 'yes' : 'no'));
 const ex = [row(big, 'xcpets community', cs, need + 10),
   row(who, 'pet:hatch', g, oldHatch),            /* old price, lands at the halving block: keeps half */
   row(who, 'pet:feed:' + pet.id, g + 1, oldMeal), /* old meal price in the window: keeps the difference */
@@ -55,7 +49,7 @@ ok(w.rabbitMythic && w.rabbitMythic.block === cs, 'the White Rabbit reaches Myth
 ok(w.community.current === 'groyper' && w.log.some(l => l.block === cs && l.kind === 'grant' && /RABBIT raisers/.test(l.msg)), 'Groyper takes over and the Rabbit\'s raisers get their prizes');
 const hb = V.halvingBlocks(w);
 ok(hb[hb.length - 1] === g && V.eraAt(w, g - 1) === eraNow && V.eraAt(w, g) === eraNow + 1, 'halving ' + hb.length + ' at ' + g + ' (Cold Storage + 6): era ' + eraNow + ' -> ' + (eraNow + 1));
-const keeps = w.log.filter(l => l.block > T0 && l.halvingKeep != null), kb = b => keeps.filter(l => l.block === b);
+const keeps = w.log.filter(l => l.block > tip && l.halvingKeep != null), kb = b => keeps.filter(l => l.block === b);
 ok(kb(g).length === 1 && Math.abs(kb(g)[0].halvingKeep - oldHatch / 2) < 1e-8 && kb(g)[0].src === who, 'old-price hatch at the halving block keeps ' + (kb(g)[0] && kb(g)[0].halvingKeep) + ' (= the new price) in the Pantry');
 ok(w.log.some(l => l.block === g && l.kind === 'hatch'), 'that hatch still hatched');
 const fk = kb(g + 1)[0];
@@ -66,25 +60,25 @@ ok(P && Math.abs((P.halv || 0) - (oldHatch / 2 + oldMeal / 2)) < 1e-6, 'Pantry .
 ok(keeps.length === 2, 'exactly 2 halving keeps (' + keeps.length + ')');
 
 /* gate off: nothing kept, everything else the same */
-V._setHalvingKeep(null);
+V._setHalvingKeep(null); V._setHalvingSale(null);
 const wOff = run(ex, T);
-ok(!wOff.log.some(l => l.block > T0 && l.halvingKeep != null), 'gate off: no halving keep');
-ok(JSON.stringify(V.halvingBlocks(wOff)) === JSON.stringify(hb) && wOff.log.filter(l => l.block > T0 && l.kind !== 'pantry').length === w.log.filter(l => l.block > T0 && l.kind !== 'pantry').length, 'gate off: same halvings and same other log lines');
-V._setHalvingKeep(T0 + 1);
+ok(!wOff.log.some(l => l.block > tip && l.halvingKeep != null), 'gate off: no halving keep');
+ok(JSON.stringify(V.halvingBlocks(wOff)) === JSON.stringify(hb) && wOff.log.filter(l => l.block > tip && l.kind !== 'pantry').length === w.log.filter(l => l.block > tip && l.kind !== 'pantry').length, 'gate off: same halvings and same other log lines');
+V._setHalvingKeep(tip + 1); V._setHalvingSale(tip + 1);
 
 /* 3: the check before signing */
 const wPre = run(ex.slice(0, 1), g - 1); /* world at g - 1: the next block is the halving */
 const why = V.sendBlock(wPre, { tag: 'pet:hatch', amount: oldHatch }, g - 1, { me: who }) || '';
 ok(/pays .* but the price at block .* is .*prices halved at block/.test(why), 'old-price hatch for the halving block is refused before signing: ' + why);
 ok(!V.sendBlock(wPre, { tag: 'pet:hatch', amount: oldHatch / 2 }, g - 1, { me: who }), 'the new price passes');
-ok(!V.sendBlock(w0s, { tag: 'pet:hatch', amount: oldHatch }, T0, { me: who }), 'before the halving the old price passes');
-ok(/below/.test(V.sendBlock(w0s, { tag: 'pet:hatch', amount: oldHatch / 2 }, T0, { me: who }) || ''), 'before the halving, half the price is refused (the replay would reject it): ' + V.sendBlock(w0s, { tag: 'pet:hatch', amount: oldHatch / 2 }, T0, { me: who }));
-ok(/pays/.test(V.sendBlock(w0s, { tag: 'pet:hatch12', amount: V.costAt(w0s, 690, T0 + 1) * 2 }, T0, { me: who }) || ''), 'a 12-egg pack at twice its price is refused');
-ok(!V.sendBlock(w0s, { tag: 'pet:hatch12', amount: V.costAt(w0s, 690, T0 + 1) }, T0, { me: who }), 'a 12-egg pack at its price passes');
+ok(!V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch }, tip, { me: who }), 'before the halving the old price passes');
+ok(/below/.test(V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch / 2 }, tip, { me: who }) || ''), 'before the halving, half the price is refused (the replay would reject it): ' + V.sendBlock(w0, { tag: 'pet:hatch', amount: oldHatch / 2 }, tip, { me: who }));
+ok(/pays/.test(V.sendBlock(w0, { tag: 'pet:hatch12', amount: V.costAt(w0, 690, tip + 1) * 2 }, tip, { me: who }) || ''), 'a 12-egg pack at twice its price is refused');
+ok(!V.sendBlock(w0, { tag: 'pet:hatch12', amount: V.costAt(w0, 690, tip + 1) }, tip, { me: who }), 'a 12-egg pack at its price passes');
 
 /* 4: forked = full */
 if (A.includes('--full') || !process.env.CI) {
-  const wF = run(ex, T, true), kF = wF.log.filter(l => l.block > T0 && l.halvingKeep != null).map(l => l.block + ':' + l.halvingKeep).join();
+  const wF = run(ex, T, true), kF = wF.log.filter(l => l.block > tip && l.halvingKeep != null).map(l => l.block + ':' + l.halvingKeep).join();
   ok(kF === keeps.map(l => l.block + ':' + l.halvingKeep).join() && JSON.stringify(wF.pantry[who]) === JSON.stringify(P), 'forked replay = full replay (keeps and Pantry)');
 }
 console.log(fails ? fails + ' failed' : 'halving-keep-test: all passed'); process.exit(fails ? 1 : 0);
