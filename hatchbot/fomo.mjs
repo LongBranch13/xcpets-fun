@@ -39,12 +39,17 @@ export function lines(s) {
   if (s.hatched > 0) out.push("\u{1F95A} " + fmt(s.hatched) + " pets born so far. The next Legendary is out there. Could be yours.");
   return out;
 }
-/** line(s, seed): one line, picked by the post's key so lines rotate between posts (and a post always gets the same line). */
-export function line(s, seed) { const L = lines(s); return L.length ? L[h32(seed) % L.length] : ""; }
-/** add(text, s, seed, max): text + a blank line + one FOMO line, only when it fits under max characters (photo captions: 1024). */
-export function add(text, s, seed, max) {
-  max = max || 1000; const f = line(s, seed);
+/** line(s, seed, used): one line, picked by the post's key so lines rotate between posts. used (a Set, optional) = lines already
+ *  under an earlier post of the same run: those are never picked again (Dec 7 2026: the White Rabbit's Cold Storage went out as five
+ *  posts in a row that all ended "342,839 pets born so far"). When every line is used, there is no line. */
+export function line(s, seed, used) { let L = lines(s); if (used) L = L.filter((x) => !used.has(x)); return L.length ? L[h32(seed) % L.length] : ""; }
+/** add(text, s, seed, max, used): text + a blank line + one FOMO line, only when it fits under max characters (photo captions: 1024).
+ *  Pass one `used` Set for every post of one run so no two posts carry the same line. */
+export function add(text, s, seed, max, used) {
+  max = max || 1000; const f = line(s, seed, used);
   if (!f || !text || text.indexOf(f) >= 0) return text;
   const t = String(text) + "\n\n" + f;
-  return t.length <= max ? t : text;
+  if (t.length > max) return text;
+  if (used) used.add(f);
+  return t;
 }

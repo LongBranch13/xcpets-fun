@@ -14,6 +14,19 @@
   var TL = ['Common', 'Uncommon', 'Rare', 'Legendary'], TID = ['common', 'uncommon', 'rare', 'legendary'], MAX = 48;
   /* a wallet with no living pet (new holder, or every pet died): the pickers say so and offer the one step that helps (Nov 28 2026 wallet ladder) */
   var NOPETS_GO = ['play.html', '🥚 Hatch a pet'];
+  /* empty-why (Dec 6 2026, playthrough audit): "None of your pets can fight today" said nothing about WHY or what to do next. When no pet of yours
+   * can do the action, the empty shelf now names the main reason, which is the rules' own (UXB.whyNot / V2Rules.fightable for fights,
+   * V2Rules.breedPicker's why for the Motel), counted over your pets, plus the next step. Plain text (the picker escapes it). One pass over the
+   * list the picker already built, kept per list, and only while nothing is ready. */
+  var FEED_GO = ['play.html', '🍼 Feed them on Play'], WHYM = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function stageName(i) { var S = window.PetCore && PetCore.STAGES; return (S && S[i]) || ['Egg', 'Hatchling', 'Juvenile', 'Adult'][i]; }
+  function whyHint(k) { return /young|juvenile|adult|hatchling/i.test(k) ? ' (keep feeding them to grow)' : /neglect|hungry|starv/i.test(k) ? ' (feed them first)' : /today/i.test(k) ? ' (back tomorrow)' : ''; }
+  function noneWhy(items, act, from) { if (!items || !items.length) return null; var m = WHYM && WHYM.get(items); if (m && m[act]) return m[act];
+    var n = {}, eggs = 0, tot = 0, top = null, i;
+    for (i = 0; i < items.length; i++) { var x = items[i], p = x && x.p; if (!p || p.dead || p.released) continue; tot++; if (!(p.stage >= 1)) { eggs++; continue; } var k = String(x.why || (p.stage < from ? 'not ' + stageName(from) + ' yet' : '')); if (k) { n[k] = (n[k] || 0) + 1; if (!top || n[k] > n[top]) top = k; } }
+    var out = !tot ? null : eggs === tot ? { t: 'Your pets are still eggs. One meal hatches an egg; keep feeding and they can ' + act + ' from ' + stageName(from) + '.', go: FEED_GO }
+      : { t: 'None of your ' + fmt(tot) + ' pets can ' + act + ' right now: ' + [eggs ? fmt(eggs) + ' still egg' + (eggs === 1 ? '' : 's') + ' (one meal hatches each)' : '', top ? fmt(n[top]) + (n[top] === 1 ? ' pet: ' : ' pets: ') + top + whyHint(top) : ''].filter(Boolean).join('; ') + '. 📋 All my pets says why for each.', go: eggs ? FEED_GO : null };
+    if (WHYM) { if (!m) WHYM.set(items, m = {}); m[act] = out; } return out; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
   function pow(p) { return window.UXB && UXB.power ? UXB.power(p) : 0; }
@@ -167,7 +180,7 @@
     var shelves, shelf, all;
     if (side === 'A') {
       all = mine;
-      shelves = [{ id: 'best', label: '⭐ Best', list: ready, why: 'Your strongest pets that can fight today (' + fmt(ready.length) + ' of ' + fmt(mine.length) + ').', empty: mine.length ? 'None of your pets can fight today (Juvenile+, one fight per pet per day). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: mine.length ? null : NOPETS_GO },
+      shelves = [{ id: 'best', label: '⭐ Best', list: ready, why: 'Your strongest pets that can fight today (' + fmt(ready.length) + ' of ' + fmt(mine.length) + ').', empty: mine.length ? (ready.length ? '' : (noneWhy(mine, 'fight', 2) || {}).t) || 'None of your pets can fight today (Juvenile+, one fight per pet per day). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: mine.length ? (ready.length ? null : (noneWhy(mine, 'fight', 2) || {}).go || null) : NOPETS_GO },
         { id: 'fav', label: '★ Favorites', list: PK.favOf(mine), why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
         { id: 'recent', label: '🕘 Recent', list: PK.recentOf(mine), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'all', label: '📋 All my pets', list: mine, why: 'Every living pet. The ones that can’t fight today say why.', empty: mine.length ? 'No living pets at this address yet.' : 'No living pets at this address.', go: mine.length ? null : NOPETS_GO }];
@@ -300,11 +313,12 @@
       return { p: Y, key: 'r' + k, why: kw ? kw + ' (no inbreeding)' : rw || null, tag: 'asks your ' + esc(X.name) + ' #' + X.id, tagMe: true, stat: '<span' + ptA(Y) + '>⚡ ' + pw(Y) + '</span>',
         line: esc(spL(Y)) + ' · ' + esc(tierL(Y)) + ' · 👤 ' + esc(short(Y.owner)), lines: ['⏳ until block ' + fmt(r.block + (Vr.reqWin ? Vr.reqWin(r) : 144)) + (T ? ' (~' + Math.max(1, Math.round(Math.max(0, r.block + (Vr.reqWin ? Vr.reqWin(r) : 144) - T) / 6)) + ' h left)' : '')].concat(e ? [eggLine(e)] : []).concat(info(Y)), noStar: false }; });
     var sideCfg = function (sd) { var st = sd === 'A' ? (s.pa = s.pa || {}) : (s.pb = s.pb || {}), nShow = Math.max(st.n || 0, per), shelves, shelf, cfgList;
-      if (sd === 'A') {
-        shelves = [{ id: 'best', label: '⭐ Best', list: bestA, why: 'Your pets that can breed right now.', empty: L.mine.length ? 'None of your pets can breed right now (Adult+, fed, off cooldown). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: L.mine.length ? null : NOPETS_GO },
+      if (sd === 'A') { /* empty-why: only when no pet of yours can breed at all (a filter that hides the ready ones keeps the old line) */
+        var noneA = !bestA.length && !L.mine.some(function (x) { return !x.why && x.p.stage >= 3; }) ? noneWhy(L.mine, 'breed', 3) : null;
+        shelves = [{ id: 'best', label: '⭐ Best', list: bestA, why: 'Your pets that can breed right now.', empty: L.mine.length ? (noneA || {}).t || 'None of your pets can breed right now (Adult+, fed, off cooldown). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: L.mine.length ? (noneA || {}).go || null : NOPETS_GO },
           { id: 'fav', label: '★ Favorites', list: PK.favOf(allA), sort: false, why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
           { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allA), sort: false, why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
-          { id: 'all', label: '📋 All my pets', list: allA, why: fmt(bestA.length) + ' of ' + fmt(allA.length) + ' can breed now. The rest say why.', empty: allA.length ? 'No living pets at this address yet.' : 'No living pets at this address.', go: allA.length ? null : NOPETS_GO }];
+          { id: 'all', label: '📋 All my pets', list: allA, why: fmt(bestA.length) + ' of ' + fmt(allA.length) + ' can breed now. The rest say why.', empty: allA.length ? 'No living pets at this address yet.' : (L.mine.length && (noneWhy(L.mine, 'breed', 3) || {}).t) || 'No living pets at this address.', go: allA.length ? null : L.mine.length ? FEED_GO : NOPETS_GO }];
         shelf = s.shA || 'best'; cfgList = allA; }
       else {
         var mineB = bestB.filter(function (c) { return c.p.owner === ME; }), otherB = bestB.filter(function (c) { return c.p.owner !== ME; });

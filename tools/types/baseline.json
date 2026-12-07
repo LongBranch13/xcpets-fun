@@ -1,0 +1,1594 @@
+{
+ "hatchbot/art.js": {
+  "TS2339 Property 'bb' does not exist on type '{ w: number; h: number; d: Uint8ClampedArray<ArrayBuffer>; m: Uint8Array<ArrayBuffer>; }[]'.": 2
+ },
+ "js/aspie-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/btc-signer.js": {
+  "TS18048 'i' is possibly 'undefined'.": 1,
+  "TS2339 Property 'ABS' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ADD' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ALL' does not exist on type '{}'.": 2,
+  "TS2339 Property 'ALL_ANYONECANPAY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'AND' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ANYONECANPAY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'BOOLAND' does not exist on type '{}'.": 1,
+  "TS2339 Property 'BOOLOR' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CAT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKLOCKTIMEVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKMULTISIG' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKMULTISIGVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKSEQUENCEVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKSIG' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKSIGADD' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CHECKSIGVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'CODESEPARATOR' does not exist on type '{}'.": 1,
+  "TS2339 Property 'DEFAULT' does not exist on type '{}'.": 2,
+  "TS2339 Property 'DEFAULT_ANYONECANPAY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'DEPTH' does not exist on type '{}'.": 1,
+  "TS2339 Property 'DIV' does not exist on type '{}'.": 1,
+  "TS2339 Property 'DROP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'DUP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ELSE' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ENDIF' does not exist on type '{}'.": 1,
+  "TS2339 Property 'EQUAL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'EQUALVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'FROMALTSTACK' does not exist on type '{}'.": 1,
+  "TS2339 Property 'GREATERTHAN' does not exist on type '{}'.": 1,
+  "TS2339 Property 'GREATERTHANOREQUAL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'HASH160' does not exist on type '{}'.": 1,
+  "TS2339 Property 'HASH256' does not exist on type '{}'.": 1,
+  "TS2339 Property 'IF' does not exist on type '{}'.": 1,
+  "TS2339 Property 'IFDUP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'INVALID' does not exist on type '{}'.": 1,
+  "TS2339 Property 'INVERT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'LEFT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'LESSTHAN' does not exist on type '{}'.": 1,
+  "TS2339 Property 'LESSTHANOREQUAL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'LSHIFT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'MAX' does not exist on type '{}'.": 1,
+  "TS2339 Property 'MIN' does not exist on type '{}'.": 1,
+  "TS2339 Property 'MOD' does not exist on type '{}'.": 1,
+  "TS2339 Property 'MUL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NEGATE' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NIP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NONE' does not exist on type '{}'.": 2,
+  "TS2339 Property 'NONE_ANYONECANPAY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP1' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP10' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP4' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP5' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP6' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP7' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP8' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOP9' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NOTIF' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NUMEQUAL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NUMEQUALVERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'NUMNOTEQUAL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_0' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_1' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_10' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_11' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_12' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_13' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_14' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_15' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_16' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_2' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_3' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_4' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_5' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_6' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_7' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_8' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OP_9' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OR' does not exist on type '{}'.": 1,
+  "TS2339 Property 'OVER' does not exist on type '{}'.": 1,
+  "TS2339 Property 'PICK' does not exist on type '{}'.": 1,
+  "TS2339 Property 'PUSHDATA1' does not exist on type '{}'.": 1,
+  "TS2339 Property 'PUSHDATA2' does not exist on type '{}'.": 1,
+  "TS2339 Property 'PUSHDATA4' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RESERVED' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RESERVED1' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RESERVED2' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RETURN' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RIGHT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RIPEMD160' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ROLL' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ROT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'RSHIFT' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SHA1' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SHA256' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SINGLE' does not exist on type '{}'.": 2,
+  "TS2339 Property 'SINGLE_ANYONECANPAY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SIZE' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SUB' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SUBSTR' does not exist on type '{}'.": 1,
+  "TS2339 Property 'SWAP' does not exist on type '{}'.": 1,
+  "TS2339 Property 'TOALTSTACK' does not exist on type '{}'.": 1,
+  "TS2339 Property 'TUCK' does not exist on type '{}'.": 1,
+  "TS2339 Property 'VER' does not exist on type '{}'.": 1,
+  "TS2339 Property 'VERIF' does not exist on type '{}'.": 1,
+  "TS2339 Property 'VERIFY' does not exist on type '{}'.": 1,
+  "TS2339 Property 'VERNOTIF' does not exist on type '{}'.": 1,
+  "TS2339 Property 'WITHIN' does not exist on type '{}'.": 1,
+  "TS2339 Property 'XOR' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ecdsa' does not exist on type '{}'.": 1,
+  "TS2339 Property 'fallbackLocktime' does not exist on type '{}'.": 4,
+  "TS2339 Property 'fromBase64' does not exist on type 'Uint8ArrayConstructor'.": 2,
+  "TS2339 Property 'fromHex' does not exist on type 'Uint8ArrayConstructor'.": 4,
+  "TS2339 Property 'get' does not exist on type 'xe'.": 2,
+  "TS2339 Property 'hasHighS' does not exist on type 'boolean | T'.": 1,
+  "TS2339 Property 'inputCount' does not exist on type '{}'.": 1,
+  "TS2339 Property 'outputCount' does not exist on type '{}'.": 1,
+  "TS2339 Property 'process' does not exist on type 'xe'.": 4,
+  "TS2339 Property 'r' does not exist on type 'boolean | T'.": 1,
+  "TS2339 Property 'randomBytes' does not exist on type 'Crypto'.": 2,
+  "TS2339 Property 'roundClean' does not exist on type 'xe'.": 1,
+  "TS2339 Property 's' does not exist on type 'boolean | T'.": 1,
+  "TS2339 Property 'schnorr' does not exist on type '{}'.": 1,
+  "TS2339 Property 'toBase64' does not exist on type 'Uint8Array<ArrayBuffer>'.": 1,
+  "TS2339 Property 'toHex' does not exist on type 'Uint8Array<ArrayBuffer>'.": 2,
+  "TS2339 Property 'txVersion' does not exist on type '{}'.": 2,
+  "TS2339 Property 'unsignedTx' does not exist on type '{}'.": 1,
+  "TS2339 Property 'version' does not exist on type '{}'.": 1,
+  "TS2345 Argument of type 'Uint8Array<ArrayBuffer>' is not assignable to parameter of type 'number'.": 1,
+  "TS2345 Argument of type 'boolean' is not assignable to parameter of type 'number'.": 1,
+  "TS2351 This expression is not constructable.": 1,
+  "TS2365 Operator '%' cannot be applied to types 'number' and 'bigint'.": 13,
+  "TS2365 Operator '*' cannot be applied to types 'bigint' and 'number'.": 2,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'bigint'.": 1,
+  "TS2365 Operator '+=' cannot be applied to types 'number' and 'bigint'.": 1,
+  "TS2367 This comparison appears to be unintentional because the types 'number' and 'boolean' have no overlap.": 2,
+  "TS2551 Property 'destroy' does not exist on type 'xe'. Did you mean 'destroyed'?": 1
+ },
+ "js/casa-connect.js": {
+  "TS2339 Property '_v2' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/cem-lean.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 5,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 5,
+  "TS2339 Property 't' does not exist on type '(t: any) => void'.": 2,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 5
+ },
+ "js/djpepe-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/doom-week.js": {
+  "TS2304 Cannot find name 'XCPromo'.": 2,
+  "TS2339 Property 'exec' does not exist on type 'RegExp | ((m: any) => string)'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2349 This expression is not callable.": 1
+ },
+ "js/egg-power.js": {
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'number' and '{}'.": 1
+ },
+ "js/freeze-doctor.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'deviceMemory' does not exist on type 'Navigator'.": 1,
+  "TS2339 Property 'memory' does not exist on type 'Performance'.": 1,
+  "TS2339 Property 'scripts' does not exist on type 'PerformanceEntry'.": 2,
+  "TS2339 Property 'usageDetails' does not exist on type 'StorageEstimate'.": 3,
+  "TS2345 Argument of type 'string | number' is not assignable to parameter of type 'number'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/funtrump-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/groyper-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/halloween.js": {
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1
+ },
+ "js/handoff.js": {
+  "TS2339 Property 'cancelled' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'handoff' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'hidden' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'key' does not exist on type 'Event'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 9,
+  "TS2339 Property 'retry' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 1
+ },
+ "js/homer-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/kek-sprite.js": {
+  "TS2554 Expected 0 arguments, but got 1.": 2
+ },
+ "js/kekmas-sprites.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/maintenance.js": {
+  "TS2339 Property 'maintenance' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'retry' does not exist on type 'Error'.": 1
+ },
+ "js/papers-font.js": {
+  "TS2339 Property 'PapersFont' does not exist on type '(Window & typeof globalThis) | { \"6\": { w: number; h: number; oy: number; adv: number; g: { \" \": string; \"!\": stri…": 1
+ },
+ "js/pet-core.js": {
+  "TS1117 An object literal cannot have multiple properties with the same name.": 1,
+  "TS2322 Type 'string' is not assignable to type 'boolean'.": 1,
+  "TS2339 Property 'PetCore' does not exist on type '(Window & typeof globalThis) | { VERSION: string; SIZE: number; TIERS: { id: string; label: string; chance: number; s…": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/pet-score.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'string | number'.": 1
+ },
+ "js/pet-sort.js": {
+  "TS2538 Type '(w: any, p: any, b: any) => any[]' cannot be used as an index type.": 2,
+  "TS2538 Type '(w: any, p: any, b: any) => string' cannot be used as an index type.": 2
+ },
+ "js/practice-engine.js": {
+  "TS2339 Property 'XcpPractice' does not exist on type '(Window & typeof globalThis) | ((root: any) => { ME: any; NPCS: any[]; NPC_NAMES: {}; LKEY: string; START_BAL: nu…": 1,
+  "TS2339 Property 'practice' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'retry' does not exist on type 'Error'.": 1
+ },
+ "js/practice-guard.js": {
+  "TS2339 Property 'url' does not exist on type 'URL | Request'.": 2
+ },
+ "js/practice-ui.js": {
+  "TS2339 Property '__pxBusy' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 13,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/rabbit-sprite.js": {
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "js/season-bar.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'id' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1
+ },
+ "js/species-registry.js": {
+  "TS2339 Property 'XcpSpecies' does not exist on type 'typeof globalThis | { LIST: ({ id: string; name: string; kind: string; emoji: string; tap: string[]; face?: undefi…": 1
+ },
+ "js/token-box.js": {
+  "TS2339 Property 'clientWidth' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'hidden' does not exist on type 'ParentNode'.": 2,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/ux-batch.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property '__h' does not exist on type 'HTMLElement'.": 6,
+  "TS2339 Property '_lp' does not exist on type 'HTMLDetailsElement'.": 2,
+  "TS2339 Property '_m' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property '_stale' does not exist on type 'HTMLDetailsElement'.": 3,
+  "TS2339 Property 'checked' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 6,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 17,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 7,
+  "TS2339 Property 'getAttribute' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'indeterminate' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'matches' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 14,
+  "TS2339 Property 'options' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'placeholder' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'setSelectionRange' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 32,
+  "TS2345 Argument of type 'EventTarget' is not assignable to parameter of type 'Node'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/ux-polish.js": {
+  "TS2339 Property '_uxpOpen' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'classList' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'hasAttribute' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'onkeydown' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'tagName' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 1
+ },
+ "js/v2-arena-extras.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2
+ },
+ "js/v2-arena-scene.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'io' does not exist on type '(c: any, w: any, opt: any) => void'.": 6,
+  "TS2339 Property 'rs' does not exist on type '(c: any, w: any, opt: any) => void'.": 2
+ },
+ "js/v2-arena.js": {
+  "TS2322 Type 'string' is not assignable to type 'number'.": 1,
+  "TS2339 Property '_dl' does not exist on type '(w: any) => void'.": 2,
+  "TS2339 Property '_rp' does not exist on type '(w: any) => void'.": 2,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'src' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'textContent' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2367 This comparison appears to be unintentional because the types 'number' and 'string' have no overlap.": 1
+ },
+ "js/v2-badges.js": {
+  "TS2339 Property 'V2Badges' does not exist on type '(Window & typeof globalThis) | { LADDER: (string | number)[][]; ladderOf: (amount: any) => string | number; furnaceO…": 1,
+  "TS2339 Property 'V2Mock' does not exist on type '(Window & typeof globalThis) | { LADDER: (string | number)[][]; ladderOf: (amount: any) => string | number; furnaceOf:…": 5,
+  "TS2339 Property 'V2Rules' does not exist on type '(Window & typeof globalThis) | { LADDER: (string | number)[][]; ladderOf: (amount: any) => string | number; furnaceOf…": 2,
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | { LADDER: (string | number)[][]; ladderOf: (amount: any) => string | number; fur…": 1,
+  "TS2339 Property 'at' does not exist on type 'string | { n: number; at: any; } | ((x: any) => any)'.": 1,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'forEach' does not exist on type 'string | string[]'.": 1,
+  "TS2339 Property 'matchMedia' does not exist on type '(Window & typeof globalThis) | { LADDER: (string | number)[][]; ladderOf: (amount: any) => string | number; furnac…": 2,
+  "TS2339 Property 'n' does not exist on type 'string | { n: number; at: any; } | ((x: any) => any)'.": 2,
+  "TS2349 This expression is not callable.": 1
+ },
+ "js/v2-bg.js": {
+  "TS2339 Property 'V2Bg' does not exist on type '(Window & typeof globalThis) | { VARIANTS: ({ id: string; label: string; w: number; keep: string; paint?: undefined; } |…": 1
+ },
+ "js/v2-boot-sync.js": {
+  "TS2339 Property 'connection' does not exist on type 'Navigator'.": 1,
+  "TS2339 Property 'missingBlocks' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'mozConnection' does not exist on type 'Navigator'.": 1,
+  "TS2339 Property 'retryFull' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'webkitConnection' does not exist on type 'Navigator'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-breed-endgame.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-cached.js": {
+  "TS2339 Property '_xc' does not exist on type 'HTMLElement'.": 5
+ },
+ "js/v2-catchup-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2339 Property 'dexPos' does not exist on type 'never'.": 1,
+  "TS2339 Property 'grand' does not exist on type 'never'.": 1,
+  "TS2339 Property 'seen' does not exist on type 'never'.": 1,
+  "TS2339 Property 'tip' does not exist on type 'never'.": 1,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1
+ },
+ "js/v2-cem-anim.js": {
+  "TS2339 Property 'rgba' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property 'src' does not exist on type 'Element'.": 1,
+  "TS2552 Cannot find name 'V2SFX'. Did you mean 'V2Sfx'?": 2,
+  "TS2769 No overload matches this call.": 1
+ },
+ "js/v2-cem-guide.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1
+ },
+ "js/v2-cem-sacrifice.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property 'classList' does not exist on type '(Anonymous function)'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 6,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'disabled' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'max' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'type' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element | {}'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 5
+ },
+ "js/v2-cemetery-altar.js": {
+  "TS2322 Type 'boolean' is not assignable to type 'number'.": 1,
+  "TS2322 Type 'boolean' is not assignable to type 'string'.": 1,
+  "TS2322 Type 'number' is not assignable to type 'string'.": 6,
+  "TS2322 Type 'string | number' is not assignable to type 'string'.": 1,
+  "TS2339 Property '_tk' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'bb' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 12,
+  "TS2339 Property 'g' does not exist on type 'never'.": 1,
+  "TS2339 Property 'getContext' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 1,
+  "TS2339 Property 'max' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'name' does not exist on type 'never'.": 1,
+  "TS2339 Property 'offsetHeight' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'setAttribute' does not exist on type 'onclick'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'tier' does not exist on type 'never'.": 1,
+  "TS2339 Property 'toUpperCase' does not exist on type 'string | number'.": 3,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2,
+  "TS2349 This expression is not callable.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2365 Operator '>=' cannot be applied to types 'number' and 'string | number'.": 2,
+  "TS2551 Property 'select' does not exist on type 'HTMLElement'. Did you mean 'onselect'?": 1,
+  "TS2554 Expected 0 arguments, but got 1.": 1,
+  "TS2554 Expected 0 arguments, but got 3.": 2,
+  "TS2554 Expected 0 arguments, but got 4.": 1,
+  "TS2554 Expected 0-1 arguments, but got 2.": 1,
+  "TS2554 Expected 0-2 arguments, but got 3.": 1
+ },
+ "js/v2-cemetery-scene.js": {
+  "TS2339 Property '_done' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property '_fill' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
+  "TS2339 Property 'checked' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 13,
+  "TS2339 Property 'guide' does not exist on type '(el: any, id: any, ctx: any) => void'.": 2,
+  "TS2339 Property 'hidden' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'open' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 7,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 22,
+  "TS2345 Argument of type 'boolean' is not assignable to parameter of type 'string'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'string | number'.": 1
+ },
+ "js/v2-chain.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'detail' does not exist on type 'Event'.": 3,
+  "TS2339 Property 'missingBlocks' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'on' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'p' does not exist on type '(cb: any) => any'.": 4,
+  "TS2339 Property 'prerendering' does not exist on type 'Document'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'tries' does not exist on type '(prov: any) => any'.": 3,
+  "TS2339 Property 'type' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'unread' does not exist on type 'any[]'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-chores.js": {
+  "TS2339 Property '_dcHtml' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-clear-pile.js": {
+  "TS2339 Property 'nf' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'sig' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-clip.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property '__clip' does not exist on type '{ (destinationNode: AudioNode, output?: number, input?: number): AudioNode; (destinationParam: AudioParam, output?: nu…": 2
+ },
+ "js/v2-closet.js": {
+  "TS2339 Property 'V2Closet' does not exist on type '(Window & typeof globalThis) | { start: () => void; sets: () => any; setOf: (id: any) => any; setProgress: (have: an…": 1,
+  "TS2339 Property 'c' does not exist on type '(id: any, n: any, sil: any) => any'.": 2,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { start: () => void; sets: () => any; setOf: (id: any) => any; setProgress: (have: an…": 1
+ },
+ "js/v2-cold-farewell.js": {
+  "TS2339 Property 'GroyperSprite' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any)…": 2,
+  "TS2339 Property 'RabbitSprite' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any) …": 2,
+  "TS2339 Property 'V2ColdFarewell' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any…": 1,
+  "TS2339 Property 'V2GroyperFarewell' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: …": 1,
+  "TS2339 Property 'V2RabbitFarewell' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: a…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any) => {…": 4,
+  "TS2339 Property 'localStorage' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any) …": 2,
+  "TS2339 Property 'location' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any) => {…": 1,
+  "TS2339 Property 'matchMedia' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: (o: any) =>…": 2,
+  "TS2339 Property 'requestAnimationFrame' does not exist on type '(Window & typeof globalThis) | { make: (cfg: any) => { draw: (ctx: any, t: any, o: any) => void; play: …": 1
+ },
+ "js/v2-comeback.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property 'XcpComeback' does not exist on type '(Window & typeof globalThis) | { decide: (f: any) => { k: string; days: number; alive: number; hungry: number; pa…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { decide: (f: any) => { k: string; days: number; alive: number; hungry: number; passe…": 1
+ },
+ "js/v2-daily-loot.js": {
+  "TS2339 Property 'V2Loot' does not exist on type '(Window & typeof globalThis) | { step: (s: any, today: any, ev: any) => any; ready: (s: any) => boolean; done: (s: any…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { step: (s: any, today: any, ev: any) => any; ready: (s: any) => boolean; done: (s: a…": 1
+ },
+ "js/v2-dock.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1
+ },
+ "js/v2-dress.js": {
+  "TS2339 Property '_p' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property '_t' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property '_v' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'c' does not exist on type '(id: any) => any'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-easy-flows.js": {
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'n' does not exist on type '{}'.": 2,
+  "TS2339 Property 'open' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'q' does not exist on type '{}'.": 4,
+  "TS2339 Property 'setSelectionRange' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 17,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2551 Property 'selectionStart' does not exist on type 'HTMLElement'. Did you mean 'onselectstart'?": 1,
+  "TS2769 No overload matches this call.": 2
+ },
+ "js/v2-events.js": {
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1
+ },
+ "js/v2-firesale.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-first-visit.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 5
+ },
+ "js/v2-fit.js": {
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 5
+ },
+ "js/v2-front-cards.js": {
+  "TS2339 Property 'getContext' does not exist on type 'Element'.": 1
+ },
+ "js/v2-front-hero.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'href' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'open' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'q' does not exist on type 'never'.": 2,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-front-places.js": {
+  "TS2349 This expression is not callable.": 1
+ },
+ "js/v2-ft-grad.js": {
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-gear-crate.js": {
+  "TS2339 Property 'gid' does not exist on type 'never'.": 1
+ },
+ "js/v2-gear.js": {
+  "TS2307 Cannot find module '../../../generator/pet-core.js' or its corresponding type declarations.": 1,
+  "TS2339 Property 'alias' does not exist on type '{ id: string; label: string; slot: string; tier: number; origin: string; exclusive: boolean; legendary: boolean; kind: …": 1,
+  "TS2339 Property 'split' does not exist on type 'string | number | string[]'.": 1
+ },
+ "js/v2-gearbook.js": {
+  "TS2339 Property 'V2GearBook' does not exist on type '(Window & typeof globalThis) | { compute: (cat: any, owned: any, sets: any) => { got: number; total: number; slots…": 1
+ },
+ "js/v2-gif.js": {
+  "TS18048 'dict' is possibly 'undefined'.": 2,
+  "TS18048 'next' is possibly 'undefined'.": 3
+ },
+ "js/v2-gift.js": {
+  "TS2339 Property '_h' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'checked' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'onchange' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'skip' does not exist on type '() => void'.": 4,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 5
+ },
+ "js/v2-god-arrival.js": {
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 3
+ },
+ "js/v2-grave-index.js": {
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-gravestone.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1
+ },
+ "js/v2-grinder.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property '_sg' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'offsetWidth' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 12,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 8,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 3
+ },
+ "js/v2-groyper-arrival.js": {
+  "TS2339 Property 'GroyperSprite' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx:…": 3,
+  "TS2339 Property 'V2GroyperArrival' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (c…": 1,
+  "TS2339 Property 'XcpDock' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx: any, …": 8,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx: any,…": 2,
+  "TS2339 Property 'localStorage' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx: …": 2,
+  "TS2339 Property 'location' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx: any,…": 1,
+  "TS2339 Property 'matchMedia' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; draw: (ctx: an…": 2,
+  "TS2339 Property 'requestAnimationFrame' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; dra…": 1
+ },
+ "js/v2-habits.js": {
+  "TS2339 Property 'V2Habits' does not exist on type '(Window & typeof globalThis) | { feedWhy: (w: any, p: any, me: any, pend: any, nb: any, V: any) => \"dead\" | \"release…": 1,
+  "TS2339 Property 'V2Own' does not exist on type '(Window & typeof globalThis) | { feedWhy: (w: any, p: any, me: any, pend: any, nb: any, V: any) => \"dead\" | \"released\" …": 1
+ },
+ "js/v2-halving.js": {
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 3,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'bs' must be of type 'string', but here has type 'NodeListOf<Element>'.": 1
+ },
+ "js/v2-header.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-homer-farewell.js": {
+  "TS2339 Property 'RabbitSprite' does not exist on type '(Window & typeof globalThis) | { draw: (ctx: any, t: any, o: any) => void; play: (o: any) => { el: HTMLDivElemen…": 1,
+  "TS2339 Property 'V2HomerFarewell' does not exist on type '(Window & typeof globalThis) | { draw: (ctx: any, t: any, o: any) => void; play: (o: any) => { el: HTMLDivEle…": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-hovercard.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 3,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 16,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2,
+  "TS2349 This expression is not callable.": 1
+ },
+ "js/v2-hunt-picker.js": {
+  "TS2339 Property '_fill' does not exist on type 'HTMLDialogElement'.": 1,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 7,
+  "TS2339 Property 'oninput' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 2,
+  "TS2551 Property 'close' does not exist on type 'HTMLElement'. Did you mean 'closest'?": 1
+ },
+ "js/v2-idb-early.js": {
+  "TS2339 Property 'connection' does not exist on type 'Navigator'.": 2,
+  "TS2339 Property 'prerendering' does not exist on type 'Document'.": 1
+ },
+ "js/v2-incubator.js": {
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'href' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement | {}'.": 1
+ },
+ "js/v2-inscribe-reg.js": {
+  "TS2339 Property 'V2InscribeReg' does not exist on type '(Window & typeof globalThis) | ((Tx: any) => { MAX_AGE: number; decodePNG: (b: any, inflate: any) => Promise<{ …": 1,
+  "TS2339 Property 'err' does not exist on type 'any[]'.": 3
+ },
+ "js/v2-inscribe-tx.js": {
+  "TS2339 Property 'BtcSigner' does not exist on type '(Window & typeof globalThis) | ((L: any) => { POSTAGE: number; META_PROTOCOL: string; cborEnc: (v: any) => Uint8Arr…": 1,
+  "TS2339 Property 'V2InscribeTx' does not exist on type '(Window & typeof globalThis) | ((L: any) => { POSTAGE: number; META_PROTOCOL: string; cborEnc: (v: any) => Uint8…": 1
+ },
+ "js/v2-inscribe-ui.js": {
+  "TS2339 Property 'busy' does not exist on type 'HTMLElement'.": 9,
+  "TS2339 Property 'disabled' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 4,
+  "TS2339 Property 'files' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'status' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 8
+ },
+ "js/v2-intuitive.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property '_ip' does not exist on type 'HTMLElement'.": 8,
+  "TS2339 Property 'care' does not exist on type 'never'.": 2,
+  "TS2339 Property 'classList' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 9,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'getAttribute' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'getAttribute' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 2,
+  "TS2339 Property 'innerHTML' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'name' does not exist on type 'never'.": 2,
+  "TS2339 Property 'offsetParent' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'remove' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'species' does not exist on type 'never'.": 1,
+  "TS2339 Property 'tabIndex' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'title' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 7,
+  "TS2345 Argument of type 'number' is not assignable to parameter of type 'string'.": 1
+ },
+ "js/v2-kek-arrival.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-kek-farewell.js": {
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-lair-calm.js": {
+  "TS2339 Property '_calm' does not exist on type 'Element'.": 2,
+  "TS2339 Property '_calm' does not exist on type 'HTMLElement'.": 4,
+  "TS2339 Property 'getAttribute' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'innerHTML' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'open' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'remove' does not exist on type 'Node'.": 1
+ },
+ "js/v2-lair-qol.js": {
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-life-anim.js": {
+  "TS2339 Property '_m' does not exist on type '{}'.": 5,
+  "TS2339 Property 'care' does not exist on type 'never'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 1,
+  "TS2339 Property 'rgba' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property 'src' does not exist on type 'Element'.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'string | number'.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'string | number' and 'number'.": 1,
+  "TS2740 Type 'ChildNode' is missing the following properties from type 'HTMLDivElement': align, accessKey, accessKeyLabel, autocapitalize, and 261 more.": 1
+ },
+ "js/v2-live.js": {
+  "TS2322 Type '(value: void | PromiseLike<void>) => void' is not assignable to type '(this: GlobalEventHandlers, ev: Event) => any'.": 1,
+  "TS2322 Type '(value: void | PromiseLike<void>) => void' is not assignable to type 'OnErrorEventHandlerNonNull'.": 1,
+  "TS2339 Property 'V2CemAnim' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => a…": 2,
+  "TS2339 Property 'V2Clip' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any[…": 1,
+  "TS2339 Property 'V2LifeAnim' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => …": 2,
+  "TS2339 Property 'V2Live' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any[…": 1,
+  "TS2339 Property 'V2Mock' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any[…": 1,
+  "TS2339 Property 'V2Render' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => an…": 5,
+  "TS2339 Property 'V2Rules' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any…": 1,
+  "TS2339 Property 'V2Split' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any…": 2,
+  "TS2339 Property 'V2Watch' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any…": 2,
+  "TS2339 Property 'XcpSlots' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => an…": 4,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 7,
+  "TS2339 Property 'console' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => any…": 4,
+  "TS2339 Property 'h' does not exist on type '(msg: any) => void'.": 2,
+  "TS2339 Property 'matchMedia' does not exist on type '(Window & typeof globalThis) | { events: (w: any, V: any, opt: any) => any[]; list: (w: any, V: any, opt: any) => …": 2,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2769 No overload matches this call.": 1
+ },
+ "js/v2-look-picker.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-looks.js": {
+  "TS2339 Property '_lkx' does not exist on type 'Element'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'a' must be of type 'any', but here has type 'number'.": 1
+ },
+ "js/v2-lookup.js": {
+  "TS1345 An expression of type 'void' cannot be tested for truthiness.": 2,
+  "TS2339 Property '_onReady' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 1
+ },
+ "js/v2-lowfriction.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 7,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 8,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement | {}'.": 6,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 14
+ },
+ "js/v2-moments.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2
+ },
+ "js/v2-motel-flow.js": {
+  "TS2339 Property '__el' does not exist on type 'IntersectionObserver'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'title' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 4
+ },
+ "js/v2-motel-match.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 7,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2
+ },
+ "js/v2-motel-reqs.js": {
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-motel.js": {
+  "TS2339 Property '_gk' does not exist on type 'HTMLElement'.": 7,
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
+  "TS2339 Property 'classList' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'clientWidth' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 8,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 8,
+  "TS2339 Property 'querySelectorAll' does not exist on type 'Node'.": 2,
+  "TS2339 Property 'style' does not exist on type 'Node'.": 3,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 11,
+  "TS2345 Argument of type 'EventTarget' is not assignable to parameter of type 'Node'.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'string | number' and 'number'.": 2
+ },
+ "js/v2-mypets-calm.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-mypets-simple.js": {
+  "TS2339 Property '__mpc' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property '__mps' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-mypets-swipe.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'options' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'tagName' does not exist on type 'EventTarget | {}'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2,
+  "TS2345 Argument of type 'boolean' is not assignable to parameter of type 'string'.": 2
+ },
+ "js/v2-mypets-top.js": {
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 6
+ },
+ "js/v2-mythic-god.js": {
+  "TS2304 Cannot find name 'V2Chain'.": 2,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'number | number[]'.": 2,
+  "TS2554 Expected 0-3 arguments, but got 4.": 1
+ },
+ "js/v2-one-guard.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-orderbook-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1
+ },
+ "js/v2-own-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2339 Property '_h' does not exist on type '{}'.": 1,
+  "TS2739 Type 'undefined[]' is missing the following properties from type 'HTMLCollectionOf<HTMLScriptElement>': item, namedItem": 1,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1,
+  "TS2741 Property 'at' is missing in type '{ sig: any; hashes: any; pets: any; }' but required in type '{ sig: any; hashes: any[]; at: {}; pets: {}; }'.": 1
+ },
+ "js/v2-own.js": {
+  "TS2741 Property 'v' is missing in type '{ k: string; h: {}; }' but required in type '{ v: number; k: any; h: any; }'.": 1
+ },
+ "js/v2-page-split.js": {
+  "TS2339 Property 'test' does not exist on type 'string | RegExp'.": 1
+ },
+ "js/v2-pages.js": {
+  "TS2339 Property 'classList' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'fams' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'gaveUp' does not exist on type '() => void'.": 7,
+  "TS2339 Property 'lead' does not exist on type '() => void'.": 7,
+  "TS2339 Property 'leadTried' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'loading' does not exist on type '() => void'.": 4,
+  "TS2339 Property 'loop' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'mo' does not exist on type '() => void'.": 3,
+  "TS2339 Property 'offsetLeft' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'offsetWidth' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 6,
+  "TS2339 Property 'q' does not exist on type '(cb: any) => any'.": 4,
+  "TS2339 Property 'redraw' does not exist on type '() => void'.": 5,
+  "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'textContent' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'tried' does not exist on type '() => void'.": 3,
+  "TS2339 Property 'type' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 4,
+  "TS2345 Argument of type '{ kind: string; id: string; name: string; done: boolean; }' is not assignable to parameter of type '{ kind: string; x: { e: { id: string; name…": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'extra' must be of type 'any', but here has type 'string'.": 1
+ },
+ "js/v2-pantheon-scene.js": {
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2
+ },
+ "js/v2-pantheon.js": {
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'prerendering' does not exist on type 'Document'.": 1,
+  "TS2339 Property 'src' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-pantry.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
+ },
+ "js/v2-papers.js": {
+  "TS2339 Property 'PapersFont' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V:…": 1,
+  "TS2339 Property 'PetScore' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: a…": 2,
+  "TS2339 Property 'V2Looks' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: an…": 4,
+  "TS2339 Property 'V2Mock' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: any…": 1,
+  "TS2339 Property 'V2MythicGod' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V…": 1,
+  "TS2339 Property 'V2Papers' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: a…": 1,
+  "TS2339 Property 'V2Rules' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: an…": 1,
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any,…": 1,
+  "TS2339 Property '_lk' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property '_pp' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'addEventListener' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: a…": 1,
+  "TS2339 Property 'asset' does not exist on type '{}'.": 2,
+  "TS2339 Property 'href' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'matchMedia' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V:…": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1,
+  "TS2551 Property 'V2Render' does not exist on type '(Window & typeof globalThis) | { withLooks: (r: any, k: any, look: any, Lx: any) => any; info: (w: any, p: any, V: a…": 2
+ },
+ "js/v2-pet-card.js": {
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 5,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 8,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-pet-sheet.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 2,
+  "TS2339 Property 't' does not exist on type '(box: any, p: any) => void'.": 2,
+  "TS2339 Property 'tagName' does not exist on type 'EventTarget | {}'.": 2
+ },
+ "js/v2-pet-tabs.js": {
+  "TS2339 Property 'click' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4,
+  "TS2345 Argument of type 'Element' is not assignable to parameter of type 'HTMLElement'.": 1
+ },
+ "js/v2-pet-tap.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property '__pt' does not exist on type 'ParentNode'.": 3,
+  "TS2339 Property 'classList' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'key' does not exist on type 'Event'.": 2,
+  "TS2339 Property 'setAttribute' does not exist on type 'ParentNode'.": 3
+ },
+ "js/v2-petdex.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property 'V2Petdex' does not exist on type '(Window & typeof globalThis) | { compute: (w: any, me: any, mainList: any) => { rows: any; legends: any[]; hybrids: …": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { compute: (w: any, me: any, mainList: any) => { rows: any; legends: any[]; hybrids: …": 1
+ },
+ "js/v2-petdiscard.js": {
+  "TS2339 Property '__petDiscard' does not exist on type 'HTMLElement'.": 2
+ },
+ "js/v2-pick.js": {
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'setSelectionRange' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 2
+ },
+ "js/v2-places.js": {
+  "TS2339 Property 'getAttribute' does not exist on type 'never'.": 1,
+  "TS2339 Property 'open' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'querySelector' does not exist on type 'never'.": 1,
+  "TS2339 Property 'setAttribute' does not exist on type 'never'.": 1,
+  "TS2345 Argument of type 'EventTarget' is not assignable to parameter of type 'Node'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'row' must be of type 'HTMLParagraphElement', but here has type 'HTMLElement'.": 1
+ },
+ "js/v2-play-tabs.js": {
+  "TS2339 Property '_plt' does not exist on type '(arg?: boolean | ScrollIntoViewOptions) => void'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4
+ },
+ "js/v2-power-tip.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 6
+ },
+ "js/v2-practice-wallet.js": {
+  "TS2322 Type 'Promise<void | { txid: any; composed: { practice: boolean; block: any; }; }>' is not assignable to type 'Promise<void>'.": 1
+ },
+ "js/v2-preselect.js": {
+  "TS2339 Property 'prerendering' does not exist on type 'Document'.": 2,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 4
+ },
+ "js/v2-quest-clarity.js": {
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-quests.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 3
+ },
+ "js/v2-quickwins.js": {
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'insertAdjacentHTML' does not exist on type 'ParentNode'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-rabbit-arrival.js": {
+  "TS2339 Property 'RabbitSprite' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; B1: number; …": 1,
+  "TS2339 Property 'V2RabbitArrival' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; B1: numbe…": 1,
+  "TS2339 Property 'XcpDock' does not exist on type '(Window & typeof globalThis) | { W: number; H: number; S: number; FRAMES: number; SEEN_KEY: string; B1: number; B2: n…": 8,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-raid-scene.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
+  "TS2339 Property 'boss' does not exist on type '{}'.": 2,
+  "TS2339 Property 'mode' does not exist on type '{}'.": 1,
+  "TS2339 Property 'open' does not exist on type 'Element'.": 1
+ },
+ "js/v2-raid.js": {
+  "TS2339 Property '_rdAtk' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'title' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 7,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-rank-calm.js": {
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'hidden' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'rows' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 1
+ },
+ "js/v2-rare-hall.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property '_rhVis' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1
+ },
+ "js/v2-render.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 6,
+  "TS2322 Type 'number' is not assignable to type 'string'.": 3,
+  "TS2339 Property '_arcs' does not exist on type 'HTMLCanvasElement'.": 2,
+  "TS2339 Property '_info' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property '_k' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property '_mfx' does not exist on type 'Element'.": 1,
+  "TS2339 Property '_pts' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property '_spk' does not exist on type 'HTMLCanvasElement'.": 2,
+  "TS2339 Property '_xgKind' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property 'beak' does not exist on type '{ x0: number; x1: number; y0: number; y1: number; }'.": 1,
+  "TS2339 Property 'classList' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4,
+  "TS2339 Property 'closest' does not exist on type 'ParentNode'.": 2,
+  "TS2339 Property 'dx' does not exist on type 'never'.": 1,
+  "TS2339 Property 'h' does not exist on type 'never'.": 4,
+  "TS2339 Property 'hasAttribute' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'l' does not exist on type 'Uint8Array<ArrayBuffer>'.": 3,
+  "TS2339 Property 'last' does not exist on type '(img: any, a: any, d: any, sp: any) => boolean'.": 1,
+  "TS2339 Property 'n' does not exist on type 'Uint8Array<ArrayBuffer>'.": 4,
+  "TS2339 Property 'n' does not exist on type 'never'.": 2,
+  "TS2339 Property 'r' does not exist on type 'Uint8Array<ArrayBuffer>'.": 3,
+  "TS2339 Property 'split' does not exist on type 'never'.": 2,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 7,
+  "TS2339 Property 'w' does not exist on type 'never'.": 3,
+  "TS2339 Property 'x' does not exist on type 'never'.": 1,
+  "TS2339 Property 'y' does not exist on type 'never'.": 1,
+  "TS2345 Argument of type 'string | number' is not assignable to parameter of type 'string'.": 2,
+  "TS2349 This expression is not callable.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 10,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'number | number[]'.": 1,
+  "TS2365 Operator '<' cannot be applied to types 'number | number[]' and 'number'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'cxs' must be of type 'number', but here has type 'number[]'.": 1,
+  "TS2538 Type '{ s: string; f: string; l: string[]; drop: number; up: number; wide: number; }' cannot be used as an index type.": 2,
+  "TS2538 Type '{ s: string; }' cannot be used as an index type.": 2
+ },
+ "js/v2-replay-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1
+ },
+ "js/v2-resume-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1
+ },
+ "js/v2-resume.js": {
+  "TS2339 Property 'XcpResume' does not exist on type '(Window & typeof globalThis) | { STALE_MAX: number; patchRules: (src: any) => any; wsDecode: (root: any, parts: any…": 1
+ },
+ "js/v2-return.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-rr-doors.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'dataset' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'id' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'value' does not exist on type 'EventTarget'.": 2
+ },
+ "js/v2-rules.js": {
+  "TS1117 An object literal cannot have multiple properties with the same name.": 561,
+  "TS2307 Cannot find module '../../../generator/pet-core.js' or its corresponding type declarations.": 1,
+  "TS2307 Cannot find module '../bonus-gear.js' or its corresponding type declarations.": 1,
+  "TS2322 Type 'number' is not assignable to type '1 | 0 | 2'.": 2,
+  "TS2322 Type 'number' is not assignable to type 'string'.": 5,
+  "TS2322 Type 'number[]' is not assignable to type 'string[]'.": 1,
+  "TS2339 Property 'all' does not exist on type 'string'.": 1,
+  "TS2339 Property 'art' does not exist on type 'string | { id: number; owner: any; art: any; species: any; tier: any; stats: any; name: any; care: any; hatchBlock: any; …": 4,
+  "TS2339 Property 'block' does not exist on type 'never'.": 1,
+  "TS2339 Property 'chipTotal' does not exist on type 'never'.": 1,
+  "TS2339 Property 'end' does not exist on type 'never'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 4,
+  "TS2339 Property 'label' does not exist on type 'never'.": 1,
+  "TS2339 Property 'msg' does not exist on type 'never'.": 1,
+  "TS2339 Property 'picked' does not exist on type 'string'.": 1,
+  "TS2339 Property 'prev' does not exist on type 'never'.": 1,
+  "TS2339 Property 'push' does not exist on type '(d: any) => any'.": 1,
+  "TS2339 Property 'r' does not exist on type 'never'.": 1,
+  "TS2339 Property 'slice' does not exist on type 'string | number'.": 1,
+  "TS2339 Property 'tx' does not exist on type 'never'.": 1,
+  "TS2339 Property 'v2' does not exist on type 'never'.": 1,
+  "TS2353 Object literal may only specify known properties, and 'invert' does not exist in type '{ tag: string; ids: any; }'.": 1,
+  "TS2353 Object literal may only specify known properties, and 'retired' does not exist in type '{ action: string; ids: any[]; } | { action: string; n?: undefined; petId…": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 23,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 5,
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'boolean'.": 1,
+  "TS2365 Operator '+' cannot be applied to types 'string | number' and 'number'.": 1,
+  "TS2365 Operator '<' cannot be applied to types 'number' and 'string | number'.": 2,
+  "TS2365 Operator '<' cannot be applied to types 'string | number' and 'number'.": 2,
+  "TS2365 Operator '>' cannot be applied to types 'string | number' and 'number'.": 1,
+  "TS2365 Operator '>=' cannot be applied to types 'string | number' and 'number'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'hid' must be of type '(d: any) => any', but here has type 'any[]'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'jg' must be of type 'any', but here has type 'number'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'jr' must be of type 'any', but here has type 'number'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'k' must be of type 'any', but here has type 'number'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'mv' must be of type 'any', but here has type '{ worn: any; bag: any; }'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'sa' must be of type '{ id: string; art: any; ark: string; } | { id: string; art: any; ark?:…": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'sk' must be of type 'number', but here has type 'string'.": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'sp' must be of type 'any', but here has type '{ id: number; owner: any; art: any; species: …": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'sp2' must be of type '{ id: number; owner: any; art: any; species: any; tier: any; stats: a…": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'sx' must be of type 'string', but here has type '{ petId: any; gid: any; spins: { petId: an…": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'zp' must be of type 'any', but here has type '{ id: number; owner: any; art: any; species: …": 1
+ },
+ "js/v2-sac-guard.js": {
+  "TS2339 Property 'checked' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onchange' does not exist on type 'Element'.": 1
+ },
+ "js/v2-sales.js": {
+  "TS2339 Property 'busy' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 19,
+  "TS2339 Property 'detail' does not exist on type 'Event'.": 3,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'esc' does not exist on type '(h: any) => HTMLElement'.": 2,
+  "TS2339 Property 'hasAttribute' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'http' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'id' does not exist on type 'EventTarget'.": 5,
+  "TS2339 Property 'last' does not exist on type '(rows: any, ...args: any[]) => any'.": 9,
+  "TS2339 Property 'lastAssets' does not exist on type '(rows: any, ...args: any[]) => any'.": 3,
+  "TS2339 Property 'lookFailed' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'miss' does not exist on type '(base: any, tip: any, as: any, hs: any) => Promise<{}>'.": 5,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'retry' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'skip' does not exist on type '() => void'.": 4,
+  "TS2339 Property 'status' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'unverified' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 3,
+  "TS2353 Object literal may only specify known properties, and 'buyer' does not exist in type '{ n: number; petId: string | number; seller: string; block: number; tx: st…": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-seed-worker.js": {
+  "TS2339 Property 'dexPos' does not exist on type 'never'.": 1,
+  "TS2339 Property 'grand' does not exist on type 'never'.": 1,
+  "TS2339 Property 'seen' does not exist on type 'never'.": 1,
+  "TS2339 Property 'tip' does not exist on type 'never'.": 2
+ },
+ "js/v2-sfx.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 4
+ },
+ "js/v2-share.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2339 Property 'V2Share' does not exist on type '(Window & typeof globalThis) | { url: (id: any, ref: any) => string; cardUrl: (id: any) => string; pageUrl: (id: any)…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { url: (id: any, ref: any) => string; cardUrl: (id: any) => string; pageUrl: (id: any…": 1
+ },
+ "js/v2-shop-life.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2
+ },
+ "js/v2-shop-scene.js": {
+  "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 14,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 2,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "js/v2-shop.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
+  "TS2322 Type 'number | \"all\"' is not assignable to type 'string'.": 1,
+  "TS2322 Type 'number' is not assignable to type 'string'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'id' does not exist on type 'never'.": 1,
+  "TS2339 Property 'onchange' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 10,
+  "TS2339 Property 'oninput' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'ontoggle' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'open' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'setSelectionRange' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 6,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement | {}'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'x' does not exist on type 'string | boolean | { x: number; y: number; }'.": 1,
+  "TS2339 Property 'y' does not exist on type 'string | boolean | { x: number; y: number; }'.": 1
+ },
+ "js/v2-simple.js": {
+  "TS2339 Property 'title' does not exist on type 'Element'.": 1
+ },
+ "js/v2-split.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 4,
+  "TS2339 Property '_h' does not exist on type '{}'.": 1,
+  "TS2339 Property 'connection' does not exist on type 'Navigator'.": 2,
+  "TS2339 Property 'detail' does not exist on type 'Event'.": 1,
+  "TS2339 Property 'deviceMemory' does not exist on type 'Navigator'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'gid' does not exist on type '{}'.": 1,
+  "TS2339 Property 'ids' does not exist on type '{}'.": 1,
+  "TS2339 Property 'on' does not exist on type '{}'.": 1,
+  "TS2339 Property 'owner' does not exist on type '{ (p: any): void; prev: any; }'.": 2,
+  "TS2339 Property 'page' does not exist on type '{}'.": 1,
+  "TS2339 Property 'want' does not exist on type '{}'.": 2
+ },
+ "js/v2-stentor.js": {
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-tagcheck.js": {
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-today.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-token-gallery.js": {
+  "TS2339 Property 'complete' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'lead' does not exist on type '(feed: any) => any[]'.": 2,
+  "TS2339 Property 'naturalWidth' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onerror' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2
+ },
+ "js/v2-trait-rank.js": {
+  "TS2339 Property 'checked' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'textContent' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2345 Argument of type 'number' is not assignable to parameter of type 'string'.": 2
+ },
+ "js/v2-tutorial.js": {
+  "TS18047 'prev' is possibly 'null'.": 1,
+  "TS2339 Property '_busy' does not exist on type 'HTMLCanvasElement'.": 2,
+  "TS2339 Property '_f' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property '_i' does not exist on type 'HTMLCanvasElement'.": 1,
+  "TS2339 Property 'open' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'toLowerCase' does not exist on type 'string | number'.": 1,
+  "TS2339 Property 'toUpperCase' does not exist on type 'string | number'.": 1,
+  "TS2349 This expression is not callable.": 4,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2365 Operator '+=' cannot be applied to types 'number' and 'string | number'.": 1,
+  "TS2365 Operator '<=' cannot be applied to types 'string | number' and 'number'.": 1,
+  "TS2538 Type '() => boolean' cannot be used as an index type.": 2,
+  "TS2538 Type '(s: any) => boolean' cannot be used as an index type.": 3,
+  "TS2769 No overload matches this call.": 2
+ },
+ "js/v2-verify-worker.js": {
+  "TS2322 Type '() => any[]' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(selectors: K): NodeListOf<HTMLElementTagNameMap[K]>; <K extends keyof SV…": 1,
+  "TS2322 Type '() => { getContext: () => any; style: {}; }' is not assignable to type '{ <K extends keyof HTMLElementTagNameMap>(tagName: K, options?: ElementCreationOpt…": 1,
+  "TS2339 Property 'dexPos' does not exist on type 'never'.": 1,
+  "TS2339 Property 'grand' does not exist on type 'never'.": 1,
+  "TS2339 Property 'seen' does not exist on type 'never'.": 1,
+  "TS2339 Property 'tip' does not exist on type 'never'.": 2,
+  "TS2739 Type '{ getItem: (k: any) => any; setItem: (k: any, v: any) => void; removeItem: (k: any) => void; }' is missing the following properties from type 'Storage': l…": 2,
+  "TS2740 Type '{}' is missing the following properties from type 'CSSStyleDeclaration': accentColor, alignContent, alignItems, alignSelf, and 511 more.": 1
+ },
+ "js/v2-verify.js": {
+  "TS2322 Type 'string | (() => any)' is not assignable to type 'string'.": 1,
+  "TS2339 Property 'classList' does not exist on type 'Node'.": 1,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 6,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 3,
+  "TS2349 This expression is not callable.": 1
+ },
+ "js/v2-view.js": {
+  "TS2339 Property 'V2Mock' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: boolea…": 2,
+  "TS2339 Property 'V2View' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: boolea…": 1,
+  "TS2339 Property 'V2Wallet' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: bool…": 9,
+  "TS2339 Property 'XcpHandoff' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: bo…": 2,
+  "TS2339 Property 'confirm' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: boole…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: bool…": 1,
+  "TS2339 Property 'localStorage' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: …": 3,
+  "TS2339 Property 'location' does not exist on type '(Window & typeof globalThis) | { check: (raw: any) => { ok: boolean; error: string; addr?: undefined; } | { ok: bool…": 1
+ },
+ "js/v2-wallet.js": {
+  "TS2339 Property 'BurnCore' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: number…": 1,
+  "TS2339 Property 'V2Wallet' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: number…": 2,
+  "TS2339 Property 'Wallet' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: number; …": 1,
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: n…": 1,
+  "TS2339 Property 'bigNo' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'cancelled' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'casaMiss' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'chainCap' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'code' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'confirmNote' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'conflict' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'dupTap' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'fetch' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: number; _…": 2,
+  "TS2339 Property 'gate' does not exist on type 'Error'.": 3,
+  "TS2339 Property 'html' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'http' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'localStorage' does not exist on type '(Window & typeof globalThis) | ((d: any) => { _bumpFor: (res: any, rate: any) => Promise<any>; BUMP_MAX_SATS: nu…": 1,
+  "TS2339 Property 'maybeSent' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'notFound' does not exist on type 'Error'.": 3,
+  "TS2339 Property 'raw' does not exist on type 'Error'.": 5,
+  "TS2339 Property 'refused' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'reload' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'retry' does not exist on type 'Error'.": 16,
+  "TS2339 Property 'retry' does not exist on type '{ a: any; } | { retry: boolean; }'.": 1,
+  "TS2339 Property 'retryable' does not exist on type 'Error'.": 8,
+  "TS2339 Property 'stale' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'timeout' does not exist on type 'Error'.": 3,
+  "TS2339 Property 'unverified' does not exist on type 'Error'.": 10,
+  "TS2339 Property 'utxoHeld' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'waitBalance' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'waitConfirm' does not exist on type 'Error'.": 2,
+  "TS2339 Property 'walletBusy' does not exist on type 'Error'.": 1
+ },
+ "js/v2-war.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 6,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2
+ },
+ "js/v2-watch.js": {
+  "TS2322 Type '(value: void | PromiseLike<void>) => void' is not assignable to type '(this: GlobalEventHandlers, ev: Event) => any'.": 1,
+  "TS2322 Type '(value: void | PromiseLike<void>) => void' is not assignable to type 'OnErrorEventHandlerNonNull'.": 1,
+  "TS2339 Property 'clientWidth' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 5,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 3,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2551 Property 'select' does not exist on type 'HTMLElement'. Did you mean 'onselect'?": 2
+ },
+ "js/v2-welcome-gift.js": {
+  "TS2339 Property 'V2Welcome' does not exist on type '(Window & typeof globalThis) | { view: (I: any, nb: any, waiting: any, dismissed: any) => { k: string; title: strin…": 1,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { view: (I: any, nb: any, waiting: any, dismissed: any) => { k: string; title: string…": 1
+ },
+ "js/v2-wizard-farewell.js": {
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1
+ },
+ "js/v2-zap.js": {
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 4,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 1,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
+ },
+ "js/v2-zombie-look.js": {
+  "TS2345 Argument of type '{ x0: any; x1: number; y0: any; y1: any; guess: boolean; }' is not assignable to parameter of type '{ x0: number; x1: number; y0: number; y1: …": 1,
+  "TS2345 Argument of type '{ x0: number; x1: number; y0: number; y1: number; guess: boolean; }' is not assignable to parameter of type '{ x0: number; x1: number; y0: num…": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'x' must be of type 'any', but here has type 'number'.": 1
+ },
+ "js/v2-zombies.js": {
+  "TS2339 Property 'classList' does not exist on type 'Node'.": 1
+ },
+ "js/v2.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 6,
+  "TS2322 Type 'boolean' is not assignable to type 'HTMLElement'.": 1,
+  "TS2339 Property 'M' does not exist on type '(w: any) => any'.": 6,
+  "TS2339 Property '__rk' does not exist on type 'HTMLElement'.": 4,
+  "TS2339 Property '__w' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property '_balPass' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property '_balWait' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property '_ok' does not exist on type '(ids: any, restore: any) => any'.": 3,
+  "TS2339 Property '_p' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property '_sig' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property 'ask' does not exist on type '() => void'.": 4,
+  "TS2339 Property 'at' does not exist on type '() => void'.": 3,
+  "TS2339 Property 'block' does not exist on type '(total: any) => string'.": 3,
+  "TS2339 Property 'busy' does not exist on type '() => void'.": 5,
+  "TS2339 Property 'busy' does not exist on type '(gone: any, w: any) => HTMLDivElement'.": 3,
+  "TS2339 Property 'c' does not exist on type '(w: any) => HTMLDivElement'.": 2,
+  "TS2339 Property 'c' does not exist on type '(w: any) => void'.": 4,
+  "TS2339 Property 'checked' does not exist on type 'Element'.": 12,
+  "TS2339 Property 'checked' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'checked' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'classList' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'classList' does not exist on type 'ParentNode'.": 1,
+  "TS2339 Property 'click' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 20,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 33,
+  "TS2339 Property 'disabled' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'disabled' does not exist on type 'GlobalEventHandlers'.": 6,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 24,
+  "TS2339 Property 'endAt' does not exist on type '(f: any, o: any) => any'.": 6,
+  "TS2339 Property 'fill' does not exist on type '(w: any) => void'.": 3,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'getContext' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'going' does not exist on type '(p: any, back: any) => void'.": 3,
+  "TS2339 Property 'height' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'iv' does not exist on type '(a: any, b: any, n0: any) => void'.": 6,
+  "TS2339 Property 'iv' does not exist on type '(f: any, o: any) => any'.": 5,
+  "TS2339 Property 'key' does not exist on type 'Event'.": 1,
+  "TS2339 Property 'lastId' does not exist on type '(p: any, w: any) => void'.": 2,
+  "TS2339 Property 'mk' does not exist on type '(w: any) => void'.": 3,
+  "TS2339 Property 'msg' does not exist on type '(p: any, w: any) => void'.": 7,
+  "TS2339 Property 'n' does not exist on type '(w: any) => void'.": 5,
+  "TS2339 Property 'nDead' does not exist on type '(nDead: any) => string'.": 2,
+  "TS2339 Property 'need' does not exist on type '(total: any) => string'.": 3,
+  "TS2339 Property 'observe' does not exist on type 'never'.": 1,
+  "TS2339 Property 'offsetHeight' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'offsetWidth' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onchange' does not exist on type 'Element'.": 3,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 33,
+  "TS2339 Property 'oninput' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'open' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'parentNode' does not exist on type 'never'.": 1,
+  "TS2339 Property 'q' does not exist on type '(cb: any) => any'.": 4,
+  "TS2339 Property 'querySelector' does not exist on type 'ChildNode'.": 1,
+  "TS2339 Property 'reuse' does not exist on type '(p: any) => any'.": 6,
+  "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 2,
+  "TS2339 Property 'setSelectionRange' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'style' does not exist on type 'Element'.": 4,
+  "TS2339 Property 't' does not exist on type '(ids: any, restore: any) => boolean'.": 4,
+  "TS2339 Property 't' does not exist on type '(w: any) => void'.": 2,
+  "TS2339 Property 't' does not exist on type 'never'.": 2,
+  "TS2339 Property 'textContent' does not exist on type 'GlobalEventHandlers'.": 1,
+  "TS2339 Property 'title' does not exist on type 'Element'.": 2,
+  "TS2339 Property 'tok' does not exist on type '(w: any) => void'.": 7,
+  "TS2339 Property 'type' does not exist on type 'HTMLElement'.": 3,
+  "TS2339 Property 'type' does not exist on type '{}'.": 1,
+  "TS2339 Property 'unobserve' does not exist on type 'never'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 10,
+  "TS2339 Property 'value' does not exist on type 'GlobalEventHandlers'.": 5,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement | {}'.": 4,
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 42,
+  "TS2339 Property 'wait' does not exist on type '() => boolean'.": 6,
+  "TS2339 Property 'wait' does not exist on type '(z: any) => void'.": 5,
+  "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'x' does not exist on type 'never'.": 2,
+  "TS2554 Expected 1 arguments, but got 0.": 5,
+  "TS2769 No overload matches this call.": 1
+ },
+ "js/verify.js": {
+  "TS2339 Property 'value' does not exist on type 'HTMLElement'.": 2
+ },
+ "js/viking-sprite.js": {
+  "TS2365 Operator '+' cannot be applied to types 'number' and 'string | number'.": 6,
+  "TS2365 Operator '+' cannot be applied to types 'string | number' and 'number'.": 1
+ },
+ "js/voting-day.js": {
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2345 Argument of type 'string | number' is not assignable to parameter of type 'string'.": 1
+ },
+ "js/weird-looks.js": {
+  "TS2339 Property '_c' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property '_i' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property '_k' does not exist on type 'HTMLDivElement'.": 1,
+  "TS2339 Property '_wlx' does not exist on type 'Element'.": 1
+ },
+ "js/xc-music.js": {
+  "TS2339 Property 'AudioContext' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: …": 1,
+  "TS2339 Property 'V2Sound' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Float…": 3,
+  "TS2339 Property 'Worker' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Float3…": 2,
+  "TS2339 Property 'XCMusic' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Float…": 1,
+  "TS2339 Property 'addEventListener' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; sample…": 2,
+  "TS2339 Property 'document' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Floa…": 5,
+  "TS2339 Property 'importScripts' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR:…": 1,
+  "TS2339 Property 'onmessage' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Flo…": 1,
+  "TS2339 Property 'postMessage' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: F…": 2,
+  "TS2339 Property 'r' does not exist on type '{ s: string; ch: any; m: any; lvl: number; ramp: number; roll: boolean; } | { s: string; ch: any; m: any; lvl: number; roll…": 2,
+  "TS2339 Property 'riser' does not exist on type '{ s: string; ch: any; m: any; lvl: number; ramp: number; roll: boolean; } | { s: string; ch: any; m: any; lvl: number; …": 3,
+  "TS2339 Property 'sessionStorage' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR…": 2,
+  "TS2339 Property 'setInterval' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: F…": 1,
+  "TS2339 Property 'setTimeout' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samplesR: Fl…": 4,
+  "TS2339 Property 'tr' does not exist on type '{ s: string; ch: any; m: any; lvl: number; ramp: number; roll: boolean; } | { s: string; ch: any; m: any; lvl: number; rol…": 4,
+  "TS2339 Property 'webkitAudioContext' does not exist on type '(Window & typeof globalThis) | { render: (key: any, sr: any) => { samples: Float32Array<ArrayBuffer>; samp…": 1,
+  "TS2403 Subsequent variable declarations must have the same type.  Variable 'ar' must be of type 'any', but here has type 'number[]'.": 1
+ },
+ "js/xc-select.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 2,
+  "TS2339 Property 'blur' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'dataset' does not exist on type 'Element'.": 5,
+  "TS2339 Property 'focus' does not exist on type 'Element'.": 8,
+  "TS2339 Property 'offsetWidth' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 4,
+  "TS2339 Property 'oninput' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'onkeydown' does not exist on type 'Element'.": 1,
+  "TS2339 Property 'src' does not exist on type 'HTMLOrSVGScriptElement'.": 1,
+  "TS2339 Property 'value' does not exist on type 'Element'.": 1,
+  "TS2345 Argument of type 'EventTarget' is not assignable to parameter of type 'Node'.": 1
+ },
+ "js/xcp-news.js": {
+  "TS2339 Property 'XcpNews' does not exist on type '(Window & typeof globalThis) | { ROWS: { block: number; day: string; kind: string; icon: string; title: string; line:…": 1
+ },
+ "js/zgrave-preview.js": {
+  "TS2339 Property '_zgObs' does not exist on type 'Element'.": 2
+ },
+ "rjs/burn-core.js": {
+  "TS2339 Property 'BurnCore' does not exist on type '(Window & typeof globalThis) | { ASSET: any; MAX_TAG_BYTES: number; DEFAULT_COMPOSE_API: any; READ_API: any; LAUNCH_…": 1,
+  "TS2339 Property 'GameCore' does not exist on type '(Window & typeof globalThis) | { ASSET: any; MAX_TAG_BYTES: number; DEFAULT_COMPOSE_API: any; READ_API: any; LAUNCH_…": 1,
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | { ASSET: any; MAX_TAG_BYTES: number; DEFAULT_COMPOSE_API: any; READ_API: any; LA…": 1
+ },
+ "rjs/chain.js": {
+  "TS2307 Cannot find module '../../js/config.js' or its corresponding type declarations.": 1,
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | { Chain: typeof Chain; APIS: any; BLOCK_APIS: string[]; ASSET: any; network: any…": 1,
+  "TS2339 Property 'all' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'blocked' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'note' does not exist on type 'Error'.": 1,
+  "TS2339 Property 'status' does not exist on type 'Error'.": 2
+ },
+ "rjs/config.js": {
+  "TS2339 Property 'XCPETS_CONFIG' does not exist on type '(Window & typeof globalThis) | { network: any; isMainnet: boolean; launched: boolean; asset: string; isAddress(…": 1
+ },
+ "rjs/game-core.js": {
+  "TS2339 Property 'GameCore' does not exist on type '(Window & typeof globalThis) | { UNIT: number; COSTS: { hatch: number; feed: number; feedPet: number; play: number; …": 1
+ },
+ "rjs/pet-core.js": {
+  "TS1117 An object literal cannot have multiple properties with the same name.": 1,
+  "TS2322 Type 'string' is not assignable to type 'boolean'.": 1,
+  "TS2339 Property 'PetCore' does not exist on type '(Window & typeof globalThis) | { VERSION: string; SIZE: number; TIERS: { id: string; label: string; chance: number; s…": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 2
+ },
+ "rjs/real-core.js": {
+  "TS1117 An object literal cannot have multiple properties with the same name.": 1,
+  "TS2307 Cannot find module '../../js/game-core.js' or its corresponding type declarations.": 1,
+  "TS2307 Cannot find module '../../js/pet-core.js' or its corresponding type declarations.": 1,
+  "TS2339 Property 'BonusGear' does not exist on type '(Window & typeof globalThis) | { GRAVE_GEAR_FROM_BLOCK: number; NOBURN_DUST_V1: number; EVOLVE_OFF_FROM_BLOCK: numb…": 1,
+  "TS2339 Property 'GameCore' does not exist on type '(Window & typeof globalThis) | { GRAVE_GEAR_FROM_BLOCK: number; NOBURN_DUST_V1: number; EVOLVE_OFF_FROM_BLOCK: numbe…": 1,
+  "TS2339 Property 'PetCore' does not exist on type '(Window & typeof globalThis) | { GRAVE_GEAR_FROM_BLOCK: number; NOBURN_DUST_V1: number; EVOLVE_OFF_FROM_BLOCK: number…": 1,
+  "TS2339 Property 'RealCore' does not exist on type '(Window & typeof globalThis) | { GRAVE_GEAR_FROM_BLOCK: number; NOBURN_DUST_V1: number; EVOLVE_OFF_FROM_BLOCK: numbe…": 1
+ },
+ "rjs/wallet.js": {
+  "TS2339 Property 'code' does not exist on type 'Error'.": 4,
+  "TS2339 Property 'wit' does not exist on type '{ prev: any; script: any; seq: any; }'.": 3
+ },
+ "tools/sync-server/checker.js": {
+  "TS2339 Property 'cmd' does not exist on type 'object'.": 8,
+  "TS2339 Property 'id' does not exist on type 'object'.": 5
+ },
+ "tools/sync-server/index.js": {
+  "TS2339 Property 'assets' does not exist on type '(bases: any, boot: any, root: any) => { getJson: (pathname: any, opts: any) => Promise<any>; hashOf: (n: any) => Promi…": 2,
+  "TS2339 Property 'cmd' does not exist on type 'string | number | bigint | true | object'.": 8,
+  "TS2339 Property 'code' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 2,
+  "TS2339 Property 'dir' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 2,
+  "TS2339 Property 'error' does not exist on type 'string | number | bigint | true | object'.": 2,
+  "TS2339 Property 'failAt' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 9,
+  "TS2339 Property 'fails' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 4,
+  "TS2339 Property 'heapCap' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 2,
+  "TS2339 Property 'heapPeakMB' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 2,
+  "TS2339 Property 'id' does not exist on type 'string | number | bigint | true | object'.": 2,
+  "TS2339 Property 'killed' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 3,
+  "TS2339 Property 'lastExit' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 3,
+  "TS2339 Property 'ms' does not exist on type 'string | number | bigint | true | object'.": 2,
+  "TS2339 Property 'ok' does not exist on type 'string | number | bigint | true | object'.": 2,
+  "TS2339 Property 'okAt' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 2,
+  "TS2339 Property 'peakMB' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 3,
+  "TS2339 Property 'rssMB' does not exist on type 'string | number | bigint | true | object'.": 4,
+  "TS2339 Property 'running' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 13,
+  "TS2339 Property 'startedAt' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 3,
+  "TS2339 Property 'stat' does not exist on type 'Map<any, any>'.": 5,
+  "TS2339 Property 'timer' does not exist on type '(state: any, dataDir: any, codeDir: any) => void'.": 3,
+  "TS2339 Property 'tip' does not exist on type 'string | number | bigint | true | object'.": 2
+ },
+ "tools/sync-server/places/cemetery.js": {
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "tools/sync-server/share.js": {
+  "TS2339 Property 'slice' does not exist on type 'string | number'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ },
+ "tools/sync-server/snapshot.js": {
+  "TS2306 File 'js/v2-art.js' is not a module.": 1
+ },
+ "tools/sync-server/split.js": {
+  "TS2306 File 'js/v2-art.js' is not a module.": 1,
+  "TS2339 Property 'addr' does not exist on type '{ address: string; amount: any; }'.": 1,
+  "TS2339 Property 'source' does not exist on type '{ address: string; amount: any; }'.": 1,
+  "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
+  "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
+ }
+}
