@@ -16,6 +16,7 @@ const PLAN = {
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
+  lazarus: P(),                                        /* SPECIAL CROSSES: a Lazarus died and rose by itself as a zombie */
   warage: P(),                                         /* ETERNAL WAR: an Age won (Jake: a HatchBot post per Age win) */
   breed: P('motel'),                                   /* held for the Motel roundup every ~6 h (PR 283) */
   gift: P('gifts'), swap: P('gifts'),                  /* tools/hatchbot-gifts.js: Legendary / Mythic gifts and swaps */

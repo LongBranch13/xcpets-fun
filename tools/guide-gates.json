@@ -1,5 +1,6 @@
 {
  "_why": "Gates the Guide pages don't name by block number (tools/guide-rules-test.js). 'guide: <words>' = the words the pages use for it; 'skip: <reason>' = players need no Guide text; 'later YYYY-MM-DD: <what to write>' = owed, the test fails after that date (7 days, like known-failures).",
+ "ACTIVATE_CROSSES_BLOCK": "later 2026-12-12: Breeding section: the special crosses (Nephilim = God x any Mythic, Grigori = God x Fallen God, Lazarus = God x zombie and its one rise, Ophan = Seraph x Seraph, Copium = Light-born x Demon-born) and that Gods may breed with Mythics and zombies; fix rules.html 'Gods only breed with Gods'",
  "ACTIVATE_PANTRY_BLOCK": "guide: Pantry",
  "ACTIVATE_GRIND_BLOCK": "guide: Meat Grinder",
  "ACTIVATE_GRIND2_BLOCK": "guide: Golden Sausage",
