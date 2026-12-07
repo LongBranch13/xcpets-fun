@@ -120,7 +120,7 @@
         return '<li>#' + id + ' ' + esc(p ? p.name : '') + ': ' + (g.length ? g.map(function (x) { return esc(x.label); }).join(', ') + ' (1 in ' + g.length + ' each)' : 'nothing takeable') + '</li>'; }).join('') + '</ul>'; }
       return h + more('fight', 'Fight rules'); },
     breed: function () { var A = $('bA') && $('bA').value, B = $('bB') && $('bB').value, w = W(), a = A && pet(+A), b = B && pet(+B), m = me();
-      var h = '<h3>💞 What the motel can give</h3><ul class="ip-list"><li><b>Different species:</b> a hybrid 68.4773435% of the time, otherwise a pure baby of one parent\'s species (50/50).</li><li><b>Same species:</b> always that species, plus a bred-true bonus (+3 stat 50% · rarer pattern 30% · rarer eye 20%).</li><li>Any hybrid parent: the baby is always a hybrid.</li><li><b>Two owners:</b> the partner has 144 blocks (~1 day) to accept, which burns their 135. The egg goes to the sender.</li><li>Parents then rest 1,008 blocks (~1 week).</li></ul>';
+      var h = '<h3>💞 What the motel can give</h3><ul class="ip-list"><li><b>Different species:</b> a hybrid 68.4773435% of the time, otherwise a pure egg of one parent\'s species (50/50).</li><li><b>Same species:</b> always that species, plus a bred-true bonus (+3 stat 50% · rarer pattern 30% · rarer eye 20%).</li><li>Any hybrid parent: the egg is always a hybrid.</li><li><b>Two owners:</b> the partner has 144 blocks (~1 day) to accept, which burns their 135. The egg goes to the sender.</li><li>Parents then rest 1,008 blocks (~1 week).</li></ul>';
       if (a && b) h += '<p><b>Picked:</b> #' + a.id + ' ' + esc(a.name) + ' × #' + b.id + ' ' + esc(b.name) + (a.owner !== b.owner ? ' · two owners: needs an accept' : ' · same owner: the egg comes when the burn confirms') + '.</p>';
       if (a && b && window.V2UI && V2UI.breedSum) { try { var s = V2UI.breedSum(a, b, w); if (typeof s === 'string') h += '<div class="small ip-bsum">' + s + '</div>'; } catch (e) { } }
       return h + more('breed', 'Breeding rules'); },
@@ -136,7 +136,7 @@
     ['block', 'Block', 'A Bitcoin block, about every 10 minutes. Burns count once they are in a block.'],
     ['neglected', 'Neglected', '3+ chain days unfed: can\'t fight or breed. 7 full days unfed and it dies.'],
     ['lucky', 'Lucky drop', 'A free +1 saved Pepe Wheel spin that drops by itself: 25% when a pet grows a stage, 2% per meal. Saved spins never expire; spend them in the Rare Room, up to 10 per tiny burn.'],
-    ['bredtrue', 'Bred-true', 'Same-species parents: the baby keeps the species and gets a bonus (+3 stat, rarer pattern or rarer eye).'],
+    ['bredtrue', 'Bred-true', 'Same-species parents: the egg keeps the species and gets a bonus (+3 stat, rarer pattern or rarer eye).'],
     ['hybrid', 'Hybrid', 'A mix of two (or three) species. Different species give a hybrid 68.4773435% of the time.'],
     ['score', 'Pet Score', 'One number for how strong and rare a pet is, used to sort and rank.'],
     ['power', 'Power', 'Vigor + Spark + Grit + Zoom + Luck.'],
