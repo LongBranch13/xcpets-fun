@@ -1030,7 +1030,7 @@
   function picOn() { if (picDead || typeof Worker === 'undefined' || typeof document === 'undefined' || !document.scripts) return false;
     if (document.scripts.length !== picN) { picN = document.scripts.length; var L = picScripts(); if (!L) return false; if (picW && picList && L.join() !== picList.join()) picStop(); picList = L; } /* a sprite file added later: start over with it */
     if (!picList) return false; if (picW) return true;
-    try { var me = picList.filter(function (u) { return /\/js\/v2-render\.js/.test(u); })[0]; picW = new Worker(me.replace(/v2-render\.js(\?[^#]*)?/, 'v2-pic-worker.js?v=1')); } catch (e) { picKill('no worker: ' + (e && e.message)); return false; }
+    try { var me = picList.filter(function (u) { return /\/js\/v2-render\.js/.test(u); })[0]; picW = new Worker(me.replace(/v2-render\.js(\?[^#]*)?/, 'v2-pic-worker.js?v=0000000000')); } catch (e) { picKill('no worker: ' + (e && e.message)); return false; }
     picW.onmessage = picGot; picW.onerror = function (e) { picKill('worker error: ' + ((e && e.message) || '')); };
     picW.postMessage({ init: picList }); picReadyT = setTimeout(function () { picKill('worker did not start'); }, 30000);
     picSent.forEach(function (a, k) { picW.postMessage({ k: k, a: a }); }); return true; }
@@ -2714,7 +2714,7 @@
   function button(p) { var a = document.createElement('a'); a.className = 'btn tgshare'; a.target = '_blank'; a.rel = 'noopener'; a.href = shareUrl(p); a.textContent = '📣 Share to Telegram'; a.setAttribute('data-pet', p.id);
     a.onclick = function (e) { e.preventDefault(); shareTelegram(p); }; return a; }
   function withGif(p, fn) { function go() { try { fn(window.XCPGif.petGif(p, window.V2Mock.world(), 8), 'xcpets-' + p.id + '.gif'); } catch (e) { toast('Could not make the GIF'); } }
-    if (window.XCPGif) return go(); var t = document.createElement('script'); t.src = '/js/v2-gif.js?v=e6db15afb2'; t.onload = go; t.onerror = function () { toast('Could not load the GIF maker'); }; document.head.appendChild(t); }
+    if (window.XCPGif) return go(); var t = document.createElement('script'); t.src = '/js/v2-gif.js?v=0000000000'; t.onload = go; t.onerror = function () { toast('Could not load the GIF maker'); }; document.head.appendChild(t); }
   function shareTelegram(p) { var popup = null, phone = !!(navigator.canShare && navigator.share);
     if (!phone) popup = window.open('about:blank', '_blank'); /* opened inside the click so it is not blocked; pointed at the group once the GIF is saved */
     withGif(p, function (blob, name) { var file = null; try { file = new File([blob], name, { type: 'image/gif' }); } catch (e) {}
@@ -2767,7 +2767,7 @@
   /* Nov 24 2026: the share buttons are one quiet "Share" button with a small sheet (js/v2-share.js fills this placeholder). */
   function shareRow(p) { var d = document.createElement('div'); d.className = 'petshare'; d.setAttribute('data-pet', p.id); return d; }
   function gifBlob(p, fn) { function go() { var b = null; try { b = window.XCPGif.petGif(p, window.V2Mock.world(), 8); } catch (e) { b = null; } fn(b); }
-    if (window.XCPGif) return go(); var t = document.createElement('script'); t.src = '/js/v2-gif.js?v=e6db15afb2'; t.onload = go; t.onerror = function () { fn(null); }; document.head.appendChild(t); }
+    if (window.XCPGif) return go(); var t = document.createElement('script'); t.src = '/js/v2-gif.js?v=0000000000'; t.onload = go; t.onerror = function () { fn(null); }; document.head.appendChild(t); }
   window.XCPShare = { saveGif: saveGif, gifBlob: gifBlob, shareTelegram: shareTelegram, cardCanvas: cardCanvas, shareImage: shareImage, postX: postX, saveImage: saveImage, shareRow: shareRow };
   var TC = ['common', 'uncommon', 'rare', 'legendary'];
   /* family-tree-fix (2026-10-19, display only). Chart layout: ancestors ABOVE the pet (parents, grandparents; the ancestor block is drawn as the old
