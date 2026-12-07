@@ -292,7 +292,16 @@
   /* Callers that pass no progress callback (shop, quests, gifts, looks, deeds) get the same line as a toast, right before the XCP Wallet window. */
   function feeToast(info, what) { try { var D = win.document, t = D && D.getElementById('toasts'); if (!t) return; var x = D.createElement('div'); x.className = 'toast'; x.setAttribute('role', 'status');
     x.textContent = '⛽ ' + (what ? what + ': ' : '') + info.text + '. Approve it in ' + label() + '.'; t.appendChild(x); setTimeout(function () { if (x.parentNode) x.parentNode.removeChild(x); }, 8000); } catch (e) { } }
-  function composeNodes() { return (CFG.composeList && CFG.composeList.length ? CFG.composeList : [CFG.compose]).filter(function (u) { u = String(u || ''); return u && !/xcp\.fun/i.test(u) && !/node\.xcpets\.fun/i.test(u); }); } /* reads may use the cache; compose never does */
+  /* compose-own-node (Dec 7 2026, Evan at Gooby's: "api seems down"): both public Core nodes answered 503 'counterparty_temporarily_unavailable'
+   * to compose while the game's own node (node.xcpets.fun/v2, the owner's Counterparty node behind the read cache) was fine, so every burn on
+   * every page failed. The public nodes stay first; the game's own node is now the LAST resort, reached only after both of them failed with a
+   * retryable error (503 / 429 / timeout / no answer). A real answer such as "balance insufficient" still stops at the first node. Safe
+   * because checkComposeResult decodes every composed tx here and fails closed whichever node built it. Its 15 s answer cache is harmless:
+   * a different burn is a different URL, and after a burn its coins are excluded (exclude_utxos), which changes the URL too. */
+  function ownNode() { if (NET !== 'mainnet') return null; var r = [].concat(CFG.read || []).filter(function (u) { return /^https:\/\/node\.xcpets\.fun\/v2\/?$/i.test(String(u || '')); }); return r.length ? String(r[0]).replace(/\/$/, '') : null; }
+  function busyNode(e) { return /unavailable|not ready|catching up|timed? ?out|abort|rate.?limit|too many|HTTP (429|50[234])|no response|network|failed to fetch|load failed/i.test(String(e || '')); }
+  function composeNodes() { var pub = (CFG.composeList && CFG.composeList.length ? CFG.composeList : [CFG.compose]).filter(function (u) { u = String(u || ''); return u && !/xcp\.fun/i.test(u) && !/node\.xcpets\.fun/i.test(u); }), own = ownNode();
+    if (own && pub.length) pub = pub.concat([own]); return pub; } /* public Core nodes first; the game's own node last (never api.xcp.fun) */
   /** whole-XCPETS amount as the decimal string BurnCore.toRaw expects (v2 release = 0.00000001 would stringify as 1e-8) */
   function amt(a) { return typeof a === 'number' ? a.toFixed(8).replace(/\.?0+$/, '') : String(a); }
   function composeUrl(me, plan, fee, base) { return BurnCore.composeUrl(base, me, { asset: CFG.asset, quantityRaw: BurnCore.toRaw(amt(plan.amount)), tag: plan.tag, satPerVbyte: fee }); }
@@ -756,6 +765,7 @@
            * (r.json()) forever. It now runs until the body is read; the abort cancels a stalled body too. */
           return F(url, ac ? { signal: ac.signal } : {}).then(function (r) { var j = r.json.bind(r); r.json = function () { return j().then(function (v) { if (t) clearTimeout(t); return v; }, function (e) { if (t) clearTimeout(t); throw e; }); }; return r; }, function (e) { if (t) clearTimeout(t); throw e; }); }
         function go(i) { if (i >= urls.length) { if (!tried && noUtxo()) return retryUtxos(); var E = new Error(/safety check/i.test(errs.join(' ')) ? 'The safety check stopped this order before signing. Nothing was sent. Reload the page and try again.' : /insufficient|balance/i.test(errs.join(' ')) ? 'This wallet does not hold enough to pay for this. Nothing was sent.' : 'The Counterparty servers could not build this order right now. Nothing was sent. Try again in a minute.'); E.raw = errs.join(' · '); try { console.warn('[xcpets] order compose failed:', E.raw); } catch (x) {} throw E; }
+          if (i === urls.length - 1 && urls[i] === ownNode() && !errs.every(busyNode)) return go(i + 1); /* compose-own-node: the own node only when every public node was down or busy */
           return dexFetch(dexUrl(urls[i], w.address, plan, fee) + extra).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.result) throw new Error((j && j.error) || 'empty response');
             var bad = dexCheck(j.result, w.address, plan, fee); if (bad.length) throw new Error('Safety check stopped this before signing (nothing was signed or sent): ' + bad.join(', ')); return j.result; })
             .catch(function (e) { errs.push(String(urls[i]).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ': ' + (e.message || e)); return go(i + 1); }); }
