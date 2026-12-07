@@ -75,4 +75,10 @@ function rmsOf(r, t0, t1) {
   return n ? Math.sqrt(acc / n) : 0;
 }
 
+/* place songs (Dec 6 2026): on top of the playlist, never in it */
+ok(M.placeOf('cemetery', '') === 'cemetery' && M.placeOf('cemetery-lean', '') === 'cemetery' && M.placeOf('', 'raid') === 'raid' && M.placeOf('', 'breed') === null, 'pages map to places (Gooby\'s keeps the playlist)');
+ok(M.placeSong('raid', 'chip') === 'boss-wake' && M.placeSong('raid', 'chill') === null, 'the Raid boss theme plays in 8-bit; Chill keeps its playlist');
+ok(!M.playlist.some(x => x.key === 'boss-wake'), 'the boss theme is a place song, not a playlist song');
+Object.keys(M.places).forEach(pl => ['chip', 'chill'].forEach(st => { const k = M.placeSong(pl, st); if (k) ok(M.songLength(k) > 20, pl + ' ' + st + ' song ' + k + ' exists'); }));
+
 process.exit(fail ? 1 : 0);
