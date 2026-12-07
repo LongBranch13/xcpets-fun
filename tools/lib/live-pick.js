@@ -12,6 +12,14 @@
  *   LP.until(nb, n)               the last block the test needs the pet at: nb + n (default 20). For a pet the test FEEDS, that is the
  *                                 block its meal lands (a hungry pet starves soon unfed, so a long horizon would leave none)
  *
+ *   LP.calm(V, w, from, span)     first block b >= from where every block in [b, b + span] is outside any Fire Sale and its grace
+ *                                 (V.saleAt / V.graceSale) and in one halving era (V.eraAt). A test that prices burns and checks
+ *                                 the replay's verdict on them (underpaid = refused, the roll is the last log line) starts its
+ *                                 scenario there (replay to b, burn from b + 1). Dec 6 2026: a real Fire Sale grace and the price
+ *                                 weather (tools/lib/price-weather.js) showed five tests burning "below the price" at tip + 1 that
+ *                                 the replay accepted at the grace's sale price (or across a halving), or that logged the grace's
+ *                                 Pantry keep after the burn's own line. Throws when no calm stretch is found within `max` blocks.
+ *
  * tools/live-fixture-guard-test.js fails when a live-chain test picks a living pet or a grave without one of these (or another
  * horizon check: starvesBy, retireDeadDue, deathBlock). A line that really means "alive now" (a count, a display, a check of what
  * the rule wrote) carries `fixture-ok: <reason>`. */
@@ -28,4 +36,14 @@ function graveLasts(V, w, p, at) {
   if (V && typeof V.retireDeadDue === 'function' && V.retireDeadDue(w, p, at)) return false;
   return true;
 }
-module.exports = { lasts, graveLasts, until, MARGIN };
+function calm(V, w, from, span, max) {
+  span = span == null ? MARGIN : +span; max = max == null ? 600 : +max;
+  const hot = b => !!(V.saleAt(w, b) || (typeof V.graceSale === 'function' && V.graceSale(w, b)));
+  for (let b = +from; b <= +from + max; b++) {
+    let k = 0; while (k <= span && !hot(b + k)) k++;
+    if (k <= span) { b += k; continue; } /* b + k is hot: no start at or before it works */
+    if (V.eraAt(w, b) === V.eraAt(w, b + span)) return b;
+  }
+  throw new Error('live-pick calm: no ' + span + '-block stretch without a Fire Sale, its grace or a halving within ' + max + ' blocks of ' + from);
+}
+module.exports = { lasts, graveLasts, until, calm, MARGIN };

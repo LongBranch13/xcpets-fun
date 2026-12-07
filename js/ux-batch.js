@@ -198,7 +198,7 @@
     if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
-    var hungry = alive.filter(function (p) { return p.hungry; }), hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
+    var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, hungry = alive.filter(function (p) { return V2Own.canEat(p, ME, eo); }) /* discards-never-nag (Dec 4 2026): a pet being discarded is not hungry here either */, hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
     if (V.feedRunsOn && V.feedRunsOn(w.tip || 0)) hungry = hq.reduce(function (a, q) { return a.concat(q.petIds || (q.petId != null ? [q.petId] : [])); }, []); /* feed-all-one-burn: count only the pets the burn feeds (Mythics never eat) */
     if (!FAP) $('bFeedHungry').innerHTML = 'Feed all hungry <span class="cost">(' + fmt(hungry.length) + ' pet' + (hungry.length === 1 ? '' : 's') + ' · ' + fmt(sum(hq)) + ' XCPETS · ' + fmt(hq.length) + ' burn' + (hq.length === 1 ? '' : 's') + ')</span>'; if (!FAP) $('bFeedHungry').disabled = !hungry.length;
 
@@ -283,6 +283,13 @@
   /* speed1-1101: pending gear rolls for a set of pet ids in ONE pass (the shop's pendAll used pendingFor once per owned pet) */
   UXB.pendingForIds = function (ids) { var set = {}; (ids || []).forEach(function (i) { set[i] = 1; }); return pendingRolls().filter(function (c) { return c.id != null && set[c.id]; }).length; };
   UXB.pendingFor = function (petId) { return pendingRolls().filter(function (c) { return c.id === petId; }).length; };
+  /* pendingMine(w) (Dec 4 2026, tap robot: the Rare Room's wheel asked pendingForIds(every pet in the wallet) on EVERY animation frame, 3.5 s
+   * of a 100,000-pet wallet's main thread in one press window): the same count, from the other end. Walk the few waiting rolls and look each
+   * pet up (w.byId), counting the ones V2UI.mine(w) would list (this wallet's, not released, not in the Discard pile). */
+  UXB.pendingMine = function (w) { var L = pendingRolls(), n = 0, i, c, p; if (!L.length || !w || !w.byId) return 0;
+    for (i = 0; i < L.length; i++) { c = L[i]; if (c.id == null) continue; p = w.byId[c.id]; if (!p || p.owner !== ME || p.released) continue;
+      if (window.V2Own && V2Own.discarded) { var d = V2Own.discarded(p, ME, { pend: null }); if (d === 'chain' || d === 'browser') continue; } n++; }
+    return n; };
   /* gear results (2026-10-19): cards only flash/glow by tier; the meme caption is ONE line for the whole batch (v2.js UXB_CAP, best piece),
    * never per card (per-card captions used the global .meme headline style: 34-64px Bangers with a 4px shadow, so they overlapped the cards). */
   UXB.revealCard = function (d, x, w) { var t = x.legendary ? 3 : x.tier || 0; d.classList.add('ux-flash', 'ux-t' + t); if (x.legendary) d.classList.add('ux-fanfare'); };
@@ -397,7 +404,9 @@
     return '<button type="button" class="fside t' + p.tier + (why ? ' no' : '') + (FT && FT.mine(p) ? ' fme' : '') + '" data-side="' + (mine ? 'a' : 'b') + '" aria-label="' + (mine ? 'Change your pet' : 'Change opponent') + '">' + (FT ? FT.html(p, other) : '') + '<span class="fsp" data-fsp="' + p.id + '"></span><span class="fn"><b>' + esc(p.name) + '</b> <span class="muted">#' + p.id + '</span>' + (p.blackEye ? ' 🤕' : '') + '</span><span class="small">' + pill(p.tier, p) + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="fpow"' + ptA(p) + '>⚡ ' + power(p) + ' Power</span>' +
       '<span class="fstats">' + STATS.map(function (k) { var v = (p.stats || {})[k] || 0, o = other ? (other.stats || {})[k] || 0 : 0; return '<span class="fst"><span class="sk">' + k.slice(0, 3).toUpperCase() + '</span><span class="fb"><i class="' + (other && v > o ? 'up' : other && v < o ? 'dn' : '') + '" style="width:' + Math.min(100, 100 * v / 35).toFixed(0) + '%"></i></span><b>' + v + '</b></span>'; }).join('') + '</span>' +
       '<span class="fgear">' + (g.length ? g.map(function (x) { return '<span class="gi" data-icon="' + esc(x.item) + '" title="' + esc(x.label) + (x.legendary ? ' ★ (safe)' : '') + '"></span>'; }).join('') : '<span class="small muted">no gear worn</span>') + '</span>' + (why ? '<span class="small warn">✋ ' + esc(why) + '</span>' : '') + (mine ? '<span class="fchg">✎ Change</span>' : '') + '</button>'; }
-  function paintFace(w) { var box = $('faceoff'); if (!box) return; var mine = U.mine(w).filter(function (p) { return !p.dead; });
+  /* not drawn (a page that hides the Kekimus face-off, like the Motel): skip it; the next render after it shows paints it (Dec 6 2026, Motel pair pick) */
+  var faceRO = null, faceWait = false;
+  function paintFace(w) { var box = $('faceoff'); if (!box) return; if (!box.getClientRects().length) { faceWait = true; if (!faceRO && typeof ResizeObserver === 'function') { faceRO = new ResizeObserver(function () { if (faceWait && box.getClientRects().length && lastW) paintFace(lastW); }); faceRO.observe(box); } return; } faceWait = false; var mine = U.mine(w).filter(function (p) { return !p.dead; });
     if (FO.a && (!w.byId[FO.a] || w.byId[FO.a].owner !== ME)) FO.a = null; if (FO.b && (!w.byId[FO.b] || w.byId[FO.b].owner === ME)) FO.b = null;
     /* 2026-10-19: no default pet on your side. It used to auto-pick your first eligible fighter (lowest pet number), which hid that the card opens the picker.
      * Your side now starts empty ('Pick your pet') unless you arrived with a pet on purpose (UXB.battleWith / play.html#battle-ID). */
@@ -459,7 +468,8 @@
   window.addEventListener('hashchange', battleRoute);
 
   // ================================================================ wiring
-  UXB.after = function (w) { lastW = w; paintControls(w); UXB.sel(); if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
+  /* the My Pets controls and the Select bar live in #petsPanel: while it is not drawn (the Motel keeps it hidden) they wait; v2.js draws the list and them when it shows */
+  UXB.after = function (w) { lastW = w; var pp = $('petsPanel'); if (!pp || pp.getClientRects().length) { paintControls(w); UXB.sel(); } if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
   UXB.paintInv = function (w) { paintInv(w || U.world()); };
   bindControls(); bindSel(); bindTokens();
   U.render(); battleRoute();

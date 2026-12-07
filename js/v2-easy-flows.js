@@ -48,7 +48,12 @@
   var EGG = typeof WeakMap === 'function' ? new WeakMap() : null;
   function eggOf(A, B, b) { try { if (!(A && B && A.id !== B.id && window.EggPower)) return null; var m = EGG && EGG.get(A), h = m && m.get(B.id);
     if (h && h.B === B && h.b === b) return h.e; var e = EggPower.preview(A, B, b); if (EGG) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGG.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
-  function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggOf(A, pet(x), b); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
+  /* the sort keys only (Dec 6 2026, Motel on a 100,000-pet wallet: picking a pair previewed every ready date, ~0.6 s at phone speed): EggPower.quick
+   * gives the same lowest / highest egg Power and the unrounded expected Power without the full distribution; the 'pass' sort still needs it */
+  var EGQ = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eggKey(A, B, b, k) { if (k === 'pass' || !(window.EggPower && EggPower.quick)) return eggOf(A, B, b); try { if (!(A && B && A.id !== B.id)) return null; var m = EGQ && EGQ.get(A), h = m && m.get(B.id);
+    if (h && h.B === B && h.b === b) return h.e; var e = EggPower.quick(A, B, b); if (EGQ) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGQ.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
+  function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggKey(A, pet(x), b, k); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
     m.sort(function (p, q) { for (var j = 0; j < 2; j++) if (p.v[j] !== q.v[j]) return dir * (q.v[j] - p.v[j]); return p.i - q.i; }); return m.map(function (o) { return o.x; }); }
   function sortSelMate(id, k, A) { var base = sortSel(id, EGGK.some(function (e) { return e[0] === k; }) ? 'x' : k, 'Mate'); if (!base || !A || !window.EggPower) return base;
     var eg = '<optgroup label="For Parent 1 #' + A.id + '">' + EGGK.map(function (e) { return '<option value="' + e[0] + '"' + (k === e[0] ? ' selected' : '') + '>' + e[1] + ': ' + e[2] + '</option>'; }).join('') + '</optgroup>';
