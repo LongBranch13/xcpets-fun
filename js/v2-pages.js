@@ -795,11 +795,21 @@
         if (fedSent(w, p) === 'pending') $('starveWarn').querySelectorAll('a[data-sfeed]').forEach(function (x) { x.removeAttribute('href'); x.classList.add('disabled'); x.setAttribute('aria-disabled', 'true'); x.textContent = '⏳ Feed sent'; }); }
       /* history (2026-10-16 fix): chain rows carry hex tags + raw quantity; decode them, match every log entry that names this pet
        * (petId / ids / '#ID' in the message incl. pack ranges and fights), add the hatch row and pre-v2 burns, in chain order. */
+      histDraw();
+    }
+    /* pet-history-fast (Dec 7 2026, My Pets leftovers): a fast page's world has no burn log (the published view stores none, and this page does
+     * not load js/v2-view-log.js), so History showed only the hatch row. On a fast world the table now reads the replay's own lines of the last
+     * 432 blocks, published with the world (V2Split.recentLog, view/p/99903.json, the same file the Play page reads), asked once when the page
+     * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
+    function histDraw() {
+      w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
+      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? pet.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !pet.recentAsked && window.V2Split && V2Split.recentLog) { pet.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { pet.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;
         var m = /#(\d+)-#(\d+)/.exec(e.msg || ''); if (m && id >= +m[1] && id <= +m[2]) return true; return tagRx.test(tagText((byTx[e.tx] || {}).tag)); }
-      var hist = w.log.filter(names).map(function (e) { return { block: e.block, tx: e.tx, res: e.kind + ': ' + (window.XcpSlots ? XcpSlots.text(e.msg) : e.msg) }; }), seen = {}; hist.forEach(function (h) { if (h.tx) seen[h.tx] = 1; });
+      var hist = LOG.filter(names).map(function (e) { return { block: e.block, tx: e.tx, res: e.kind + ': ' + (window.XcpSlots ? XcpSlots.text(e.msg) : e.msg) }; }), seen = {}; hist.forEach(function (h) { if (h.tx) seen[h.tx] = 1; });
       var cut = V.CUTOFF_BLOCK || 971500;
       RW.forEach(function (r) { if (seen[r.tx_hash] || r.block_index > cut) return; var t = tagText(r.tag);
         if (r.tx_hash === p.hatchTx) hist.push({ block: r.block_index, tx: r.tx_hash, res: 'hatch: hatched #' + id + ' (before v2)' });
@@ -807,7 +817,8 @@
       if (p.hatchBlock != null && !hist.some(function (h) { return /^hatch/.test(h.res) || (p.hatchTx && h.tx === p.hatchTx); })) hist.push({ block: p.hatchBlock, tx: p.hatchTx, res: p.jackpot ? 'born: quest jackpot egg from #' + p.jackpot.from + ' and a wild Legendary ' + (V.speciesLabel ? V.speciesLabel(p.jackpot.wild) : p.jackpot.wild) : p.parents ? 'born: egg from #' + p.parents.join(' and #') : R.originOf && /^(supreme|contest|burnLord|wizGrant)$/.test(R.originOf(w, p).kind) ? 'born: ' + R.originOf(w, p).line : 'hatch: hatched #' + id });
       hist.sort(function (x, y) { return x.block - y.block; });
       $('hist').innerHTML = '<tr><td>block</td><td>from</td><td>XCPETS</td><td>tag</td><td>result</td></tr>' + hist.map(function (e) { var r = byTx[e.tx] || {};
-        return '<tr><td>' + e.block + '</td><td>' + esc(String(r.source || '').slice(0, 12)) + '</td><td>' + (e.tx && byTx[e.tx] ? fmt(burnAmt(r)) : '') + '</td><td>' + (tagText(r.tag) ? '<details class="ip-raw"><summary>tag</summary><code>' + esc(tagText(r.tag)) + '</code></details>' : '') + '</td><td>' + esc(plainRes(e.res, tagText(r.tag))) + '</td></tr>'; }).join('');
+        return '<tr><td>' + e.block + '</td><td>' + esc(String(r.source || '').slice(0, 12)) + '</td><td>' + (e.tx && byTx[e.tx] ? fmt(burnAmt(r)) : '') + '</td><td>' + (tagText(r.tag) ? '<details class="ip-raw"><summary>tag</summary><code>' + esc(tagText(r.tag)) + '</code></details>' : '') + '</td><td>' + esc(plainRes(e.res, tagText(r.tag))) + '</td></tr>'; }).join('') +
+        (fast ? '<tr><td colspan="5" class="small muted" id="histFast">⚡ Quick load: ' + (RP ? 'burns from block ' + fmt(RP.from || ((RP.tip | 0) - 431)) + ' on (about the last 3 days) are shown.' : 'reading the latest burns…') + ' <a href="pet.html?id=' + id + '&amp;split=0">Load the whole history</a> (slower: reads the whole game).</td></tr>' : '');
     }
     draw();
     // On-chain art (inscriptions): hosted by default, upgrade action + lineage

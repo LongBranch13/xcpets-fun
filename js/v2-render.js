@@ -1481,7 +1481,7 @@
   function gsGet() { if (gsPref) return gsPref; try { gsPref = JSON.parse(localStorage.getItem(GS_KEY) || 'null'); } catch (e) { gsPref = null; } if (!gsPref || typeof gsPref !== 'object') gsPref = {}; if (!gsPref.hide || typeof gsPref.hide !== 'object') gsPref.hide = {}; return gsPref; }
   function gsSet(slot, hide) { var P = gsGet(); if (hide) P.hide[slot] = 1; else delete P.hide[slot]; try { localStorage.setItem(GS_KEY, JSON.stringify(P)); } catch (e) { } frCache.clear(); return P; }
   function gsHidden(slot) { var H = gsGet().hide; return !!(H.all || H[slot]); }
-  function shownWorn(w, id, p) { var L = wardrobe(w, p && p.id === id ? p : (w && w.byId && w.byId[id]), worn(w, id)), H = gsGet().hide; if (H.all) return []; return L.filter(function (g) { return !H[g.slot]; }); }
+  function shownWorn(w, id, p) { if (p && p.id === id && p._fightGear) return p._fightGear.slice(); /* fight-gear (Dec 4 2026): a fight replay draws the gear the pet wore IN that fight (the rules' snapshot), not what it wears today */ var L = wardrobe(w, p && p.id === id ? p : (w && w.byId && w.byId[id]), worn(w, id)), H = gsGet().hide; if (H.all) return []; return L.filter(function (g) { return !H[g.slot]; }); }
   /* Wardrobe (gear-closet, Jake Nov 28 2026 "I love all your suggestions": Outfits you save + Wardrobe / transmog, display only). A pet can show another
    * piece's LOOK in a slot while it keeps the piece it really wears (power, fights and other players are unchanged: fights read on-chain gear).
    * localStorage 'xcpets-wardrobe-v1' = { v: 1, w: { <owner address>: { pets: { <pet id>: { <slot>: <item id> | '-' } }, fits: [ saved outfits ] } } }.

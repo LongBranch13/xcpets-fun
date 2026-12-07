@@ -624,7 +624,8 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
  * community pet % to Mythic + raiser prizes, the next feature gate, pets hatched so far. Never on warnings or the recap. */
 const NO_FOMO = /^(warning_|recap|feed_lag)/;
 export function withFomo(posts, s) {
-  for (const p of posts) if (p && p.text && !NO_FOMO.test(p.type || "")) p.text = FOMO.add(p.text, s, (p.keys && p.keys[0]) || p.type + p.text.length, 1000);
+  const used = new Set(); /* one line at most once per batch (Dec 7 2026: the same footer under every post of a run) */
+  for (const p of posts) if (p && p.text && !NO_FOMO.test(p.type || "")) p.text = FOMO.add(p.text, s, (p.keys && p.keys[0]) || p.type + p.text.length, 1000, used);
   return posts;
 }
 const fomoState = (W, P, st) => ({ tip: Math.max(W ? W.tip : 0, P ? P.tip : 0, st.wt || 0), cm: W ? { current: W.cm.current, fed: W.cm.fed } : (st.cmFed ? { current: st.cmFed.current, fed: st.cmFed.fed } : null), hatched: (P && P.maxId) || st.hatched || 0 });

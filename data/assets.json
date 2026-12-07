@@ -216,6 +216,31 @@
    "use": "link preview card for every page",
    "by": "every page (og:image)"
   },
+  "img/places/poster-arena.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
   "img/share-generic.png": {
    "kind": "share",
    "use": "link preview for a pet with no card yet",
@@ -327,6 +352,31 @@
    "kind": "token",
    "use": "XCPETS.fun.d token art (the on-chain token info links here)",
    "by": "fund/index.html, token/xcpets-fun-d.json"
+  },
+  "img/places/poster-arena.png": {
+   "kind": "front page",
+   "use": "front page: the Arena card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "front page",
+   "use": "front page: the Cemetery card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "front page",
+   "use": "front page: the Lair card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "front page",
+   "use": "front page: Gooby's Motel card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "front page",
+   "use": "front page: Spam City card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
   }
  }
 }
