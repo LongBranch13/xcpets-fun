@@ -29,9 +29,9 @@ const srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); 
   r.writeHead(200, { 'content-type': /\.css$/.test(fp) ? 'text/css' : /\.js$/.test(fp) ? 'text/javascript' : 'application/octet-stream' }); fs.createReadStream(fp).pipe(r); });
 
 (async () => {
-  let pw; try { pw = require('playwright'); } catch (e) { console.log('skip: playwright not installed'); process.exit(0); }
+  let pw = null; for (const p of [process.env.PW, 'playwright-core', 'playwright']) { if (!p || pw) continue; try { pw = require(p); } catch (e) {} } if (!pw) throw new Error('playwright not found');
   await new Promise(res => srv.listen(0, '127.0.0.1', res)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const b = await pw.chromium.launch({ args: ['--no-sandbox'] });
+  const b = await pw.chromium.launch(require('./lib/chrome').launchOpts());
   for (const size of [{ width: 390, height: 844 }, { width: 1366, height: 900 }]) {
     const pg = await b.newPage({ viewport: size, deviceScaleFactor: 1 });
     const bad = [];
