@@ -177,7 +177,7 @@
             '<span class="small">😡 FERAL · ⚡' + fmt(v.power) + ' · crumbles in ' + days(v.crumbleIn || 0) + '</span><span class="small muted">' + esc(short(z.owner)) + '</span></button>'; }).join('') + '</div>' +
           (j.more ? '<p class="small muted">and ' + fmt(j.more) + ' more.</p>' : '')
           : '<p class="muted">No zombie is feral right now' + (j.calm ? ': all ' + fmt(j.calm) + ' of the other players\' zombies are fed' : '') + '. A zombie goes feral after 3 days without a meal.</p>');
-      box.querySelectorAll('[data-hz]').forEach(function (b) { b.onclick = function () { location.hash = 'z=' + b.getAttribute('data-hz'); }; });
+      box.querySelectorAll('[data-hz]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { location.hash = 'z=' + b.getAttribute('data-hz'); }; });
       P.forEach(function (z) { petPic(box.querySelector('[data-hpic="' + z.id + '"]'), z, true); });
     });
   }
@@ -198,7 +198,7 @@
             '<span class="small">⚡' + fmt(r.power) + (r.grudge ? ' (Grudge +' + r.grudge + '%)' : '') + ' · ' + t[1] + '</span><span class="small cl-xcp">' + xcp(r.cost) + (r.credit ? ' (credit ' + xcp(r.credit) + ')' : '') + '</span></button>'; }).join('') + '</div>'
           : '<p class="muted">None of your pets can hunt right now' + (j && j.total ? ' (' + fmt(j.total) + ' pets: each one fights once a chain day, and a pet with a black eye or an open challenge waits)' : '') + '.</p>') +
         (j && j.more ? '<p><button type="button" class="btn ghost" id="clHMore">More fighters</button></p>' : '');
-      box.querySelectorAll('[data-hunt]').forEach(function (b) { b.onclick = function () { var a = +b.getAttribute('data-hunt'), r = rows.filter(function (x) { return x.id === a; })[0]; if (!r) return;
+      box.querySelectorAll('[data-hunt]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var a = +b.getAttribute('data-hunt'), r = rows.filter(function (x) { return x.id === a; })[0]; if (!r) return;
         askPlan({ kind: 'hunt', id: z.id, 'with': a }, function (P) { var t = tone(r);
           sheet({ title: 'Hunt ' + petName(z), what: '<b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') fights <b>' + esc(petName(z)) + '</b> (⚡' + fmt(zp) + '). ' + (revised ? 'Win and the zombie is yours.' : 'Win and it is laid to rest.'),
             total: P.total, plans: P.plans, warns: [t[0] === 'bad' ? 'The zombie is stronger than ' + esc(petName(r)) + '. A stronger fighter has better odds.' : ''], done: function () { showZombie(z.id); } }); }); }; });
