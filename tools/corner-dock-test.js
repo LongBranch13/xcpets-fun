@@ -88,6 +88,12 @@ srv.listen(0, '127.0.0.1', async () => {
       ok(pieces.every(k => geo[k].t >= 0 && geo[k].l >= -1 && geo[k].r <= geo.W + 1), label + ': all on screen');
       ok(pieces.every(k => geo[k].b <= geo.bar.t + 1), label + ': all sit above the full-width bottom bar', 'bar top ' + Math.round(geo.bar.t) + ' / ' + pieces.map(k => k + ' ' + Math.round(geo[k].b)).join(' '));
       ok(geo.pill.b >= geo.inc.b && geo.pill.b >= geo.pop.b, label + ': the wallet bar stays lowest in its corner');
+      { /* with js/v2-dock.js's pinned-bar lift on (html.docked, --dock-h), the stack rises once, not twice (screens.css rule 7 is off inside it) */
+        const gap = await p.evaluate(() => new Promise(r => { const h = document.documentElement, sel = document.createElement('div'); sel.setAttribute('data-dock', ''); sel.id = 'zzSel';
+          sel.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:64px;background:#203'; document.body.appendChild(sel);
+          setTimeout(() => { window.XcDock.lift(); requestAnimationFrame(() => { const bar = document.getElementById('zzBar').getBoundingClientRect(), pill = document.getElementById('xwPill').getBoundingClientRect();
+            const docked = h.classList.contains('docked'); sel.remove(); setTimeout(() => { window.XcDock.lift(); r(docked ? Math.round(bar.top - pill.bottom) : -999); }, 150); }); }, 300); }));
+        ok(gap >= 0 && gap < 40, label + ': with a selection bar pinned under Gooby\'s tray (v2-dock lifts the tray) the wallet bar sits just above it, not lifted twice (gap ' + gap + 'px)'); }
       const probs = await p.evaluate(AUDIT);
       const fo = probs.filter(x => x.kind === 'floating-overlap');
       ok(!fo.length, label + ': layout audit reports no floating-overlap', fo.map(x => x.where + ' ' + x.detail).join(' | '));
