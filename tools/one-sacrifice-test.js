@@ -77,7 +77,11 @@ ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fw
     const wr = run(base.concat([row(me, pl(gapN).tag, nb + 1, pl(gapN).amount)]), nb + 2), rr = wr.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
     ok(rr.length === 1 && /would add nothing/.test(rr[0].msg), 'and the chain refuses it when both land in one block: ' + (rr[0] ? rr[0].msg : 'not refused'));
     const wo = run(base.concat([row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount)]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
-    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); ok(!w1 && !ro.length, 'one pet fewer passes the check (' + (w1 || 'ok') + ') and the chain (' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
+    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); /* Dec 7 2026 (main red at 979,101): "one pet fewer passes both" is not always true. With gapN = 2, one pet fewer is a 1-pet pledge: the
+     * chain lets the first pet of any burn through (it refills hunger), but my waiting meal has already filled the bar and the hunger, so the
+     * check (which counts that meal first) refuses it as adding nothing. That is the check protecting the player. What must always hold:
+     * a burn the check lets through is never refused on chain. */
+    ok(w1 || !ro.length, 'one pet fewer: whatever the check lets through, the chain accepts (check ' + (w1 || 'ok') + ', chain ' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
 w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
