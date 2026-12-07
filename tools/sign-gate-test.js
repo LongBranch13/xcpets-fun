@@ -146,5 +146,16 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   const bad = files.filter(f => !ALLOW[f] && /signAndBroadcast\(|xcp_signTransaction|xcp_broadcastTransaction|xcp_signPsbt|ww_signPsbt/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   chk('no other page script signs or broadcasts (every burn goes through V2Wallet.send / sendDex)', !bad.length, bad.join(', '));
 
+  /* ---------- NO FREE PET (Dec 7 2026, Spam City List sheet said "give the token, get 0 XCPETS" with an empty price) ---------- */
+  { const R = rig(), W = R.W, A = 'A6558773293471858864', ord = (q, a, g) => ({ kind: 'order', give_asset: A, give_quantity: g == null ? 1 : g, get_asset: a || 'XCPETS', get_quantity: q, expiration: 288 });
+    chk('a pet-token order with price 0 is refused by the gate', (G({ kind: 'dex', order: ord(0) }) || {}).code === 'price');
+    chk('a pet-token order with no price (NaN) is refused, even off the live site', (G({ prod: false, kind: 'dex', order: ord(NaN) }) || {}).code === 'price');
+    chk('below 1 XCPETS is refused; 0.00001 XCP is the XCP minimum', !!W._orderWhy(ord(99999999)) && !W._orderWhy(ord(1000, 'XCP')) && !!W._orderWhy(ord(999, 'XCP')));
+    chk('a pet token can only be listed for XCPETS or XCP, 1 unit', !!W._orderWhy(ord(1e9, 'PEPECASH')) && !!W._orderWhy(ord(1e9, 'XCPETS', 2)));
+    chk('a priced listing and a buy order (gives XCPETS) pass', !W._orderWhy(ord(500e8)) && !W._orderWhy({ kind: 'order', give_asset: 'XCPETS', give_quantity: 500e8, get_asset: A, get_quantity: 1 }));
+    let err = null; await W.sendDex(ord(0)).catch(e => { err = e; });
+    chk('sendDex refuses a free listing before anything is composed or signed', err && err.gate === 'price' && !R.urls.some(u => /compose/.test(u)) && !R.signs.length, err && err.message);
+    chk('the List sheet button follows the typed price ("", "0" and ".5" XCPETS off; "500" XCPETS and "0.00001" XCP on)', !W._sheetPriceOk('', 'XCPETS') && !W._sheetPriceOk('0', 'XCPETS') && W._sheetPriceOk('500', 'XCPETS') && !W._sheetPriceOk('.5', 'XCPETS') && W._sheetPriceOk('1.5', 'XCPETS') && W._sheetPriceOk('0.00001', 'XCP')); }
+
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });
