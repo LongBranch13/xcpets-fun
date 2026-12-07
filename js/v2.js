@@ -1354,8 +1354,11 @@
     var rost = w._roster, partial = !!(rost && !w._full);
     /* one living count (Dec 3 2026, real-player replay: the My Pets link said 30,271 on one load and 19,348 on the next): the server's roster
      * counts on-chain discards as alive, the cards never show them. rost.hd = this wallet's on-chain discards (tools/sync-server/split.js). */
-    var rAlive = partial ? Math.max(alive.length, rost.alive - (rost.hd || 0)) : alive.length;
-    $('nAlive').textContent = rAlive; $('nDead').textContent = partial ? rost.dead : dead.length; $('petBadge').textContent = rAlive;
+    /* Dec 7 2026 (after PR 522): the loaded pets are counted with V2Own.kept, the same living-minus-discards number the list, the status line
+     * and petsLater show (alive.length still held discarded pets on a full world); the roster decides only while pets are still loading. */
+    var nKept = alive.length; try { if (ME && window.V2Own && V2Own.kept) nKept = V2Own.kept(w, ME).length; } catch (e) { }
+    var rAlive = partial ? Math.max(nKept, rost.alive - (rost.hd || 0)) : nKept;
+    $('nAlive').textContent = fmt(rAlive); $('nDead').textContent = fmt(partial ? rost.dead : dead.length); $('petBadge').textContent = fmt(rAlive);
     if (window.V2TokFilter && $('fTok')) { var tc = V2TokFilter.counts(w, petList(alive, dead, false, true));
       if (partial && rost.tokenized != null && !($('fSearch') && $('fSearch').value) && !($('fSpecies') && $('fSpecies').value && $('fSpecies').value !== 'all')) { tc.yes = rost.tokenized; tc.away = rost.away || 0; tc.no = Math.max(0, (cem ? rost.dead : rost.alive) - tc.yes - tc.away); tc.all = cem ? rost.dead : rost.alive; }
       [['', 'All', tc.all], ['yes', 'Tokenized', tc.yes], ['no', 'Not tokenized', tc.no], ['away', 'Token held elsewhere', tc.away]].forEach(function (x) { var o = $('fTok').querySelector('option[value="' + x[0] + '"]'); if (!o) return; var t = x[1] + ' · ' + fmt(x[2]); if (o.textContent !== t) o.textContent = t; }); } /* mypets-tok-filter: counts follow the other filters, one pass, labels change only when a number does */
