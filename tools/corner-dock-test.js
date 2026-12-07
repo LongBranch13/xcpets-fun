@@ -91,6 +91,13 @@ srv.listen(0, '127.0.0.1', async () => {
       const probs = await p.evaluate(AUDIT);
       const fo = probs.filter(x => x.kind === 'floating-overlap');
       ok(!fo.length, label + ': layout audit reports no floating-overlap', fo.map(x => x.where + ' ' + x.detail).join(' | '));
+      { /* an open dialog wins: with the confirm sheet open, a toast in the dock never covers its buttons (play robot, Dec 7: Cancel under '⏳ Broadcast') */
+        const cv = await p.evaluate(() => { const box = document.getElementById('confirmBox'); if (!box) return 'no confirmBox';
+          box.classList.add('on'); return new Promise(r => requestAnimationFrame(() => { const out = [];
+            box.querySelectorAll('button').forEach(bt => { const q = bt.getBoundingClientRect(); if (!q.width) return; const x = q.left + q.width / 2, y = q.top + q.height / 2, top = document.elementFromPoint(x, y);
+              if (top && !bt.contains(top) && !top.contains(bt)) out.push((bt.id || bt.textContent) + ' under ' + (top.id || top.className || top.tagName)); });
+            box.classList.remove('on'); r(out.join(' | ')); })); });
+        ok(!cv, label + ': with a sheet open the corner stack sits under it (no sheet button covered)', cv); }
       if (label === 'desktop') {
         await p.evaluate(() => { const a = document.createElement('div'); a.id = 'zzA'; a.style.cssText = 'position:fixed;left:400px;top:300px;width:200px;height:80px;background:#f00'; a.textContent = 'A';
           const c = document.createElement('div'); c.id = 'zzB'; c.style.cssText = 'position:fixed;left:450px;top:320px;width:200px;height:80px;background:#0f0'; c.textContent = 'B'; document.body.append(a, c); });

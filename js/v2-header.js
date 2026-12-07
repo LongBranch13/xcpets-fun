@@ -179,6 +179,8 @@
     '#xcDock>.xcd-bl{grid-column:1;justify-self:start;align-items:flex-start}#xcDock>.xcd-bc{grid-column:2;justify-self:center;align-items:center}#xcDock>.xcd-br{grid-column:3;justify-self:end;align-items:flex-end}' +
     '#xcDock>.xcd>*{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;margin:0!important;max-width:100%;box-sizing:border-box;pointer-events:auto}' +
     '#xcDock #xwPill{order:9}#xcDock #nfeePop{order:8}' +
+    /* an open dialog wins: the dock drops under every modal (the lowest, .reveal, is z 50), so a toast never covers a sheet's Cancel */
+    'body:has(.reveal.on) #xcDock,body:has([aria-modal="true"]:not(.reveal):not([hidden])) #xcDock{z-index:45}' +
     '@media (max-width:1100px){#xcDock{display:flex;flex-direction:column;align-items:stretch}#xcDock>.xcd-bc{order:1}#xcDock>.xcd-br{order:2}#xcDock>.xcd-bl{order:3}}';
   function dkSide(el) { var a = el.getAttribute && el.getAttribute('data-dock'); if (a && DOCK[a]) return a;
     for (var k in DOCK) for (var i = 0; i < DOCK[k].length; i++) { try { if (el.matches(DOCK[k][i])) return k; } catch (e) { } } return ''; }
