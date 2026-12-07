@@ -32,7 +32,10 @@ const SETUP = () => {
   /* the real rules, except the pieces that need a replayed world: who may be offered (every Discarded pet, Mythics too, so the sheet's own
    * Mythic guard is what is tested), and burn plans (one id list per burn) */
   const V = Object.assign(Object.create(R), { cemOfferWhy: (w, p, src) => (p && p.owner === src && p.hd === src ? null : 'no'), cemCost: () => 8.625, cemPetAmount: (w, p) => p,
-    cemPlan: (w, kind, z, ids) => ({ tag: 'pet:' + kind + ':' + z + ':' + ids.join('.'), amount: 8.625 * ids.length, ids: ids.slice() }), cemRunsPlan: null, isZ: (p) => !!(p && p.zombie && !p.zombie.end) });
+    cemPlan: (w, kind, z, ids) => ({ tag: 'pet:' + kind + ':' + z + ':' + ids.join('.'), amount: 8.625 * ids.length, ids: ids.slice() }), cemRunsPlan: null,
+    /* the rules' count pick (the page's list since PR 491) with this stand-in cemOfferWhy, same order as V2Rules.cemCountPick: by rarity, ripe first (a pledge ripe last), lowest stage, lowest id */
+    cemCountPickUI: (w, src, t, b, kind) => { const rl = kind === 'rpl' ? -1 : 1, by = [[], [], [], []]; w.pets.forEach(p => { if (p.owner === src && p.hd === src && p.id !== t && !V.cemOfferWhy(w, p, src)) by[Math.max(0, Math.min(3, p.tier | 0))].push(p); });
+      by.forEach(L => L.sort((x, y) => rl * ((y.neglected ? 1 : 0) - (x.neglected ? 1 : 0)) || (x.stage | 0) - (y.stage | 0) || x.id - y.id)); return by; }, isZ: (p) => !!(p && p.zombie && !p.zombie.end) });
   window.T = { R, V, w, Z, me, b, sent: [] };
   window.openSheet = (kind) => { const t0 = performance.now(); V2CemSacrifice.open({ kind, z: Z.id, w, V, R: { lazy() {} }, ME: me, b, send: (L, title) => window.T.sent.push({ L, title }) }); return performance.now() - t0; };
 };

@@ -371,7 +371,7 @@
   function hitAt(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return S.hits.filter(function (q) { return mx >= q.x && mx < q.x + q.w && my >= q.y && my < q.y + q.h; })[0]; }
   function say(g) { } /* Dan keeps his own lines at the wheel; the price-tag sign shows the piece */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function dmg(itemId) { var V = window.V2Rules, it = V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; }
+  function dmg(itemId) { var V = window.V2Rules, it = window.V2Dress && V2Dress.item ? V2Dress.item(itemId) : V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; } /* the tier the rules count now (V2Rules.itemView at the next block): the Gear Audit re-tiered some pieces */
   /* the counter: in place under the shelves (no pop-up). Pick a pet chip -> gear-damage delta vs what it wears in that slot -> Wear / Take off / Roll. */
   /* DRESSING ROOM (owner Oct 22 2026 12:22 AM CT 'I want it to be easy to see and do'; replaces the brown V2Picker pet boxes in the Rare Room only):
    * pick a pet from a portrait strip (search over all your pets), its big preview + six slots (Take off per slot) sit right next to the gear that fits it.

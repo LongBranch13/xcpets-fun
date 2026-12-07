@@ -169,5 +169,5 @@
   w.V2Header = { paint: paintChip };
   /* freeze doctor (js/freeze-doctor.js): ?doctor=1 turns it on for this tab, ?doctor=0 off. Diagnostics only, nothing is sent. */
   try { var dq = /[?&]doctor=([01])(?:&|$)/.exec(location.search || ''); if (dq) { if (dq[1] === '1') sessionStorage.setItem('xcpets-doctor', '1'); else sessionStorage.removeItem('xcpets-doctor'); }
-    if (sessionStorage.getItem('xcpets-doctor') === '1') { var ds = d.createElement('script'); ds.src = 'js/freeze-doctor.js?v=fd1205a'; d.head.appendChild(ds); } } catch (e) {}
+    if (sessionStorage.getItem('xcpets-doctor') === '1') { var ds = d.createElement('script'); ds.src = 'js/freeze-doctor.js?v=fd1205b'; d.head.appendChild(ds); } } catch (e) {}
 })();

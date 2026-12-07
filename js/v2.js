@@ -603,13 +603,34 @@
   // ---------------------------------------------------------------- gear-win notification (single roll, bulk rolls, live/free-token rolls, trophies)
   var WKEY = 'xcpets-v2-seen-' + KEY + '-' + ME;
   var winsLooks = 0; /* wins found on the first look or in the first 2 minutes after page load = they landed while the player was away ("While you were away") */
+  /* grok-audit (Dec 3 2026, MP1/MP2): the gear seen-list is the hatch list's twin and gets the same care (see hatchloop-fix-1104 / hMem).
+   * (1) It was parsed, rebuilt and saved on every repaint; a big wallet's list is MBs, and when the save hit the storage quota every piece came
+   * back as new on each repaint. Now the last list stays in memory (wMem) and is saved only when a piece was added.
+   * (2) A piece's key is its roll burn's tx only while the world carries that log line. A fast world carries the last 432 blocks, so an older
+   * piece got a new key and came back as 'While you were away'; a full world (server behind, ?split=0) re-keyed every old piece. Pieces whose
+   * roll always writes a log line with its gid (WLOGGED) but whose line is missing are older than this world's log, and pieces whose line is at
+   * or below the last look's tip (WKEY-tip) were already there: both are marked seen without a pop-up. Display only; V.newWins is unchanged. */
+  var wMem = null, wMemN = 0, wRawW = null, WLOGGED = { roll: 1, froll: 1, oroll: 1, token: 1, dustroll: 1 };
+  function winsSeen(w) {
+    var rawS = null; try { rawS = localStorage.getItem(WKEY); } catch (e) { }
+    var mine0 = wMem && rawS === wRawW, seen = null, n0;
+    if (mine0) seen = wMem; else { try { seen = JSON.parse(rawS); } catch (e) { } if (wMem) seen = Object.assign(seen || {}, wMem); }
+    n0 = mine0 ? wMemN : (seen ? Object.keys(seen).length : 0);
+    var r = V.newWins(w, ME, seen), lastTip = null; try { lastTip = Number(localStorage.getItem(WKEY + '-tip')) || null; } catch (e) { }
+    if (r.wins.length && !r.first) { var lb = {}; (w.log || []).forEach(function (l) { if (l.gid && l.tx) lb[l.gid] = l.block; });
+      r.wins = r.wins.filter(function (x) { var g = w.items[x.gid] || {}, b = lb[x.gid]; if (g.liveGid != null) return true;
+        if (b == null) return !(WLOGGED[x.src] && lastTip != null); return lastTip == null || b >= lastTip; }); }
+    wMem = r.seen; wMemN = Object.keys(r.seen).length;
+    if (!mine0 || wMemN !== n0) { try { var t = JSON.stringify(r.seen); localStorage.setItem(WKEY, t); wRawW = t; } catch (e) { wRawW = null; } }
+    if (w.tip && w.tip !== lastTip) try { localStorage.setItem(WKEY + '-tip', String(w.tip)); } catch (e) { }
+    return r;
+  }
   function notifyWins(w) {
     /* Nov 22 2026 ("The Great Remembering"): a player's pets and gear arrive in pages. Looking before they are all here made every piece
      * from a later page look new, so a new browser or a cleared cache replayed old gear as 'While you were away'. Wait for the full list,
      * like notifyHatch does. Wallets too big to load in the background keep the old behaviour. */
     if (!hatchListSettled(w) && !(w._pages && (w._pages.n || 0) > ((window.V2Split && V2Split.AUTO_CAP) || 5000))) return [];
-    var seen = null; try { seen = JSON.parse(localStorage.getItem(WKEY)); } catch (e) { }
-    var r = V.newWins(w, ME, seen); try { localStorage.setItem(WKEY, JSON.stringify(r.seen)); } catch (e) { }
+    var r = winsSeen(w);
     if (r.wins.length) try { if (autoEquipChoice(w, r.wins)) setTimeout(render, 0); } catch (e) { if (window.console) console.warn('auto-equip choice', e); }
     var cw = communityWins(w), all = r.wins.concat(cw);
     if (all.length) revealQ.push({ kind: 'gear', wins: all, away: winsLooks === 0 || (window.performance && performance.now() < 120000) }); winsLooks++; return all;
@@ -626,27 +647,15 @@
   function autoEquipIsOn() { try { return localStorage.getItem(AEKEY) === 'on'; } catch (e) { return false; } }
   function setAutoEquip(on) { try { localStorage.setItem(AEKEY, on ? 'on' : 'off'); } catch (e) { } document.querySelectorAll('[data-aetog]').forEach(paintAeTog); }
   function paintAeTog(b) { var on = autoEquipIsOn(); b.textContent = on ? 'On' : 'Off'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.classList.toggle('on', on); }
-  function aeToggleHtml() { return '<span class="aetog small">Auto-equip new gear: <button type="button" class="q" data-aetog="1" aria-pressed="false">Off</button> <span class="muted">On: a new piece is worn right away, never a downgrade. Off: it goes to your stash.</span></span>'; }
-  function bindAeTogs(root) { (root || document).querySelectorAll('[data-aetog]').forEach(function (b) { paintAeTog(b); b.onclick = function () { setAutoEquip(!autoEquipIsOn()); toast('Auto-equip new gear: ' + (autoEquipIsOn() ? 'On. New pieces are worn right away unless the pet already wears something better.' : 'Off. New pieces go to your stash.') + ' Applies to gear that lands from now on.', 6000); }; }); }
+  function aeToggleHtml() { return '<span class="aetog small">Auto-equip battle spoils: <button type="button" class="q" data-aetog="1" aria-pressed="false">Off</button> <span class="muted">On: a piece your pet wins in a fight is worn right away, never a downgrade. Off: it goes to your stash. Rolled gear always goes to your stash.</span></span>'; }
+  function bindAeTogs(root) { (root || document).querySelectorAll('[data-aetog]').forEach(function (b) { paintAeTog(b); b.onclick = function () { setAutoEquip(!autoEquipIsOn()); toast('Auto-equip battle spoils: ' + (autoEquipIsOn() ? 'On. A piece won in a fight is worn right away unless the pet already wears something better.' : 'Off. Pieces won in fights go to your stash.') + ' Rolled gear always goes to your stash.', 6000); }; }); }
   function wornInSlot(w, pid, slot) { return V.wornOf(w, pid).filter(function (g) { return g.slot === slot; })[0] || null; }
   function gearRank(g) { return g ? (g.legendary ? 4 : (g.tier || 0)) : -1; }
+  /* grok-audit (Dec 3 2026, MP3): from ACTIVATE_GEAR_STASH_BLOCK (977,920) every rolled piece (roll, token, free, overflow, wheel) goes to the
+   * stash, so replay never puts a new roll on a pet and the roll pass that lived here (a full main-thread replay of every burn, without sale data)
+   * could no longer run. The setting now only decides battle spoils, and says so. */
   function autoEquipChoice(w, wins) { if (viewOnly()) return 0; /* address-lookup: view only never writes equips */
-    var by = {}, logB = {}, minB = Infinity, on = autoEquipIsOn();
-    (w.log || []).forEach(function (l) { if (l.gid) logB[l.gid] = l.block; });
-    wins.forEach(function (x) { var g = w.items[x.gid]; if (!g || g.owner !== ME || g.wonBy != null || g.wheel || x.rolledOn == null || !/^(roll|token|froll|oroll)$/.test(g.src || '')) return; var b = logB[x.gid]; if (b == null) return;
-      var k = x.rolledOn + ':' + g.slot; (by[k] = by[k] || { pet: x.rolledOn, slot: g.slot, wins: [] }).wins.push(g); if (b < minB) minB = b; });
-    var keys = Object.keys(by).filter(function (k) { var c = wornInSlot(w, by[k].pet, by[k].slot); return c && by[k].wins.indexOf(c) >= 0; }); /* only slots where replay put a new piece on */
-    var ops = spoilsChoice(w, wins, keys, on);
-    if (!keys.length) return ops.length ? (S.ops = S.ops.concat(ops), save(), ops.length) : 0;
-    var E = window.LiveEngine, w0 = V.replay(S.rows.filter(function (r) { return r.block_index < minB; }), S.hashes, (S.ops || []).filter(function (o) { return o.block_index < minB; }), { tip: minB - 1, live: E && E.RealCore });
-    keys.forEach(function (k) { var e = by[k], cur = wornInSlot(w, e.pet, e.slot), p0 = wornInSlot(w0, e.pet, e.slot), prev = p0 ? w.items[p0.gid] : null;
-      if (prev && (prev.owner !== ME || prev.item !== p0.item || (prev.on != null && prev.on !== e.pet))) prev = null; /* gone, or worn by another pet now: don't move it */
-      var want;
-      if (!on) want = prev; /* OFF: back to what it wore before (or empty) */
-      else { want = cur; [prev].concat(e.wins).forEach(function (g) { if (g && g.owner === ME && (g.on == null || g.on === e.pet) && gearRank(g) > gearRank(want)) want = g; }); }
-      if (want === cur) return;
-      ops.push({ kind: 'equip', owner: ME, petId: e.pet, slot: e.slot, gid: null, block_index: S.tip });
-      if (want) ops.push({ kind: 'equip', owner: ME, petId: e.pet, slot: e.slot, gid: want.gid, block_index: S.tip }); });
+    var ops = spoilsChoice(w, wins, [], autoEquipIsOn());
     if (!ops.length) return 0; S.ops = S.ops.concat(ops); save(); return ops.length; }
   /* battle spoils: won pieces (g.wonBy = winning pet) per pet+slot; slots already handled by the roll pass above are left alone. Returns ops. */
   function spoilsChoice(w, wins, skip, on) {
@@ -834,7 +843,7 @@
    * just asked for them ("Play them" on the away card), so they open at once. */
   var askAt = 0;
   function playerBusy() { return Date.now() - askAt > 4000 && !!(window.XcpDock && XcpDock.busy && XcpDock.busy()); }
-  function otherUp() { return [].some.call(document.querySelectorAll('.reveal.on:not(#packBox)'), shown) || !!(window.XcpDock && XcpDock.sheetUp && XcpDock.sheetUp('#packBox')) || picking() || !!(window.V2LifeAnim && V2LifeAnim.busy && V2LifeAnim.busy()); }
+  function otherUp() { return [].some.call(document.querySelectorAll('.reveal.on:not(#packBox)'), shown) || !!(window.XcpDock && XcpDock.sheetUp && XcpDock.sheetUp('#packBox')) || !!(window.XcpDock && XcpDock.sceneUp && XcpDock.sceneUp('#packBox')) /* Dec 6 2026: and no replay, egg pop or cutscene */ || picking() || !!(window.V2LifeAnim && V2LifeAnim.busy && V2LifeAnim.busy()); }
   /* playtest-1125: an egg with no art (a fast page that picked the hatch up after the published world) made the box reveal throw on
    * x.art.tierIndex inside the egg-crack callback, so the reveal never opened. Ask for the art once; eggs still without it skip the review. */
   function revNeedsArt() { var q = revealQ[0], w = world(); if (!q || q.kind !== 'eggs' || !w || !w.byId) return false;
@@ -1216,7 +1225,7 @@
   function drawSig() { var w = null; try { w = world(); } catch (e) { return ''; } if (!w || !wIds) return '';
     var id = wIds.get(w); if (!id) { id = ++wSeq; wIds.set(w, id); } var mp = ''; try { mp = (S.mempool || []).map(function (x) { return x && x.tx_hash; }).join(); } catch (e) {}
     var ops = ''; try { ops = JSON.stringify(S.ops || []); } catch (e) {}
-    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, S.balanceAt, ME, ops.length, ops.slice(-200), mp].join('|'); }
+    return [id, w.tip, (w.pets || []).length, w._full ? 1 : 0, w._pages ? w._pages.got : '', S.tip, S.chainTip, S.liveTip, (S.rows || []).length, S.balance, !!S.balanceAt, ME, /* Dec 3 2026: !!balanceAt, not the time: the balance read every minute changed the signature and re-rendered the whole page (~0.75 s on a 30,000-pet wallet at phone speed) with nothing new */ ops.length, ops.slice(-200), mp].join('|'); }
   function renderIfChanged() { var g = drawSig(); if (g && g === drawnSig && Date.now() - drawnAt < 600000) return; render(); }
   function render() {
     try { drawnSig = drawSig(); drawnAt = Date.now(); } catch (e) { drawnSig = ''; }
@@ -1267,7 +1276,7 @@
     if (fS === 'tier') { var RW = world(), RB = function (p) { return window.PetScore ? PetScore.bitsOf(RW, p) : -1; }; list.sort(function (a, b) { return RK(b) - RK(a) || RB(b) - RB(a) || a.id - b.id; }); } /* rarity-sort 2026-10-20 (Dec 6 2026 audit: one rarity order, js/xc-find.js rank: Mythic God, God, Mythic, then Legendary..Common): tier, trait-rarity bits, pet number (display only) */ if (fS === 'power' && window.UXB && UXB.power) list.sort(function (a, b) { return UXB.power(b) - UXB.power(a) || a.id - b.id; }); if (fS === 'stage') list.sort(function (a, b) { return b.stage - a.stage || b.care - a.care || b.id - a.id; });
     if (fS === 'species' && X && X.spKey) list.sort(function (a, b) { var x = X.spKey(a), y = X.spKey(b); return x < y ? -1 : x > y ? 1 : a.id - b.id; }); /* species-sort (2026-10-19, display only) */
     if (fS === 'score' && window.PetScore) { var PSw = world(); list.sort(function (a, b) { var x = PetScore.of(PSw, a), y = PetScore.of(PSw, b); return (y ? y.score : -1) - (x ? x.score : -1) || a.id - b.id; }); } /* pet-score (2026-10-19, display only) */
-    if (window.V2PetSort && ['new', 'old', 'name', 'vigor', 'spark', 'grit', 'zoom', 'luck', 'wins', 'gear'].indexOf(fS) >= 0) { var PSc = V2PetSort.comparator(fS, world()); if (PSc) list.sort(PSc); } /* pet-sort (Oct 24 2026, display only): js/v2-pet-sort.js */
+    if (window.V2PetSort && ['new', 'old', 'name', 'vigor', 'spark', 'grit', 'zoom', 'luck', 'wins', 'gear', 'bestleg'].indexOf(fS) >= 0) { var PSc = V2PetSort.comparator(fS, world()); if (PSc) list.sort(PSc); } /* pet-sort (Oct 24 2026, display only): js/v2-pet-sort.js */
     if (fS === 'starred') { var KS3 = new Set(keptIds()); list.sort(function (a, b) { return (KS3.has(b.id) ? 1 : 0) - (KS3.has(a.id) ? 1 : 0) || a.id - b.id; }); } /* favorite-star-restore (display only): starred favorites first, then pet # */
     if (fS === 'sel') { var KS2 = new Set(S.sel.map(Number)); list.sort(function (a, b) { return (KS2.has(b.id) ? 1 : 0) - (KS2.has(a.id) ? 1 : 0) || a.id - b.id; }); } /* mypets-checkbox (display only): checked pets first, then pet # (was starred first) */
     if (fS === 'ztime' && window.V2ZombieFilter) { var ZTw = world(); list.sort(V2ZombieFilter.comparator(ZTw, (ZTw.tip || 0) + 1)); } /* mypets-zombie-filter (Oct 30 2026, display only): zombies first, least time left before feral / dust */
@@ -1343,13 +1352,16 @@
     if (V.streakOf && $('streakBar')) { var stk = ME ? V.streakOf(w, ME, (w.tip || S.tip || 0) + 1) : null; /* WAGMI / NGMI daily check-in (login-streak rework, Oct 21 2026) */
       $('streakBar').style.display = stk ? '' : 'none'; if (stk) $('streakBar').innerHTML = wagmiBar(stk, w); }
     var rost = w._roster, partial = !!(rost && !w._full);
-    $('nAlive').textContent = partial ? rost.alive : alive.length; $('nDead').textContent = partial ? rost.dead : dead.length; $('petBadge').textContent = partial ? rost.alive : alive.length;
+    /* one living count (Dec 3 2026, real-player replay: the My Pets link said 30,271 on one load and 19,348 on the next): the server's roster
+     * counts on-chain discards as alive, the cards never show them. rost.hd = this wallet's on-chain discards (tools/sync-server/split.js). */
+    var rAlive = partial ? Math.max(alive.length, rost.alive - (rost.hd || 0)) : alive.length;
+    $('nAlive').textContent = rAlive; $('nDead').textContent = partial ? rost.dead : dead.length; $('petBadge').textContent = rAlive;
     if (window.V2TokFilter && $('fTok')) { var tc = V2TokFilter.counts(w, petList(alive, dead, false, true));
       if (partial && rost.tokenized != null && !($('fSearch') && $('fSearch').value) && !($('fSpecies') && $('fSpecies').value && $('fSpecies').value !== 'all')) { tc.yes = rost.tokenized; tc.away = rost.away || 0; tc.no = Math.max(0, (cem ? rost.dead : rost.alive) - tc.yes - tc.away); tc.all = cem ? rost.dead : rost.alive; }
       [['', 'All', tc.all], ['yes', 'Tokenized', tc.yes], ['no', 'Not tokenized', tc.no], ['away', 'Token held elsewhere', tc.away]].forEach(function (x) { var o = $('fTok').querySelector('option[value="' + x[0] + '"]'); if (!o) return; var t = x[1] + ' · ' + fmt(x[2]); if (o.textContent !== t) o.textContent = t; }); } /* mypets-tok-filter: counts follow the other filters, one pass, labels change only when a number does */
     /* pets-first (Dec 3 2026, Jake: redesign 2 "Play opens on your pets"): a player with living pets sees My Pets right under Today, before the
      * wallet bar, community pet, counter and Hatch panel (those move below, unchanged). A new player with no pets keeps Hatch first. Layout only. */
-    if (!cem && $('mainTop') && $('app')) document.documentElement.classList.toggle('pets-first', (partial ? rost.alive : alive.length) > 0);
+    if (!cem && $('mainTop') && $('app')) document.documentElement.classList.toggle('pets-first', rAlive > 0);
     var list = petList(alive, dead);
     /* habits-ux (Oct 27 2026) folded never-fed pets into one collapsed group; mypets-show-all (owner, Oct 28 2026) lists every pet again and the
      * fold becomes an opt-in 'Never fed only' filter (My Pets and Cemetery tab). Discarded pets are already out (mine). One O(n) pass, so 9k-pet wallets stay fast. */
@@ -1388,22 +1400,24 @@
         else { cls = 'tok-away'; word = 'Token held elsewhere'; label = 'Tokenized, but token ' + sh + ' is held by another address.'; } }
       else { cls = 'tok-no'; word = 'Not tokenized'; label = 'Not tokenized yet.'; }
       return { state: cls === 'tok-yes' ? 'yes' : cls === 'tok-away' ? 'away' : 'no', html: '<span class="chip tokmark ' + cls + '" title="' + esc(label) + '" aria-label="' + esc(label) + '">' + word + '</span>' }; }
-    /* need-badge (Dec 3 2026, Jake: redesign 2 "Play opens on your pets"): each card says its ONE need in big type: HATCH ME, HUNGRY, FED,
-     * MEAL ON ITS WAY (your feed burn is confirming: the card used to say Hungry until the block), QUEST READY, QUESTING, ZOMBIE. Display only. */
+    /* need-badge (Dec 3 2026, redesign 2; reworked Dec 6 2026, Jake: "i dont like this quest ready on every pet looks dumb and isnt even for
+     * just quest"). The tag said QUEST READY on EVERY Mythic once quests were on (it only checked "is it a Mythic", never whether a quest could
+     * start), FED on every fed pet and EGG / ZOMBIE / QUESTING beside chips that already said so: a big bar on every card that asked nothing.
+     * Now a tag shows ONLY when the player has something to do or wait for: HATCH ME (an egg's first meal), HUNGRY, STARVING, MEAL ON ITS
+     * WAY (your feed burn is confirming). QUEST READY moved to the card's bottom row (Jake: "move it where the 3 buttons at the bottom left are",
+     * js/v2-lowfriction.js). Every other card has no tag. Hungry = V2Own.canEat (a discarded pet never nags). Display only. */
     var PFD = {}; try { PFD = cem ? {} : pendingFeedIds(); } catch (e) { PFD = {}; }
-    function needOf(p, ct, qWhy) { if (p.dead) return null; if (qWhy) return ['quest', 'QUESTING']; if (ZB(p)) return ['zb', 'ZOMBIE'];
-      if (PFD[p.id]) return ['pend', 'MEAL ON ITS WAY']; var egg = window.PetSort && PetSort.isEgg ? PetSort.isEgg(p) : (p.stage || 0) === 0;
-      if (egg) return p.hungry ? ['egg', 'HATCH ME'] : ['egg', 'EGG'];
-      if (ct.done || p.stage >= 5) return V.questOn && V.questOn((S.tip || 0) + 1) && !p.community ? ['myth', 'QUEST READY'] : ['myth', 'MYTHIC'];
-      if (p.hungry) return p.neglected ? ['starve', 'STARVING'] : ['hungry', 'HUNGRY'];
-      return ['fed', 'FED ✓']; }
+    function needOf(p) { if (p.dead || ZB(p)) return null; if (PFD[p.id]) return ['pend', 'MEAL ON ITS WAY'];
+      var hungry = window.V2Own && V2Own.canEat ? V2Own.canEat(p, ME) : !!p.hungry; if (!hungry) return null;
+      var egg = window.PetSort && PetSort.isEgg ? PetSort.isEgg(p) : (p.stage || 0) === 0;
+      return egg ? ['egg', 'HATCH ME'] : p.neglected ? ['starve', 'STARVING'] : ['hungry', 'HUNGRY']; }
     function mk(p) {
       var d = document.createElement('div'), on = selS.has(p.id); d.className = 'pet card' + (p.dead ? ' dead' : '') + (ZB(p) ? ' zombie' : '') + (on ? ' selected' : ''); var qWhy = !p.dead && V.questBusyWhy ? V.questBusyWhy(p, S.tip + 1) : null, qNap = !p.dead && !qWhy && V.questNap && V.questNap(p, S.tip + 1); if (qWhy) d.className += ' quest-away'; /* Mythic quests: greyed while away (inert while the quest gate is null) */ d.tabIndex = 0; d.dataset.pid = p.id;
       var tm = tokMark(p); d.dataset.tok = tm.state;
       var ct = R.careTarget(w, p, S.tip), /* the engine's per-pet thresholds (Mythic discount), shared with the detail panel and pet page */ fed = p.dead ? '🪦 Died of neglect' : ZB(p) ? '' /* v2-zombies preview: no normal meals; the zombie hunger chip below replaces this one */ : ct.done ? '🌕 Mythic · never hungry' /* MYTHIC NEVER EATS (Nov 29 2026): a moved Mythic is not hungry on its new owner's ladder */ : p.fedToday ? 'Fed today: ✓' : p.nextMeal ? ((p.stage || 0) === 0 && !p.dead ? '🥚 Hatches with 1 meal · ' : 'Hungry · meal ') + fmt(p.nextMeal) : 'Full';
-      var nd = needOf(p, ct, qWhy), head = /* mypets-checkbox: the checkbox is back; favorite-star-restore: the ★ favorite is back next to the name */ (p.dead ? '' : '<input type="checkbox" class="pick-cb" aria-label="Select #' + p.id + '"' + (on ? ' checked' : '') + '>') + '<canvas class="sprite" width="32" height="32"></canvas>' + (nd ? '<span class="need need-' + nd[0] + '">' + nd[1] + '</span>' : '') + '<h4>' + (p.dead ? '' : keepBtn(p.id)) + esc(p.name) + ' <span class="muted">#' + p.id + '</span>' + (p.blackEye ? ' 🤕' : '') + (p.crowned ? ' 👑' : '') + '</h4>';
+      if (!p.dead && ct.done) d.className += ' nohunger'; /* Mythic / God: never eats, the care bar is always full (card tidy hides it) */ var nd = needOf(p), head = /* mypets-checkbox: the checkbox is back; favorite-star-restore: the ★ favorite is back next to the name */ (p.dead ? '' : '<input type="checkbox" class="pick-cb" aria-label="Select #' + p.id + '"' + (on ? ' checked' : '') + '>') + '<canvas class="sprite" width="32" height="32"></canvas>' + (nd ? '<span class="need need-' + nd[0] + '">' + nd[1] + '</span>' : '') + '<h4>' + (p.dead ? '' : keepBtn(p.id)) + esc(p.name) + ' <span class="muted">#' + p.id + '</span>' + (p.blackEye ? ' 🤕' : '') + (p.crowned ? ' 👑' : '') + '</h4>';
       var mark = ZB(p) ? '<span class="chip zb-risen" title="Raised at the seance altar in the cemetery. Pets offered there are Sacrificed.">🧟 Risen</span>' : (p.resurrected ? '<span class="chip zb-halo" title="Brought back to life by a Resurrection at block ' + fmt(p.resurrected.block) + ': a halo for good, power ceiling ' + p.resurrected.cap + ' times">😇 Halo</span>' : '');
-      var idCore = tm.html + mark + (R.godBornChip ? R.godBornChip(w, p) : '') + (R.traitChips ? R.traitChips(w, p, 'card') : '') /* trait-badges-1126 */ + (window.V2MythicGod ? V2MythicGod.chips(p, w) : '') + '<span class="chip">' + esc(spLabel(p)) + '</span>' + tierPill(p.tier, p) + '<span class="chip stg">' + esc((V.stageLabelOf ? V.stageLabelOf(p) : p.stageName)) + '</span>';
+      var idCore = tm.html + mark + (R.godBornChip ? R.godBornChip(w, p) : '') + (R.traitChips ? R.traitChips(w, p, 'card') : '') /* trait-badges-1126 */ + (window.V2MythicGod ? V2MythicGod.chips(p, w) : '') + '<span class="chip">' + esc(spLabel(p)) + '</span>' + tierPill(p.tier, p) + (function () { var sl = V.stageLabelOf ? V.stageLabelOf(p) : p.stageName; return p.resurrected && /^god$/i.test(sl || '') ? '' /* "God God" (Dec 6 card clean-up): the tier pill already says God */ : '<span class="chip stg">' + esc(sl) + '</span>'; })();
       var powChip = window.UXB && UXB.power ? (ZB(p) ? (function (h) { return '<span class="chip pow zb-pow" title="Zombie power, set at the seance altar' + (h ? ': ' + h.times + ' times its death stats' + (h.milestone ? ' (' + esc(h.milestone) + ')' : '') : '') + '">⚡ ' + UXB.power(p) + ' zombie</span>'; })(window.V2Zombies && V2Zombies.hunger ? V2Zombies.hunger(p, w) : null) : '<span class="chip pow"' + ptA(p) + '>⚡ ' + UXB.power(p) + '</span>') : '';
       var numChips = '<span class="chip gearchip">🎒 ' + R.worn(w, p.id).length + '/' + p.capacity + ' slots</span>' + powChip + (window.PetScore ? PetScore.badge(w, p) : '') + (window.PetScore && PetScore.rarityChip ? PetScore.rarityChip(w, p) : '') + (window.UXB ? UXB.origin(p, w) : '') + (p.neglected && !p.dead ? '<span class="chip warn">neglected</span>' : '') + (R.starveChip ? R.starveChip(w, p) : '') + (qWhy ? '<span class="chip quest-chip" title="' + esc(qWhy) + ': can\'t fight, breed, feed, gift or sell until it is home">🗺️ Gone Questing · back at ' + fmt(p.quest.end) + '</span>' : '') + (qNap ? '<span class="chip" title="Resting after a quest: can fight, breed and eat, but can\'t start a new quest yet">💤 Nap Time until ' + fmt(p.napUntil) + '</span>' : '');
       var genEra = (R.genChip ? R.genChip(w, p) : '') + (R.eraChip ? R.eraChip(w, p) : '');
@@ -1483,7 +1497,7 @@
     if (gone.length) box.appendChild(discardedBox(gone, w));
     if (!cem && V.hdPlan) { var hdBar = chainDiscardBar(w); if (hdBar) box.appendChild(hdBar); }
     if (!cem) { pileLink(gone.length); lastHatchLink(w); } /* discard-pile jump link; unopened-1125: the last hatch, always one tap away */
-    $('petPager').textContent = partial ? (fmt(alive.length) + ' of ' + fmt(rost.alive) + ' loaded') : (w._pages && !w._full) ? 'Showing ' + fmt(Math.min(upto, list.length)) + ' of ' + fmt(list.length) + ' loaded · ' + fmt(w._pages.n) + ' living' : (list.length > upto ? 'Showing ' + fmt(upto) + ' of ' + fmt(list.length) + ' pets' : list.length + ' of ' + (cem ? dead.length : alive.length) + ' pets');
+    $('petPager').textContent = partial ? (fmt(alive.length) + ' of ' + fmt(Math.max(alive.length, rost.alive - (rost.hd || 0))) + ' loaded') : (w._pages && !w._full) ? 'Showing ' + fmt(Math.min(upto, list.length)) + ' of ' + fmt(list.length) + ' loaded · ' + fmt(w._pages.n) + ' living' : (list.length > upto ? 'Showing ' + fmt(upto) + ' of ' + fmt(list.length) + ' pets' : list.length + ' of ' + (cem ? dead.length : alive.length) + ' pets');
   }
   /* Discard pile (discard-pile, 2026-10-21; was 'Show discarded', build 2 2026-10-16). Display/localStorage only: no burn, nothing on chain.
    * Same cards as My Pets: name + #id + star, species / rarity / stage / fed state / gear / Power chips, a 'Last fed' line, Open ▸ (pet page) and ↩️ Restore.
@@ -1860,10 +1874,10 @@
   /** one free-roll button + its "left" counter (founder Free roll and Mythic-discount Overflow roll share the same markup) */
   function freeRollButton(action, why, label, left) { return '<button class="btn ghost ico-flame" data-a="' + action + '" title="' + why + ': one random gear piece for this pet. You only burn 1 dander of XCPETS">' + label + '</button><span class="small muted frleft">' + label + 's left: ' + fmt(left) + '</span>'; }
   /** the plain "what a roll gives" line under the pet's roll button, plus a pending line while this pet's roll burns wait to confirm */
-  function rollHelp(p) { var n = window.UXB && UXB.pendingFor ? UXB.pendingFor(p.id) : 0, bag = !autoEquipIsOn();
+  function rollHelp(p) { var n = window.UXB && UXB.pendingFor ? UXB.pendingFor(p.id) : 0;
     if (V.wheelOn && V.wheelOn((S.tip || 0) + 1)) return '<p class="small muted grhelp">🎡 Gear rolls are Pepe Wheel spins: burn ' + fmt(V.COSTS.roll) + ' XCPETS and the wheel picks a random living pet of yours (rarer pets come up more often: Common 1 · Uncommon 2 · Rare 4 · Legendary 8), then puts one random piece straight on it' + (V.allSlotsNow && V.allSlotsNow(world()) ? '' : ', or in its bag 🎒 if that slot is still locked') + '. It may not be this pet.</p>' +
       (n ? '<p class="small grpending" role="status">🎁 Gear on the way' + (n > 1 ? ' (' + n + ' spins)' : '') + ': it arrives once your burn confirms, usually in about 10 minutes.</p>' : ''); /* similar-bugs-fix: since the wheel (972,589) a roll is not 'for this pet' */
-    return '<p class="small muted grhelp">🎲 Roll for gear: burn ' + fmt(V.COSTS.roll) + ' XCPETS for one random piece for this pet. ' + (bag ? 'It goes to your stash (Auto-equip is off); equip it free.' : 'Auto-equip is on: it is worn right away unless the pet already wears something better.') + '</p>' +
+    return '<p class="small muted grhelp">🎲 Roll for gear: burn ' + fmt(V.COSTS.roll) + ' XCPETS for one random piece for this pet. ' + 'It goes to your stash; equip it free.' + '</p>' +
       (n ? '<p class="small grpending" role="status">🎁 Gear on the way' + (n > 1 ? ' (' + n + ' rolls)' : '') + ': it arrives once your burn confirms, usually in about 10 minutes.</p>' : ''); }
   function frBtn(w) { var f = V.freeRolls(w, ME, frPendingTags()); return f.on ? freeRollButton('froll', 'Founder reward', 'Free roll', f.left) : ''; }
   $('dClose').onclick = function () { close('detail'); detailId = null; };
@@ -1905,7 +1919,7 @@
       if (!l.length && invView === 'mine') return;
       var hd = document.createElement('div'); hd.className = 'invslot'; hd.textContent = SL(sl) + ' · ' + l.length + (invView === 'all' ? ' pieces' : ''); box.appendChild(hd);
       var gr = document.createElement('div'); gr.className = 'invgrid'; box.appendChild(gr);
-      l.forEach(function (g) { var id = invView === 'mine' ? g.item : g.id, it = V.GEAR_BY_ID[id] || g, c = document.createElement('div'), tier = it.tier || 0, leg = invView === 'mine' ? g.legendary : g.exclusive;
+      l.forEach(function (g) { var id = invView === 'mine' ? g.item : g.id, it = V.GEAR_BY_ID[id] || g, c = document.createElement('div'), tier = (invView === 'mine' && g.tier != null ? g.tier : it.tier) || 0, leg = invView === 'mine' ? g.legendary : g.exclusive; /* owned piece: its own record's tier (Gear Audit re-tiers) */
         var own = invView === 'all' ? items.filter(function (x) { return x.item === id; }).length : 0;
         c.className = 'invcard t' + tier + (invView === 'all' && !own ? ' unowned' : ''); c.title = it.label + ' · ' + SL(sl) + ' · ' + TL[tier] + (leg ? ' · ' + spLabel(it.origin) + '-only legendary' : '');
         c.innerHTML = (invView === 'mine' ? (g.on != null ? '<span class="worn">#' + g.on + '</span>' : '<span class="worn bag">🎒</span>') : (own ? '<span class="worn">×' + own + '</span>' : '')) + esc(it.label || g.label) + (leg ? ' ★' : '');
@@ -1984,7 +1998,7 @@
     if (viewBlock()) return;
     if (!ME) { /* no wallet: a small sheet (flow-fixes 2026-10-22: no auto-scroll / auto-click any more) */ nwSheet('🔌 Every action is a burn signed in your own wallet. Connect it to play, or look up any address to view its pets.'); return; }
     if (FEED_ALL_PAUSED && plans.some(function (q) { return isFeedAllTag(q && q.tag); })) { plans = plans.filter(function (q) { return !isFeedAllTag(q && q.tag); }); toast(FA_NOTE + ' Those burns were not sent.'); if (!plans.length) return; }
-    var bw = world(), skip = []; if (window.V2Split && V2Split.resolveWorld) V2Split.resolveWorld(bw, sendIds(plans)); if (V.planAmount) plans = plans.map(function (p) { return V.planAmount(bw, p, priceTip() + 1); }); if (V.cemPetAmount) plans = plans.map(function (p) { return V.cemPetAmount(bw, p, priceTip() + 1); }); /* cemetery: per pet from the runs gate */ /* halving: burn the price at the next block */ plans = plans.filter(function (p) { var m = V.battleBlock(bw, p.tag, S.tip); if (m) skip.push(m); return !m; }); /* battle cap (2026-10-14) */
+    var bw = world(), skip = []; if (!bw || bw.pending || !((bw.tip | 0) > 0) || !(priceTip() > 0)) { toast('Still loading the current prices… try again in a moment. Nothing was sent.'); return; } /* price-block (Dec 3 2026): never price a burn at block 0 (launch prices, before every halving) */ if (window.V2Split && V2Split.resolveWorld) V2Split.resolveWorld(bw, sendIds(plans)); if (V.planAmount) plans = plans.map(function (p) { return V.planAmount(bw, p, priceTip() + 1); }); if (V.cemPetAmount) plans = plans.map(function (p) { return V.cemPetAmount(bw, p, priceTip() + 1); }); /* cemetery: per pet from the runs gate */ /* halving: burn the price at the next block */ plans = plans.filter(function (p) { var m = V.battleBlock(bw, p.tag, S.tip); if (m) skip.push(m); return !m; }); /* battle cap (2026-10-14) */
     var sp = myPendingTags(); plans = plans.filter(function (p) { if (bw && bw._view) return true; /* the background check judges this burn before anything is signed */ var m = V.sendBlock ? V.sendBlock(bw, p, S.tip, { me: ME, pending: sp }) : null; if (m) skip.push('🚫 Not sent (' + p.tag + '): ' + m); else sp.push(p.tag); return !m; }); /* wasted-burn guard (2026-10-20): one shared check mirroring the engine (breed, accept, fight, rolls); never ask the wallet to sign a burn the replay would reject */
     if (skip.length) { toast(skip.length === 1 ? skip[0] : 'Skipped ' + skip.length + ': ' + skip.join(' · ')); window.V2LastBlocked = skip; }
     var fg = feedGuard(bw, plans); plans = fg.plans; if (pre && pre.skipped.length && !fg.skipped.length) fg = { plans: plans, skipped: pre.skipped, text: pre.text };
@@ -2026,7 +2040,7 @@
   /* priceTip(): the block burns are priced after. A fast (view) page keeps S.tip at its published world's block while the chain moves on
    * (health / live tips), so a page open across a halving or a Fire Sale's end priced at the old block: twice the price after a halving, or a
    * sale price after the sale (the replay rejects that burn). The newest block the game server reported wins (pet-path audit, Dec 2 2026). */
-  function priceTip() { var t = S.tip || 0; if (S.view) t = Math.max(t, S.healthTip || 0, S.liveTip || 0); try { if (S.view && window.V2Split && V2Split.healthTip) t = Math.max(t, V2Split.healthTip() || 0); } catch (e) {} return t; }
+  function priceTip() { var M = typeof window !== 'undefined' ? window.V2Mock : null; if (M && M.priceTip) { try { return M.priceTip() || 0; } catch (e) {} } var t = S.tip || 0; if (S.view) t = Math.max(t, S.healthTip || 0, S.liveTip || 0); return t; } /* price-block (Dec 3 2026): one answer for every page, js/v2-chain.js priceTip; 0 = not known yet */
   function halvingSoonNote(w, plans) { if (!V.halvingInfo || !plans || !plans.some(function (p) { return Number(p && p.amount) >= 0.001; })) return '';
     var h, nb = priceTip() + 1; try { h = V.halvingInfo(w, nb - 1); } catch (e) { return ''; } var g = h && h.next; if (!(g > nb) || g - nb > HALVING_WARN) return '';
     var left = g - nb, keep = V.halvingKeepOn && V.halvingKeepOn(g);
@@ -2059,7 +2073,7 @@
    * Only a change that matters stops the burn: a pet named in the tag (owner, alive, stage, meal, fed today), the cost list for the
    * next block, a wallet balance below this burn, or the normal send guard (sendBlock) now saying no. New burns by other players don't. */
   function staleCheck(p) { var egg = /^pet:hatch/.test(p.tag); function ids() { var t = V.parseTag(p.tag) || {}, o = []; ['petId', 'a', 'b', 'mine', 'theirs'].forEach(function (k) { if (typeof t[k] === 'number') o.push(t[k]); }); (Array.isArray(t.ids) ? t.ids : []).forEach(function (id) { if (typeof id === 'number') o.push(id); }); return o; }
-    function look() { var w = world(), b = (S.tip || 0) + 1, pets = ids().map(function (id) { var q = w.byId[id]; return q ? [id, q.owner, !!q.dead, !!q.released, q.stage, q.nextMeal, !!q.fedToday] : [id, null]; });
+    function look() { var w = world(), b = priceTip() + 1, pets = ids().map(function (id) { var q = w.byId[id]; return q ? [id, q.owner, !!q.dead, !!q.released, q.stage, q.nextMeal, !!q.fedToday] : [id, null]; });
       return JSON.stringify({ pets: pets, costs: V.costsAt ? V.costsAt(w, b) : null }); }
     /* still(snap) -> null = go on (nothing that matters changed), '' = plain double-check note, or words that fit the action */
     return { snap: function () { try { return look(); } catch (e) { return null; } },
@@ -2369,10 +2383,10 @@
   function breedSeen() { try { return JSON.parse(localStorage.getItem(BKEY)); } catch (e) { return null; } }
   function seenBreed(id) { var s = breedSeen() || {}; s[id] = 1; try { localStorage.setItem(BKEY, JSON.stringify(s)); } catch (e) { } }
   function replayBreed(kidId) { var w = world(), kid = w.byId[kidId]; if (!kid || !kid.parents) return; var n0 = petIds(); delete n0[kid.id + ':' + (kid.parents || '')]; playBreed(kid.parents[0], kid.parents[1], n0); }
-  function notifyBreeds(w) { if (!ME) return; dataSeen(); var seen = breedSeen(), first = !seen, tip = S.tip || w.tip || 0; seen = seen || {}; var q = [];
+  function notifyBreeds(w) { if (!ME) return; dataSeen(); var seen = breedSeen(), first = !seen, tip = S.tip || w.tip || 0, nb = 0; seen = seen || {}; var q = [];
     w.pets.forEach(function (k) { if (!k.parents || seen[k.id]) return; var A = w.byId[k.parents[0]], B = w.byId[k.parents[1]];
-      if (k.owner !== ME && !(A && A.owner === ME) && !(B && B.owner === ME)) return; seen[k.id] = 1; if (first && tip - k.hatchBlock > V.BREED_WINDOW) return; q.push(k); });
-    try { localStorage.setItem(BKEY, JSON.stringify(seen)); } catch (e) { }
+      if (k.owner !== ME && !(A && A.owner === ME) && !(B && B.owner === ME)) return; seen[k.id] = 1; nb++; if (first && tip - k.hatchBlock > V.BREED_WINDOW) return; q.push(k); });
+    if (nb || first) try { localStorage.setItem(BKEY, JSON.stringify(seen)); } catch (e) { } /* grok-audit MP11: save only when an egg was added */
     q.forEach(function (k) { var A = w.byId[k.parents[0]], B = w.byId[k.parents[1]], nm = function (p, id) { return (p && p.owner === ME ? 'your ' : '') + esc(p ? p.name : 'Pet') + ' #' + id; };
       toast('🥚 Breed: ' + nm(A, k.parents[0]) + ' × ' + nm(B, k.parents[1]) + ' → ' + (k.owner === ME ? 'your ' : '') + 'egg ' + esc(k.name) + ' #' + k.id + (k.hybrid ? ' (hybrid ' + esc(window.V2Rules && V2Rules.hybridLabel ? V2Rules.hybridLabel(k.hybrid.key) : k.hybrid.name) + ')' : '') +
         (k.owner === ME ? '' : ' (owner ' + esc(String(k.owner).slice(0, 8)) + '…)') + ' at block ' + fmt(k.hatchBlock) + '. <a href="#" data-breplay="' + k.id + '">▶ Replay</a>', 15000); });
@@ -2470,7 +2484,7 @@
   function nextAnim() { if (animM.el || !animQ.length) return; if ((window.V2CemAnim && V2CemAnim.busy()) || (window.V2LifeAnim && V2LifeAnim.busy())) return; /* a cemetery animation is on screen; it calls V2AnimDone when it ends */ if ($('packBox').classList.contains('on') || sheetOpen() || playerBusy()) return setTimeout(nextAnim, 1500); var fn = animQ.shift(); animM.q = { fn: fn, at: Date.now() }; fn(); } /* Nov 26 2026: and while the player is tapping or scrolling (js/v2-dock.js busy) */
   /* playtest (Nov 25 2026): a fight replay used to pop up in front of the Sign & burn sheet (or any other open sheet) a few seconds after the
    * page opened, and the player's press landed on the replay. Replays wait until no sheet is open. */
-  function sheetOpen() { if (window.XcpDock && XcpDock.sheetUp) return XcpDock.sheetUp('#animBox'); /* Nov 28 2026: the one shared answer (js/v2-dock.js) */ var L = document.querySelectorAll('.reveal.on, [aria-modal="true"]'); for (var i = 0; i < L.length; i++) { var e = L[i]; if (e.id === 'animBox' || e.closest('#animBox')) continue; if (e.offsetWidth || e.offsetHeight) return true; } return false; }
+  function sheetOpen() { if (window.XcpDock && XcpDock.sceneUp) return XcpDock.sceneUp('#animBox'); /* Dec 6 2026: a replay also waits for a cutscene, reveal or request (pop-ups one at a time) */ if (window.XcpDock && XcpDock.sheetUp) return XcpDock.sheetUp('#animBox'); /* Nov 28 2026: the one shared answer (js/v2-dock.js) */ var L = document.querySelectorAll('.reveal.on, [aria-modal="true"]'); for (var i = 0; i < L.length; i++) { var e = L[i]; if (e.id === 'animBox' || e.closest('#animBox')) continue; if (e.offsetWidth || e.offsetHeight) return true; } return false; }
   window.V2AnimDone = function () { if (!animM.el && animQ.length) setTimeout(nextAnim, 500); };
   function animOpen(el, iv, onClose) { var q = animM.q; animM.q = null;
     /* Dec 2 2026 (play-test robot: a fight replay covered the Gift picker's Select all / Cancel). A queued replay may load pets first, so a
@@ -2625,7 +2639,7 @@
    * crit 5+⌊luck/4⌋ %, dodge ⌊zoom/5⌋ % (defender's zoom), first strike zoom + d10. Breed numbers follow breedChild/breed. No win % is shown. */
   function irqCompare(w, x) { var A = w.byId[x.a], B = w.byId[x.b]; if (!A || !B) return ''; var K = ['vigor', 'spark', 'grit', 'zoom', 'luck'];
     var pw = function (p) { return K.reduce(function (t, k) { return t + (p.stats[k] || 0); }, 0); };
-    var gear = function (p) { return V.wornOf(w, p.id).map(function (g) { var it = (V.GEAR_BY_ID || {})[g.item]; return { slot: g.slot, label: it ? it.label : (g.label || g.item), tier: it ? it.tier : (g.legendary ? 3 : (g.tier || 0)) }; }); };
+    var gear = function (p) { return V.wornOf(w, p.id).map(function (g) { var it = (V.GEAR_BY_ID || {})[g.item]; return { slot: g.slot, label: it ? it.label : (g.label || g.item), tier: g.tier != null ? g.tier : it ? it.tier : (g.legendary ? 3 : 0) }; }); }; /* g.tier: the piece's own record (the Gear Audit re-tiered some pieces; GEAR_BY_ID keeps the original list) */
     var best = function (p) { return K.reduce(function (m, k) { return p.stats[k] > p.stats[m] ? k : m; }, K[0]); };
     var hp = function (p) { return 40 + p.stats.vigor * 2 + p.stats.grit + p.stage * 6; }, gp = function (p) { return gear(p).reduce(function (t, g) { return t + 1 + g.tier * 2; }, 0); };
     function col(p, o, who) { var g = gear(p), grip = g.filter(function (q) { return q.slot === 'hand'; })[0], h = '<div class="irqcol' + (window.V2FightTag && V2FightTag.mine(p) ? ' fme' : '') + '"><div class="small muted">' + (window.V2FightTag && x.kind === 'fight' ? V2FightTag.html(p, o) : who) + '</div><canvas width="32" height="32" class="sprite" data-irqp="' + p.id + '"></canvas><div><b>' + esc(p.name) + '</b> <span class="muted">#' + p.id + '</span></div><div class="chips">' + tierPill(p.tier, p) + '<span class="chip">' + esc(spLabel(p)) + '</span><span class="chip stg">' + p.stageName + '</span><span class="chip pow"' + ptA(p) + '>⚡ ' + pw(p) + '</span></div>' +
@@ -2643,7 +2657,7 @@
       var sp = A.species === B.species && !hyb ? 'Same species: the egg is ' + esc(spLabel(A.species)) + ' with a bred-true bonus (+3 to one stat 50%, pattern 30% or eyes 20%).' : (hyb && V.hybrid3On && V.hybrid3On(tip + 1) ? 'Hybrid parent: the egg is always a hybrid (the same mix, another mix of these species, or a three-way mix when three or more species are involved); a hybrid keeps each parent\'s best stat.' : 'Different species' + (hyb ? ' (hybrid parent)' : '') + ': a hybrid ' + (tip >= 971674 ? '68.4773435%' : '') + ' of the time (a hybrid keeps each parent\'s best stat); otherwise one parent\'s species.');
       out += '<p class="small">' + sp + '</p><p class="small"><b>Baby stats</b> (parent average ±2, min 1): ' + K.map(function (k) { var m = Math.round((A.stats[k] + B.stats[k]) / 2); return k + ' ' + Math.max(1, m - 2) + '–' + (m + 2); }).join(' · ') + '. Carried stats can raise the floor.</p>'; }
     return out; }
-  function irqNext() { if (irqCur || !IRQ.length) return; if (($('confirmBox') && $('confirmBox').classList.contains('on')) || animM.el) return setTimeout(irqNext, 1500);
+  function irqNext() { if (irqCur || !IRQ.length) return; if (($('confirmBox') && $('confirmBox').classList.contains('on')) || animM.el || (window.XcpDock && XcpDock.sceneUp && XcpDock.sceneUp('#inReqBox'))) return setTimeout(irqNext, 1500); /* Dec 6 2026: a request waits for any other pop-up (one at a time) */
     var x = irqCur = IRQ.shift(); irqMark(x.k); var box = $('inReqBox');
     if (!box) { box = document.createElement('div'); box.id = 'inReqBox'; box.className = 'reveal'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'irqTitle'); document.body.appendChild(box); }
     var btn = (document.querySelector('#motelReqs ' + x.sel) || document.querySelector('#fPending ' + x.sel));

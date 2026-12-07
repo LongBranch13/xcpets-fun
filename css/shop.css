@@ -120,3 +120,11 @@
 #shModal .sh-art{position:relative;z-index:4}
 .sh-sp{display:flex;align-items:center;justify-content:center}
 .sh-modal .box .sh-x{position:sticky;top:0;float:right;z-index:6;margin:-8px -8px 4px 8px;min-width:40px;min-height:40px;background:#100E14;border:3px solid #FAFAF5;color:#FAFAF5;font:16px/1 monospace;cursor:pointer} /* audit U1: every shop pop-up has a close button */
+/* sell sheet (Dec 3 2026, Motel + Spam City proposal 4): Token -> Tie -> List bar, price chips, "pick up where you stopped" */
+.sh-sbar{display:flex;gap:4px;list-style:none;margin:0 0 10px;padding:0;counter-reset:none}
+.sh-sbar li{flex:1;text-align:center;padding:5px 4px;border:2px solid #000;background:#2a2a33;color:#bbb;font:700 12px/1.3 system-ui,sans-serif}
+.sh-sbar li.sh-sb-done{background:#7df37a;color:#071a07}.sh-sbar li.sh-sb-now{background:#ffe14d;color:#111}
+.sh-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.sh-chip{padding:4px 10px;border:2px solid #000;border-radius:999px;background:#fff;color:#111;font:800 13px/1.3 system-ui,sans-serif;cursor:pointer}
+.sh-chip.on{background:#ffe14d}
+.sh-resume{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border:2px solid #000;background:#e8f5ec;color:#111;font-size:14px}

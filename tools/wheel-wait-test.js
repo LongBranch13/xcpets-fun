@@ -18,8 +18,10 @@ ok(shop.includes('You can keep using the shop.'), 'the panel says the shop stays
 ok(anim.includes('tap to skip') && /prefers-reduced-motion/.test(anim) && anim.includes('function play'), 'landing overlay still plays, skips on tap, and keeps reduced motion');
 const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
 ok(require('crypto').createHash('md5').update(fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'))).digest('hex') === RULES_MD5, 'js/v2-rules.js MD5 is ' + RULES_MD5);
-const changed = cp.execSync('git diff --name-only origin/main', { cwd: ROOT, encoding: 'utf8' });
-ok(!/pet-core\.js|real-core\.js|game-core\.js|v2-wheel-anim\.js/.test(changed), 'other rule files and the landing animation are not in the diff'); /* Dec 3 2026: burn-core.js (pre-sign checker, not a rule file) left this list */
+/* grok-audit (Dec 3 2026): was a `git diff origin/main` name guard that went red on any later PR touching a file named like a rule file
+ * (deleting the unused ljs/pet-core.js). The rule files are the pinned ones: check those by their pin instead. */
+const PIN = require('./lib/rules-pin').PIN;
+ok(Object.keys(PIN).every(f => require('crypto').createHash('md5').update(fs.readFileSync(path.join(ROOT, f))).digest('hex') === PIN[f]), 'the other rule files match their pins');
 
 function dom() {
   const byId = {};

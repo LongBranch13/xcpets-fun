@@ -1,0 +1,29 @@
+{
+ "_about": [
+  "The XCPETS voice sheet (Dec 6 2026, art tools): how the game and HatchBot write. Shown on studio.html.",
+  "tools/voice-test.js fails when a page, script or HatchBot line uses a word under never. Add a line here when Jake settles a word."
+ ],
+ "tone": [
+  "Meme first: short punchy lines, Bangers headlines, pixel labels, Comic Neue body. Never lose the meme style.",
+  "Plain words a new player gets on the first read. Say what happens, then what it costs.",
+  "Before any burn, show the XCPETS cost and what the player gets. Burned XCPETS are gone forever.",
+  "Every game number on a help page comes from the rules (data-cost / data-rv), never typed by hand.",
+  "HatchBot: based, smug, a bit mysterious. Opens with 🗿 gm. Shows the smugness, never announces it. Never price talk, never names a hidden find."
+ ],
+ "names": [
+  { "say": "XCPETS", "about": "the game and the token" },
+  { "say": "Gooby's", "about": "Gooby's No-Tail Motel, where pets breed" },
+  { "say": "Egg, Hatchling, Juvenile, Adult, Elder, Mythic", "about": "the six stages, in that order" },
+  { "say": "egg or hatchling", "about": "a young pet" },
+  { "say": "Common, Uncommon, Rare, Legendary", "about": "rarity tiers (gold = Legendary)" },
+  { "say": "Cold Storage", "about": "where a community pet goes at Mythic" },
+  { "say": "Discard", "about": "permanent, on-chain; discarded pets never show in counts or nags" },
+  { "say": "burn", "about": "every paid action; never 'buy' or 'spend'" }
+ ],
+ "never": [
+  { "word": "Goody's", "match": "\\bgood(y|ie)'?s\\b", "use": "Gooby's", "why": "Jake, Dec 5 2026" },
+  { "word": "baby pet", "match": "\\bbaby (pets?|stage)\\b", "use": "egg or hatchling", "why": "Jake, Dec 5 2026: young pets are never 'baby'" },
+  { "word": "egg box pets", "match": "\\begg[- ]box pets?\\b", "use": "pets (no such category)", "why": "Jake, Nov 22 2026" },
+  { "word": "guaranteed profit", "match": "\\bguaranteed (profits?|gains|returns?)\\b", "use": "nothing: no price promises", "why": "burns are play, not investments (HatchBot post guard). Meme names like the To the Moon gear are fine" }
+ ]
+}

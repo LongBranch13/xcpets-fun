@@ -6,7 +6,7 @@
   'use strict';
   var STATS = ['vigor', 'spark', 'grit', 'zoom', 'luck'];
   /* [value, label]: clear fun labels, pixel-game style */
-  var SORTS = [['new', '🆕 Newest first'], ['old', '🦴 Oldest first'], ['num', '#️⃣ Pet #'], ['name', '🔤 Name A-Z'], ['tier', '💎 Rarest first'], ['stage', '🌱 Biggest stage'],
+  var SORTS = [['new', '🆕 Newest first'], ['old', '🦴 Oldest first'], ['num', '#️⃣ Pet #'], ['name', '🔤 Name A-Z'], ['tier', '💎 Rarest first'], ['bestleg', '👑 Best Legendaries'], ['stage', '🌱 Biggest stage'],
     ['vigor', '💪 Most Vigor'], ['spark', '✨ Most Spark'], ['grit', '🪨 Most Grit'], ['zoom', '💨 Most Zoom'], ['luck', '🍀 Most Luck'],
     ['power', '⚡ Total stats'], ['wins', '🏆 Most wins'], ['gear', '🎽 Most gear']];
   function stat(p, k) { return Number(p && p.stats && p.stats[k]) || 0; }
@@ -22,6 +22,7 @@
       case 'old': return function (p) { return -(born(p) * 1e6 + p.id); };
       case 'num': return function (p) { return -p.id; };
       case 'tier': return function (p) { return root.XcFind ? root.XcFind.rank(p) : (p.tier || 0); }; /* Dec 6 2026 audit: one rarity order (js/xc-find.js): Mythic God, God, Mythic, Legendary..Common */
+      case 'bestleg': return function (p) { return ((p.tier || 0) >= 3 ? 1e7 : 0) + (p.tier || 0) * 1e5 + total(p); }; /* breed-endgame (Dec 4 2026): Legendaries first, strongest (total stats) first; then the rest by rarity, then stats. The breeder's shelf. */
       case 'stage': return function (p) { return (p.stage || 0) * 1e9 + (Number(p.care) || 0); };
       case 'power': return total;
       case 'wins': return function (p) { return Number(p.wins) || 0; };

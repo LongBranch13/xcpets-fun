@@ -15,12 +15,12 @@ on:
   pull_request:
     # 'closed' only joins the concurrency group above so a merged or closed PR cancels its run still going (the job skips it), Dec 3 2026.
     types: [opened, synchronize, reopened, closed]
-    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', 'tools/price-truth/**', '.github/workflows/wallet-ladder.yml']
   # Merge line (Dec 4 2026): main is checked after merges (one waiting run at a time, so merges that land meanwhile are checked
   # together) and every night, with the report-only big-wallet jobs that pull requests no longer run.
   push:
     branches: [main]
-    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', '.github/workflows/wallet-ladder.yml']
+    paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/wallet-ladder/**', 'tools/price-truth/**', '.github/workflows/wallet-ladder.yml']
   schedule:
     - cron: '47 8 * * *'
   workflow_dispatch:
@@ -64,7 +64,8 @@ jobs:
       # slow taps it found on its first PR run are fixed (Jake chose this Dec 4 2026, PR 510: Motel PICK THIS PAIR, Shop Refresh, Rare Room
       # season bar); the fix puts it back on pull requests.
       matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":false},{"name":"biggest","lane":16,"rungs":"biggest","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true}]') }}
+          # price truth (Dec 3 2026, G Money saw the Ark at its launch price while his page loaded): the 'prices' row (tools/price-truth/run.js)
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"prices","lane":16,"rungs":"keen,new","big":false,"price":true}]' || '[{"name":"small","lane":16,"rungs":"new,gone,one,small","big":false},{"name":"middle","lane":17,"rungs":"hundred,keen","big":false},{"name":"huge","lane":18,"rungs":"huge","big":false},{"name":"biggest","lane":16,"rungs":"biggest","big":false},{"name":"giant","lane":17,"rungs":"giant,biggest","big":false,"giant":true},{"name":"bigload","lane":17,"rungs":"huge,biggest","big":false,"load":true},{"name":"cemetery","lane":18,"rungs":"owner","big":false,"cem":true},{"name":"taps-giant","lane":18,"rungs":"giant","big":false,"giant":true,"taps":true},{"name":"taps-gmoney","lane":16,"rungs":"biggest","big":false,"giant":true,"taps":true},{"name":"prices","lane":16,"rungs":"keen,new","big":false,"price":true}]') }}
     name: ladder (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -90,6 +91,9 @@ jobs:
       - name: Press the cemetery as the owner's wallet at 4x CPU, published world and whole game (blocks a merge)
         if: matrix.cem
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/cemetery-check.js --rungs ${{ matrix.rungs }} --cpu 4 --json ladder-${{ matrix.name }}/cemetery.json
+      - name: Every price right at every moment of loading (blocks a merge)
+        if: matrix.price
+        run: CHROME=$(which google-chrome || which chromium) node --max-old-space-size=6000 tools/price-truth/run.js --rungs ${{ matrix.rungs }} --json ladder-${{ matrix.name }}/prices.json
       - name: Giant wallets at phone speed, a returning player's Discard pile, idle time; no page may get slower (blocks a merge)
         if: matrix.giant && !matrix.taps
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --pages play.html,cemetery.html,breed.html,fight.html,raid.html,shop.html,index.html,pet.html?id=MINE --sizes phone --cpu 4 --idle 15 --returning --baseline tools/wallet-ladder/giant-baseline.json --out ladder-${{ matrix.name }}
@@ -100,7 +104,7 @@ jobs:
         if: matrix.taps
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/tap-check.js --rungs ${{ matrix.rungs }} --cpu 4 --returning --why --page-secs 150 --max-taps 45 --json ladder-${{ matrix.name }}/taps.json
       - name: Open every page as each wallet
-        if: '!matrix.load && !matrix.cem && !matrix.giant'
+        if: '!matrix.load && !matrix.cem && !matrix.giant && !matrix.price'
         run: CHROME=$(which google-chrome || which chromium) node tools/wallet-ladder/run.js --rungs ${{ matrix.rungs }} --shots --out ladder-${{ matrix.name }}
       - if: always()
         uses: actions/upload-artifact@v4
