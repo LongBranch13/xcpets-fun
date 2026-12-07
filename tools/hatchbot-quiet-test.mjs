@@ -32,6 +32,34 @@ const breed = (k, at, ids, egg) => ({ key: k, at, prio: 2, text: '', motel: { id
   out = A.motelRoundup([], S, w, V, 172, seen);
   ok('a lone breed still gets the IT\'S A MATCH text', out.length === 1 && /IT'S A MATCH/.test(out[0].text));
 }
+{ /* breed-ask ping (Dec 6 2026, Jake chose "All three"): asks ride in the Motel roundup, never their own post */
+  const ask = (k, at, ids) => ({ key: k, at, prio: 1, text: '', motel: { ask: true, ids } });
+  const S = {}, seen = new Set(), wa = Object.assign({}, w, { breedReqs: [{ a: 3, b: 4, used: true }] });
+  let out = A.motelRoundup([ask('a1', 100, [1, 2])], S, wa, V, 100, seen);
+  ok('a breed ask is held for the roundup', out.length === 0 && S.motel.length === 1 && seen.has('a1'));
+  out = A.motelRoundup([], S, wa, V, 136, seen);
+  ok('asks alone make one small 💌 roundup', out.length === 1 && /Waiting at Gooby's: P2 #2.*got an ask from P1 #1/.test(out[0].text) && !/MOTEL ROUNDUP/.test(out[0].text) && out[0].capFree);
+  out = A.motelRoundup([ask('a2', 140, [3, 4]), breed('b9', 141, [1, 2], 10)], S, wa, V, 140, seen);
+  out = A.motelRoundup([], S, wa, V, 176, seen);
+  ok('an answered ask is left out, the breed still posts', out.length === 1 && /IT'S A MATCH/.test(out[0].text) && !/Waiting at Gooby/.test(out[0].text));
+  const many = [5, 6, 7, 8, 9].map(i => ask('m' + i, 180, [1, 2]));
+  out = A.motelRoundup(many.concat([breed('b10', 181, [3, 4], 11)]), S, w, V, 180, seen); out = A.motelRoundup([], S, w, V, 216, seen);
+  ok('asks join a breed roundup, at most 3 named', out.length === 1 && /IT'S A MATCH/.test(out[0].text) && /Waiting at Gooby's/.test(out[0].text) && /\(\+2 more\)/.test(out[0].text));
+  ok('a dead pet\'s ask is dropped', (() => { const S2 = {}, wd = { byId: Object.assign({}, w.byId, { 2: Object.assign(pet(2, 'doge'), { dead: true }) }) };
+    A.motelRoundup([ask('d1', 100, [1, 2])], S2, wd, V, 100, new Set()); return A.motelRoundup([], S2, wd, V, 136, new Set()).length === 0; })());
+}
+{ /* feral zombies: one small post per turn, read from the rules' own zombie clocks */
+  const Z = { id: 5, name: 'Rot', species: 'pepe', owner: 'x', zombie: { feralAt: 150 } };
+  const wz = { byId: Object.assign({}, w.byId, { 5: Z }), pets: [], log: [], cem: { zombies: [5, 5] } };
+  const Vz = Object.assign({}, V, { _liveAt: (ww, p, b) => { p.feral = b >= p.zombie.feralAt; } });
+  const fer = (from, tip) => A.collect(Vz, wz, tip, from).filter(e => /^feral-/.test(e.key));
+  ok('no post before it turns feral', fer(100, 149).length === 0);
+  const f = fer(149, 160);
+  ok('one feral post when it turns', f.length === 1 && f[0].key === 'feral-5-150' && /FERAL|OPEN SEASON/.test(f[0].text) && f[0].prio < 4);
+  ok('never posted again on later runs', fer(160, 170).length === 0);
+  Z.zombie.end = { kind: 'crumble' };
+  ok('a crumbled zombie is not feral news', fer(149, 160).length === 0);
+}
 { /* caps */
   const S = {}, seen = new Set(), H = 36e5, small = (k) => ({ key: k, at: 1, prio: 3, text: k }), big = (k) => ({ key: k, at: 1, prio: 5, text: k });
   let out = A.capSmall([small('a'), small('b'), small('c'), small('d'), big('M1')], S, seen, 0);

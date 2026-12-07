@@ -19,7 +19,7 @@ ok(/Catching up/.test(statusLine({ tip: 977120, chainTip: 977131, view: true, ve
 ok(/Catching up/.test(statusLine({ tip: 977125, chainTip: 977131, view: false, verified: false })), 'a chain copy 6 behind: still Catching up (unchanged)');
 ok(/Saved copy/.test(statusLine({ tip: 977130, chainTip: 0, view: true, verified: false })), 'tip unknown: still Saved copy');
 ok(/Up to date<\/span> · block 977,131$/.test(statusLine({ tip: 977131, view: true, verified: false }, 0, 977132)), 'tip from the server health check: Up to date');
-ok(/Up to date.*6 newer blocks in the next update/.test(statusLine({ tip: 977131, view: true, verified: false }, 0, 977137)), '6 behind (normal between server builds): Up to date, names the coming blocks');
+ok(/Up to date.*6 newer blocks come in the next update.*updating…/.test(statusLine({ tip: 977131, view: true, verified: false }, 0, 977137)), '6 behind (normal between server builds): Up to date, says updating… (the count in the hover)');
 ok(/Catching up/.test(statusLine({ tip: 977120, view: true, verified: false }, 0, 977137)), '17 behind: Catching up');
 ok(/Saved copy/.test(statusLine({ tip: 977130, chainTip: 977131, view: false, verified: false })), 'a stale chain copy (not the published world) is still Saved copy');
 ok(/Live/.test(statusLine({ tip: 977131, chainTip: 977131, view: true, verified: true })), 'checked: Live');

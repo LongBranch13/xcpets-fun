@@ -238,3 +238,22 @@
   root.classList.add('cs-on'); draw(); kick();
   window.V2ShopScene = { act: act, openBinder: openBinder, _st: ST };
 })();
+/* shop-wait-timeout (Dec 6 2026, playthrough audit: "List my pet" sat on "One moment, reading the newest blocks" forever when the read hung).
+ * Display only: js/v2-sales.js (a pinned rules file) opens that wait window; this watches it, and after 15 s still waiting says so in plain words
+ * with Try again (shuts the window and presses the button the player pressed, which waits again or opens the window if the read has landed) and Close.
+ * Nothing is sent from here; a late read still opens the window by itself, as before. */
+(function () {
+  'use strict';
+  var m = document.getElementById('shModal'); if (!m || !window.MutationObserver) return;
+  var last = null, lastT = 0, cand = null, timer = 0, WAIT = 15000;
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('button,a,[role="button"]'); if (b && !m.contains(b)) { last = b; lastT = Date.now(); } }, true);
+  function waiting() { return m.style.display !== 'none' && /🛒 One moment/.test(m.textContent || ''); }
+  function slow() { timer = 0; if (!waiting() || m.querySelector('[data-shslow]')) return; var box = m.querySelector('.box') || m, p = document.createElement('div'); p.setAttribute('data-shslow', '1');
+    p.innerHTML = '<p class="sh-warn">This is taking longer than usual: the newest blocks are slow to load right now. Nothing was sent.</p>' +
+      (cand ? '<button type="button" class="sh-btn" data-shretry>⟳ Try again</button> ' : '<p class="sh-hint">Close this and press the button again in a moment.</p>') + '<button type="button" class="sh-btn" data-close>Close</button>';
+    box.appendChild(p); var r = p.querySelector('[data-shretry]'), b = cand;
+    if (r) r.onclick = function (e) { e.stopPropagation(); m.style.display = 'none'; if (b && b.isConnected) setTimeout(function () { b.click(); }, 50); }; }
+  new MutationObserver(function () { if (waiting()) { if (!timer && !m.querySelector('[data-shslow]')) { cand = last && Date.now() - lastT < 2000 ? last : null; /* only the press that opened this wait */ timer = setTimeout(slow, WAIT); } } else if (timer) { clearTimeout(timer); timer = 0; } })
+    .observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+  window.V2ShopWait = { ms: WAIT, check: slow };
+})();
