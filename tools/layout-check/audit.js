@@ -164,5 +164,22 @@
         var r = e.getBoundingClientRect(); if (r.right <= b.l + 1 || r.left >= b.r - 1 || r.bottom <= b.t + 1 || r.top >= b.b - 1) return;
         if (zIn(e, box) >= oz) add('speech-covered', e, 'draws over a speech bubble in ' + name(box)); }); });
   });
+  /* 6. floating pieces covering each other (Dec 7 2026, Jake: the wallet bar sat on the "3 eggs are hatching" card). Every shown element
+   * pinned to the screen (position fixed, not inside another fixed one) that is not a full-screen layer, a sheet or a decoration (pointer-events
+   * none) must not overlap another such piece. js/v2-header.js #xcDock stacks the bottom ones; the top header and open sheets are left out. */
+  (function () {
+    var fl = [];
+    Array.prototype.forEach.call(document.body ? document.body.querySelectorAll('*') : [], function (e) {
+      var cs = getComputedStyle(e); if (cs.position !== 'fixed' || cs.pointerEvents === 'none') return;
+      for (var p = e.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).position === 'fixed') return;
+      if (!shown(e) || e.closest('header') || (e.getAttribute('role') === 'dialog' && e.getAttribute('aria-modal') === 'true')) return;
+      var r = e.getBoundingClientRect(); if (r.width >= W * 0.95 && r.height >= H * 0.5) return; /* full-screen layers and sheet backdrops */
+      if (r.bottom <= 0 || r.top >= H || r.right <= 0 || r.left >= W) return;
+      fl.push({ e: e, r: r }); });
+    for (var i = 0; i < fl.length; i++) for (var j = i + 1; j < fl.length; j++) { var a = fl[i], b = fl[j];
+      if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      var x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (x > 4 && y > 4) add('floating-overlap', a.e, 'covers ' + name(b.e) + ' (' + Math.round(x) + 'x' + Math.round(y) + ' px)'); }
+  })();
   return out;
 })()
