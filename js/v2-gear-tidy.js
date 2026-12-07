@@ -41,7 +41,7 @@
   function pend(me) { try { return (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(me) : []).map(function (x) { return x.tag; }); } catch (e) { return []; } }
   var T = { open: false, res: null, tip: 0, after: null };
   function sheet() { var o = $('gtSheet'); if (o) return o; o = document.createElement('div'); o.id = 'gtSheet'; o.className = 'gt-ov'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Clean up my gear');
-    o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('[data-gtclose]')) close(); var g = e.target.closest('[data-gtgo]'); if (g) go(+g.getAttribute('data-gtgo')); });
+    o.addEventListener('click', function (e) { var t = /** @type {Element} */ (e.target); if (t === o || t.closest('[data-gtclose]')) close(); var g = t.closest('[data-gtgo]'); if (g) go(+g.getAttribute('data-gtgo')); });
     document.body.appendChild(o); return o; }
   function close() { var o = $('gtSheet'); if (o) o.remove(); T.open = false; document.removeEventListener('keydown', onKey); }
   function onKey(e) { if (e.key === 'Escape') close(); }
