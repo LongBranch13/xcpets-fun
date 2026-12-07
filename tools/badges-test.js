@@ -29,6 +29,7 @@ t('OG BACKER from the XCPETS.FUN.D balance list', () => { const addr = Object.ke
   assert(L.some(b => b.id === 'og-backer' && b.rarity === 'legendary')); assert(!r.byAddr.bc1qzero);
   assert(fs.existsSync(path.join(ROOT, B.img({ id: 'og-backer' })))); assert(!Object.values(r1.byAddr).flat().some(b => b.id === 'og-backer')); });
 t('recap line', () => assert(/^Badges: \d+ held by \d+ wallets/.test(B.recapLine(r1, snap.tip - 144))));
+t('ZOMBIE HUNTER: a pet\'s won hunts (p.zHunts), tiers at 1, 5 and 25, with art', () => { const P = w.pets.find(p => p.owner && !p.released && !p.dead && !(p.art && p.art.community)); /* fixture-ok: any owned pet; zHunts is set by hand */ const was = P.zHunts; const hb = n => { P.zHunts = n; return (B.compute(w, snap.rows, V).byPet[P.id] || []).find(b => b.id === 'zombie-hunter'); }; assert(!hb(0)); const b1 = hb(1), b5 = hb(5), b25 = hb(25); P.zHunts = was; assert(b1 && b1.tier === 0 && b5.tier === 1 && b25.tier === 2 && b25.n === 25); [b1, b5, b25].forEach(b => assert(fs.existsSync(path.join(ROOT, B.img(b))), B.img(b))); });
 const n = {}; Object.values(r1.byAddr).flat().forEach(b => n[b.id] = (n[b.id] || 0) + 1);
 console.log('wallets with badges', Object.keys(r1.byAddr).length, JSON.stringify(n)); console.log(B.recapLine(r1, snap.tip - 144));
 console.log('ALL PASS (' + pass + ')');

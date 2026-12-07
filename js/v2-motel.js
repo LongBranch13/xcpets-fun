@@ -250,7 +250,15 @@
     var pk = ''; if (pend) { var ks = Object.keys(pend); if (ks.length) pk = ks.sort().join(','); }
     var k = (tip || 0) + '|' + (owner || '') + '|' + (selA == null ? '' : selA) + '|' + pk + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + (w.pets ? w.pets.length : 0); /* one-search (Nov 24 2026): a looked-up pet is pushed into this same world object, so the cache must notice it (it used to keep the old partner list, and the pet never showed) */
     if (PK.w === w && PK.k === k && PK.v) return PK.v;
-    PK = { w: w, k: k, v: V.breedPicker(w, owner, tip, selA, pend) }; return PK.v; }
+    /* pair-pick-fast (Dec 7 2026): picking a pair changed parent A, and breedPicker walked every living pet again (~0.4 s at phone speed on a
+     * 100,000-pet wallet). The part that doesn't depend on parent A (each pet's breedable reason) is kept per world / tip / owner; a new parent A
+     * only adds the rules' own pair checks on top, in the same order as V2Rules.breedPicker (already parent A, kinWhy, resPairWhy). */
+    var bk = k.replace(/^([^|]*\|[^|]*\|)[^|]*/, '$1'), base = PB.w === w && PB.k === bk && PB.v ? PB.v : null;
+    if (!base) { base = V.breedPicker(w, owner, tip, null, pend); PB = { w: w, k: bk, v: base }; }
+    if (selA == null || !V.kinWhy || !V.resPairWhy || !V.breedV2On) { PK = { w: w, k: k, v: selA == null ? base : V.breedPicker(w, owner, tip, selA, pend) }; return PK.v; }
+    var PA = w.byId[selA], sa = String(selA), t1 = (tip || 0) + 1, kinOn = !!(PA && V.breedV2On(t1));
+    PK = { w: w, k: k, v: { mine: base.mine, partners: base.partners.map(function (x) { var p = x.p, r = x.why; if (!r && String(p.id) === sa) r = 'already parent A'; if (!r && kinOn) r = V.kinWhy(PA, p); if (!r && PA) r = V.resPairWhy(PA, p, t1); return { p: p, why: r || null }; }) } }; return PK.v; }
+  var PB = { w: null, k: '', v: null };
   /* One newest-first list of bred pets per world. The guest book, Gooby's facts and the other-room windows used to each sort every egg. */
   var bredMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null, bredFallback = null;
   function bredKids(w) { if (!w) return []; var hit = bredMap ? bredMap.get(w) : (bredFallback && bredFallback.w === w ? bredFallback.v : null); if (hit) return hit;

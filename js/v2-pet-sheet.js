@@ -54,6 +54,11 @@
     ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
     ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'ArrowLeft' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { e.preventDefault(); step(-1); } else if (e.key === 'ArrowRight' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { e.preventDefault(); step(1); } });
     swipe($('psSheet'));
+    /* Escape (Dec 7 2026, My Pets leftovers): the key above only reached the sheet while focus was inside it; after a tap on the backdrop's
+     * edge, the sprite canvas or a scroll, focus sat on the page and Esc did nothing. Now Esc closes it from anywhere, unless a sheet that
+     * opened on top of it (the confirm sheet, a dialog) is the one Esc is for. */
+    d.addEventListener('keydown', function (e) { if (!st.open || e.defaultPrevented || (e.key !== 'Escape' && e.key !== 'Esc')) return; var cb = $('confirmBox');
+      if ((cb && cb.classList.contains('on')) || d.querySelector('dialog[open]')) return; e.preventDefault(); close(); });
     root.addEventListener('popstate', function () { if (st.open) { st.pushed = false; close(true); } }); }
   function swipe(el) { var x0 = null, y0 = 0; el.addEventListener('pointerdown', function (e) { if (e.target.closest('a,button,summary,input')) return; x0 = e.clientX; y0 = e.clientY; });
     el.addEventListener('pointerup', function (e) { if (x0 == null) return; var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); });
@@ -123,9 +128,11 @@
       '<div class="ps-chips">' + chips(w, p) + '</div>' +
       '<div class="ps-need" role="status">' + P.need + '</div>' + main +
       '<div class="ps-tiles">' + P.tiles + '</div>' +
+      (root.V2HybParts && p.art && p.art.hybrid ? '<div class="ps-hyb" id="psHyb"></div>' : '') + /* who gave what (I084, Dec 7 2026): a hybrid's parts by parent, under the buttons (js/v2-hyb-parts.js) */
       (u.statBars ? '<details class="ps-stats"><summary>Stats</summary><div class="statbox">' + u.statBars(p) + '</div></details>' : '') +
       '<div class="ps-foot"><a href="pet.html?id=' + p.id + '" data-ps="page">Full card →</a>' + (P.mine && u.toggleKeep ? '<button type="button" data-ps="keep" aria-pressed="' + kept + '">' + (kept ? '★ Kept' : '☆ Keep') + '</button>' : '') + (canDiscard ? '<button type="button" class="ps-disc" data-ps="discard">Discard</button>' : '') + '</div>';
     var cv = $('psCv'), R = root.V2Render; if (cv && R && R.lazy && R.petFrames) R.lazy(cv, function () { return R.petFrames(p, w); });
+    if ($('psHyb')) try { V2HybParts.mount($('psHyb'), p, w, $('psCv')); } catch (eH) { $('psHyb').hidden = true; }
     var art = $('psArt'); if (art) { var hop = function () { cv.classList.remove('ps-hop'); void cv.offsetWidth; cv.classList.add('ps-hop'); say(art, p); try { if (root.V2Sfx && V2Sfx.blip) V2Sfx.blip(); } catch (e) { } };
       art.onclick = hop; art.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hop(); } }; }
     sh.onclick = function (e) { var b = e.target.closest('[data-ps]'); if (!b) return; var k = b.getAttribute('data-ps');
