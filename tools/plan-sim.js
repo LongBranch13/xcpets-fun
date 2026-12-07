@@ -32,8 +32,30 @@ const PLANNERS = {
   feedQueue: (me) => V.feedQueue(w, me, null, nb) || [],
   feedRuns: (me) => V.feedRunsQueue(w, me, null, nb) || [],
   /* Cemetery: feed my first living zombie N of my on-chain discards, as the meal sheet does (fewest burns of count / runs / id lists) */
-  zMeal30: (me) => zMeal(me, 30), zMeal500: (me) => zMeal(me, 500)
+  zMeal30: (me) => zMeal(me, 30), zMeal500: (me) => zMeal(me, 500),
+  /* Cemetery altar: seance on the easiest grave I can raise with N of my discards as the slider picks them (count order), and a hand pick
+   * (every 3rd offerable pet, not count order) that falls back to runs / id lists, as js/v2-cemetery-altar.js plans() does */
+  seance12: (me) => seance(me, 12, false), seance60: (me) => seance(me, 60, false), seanceHand: (me) => seance(me, 30, true),
+  /* Resurrection pledges (pet:rr) on my first living zombie, ripe last */
+  rpl20: (me) => zKind(me, 'rpl', 20),
+  /* Meat Grinder: the page's grindPlan, all / 100 / keep Rare+ */
+  grind: (me) => grindP(me, 0, null), grind100: (me) => grindP(me, 100, null), grindKeepR: (me) => grindP(me, 0, 1)
 };
+function cemPlans(me, kind, id, ids) { if (!ids.length) return []; const num = (a, z) => a - z;
+  const chunks = list => { const res = []; let cur = []; list.forEach(x => { const t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind === 'seance' ? 'seance' : kind, id, t, nb).ok) cur = t; else { res.push(cur); cur = [x]; } }); if (cur.length) res.push(cur); return res; };
+  const pc = chunks(ids.slice().sort(num)), cn = V.cemCountPlan(w, kind, id, ids, me, nb); if (cn && cn.length <= pc.length) return cn;
+  const rn = V.cemRunsPlan(w, kind, id, ids, me, nb); if (rn && rn.length <= pc.length) return rn;
+  return pc.map((ch, i) => V.cemPetAmount(w, V.cemPlan(w, kind === 'seance' && i < pc.length - 1 ? 'pledge' : kind, id, ch, nb), nb)); }
+function seance(me, n, hand) { const gs = V.cemGraves(w, nb, { raisable: true, sort: 'easiest' }); let G = null;
+  for (const g of gs) { if (!V.cemGraveWhy(w, w.byId[g.id], me, nb)) { G = g; break; } } if (!G) return [];
+  const by = V.cemCountPick(w, me, G.id, nb, 'seance'); let ids = [];
+  if (hand) { const all = [].concat(by[3], by[2], by[1], by[0]).filter((p, i) => i % 3 === 0); ids = all.slice(0, n).map(p => p.id); }
+  else for (let k = 3; k >= 0 && ids.length < n; k--) by[k].slice(0, n - ids.length).forEach(p => ids.push(p.id));
+  return cemPlans(me, 'seance', G.id, ids); }
+function zKind(me, kind, n) { const z = w.pets.find(p => p.owner === me && V.isZ(p) && !p.dead && !p.released && !(V.isMythicFed && V.isMythicFed(p))); if (!z) return [];
+  const by = V.cemCountPick(w, me, z.id, nb, kind), ids = []; for (let k = 0; k < 4 && ids.length < n; k++) by[k].slice(0, n - ids.length).forEach(p => ids.push(p.id));
+  return cemPlans(me, kind, z.id, ids); }
+function grindP(me, n, keep) { const v = V.grindPlan(w, me, nb, n || undefined, keep == null ? undefined : keep); return v && v.ok ? [{ tag: v.tag, amount: v.amount, petIds: v.ids }] : []; }
 function zMeal(me, n) { const z = w.pets.find(p => p.owner === me && V.isZ(p) && !p.dead && !p.released && !(V.isMythicFed && V.isMythicFed(p))); if (!z) return [];
   const rh = V.cemRplHeld ? V.cemRplHeld(w) : {}, tierOf = p => p.tier | 0;
   const cand = w.pets.filter(a => a.owner === me && a.hd === me && !a.dead && !a.released && !V.isZ(a) && a.id !== z.id && !rh[a.id] && !V.cemOfferWhy(w, a, me, nb))

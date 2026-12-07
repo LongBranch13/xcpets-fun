@@ -27,7 +27,7 @@ const rows0 = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || 
 /* fixtures age: the test plans at the tip for block tip+1 and checks tip+1..tip+3 as one chain day. When a chain day starts inside that window,
  * pets fed earlier today turn hungry at the roll, after the plan was made, and "nothing left to do" fails (Nov 27 2026, tip 977,740 = the last
  * block of day 6784). Start from the newest tip whose next three blocks share its chain day (at most 3 blocks back). */
-let tipD = tip0; while (V.day(tipD) !== V.day(tipD + 3)) tipD--;
+const tipD = require('./lib/live-pick').dayTip(V, tip0, 3);
 const rows = rows0.filter(r => r.block_index <= tipD), tip = tipD, nb = tip + 1;
 if (tip !== tip0) console.log('  tip ' + tip0 + ' is at a chain-day roll: testing from ' + tip);
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}); [nb, nb + 1, nb + 2].forEach(b => { if (!hashes[b]) hashes[b] = crypto.createHash('sha256').update('fake-block-' + b).digest('hex'); });
@@ -46,10 +46,15 @@ ok(/not set yet/.test(V.sendBlock(w, { tag: 'pet:dc:3' }, tip, { me: Object.keys
 /* 2. gate off: same as any unknown tag */
 /* Nov 28 2026: a wallet whose chores would make its FIRST Mythic gets a one-pet plan (V2Rules.firstMythicPets, tools/feed-landing-test.js);
  * this test wants a whole chores burn, so it plays a wallet without one. */
-const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), who = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.frEats(p, nb)).length, spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.frEats(p, nb)), nb).length))
+const said = o => !!(w.wagmi[o] && w.wagmi[o][V.day(nb)]), cands = Object.keys(owners).map(o => ({ o, eat: owners[o].filter(p => V.ownEats(p, o, nb)).length, /* the planner's own eater test: discarded pets never eat in chores (PR 512) */ spins: V.spinsLeft(w, o, nb), said: said(o) })).filter(x => !(V.firstMythicPets && V.firstMythicPets(w, x.o, owners[x.o].filter(p => V.frEats(p, nb)), nb).length))
   /* up to 400 eaters is preferred (a small plan), but the chain decides who has hungry pets: on Nov 29 2026 every wallet with a pet that
    * eats had 400+, so the picker fell to a wallet with none and "fed exactly the 0 planned pets" failed. Then the smallest wallet that eats wins. */
-  .sort((a, b) => (b.eat > 0) - (a.eat > 0) || (b.eat <= 400) - (a.eat <= 400) || a.said - b.said || (b.spins > 0) - (a.spins > 0) || (a.eat <= 400 ? b.eat - a.eat : a.eat - b.eat))[0];
+  .sort((a, b) => (b.eat > 0) - (a.eat > 0) || (b.eat <= 400) - (a.eat <= 400) || a.said - b.said || (b.spins > 0) - (a.spins > 0) || (a.eat <= 400 ? b.eat - a.eat : a.eat - b.eat));
+/* Dec 6 2026: a wallet can have pets that eat and still get a plan that feeds none (on CI's feed of that hour the picked wallet's plan was
+ * WAGMI only, "fed exactly the 0 planned pets"). Take the first wallet, in the order above, whose real chores plan feeds pets. */
+V._setDailyChoresActivation(nb);
+const who = cands.slice(0, 60).find(x => { const p = V.dailyChoresPlan(w, x.o, nb); return p && p.plans.some(q => (q.petIds || []).length); }) || cands[0];
+V._setDailyChoresActivation(null);
 console.log('  test wallet ' + who.o.slice(0, 10) + '…: ' + who.eat + ' pets that eat, ' + who.spins + ' saved spins, WAGMI today: ' + who.said);
 { const r1 = mk(nb, who.o, 1, 'pet:dc:3', 'g'), r2 = Object.assign({}, r1, { tag: hex('pet:zz:3') });
   const a = play([r1], nb + 1), b = play([r2], nb + 1), l = a.log.find(x => x.tx === r1.tx_hash);

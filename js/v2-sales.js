@@ -509,6 +509,10 @@
     return stt === 'sold' ? '<br>Sold' + (S.soldBlock ? ' at block ' + blk(S.soldBlock) : '') + (S.buyer === ME ? ' to you' : '') : stt === 'expired' ? '<br>Ended after block ' + blk(S.expire) + '. Nothing to cancel.'
       : stt === 'ended' ? '<br>Unlocked by the burn at block ' + blk(S.endBlock) + '.' : '<br>The pet or its token moved, so this listing ended.'; }
   /* shop-safety: "You have N open listings" for the connected wallet, on every tab (amount, coin, expiry, the existing cancel action). */
+  /* sell sheet: a listing stopped half way (token made, tie or order not sent yet) shows a "pick up where you stopped" line on every tab. */
+  function resumeLine() { if (!ME || !W) return ''; var a = pendAll(), L = Object.keys(a).map(function (k) { return W.byId[k]; }).filter(function (p) { return p && window.V2Own && V2Own.isLiving(p, ME) && V.sellStep(W, p, ME) !== 'list' && !V.saleListing(W, p.id, TIP + 1); });
+    if (!L.length) return ''; var p = L[0], pd = a[p.id];
+    return '<p class="sh-resume">⏸️ You stopped listing <b>' + esc(p.name || spName(p)) + ' #' + p.id + '</b> at step ' + (pd && pd.tieTx ? '3 (the DEX order)' : '2 (after the token)') + (L.length > 1 ? ' (+' + (L.length - 1) + ' more)' : '') + '. <button type="button" class="sh-btn" data-resume="' + p.id + '">Pick up here</button></p>'; }
   function openBanner(b) { if (!ME) return ''; var L = V.openListings(W, b).filter(function (S) { return S.seller === ME; }); if (!L.length) return '';
     return '<div class="sh-openbar" id="shOpenBar"><b>📋 You have ' + L.length + ' open listing' + (L.length === 1 ? '' : 's') + '</b><ul>' + L.map(function (S) { var p = W.byId[S.petId] || { id: S.petId }, o = orderOf(S);
       return '<li>#' + S.petId + ' ' + esc(p.name || '') + ' for <b class="sh-coin">' + esc(V.saleAmountText(S.asset, S.price)) + '</b> · ends after block ' + blk(S.expire) + ' (' + Math.max(0, S.expire - TIP) + ' blocks left) ' +
@@ -530,8 +534,8 @@
      * at the top (js/v2-places.js) are the only row. syncTop() gives them what the old row had: the current tab marked, the same count badges
      * (Buy = open listings, Sell = your open listings, Trade = trades for you) and in-place switching (no reload; see the click handler). */
     syncTop({ buy: all.length, sell: nSell, trade: nTrade, gift: null });
-    if (TAB === 'trade' || TAB === 'gift') { root.innerHTML = shelfNote() + openBanner(b) + (TAB === 'trade' ? tradeHtml(b) : giftHtml(b)); paint(); return; }
-    root.innerHTML = shelfNote() + openBanner(b) + (TAB === 'sell' ? '<div class="sh-bar"><button class="sh-btn" id="shSell">List my pet</button><span class="sh-hint">Every pet sells with its own 🎟 pet token. Your token travels to the buyer with the pet.</span></div>' : /* shop-dedupe-1103: the 'N of M pets in the binder · every pet sells with its own pet token' line is dropped: the Filters summary right
+    if (TAB === 'trade' || TAB === 'gift') { root.innerHTML = shelfNote() + resumeLine() + openBanner(b) + (TAB === 'trade' ? tradeHtml(b) : giftHtml(b)); paint(); return; }
+    root.innerHTML = shelfNote() + resumeLine() + openBanner(b) + (TAB === 'sell' ? '<div class="sh-bar"><button class="sh-btn" id="shSell">List my pet</button><span class="sh-hint">Every pet sells with its own 🎟 pet token. Your token travels to the buyer with the pet.</span></div>' : /* shop-dedupe-1103: the 'N of M pets in the binder · every pet sells with its own pet token' line is dropped: the Filters summary right
        * under it already says 'showing N of M', and the token sentence is in the Sell bar and the page footer. */
       '' +
       '<div id="shBinF">' + PF.html(fB, BINDER_F, { species: PF.species(all.map(function (x) { return x.p; })), count: others.length, total: all.length }) + '</div>' +
@@ -608,7 +612,7 @@
     modal('<h3>List my pet</h3><p class="sh-hint">Pick a pet. Pets in a fight, a breed request, a Rug Me ad or a pending gift/swap are locked and are not shown. Pets with a 🎟 token you hold list in one wallet window.</p>' + PF.html(fS, PICK_F, { species: PF.species(free), count: mine.length, total: free.length }) + '<div class="sh-pick">' +
       (mine.length ? '' : '<p>No free pets right now.</p>') + '</div><button class="sh-btn" data-close>Close</button>');
     pickPages(mine, function (p) { return '<button class="sh-pk" data-pick="' + p.id + '">' + card(p) + '</button>'; },
-      function (b) { b.onclick = function () { var p = W.byId[b.getAttribute('data-pick')]; viaChain(p, function () { sellPrice(p, 'XCPETS', '100'); }); }; });
+      function (b) { b.onclick = function () { var p = W.byId[b.getAttribute('data-pick')], ls = lastSale(p, 'XCPETS'); viaChain(p, function () { sellPrice(p, 'XCPETS', ls ? String(ls.price / 1e8) : '100'); }); }; }); /* the first price is the last sale of this kind when there is one */
     PF.bind($('shModal'), fS, 'sell', sellPick); }
   /* shop-safety (owner 5:22 AM CT Oct 24): amounts are typed in whole coins for BOTH XCPETS and XCP (decimals up to 8 places), converted
    * exactly to base units (1 coin = 100,000,000). SALE_MIN is unchanged in base units. LOW_FLOOR = the "are you sure" floor: under 10 XCPETS or
@@ -633,8 +637,23 @@
     if (bad) ask = 0;
     return { ask: ask, low: low, html: '<label>Coin <xc-select id="shAsset"><option' + (asset === 'XCPETS' ? ' selected' : '') + '>XCPETS</option><option' + (asset === 'XCP' ? ' selected' : '') + '>XCP</option></xc-select></label>' +
       '<label class="sh-amt">Amount <input id="shSticker" type="text" inputmode="decimal" autocomplete="off" value="' + esc(sticker) + '"> <b class="sh-coin">' + esc(asset) + '</b></label>' +
-      (bad ? '<p class="sh-warn">Type a number of ' + esc(asset) + ', up to 8 decimal places.</p>' : coinLine(p, asset, ask)) +
+      (bad && String(sticker == null ? '' : sticker).trim() === '' ? '<p class="sh-hint">Pick a price below or type one, in ' + esc(asset) + '.</p>' : bad ? '<p class="sh-warn">Type a number of ' + esc(asset) + ', up to 8 decimal places.</p>' : coinLine(p, asset, ask)) +
       (!bad && low ? '<p class="sh-warn">Minimum is 1 XCPETS or 0.00001 XCP.</p>' : !bad && isLow(asset, ask) ? lowWarn(asset) : '') }; }
+  /* sell sheet (Dec 3 2026, Motel + Spam City proposal 4; Jake: "lets do the entire proposal list"). Display only.
+   * CHIPS: one-tap prices per coin; HINT: the last sale of the same species and rarity in that coin (from w.listings);
+   * BAR: Token -> Tie -> List, read from the same step / pending record the windows use, so it shows where the player stopped. */
+  var CHIPS = { XCPETS: ['69', '250', '690'], XCP: ['0.01', '0.05', '0.1'] };
+  function lastSale(p, asset) { var L = (W && W.listings) || [], t = p.stage >= 5 ? 4 : p.tier || 0, best = null;
+    for (var i = L.length - 1; i >= 0; i--) { var S = L[i], q = W.byId[S.petId]; if (S.status !== 'sold' || S.asset !== asset || !q || q.id === p.id || q.species !== p.species || (q.stage >= 5 ? 4 : q.tier || 0) !== t) continue; best = S; break; }
+    return best; }
+  function sellBar(step, pd, one) { var tokD = step === 'list' || !!pd, tieD = step === 'list' || !!(pd && pd.tieTx), now = !tokD ? 1 : !one && !tieD ? 2 : 3;
+    var st = function (i, l, done) { return '<li class="' + (done ? 'sh-sb-done' : i === now ? 'sh-sb-now' : '') + '">' + (done ? '✓ ' : '') + l + '</li>'; };
+    return '<ol class="sh-sbar" aria-label="Listing steps">' + st(1, '🎟 Token', tokD) + (one ? '' : st(2, '🔗 Tie', tieD)) + st(3, '🏷️ List', false) + '</ol>'; }
+  function chipRow(p, asset, f) { var ls = lastSale(p, asset), cur = f.ask;
+    return '<p class="sh-chips">' + CHIPS[asset].map(function (c) { var on = toBase(c) === cur; return '<button type="button" class="sh-chip' + (on ? ' on' : '') + '" data-chip="' + c + '">' + c + '</button>'; }).join('') +
+      (ls ? '<button type="button" class="sh-chip" data-chip="' + esc(String(ls.price / 1e8)) + '" title="Last sale of this kind">≈ ' + esc(V.saleAmountText(asset, ls.price)) + '</button>' : '') + '</p>' +
+      (ls ? '<p class="sh-hint">Last ' + esc(tierName(W.byId[ls.petId])) + ' ' + esc(spName(W.byId[ls.petId])) + ' sold for ' + esc(V.saleAmountText(asset, ls.price)) + '.</p>' : '') +
+      '<p class="sh-hint">Switching the coin clears the price.</p>'; }
   function sellPrice(p, asset, sticker) { var step = V.sellStep(W, p, ME), d = V.deedOf(W, p), pd = pend(p.id), f = priceForm(p, asset, sticker);
     var tok = step === 'list' ? '<p class="sh-ok">🎟 You hold the pet token ' + esc(d.asset) + '. Listing is one wallet window.</p>'
       : d && !d.ok ? '<p class="sh-warn">The token ' + esc(short(d.asset)) + ' for #' + p.id + ' is held by another address, so it can\'t list. Make a new token: it replaces the old one.</p>'
@@ -650,13 +669,15 @@
     var btn = step !== 'list' && one ? (pd && TIP - (Number(pd.at) || 0) < 6 ? '<p class="sh-hint">Token ' + esc(short(pd.asset)) + ' sent. Waiting for 1 block: then #' + p.id + ' lists in one window.</p>' : '<button class="sh-btn" id="shMint">Open window 1 of 2</button>')
       : step === 'list' ? '<button class="sh-btn" id="shGo"' + (f.low ? ' disabled' : '') + '>Open wallet window</button>'
       : pd && pd.tieTx ? '' : pd ? '<button class="sh-btn" id="shTie"' + (f.low ? ' disabled' : '') + '>Token sent: open window 2 of 3</button>' : '<button class="sh-btn" id="shMint">Open window 1 of 3</button>';
-    modal('<h3>List #' + p.id + '</h3><div class="sh-sellrow">' + card(p, { asset: asset, price: f.ask }) + '<div class="sh-form">' + tok + f.html + omLine(p) +
+    modal('<h3>List #' + p.id + '</h3>' + sellBar(step, pd, one) + '<div class="sh-sellrow">' + card(p, { asset: asset, price: f.ask }) + '<div class="sh-form">' + tok + f.html + chipRow(p, asset, f) + omLine(p) +
       '<p class="sh-hint">The token travels with the pet: the buyer gets both and can relist in one window. A partial fill is no sale.</p>' + steps + btn + ' <button class="sh-btn sh-ghost" data-close>Back</button><p class="sh-hint" id="shMsg"></p></div></div>');
     /* motel+spam audit (Dec 3 2026): typing a price and then tapping the window button fired the field's change first, which redrew the pop-up, so the tap
      * landed on a button that no longer existed (players had to tap twice). Now the redraw presses the same button again, on the new form with the new price
      * (the next screen shows that price before anything is signed). */
-    var re = function () { var hit = PRESS && Date.now() - PRESS.at < 800 ? PRESS.id : null; PRESS = null; sellPrice(p, $('shAsset').value, $('shSticker').value); var nb = hit && $(hit); if (nb && !nb.disabled) nb.click(); };
+    var re = function () { var hit = PRESS && Date.now() - PRESS.at < 800 ? PRESS.id : null; PRESS = null; var a2 = $('shAsset').value;
+      sellPrice(p, a2, a2 !== asset ? '' : $('shSticker').value); var nb = hit && a2 === asset && $(hit); if (nb && !nb.disabled) nb.click(); }; /* the coin switch clears the price: 100 XCP never silently becomes 100 XCPETS */
     $('shAsset').onchange = re; $('shSticker').onchange = re;
+    document.querySelectorAll('#shModal [data-chip]').forEach(function (c) { c.onclick = function () { sellPrice(p, asset, c.getAttribute('data-chip')); }; });
     if ($('shGo')) $('shGo').onclick = function () { confirmList(p, asset, f.ask, function () { walletDex(V.listPlan(p.id, d.asset, asset, f.ask), close); }); };
     if ($('shMint')) $('shMint').onclick = function () { $('shMsg').textContent = 'Finding a free token name…';
       freeDeed().then(function (A) { return mintCheck(p.id, A, TIP).then(function (plan) { walletDex(plan, function (r) { pend(p.id, { petId: p.id, asset: A, mintTx: r.txid, at: TIP }); sellPrice(p, asset, sticker); }); }); }).catch(function (e) { $('shMsg').textContent = 'Not sent: ' + (e.message || e); }); };
@@ -742,6 +763,7 @@
     if (ts && window.V2Sales.scene.ready && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
       if (/^(buy|sell|trade|gift)$/.test(tk)) { e.preventDefault(); window.V2Sales.scene.tab(tk); return; }
       if (tk === 'press' && window.V2ShopScene) { e.preventDefault(); try { history.replaceState(null, '', '#press'); } catch (x) { } window.V2ShopScene.act('press'); return; } }
+    if (t.closest('[data-resume]')) { var rp = W.byId[t.closest('[data-resume]').getAttribute('data-resume')]; if (rp) fresh(function () { viaChain(rp, function () { sellPrice(rp, 'XCPETS', '100'); }); }); return; }
     if (t.id === 'shGiftMany' && window.V2Gift) { fresh(function () { window.V2Gift.picker(); }); return; } if (t.closest('[data-gift]') && window.V2Gift) { var gid = Number(t.closest('[data-gift]').getAttribute('data-gift')); fresh(function () { window.V2Gift.gift([gid]); }); return; }
     if (t.id === 'shSwapGo' && window.V2Gift) { var sid = Number($('shSwapId').value), sp = W.byId[sid]; if (!sp || sp.owner === ME || sp.dead || sp.released || sp.community) { toast('Enter the # of a living pet someone else owns.'); return; } fresh(function () { window.V2Gift.swap(sid); }); return; }
     if (t.closest('[data-swapgo]')) { window.V2SwapGo(t.closest('[data-swapgo]').getAttribute('data-swapgo')); return; }

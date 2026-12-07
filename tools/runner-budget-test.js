@@ -63,6 +63,12 @@ wfs.forEach(({ f, s }) => {
   /* a PR check that cancels per PR must also hear 'closed', or a merged PR's run keeps its machines for up to an hour */
   const pr = /\n  pull_request:([\s\S]*?)\n  [a-z_]+:/.exec(s.slice(0, s.search(/^jobs:/m)) + '\n  end:');
   if (pr && /cancel-in-progress:\s*true/.test(s)) ok(f + ': a merged or closed PR cancels its running check', /types:\s*\[[^\]]*closed/.test(pr[1]) && /github\.event\.action != 'closed'/.test(s));
+  /* Dec 6 2026: on a MERGED pull request's 'closed' event github.ref is the base branch (refs/heads/main), not refs/pull/N/merge. With a
+   * group of '<name>-${{ github.ref }}' every merge's closed run joined main's group with cancel-in-progress and cancelled main's playtest
+   * and wallet-ladder runs (none finished from Dec 5 11:41 to Dec 6 22:00). A PR check groups by the PR number first. */
+  if (pr && /types:\s*\[[^\]]*closed/.test(pr[1])) { const g = /\nconcurrency:[\s\S]*?group:\s*([^\n,}]+)/.exec(s);
+    ok(f + ': a closed PR run never joins main\'s concurrency group (group by github.event.pull_request.number first)',
+      !!g && (!/github\.ref\b/.test(g[1]) || /github\.event\.pull_request\.number\s*\|\|/.test(g[1]))); }
 });
 /* Dec 3 2026: right after the lanes merged, every branch that merged main had touched cemprobe.yml, loadprobe.yml and sitetour.yml,
  * whose push triggers listed their own file: 28 probe runs (loadprobe up to 2 h each) sat in lanes 1-3 and PR 445's tests did not

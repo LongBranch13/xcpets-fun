@@ -26,7 +26,7 @@ ok(PS.total(pets[0]) === 39 && PS.total(pets[3]) === 60, 'total = sum of 5 stats
 ok(ids('wins') === '2,3,1,4', 'Wins high first, tie lowest #');
 ok(ids('gear') === '4,2,1,3', 'Gear count high first');
 ok(PS.comparator('nope', w) === null && !PS.has('nope') && PS.has('luck'), 'unknown sort = null');
-ok(PS.SORTS.length === 14 && PS.SORTS.every(s => !/price|×|\dx\b/i.test(s[1])), 'labels: 14 sorts, no forbidden words');
+ok(PS.SORTS.length === 15 && PS.SORTS.every(s => !/price|×|\dx\b/i.test(s[1])), 'labels: 15 sorts, no forbidden words');
 const before = JSON.stringify(pets); pets.slice().sort(PS.comparator('gear', w)); ok(JSON.stringify(pets) === before, 'sorting never changes pets');
 const filtered = pets.filter(p => p.tier >= 2); ok(filtered.sort(PS.comparator('grit', w)).map(p => p.id).join(',') === '2,1,3', 'works on a search-filtered list');
 console.log('pet-sort-test: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
