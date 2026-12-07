@@ -40,7 +40,7 @@ ok('the God look is fetched for pages without js/v2-mythic-god.js', /^js\/v2-myt
  * nothing, and the boot list then skipped the page's own copy as already there) */
 (async () => {
   const added = [];
-  const mkDoc = (inline) => ({ querySelector: () => null, getElementsByTagName: () => inline ? [{ src: '', textContent: 'var L=["js/v2-render.js","js/v2-mythic-god.js?v=a1126d80"]' }] : [],
+  const mkDoc = (inline) => ({ querySelector: () => null, getElementsByTagName: () => inline ? [{ src: '', textContent: 'var L=["js/v2-render.js","js/v2-mythic-god.js?v=0cd1338358"]' }] : [],
     createElement: () => ({}), head: { appendChild: (t) => { added.push(t.src); setTimeout(() => t.onload && t.onload(), 5); } } });
   const run = (doc, setup) => new Promise(res => { global.document = doc; delete global.V2MythicGod; delete global.V2Render; let done = false;
     G.needGod(() => { done = true; res({ done, added: added.slice() }); }, { stepMs: 5, maxMs: 400 }); setup && setup(); });
