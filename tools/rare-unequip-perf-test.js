@@ -19,6 +19,7 @@ function chromium() {
   throw new Error('playwright-core not found');
 }
 function md5(p) { return crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex'); }
+const RPIN = require('./lib/rules-pin');
 function gitFile(f) { return cp.execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32e6 }); }
 const RULES = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/config.js']; /* Dec 5 2026: rjs/burn-core.js left this list: it is the pre-sign checker (compose check, fee cap), not a replay rule file (not in RULE_SCRIPTS / the rules signature or tools/fixtures/rules-pin.json), and wallet fixes change it (PR 550) */
 const fail = [];
@@ -48,7 +49,7 @@ const INIT = `(() => {
 (async () => {
   fs.mkdirSync(ART, { recursive: true });
   const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
-  RULES.forEach(f => { const a = md5(path.join(ROOT, f)); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === crypto.createHash('md5').update(gitFile(f)).digest('hex'), f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule unchanged ' + f + ' ' + a); });
+  RULES.forEach(f => { const a = md5(path.join(ROOT, f)); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === (RPIN.PIN[f] || crypto.createHash('md5').update(gitFile(f)).digest('hex')) /* Dec 6 2026: rule files compare to the one pin (tools/fixtures/rules-pin.json), so a reviewed rules PR that updates it stays green; others to main */, f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule unchanged ' + f + ' ' + a); });
   const server = await serve();
   const origin = 'http://127.0.0.1:' + server.address().port;
   const browser = await chromium().launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });

@@ -40,6 +40,7 @@ function context() {
   const ctx = vm.createContext(win);
   for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext('window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};', ctx); continue; }
     vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f }); }
+  require('./lib/native-sha').install(ctx); /* same digests, faster hashing */
   return ctx;
 }
 function prevBoot() { try { const j = JSON.parse(fs.readFileSync(process.env.BOOT_CACHE || path.join(OUT, 'boot.json'), 'utf8')); return j && j.dex && (!j.dex.stale || j.dexCarry) && j.dexTip && j.dexHash && j.dexAssets ? j : null; } catch (e) { return null; } }

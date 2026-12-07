@@ -13,7 +13,7 @@
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
   function V() { return window.V2Rules; }
   /* similar-bugs-fix: the cost the engine charges right now (halvings + Fire Sale), never a hardcoded base */
-  function costNow(k) { var R = V(); if (!R || !R.COSTS) return ''; try { var U = window.V2UI, w = W(), tip = U && U.S ? U.S().tip : null; if (w && tip != null && R.costsAt) { var c = R.costsAt(w, (tip || 0) + 1); if (c[k] != null) return fmt(c[k]); } } catch (e) { } return fmt(R.COSTS[k]); }
+  function costNow(k) { var R = V(); if (!R || !R.COSTS) return ''; try { var M = window.V2Mock, w = W(), tip = M && M.priceTip ? M.priceTip() : 0; if (w && !w.pending && tip > 0 && R.costsAt) { var c = R.costsAt(w, tip + 1); if (c[k] != null) return fmt(c[k]); } } catch (e) { } return R.COSTS.era != null ? fmt(R.COSTS[k]) : '…'; } /* price-block (Dec 3 2026): never the launch price while the page is still loading */
   function W() { try { return window.V2UI && V2UI.world ? V2UI.world() : null; } catch (e) { return null; } }
   function me() { return (window.V2UI && V2UI.ME) || ls('xcpets-v2-me') || ''; }
   function viewOnly() { try { return !!(window.V2UI && V2UI.viewOnly && V2UI.viewOnly()); } catch (e) { return false; } }
@@ -43,7 +43,7 @@
       at = sk ? th[5] : th[s + 1], need = at - p.care; if (!(need > 0)) return null;
     var meals = null, c = p.care, n = 0, m; if (R && R.mealFor) { while (c < at && n < 999) { m = R.mealFor(c, p.species, tip + 1, th); if (!(m > 0)) break; c += m; n++; } if (c >= at) meals = n; }
     var per = p.nextCare || p.nextMeal || 0; if (meals == null && per > 0) meals = Math.ceil(need / per); /* fallback: engine without mealFor */
-    var today = Math.floor(tip / BPD), first = p.fedToday ? (today + 1) * BPD : tip + 1, earliest = meals ? (meals === 1 ? first : (Math.floor(first / BPD) + meals - 1) * BPD) : null;
+    var dy = R && R.day && R.dayStart ? R.day : function (b) { return Math.floor(b / BPD); }, ds = R && R.day && R.dayStart ? R.dayStart : function (d) { return d * BPD; }, today = dy(tip), first = p.fedToday ? ds(today + 1) : tip + 1, earliest = meals ? (meals === 1 ? first : ds(dy(first) + meals - 1)) : null; /* grok-audit: rules days (the pause skipped), not block / 144 game-day-ok */
     return { next: sk ? stageNames()[5] : stageNames()[s + 1], at: at, need: need, meals: meals, per: per, skip: sk, earliest: earliest, ct: ct }; }
   /* DAYS TO MYTHIC (Dec 4 2026, pet-type audit fun lens: "the road is a meal per day for 9 days with no checkpoints"): a visible goal on every
    * pet card and the pet page. Meals to the pet's own Mythic line (V2Render.careTarget: the short road once the wallet has a raised Mythic),
@@ -98,7 +98,7 @@
       return '<h3>📈 #' + p.id + ' care: ' + fmt(p.care) + '</h3>' + stageLadder(w, p) +
         (n ? '<p>' + esc(stageNames()[p.stage]) + ' → <b>' + n.next + '</b> at ' + fmt(n.at) + ' care: ' + fmt(n.need) + ' to go' + (n.meals ? ' · ' + n.meals + ' meal' + (n.meals === 1 ? '' : 's') + ' (one per chain day, up to ' + fmt(n.per) + ' care each) · earliest ~block ' + fmt(n.earliest) : '') + '.' + (n.skip && p.stage < 4 ? ' The Mythic shortcut comes first, so it skips ' + (p.stage < 3 ? 'Adult and Elder' : 'Elder') + '.' : '') + '</p>' : p.stage >= 5 ? '<p>Mythic: fully grown. Mythic pets never starve.</p>' : '') +
         (p.stage < 5 ? mythicRoad(w, p, false) + '<p class="small"><button type="button" class="q" data-ip="mythicPath" data-arg="' + p.id + '">🌕 How the short road works ▸</button></p>' : '') + more('feed', 'Stages and meals'); },
-    mythic: function () { var c = V() && V().MYTHIC_DISCOUNT_CARE; return '<b>Mythic shortcut:</b> once an address raises a living Mythic, every pet it owns reaches Mythic at ' + fmt(c || 21000) + ' care instead of 69,069. That\'s why a Mythic can show less care than a pet still growing.'; },
+    mythic: function () { var c = V() && V().MYTHIC_DISCOUNT_CARE; return '<b>Mythic shortcut:</b> once an address raises a living Mythic, every pet it owns reaches Mythic at ' + fmt(c || 21000) + ' care instead of ' + fmt((V() && V().THRESHOLDS && V().THRESHOLDS[5]) || 69069) + '. That\'s why a Mythic can show less care than a pet still growing.'; },
     mythicRank: function () { return '<h3>Why is this Mythic\'s care lower?</h3><p>' + TIPS.mythic() + '</p>' + more('feed', 'Stages'); },
     mythicPath: function (id) { var w = W(), p = id ? pet(id) : null; if (!w) return '<p>Loading…</p>'; return '<h3>🌕 The road to Mythic</h3>' + (mythicRoad(w, p, true) || '<p>' + TIPS.mythic() + '</p>') + more('feed', 'Stages and meals'); },
     hatch: function () { var T = (window.PetCore && PetCore.TIERS) || [], rows = T.slice(0, 4).map(function (t) { return '<tr><td>' + esc(t.name) + '</td><td>' + (t.chance / 100) + '%</td><td>+' + (t.statBonus || 0) + ' stats</td></tr>'; }).join('');
@@ -131,7 +131,10 @@
   };
 
   // ------------------------------------------------------------------ item 11: glossary
-  var GLOSS = [['care', 'Care', 'What a pet gets from its meals. Halvings make meals cost less, never give less care: each meal still gives its full care. Care moves it up the stages: Hatchling 69 · Juvenile 8,349 · Adult 22,149 · Elder 41,469 · Mythic 69,069.'],
+  /* the stage care lines, from the rules (V2Rules.THRESHOLDS; Dec 6 2026 playthrough audit: no hand-typed rule numbers in help text) */
+  function careLadder() { var T = window.V2Rules && V2Rules.THRESHOLDS, N = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
+    if (!T || T.length < 6) T = [0, 69, 8349, 22149, 41469, 69069]; /* only before the rules load */ return N.slice(1).map(function (n, i) { return n + ' ' + Number(T[i + 1]).toLocaleString('en-US'); }).join(' · '); }
+  var GLOSS = [['care', 'Care', 'What a pet gets from its meals. Halvings make meals cost less, never give less care: each meal still gives its full care. Care moves it up the stages: ' + careLadder() + '.'],
     ['chainday', 'Chain day', '144 Bitcoin blocks (~24 h). One meal per pet per chain day; one fight per pet per chain day.'],
     ['block', 'Block', 'A Bitcoin block, about every 10 minutes. Burns count once they are in a block.'],
     ['neglected', 'Neglected', '3+ chain days unfed: can\'t fight or breed. 7 full days unfed and it dies.'],
@@ -227,11 +230,11 @@
       b.onclick = function () { var s = $('fSort'); if (s) { s.value = 'urgent'; s.dispatchEvent(new Event('change', { bubbles: true })); } var pp = $('petsPanel'); if (pp) pp.scrollIntoView({ behavior: 'smooth' }); }; }
     b.textContent = '🪦 ' + n; b.setAttribute('aria-label', n + ' neglected pets, sort by most urgent'); }
   var nbaK = null;
-  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), mm = me(); if (!pp || !w) return; var day = Math.floor(w.tip / BPD);
+  function nba(w) { var box = $('ipNba'), pp = $('petsPanel'), mm = me(); if (!pp || !w) return; var RV = window.V2Rules, day = RV && RV.day ? RV.day(w.tip) : Math.floor(w.tip / BPD); /* grok-audit: rules day game-day-ok */
     var k = V2Own.stamp(w, mm) + '|' + ls('xcpets-ip-nba') + '|' + (window.XCPETS_FEED_ALL_PAUSED === true) + '|' + !!box; if (k === nbaK && (!box || box.isConnected)) return; nbaK = k; /* wallet-ladder: recount only when the wallet's answers can have changed */
     var L = myLive(w);
     if (ls('xcpets-ip-nba') === String(day) || !L.length) { if (box) box.remove(); return; }
-    var starve = urgent(w), hungry = L.filter(function (p) { return p.nextMeal && V2Own.canEat(p, mm); }) /* Nov 28 2026: discarded pets are never "hungry" here (same as Today) */, line = '';
+    var starve = urgent(w), eo = V2Own.eatOpts ? V2Own.eatOpts(mm) : undefined, hungry = L.filter(function (p) { return p.nextMeal && V2Own.canEat(p, mm, eo); }) /* Nov 28 2026: discarded pets are never "hungry" here (same as Today) */, line = '';
     if (starve.length) line = '🪦 ' + starve.length + ' neglected pet' + (starve.length === 1 ? '' : 's') + ' · first dies in ~' + left(Math.min.apply(null, starve.map(function (p) { return p.deathBlock - w.tip; }))) + ' · <a href="#" data-ipnba="urgent">see most urgent ▸</a>';
     else if (hungry.length) line = '🍽️ ' + hungry.length + ' hungry · ' + (window.XCPETS_FEED_ALL_PAUSED === true ? 'Feed all is paused for a fix.' /* feed-all-pause */ : '<a href="#" data-ipnba="feed">Feed all hungry ▸</a>');
     else { var f = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); })[0]; if (f) line = '⚔️ #' + f.id + ' ' + esc(f.name) + ' can fight today · <a href="#kekimus">Kekimus ▸</a>'; }
@@ -266,7 +269,9 @@
   // ------------------------------------------------------------------ items 7, 8, 9, 10: '?' next to existing headings
   function addQ(sel, key, label) { var h = d.querySelector(sel); if (!h || h.querySelector('.ip-q[data-ip="' + key + '"]')) return; h.insertAdjacentHTML('beforeend', ' ' + q(key, null, label)); }
   function heads() { addQ('#hatchPanel > h2', 'hatch', 'Hatch odds and upkeep'); addQ('#battlePanel > h3', 'fight', 'How fights work, what\'s at stake'); addQ('#breedPanel > h2', 'breed', 'Breeding odds');
-    var ph = d.querySelector('#petsPanel > h2'); if (ph && !ph.querySelector('.ip-mp-chip')) ph.insertAdjacentHTML('beforeend', ' <button type="button" class="q ip-mp-chip" data-ip="mythicPath" aria-label="The road to Mythic">🌕 Road to Mythic</button>');
+    /* Dec 6 2026 (Jake: "this button is dumb"): the "🌕 Road to Mythic" chip on the My Pets heading is gone. The same explainer opens per pet
+     * from its care line's ? ("How the short road works"), where it is about that pet. */
+    var ph = d.querySelector('#petsPanel > h2 .ip-mp-chip'); if (ph) ph.remove();
     var rb = d.querySelector('#invPanel .lair-h') ; if (rb && !rb.querySelector('[data-ip=roll]')) rb.insertAdjacentHTML('beforeend', ' ' + q('roll', null, 'How gear rolls work'));
     /* locked Lair slots: tap says why */ d.querySelectorAll('#invPanel [data-slot].locked:not([data-ip]), #invPanel .slot.locked:not([data-ip])').forEach(function (s) { s.setAttribute('data-ip', 'slot'); s.setAttribute('data-arg', s.getAttribute('data-slot') || ''); });
     /* fight stat letters get their full names on hover / long-press */ d.querySelectorAll('#faceoff .sk:not([title])').forEach(function (k) { var n = { VIG: 'Vigor', SPA: 'Spark', GRI: 'Grit', ZOO: 'Zoom', LUC: 'Luck' }[k.textContent]; if (n) k.title = n; }); }
@@ -312,7 +317,17 @@
     urgency: function (w, p) { if (p.dead || p.mythicCare || p.deathBlock == null) return Infinity; return p.deathBlock - (w ? w.tip : 0); } };
 
   // ------------------------------------------------------------------ loop (cheap; everything is idempotent)
-  function tick() { var w = W(); glossBtn(); reloadTip(); recent(); watchToasts(); chipUi(); viewOnlyAccept(); receipt(); why(); heads(); notify(); coldQ(); cemeteryLink(); rankingMine(); petActions(); sortParam();
+  /* Dec 3 2026 (GMONEY, 30,345 pets: Play "Page Unresponsive"): this loop ran every 1.2 s and every pass scanned the whole page
+   * (every disabled button with offsetParent, every card, every heading): 3.4 s of main thread in 150 s on a big wallet at phone speed,
+   * and it never let the page go quiet. Now a pass runs only when the page changed (a MutationObserver sets dirty), the world or its
+   * tip changed, or every 6th tick as a safety net, and never while the tab is hidden. Everything it does is idempotent, so a skipped
+   * pass loses nothing. */
+  var dirty = true, lastW = null, lastTip = -1, quiet = 0;
+  try { new MutationObserver(function () { dirty = true; }).observe(d.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden', 'class'] }); } catch (e) { }
+  function tick() { if (d.hidden) return; var w = W(), wt = w ? w.tip : -1;
+    if (!dirty && w === lastW && wt === lastTip && ++quiet < 6) return; dirty = false; quiet = 0; lastW = w; lastTip = wt; tick0(w); }
+  var whyN = 0; /* why() reads offsetParent, which forces a layout of the whole page (~30 ms at phone speed with 14,000 elements): every 5th pass */
+  function tick0(w) { glossBtn(); reloadTip(); recent(); watchToasts(); chipUi(); viewOnlyAccept(); receipt(); if (whyN++ % 5 === 0) why(); heads(); notify(); coldQ(); cemeteryLink(); rankingMine(); petActions(); sortParam();
     if (w) { badge(w); nba(w); decorateCards(w); decorateDetail(w); community(w); } }
   function boot() { tick(); setInterval(tick, 1200); /* the old 4-step tour is replay-only now (help button, data-iptour) */ }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();

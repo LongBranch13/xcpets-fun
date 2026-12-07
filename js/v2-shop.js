@@ -371,7 +371,7 @@
   function hitAt(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return S.hits.filter(function (q) { return mx >= q.x && mx < q.x + q.w && my >= q.y && my < q.y + q.h; })[0]; }
   function say(g) { } /* Dan keeps his own lines at the wheel; the price-tag sign shows the piece */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function dmg(itemId) { var V = window.V2Rules, it = V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; }
+  function dmg(itemId) { var V = window.V2Rules, it = window.V2Dress && V2Dress.item ? V2Dress.item(itemId) : V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; } /* the tier the rules count now (V2Rules.itemView at the next block): the Gear Audit re-tiered some pieces */
   /* the counter: in place under the shelves (no pop-up). Pick a pet chip -> gear-damage delta vs what it wears in that slot -> Wear / Take off / Roll. */
   /* DRESSING ROOM (owner Oct 22 2026 12:22 AM CT 'I want it to be easy to see and do'; replaces the brown V2Picker pet boxes in the Rare Room only):
    * pick a pet from a portrait strip (search over all your pets), its big preview + six slots (Take off per slot) sit right next to the gear that fits it.
@@ -508,7 +508,8 @@
     var freeB = tg ? (sv ? '<button type="button" class="btn rr-big rr-free" data-pickspins="' + sv + '"><b class="rr-bt">🎁 Free spins · ' + Number(sv).toLocaleString('en-US') + '</b><span class="cost">' + (mp != null ? 'use them on #' + mp + ' or pick pets' : 'pick the pets they land on') + ' · only the Bitcoin fee</span></button>'
       : '<button type="button" class="btn ghost rr-big rr-free" id="whFree0"><b class="rr-bt">🎁 Free spins · 0</b><span class="cost">' + (dropsNow() ? 'WAGMI, Fire Sales and raids give them' : 'lucky drops, Fire Sales and raids give them') + '</span></button>') : '';
     var head = '<div class="rr-door" id="pepeWheel"><div class="rr-dh">🎡 The Pepe Wheel</div>' + note + (tg ? '' : savedHtml());
-    if (!n) return head + '<p class="small">' + (V.allSlotsNow && V.allSlotsNow(w) ? 'You have no living pet for the wheel to pick yet.' : 'None of your living pets has an open gear slot yet. Slots open as pets grow (age and days fed).') + '</p>' + (freeB ? '<div class="rr-acts">' + freeB + '</div>' : '') + '</div>';
+    /* empty-why (Dec 6 2026, playthrough audit): the wheel picks one of your living pets (V2Rules.wheelPool); with none it says why and the next step */
+    if (!n) { var gone = U.mine ? U.mine(w).length : 0; return head + '<p class="small">' + (gone ? (gone === 1 ? 'Your only pet is gone' : 'All ' + gone.toLocaleString('en-US') + ' of your pets are gone') + ' (dead, released or discarded), and the wheel only rolls for a living pet.' : V.allSlotsNow && V.allSlotsNow(w) ? 'You have no living pet for the wheel to pick yet.' : 'None of your living pets has an open gear slot yet. Slots open as pets grow (age and days fed).') + ' <a href="play.html">🥚 Hatch a pet on Play</a>, then come back to spin.</p>' + (freeB ? '<div class="rr-acts">' + freeB + '</div>' : '') + '</div>'; }
     var res = '';
     if (ls) { var on = ls.item.on != null, lp = ls.pet; res = '<div class="wh-res"><canvas class="wh-pc" width="32" height="32" data-cpid="' + (lp ? lp.id : '') + '"></canvas><div class="wh-rt"><small>Last spin</small><b>' + (lp ? '#' + lp.id + ' ' + esc(String(lp.name || '')).slice(0, 14) : '?') + ' got</b><span><canvas width="16" height="16" data-gic="' + esc(ls.item.item) + '"></canvas> ' + esc(ls.item.label || ls.item.item) + ' · ' + (TN[tierOfG(ls.item)] || '') + '</span><small>' + (on ? '✅ wearing it now' : '📦 in your stash') + '</small></div>' +
       (on ? '' : '<button type="button" class="btn wh-wear" data-wpid="' + (lp ? lp.id : (bp ? bp.id : '')) + '" data-wgid="' + esc(ls.item.gid) + '">👕 Wear it</button>') + '</div>'; }
@@ -577,7 +578,7 @@
     var card = function (r) { return { p: r.p, why: null, stat: '👕 ' + r.worn + '/' + r.open + (r.gp ? ' · ⚔ ' + r.gp : ''), line: r.can ? '+' + r.can + ' slot' + (r.can === 1 ? '' : 's') + ' to fill' : '' }; };
     var more = rows.filter(function (r) { return r.can; }).sort(function (a, b) { return b.can - a.can || a.p.id - b.p.id; }), strong = rows.slice().sort(function (a, b) { return b.gp - a.gp || a.p.id - b.p.id; });
     var shelves = [{ id: 'more', label: '👕 Can wear more', list: more.map(card), why: 'Pets with an empty slot that your spare gear fits. Most to fill first.', empty: 'Every pet already wears what fits. Spin the wheel for more gear!' }]
-      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Tap ☆ on a card.' }] : [])
+      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Star a pet in My Pets.' }] : [])
       .concat([{ id: 'recent', label: '🕘 Recent', list: PK.recentOf(rows).map(card), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'strong', label: '⚔ Most gear', list: strong.map(card), why: 'Pets with the strongest gear on.', empty: 'No pets yet.' },
         { id: 'all', label: '📋 All', list: rows.map(card), why: 'Every living pet, oldest stage first.', empty: 'No pets yet.' }]);

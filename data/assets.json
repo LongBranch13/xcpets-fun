@@ -1,0 +1,382 @@
+{
+ "_about": [
+  "The list of every picture the site serves (Dec 6 2026, art tools). A new picture gets a line here in the same PR (node tools/asset-list-test.js says what is missing).",
+  "kind = what sort of picture, use = where players see it, by = who loads it or makes it. A picture over maxKB needs big: <reason>. A picture no page or script names needs keep: <reason>.",
+  "Families are folders whose file names the code builds (img/raids/ + boss art, img/badges/ + badge id); the test works out the exact list from the code."
+ ],
+ "maxKB": 150,
+ "families": {
+  "img/badges/": {
+   "kind": "badge",
+   "use": "player badges (My Pets, wallet pages, rankings)",
+   "by": "js/v2-badges.js V2Badges.img(): every badge id, plus -bronze / -silver / -gold for tiered ones",
+   "files": [
+    "belt.png",
+    "black-eye.png",
+    "bred-true.png",
+    "breeder-bronze.png",
+    "breeder-gold.png",
+    "breeder-silver.png",
+    "burn-chain-bronze.png",
+    "burn-chain-gold.png",
+    "burn-chain-silver.png",
+    "burn-kindling.png",
+    "burn-sun-eater.png",
+    "burn-torch.png",
+    "burn-wildfire.png",
+    "comeback.png",
+    "daily-burn-bronze.png",
+    "daily-burn-gold.png",
+    "daily-burn-silver.png",
+    "day-one-degen.png",
+    "dex-bronze.png",
+    "dex-gold.png",
+    "dex-silver.png",
+    "feed-streak-bronze.png",
+    "feed-streak-gold.png",
+    "feed-streak-silver.png",
+    "first-hybrid.png",
+    "first-win.png",
+    "legendary.png",
+    "nakamoto.png",
+    "ngmi.png",
+    "og-backer.png",
+    "old-money.png",
+    "perfect-month.png",
+    "rip.png",
+    "single-mother.png",
+    "ten-wins-bronze.png",
+    "ten-wins-gold.png",
+    "ten-wins-silver.png",
+    "the-furnace.png",
+    "top-burner-all-bronze.png",
+    "top-burner-all-gold.png",
+    "top-burner-all-silver.png",
+    "top-burner-week.png",
+    "top-feeder-all-bronze.png",
+    "top-feeder-all-gold.png",
+    "top-feeder-all-silver.png",
+    "top-feeder-week.png",
+    "upset.png",
+    "zombie-hunter-bronze.png",
+    "zombie-hunter-gold.png",
+    "zombie-hunter-silver.png"
+   ]
+  },
+  "img/raids/": {
+   "kind": "raid boss",
+   "use": "raid page, raid scenes, HatchBot raid posts",
+   "by": "js/v2-raid*.js and hatchbot/art.js build img/raids/<art>.png from the rules raid bosses (RAID_BOSSES, event boss, Krampus)",
+   "files": [
+    "DELOREANPEPE.png",
+    "DRAGONKEK.png",
+    "ILLUMINATIPE.png",
+    "KEKVSMOLOCH.png",
+    "KRAMPUSPEPE.png",
+    "LORDKEK.png",
+    "MONSTERPEPE.png",
+    "NECROPEPE.png",
+    "NIGHTKINGPEP.png",
+    "NIGHTSATPEPE.png",
+    "PEPEDARK.png",
+    "PEPEFROMHELL.png",
+    "PEPEGIANT.png",
+    "PEPETITAN.png",
+    "REAPERPEPE.png",
+    "ROTHSCHILDS.png"
+   ]
+  },
+  "img/theme/sp-": {
+   "kind": "species icon",
+   "use": "small species heads (shop shelves, press, raid crowd, sales)",
+   "by": "js/v2-shop-scene.js, v2-press-anim.js, v2-raid-scene.js, v2-sales.js build img/theme/sp-<species>.png",
+   "files": [
+    "sp-bobo.png",
+    "sp-chud.png",
+    "sp-dodo.png",
+    "sp-doge.png",
+    "sp-kek.png",
+    "sp-kevin.png",
+    "sp-lenny.png",
+    "sp-mumu.png",
+    "sp-peepo.png",
+    "sp-pepe.png",
+    "sp-sarutobi.png",
+    "sp-snibby.png",
+    "sp-wizard.png",
+    "sp-wojak.png"
+   ]
+  },
+  "img/doom/sp-": {
+   "kind": "species icon",
+   "use": "the same heads during Doom Week",
+   "by": "js/doom-week.js swaps img/theme/sp-<x>.png for img/doom/sp-<x>.png",
+   "files": [
+    "sp-bobo.png",
+    "sp-chud.png",
+    "sp-dodo.png",
+    "sp-doge.png",
+    "sp-kek.png",
+    "sp-kevin.png",
+    "sp-lenny.png",
+    "sp-mumu.png",
+    "sp-peepo.png",
+    "sp-pepe.png",
+    "sp-sarutobi.png",
+    "sp-snibby.png",
+    "sp-wizard.png",
+    "sp-wojak.png"
+   ]
+  }
+ },
+ "pictures": {
+  "img/app/hero-1200x630.png": {
+   "kind": "app",
+   "use": "XCP Wallet app listing: wide card",
+   "by": ".well-known/wallet-app.json"
+  },
+  "img/app/icon-1024.png": {
+   "kind": "app",
+   "use": "XCP Wallet app listing: icon",
+   "by": ".well-known/wallet-app.json"
+  },
+  "img/app/splash-200.png": {
+   "kind": "app",
+   "use": "XCP Wallet app listing: splash",
+   "by": ".well-known/wallet-app.json"
+  },
+  "img/doom/badge.png": {
+   "kind": "doom week",
+   "use": "\"Survived Doom Week\" badge",
+   "by": "js/doom-week.js"
+  },
+  "img/doom/doom-flag.png": {
+   "kind": "doom week",
+   "use": "Doom Week flag next to the season strip",
+   "by": "js/doom-week.js"
+  },
+  "img/doom/favicon.png": {
+   "kind": "doom week",
+   "use": "tab icon during Doom Week (swapped in for img/favicon.png)",
+   "by": "js/doom-week.js"
+  },
+  "img/doom/logo.png": {
+   "kind": "doom week",
+   "use": "site logo during Doom Week",
+   "by": "js/doom-week.js"
+  },
+  "img/doom/xcpets-cast.gif": {
+   "kind": "doom week",
+   "use": "front page cast strip during Doom Week (old browsers)",
+   "by": "js/doom-week.js",
+   "big": "old-browser fallback during Doom Week; current browsers take the webp"
+  },
+  "img/doom/xcpets-cast.webp": {
+   "kind": "doom week",
+   "use": "front page cast strip during Doom Week",
+   "by": "js/doom-week.js"
+  },
+  "img/favicon.png": {
+   "kind": "logo",
+   "use": "tab icon on every page",
+   "by": "every page"
+  },
+  "img/furnace-statue.png": {
+   "kind": "rankings",
+   "use": "THE FURNACE statue on the rankings board",
+   "by": "js/v2-pages.js"
+  },
+  "img/halloween/pet-1.png": {
+   "kind": "story",
+   "use": "Pori #1 on the Petcoin story page",
+   "by": "petcoin.html"
+  },
+  "img/halloween/pet-15004.png": {
+   "kind": "story",
+   "use": "Miwa #15004 on the Petcoin story page",
+   "by": "petcoin.html"
+  },
+  "img/halloween/pet-891.png": {
+   "kind": "story",
+   "use": "Zoribo #891 on the Petcoin story page",
+   "by": "petcoin.html"
+  },
+  "img/logo.png": {
+   "kind": "logo",
+   "use": "site logo in every header",
+   "by": "every page"
+  },
+  "img/nakamoto-icon.png": {
+   "kind": "guide",
+   "use": "Nakamoto in the species table",
+   "by": "pets.html"
+  },
+  "img/og.png": {
+   "kind": "share",
+   "use": "link preview card for every page",
+   "by": "every page (og:image)"
+  },
+  "img/places/poster-arena.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "place poster",
+   "use": "front-page place card picture until its live scene loads (cheap phones)",
+   "by": "css/front.css; remade with node tools/place-posters.js"
+  },
+  "img/share-generic.png": {
+   "kind": "share",
+   "use": "link preview for a pet with no card yet",
+   "by": "made by tools/share-cards.js"
+  },
+  "img/shop/luke-spam-jr-240.png": {
+   "kind": "shop",
+   "use": "Luke Spam Jr. at Spam City",
+   "by": "js/v2-shop-scene.js"
+  },
+  "img/shop/spam-city-sign-classic-final-2x.png": {
+   "kind": "shop",
+   "use": "Spam City sign on the front page",
+   "by": "js/v2-front-places.js"
+  },
+  "img/theme/crown.png": {
+   "kind": "theme",
+   "use": "page decoration (crown)",
+   "by": "css/game.css"
+  },
+  "img/theme/divider.png": {
+   "kind": "theme",
+   "use": "page decoration (divider)",
+   "by": "css/game.css"
+  },
+  "img/theme/egg.png": {
+   "kind": "theme",
+   "use": "page decoration (egg)",
+   "by": "css/game.css"
+  },
+  "img/theme/flame.png": {
+   "kind": "theme",
+   "use": "page decoration (flame)",
+   "by": "css/game.css"
+  },
+  "img/theme/pet.png": {
+   "kind": "theme",
+   "use": "page decoration (pet)",
+   "by": "css/game.css"
+  },
+  "img/theme/skull.png": {
+   "kind": "theme",
+   "use": "page decoration (skull)",
+   "by": "css/game.css"
+  },
+  "img/theme/sword.png": {
+   "kind": "theme",
+   "use": "page decoration (sword)",
+   "by": "css/game.css"
+  },
+  "img/theme/tile-btc.png": {
+   "kind": "theme",
+   "use": "page decoration (tile-btc)",
+   "by": "css/game.css"
+  },
+  "img/theme/tile-mix.png": {
+   "kind": "theme",
+   "use": "page decoration (tile-mix)",
+   "by": "css/game.css"
+  },
+  "img/theme/tile-xcp.png": {
+   "kind": "theme",
+   "use": "page decoration (tile-xcp)",
+   "by": "css/game.css"
+  },
+  "img/theme/tile.png": {
+   "kind": "theme",
+   "use": "page decoration (tile)",
+   "by": "css/game.css"
+  },
+  "img/theme/trophy.png": {
+   "kind": "theme",
+   "use": "page decoration (trophy)",
+   "by": "css/game.css"
+  },
+  "img/voting/ft-hoodie.png": {
+   "kind": "theme",
+   "use": "Voting Day hoodie overlay",
+   "by": "css/voting-day.css"
+  },
+  "img/xcpets-cast.gif": {
+   "kind": "front page",
+   "use": "the cast strip (old browsers)",
+   "by": "index.html",
+   "big": "old-browser fallback inside <picture>; every current browser takes the 182 KB webp instead"
+  },
+  "img/xcpets-cast.webp": {
+   "kind": "front page",
+   "use": "the cast strip",
+   "by": "index.html",
+   "big": "the animated cast of all 14 species on the front page, loaded lazily below the fold"
+  },
+  "img/xcpets_fun_d_token.png": {
+   "kind": "token",
+   "use": "XCPETS.FUN.D token art (OG BACKER badge source)",
+   "by": "js/v2-badges.js"
+  },
+  "img/xcpets_token.png": {
+   "kind": "token",
+   "use": "XCPETS token art on the front page",
+   "by": "index.html"
+  },
+  "token/xcpets-fun-d-512.png": {
+   "kind": "token",
+   "use": "large XCPETS.fun.d token art",
+   "by": "token/xcpets-fun-d.json (image_large)"
+  },
+  "token/xcpets-fun-d.png": {
+   "kind": "token",
+   "use": "XCPETS.fun.d token art (the on-chain token info links here)",
+   "by": "fund/index.html, token/xcpets-fun-d.json"
+  },
+  "img/places/poster-arena.png": {
+   "kind": "front page",
+   "use": "front page: the Arena card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "front page",
+   "use": "front page: the Cemetery card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "front page",
+   "use": "front page: the Lair card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "front page",
+   "use": "front page: Gooby's Motel card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "front page",
+   "use": "front page: Spam City card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  }
+ }
+}

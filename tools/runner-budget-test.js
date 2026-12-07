@@ -10,7 +10,7 @@
  * are small and written the same way). */
 'use strict';
 const fs = require('fs'), path = require('path'), DIR = path.join(__dirname, '..', '.github', 'workflows');
-const PER_WF = 3, PER_PR = 10, SCHED = 3; /* PER_PR 8 -> 10 (Dec 2 2026): tests runs in 3 parts (~35 min) instead of 1 machine for ~90 min: the same machine-minutes, held a third as long */
+const PER_WF = 3, PER_PR = 11, SCHED = 3; /* PER_PR 8 -> 10 (Dec 2 2026): tests runs in 3 parts (~35 min) instead of 1 machine for ~90 min: the same machine-minutes, held a third as long. 10 -> 11 (Dec 7 2026): the type check (types.yml), one ~1-minute job with no matrix */
 const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) fails.push(n); };
 /* jobs a workflow can run at once: per job, max-parallel if set, else the matrix size (combinations + include rows), else 1 */
 function width(s) {
@@ -63,6 +63,12 @@ wfs.forEach(({ f, s }) => {
   /* a PR check that cancels per PR must also hear 'closed', or a merged PR's run keeps its machines for up to an hour */
   const pr = /\n  pull_request:([\s\S]*?)\n  [a-z_]+:/.exec(s.slice(0, s.search(/^jobs:/m)) + '\n  end:');
   if (pr && /cancel-in-progress:\s*true/.test(s)) ok(f + ': a merged or closed PR cancels its running check', /types:\s*\[[^\]]*closed/.test(pr[1]) && /github\.event\.action != 'closed'/.test(s));
+  /* Dec 6 2026: on a MERGED pull request's 'closed' event github.ref is the base branch (refs/heads/main), not refs/pull/N/merge. With a
+   * group of '<name>-${{ github.ref }}' every merge's closed run joined main's group with cancel-in-progress and cancelled main's playtest
+   * and wallet-ladder runs (none finished from Dec 5 11:41 to Dec 6 22:00). A PR check groups by the PR number first. */
+  if (pr && /types:\s*\[[^\]]*closed/.test(pr[1])) { const g = /\nconcurrency:[\s\S]*?group:\s*([^\n,}]+)/.exec(s);
+    ok(f + ': a closed PR run never joins main\'s concurrency group (group by github.event.pull_request.number first)',
+      !!g && (!/github\.ref\b/.test(g[1]) || /github\.event\.pull_request\.number\s*\|\|/.test(g[1]))); }
 });
 /* Dec 3 2026: right after the lanes merged, every branch that merged main had touched cemprobe.yml, loadprobe.yml and sitetour.yml,
  * whose push triggers listed their own file: 28 probe runs (loadprobe up to 2 h each) sat in lanes 1-3 and PR 445's tests did not

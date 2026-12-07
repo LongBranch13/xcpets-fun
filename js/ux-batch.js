@@ -180,9 +180,12 @@
     var h = 0; for (var i = 0; i < hungry.length; i++) h = (h * 31 + hungry[i].id + (Number(hungry[i].nextMeal) || 0) * 7) % 2147483647;
     return [w.tip, ME, hungry.length, h, (w.pets || []).length, pt, hd, dh].join('|'); }
   UXB.sel = function () { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), shown = U.petList(w).filter(function (p) { return !p.dead; });
-    var n = S.sel.length, selS0 = new Set(S.sel), onShown = shown.filter(function (p) { return selS0.has(p.id); }).length, cb = $('selAll');
+    var selS0 = new Set(S.sel), onShown = shown.filter(function (p) { return selS0.has(p.id); }).length, cb = $('selAll');
+    /* one-selected-set (Dec 7 2026): the count is the set every bulk action uses (V2UI.pickIds: checked, living, not discarded, and while species
+     * are ticked only the shown ones), so the number on the bar is the number of pets Feed / Discard / Roll selected act on */
+    var act = U.pickIds ? U.pickIds() : S.sel, n = act.length; /* the live world, as the buttons read it when pressed */
     cb.checked = shown.length > 0 && onShown === shown.length; cb.indeterminate = onShown > 0 && onShown < shown.length;
-    if (F.sps.length) { var hidN = n - onShown; n = onShown; $('selCount').textContent = fmt(onShown) + ' of ' + fmt(shown.length) + ' shown selected' + (hidN > 0 ? ' (+' + fmt(hidN) + ' not shown)' : ''); } else /* mypets-species-filter */
+    if (F.sps.length) { var hidN = (U.pickIds ? U.pickIds(null, true).length : S.sel.length) - n; $('selCount').textContent = fmt(n) + ' of ' + fmt(shown.length) + ' shown selected' + (hidN > 0 ? ' (+' + fmt(hidN) + ' not shown, left out)' : ''); } else /* mypets-species-filter */
     $('selCount').textContent = fmt(n) + ' of ' + fmt(shown.length) + ' selected';
     var bar = $('selBar'); bar.hidden = !n; document.body.classList.toggle('has-sel', !!n); if (n && $('bFeedSel')) $('bFeedSel').disabled = false;
     /* wallet-ladder (Nov 28 2026): the count above follows each tap at once; the prices below (Feed all hungry, Roll gear, Auto-equip, Feed
@@ -194,8 +197,7 @@
   UXB.selFlush = function () { if (selPT) { clearTimeout(selPT); selPT = 0; selPrice(); } };
   /* First Mythic hold (Dec 3 2026, js/v2-myth-hold.js): the Feed all hungry label prices the same pets the button feeds */
   function mhKeep(w, ids) { try { var m = window.V2MythHold && V2MythHold.split(w, ME, ids, (w.tip || 0) + 1); return m ? m.keep : ids; } catch (e) { return ids; } }
-  function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), n = S.sel.length;
-    if (F.sps.length) { var shown = U.petList(w).filter(function (p) { return !p.dead; }), selS0 = new Set(S.sel); n = shown.filter(function (p) { return selS0.has(p.id); }).length; }
+  function selPrice() { var w = lastW || U.world(), S = U.S(), alive = U.mine(w).filter(function (p) { return !p.dead; }), act = U.pickIds ? U.pickIds() : spsShown(S.sel.slice()), n = act.length; /* one-selected-set: the same set as the buttons */
     /* feed-all-pause (Oct 27 2026): window.XCPETS_FEED_ALL_PAUSED (js/v2.js) = Feed all hungry stays hidden, so skip its label */
     var FAP = window.XCPETS_FEED_ALL_PAUSED === true, FQ = window.V2UI && V2UI.feedSelQueue ? V2UI.feedSelQueue : FAP && window.V2UI && V2UI.feedQueue ? V2UI.feedQueue : V.feedQueue; /* feed-all-unpause: Feed selected label = its list-burn plan */
     var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, hungry = alive.filter(function (p) { return V2Own.canEat(p, ME, eo); }) /* discards-never-nag (Dec 4 2026): a pet being discarded is not hungry here either */, hqK = hqKey(w, hungry), hq = FAP ? [] : HQ.w === w && HQ.k === hqK ? HQ.q : (HQ = { w: w, k: hqK, q: (V.feedRunsOn && window.V2UI && V2UI.feedQueue && V.feedRunsOn(w.tip || 0) ? V2UI.feedQueue(w, ME, mhKeep(w, hungry.map(function (p) { return p.id; }).filter(function (id) { return !(window.__demo && __demo.hiddenIds && __demo.hiddenIds().indexOf(id) >= 0); }))) : V.feedQueue(w, ME, hungry.map(function (p) { return p.id; }))) }).q;
@@ -209,13 +211,13 @@
     $('bRoll').innerHTML = 'Roll gear ' + rn0 + ' time' + (rn0 === 1 ? '' : 's') + ' <span class="cost">' + (rq0.length ? fmt(rq0.length) + ' roll' + (rq0.length === 1 ? '' : 's') + ' · ' + fmt(sum(rq0)) + ' XCPETS · ' + fmt(sIds.length) + ' selected' : fmt(V.COSTS.roll) + ' XCPETS per roll · select pets first') + '</span>'; $('bRoll').disabled = !rq0.length;
     $('bAuto').innerHTML = '✨ Auto-equip <span class="cost">' + (ae0 && ae0.length ? ae0.length + ' piece' + (ae0.length === 1 ? '' : 's') + ' · free' : '') + '</span>'; $('bAuto').disabled = ae0 ? !ae0.length : !sIds.length;
     if (!n) return;
-    var ids = spsShown(S.sel.slice()), idS = new Set(ids), fq = ids.length > 200 ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
+    var ids = act.slice(), idS = new Set(ids), fq = ids.length > 200 ? V2Own.ownerPets(w, ME).filter(function (p) { return p.owner === ME && p.hungry && idS.has(p.id); }).map(function (p) { return { amount: p.nextMeal, petId: p.id }; }) : FQ(w, ME, ids), rn = Math.max(1, Math.min(10, Number($('rollN').value) || 1)), rq = V.rollQueue(w, ME, ids, rn);
     /* sticky-feed-bar: the bar is about feeding only (roll gear / auto-equip moved to the Lair, same #bRoll/#bAuto handlers). */
     var fedN = fq.reduce(function (t, x) { return t + ((x.petIds && x.petIds.length) || (x.petId != null ? 1 : 0) || 1); }, 0);
     $('selBarCount').innerHTML = '<b>' + fmt(n) + '</b> selected';
     var exact = ids.length <= 200; /* mypets-checkbox: the burn count is shown when the plan is exact (up to 200 checked); bigger plans show it in the confirm box */
-    $('selMeal').innerHTML = fq.length ? '🍖 <b>' + fmt(fedN) + '</b> hungry · meal <b>' + fmt(sum(fq)) + '</b> XCPETS' + (exact ? ' · <b>' + fmt(fq.length) + '</b> burn' + (fq.length === 1 ? '' : 's') : '') : '😋 all fed today';
-    $('bFeedSel').innerHTML = 'Feed ' + (fq.length ? fmt(fedN) : '') + ' <span class="cost">' + (fq.length ? fmt(sum(fq)) + ' XCPETS' : 'nothing to feed') + '</span>'; $('bFeedSel').disabled = !fq.length;
+    $('selMeal').innerHTML = fq.length ? '🍖 <b>' + fmt(fedN) + '</b> hungry · meal ' + (exact ? '' : 'up to ') + '<b>' + fmt(sum(fq)) + '</b> XCPETS' + (exact ? ' · <b>' + fmt(fq.length) + '</b> burn' + (fq.length === 1 ? '' : 's') : '') : '😋 all fed today';
+    $('bFeedSel').innerHTML = 'Feed ' + (fq.length ? fmt(fedN) : '') + ' <span class="cost">' + (fq.length ? (exact ? '' : 'up to ') + fmt(sum(fq)) + ' XCPETS' : 'nothing to feed') + '</span>'; $('bFeedSel').disabled = !fq.length;
     $('selWhy').textContent = '';
   }
   function bindSel() {
@@ -404,7 +406,13 @@
     return '<button type="button" class="fside t' + p.tier + (why ? ' no' : '') + (FT && FT.mine(p) ? ' fme' : '') + '" data-side="' + (mine ? 'a' : 'b') + '" aria-label="' + (mine ? 'Change your pet' : 'Change opponent') + '">' + (FT ? FT.html(p, other) : '') + '<span class="fsp" data-fsp="' + p.id + '"></span><span class="fn"><b>' + esc(p.name) + '</b> <span class="muted">#' + p.id + '</span>' + (p.blackEye ? ' 🤕' : '') + '</span><span class="small">' + pill(p.tier, p) + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="fpow"' + ptA(p) + '>⚡ ' + power(p) + ' Power</span>' +
       '<span class="fstats">' + STATS.map(function (k) { var v = (p.stats || {})[k] || 0, o = other ? (other.stats || {})[k] || 0 : 0; return '<span class="fst"><span class="sk">' + k.slice(0, 3).toUpperCase() + '</span><span class="fb"><i class="' + (other && v > o ? 'up' : other && v < o ? 'dn' : '') + '" style="width:' + Math.min(100, 100 * v / 35).toFixed(0) + '%"></i></span><b>' + v + '</b></span>'; }).join('') + '</span>' +
       '<span class="fgear">' + (g.length ? g.map(function (x) { return '<span class="gi" data-icon="' + esc(x.item) + '" title="' + esc(x.label) + (x.legendary ? ' ★ (safe)' : '') + '"></span>'; }).join('') : '<span class="small muted">no gear worn</span>') + '</span>' + (why ? '<span class="small warn">✋ ' + esc(why) + '</span>' : '') + (mine ? '<span class="fchg">✎ Change</span>' : '') + '</button>'; }
-  function paintFace(w) { var box = $('faceoff'); if (!box) return; var mine = U.mine(w).filter(function (p) { return !p.dead; });
+  /* not drawn (a page that hides the Kekimus face-off, like the Motel): skip it; the next render after it shows paints it (Dec 6 2026, Motel pair pick) */
+  /* picker-redraw (Dec 7 2026, Jake: "pick a fighter not working"): fight.html hides this old card under the pet picker (V2Easy.fight), and the
+   * picker repaints from the end of this function, and its FIGHT button presses this card's #foGo. Skipping on the hidden card returned before
+   * both, so a tap set the fighter but the picker never redrew (and FIGHT had no button to press). The skip now asks whether the whole battle
+   * panel is drawn (the Motel hides it), never the card the picker covers. Test: node tools/picker-tap-test.js */
+  var faceRO = null, faceWait = false;
+  function paintFace(w) { var box = $('faceoff'); if (!box) return; var shown = box.closest('#battlePanel') || box; if (!shown.getClientRects().length) { faceWait = true; if (!faceRO && typeof ResizeObserver === 'function') { faceRO = new ResizeObserver(function () { if (faceWait && shown.getClientRects().length && lastW) paintFace(lastW); }); faceRO.observe(shown); } return; } faceWait = false; var mine = U.mine(w).filter(function (p) { return !p.dead; });
     if (FO.a && (!w.byId[FO.a] || w.byId[FO.a].owner !== ME)) FO.a = null; if (FO.b && (!w.byId[FO.b] || w.byId[FO.b].owner === ME)) FO.b = null;
     /* 2026-10-19: no default pet on your side. It used to auto-pick your first eligible fighter (lowest pet number), which hid that the card opens the picker.
      * Your side now starts empty ('Pick your pet') unless you arrived with a pet on purpose (UXB.battleWith / play.html#battle-ID). */
@@ -434,12 +442,12 @@
     box.querySelectorAll('[data-fign]').forEach(function (b) { b.onclick = function () { IGN.push(Number(b.dataset.fign)); store('ignored', IGN); paintFace(U.world()); U.toast('Ignored here. It expires on its own if nobody accepts.'); }; }); if (window.V2Easy) V2Easy.fight(w); /* easy-flows */ }
   /* P13 (2026-10-21): the fight picker is also the shared pet browser. picker(sideId, o) with o = { title, pets, why(p, w), okLabel, onPick(id) }
    * browses any list with the same search, sort, chips and thumbnails (motel breeding uses it); without o it is exactly the fight picker. */
-  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : (mineSide && window.V2Own ? V2Own.ownerPets(w, ME) : w.pets).filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; }); /* Dec 6 2026 audit: your own side reads your pets, not every pet in the game */
+  function picker(sideId, o) { o = o || null; var w = U.world(), mineSide = sideId === 'a', WN = o && o.why ? o.why : whyNot, L = o && o.pets ? o.pets : (mineSide && window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, ME) : w.pets).filter(function (p) { return (mineSide ? p.owner === ME : p.owner !== ME) && !p.dead && !p.released; });
     var m = document.createElement('div'); m.className = 'fpick on'; m.id = 'fPick'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', o && o.title ? o.title : mineSide ? 'Pick your pet' : 'Pick an opponent');
     m.innerHTML = '<div class="box"><div class="row"><b>' + esc(o && o.title ? o.title : mineSide ? 'Pick your fighter' : 'Pick an opponent') + '</b><input type="search" id="fpQ" class="amt" placeholder="# or name" aria-label="Search"><xc-select id="fpS" class="pick" aria-label="Sort"><option value="score">⭐ Pet Score</option><option value="pow">⚡ Power</option><option value="tier">💎 Rarest</option><option value="num">Pet number</option><option value="stage">Stage</option></xc-select><button type="button" class="q" id="fpX">✕</button></div><div class="pk-chips fp-chips" id="fpC"></div><div class="fpgrid" id="fpG"></div></div>';
     document.body.appendChild(m);
     /* arena-sharp-text (owner 9:35 PM CT): search + short filter chips like the Lair strip: can fight now, species, rareness, Pet Score and power bands */
-    var PF = FO.pf = FO.pf || {}, pf = PF[sideId] = PF[sideId] || { ok: true, sp: '', tier: -1, sc: 0, pw: 0 }, scoreOf = function (p) { var r = window.PetScore && PetScore.of(w, p); return r ? r.score : 0; }; var rbits = function (p) { return window.PetScore && PetScore.bitsOf ? PetScore.bitsOf(w, p) : -1; }; /* rarity-sort */
+    var PF = FO.pf = FO.pf || {}, pf = PF[sideId] = PF[sideId] || { ok: true, sp: '', tier: -1, sc: 0, pw: 0 }, SCK = new Map(), scoreOf = function (p) { var v = SCK.get(p); if (v === undefined) { var r = window.PetScore && PetScore.of(w, p); v = r ? r.score : 0; SCK.set(p, v); } return v; }; /* grok-audit MP4: each pet's score once per picker, not inside every sort compare and keystroke */ var rbits = function (p) { return window.PetScore && PetScore.bitsOf ? PetScore.bitsOf(w, p) : -1; }; /* rarity-sort */
     var SPS = {}; L.forEach(function (p) { SPS[p.species] = 1; }); var pws = L.map(power).sort(function (a, b) { return a - b; }), q3 = function (f) { return pws.length ? pws[Math.floor((pws.length - 1) * f)] : 0; }, PB = [q3(.5), q3(.75)], scs = L.map(scoreOf).sort(function (a, b) { return a - b; }), SB = [0.5, 0.75].map(function (f) { return scs.length ? scs[Math.floor((scs.length - 1) * f)] : 0; });
     function chips() { var c = function (k, v, on, t) { return '<button type="button" class="pk-chip' + (on ? ' on' : '') + '" data-fk="' + k + '" data-fv="' + v + '" aria-pressed="' + !!on + '">' + t + '</button>'; };
       $('fpC').innerHTML = c('ok', 1, pf.ok, o && o.okLabel ? esc(o.okLabel) : '✅ Can fight now') + TL.map(function (t, i) { return c('tier', i, pf.tier === i, esc(t)); }).join('') + c('sc', SB[0], pf.sc === SB[0] && SB[0], '⭐ ' + SB[0] + '+') + c('sc', SB[1], pf.sc === SB[1] && SB[1], '⭐ ' + SB[1] + '+') + c('pw', PB[0], pf.pw === PB[0] && PB[0], '⚡ ' + PB[0] + '+') + c('pw', PB[1], pf.pw === PB[1] && PB[1], '⚡ ' + PB[1] + '+') +
@@ -452,7 +460,7 @@
       $('fpG').innerHTML = X.slice(0, 120).map(function (p) { var why = WN(p, w); return '<button type="button" class="fpc t' + p.tier + (why ? ' no' : '') + '" data-pk="' + p.id + '"' + (why ? ' aria-disabled="true"' : '') + '><span class="fsp" data-fsp="' + p.id + '"></span><b>#' + p.id + ' ' + esc(p.name) + '</b><span class="small">' + TL[p.tier] + ' ' + esc(spL(p)) + ' · ' + p.stageName + '</span><span class="small"><span' + ptA(p) + '>⚡ ' + power(p) + '</span>' + (window.PetScore ? ' · ⭐ ' + scoreOf(p) : '') + (p.blackEye ? ' · 🤕' : '') + '</span>' + (why ? '<span class="small warn">' + esc(why) + '</span>' : '') + '</button>'; }).join('') + (X.length > 120 ? '<p class="small muted">Showing 120 of ' + X.length + '. Search to narrow down.</p>' : '') + (X.length ? '' : '<p class="small muted">No pet matches.</p>');
       $('fpG').querySelectorAll('[data-fsp]').forEach(function (s2) { s2.appendChild(canvasFor(w.byId[s2.getAttribute('data-fsp')], w, 'sprite')); });
       $('fpG').querySelectorAll('[data-pk]').forEach(function (b) { b.onclick = function () { if (b.getAttribute('aria-disabled')) return; m.remove(); if (o && o.onPick) return o.onPick(Number(b.dataset.pk)); FO[sideId] = Number(b.dataset.pk); paintFace(U.world()); }; }); }
-    $('fpQ').oninput = draw; $('fpS').onchange = draw; chips(); $('fpX').onclick = function () { m.remove(); }; m.onclick = function (e) { if (e.target === m) m.remove(); }; draw(); $('fpQ').focus(); }
+    var fpT = 0; $('fpQ').oninput = function () { clearTimeout(fpT); fpT = setTimeout(draw, 120); }; $('fpS').onchange = draw; chips(); $('fpX').onclick = function () { m.remove(); }; m.onclick = function (e) { if (e.target === m) m.remove(); }; draw(); $('fpQ').focus(); }
   /* easy-flows (2026-10-22, display only): the easy battle picker (js/v2-easy-flows.js) shares this face-off state, so deep links, Quick match and
    * the Challenge burn (#foGo -> #fMine/#fTheirs -> #fGo) stay exactly the same. */
   UXB.faceoff = function () { return FO; }; UXB.whyNot = whyNot;
@@ -466,7 +474,8 @@
   window.addEventListener('hashchange', battleRoute);
 
   // ================================================================ wiring
-  UXB.after = function (w) { lastW = w; paintControls(w); UXB.sel(); if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
+  /* the My Pets controls and the Select bar live in #petsPanel: while it is not drawn (the Motel keeps it hidden) they wait; v2.js draws the list and them when it shows */
+  UXB.after = function (w) { lastW = w; var pp = $('petsPanel'); if (!pp || pp.getClientRects().length) { paintControls(w); UXB.sel(); } if (!U.lairOn || U.lairOn()) paintInv(w); else { var ib = $('inv'); if (ib && ib.querySelector('.invgrid')) ib.innerHTML = ''; } paintFace(w); paintCrates(w); };
   UXB.paintInv = function (w) { paintInv(w || U.world()); };
   bindControls(); bindSel(); bindTokens();
   U.render(); battleRoute();

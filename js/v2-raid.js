@@ -63,6 +63,10 @@
   function scene(w, I, R, b) { var RS = window.V2RaidScene; if (!RS || (RS._state && RS._state().demo)) return; try {
     if (!R) { RS.set({ mode: 'wait', nextIn: Math.max(0, (I.on ? I.nextOpen : I.gate) - b) || null }); return; }
     var st = R.live ? 'live' : R.result === 'won' || R.killBlock != null ? 'won' : b <= R.end ? 'live' : 'escaped', sp = function (id) { var p = w && w.byId && w.byId[id]; return p ? p.species : 'pepe'; };
+    /* raid-between countdown fix (Dec 4 2026, flow audit: "IT ESCAPED. NO LOOT THIS TIME" stayed on the scene for days next to "next raid at block N").
+     * The result shows for a while (a win 36 blocks after it counts, an escape 12 blocks after the window), then the scene turns to the next boss:
+     * its shadow, a live countdown and the last result line. Tap the shadow to spar (js/v2-raid-between.js). */
+    if (st !== 'live' && b > (st === 'won' ? (R.countsAt || R.end) + 36 : R.end + 12)) { RS.set({ mode: 'wait', nextIn: Math.max(0, I.nextOpen - b), after: { n: R.n, result: st, name: R.boss.name } }); return; }
     RS.set({ w: w, mode: st, boss: { name: R.boss.name, art: R.boss.art, champion: R.boss.champion || null }, hp: R.hp, left: R.left, blocksLeft: Math.max(0, R.end - b + 1), killPet: R.killPet,
       hits: R.hits.map(function (x) { return { petId: x.petId, hit: x.hit, crit: x.crit, sp: sp(x.petId), pet: w && w.byId ? w.byId[x.petId] : null }; }) }); } catch (e) { } }
   /* animation state survives the innerHTML rebuilds: last HP %, hit count and status per raid */
@@ -110,7 +114,7 @@
       verdict: p ? { tone: 'good', big: 'HITS FOR ABOUT ' + fmt(dmg(p, a)), small: fmt(dmg(p, a) * 2) + ' on a crit, ' + fmt(dmg(p, a) * 3) + ' on a mega crit. Older and rarer pets hit harder.' } : { tone: 'wait', big: 'PICK WHO HITS THE BOSS', small: 'Each pet can hit once per chain day.' },
       prompt: 'Pick your hitter', shelf: PS.shelf, searchList: PS.st.q ? dec(all.filter(function (c) { return PK.match(c.p, PS.st.q); })) : null, searchPh: 'Search ' + fmt(all.length) + ' pets: name, #number, species', selected: p ? p.id : '',
       shelves: [{ id: 'best', label: '⭐ Hardest hitters', list: dec(ready), why: 'Your pets that can hit today, biggest damage first.', empty: 'None of your pets can hit right now. Try 📋 All my pets to see why.' },
-        { id: 'fav', label: '★ Favorites', list: dec(PK.favOf(all)), why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
+        { id: 'fav', label: '★ Favorites', list: dec(PK.favOf(all)), why: 'Your ★ favorites (star a pet in My Pets).', empty: 'No favorites yet. Star a pet in My Pets.' },
         { id: 'recent', label: '🕘 Recent', list: dec(PK.recentOf(all)), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'all', label: '📋 All my pets', list: dec(all), why: 'Every living pet. The ones that can\u2019t hit say why.', empty: 'No living pets yet.' }],
       drop: [document.getElementById('raidScene')], onRedraw: function () { pick(w, b, ME, R); },

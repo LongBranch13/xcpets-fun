@@ -38,9 +38,9 @@
     var s = 0; for (var i = 0; i < list.length; i++) s += Math.round((list[i].nextMeal || 0) * 1e8); return s / 1e8; }
   function rank(w, me, o) {
     o = o || {}; var Own = root.V2Own, tip = o.tip != null ? o.tip : w && w.tip, b = (tip || 0) + 1;
-    var risk = Own && Own.riskList ? Own.riskList(w, me) : [], ranked = [], worth = 0, soon = Infinity, i, p, y, sc = {};
+    var risk = Own && Own.riskList ? Own.riskList(w, me) : [], eo = Own && Own.eatOpts ? Own.eatOpts(me) : undefined, ranked = [], worth = 0, soon = Infinity, i, p, y, sc = {};
     for (i = 0; i < risk.length; i++) { p = risk[i]; if (p.deathBlock - tip < soon) soon = p.deathBlock - tip;
-      if (!saveable(p, b) || (Own.canEat && !Own.canEat(p, me))) continue; y = why(w, p, b, o.kept); sc[p.id] = y; ranked.push(p); }
+      if (!saveable(p, b) || (Own.canEat && !Own.canEat(p, me, eo))) continue; y = why(w, p, b, o.kept); sc[p.id] = y; ranked.push(p); }
     ranked.sort(function (a, c) { return sc[c.id].score - sc[a.id].score || a.deathBlock - c.deathBlock || a.id - c.id; });
     for (i = 0; i < ranked.length; i++) if (sc[ranked[i].id].score >= WORTH) worth++;
     var tally = {}; ranked.forEach(function (q) { sc[q.id].tags.forEach(function (t) { tally[t] = (tally[t] || 0) + 1; }); });
