@@ -26,7 +26,8 @@ Nov 25 2026 and runs in CI as a job that reports but never blocks), `--shots` (s
   sheet with the "Not enough XCPETS" note, no negative "balance after", and a held Sign that sends nothing to the wallet.
 - **select**: Select all, Discard selected, Cancel. Nothing may be burned and no pet lost.
 - **feed**: Daily chores / Feed hungry. Mines the burns and checks the referee says every pet it paid for actually ate.
-- **grinder**, **petpage**, **gift**, **places** (every page loads, buttons reachable, Pantheon draws).
+- **grinder**, **petpage**, **gift**, **places** (every page loads, buttons reachable).
+- **art** (Dec 7 2026): opens every page that shows pets, scrolls it like a player and fails on any pet picture still blank after a few seconds on screen; the Pantheon must also put each seated God on its throne. A fast page holds only the viewer's own pets, so a page that shows other wallets' pets must load them first (`V2Split.ensurePet` + `dress`). `ART_PAGES=pantheon.html` checks one page.
 - **aura** (and the pet page): every Mythic electric outline on screen sits on its own pet (same centre, 1.28x box) and, from a
   screenshot, covers its gold rim pixels; a pet with its own signature aura (FUNTRUMP, Homer...) has no electric outline on top.
   Added Nov 27 2026 after the outline sat 14% down-right of every Mythic for a day and nothing noticed.

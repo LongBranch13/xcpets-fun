@@ -166,6 +166,47 @@
   /* boot-look (Nov 26 2026): this file now loads right after </header> (not deferred at the end of the page), so the slim header is built
    * before the first paint. The full header used to paint first and then collapse, pushing the whole page up (the biggest jump on every page). */
   if (d.querySelector('header.nav nav')) build(); else if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', build); else build();
+  /* One corner stack (Dec 7 2026, Jake's screenshot: the wallet bar sat on the "3 eggs are hatching" card in Spam City). Every module used to
+   * pin its own floating piece to the bottom of the screen at its own spot (20+ of them), so two could land on the same corner. Now the
+   * pieces in DOCK (or any body child with data-dock="bl|bc|br") are moved into one fixed #xcDock: one stack per corner on wide screens,
+   * one column on narrow ones, so they push each other up instead of covering each other. Full-width bottom bars (BARS, or data-dock-bar)
+   * are not moved: the stack rises above them. A new bottom-fixed piece goes in DOCK, BARS or tools/corner-dock-test.js's exempt list
+   * (the test fails otherwise); the layout robots flag any two floating pieces that still cover each other ('floating-overlap').
+   * Works with js/v2-dock.js (pinned bars -> --dock-h, screens.css rule 7 lifts loose floaters, rule 1 hides them under sheets): the stack
+   * measures the same bars and rises as a whole, so pieces inside it turn rule 7's translate off (no double lift); rule 1 still hides them. */
+  var DOCK = { bl: ['#xpInc', '#nfeePop', '#xwPill'], bc: ['#xhBar', '#xhPill', '#v2bigwait', '#riskNote', '#dexStaleNote', '#hatchTray', '.htray', '.ip-away', '.ip-tour', '.cl-flash', '.toasts', '.dz-toast', '.shtoast', '.sh-toast'], br: ['#toasts', '.ip-awayfix'] };
+  var BARS = ['.mf-tray', '#ptDock', '#bulkRow'], dk = null, dkRO = null, dkWatch = [], dkQ = 0;
+  var DK_CSS = '#xcDock{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px) + var(--xcd-lift,0px));z-index:9500;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;pointer-events:none}' +
+    '#xcDock>.xcd{display:flex;flex-direction:column;gap:8px;min-width:0;pointer-events:none}#xcDock>.xcd:empty{display:none}' +
+    '#xcDock>.xcd-bl{grid-column:1;justify-self:start;align-items:flex-start}#xcDock>.xcd-bc{grid-column:2;justify-self:center;align-items:center}#xcDock>.xcd-br{grid-column:3;justify-self:end;align-items:flex-end}' +
+    '#xcDock>.xcd>*{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;translate:none!important;margin:0!important;max-width:100%;box-sizing:border-box;pointer-events:auto}' +
+    '#xcDock #xwPill{order:9}#xcDock #nfeePop{order:8}' +
+    /* an open dialog wins: the dock drops under every modal (the lowest, .reveal, is z 50), so a toast never covers a sheet's Cancel */
+    'body:has(.reveal.on) #xcDock,body:has([aria-modal="true"]:not(.reveal):not([hidden])) #xcDock{z-index:45}' +
+    '@media (max-width:1100px){#xcDock{display:flex;flex-direction:column;align-items:stretch}#xcDock>.xcd-bc{order:1}#xcDock>.xcd-br{order:2}#xcDock>.xcd-bl{order:3}}';
+  function dkSide(el) { var a = el.getAttribute && el.getAttribute('data-dock'); if (a && DOCK[a]) return a;
+    for (var k in DOCK) for (var i = 0; i < DOCK[k].length; i++) { try { if (el.matches(DOCK[k][i])) return k; } catch (e) { } } return ''; }
+  function dkBox() { if (dk && dk.isConnected) return dk; if (!d.body) return null;
+    if (!d.getElementById('xcDockCss')) { var s = d.createElement('style'); s.id = 'xcDockCss'; s.textContent = DK_CSS; (d.head || d.documentElement).appendChild(s); }
+    dk = d.createElement('div'); dk.id = 'xcDock'; ['bl', 'bc', 'br'].forEach(function (k) { var c = d.createElement('div'); c.className = 'xcd xcd-' + k; dk.appendChild(c); }); d.body.appendChild(dk); return dk; }
+  function dkLift() { dkQ = 0; if (!dk) return; var H = w.innerHeight || 0, rs = [];
+    BARS.concat('[data-dock-bar]', '[data-dock]:not([data-dock=bl]):not([data-dock=bc]):not([data-dock=br])').forEach(function (q) { var els = d.querySelectorAll(q); for (var i = 0; i < els.length; i++) { var e = els[i];
+      if (dkWatch.indexOf(e) < 0 && dkRO) { dkWatch.push(e); dkRO.observe(e); }
+      var cs = w.getComputedStyle(e); if (cs.position !== 'fixed' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+      var r = e.getBoundingClientRect(); if (r.height > 1 && r.top < H) rs.push(r); } });
+    /* bars stack from the bottom edge up (Gooby's tray rides on the selection bar, lifted by v2-dock): each bar that reaches the one below counts */
+    rs.sort(function (a, b) { return b.bottom - a.bottom; }); var floor = H; rs.forEach(function (r) { if (r.bottom >= floor - 40) floor = Math.min(floor, r.top); });
+    dk.style.setProperty('--xcd-lift', Math.max(0, Math.round(H - floor)) + 'px'); }
+  function dkSoon() { if (!dkQ) dkQ = (w.requestAnimationFrame || setTimeout)(dkLift); }
+  function dkAdopt(el) { if (!el || el.nodeType !== 1 || el === dk || el.parentNode !== d.body) return; var k = dkSide(el); if (!k) return;
+    var box = dkBox(); if (!box) return; box.querySelector('.xcd-' + k).appendChild(el); }
+  function dkStart() { if (!d.body || w.__xcDock) return; w.__xcDock = 1;
+    try { dkRO = typeof ResizeObserver === 'function' ? new ResizeObserver(dkSoon) : null; } catch (e) { dkRO = null; }
+    Array.prototype.slice.call(d.body.children).forEach(dkAdopt);
+    try { new MutationObserver(function (ms) { ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, dkAdopt); }); dkSoon(); }).observe(d.body, { childList: true }); } catch (e) { }
+    w.addEventListener('resize', dkSoon); dkSoon(); }
+  if (d.body) dkStart(); else d.addEventListener('DOMContentLoaded', dkStart);
+  w.XcDock = { DOCK: DOCK, BARS: BARS, lift: function () { dkLift(); }, side: dkSide };
   w.V2Header = { paint: paintChip };
   /* freeze doctor (js/freeze-doctor.js): ?doctor=1 turns it on for this tab, ?doctor=0 off. Diagnostics only, nothing is sent. */
   try { var dq = /[?&]doctor=([01])(?:&|$)/.exec(location.search || ''); if (dq) { if (dq[1] === '1') sessionStorage.setItem('xcpets-doctor', '1'); else sessionStorage.removeItem('xcpets-doctor'); }

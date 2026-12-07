@@ -69,7 +69,11 @@ const hex = s => Buffer.from(String(s), 'utf8').toString('hex');
   }
   const ckAdvance = () => { if (!CKR) return Promise.resolve(); return (CKR.loadP || Promise.resolve()).then(() => new Promise(r => { CKR.busy = r; CKR.proc.send({ cmd: 'advance', rows: rows, hashes: hashes, tip: state.tip, dex: state.dex }); })); };
   const ckReady = () => CKR && CKR.ready && CKR.tip >= state.tip;
+  /* Dec 7 2026: the live stream and live pets like the real server (index.js liveInfo / ckMine). Without them a page in the rig heard of a
+   * mined block only from its 60 s poll, so Evan's Grinder flow waited 45 s here and 90+ s on CI for its own discards (slow-block). */
   const api = createServer({ getState: () => state, dataDir: DATA, ratePer10s: 1e6,
+    live: () => ({ tip: state.tip, ck: ckReady() ? CKR.tip : 0, world: (latest && latest.tip) || 0, rsig: (latest && latest.rsig) || '' }),
+    mine: CKR ? (me, since) => (ckReady() ? ckSend({ cmd: 'mine', me: me, since: since }).then(m => { const o = Object.assign({}, m); delete o.cmd; delete o.id; return o; }) : { ok: false, error: 'not ready' }) : undefined,
     check: CKR ? body => (ckReady() ? ckSend({ cmd: 'check', plans: body.plans, me: body.me, pending: body.pending }) : { ok: false, error: 'not ready' }) : undefined,
     place: CKR ? (name, q, me) => { if (!ckReady()) return { ok: false, error: 'not ready' }; const mp = (state.mempool || []).filter(r => r.source === me).map(r => ({ tx: r.tx_hash, tag: Buffer.from(r.tag, 'hex').toString('utf8'), amount: r.quantity / 1e8 }));
       return ckSend({ cmd: 'place', name: name, q: q, me: me, pending: mp.map(r => r.tag) }).then(m => Object.assign({}, m, { cmd: undefined, id: undefined, mempool: mp })); } : undefined }).server;
