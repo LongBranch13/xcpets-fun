@@ -128,6 +128,7 @@ function load(o) {
     if (!fs.existsSync(p)) continue;
     vm.runInContext(patchRules(f, f === 'js/v2-rules.js' ? edit(fs.readFileSync(p, 'utf8')) : fs.readFileSync(p, 'utf8')), c, { filename: f });
   }
+  require('./native-sha').install(c); /* same digests, faster hashing */
   return c;
 }
 

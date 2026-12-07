@@ -9,6 +9,10 @@
  *                                 does not starve by then: V.starvesBy; p.deathBlock is NOT a scheduled death, living pets carry old ones)
  *   LP.graveLasts(V, w, p, until) grave that stays a grave up to `until` (not released, not retired by the dead-pet rule:
  *                                 V.retireDeadDue)
+ *   LP.dayTip(V, tip, k)          the newest tip <= `tip` whose next k blocks share its game day (V.day). A test that plans at tip+1 and
+ *                                 checks "the same game day" a block or two later goes red whenever the day rolls inside that window
+ *                                 (daily-loot + pantry-interactions at tip 978,891, Dec 5 2026; daily-chores at 977,740, Nov 27 2026).
+ *                                 Replay only rows up to the returned tip.
  *   LP.until(nb, n)               the last block the test needs the pet at: nb + n (default 20). For a pet the test FEEDS, that is the
  *                                 block its meal lands (a hungry pet starves soon unfed, so a long horizon would leave none)
  *
@@ -36,6 +40,7 @@ function graveLasts(V, w, p, at) {
   if (V && typeof V.retireDeadDue === 'function' && V.retireDeadDue(w, p, at)) return false;
   return true;
 }
+function dayTip(V, tip, k) { let t = +tip; const n = k == null ? 3 : +k; while (t > 0 && V.day(t) !== V.day(t + n)) t--; return t; }
 function calm(V, w, from, span, max) {
   span = span == null ? MARGIN : +span; max = max == null ? 600 : +max;
   const hot = b => !!(V.saleAt(w, b) || (typeof V.graceSale === 'function' && V.graceSale(w, b)));
@@ -46,4 +51,4 @@ function calm(V, w, from, span, max) {
   }
   throw new Error('live-pick calm: no ' + span + '-block stretch without a Fire Sale, its grace or a halving within ' + max + ' blocks of ' + from);
 }
-module.exports = { lasts, graveLasts, until, calm, MARGIN };
+module.exports = { lasts, graveLasts, until, dayTip, calm, MARGIN };

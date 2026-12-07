@@ -106,7 +106,10 @@ const SEED = `() => {
     return page.evaluate(async a => {
       const wait = ms => new Promise(r => setTimeout(r, ms)); let dz = document.getElementById('dzModal');
       const t = dz.querySelector('[data-try="' + a.slot + '|' + a.item + '"]'); if (!t) return { err: 'no row for ' + a.item }; t.click(); await wait(400);
-      dz = document.getElementById('dzModal'); const b = dz.querySelector('[data-wear="' + a.slot + '|' + a.item + '"]'); if (!b) return { err: 'no Wear button for ' + a.item }; b.click();
+      dz = document.getElementById('dzModal'); const lw = dz.querySelector('[data-wear="' + a.slot + '|' + a.item + '"]');
+      if (lw) lw.click(); /* before the Gear Stash gate (the practice ledger's blocks) the free Wear is the way to dress */
+      else { const b = dz.querySelector('[data-realtry]'); if (!b || b.disabled) return { err: 'no Wear button for ' + a.item + (b ? ' (' + b.title + ')' : '') }; b.click(); /* wear-for-real (Jake Dec 3 2026): try on, then the one burn */
+        for (let k = 0; k < 20 && !document.getElementById('cfYes'); k++) await wait(250); const y = document.getElementById('cfYes'); if (!y) return { err: 'no confirm sheet for ' + a.item }; y.click(); }
       for (let k = 0; k < 20 && !V2Rules.wornOf(V2UI.world(), a.id).some(x => x.item === a.item); k++) await wait(250);
       return { worn: V2Rules.wornOf(V2UI.world(), a.id).map(x => x.slot + ':' + x.item) };
     }, { id, slot, item });

@@ -27,12 +27,20 @@ async function timed(url, ms, as) {
 }
 async function cp(path, get) { for (const b of CP) { try { const j = await (get || timed)(b + path, 15000); if (j && Array.isArray(j.result)) return j; } catch (e) { } } return null; }
 /* Dec 3 2026 replay audit (B6): the pages read up to 5 mempool pages so spam can't hide a player's waiting burn; this watch read one.
- * A page that fails after the first leaves the result marked partial (still a real read of what it got). */
+ * A page that fails after the first leaves the result marked partial (still a real read of what it got).
+ * Dec 3 2026 evening: EVERY node is paged and the lists are joined. The first answer used to win, and one node answering an empty list made
+ * the watch say "Nothing is waiting in the mempool" while 15 burns from 6 wallets sat there at 0.2 sat/vB (one for 11 h). null only when no node answered. */
 export const MP_PAGES = 5;
-async function mempoolPages(get) { const P = "/mempool/events/ASSET_DESTRUCTION?limit=1000"; const first = await cp(P, get); if (!first) return null;
+async function pagesOf(base, get) { const P = base + "/mempool/events/ASSET_DESTRUCTION?limit=1000";
+  const ok = j => j && Array.isArray(j.result) ? j : null;
+  const first = ok(await get(P, 15000).catch(() => null)); if (!first) return null;
   let all = first.result.slice(), cur = first.next_cursor, k = 1; const seen = {};
-  while (cur != null && k < MP_PAGES && !seen[cur]) { seen[cur] = 1; const j = await cp(P + "&cursor=" + encodeURIComponent(cur), get); if (!j) { all.partial = true; break; } if (!j.result.length) break; all = all.concat(j.result); cur = j.next_cursor; k++; }
-  return { result: all }; }
+  while (cur != null && k < MP_PAGES && !seen[cur]) { seen[cur] = 1; const j = ok(await get(P + "&cursor=" + encodeURIComponent(cur), 15000).catch(() => null)); if (!j) { all.partial = true; break; } if (!j.result.length) break; all = all.concat(j.result); cur = j.next_cursor; k++; }
+  return all; }
+async function mempoolPages(get) { const lists = (await Promise.all(CP.map(b => pagesOf(b, get || timed)))).filter(Boolean); if (!lists.length) return null;
+  const seen = new Set(), out = []; let partial = false;
+  for (const list of lists) { if (list.partial) partial = true; for (const e of list) { const k = (e && (e.tx_hash || (e.params && e.params.tx_hash))) + ':' + (e && e.event); if (seen.has(k)) continue; seen.add(k); out.push(e); } }
+  if (partial) out.partial = true; return { result: out }; }
 function hexTag(t) { if (typeof t === "string" && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, "%$1")); } catch (e) { } } return t; }
 
 /* everything the judge needs, from public URLs. Any part that fails is null (the judge then skips that check). */

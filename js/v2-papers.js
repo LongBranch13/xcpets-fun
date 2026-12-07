@@ -53,7 +53,7 @@
   /* ---- data: info(w, p, V, opts) -> the facts printed on the papers, or null when the pet has no game-verified token ---- */
   function tieOf(w, p) { if (!w || !p || p.dead || p.released || p.community || (p.art && p.art.community) || !p.deed || !w.deeds) return null; var D = w.deeds[p.deed];
     if (!D || D.petId !== p.id || D.destroyed) return null; return { asset: p.deed, block: D.block, tx: D.tx, by: D.issuer, holder: D.holder }; }
-  function genOf(w, p, seen) { if (!p || !p.parents || !p.parents.length) return 0; seen = seen || {}; if (seen[p.id]) return 0; seen[p.id] = 1; var g = 0;
+  function genOf(w, p, seen) { if (!p || !p.parents || !p.parents.length) return 0; if (p.genN != null) return p.genN; seen = seen || {}; if (seen[p.id]) return 0; seen[p.id] = 1; var g = 0;
     p.parents.forEach(function (id) { var q = w.byId[id]; g = Math.max(g, 1 + genOf(w, q, seen)); }); return g; }
   function info(w, p, V, o) { o = o || {}; var t = o.tie || tieOf(w, p); if (!t) return null; var sc = o.score || null;
     return { id: p.id, name: p.name, speciesLabel: o.speciesLabel || (V && V.petSpeciesLabel ? V.petSpeciesLabel(p) : p.species), tier: p.resurrected ? 'God' : TIERS[p.tier] || String(p.tier || ''), score: sc ? sc.score : null, rank: sc ? sc.rank : null,

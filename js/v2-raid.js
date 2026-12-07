@@ -63,6 +63,10 @@
   function scene(w, I, R, b) { var RS = window.V2RaidScene; if (!RS || (RS._state && RS._state().demo)) return; try {
     if (!R) { RS.set({ mode: 'wait', nextIn: Math.max(0, (I.on ? I.nextOpen : I.gate) - b) || null }); return; }
     var st = R.live ? 'live' : R.result === 'won' || R.killBlock != null ? 'won' : b <= R.end ? 'live' : 'escaped', sp = function (id) { var p = w && w.byId && w.byId[id]; return p ? p.species : 'pepe'; };
+    /* raid-between countdown fix (Dec 4 2026, flow audit: "IT ESCAPED. NO LOOT THIS TIME" stayed on the scene for days next to "next raid at block N").
+     * The result shows for a while (a win 36 blocks after it counts, an escape 12 blocks after the window), then the scene turns to the next boss:
+     * its shadow, a live countdown and the last result line. Tap the shadow to spar (js/v2-raid-between.js). */
+    if (st !== 'live' && b > (st === 'won' ? (R.countsAt || R.end) + 36 : R.end + 12)) { RS.set({ mode: 'wait', nextIn: Math.max(0, I.nextOpen - b), after: { n: R.n, result: st, name: R.boss.name } }); return; }
     RS.set({ w: w, mode: st, boss: { name: R.boss.name, art: R.boss.art, champion: R.boss.champion || null }, hp: R.hp, left: R.left, blocksLeft: Math.max(0, R.end - b + 1), killPet: R.killPet,
       hits: R.hits.map(function (x) { return { petId: x.petId, hit: x.hit, crit: x.crit, sp: sp(x.petId), pet: w && w.byId ? w.byId[x.petId] : null }; }) }); } catch (e) { } }
   /* animation state survives the innerHTML rebuilds: last HP %, hit count and status per raid */
