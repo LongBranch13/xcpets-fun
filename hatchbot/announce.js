@@ -231,9 +231,12 @@ function collect(V, w, tip, from) {
     else if (x.kind === 'breed') { const egg = (m.match(/Egg #(\d+)/) || [])[1]; const ids = (m.match(/#(\d+)/g) || []).map(s => +s.slice(1));
       const big = ids.slice(0, 2).some(i => w.byId[i] && ((w.byId[i].tier | 0) >= 3 || isMythic(w.byId[i])));
       if (big) { add(k, x.block, '', 2); out[out.length - 1].motel = { ids: ids.slice(0, 2), egg: egg ? +egg : null }; } } /* held for the Motel roundup (motelRoundup) */
+    else if (x.kind === 'breedReq') { const ids = (m.match(/#(\d+)/g) || []).map(s => +s.slice(1)); /* breed-ask ping (Jake chose Dec 6 2026, "All three"): an ask waits for the partner's owner; it rides in the next Motel roundup, never its own post */
+      if (ids.length >= 2) { add(k, x.block, '', 1); out[out.length - 1].motel = { ask: true, ids: ids.slice(0, 2) }; } }
     else if (COLD_POST[x.kind]) { const P = COLD_POST[x.kind], tot0 = (m.match(/\((\d+) burned\)/) || [])[1], tot = tot0 && Number(tot0).toLocaleString('en-US'), cur = w.community && w.community.current, nx = cur && cur !== P.id && COLD_POST_NEXT[cur]; /* community pet -> Cold Storage (Nov 24 2026: the hand-off used to post nothing) */
-      add(k, x.block, '🧊 MYTHIC. ' + P.name + ' just hit Mythic' + (tot ? ' with ' + tot + ' XCPETS burned by the community' : '') + ' and went into COLD STORAGE. ' + P.emoji + '\nWe raised a legend together. Other games could never. 💪\n🥚 ' + P.eggs + ' eggs now hatch (1 in 777) and can breed.\n✂️ Burn costs halve 6 blocks from now.' + (nx ? '\n' + nx : '') + '\nxcpets.fun', 5, { kind: 'banner', top: 'COLD STORAGE!', bottom: P.banner, color: 'cyan' }); }
-    else if (x.kind === 'grant' && /^XCPETS:raisers:/.test(x.tx || '')) add(k, x.block, '🎁 RAISER PRIZES. ' + clean(m) + '. The ones who fed him got paid in gear. Check your stash. 🗿\nxcpets.fun', 4, { kind: 'banner', top: 'RAISER PRIZES!', bottom: 'THANKS FOR FEEDING HIM', color: 'gold' });
+      add(k, x.block, '🧊 MYTHIC. ' + P.name + ' just hit Mythic' + (tot ? ' with ' + tot + ' XCPETS burned by the community' : '') + ' and went into COLD STORAGE. ' + P.emoji + '\nWe raised a legend together. Other games could never. 💪\n🥚 ' + P.eggs + ' eggs now hatch (1 in 777) and can breed.\n✂️ Burn costs halve 6 blocks from now.' + (nx ? '\n' + nx : '') + '\nxcpets.fun', 5, { kind: 'banner', top: 'COLD STORAGE!', bottom: P.banner, color: 'cyan' }); Object.assign(out[out.length - 1], { moment: 'cold-' + x.block, lead: true }); }
+    else if (x.kind === 'grant' && /^XCPETS:raisers:/.test(x.tx || '')) add(k, x.block, '🎁 RAISER PRIZES. ' + clean(m) + '. The ones who fed him got paid in gear. Check your stash. 🗿\nxcpets.fun', 4, { kind: 'banner', top: 'RAISER PRIZES!', bottom: 'THANKS FOR FEEDING HIM', color: 'gold' }),
+      Object.assign(out[out.length - 1], { moment: 'cold-' + x.block, brief: '🎁 Raiser prizes paid: ' + clean(m) + '. Check your stash. 🗿' }); /* same block as its pet's Cold Storage: one post (Dec 7 2026) */
     else if (x.kind === 'crumble' && x.gone) { let sp = x.species || ''; try { sp = V.speciesLabel(x.species); } catch (e) {} /* the pet left the world (crumble = gone forever), so its name comes from the log line */
       add(k, x.block, '💨 GONE FOREVER. Zombie ' + (x.name || 'Pet') + ' #' + x.petId + (sp ? ' the ' + sp : '') + petEmoji(x.species) + vary(k, [' went unfed and crumbled to dust. No grave. No seance. No coming back. Feed your zombies, or learn the hard way. 🪦', ' starved one time too many and turned to dust. Not dead. GONE. Feed your zombies. 🪦', ' crumbled. No grave, no seance, no sequel. Zombies eat or zombies go. 💨']), 3); }
     else if (x.kind === 'loot' && (x.prize === 'lucky' || x.prize === 'golden') && x.petId) add(k, x.block, (x.prize === 'lucky' ? '💎 LUCKY EGG! ' : '🌟 GOLDEN EGG! ') + 'Someone cracked their Daily Loot chest' + (x.chest ? ' on day ' + x.streak + ' of their streak' : '') + ' and pulled ' + petName(w, x.petId, V) + '. Show up every day. The chest remembers who does. 🎁\n' + link(x.petId), x.prize === 'lucky' ? 4 : 2, { kind: 'banner', top: x.prize === 'lucky' ? 'LUCKY EGG!' : 'GOLDEN EGG!', bottom: 'DAILY LOOT', color: 'gold' }); /* DAILY LOOT jackpots (Lucky ~1 in 100 claims always posts; Golden is small news, capped) */
@@ -242,6 +245,16 @@ function collect(V, w, tip, from) {
         { kind: 'banner', top: S + ' WINS AGE ' + x.war.age, bottom: 'THE ETERNAL WAR', color: x.war.side === 'L' ? 'gold' : 'red' }); } /* ETERNAL WAR: an Age win is history (a few a week at most) */
     else if (x.kind === 'mzfull') add(k, x.block, vary(k, ['💀 FULL POWER. ' + petName(w, +id, V) + ' just maxed out its zombie power. Absolutely jacked. Nobody is safe. 🧟', '💀💪 MAXED. Zombie ' + petName(w, +id, V) + ' hit full power. It does not get stronger. It does not need to. 🧟', '🧟 ' + petName(w, +id, V) + ' is at FULL zombie power. Rotting on the outside, absolutely jacked on the inside. 💀']) + '\n' + link(id), 3, { kind: 'rage', id: +id, color: 'green' });
   });
+  /* 1b) FERAL zombies (Jake chose Dec 6 2026, HatchBot moments "All three"): a zombie its owner stopped feeding turns feral (only hunters can fight it)
+     and crumbles to dust later. The rules set p.feral from the zombie's clocks (cemLive via _liveAt), so read it at the tip; the turn block is
+     z.feralAt, which keys the post (one per turn; fed and starved again = a new turn). Small news: inside capSmall's 8/day, 3/hour. */
+  const CZ = w.cem && w.cem.zombies;
+  if (CZ && CZ.length && V && V._liveAt) { const done = {}; CZ.forEach(id => { const p = w.byId[id], z = p && p.zombie; if (!z || z.end || done[id] || p.released || p.community) return; done[id] = 1;
+    try { V._liveAt(w, p, tip); } catch (e) { return; } const fa = z.feralAt; if (!p.feral || fa == null || fa <= from || fa > tip) return;
+    const kk = 'feral-' + id + '-' + fa, P0 = petName(w, id, V);
+    add(kk, fa, vary(kk, ['🧟🔪 FERAL. ' + P0 + ' went too long without a meal and snapped. It fights nobody now. Only hunters. Open season, anon. 🎯',
+      '🎯 OPEN SEASON. Zombie ' + P0 + ' went FERAL. Starving, unhinged, huntable. First hunter to land it eats. 🧟',
+      '🧟 Nobody fed ' + P0 + '. Now it is FERAL and fair game for every zombie hunter in the swamp. Feed it or lose it. 🔪']) + '\n' + link(id), 2, { kind: 'rage', id, color: 'green' }); }); }
   /* 2a) mutants (weird-looks-1128): about 1 in 100 breeds (1 in 5 for a Jackpot Egg), only 5 in the whole game by Nov 28 2026, so every one posts (prio 4).
      Twins that both mutate post once. */
   (w.pets || []).forEach(p => { if (!p || !p.mutation || !(p.hatchBlock > from) || p.hatchBlock > tip || p.dead || p.released) return; const tw = p.twinOf != null && w.byId[p.twinOf];
@@ -290,7 +303,8 @@ function collect(V, w, tip, from) {
       { kind: 'banner', top: k === 'soldout' ? 'SOLD OUT!' : k === 'last10' ? 'LAST CALL!' : 'GOING FAST!', bottom: k === 'soldout' ? 'ALL ' + sup + ' SEASON ' + Z.n + ' EGGS ARE GONE' : (sup - Z.sold) + ' SEASON ' + Z.n + ' EGGS LEFT', color: k === 'soldout' ? 'red' : 'gold' }); });
     if (Z.settled && Z.decided > from) { const ch = (Z.champions || []).map((a, i) => ['🥇', '🥈', '🥉'][i] + ' ' + clean(a) + ' (' + Z.pts[a] + ' pts)').join('  '); add('season-end-' + Z.n, Z.decided, '🏆🏆 SEASON ' + Z.n + ' IS OVER. ' + Object.keys(Z.tiers || {}).length + ' players reached a reward tier, ' + Z.sold + ' season eggs hatched.' + (ch ? '\nChampions: ' + ch : '') + '\nThe chain remembers every one of them. 🎉' + url, 5, { kind: 'banner', top: 'SEASON ' + Z.n + ' OVER!', bottom: 'ALL HAIL THE CHAMPIONS', color: 'gold' }); } });
   /* 3) the existing HatchBot hooks: halvings + fire sales, Legendary/Mythic gifts and swaps, Pantheon seats */
-  try { require(path.join(ROOT, 'tools/hatchbot-warnings.js')).events(w, tip, V).forEach(e => add(e.id, tip, e.text, 5, /fire/.test(e.kind || '') ? { kind: 'banner', top: 'FIRE SALE!', bottom: 'XCPETS.FUN', color: 'orange' } : { kind: 'banner', top: 'HALVING!', bottom: 'EVERY BURN COSTS HALF', color: 'gold' })); } catch (e) { console.log('warnings hook skipped: ' + e.message); }
+  try { require(path.join(ROOT, 'tools/hatchbot-warnings.js')).events(w, tip, V).forEach(e => { add(e.id, tip, e.text, 5, /fire/.test(e.kind || '') ? { kind: 'banner', top: 'FIRE SALE!', bottom: 'XCPETS.FUN', color: 'orange' } : { kind: 'banner', top: 'HALVING!', bottom: 'EVERY BURN COSTS HALF', color: 'gold' }); const hv = HALV_KEY.exec(e.id); if (hv) { const h = +hv[2], left = h - tip; Object.assign(out[out.length - 1], { moment: 'cold-' + (h - ((V && V.HALVING_DELAY) || 6)),
+      brief: '✂️ HALVING ' + hv[1] + ' IS SET: from block ' + n(h) + (left > 0 ? ' (' + left + ' block' + (left === 1 ? '' : 's') + ' from now)' : '') + ' every burn costs half again.', replaces: /^✂️ Burn costs halve.*$/m }); } }); } catch (e) { console.log('warnings hook skipped: ' + e.message); }
   try { require(path.join(ROOT, 'tools/hatchbot-gifts.js')).messages(w).forEach(e => { if (e.at > from) add(e.key, e.at, e.text, 2, /^swap/.test(e.key) ? { kind: 'banner', top: 'PET SWAP!', bottom: 'A DEAL WAS STRUCK', color: 'cyan' } : { kind: 'banner', top: 'GIFTED!', bottom: 'A PET FOUND A NEW KEEPER', color: 'pink' }); }); } catch (e) { console.log('gifts hook skipped: ' + e.message); }
   /* Pantheon (Dec 2 2026, Jake: "Every pantheon seat is a huge deal"): new seats, Gods with no seat and seat battles, each with its own
      animation, at TOP priority so a busy run never folds them into the roundup. */
@@ -347,18 +361,26 @@ const isHybrid = p => !!p && /^hyb/.test(String(p.species || ''));
 function motelRoundup(ev, S, w, V, tip, seen) {
   const mo = ev.filter(e => e.motel), rest = ev.filter(e => !e.motel);
   S.motel = S.motel || [];
-  mo.forEach(e => { seen.add(e.key); if (!S.motel.some(x => x.key === e.key)) S.motel.push({ key: e.key, at: e.at, ids: e.motel.ids, egg: e.motel.egg }); });
+  mo.forEach(e => { seen.add(e.key); if (!S.motel.some(x => x.key === e.key)) S.motel.push(e.motel.ask ? { key: e.key, at: e.at, ids: e.motel.ids, ask: 1 } : { key: e.key, at: e.at, ids: e.motel.ids, egg: e.motel.egg }); });
   if (S.motel.length > 400) S.motel = S.motel.slice(-400);
   if (S.motelAt == null) S.motelAt = tip;
   if (!S.motel.length || tip - S.motelAt < MOTEL_BLOCKS) return rest;
-  const q = S.motel, hy = q.filter(x => x.egg && isHybrid(w.byId[x.egg])), star = hy[0] || q[q.length - 1];
-  S.motel = []; S.motelAt = tip;
+  const all = S.motel; S.motel = []; S.motelAt = tip;
+  /* breed asks still waiting (no egg yet, not answered, both pets still around): the 💌 line. An answered ask shows up as its breed instead. */
+  const open = (a) => { const A = w.byId[a.ids[0]], B = w.byId[a.ids[1]]; if (!A || !B || A.dead || B.dead || A.released || B.released) return false;
+    const R = (w.breedReqs || []).filter(r => r && r.a === a.ids[0] && r.b === a.ids[1]); return !R.length || R.some(r => !r.used); };
+  const asks = all.filter(x => x.ask && open(x)), q = all.filter(x => !x.ask);
+  const askLine = asks.length ? "💌 Waiting at Gooby's: " + asks.slice(0, 3).map(x => petName(w, x.ids[1], V) + ' got an ask from ' + petName(w, x.ids[0], V)).join('; ') + (asks.length > 3 ? ' (+' + (asks.length - 3) + ' more)' : '') + '. Owners: say yes with the matching breed burn.' : '';
+  if (!q.length) { if (!asks.length) return rest; const a0 = asks[0];
+    rest.push({ key: 'motel-' + tip, at: tip, prio: 2, text: askLine + '\nxcpets.fun/breed.html', art: { kind: 'breed', ids: a0.ids, egg: null }, capFree: true }); return rest; }
+  const hy = q.filter(x => x.egg && isHybrid(w.byId[x.egg])), star = hy[0] || q[q.length - 1];
   const art = { kind: 'breed', ids: star.ids, egg: star.egg };
   let text;
   if (q.length === 1) text = "💘 IT'S A MATCH. " + petName(w, star.ids[0], V) + ' and ' + petName(w, star.ids[1], V) + " checked into Gooby's Motel and made an egg" + (star.egg ? ' (#' + star.egg + ')' : '') + '. 🥚 Big genes incoming. What hatches is anyone\'s guess.' + (star.egg ? '\n' + link(star.egg) : '');
   else text = "💘 MOTEL ROUNDUP! " + q.length + " couples checked into Gooby's No-Tail Motel and made eggs. 🥚\n🔥 Hottest match: " + petName(w, star.ids[0], V) + ' + ' + petName(w, star.ids[1], V) +
     (hy.length ? '\n🧬 New hybrid' + (hy.length > 1 ? 's' : '') + ': ' + hy.slice(0, 5).map(x => petName(w, x.egg, V)).join(', ') + (hy.length > 5 ? ' and ' + (hy.length - 5) + ' more' : '') : '') +
     '\nBig genes. Bigger egos. xcpets.fun';
+  if (askLine) text += '\n' + askLine;
   rest.push({ key: 'motel-' + tip, at: tip, prio: 2, text, art, capFree: true });
   return rest;
 }
@@ -372,6 +394,45 @@ function capSmall(ev, S, seen, nowMs) {
     else { seen.add(e.key); (e.keys || []).forEach(k => seen.add(k)); skipped.push(e.key); }
   }
   if (skipped.length) console.log('quiet limits: skipped ' + skipped.length + ' small posts (' + skipped.slice(0, 5).join(', ') + ')');
+  return out;
+}
+/* ---------------------------------------------------------------- one moment, one post (Dec 7 2026, Jake: "All those hatchbot posts came all together all 4. Seems wrong")
+ * The White Rabbit's Cold Storage at block 979,100 went out as FIVE posts in one run, 90 seconds apart: the Cold Storage, "Halving 4 is set",
+ * "Halving 4 in about a day", "Halving 4 in 6 blocks" and "Raiser prizes", each with the same "pets born so far" line under it. They were on
+ * time; the cause was that one chain moment fans out into several hooks, and that a step series (halving set / a day / 6 blocks, Fire Sale
+ * warning / live, Season egg 50% / 75% / last 10 / sold out) posted every step it found due at once. An auto-halving is always 6 blocks
+ * after its Cold Storage, so "set", "about a day" and "6 blocks" are ALWAYS due together (and "about a day" was simply wrong).
+ *  - foldSeries: of the steps of one series due in one run, only the newest posts; the older ones ride along as keys (never post later).
+ *  - mergeMoments: events with the same `moment` become ONE post: the lead (Cold Storage) keeps its picture and text, each other event adds
+ *    its one-line `brief` (a `replaces` line of the lead gives way to it), and all keys ride along. `parts` keeps the pieces in case the fast
+ *    lane already posted the lead (then the rest still go out, as one post). */
+const HALV_KEY = /^HB-HALVING(\d+)-(\d+)-(SET|DAY|SOON)$/;
+function seriesOf(key) { let m;
+  if ((m = HALV_KEY.exec(key))) return 'halving-' + m[1] + '-' + m[2];
+  if ((m = /^HB-FIRESALE-(?:WARN|START)-(\d+)$/.exec(key))) return 'fire-' + m[1];
+  if ((m = /^season-supply-(\d+)-/.exec(key))) return 'season-supply-' + m[1];
+  return null; }
+function foldSeries(ev) {
+  const last = {}; ev.forEach(e => { const s = seriesOf(e.key); if (s) last[s] = e; });
+  const out = [];
+  for (const e of ev) { const s = seriesOf(e.key); if (!s || last[s] === e) { out.push(e); continue; }
+    const k = last[s]; k.keys = (k.keys || []).concat([e.key], e.keys || []); k.prio = Math.max(k.prio, e.prio); }
+  return out;
+}
+function mergeMoments(ev) {
+  const groups = {}; ev.forEach(e => { if (e.moment) (groups[e.moment] = groups[e.moment] || []).push(e); });
+  const out = [];
+  for (const e of ev) {
+    const g = e.moment && groups[e.moment]; if (!g || g.length < 2) { out.push(e); continue; }
+    if (g.done) continue; g.done = true;
+    const lead = g.find(x => x.lead) || g.slice().sort((a, b) => b.prio - a.prio)[0], rest = g.filter(x => x !== lead);
+    let text = lead.text; const lines = [];
+    rest.forEach(x => { if (x.replaces) text = text.replace(x.replaces, '').replace(/\n{2,}/g, '\n'); lines.push(x.brief || String(x.text).split('\n')[0]); });
+    const L = text.split('\n'), tail = /^(https?:\/\/)?xcpets\.fun\S*$/.test(L[L.length - 1]) ? L.pop() : null;
+    text = L.concat(lines, tail ? [tail] : []).join('\n');
+    out.push(Object.assign({}, lead, { text, at: Math.min.apply(null, g.map(x => x.at)), prio: Math.max.apply(null, g.map(x => x.prio)),
+      keys: g.reduce((a, x) => a.concat(x === lead ? [] : [x.key], x.keys || []), []), parts: g.map(x => Object.assign({}, x, { moment: x === lead ? null : x.moment, lead: false })) }));
+  }
   return out;
 }
 /* at most MAX_POSTS posts a run: the biggest moments get their own post, the rest share one roundup. TOP moments (Pantheon) and the
@@ -430,6 +491,7 @@ async function main() {
     console.log('first run: baseline recorded, nothing posted');
   }
   ev.sort((a, b) => a.at - b.at || b.prio - a.prio);
+  ev = mergeMoments(foldSeries(ev)); /* one moment, one post (Dec 7 2026) */
   if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
   const posts = pickPosts(ev, tip);
   unplanned(w, from, tip);
@@ -439,12 +501,6 @@ async function main() {
      saved after every post, so a run that crashes, hangs or is cancelled halfway never posts the same thing again. */
   const save = () => { S.posted = Array.from(seen).slice(-5000); S.at = new Date().toISOString(); if (!DRY) fs.writeFileSync(STATE, JSON.stringify(S)); };
   const sent = new Set();
-  /* FOMO (Nov 24 2026, hatchbot/fomo.mjs): one true urgency line under each event post (community pet % to Mythic and raiser
-     prizes, the next feature gate, pets hatched so far). Off with auto-config.json "fomo": false. Never on hand-written update series. */
-  let fomoOn = true; try { fomoOn = JSON.parse(fs.readFileSync(path.join(__dirname, 'auto-config.json'), 'utf8')).fomo !== false; } catch (e) {}
-  if (fomoOn) try { const F = await import('./fomo.mjs'), c = w.community || {}, cur = c.current || null;
-    const s = { tip, cm: cur ? { current: cur, fed: +(c[cur + 'Fed'] || 0) } : null, hatched: w.pets.reduce((m, p) => (p && p.id > m ? p.id : m), 0) };
-    posts.forEach(p => { p.text = F.add(p.text, s, p.key, 1000); }); } catch (e) { console.log('fomo skipped: ' + (e && e.message)); }
   if (!first) for (const u of dueUpdates(path.join(ROOT, 'hatchbot/updates'), tip, seen)) { /* POST AT BLOCK: before the events, written to memory first */
     seen.add(u.key); save(); console.log('update ' + u.name + ' (due at block ' + u.at + ')');
     for (const x of u.posts) { await post({ key: u.key, text: x.text, art: x.art || null }, ctx, w); await new Promise(r => setTimeout(r, 2500)); } }
@@ -456,9 +512,17 @@ async function main() {
      first; one the bot already posted is skipped here, so the group never gets it twice. */
   const taken = await claimFast(posts.concat(S.retry || []).filter(p => FAST_KEY.test(p.key)).map(p => p.key));
   if (taken.length) { taken.forEach(k => seen.add(k)); console.log('already posted by the Cloudflare bot (fast lane): ' + taken.join(', '));
-    const drop = p => taken.includes(p.key) && ((p.keys || []).forEach(k => seen.add(k)), true);
-    for (let i = posts.length - 1; i >= 0; i--) if (drop(posts[i])) posts.splice(i, 1);
+    const drop = p => taken.includes(p.key) && (!p.parts && (p.keys || []).forEach(k => seen.add(k)), true);
+    /* a merged moment whose lead the bot already posted: the rest of the moment (halving, raiser prizes) still goes out, as one post */
+    for (let i = posts.length - 1; i >= 0; i--) if (drop(posts[i])) { const rest = (posts[i].parts || []).filter(x => x.key !== posts[i].key); posts.splice(i, 1, ...mergeMoments(rest)); }
     S.retry = (S.retry || []).filter(p => !drop(p)); }
+  /* FOMO (Nov 24 2026, hatchbot/fomo.mjs): one true urgency line under each event post (community pet % to Mythic and raiser
+     prizes, the next feature gate, pets hatched so far). Off with auto-config.json "fomo": false. Never on hand-written update series. */
+  let fomoOn = true; try { fomoOn = JSON.parse(fs.readFileSync(path.join(__dirname, 'auto-config.json'), 'utf8')).fomo !== false; } catch (e) {}
+  if (fomoOn) try { const F = await import('./fomo.mjs'), c = w.community || {}, cur = c.current || null;
+    const s = { tip, cm: cur ? { current: cur, fed: +(c[cur + 'Fed'] || 0) } : null, hatched: w.pets.reduce((m, p) => (p && p.id > m ? p.id : m), 0) };
+    const used = new Set(); /* each line at most once a run (Dec 7 2026: five posts in a row all ended with the same 'pets born so far') */
+    posts.forEach(p => { p.text = F.add(p.text, s, p.key, 1000, used); }); } catch (e) { console.log('fomo skipped: ' + (e && e.message)); }
   const { queue, gaveUp } = await sendQueue(S, posts, seen, sent, save, tip, (p, t) => post(Object.assign({}, p, { text: t }), ctx, w), 1200);
   S.tip = tip; save();
   pics();
@@ -501,4 +565,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { foldSeries, mergeMoments, seriesOf, dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

@@ -159,7 +159,7 @@
   function refresh(pid) { var U = ui(); try { if (U && U.refreshGear) U.refreshGear(pid); else if (U && U.render) U.render(); } catch (e) { } }
 
   /* ---- My Pets: 👗 Outfit for the pets you ticked */
-  function selIds() { var U = root.V2UI; try { return (U && U.S && U.S().sel || []).slice(); } catch (e) { return []; } }
+  function selIds() { var U = root.V2UI; try { return U && U.pickIds ? U.pickIds() : (U && U.S && U.S().sel || []).slice(); } catch (e) { return []; } } /* one-selected-set (Dec 7 2026): the same set as every bulk action */
   function viewOnly() { try { return !!(root.V2View && root.V2View.viewOnly && root.V2View.viewOnly()); } catch (e) { return false; } }
   function hookBar() { var bar = $('bulkRow'); if (!bar || $('clSelBtn') || !root.V2UI || !RL() || !WD()) return; var b = d.createElement('button'); b.type = 'button'; b.id = 'clSelBtn'; b.className = 'q';
     b.textContent = '👗 Outfit'; b.title = 'Put a saved outfit on the pets you ticked (looks only, free)'; b.onclick = function () { pickSheet(); }; var lair = $('selLair'); if (lair && lair.parentNode === bar) bar.insertBefore(b, lair); else bar.appendChild(b); }
