@@ -18,7 +18,7 @@
   var practice = /practice/i.test(location.pathname || ''), df = flag('doom');
   var doom = !practice && df !== '0' && (df === '1' || DOOM);
   /* the Doom files carry their own tokens (bumped with the files; this file's token is bumped after them) */
-  var DW_CSS = 'css/doom-week.css?v=dbd1203a01', DW_JS = 'js/doom-week.js?v=dbd1203a01';
+  var DW_CSS = 'css/doom-week.css?v=0000000000', DW_JS = 'js/doom-week.js?v=0000000000';
   if (doom) {
     root.classList.add('dw');
     /* document.write while <head> is still being parsed = a parser-inserted stylesheet: the browser holds the first paint until it is
