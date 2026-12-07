@@ -103,6 +103,11 @@ const HALO_MAX = 400;
 function haloCurve(env, Z) {
   const V = env.V, w = env.w, b = env.b, by = V.cemCountPick(w, env.me, Z.id, b, 'rpl'), order = [];
   for (let k = 3; k >= 0 && order.length < HALO_MAX; k--) for (const p of by[k]) { if (order.length >= HALO_MAX) break; order.push({ id: p.id, t: k }); }
+  /* Dec 7 2026: the curve ends where a pledge would add nothing (ONE SACRIFICE: bar full at the zombie's power ceiling, refused before signing).
+   * The bar's top moved from 700 to haloTopPts (694) at the odd-rules gate, so a Mythic zombie at 694-699 showed a slider whose every
+   * plan came back "these pets could not be packed into a burn". Longest prefix the rules' own planner accepts (more pets never waste less). */
+  const okN = n => !!V.cemCountPlan(w, 'rpl', Z.id, order.slice(0, n).map(e => e.id), env.me, b);
+  if (order.length && !okN(order.length)) { let lo = 0, hi = order.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (okN(m)) lo = m; else hi = m; } order.length = lo; }
   const z0 = Z.zombie, now = V.cemResInfo(w, Z, b), curve = [now.chance], tiers = [];
   const add = [];
   for (const e of order) { add.push({ id: e.id }); tiers.push(e.t);
