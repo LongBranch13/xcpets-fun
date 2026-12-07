@@ -54,6 +54,7 @@
  "ACTIVATE_LOOK_ALL_BLOCK": "guide: pet:look:ALL:CODE:off",
  "ACTIVATE_BACKDROP_BLOCK": "guide: Event backdrops",
  "ACTIVATE_RAID_SIZED_BLOCK": "guide: sized to the players",
+ "ACTIVATE_RAID_FIXED_BLOCK": "later 2026-12-13: raid section: from this gate (daily rules bundle) every boss opens with its own HP again (no more sizing to the last raid) and one hit or feeding chip takes at most a quarter of its HP (V.RAID_HIT_CAP_PCT), so a kill needs 4+ hits",
  "ACTIVATE_ONE_SAC_BLOCK": "guide: one Sacrifice",
  "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move",
  "ACTIVATE_GROK_FIXES_BLOCK": "later 2026-12-13: Pantry page: feed change and money paid above a price go to the Pantry; a 'pet list' burn planned 900+ blocks ago is refused (Pantry gets it); quest odds are fixed when the pet sets off",
