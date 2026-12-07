@@ -17,7 +17,11 @@
       'background:linear-gradient(135deg,transparent 33%,#e8f6ff 33% 50%,transparent 50%) 0 0/12px 10px,linear-gradient(225deg,transparent 33%,#e8f6ff 33% 50%,transparent 50%) 0 0/12px 10px;' +
       'filter:drop-shadow(0 2px 0 rgba(120,190,255,.6));opacity:.95}' +
       '.brand{position:relative}.brand .km-hat{position:absolute;left:-6px;top:-13px;width:24px;height:18px;pointer-events:none;image-rendering:pixelated;transform:rotate(-14deg)}' +
-      '#kmSnow{position:fixed;inset:0;pointer-events:none;z-index:40;image-rendering:pixelated}';
+      '#kmSnow{position:fixed;inset:0;pointer-events:none;z-index:40;image-rendering:pixelated}' +
+      /* Dec 7 2026: pet.html styles every canvas (320 px, dark #0b0912 fill, rounded): the snow became an opaque dark sheet over the whole pet
+       * page once Season 1 began (979,058) and players saw only stars. Our two canvases undo any page-wide canvas rule. */
+      '#kmSnow,.brand .km-hat{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:0!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;aspect-ratio:auto!important;filter:none!important;opacity:1!important}' +
+      '#kmSnow{width:100vw!important;height:100vh!important;display:block!important}';
     d.head.appendChild(s);
     var b = d.querySelector('.brand'); if (b && !b.querySelector('.km-hat')) { var h = d.createElement('canvas'); h.className = 'km-hat'; h.width = 12; h.height = 9; h.setAttribute('aria-hidden', 'true');
       var g = h.getContext('2d'), P = ['.......WW...', '......RRWW..', '.....RRRR...', '....RRRRR...', '...RRRRRR...', '..RRRRRRRR..', '.RRRRRRRRR..', 'WWWWWWWWWWWW', 'WWWWWWWWWWWW'];
@@ -27,7 +31,7 @@
   function snow() {
     var c = d.createElement('canvas'); c.id = 'kmSnow'; c.setAttribute('aria-hidden', 'true'); d.body.appendChild(c);
     var g = c.getContext('2d'), S = 4, W = 0, H = 0, F = [], N = 60;
-    function size() { W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); c.width = W; c.height = H; c.style.width = innerWidth + 'px'; c.style.height = innerHeight + 'px'; }
+    function size() { W = Math.ceil(innerWidth / S); H = Math.ceil(innerHeight / S); c.width = W; c.height = H;  }
     function flake(top) { return { x: Math.random() * W, y: top ? -2 : Math.random() * H, v: 0.25 + Math.random() * 0.45, s: Math.random() < 0.2 ? 2 : 1, ph: Math.random() * 6.28 }; }
     size(); for (var i = 0; i < N; i++) F.push(flake(false)); addEventListener('resize', size);
     var t = 0; setInterval(function () { if (d.hidden) return; t++; g.clearRect(0, 0, W, H);
