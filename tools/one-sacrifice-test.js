@@ -66,7 +66,7 @@ if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === '
   const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
 if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back' + (function () { const bad = curedIds.filter(id => !(w.byId[id] && !w.byId[id].released)); return bad.length ? ' (not back: ' + bad.map(id => '#' + id + (w.byId[id] ? ' released ' + w.byId[id].released + ' used ' + w.byId[id].usedUp + ' dead ' + w.byId[id].dead : ' gone')).join(', ') + ')' : ''; })()); }
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };
-const fwhy = V.sendBlock(w, fill, nb + 1, { me }), wwhy = V.sendBlock(w, waste, nb + 1, { me });
+const fwhy = V.sendBlock(w, fill, nb + 1, { me });
 ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fwhy || 'ok') + ')');
 /* SHARED BAR (Dec 5 2026): a meal and a pledge fill the same halo bar. A pledge sent while my meal to the same zombie still waits to confirm
  * used to pass the check on its own and be refused on chain. The check counts my waiting meals and pledges first, and agrees with the chain. */
@@ -76,14 +76,24 @@ ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fw
   if (gapN) { const base = [row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, meal, nb + 1, 2 * cost)];
     const wr = run(base.concat([row(me, pl(gapN).tag, nb + 1, pl(gapN).amount)]), nb + 2), rr = wr.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
     ok(rr.length === 1 && /would add nothing/.test(rr[0].msg), 'and the chain refuses it when both land in one block: ' + (rr[0] ? rr[0].msg : 'not refused'));
-    const wo = run(base.concat([row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount)]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
-    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); ok(!w1 && !ro.length, 'one pet fewer passes the check (' + (w1 || 'ok') + ') and the chain (' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
+    const r1 = row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount), wo = run(base.concat([r1]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
+    /* one pet fewer: the chain always takes a burn's first pet, even when the waiting meal already filled the bar ('halo +0'). The check
+     * refuses a pledge whose every pet adds nothing after my waiting meals (paying for nothing), and lets through one that still adds.
+     * 'halo +0' alone is not 'nothing': below its power ceiling the zombie still grows, so then the check may pass it. It must never
+     * refuse a pledge the chain grows the halo with, and may only refuse a 'halo +0' one as adding nothing. */
+    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }), e1 = wo.log.find(e => e.tx === r1.tx_hash && e.kind !== 'rejected'), none = !!(e1 && /halo \+0\b/.test(e1.msg));
+      ok(!ro.length && (none ? (!w1 || /would add nothing/.test(w1)) : !w1), 'one pet fewer: the chain takes it (' + (e1 ? e1.msg.slice(0, 80) : 'no row') + ') and the check ' + (none ? 'passes it or refuses it as adding nothing' : 'passes it') + ' (' + (w1 || 'ok') + ')'); } } }
 w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
 ok(Z2.zombie.halo === 100, 'the bar stops at 100 (' + Z2.zombie.halo + ')');
-if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy, 'and refused before signing (' + wwhy + ')'); }
-else ok(!wwhy, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + '), and the check before signing let them through too (' + (wwhy || 'ok') + ')');
+/* Dec 6 2026 (PR 522 CI): the check before signing is asked about the SAME moment the chain judged: the world just before nb2 + 1, with the
+ * bar-filling meal at nb2 already landed. It used to ask at nb + 1 (bar at 99), where the first of the 5 pets still adds a point, so it passed
+ * while the chain (bar at 100) refused the burn once the zombie had no power left to gain. */
+const wF = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost)], nb2 + 1);
+const wwhy2 = V.sendBlock(wF, waste, nb2, { me }); ok((wF.byId[zid].zombie || {}).halo === 100, 'before the 5 pets the bar is full (' + (wF.byId[zid].zombie || {}).halo + ')');
+if (rj.length) { ok(/would add nothing/.test(rj[0].msg), 'a burn paying for pets that add nothing is rejected whole: ' + rj[0].msg); ok(!!wwhy2, 'and refused before signing (' + wwhy2 + ')'); }
+else ok(!wwhy2, 'the zombie still had room to grow, so 5 more pets were accepted as power (keep ' + Z2.zombie.keep + '), and the check before signing let them through too (' + (wwhy2 || 'ok') + ')');
 
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);

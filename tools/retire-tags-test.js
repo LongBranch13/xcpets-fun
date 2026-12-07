@@ -12,6 +12,7 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const { ROOT } = require('./lib/load-rules');
 const { load } = require('./lib/fork-replay'); /* one full replay, then scenarios continue from that checkpoint */
 const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
+const LB = require('./lib/last-burn');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex'), unhex = h => Buffer.from(h, 'hex').toString('utf8');
 const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine;
@@ -53,7 +54,7 @@ V._setRetireActivation(G); const a1 = V.replay(rows.concat(pre), hashes, [], for
 ok(strip(a0) === strip(a1) && stripLog(a0) === stripLog(a1) && !a1.log.some(x => /was retired/.test(x.msg || '')), K.length + ' retired-tag burns at ' + nb + ' (below the gate ' + G + '): world and log the same as with no gate');
 const at = K.map(k => mk(G, sample[k].src, sample[k].amt, sample[k].tag, 'at-' + k)), unk = at.map(r => Object.assign({}, r, { tag: hex('pet:zz:9') }));
 const b1 = V.replay(rows.concat(at), hashes, [], fork(G)), b2 = V.replay(rows.concat(unk), hashes, [], fork(G));
-K.forEach((k, i) => { const la = b1.log.filter(x => x.tx === at[i].tx_hash);
+K.forEach((k, i) => { const la = LB.own(b1, at[i].tx_hash); /* its own rows only: a community pet's Cold Storage can ride on this burn (979,100) */
   ok(la.length === 1 && la[0].kind === 'rejected' && /was retired at block \d+ \(community food\)/.test(la[0].msg), sample[k].tag.slice(0, 26) + ' at ' + G + ' (the gate): rejected [' + (la[0] && la[0].msg) + ']');
   const sb = V.sendBlock(w0, { tag: sample[k].tag, amount: sample[k].amt }, G - 1, { me: sample[k].src }) || '';
   ok(/was retired at block/.test(sb), '  ... send guard blocks it once the next block is the gate' + (/was retired at block/.test(sb) ? '' : ' [got: ' + sb + ']')); });

@@ -20,6 +20,7 @@
     var s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime + (delay || 0); s.buffer = b; f.type = 'lowpass'; f.frequency.value = lp || 1200;
     if (swell) { g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(vol, t + dur * 0.35); g.gain.exponentialRampToValueAtTime(0.001, t + dur); } else { g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur); }
     s.connect(f); f.connect(g); g.connect(dest(a)); s.start(t); }
+  var CALL = { pepe: 'ribbit', peepo: 'ribbit', kek: 'ribbit', groyper: 'ribbit', homer: 'ribbit', djpepe: 'ribbit', doge: 'yap', dodo: 'squawk', rarepigeon: 'squawk', chud: 'grunt', chad: 'grunt', bobo: 'grunt', mumu: 'moo', wizard: 'hoot' };
   var S = {
     coin: function () { if (!on()) return; tone('square', 988, 0, 0.08, 0.12); tone('square', 1319, 0, 0.22, 0.12, 0.08); },
     punch: function (big) { if (!on()) return; tone('square', big ? 140 : 180, 50, big ? 0.16 : 0.1, big ? 0.3 : 0.2); noise(big ? 0.12 : 0.07, big ? 0.35 : 0.2, 900); },
@@ -43,6 +44,25 @@
       noise(1.6, 0.14, 5000, 1.0, true); },
     munch: function () { if (!on()) return; noise(0.06, 0.16, 1400); tone('square', 240, 160, 0.06, 0.05, 0.02); },
     sad: function () { if (!on()) return; tone('triangle', 392, 0, 0.3, 0.08); tone('triangle', 370, 0, 0.3, 0.08, 0.32); tone('triangle', 349, 0, 0.3, 0.08, 0.64); tone('triangle', 330, 262, 0.8, 0.08, 0.96); },
+    /* sound moments (Dec 6 2026, Jake tapped "Build all" on the art/sound audit). All go through on() = V2Sound.on('fx'). */
+    /** call(species): the pet's own little voice when you pet it (pet page). Frogs ribbit, dogs yap, birds squawk; every other species
+     * gets a chirp at its own pitch, so two species never sound the same. */
+    call: function (sp) { if (!on()) return; sp = String(sp || '').replace(/^hyb3?:([a-z]+).*/, '$1'); var k = CALL[sp], h = 0, i;
+      for (i = 0; i < sp.length; i++) h = (h * 31 + sp.charCodeAt(i)) >>> 0; var f = 380 + (h % 9) * 55;
+      if (k === 'ribbit') { tone('square', 220, 140, 0.07, 0.07); tone('square', 260, 160, 0.09, 0.07, 0.1); }
+      else if (k === 'yap') { tone('sawtooth', 620, 380, 0.08, 0.06); noise(0.05, 0.08, 2600); }
+      else if (k === 'squawk') { tone('sawtooth', 900, 1400, 0.06, 0.05); tone('sawtooth', 1400, 700, 0.12, 0.05, 0.06); }
+      else if (k === 'grunt') { tone('square', 140, 90, 0.16, 0.08); }
+      else if (k === 'moo') { tone('sawtooth', 180, 140, 0.35, 0.05); }
+      else if (k === 'hoot') { tone('triangle', 520, 0, 0.12, 0.08); tone('triangle', 440, 0, 0.2, 0.08, 0.16); }
+      else { tone('square', f, f * 1.5, 0.06, 0.05); tone('square', f * 1.25, f * 1.9, 0.07, 0.05, 0.08); } },
+    /** streak(n): a rising chime with one note per streak day (up to 7), played after the loot chest reveal. Day 7 rings out. */
+    streak: function (n) { if (!on()) return; n = Math.max(1, Math.min(7, n | 0)); var N = [523, 587, 659, 784, 880, 988, 1047];
+      for (var i = 0; i < n; i++) tone('triangle', N[i], 0, i === n - 1 ? 0.35 : 0.09, 0.07, i * 0.08); if (n === 7) tone('square', 2093, 0, 0.5, 0.04, n * 0.08); },
+    /** shutter(): the camera click of a Fit check card. */
+    shutter: function () { if (!on()) return; noise(0.03, 0.25, 5000); noise(0.05, 0.18, 3000, 0.07); tone('square', 1800, 0, 0.02, 0.03, 0.07); },
+    /** jingle(): a pet back from a quest with something to show. */
+    jingle: function () { if (!on()) return; [[659, 0], [784, 0.1], [988, 0.2], [1319, 0.32]].forEach(function (n, i, a) { tone('square', n[0], 0, i === a.length - 1 ? 0.3 : 0.09, 0.06, n[1]); }); noise(0.4, 0.06, 7000, 0.32, true); },
     on: on,
     ctx: ac, /* download-clips-1107: V2Clip records this context's sound */
     /** set(v): every 🔊 button: the whole game's sound on/off (V2Sound.speaker); repaints every speaker on the page */

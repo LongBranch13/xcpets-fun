@@ -74,7 +74,7 @@
     hiddenSet(); return [tip, u && u.ME, hsC.k, pt].join('|'); }
   function planMemo(u, tip) { var w = u && u.world && u.world(), k = memoKey(u, tip); if (pm.w === w && pm.k === k) return pm.P; var P = plan(); pm = { k: k, w: w, P: P }; if (P) whyLater(u, P); return P; }
   var idle = window.requestIdleCallback || function (f) { return setTimeout(f, 200); };
-  function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }, { timeout: 3000 }); }
+  function whyLater(u, P) { idle(function () { if (pm.P !== P || P._why !== undefined) return; try { P._why = u.sendWhy(P.plans[0]) || ''; } catch (e) { } }); } /* Dec 4 2026 (tap robot): only when the page is really idle; a 3 s timeout forced this 0.2-0.5 s check into a busy page, under the player's taps. go() works it out itself if it is not ready */
   function ready(u) { var w = u && u.world && u.world(), tip = u && u.S ? u.S().tip : 0; if (!pm.P || pm.w !== w || pm.k !== memoKey(u, tip)) return null; return pm.P; }
   function feedLine(P) { var n = P.feedTotal != null ? P.feedTotal : P.parts.feed; return n ? '✓ feed ' + fmt(n) + ' pet' + (n === 1 ? '' : 's') : '– no pet needs food'; }
   function goneLine(P) { var g = P.discardedSkipped || 0; return g ? '– ' + fmt(g) + ' discarded pet' + (g === 1 ? '' : 's') + ' left out (not fed)' : ''; }
@@ -96,12 +96,15 @@
     var why = M && M._why !== undefined ? M._why : u.sendWhy(P.plans[0]); if (why) return u.toast('⚠️ ' + why);
     u.confirmPlans('🧹 Daily chores', P.plans.map(function (q) { return Object.assign({}, q); }), function () { u.toast('🧹 Sent. Your chores run when the burn confirms.'); u.render(); });
     var b = $('cfBody'); if (b && !b.querySelector('.dc-parts')) b.insertAdjacentHTML('afterbegin', sheetParts(P)); }
+  /* one-chores-button (Dec 4 2026): the price sits on the one chores line, from the same plan the burn is built from (the Today card's copy
+   * priced every hungry pet, discarded ones too) */
+  function cost(P) { var dan = P.plans.reduce(function (s, q) { return s + dander(q.amount || 0); }, 0); return dan < 1e8 ? fmt(dan) + ' dander' : 'about ' + fmt(Math.round(dan / 1e8)) + ' XCPETS'; }
   function ensure() { var bar = $('streakBar'), u = U(), v = V(); if (!bar || !u || !v || !v.dailyChoresGate) return;
     var gate = v.dailyChoresGate(), on = gate != null || PREVIEW, row = $('dcRow');
     if (!on || !u.ME || bar.style.display === 'none') { if (row) row.style.display = 'none'; return; }
     css(); if (!row) { row = document.createElement('div'); row.id = 'dcRow'; row.className = 'dc-row'; bar.parentNode.insertBefore(row, bar.nextSibling); }
     row.style.display = ''; var tip = (u.S && u.S().tip) || 0, live = gate != null && tip + 1 >= gate, P = live ? planMemo(u, tip) : null;
-    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : !P && loading(u.world()) ? 'loading your pets…' : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
+    var note = !live ? (gate == null ? 'Preview: opens when the rule goes live' : 'Opens at block ' + fmt(gate)) : !P && loading(u.world()) ? 'loading your pets…' : P ? (P.feedTotal ? 'feeds ' + fmt(P.feedTotal) + ' pet' + (P.feedTotal === 1 ? '' : 's') + ' · ' : '') + cost(P) + ' · ' + P.plans.length + ' burn' + (P.plans.length === 1 ? '' : 's') + ' instead of ' + P.oldBurns + (P.discardedSkipped ? ' · ' + fmt(P.discardedSkipped) + ' discarded left out' : '') : 'All done today';
     var html = '<button class="dc-btn" id="dcBtn" type="button"' + (live && P ? '' : ' disabled') + '>🧹 Daily chores</button><span class="dc-note">WAGMI + feed + spins in one burn · ' + note + '</span>';
     if (row._dcHtml !== html || !$('dcBtn')) { row.innerHTML = html; row._dcHtml = html; }
     var b = $('dcBtn'); if (b && !b.disabled) b.onclick = go; }

@@ -470,6 +470,8 @@
       { id: 'wins', label: 'Battle wins', note: 'Battles won. W/L = battle wins/losses.', pets: true, players: true, week: true },
       { id: 'leg', label: 'Legendary hunters', note: 'Living Legendary pets owned.', players: true, week: true },
       { id: 'old', label: 'Oldest pets', note: 'Living pets by hatch block, oldest first.', pets: true },
+      /* breed-endgame (Dec 4 2026, players doc 6 "species leaderboards" for breeders): bred pets only (hatched from a Motel breed). Pick a species below for that species' board. */
+      { id: 'bred', label: '🧬 Breeders', note: 'Bred pets only (hatched from a Motel breed). Pets: the strongest bred pets. Players: most living bred pets. Pick a species for its own board.', pets: true, players: true, week: true, bred: true },
       /* rankings-together (owner 4:55 PM CT Oct 24 2026): the Hall of Fame lives here with the other boards (hall-of-fame.html -> ranking.html?board=hof) */
       { id: 'hof', label: '🏛️ Hall of Fame', note: '', pets: true, hof: true },
       /* trait-rank-1101 (owner 8:14 PM CT Nov 1 2026, display only): every pet by its 💎 trait rarity '1 in N' (js/v2-trait-rank.js) */
@@ -513,6 +515,8 @@
       if (B.id === 'wagmi') { /* rank-speed-1123: score each pet once, then sort (the old sort re-scored on every compare: ~5 M streak walks, seconds on a phone) */
         L = L.map(function (p) { return { p: p, v: score(p) }; }).sort(function (a, b) { return b.v - a.v || a.p.id - b.p.id; }).map(function (r) { return r.p; }); return L.map(function (p) { var s = streak(p, tip); return { p: p, score: s ? '🔥 ' + s + '-day streak' : '<span class="badge bad">no streak</span>', sub: 'care ' + fmt(p.care) + ' · W' + (p.wins || 0) + '/L' + (p.losses || 0), subQ: window.IPQ ? IPQ.mythicQ(p) : '' }; }); }
       if (B.id === 'old') { L = L.filter(function (p) { return p.hatchBlock != null; }).sort(function (a, b) { return a.hatchBlock - b.hatchBlock || a.id - b.id; }); return L.map(function (p) { return { p: p, score: 'block ' + fmt(p.hatchBlock), sub: '~' + Math.max(0, Math.floor((tip - p.hatchBlock) / 144)) + ' days old' }; }); } /* game-day-ok: age as a rough duration */
+      if (B.id === 'bred') { L = L.filter(function (p) { return p.parents && p.parents.length && (!wk || inWeek(p.hatchBlock)); }).map(function (p) { return { p: p, v: power(p) }; }).sort(function (a, b) { return b.v - a.v || b.p.tier - a.p.tier || a.p.id - b.p.id; });
+        return L.map(function (r) { return { p: r.p, score: '<span' + ptA(r.p) + '>' + fmt(r.v) + ' power</span>', sub: TL[r.p.tier] + ' · bred' + (r.p.hatchBlock != null ? ' at block ' + fmt(r.p.hatchBlock) : '') }; }); } /* breed-endgame: strongest bred pets */
       sc = B.id === 'power' ? power : function (p) { return wk ? (winsWk[p.id] || 0) : (p.wins || 0); };
       L = L.map(function (p) { return { p: p, v: sc(p) }; }).filter(function (r) { return r.v > 0; }).sort(function (a, b) { return b.v - a.v || a.p.id - b.p.id; });
       return L.map(function (r) { return { p: r.p, score: B.id === 'power' ? '<span' + ptA(r.p) + '>' + fmt(r.v) + ' power</span>' : fmt(r.v) + ' win' + (r.v === 1 ? '' : 's'), sub: B.id === 'wins' ? 'W' + (r.p.wins || 0) + '/L' + (r.p.losses || 0) : B.id === 'power' ? shardSub(r.p) : '' }; }); }
@@ -532,11 +536,12 @@
         if (B.id === 'pets' && fresh) add(p.owner, 1, p);
         if (B.id === 'rare' && fresh) add(p.owner, RW[p.tier] || 0, p);
         if (B.id === 'leg' && fresh && p.tier === 3) add(p.owner, 1, p);
+        if (B.id === 'bred' && fresh && p.parents && p.parents.length) { m[p.owner] = (m[p.owner] || 0) + 1; if (!best[p.owner] || power(p) > power(best[p.owner])) best[p.owner] = p; } /* breed-endgame: living bred pets, best = strongest bred pet */
         if (B.id === 'wins') add(p.owner, wk ? (winsWk[p.id] || 0) : (p.wins || 0), p);
         if (B.id === 'power') { var v = power(p); if (!m[p.owner] || v > m[p.owner]) { m[p.owner] = v; best[p.owner] = p; } }
         if (B.id === 'burn' && m[p.owner] && (!best[p.owner] || p.tier > best[p.owner].tier)) best[p.owner] = p; });
       if (B.id === 'burn' && quick() && !st.sp) Object.keys(m).forEach(function (o) { var b = Q.best[o], p = b && w.byId[b[1]]; if (p) best[o] = p; });
-      var unit = { pets: ' pets', rare: ' pts', leg: ' Legendary', wins: ' wins', power: ' power', burn: ' XCPETS' }[B.id];
+      var unit = { pets: ' pets', rare: ' pts', leg: ' Legendary', wins: ' wins', power: ' power', burn: ' XCPETS', bred: ' bred' }[B.id];
       return Object.keys(m).filter(function (o) { return m[o] > 0; }).sort(function (a, b) { return m[b] - m[a] || (a < b ? -1 : 1); }).map(function (o, i) { return { owner: o, p: best[o] || null, score: B.id === 'power' && best[o] ? '<span' + ptA(best[o]) + '>' + fmt(m[o]) + unit + '</span>' : fmt(Math.round(m[o] * 1e8) / 1e8) + unit, sub: B.id === 'power' && best[o] ? shardSub(best[o]) : B.id === 'burn' ? burnSub(o, i, wk) : undefined }; }); }
     /* THE FURNACE + the burn ladder (Jake Dec 2 2026, display only): the all-time #1 burner carries THE FURNACE, everyone else their rung (KINDLING 100K, TORCH 1M, WILDFIRE 5M, SUN EATER 10M), always from all-time totals */
     function burnSub(o, i, wk) { var BG = window.V2Badges; if (!BG || !BG.ladderOf || st.sp) return undefined; var r = BG.ladderOf(burned[o] || 0), F = BG.furnaceOf(burned), t = [];
@@ -555,7 +560,7 @@
     var rowMemo = {}, rowGen = 0;
     /* lead-1123: which views the lead file answers exactly: every board's whole list (no species), all time, plus This week on the player
      * boards the server totals. Pet boards hold the true top 300 of that board; total = the board's real size, for the count. */
-    function quickOK(B, md, wk) { if (!quick() || st.sp || B.hof || B.trait || B.finds) return false;
+    function quickOK(B, md, wk) { if (!quick() || st.sp || B.hof || B.trait || B.finds || B.bred) return false; /* breed-endgame: the lead file has no Breeders board */
       if (md === 'pets') return !wk && !!Q.tops[B.id];
       return B.id === 'wagmi' || B.id === 'burn' || !!Q.players[B.id + (wk ? ':week' : '')]; }
     function cur() { var B = board(), md = mode(B), wk = !!B.week && st.span === 'week', q = quickOK(B, md, wk), k = rowGen + '|' + B.id + '|' + md + '|' + wk + '|' + st.sp + '|' + (q ? 'q' : 'f'), rows = rowMemo[k];
@@ -599,8 +604,8 @@
       host.innerHTML = '<p class="small muted rksp-lead" id="rkSpLabel">Whole board, or one species.</p><div class="rksp" role="tablist" aria-labelledby="rkSpLabel">' +
         '<button type="button" role="tab" class="rksp-btn rkall' + (!st.sp ? ' on' : '') + '" data-species="" aria-selected="' + (!st.sp) + '"><span class="rksp-mark" aria-hidden="true">★</span><span class="rksp-nm">All pets</span></button>' +
         ids.map(function (id) { var on = st.sp === id; return '<button type="button" role="tab" class="rksp-btn' + (on ? ' on' : '') + '" data-species="' + esc(id) + '" aria-selected="' + on + '"><canvas width="32" height="32" data-spico="' + esc(id) + '" aria-hidden="true"></canvas><span class="rksp-nm">' + esc(crewName(id)) + '</span></button>'; }).join('') + '</div>';
-      host.querySelectorAll('[data-species]').forEach(function (b) { b.onclick = function () { var id = b.getAttribute('data-species') || ''; if (id === st.sp && !(id === '' && board().hof)) return; st.sp = id; st.hofAuto = false; st.n = STEP; st.hits = null; st.all = null;
-        if (!st.sp && board().hof) st.board = st.base || 'wagmi'; try { var u = new URL(location.href); ['page', 'pet'].forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(null, '', u); } catch (e) { } render(); }; });
+      host.querySelectorAll('[data-species]').forEach(function (b) { b.onclick = function () { var id = b.getAttribute('data-species') || ''; if (id === st.sp) return; st.sp = id; st.hofAuto = false; st.n = STEP; st.hits = null; st.all = null;
+        /* hof-all (Dec 6 2026, playthrough audit): All pets is a Hall of Fame view too, it no longer jumps to another board */ try { var u = new URL(location.href); ['page', 'pet'].forEach(function (k) { u.searchParams.delete(k); }); history.replaceState(null, '', u); } catch (e) { } render(); }; });
       paintSpecies(host); if (focus != null) { var back = host.querySelector('[data-species="' + focus.replace(/"/g, '') + '"]'); if (back) back.focus(); } }
     function more() { st.n += STEP; render(); mark(); }
     /* rankings-tidy (Jake Nov 23 2026, display only): the board tabs sit at the top, above the species filter, instead of under it.
@@ -621,7 +626,7 @@
       if (board().finds) { syncUrl(); var sh = $('rkSpecies'); if (sh) sh.innerHTML = '';
         $('status').textContent = '';
         $('board').innerHTML = tabsHtml('finds') + '<div id="rkFinds"></div>'; $('boardAll').style.display = 'none'; wireBoards(); V2RareHall.mount($('rkFinds')); return; }
-      if (board().hof) { var groups = hofRank(w), order = hofOrder(groups); if (order.indexOf(st.sp) < 0) { st.sp = order[0] || ''; st.hofAuto = true; }
+      if (board().hof) { var groups = hofRank(w), order = hofOrder(groups); if (st.sp && order.indexOf(st.sp) < 0) { st.sp = ''; st.hofAuto = true; }
         syncUrl(); paintBar(); hallOfFame({ top: tabsHtml('hof') + furnaceStatue(), wire: wireBoards, noTabs: true, sp: st.sp }); return; }
       if (board().trait) { syncUrl(); paintBar();
         V2TraitRank.page({ top: tabsHtml('trait'), wire: wireBoards, w: w, ME: ME, esc: esc, fmt: fmt, spLabel: spLabel, TL: TL, R: R, V: V, status: function (t) { $('status').textContent = t; } }); return; }
@@ -766,6 +771,8 @@
       /* glitch-display-1102 (display only): origin chip for non-bred pets (jackpot, grants, Electric Eggs) and a mutation chip near the sprite */ if (R.originOf) { var og0 = R.originOf(w, p); if (og0.kind !== 'bred' && og0.kind !== 'hybrid') $('chips').insertAdjacentHTML('beforeend', '<span class="chip origin" title="' + esc(og0.title) + '">' + esc(og0.chip) + '</span>'); } if (R.traitChips) $('chips').insertAdjacentHTML('afterbegin', R.traitChips(w, p)); else if (R.mutationChip) $('chips').insertAdjacentHTML('afterbegin', R.mutationChip(p)); /* trait-badges-1126: every born special trait up top (Legendary Mix, twin, throwback, mutation...) */
       /* God-born (display only, owner Oct 31 2026 7:07 AM CT): halo badge for a baby of two Gods */ if (R.godBornChip) $('chips').insertAdjacentHTML('afterbegin', R.godBornChip(w, p)); /* MYTHIC GOD LOOP chips (display only) */ if (window.V2MythicGod) $('chips').insertAdjacentHTML('afterbegin', V2MythicGod.chips(p, w));
       /* nezu-card-fix (2026-10-30): a risen zombie gets its zombie chips (risen x times, hunger), as on My Pets; display only */ if (p.zombie && !p.zombie.end && window.V2Zombies) { var zH = V2Zombies.hunger(p, w); $('chips').insertAdjacentHTML('afterbegin', '<span class="chip zb-risen" title="Raised at the seance altar at block ' + fmt(p.zombie.raisedAt) + (zH ? ': ' + zH.times + ' times its death stats' : '') + '">🧟 Zombie' + (zH ? ' · ' + (zH.milestone ? esc(zH.milestone) + ' ' : '') + Number(zH.times).toFixed(2) + ' times' : '') + '</span>' + V2Zombies.hungerChip(p, w)); }
+      /* who gave what (I084, Dec 7 2026, display only): a hybrid's parts by parent under the chips; a tap outlines the part on the drawing (js/v2-hyb-parts.js) */
+      if (window.V2HybParts) { var hpEl = $('hybParts'); if (p.art && p.art.hybrid) { if (!hpEl) { hpEl = document.createElement('div'); hpEl.id = 'hybParts'; hpEl.className = 'pc-hyb'; $('chips').parentNode.insertBefore(hpEl, $('chips').nextSibling); } try { V2HybParts.mount(hpEl, p, w, $('cv')); } catch (eHp) { hpEl.hidden = true; } } else if (hpEl) hpEl.remove(); }
       /* grok-audit (Dec 3 2026): the 'On Rug Me' marker / 'Post on Rug Me' link was removed: Rug Me is retired since block 974,163 (RETIRED_ACTIONS ad/rug). */
       if (window.V2Rivals) { var rvEl = $('rivals'); if (!rvEl) { rvEl = document.createElement('div'); rvEl.id = 'rivals'; $('chips').parentNode.insertBefore(rvEl, $('chips').nextSibling); } rvEl.innerHTML = V2Rivals.strip(w, p.id, function (fid) { return 'fight.html#replay-' + fid; }); } /* rivals strip (battle-arena DRAFT, off-chain) */
       $('facts').innerHTML = (deadShow ? '<p class="deathnote" id="deathNote"><canvas class="gstone big" id="graveStone" width="60" height="74" role="img" aria-label="the gravestone of #' + p.id + '"></canvas>🪦 Died of neglect at block ' + fmt(p.deathBlock) + ' and rests in the <a href="cemetery.html">Pet Cemetery</a>. ' + (R.graveCount(w, p) ? 'Its ' + R.graveCount(w, p) + ' gear piece' + (R.graveCount(w, p) === 1 ? '' : 's') + ' stay' + (R.graveCount(w, p) === 1 ? 's' : '') + ' on its grave (the owner chose this on chain).' : 'Its gear went back to the owner\'s stash.') + '</p>' : '') +
@@ -790,11 +797,21 @@
         if (fedSent(w, p) === 'pending') $('starveWarn').querySelectorAll('a[data-sfeed]').forEach(function (x) { x.removeAttribute('href'); x.classList.add('disabled'); x.setAttribute('aria-disabled', 'true'); x.textContent = '⏳ Feed sent'; }); }
       /* history (2026-10-16 fix): chain rows carry hex tags + raw quantity; decode them, match every log entry that names this pet
        * (petId / ids / '#ID' in the message incl. pack ranges and fights), add the hatch row and pre-v2 burns, in chain order. */
+      histDraw();
+    }
+    /* pet-history-fast (Dec 7 2026, My Pets leftovers): a fast page's world has no burn log (the published view stores none, and this page does
+     * not load js/v2-view-log.js), so History showed only the hatch row. On a fast world the table now reads the replay's own lines of the last
+     * 432 blocks, published with the world (V2Split.recentLog, view/p/99903.json, the same file the Play page reads), asked once when the page
+     * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
+    function histDraw() {
+      w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
+      var PB = /** @type {any} */ (pet), fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? PB.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !PB.recentAsked && window.V2Split && V2Split.recentLog) { PB.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { PB.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;
         var m = /#(\d+)-#(\d+)/.exec(e.msg || ''); if (m && id >= +m[1] && id <= +m[2]) return true; return tagRx.test(tagText((byTx[e.tx] || {}).tag)); }
-      var hist = w.log.filter(names).map(function (e) { return { block: e.block, tx: e.tx, res: e.kind + ': ' + (window.XcpSlots ? XcpSlots.text(e.msg) : e.msg) }; }), seen = {}; hist.forEach(function (h) { if (h.tx) seen[h.tx] = 1; });
+      var hist = LOG.filter(names).map(function (e) { return { block: e.block, tx: e.tx, res: e.kind + ': ' + (window.XcpSlots ? XcpSlots.text(e.msg) : e.msg) }; }), seen = {}; hist.forEach(function (h) { if (h.tx) seen[h.tx] = 1; });
       var cut = V.CUTOFF_BLOCK || 971500;
       RW.forEach(function (r) { if (seen[r.tx_hash] || r.block_index > cut) return; var t = tagText(r.tag);
         if (r.tx_hash === p.hatchTx) hist.push({ block: r.block_index, tx: r.tx_hash, res: 'hatch: hatched #' + id + ' (before v2)' });
@@ -802,7 +819,8 @@
       if (p.hatchBlock != null && !hist.some(function (h) { return /^hatch/.test(h.res) || (p.hatchTx && h.tx === p.hatchTx); })) hist.push({ block: p.hatchBlock, tx: p.hatchTx, res: p.jackpot ? 'born: quest jackpot egg from #' + p.jackpot.from + ' and a wild Legendary ' + (V.speciesLabel ? V.speciesLabel(p.jackpot.wild) : p.jackpot.wild) : p.parents ? 'born: egg from #' + p.parents.join(' and #') : R.originOf && /^(supreme|contest|burnLord|wizGrant)$/.test(R.originOf(w, p).kind) ? 'born: ' + R.originOf(w, p).line : 'hatch: hatched #' + id });
       hist.sort(function (x, y) { return x.block - y.block; });
       $('hist').innerHTML = '<tr><td>block</td><td>from</td><td>XCPETS</td><td>tag</td><td>result</td></tr>' + hist.map(function (e) { var r = byTx[e.tx] || {};
-        return '<tr><td>' + e.block + '</td><td>' + esc(String(r.source || '').slice(0, 12)) + '</td><td>' + (e.tx && byTx[e.tx] ? fmt(burnAmt(r)) : '') + '</td><td>' + (tagText(r.tag) ? '<details class="ip-raw"><summary>tag</summary><code>' + esc(tagText(r.tag)) + '</code></details>' : '') + '</td><td>' + esc(plainRes(e.res, tagText(r.tag))) + '</td></tr>'; }).join('');
+        return '<tr><td>' + e.block + '</td><td>' + esc(String(r.source || '').slice(0, 12)) + '</td><td>' + (e.tx && byTx[e.tx] ? fmt(burnAmt(r)) : '') + '</td><td>' + (tagText(r.tag) ? '<details class="ip-raw"><summary>tag</summary><code>' + esc(tagText(r.tag)) + '</code></details>' : '') + '</td><td>' + esc(plainRes(e.res, tagText(r.tag))) + '</td></tr>'; }).join('') +
+        (fast ? '<tr><td colspan="5" class="small muted" id="histFast">⚡ Quick load: ' + (RP ? 'burns from block ' + fmt(RP.from || ((RP.tip | 0) - 431)) + ' on (about the last 3 days) are shown.' : 'reading the latest burns…') + ' <a href="pet.html?id=' + id + '&amp;split=0">Load the whole history</a> (slower: reads the whole game).</td></tr>' : '');
     }
     draw();
     // On-chain art (inscriptions): hosted by default, upgrade action + lineage
@@ -845,29 +863,40 @@
      * hybrids, "Yours" (your living pets of each mix). Display only. */
     var w = M.world(), all = V.castHybrids(w), n = {}, mine = {}, newest = {}, G = window.GenPetCore || PetCore, stage = 5, grid = $('hybGrid'), tabs = $('hybStages'), sortBar = $('hybSort');
     (w.pets || []).forEach(function (p) { if (!V.isHybrid(p.species) || p.released) return; if (!(newest[p.species] > p.id)) newest[p.species] = p.id;
-      n[p.species] = (n[p.species] || 0) + 1; if (ME && p.owner === ME && !p.dead && !p.community) mine[p.species] = (mine[p.species] || 0) + 1; });
+      n[p.species] = (n[p.species] || 0) + 1; });
+    /* gallery of looks (I084, Dec 7 2026): "yours" comes from the wallet's own pets (V2Own.ownerPets), and each body look you own is marked */
+    var mineBody = {}; (window.V2Own && ME ? V2Own.ownerPets(w, ME) : []).forEach(function (p) { if (!V2Own.isLiving(p, ME) || !V.isHybrid(p.species)) return; mine[p.species] = (mine[p.species] || 0) + 1;
+      var hh = (p.art && p.art.hybrid) || p.hybrid, sh = hh && typeof hh === 'object' && hh.shape; /* a light world's pet carries the plan on p.hybrid */ if (sh) mineBody[p.species + '|' + sh] = (mineBody[p.species + '|' + sh] || 0) + 1; });
+    /* hybrids.html#mix=KEY&body=SHAPE (the pet sheet's "Every look of this mix" link): open on that mix, its body look marked */
+    var focus = null; try { var fh = new URLSearchParams(location.hash.slice(1)); if (fh.get('mix')) focus = { key: fh.get('mix'), body: fh.get('body') || '' }; } catch (e) { focus = null; }
     var mineN = all.filter(function (e) { return mine[e.key]; }).length, ORDERS = { bred: 'Most bred', newest: 'Newest' };
     if (mineN) ORDERS.mine = 'Yours (' + fmt(mineN) + ')';
     var order = 'bred'; try { var so = sessionStorage.getItem('xcpets-hyb-order'); if (so && ORDERS[so]) order = so; } catch (e) {}
+    if (focus && !all.some(function (e) { return e.key === focus.key; })) focus = null;
     function sorted() { var L = order === 'mine' ? all.filter(function (e) { return mine[e.key]; }) : all.slice(), pos = {}; all.forEach(function (e, i) { pos[e.key] = i; });
       return L.sort(function (x, y) { return order === 'newest' ? (newest[y.key] || 0) - (newest[x.key] || 0) : order === 'mine' ? (mine[y.key] - mine[x.key]) || ((n[y.key] || 0) - (n[x.key] || 0)) : ((n[y.key] || 0) - (n[x.key] || 0)) || pos[x.key] - pos[y.key]; }); }
     var list = all, three = all.filter(function (e) { return (e.roots || []).length > 2; }).length;
-    $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them.' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
+    $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them (a gold frame = a look you own).' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
     /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
      * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
-    var HYB_STEP = 40, upto = HYB_STEP, hybGen = 0;
-    function draw() { list = sorted(); var more = list.length - upto, mb = $('hybMore');
+    var HYB_STEP = 40, upto = HYB_STEP;
+    var drawWent = 0;
+    function draw() { list = sorted(); if (focus) { var fi = list.map(function (e) { return e.key; }).indexOf(focus.key); if (fi < 0 && order === 'mine') { order = 'bred'; list = sorted(); fi = list.map(function (e) { return e.key; }).indexOf(focus.key); } if (fi >= upto) upto = Math.ceil((fi + 1) / HYB_STEP) * HYB_STEP; }
+      var more = list.length - upto, mb = $('hybMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
       mb.onclick = function () { upto += HYB_STEP; draw(); };
       mb.style.display = more > 0 ? 'block' : 'none'; mb.textContent = 'Show more (' + fmt(Math.max(0, more)) + ' left)';
       grid.innerHTML = list.slice(0, upto).map(function (e, i) { var roots = e.roots || [e.a, e.b], k = n[e.key] || 0, my = mine[e.key] || 0;
-        return '<div class="hybitem' + (my ? ' hybmine' : '') + '" data-hyb="' + esc(e.key) + '"><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
+        return '<div class="hybitem' + (my ? ' hybmine' : '') + (focus && focus.key === e.key ? ' hybfocus' : '') + '" data-hyb="' + esc(e.key) + '"' + (focus && focus.key === e.key ? ' style="border-color:#33d6ff"' : '') + '><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
-          (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
-      /* paint in ~12 ms slices (Dec 4 2026, tap robot: a stage tab froze 0.5-9 s at 4x CPU while ~120 bodies were drawn in one task); a newer draw stops an older pass */
-      var cs = grid.querySelectorAll('canvas[data-i]'), ci = 0, gen = hybGen = hybGen + 1;
-      (function slice() { if (gen !== hybGen) return; var t0 = Date.now(); while (ci < cs.length && Date.now() - t0 < 12) { var c = cs[ci++], e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
-        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); } if (ci < cs.length) setTimeout(slice, 0); })();
+          (e.builds || [e.plan]).map(function (pl, j) { var yb = mineBody[e.key + '|' + pl.shape] || 0, fb = focus && focus.key === e.key && focus.body === pl.shape; return '<figure' + (fb ? ' id="hybFocusBody"' : '') + '><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img"' + (yb || fb ? ' style="' + (yb ? 'border:2px solid #ffc93c;' : '') + (fb ? 'outline:3px solid #33d6ff;outline-offset:2px' : '') + '"' : '') + ' aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage] + (yb ? ', you own ' + yb : '')) + '"></canvas><figcaption class="small muted"' + (yb ? ' title="You own ' + yb + ' with this look"' : '') + '>' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
+      /* draw only the bodies on screen (I084, Dec 7 2026): each canvas goes through V2Render.lazy + framesWith, so a hybrid (0.3-1.9 s) is drawn by the
+       * picture worker when its card scrolls near, with the same fixes the pets themselves get (was: every body of the page on the main thread in 12 ms slices) */
+      var cs = grid.querySelectorAll('canvas[data-i]');
+      Array.prototype.forEach.call(cs, function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], st0 = stage;
+        var make = function () { var art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl; return R.framesWith ? R.framesWith(art, st0, [], []) : [V.hybridRender(art, { stage: st0, frame: 0 })]; };
+        if (R.lazy && R.framesWith) R.lazy(c, make, true); else R.paint(c, make()[0]); });
+      if (focus && !drawWent) { drawWent = 1; var fe = $('hybFocusBody') || grid.querySelector('.hybfocus'); if (fe) setTimeout(function () { try { fe.scrollIntoView({ block: 'center' }); } catch (x) { } }, 0); }
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }
@@ -899,24 +928,28 @@
     var w = M.world(), groups = hofRank(w), order = hofOrder(groups);
     var STEP = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 25 : 50, MED = ['🥇', '🥈', '🥉'], TCOL = ['#9aa3b5', '#4fd18b', '#4f9dff', '#ffc93c', '#ff8be0', '#fff3b0', '#fff3b0'];
     var q = new URLSearchParams(location.search), st = { sp: (O.sp || q.get('species') || location.hash.slice(1) || '').toLowerCase(), n: STEP };
-    if (order.indexOf(st.sp) < 0) st.sp = order[0];
-    function lbl(k) { return k === 'hybrid' ? '🧬 Hybrids' : spLabel(k); }
+    /* hof-all (Dec 6 2026, playthrough audit: "opens on Pepe, odd as a default"): no species = every species in one board ('all'), same order */
+    if (order.indexOf(st.sp) < 0) st.sp = 'all';
+    var allMemo = null;
+    function rowsOf(k) { if (k !== 'all') return groups[k] || []; if (!allMemo) { allMemo = []; order.forEach(function (g) { allMemo = allMemo.concat(groups[g]); });
+      allMemo.sort(function (a, b) { return b.pw - a.pw || b.t - a.t || b.g - a.g || b.gt - a.gt || b.w - a.w || a.p.id - b.p.id; }); } return allMemo; }
+    function lbl(k) { return k === 'all' ? '★ All pets' : k === 'hybrid' ? '🧬 Hybrids' : spLabel(k); }
     function short(a) { return a ? a.slice(0, 6) + '…' + a.slice(-4) : ''; }
     function render() {
-      try { var u = new URL(location.href); u.searchParams.set('species', st.sp); if (O.top) { u.searchParams.set('board', 'hof'); u.searchParams.delete('mode'); u.searchParams.delete('span'); } u.hash = ''; history.replaceState(null, '', u); } catch (e) { }
-      var rows = groups[st.sp] || [], show = rows.slice(0, st.n);
-      var tabs = O.noTabs ? '' : '<div class="pettabs rktabs hoftabs" role="tablist" aria-label="Species">' + order.map(function (k) { return '<button type="button" role="tab" class="tab' + (k === st.sp ? ' on' : '') + '" data-sp="' + esc(k) + '" aria-selected="' + (k === st.sp) + '">' + esc(lbl(k)) + ' <span class="muted small">' + fmt(groups[k].length) + '</span></button>'; }).join('') + '</div>';
+      try { var u = new URL(location.href); if (st.sp === 'all') u.searchParams.delete('species'); else u.searchParams.set('species', st.sp); if (O.top) { u.searchParams.set('board', 'hof'); u.searchParams.delete('mode'); u.searchParams.delete('span'); } u.hash = ''; history.replaceState(null, '', u); } catch (e) { }
+      var rows = rowsOf(st.sp), show = rows.slice(0, st.n);
+      var tabs = O.noTabs ? '' : '<div class="pettabs rktabs hoftabs" role="tablist" aria-label="Species">' + ['all'].concat(order).map(function (k) { return '<button type="button" role="tab" class="tab' + (k === st.sp ? ' on' : '') + '" data-sp="' + esc(k) + '" aria-selected="' + (k === st.sp) + '">' + esc(lbl(k)) + ' <span class="muted small">' + fmt(rowsOf(k).length) + '</span></button>'; }).join('') + '</div>';
       var body = show.map(function (r, i) { var p = r.p, me = !!ME && p.owner === ME, col = TCOL[r.t];
         return '<tr id="hf' + i + '"' + (me ? ' class="me"' : '') + '><td class="rk">' + (i < 3 ? MED[i] + ' ' : '') + '#' + (i + 1) + '</td>' +
           '<td><a href="pet.html?id=' + p.id + '" aria-label="' + esc(p.name) + ' #' + p.id + ' pet card"><canvas width="32" height="32" data-id="' + p.id + '" style="width:48px;height:48px;image-rendering:pixelated;border:2px solid ' + col + ';border-radius:4px"></canvas></a></td>' +
-          '<td><a href="pet.html?id=' + p.id + '"><b>' + esc(p.name) + '</b></a> <span class="muted">#' + p.id + (st.sp === 'hybrid' ? ' · ' + esc(spLabel(p)) : '') + ' · ' + esc((V.stageLabelOf ? V.stageLabelOf(p) : p.stageName)) + '</span><div class="small muted">owner <span title="' + esc(p.owner || '') + '">' + esc(short(p.owner)) + '</span>' + (me ? ' (you)' : '') + '</div>' + (R.eraChip ? R.eraChip(w, p) : '') + '</td>' +
+          '<td><a href="pet.html?id=' + p.id + '"><b>' + esc(p.name) + '</b></a> <span class="muted">#' + p.id + (st.sp === 'hybrid' || st.sp === 'all' ? ' · ' + esc(spLabel(p)) : '') + ' · ' + esc((V.stageLabelOf ? V.stageLabelOf(p) : p.stageName)) + '</span><div class="small muted">owner <span title="' + esc(p.owner || '') + '">' + esc(short(p.owner)) + '</span>' + (me ? ' (you)' : '') + '</div>' + (R.eraChip ? R.eraChip(w, p) : '') + '</td>' +
           '<td class="num"><b class="hof-pw"' + ptA(p) + '>⚡ ' + fmt(r.pw) + ' power</b><div><b style="color:' + col + '">' + HOF_TIER[r.t] + '</b></div><div class="small muted">🎒 ' + r.g + ' gear · ⚔️ ' + fmt(r.w) + ' win' + (r.w === 1 ? '' : 's') + '</div></td></tr>'; }).join('');
-      $('board').innerHTML = (O.top || '') + tabs + '<h2 class="sec hof-h" data-ico="trophy">' + esc(lbl(st.sp)) + ' Hall of Fame</h2>' + (rows.length ? '<div class="tw"><table class="board">' + body + '</table></div>' : '<p class="muted small">No living pets here yet.</p>');
+      $('board').innerHTML = (O.top || '') + tabs + '<h2 class="sec hof-h" data-ico="trophy">' + (st.sp === 'all' ? 'Hall of Fame: every species' : esc(lbl(st.sp)) + ' Hall of Fame') + '</h2>' + (rows.length ? '<div class="tw"><table class="board">' + body + '</table></div>' : '<p class="muted small">No living pets here yet.</p>');
       var bAll = $('boardAll'); bAll.style.display = rows.length > st.n ? '' : 'none'; bAll.textContent = 'Show more (' + fmt(rows.length - st.n) + ' left)';
       dressCanvases($('board'), w);
       if (!O.noTabs) $('board').querySelectorAll('[data-sp]').forEach(function (x) { x.onclick = function () { st.sp = x.dataset.sp; st.n = STEP; render(); }; }); if (O.wire) O.wire();
       /* status line (owner Oct 28 2026: plain words, no burn or species-tab counts) */
-      $('status').textContent = fmt(rows.length) + ' living ' + (st.sp === 'hybrid' ? 'hybrid' : lbl(st.sp)) + ' pet' + (rows.length === 1 ? '' : 's') + ' on this board.';
+      $('status').textContent = fmt(rows.length) + ' living ' + (st.sp === 'all' ? '' : st.sp === 'hybrid' ? 'hybrid ' : lbl(st.sp) + ' ') + 'pet' + (rows.length === 1 ? '' : 's') + ' on this board.';
     }
     $('boardAll').onclick = function () { st.n += STEP; render(); };
     window.V2HallOfFame = { rank: hofRank };

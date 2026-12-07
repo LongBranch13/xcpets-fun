@@ -20,10 +20,13 @@ let bad = 0; const log = (...a) => console.log(a.join(' ')), fail = (...a) => { 
     const L = window.__lt = []; try { new PerformanceObserver(l => { for (const e of l.getEntries()) L.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: 'longtask', buffered: true }); } catch (e) {} }, ME);
   const pg = await cx.newPage(), t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + 's';
   pg.on('pageerror', e => fail('pageerror', String(e).slice(0, 200)));
+  pg.on('framenavigated', f => { if (f === pg.mainFrame()) log(at(), 'page load', f.url().replace(/^https:\/\/[^/]+/, '')); });
+  pg.on('console', m => { if (/start|reload|heal/i.test(m.text())) log(at(), 'console', m.text().slice(0, 160)); });
   pg.on('response', r => { const u = r.url(); if (/\/xp\/v1\/(place|check|graves)/.test(u)) log(at(), r.status(), u.replace(/me=[^&]+/, 'me=<w>').replace(/^https:\/\/[^/]+/, '').slice(0, 140)); if (/\/xp\/v1\//.test(u) && r.status() >= 400 && !/\/live/.test(u)) fail('server', r.status(), u.replace(/me=[^&]+/, 'me=<w>').slice(0, 140)); });
   const cdp = await cx.newCDPSession(pg); if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
   await pg.goto(BASE + '/cemetery-lean.html', { waitUntil: 'domcontentloaded', timeout: 120000 });
-  try { await pg.waitForSelector('#clGraves [data-g]', { timeout: 120000 }); log(at(), 'grave list shown'); } catch (e) { fail('no grave list in 120 s:', (await pg.textContent('#clMain').catch(() => '')).slice(0, 300)); }
+  /* the list can be read twice at start (a block landing): wait until it has stayed on screen for 3 s */
+  try { await pg.waitForSelector('#clGraves [data-g]', { timeout: 120000 }); log(at(), 'grave list shown'); await pg.waitForTimeout(3000); await pg.waitForSelector('#clGraves [data-g]', { timeout: 60000 }); } catch (e) { fail('no grave list in 120 s:', (await pg.textContent('#clMain').catch(() => '')).slice(0, 300)); }
   log(at(), 'crypt:', ((await pg.textContent('#clCrypt').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 200));
   await pg.screenshot({ path: path.join(SHOTS, '1-home.png') });
   /* the first grave that is not locked */
@@ -35,7 +38,10 @@ let bad = 0; const log = (...a) => console.log(a.join(' ')), fail = (...a) => { 
   if (!opened) fail('no raisable grave among', ids.join(','));
   else { log(at(), 'grave #' + opened + ' open:', ((await pg.textContent('.cl-raise').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 260));
     await pg.screenshot({ path: path.join(SHOTS, '2-grave.png') });
-    const tap = async (sel, nth) => { const els = await pg.$$(sel), el = els[Math.min(nth || 0, els.length - 1)]; if (!el) { fail('nothing to press:', sel); return false; }
+    /* a confirmed moment plays over the page (js/v2-cem-anim.js, "Tap to skip"); a fresh browser sees the last ~3 days of them in a row.
+     * Tap through them like a player before pressing anything (Dec 7 2026: the probe waited 20 s behind a Mythic meal and failed). */
+    const skipMoments = async () => { for (let k = 0; k < 40; k++) { const ov = await pg.$('.ca-ov'); if (!ov) return; log(at(), 'skipped a moment:', String((await ov.textContent().catch(() => '')) || '').split(/\s+/).join(' ').slice(0, 70)); await ov.click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(600); } };
+    const tap = async (sel, nth) => { await skipMoments(); const els = await pg.$$(sel), el = els[Math.min(nth || 0, els.length - 1)]; if (!el) { fail('nothing to press:', sel); return false; }
       const t = Date.now(); try { await el.click({ timeout: 20000 }); log(at(), 'pressed', sel, (Date.now() - t) + ' ms'); return true; }
       catch (e) { const who = await el.evaluate(x => { const r = x.getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return x.outerHTML.slice(0, 80) + ' | at its centre: ' + (o ? o.tagName + '#' + o.id + '.' + o.className + ' ' + (o.textContent || '').slice(0, 60) : 'nothing') + ' | box ' + [r.left, r.top, r.width, r.height].map(Math.round); });
         const lt = await pg.evaluate(() => (window.__lt || []).slice(-8)); fail('could not press', sel, 'in 20 s:', who, '| last long tasks', JSON.stringify(lt)); await pg.screenshot({ path: path.join(SHOTS, 'press-fail.png') }); return false; } };

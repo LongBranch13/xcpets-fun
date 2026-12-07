@@ -20,7 +20,7 @@ on:
     - cron: '40 9 * * *'
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'rules-rollover-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'rules-rollover-${{ github.event.pull_request.number || github.ref }}', cancel-in-progress: true }
 env:
   OLD_SERVER: bb6fd545d39816bc9cf3a3d76dbbc00f1fa49ca6 # main just before PR 413 (Dec 1 2026)
 jobs:

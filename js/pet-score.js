@@ -23,7 +23,7 @@
     for (i = 0; i < ks.length; i++) { var m = cnt.get(ks[i]), j = below + m - 1; at.set(ks[i], n === 1 ? 0.5 : ((below + j) / 2) / (n - 1)); below += m; }
     for (i = 0; i < n; i++) out[i] = at.get(vals[i]);
     return out; }
-  function streak(p, tip) { var fd = p.feedDays || {}, d = Math.floor(tip / BPD); if (!fd[d]) d--; var n = 0; while (fd[d]) { n++; d--; } return n; }
+  function streak(p, tip, V) { V = V || root.V2Rules; var fd = p.feedDays || {}, d = V && V.day ? V.day(tip) : Math.floor(tip / BPD); /* grok-audit: feedDays keys are rules days (the Nov 14-19 pause skipped); tip / 144 was 5 days ahead, so every streak counted 0 game-day-ok */ if (!fd[d]) d--; var n = 0; while (fd[d]) { n++; d--; } return n; }
   /* trait-rank-1101 (display only): the trait rarity part of compute() on its own, so the 💎 Trait rarity board (js/v2-trait-rank.js) can rank
    * every pet without the full score. Same population, same keys, same numbers as compute(). */
   function population(w) { return (w.pets || []).filter(function (p) { return !isComm(p) && !p.released; }); }
@@ -133,7 +133,7 @@
     runAll(stages.slice(0, POP)); if (!N) return ready(); runAll(stages.slice(POP));
     function one(p, i) {
       var th = null; try { th = V && V.petThresholds ? V.petThresholds(w, p, tip) : null; } catch (e) { th = null; }
-      var my = th && th[5] ? th[5] : 69069, prog = p.ascended || p.mythicCare ? 1 : Math.min(1, (p.care || 0) / my), st = streak(p, tip);
+      var my = th && th[5] ? th[5] : 69069, prog = p.ascended || p.mythicCare ? 1 : Math.min(1, (p.care || 0) / my), st = streak(p, tip, V);
       var growth = Math.min(1, 0.85 * prog + 0.15 * Math.min(st, 7) / 7);
       var gear = 1 - Math.exp(-(gv[p.id] || 0) / 12);
       var f = (p.wins || 0) + (p.losses || 0), battles = f < 3 ? 0.5 : 0.6 * (p.wins || 0) / f + 0.4 * Math.min(1, (p.wins || 0) / 10);
@@ -221,7 +221,7 @@
       if (k.length > HMAX) k.sort(function (a, b) { return hist[a].d - hist[b].d; }).slice(0, k.length - HMAX).forEach(function (x) { delete hist[x]; }); L.setItem(HK, JSON.stringify(hist)); } catch (e) { } }, 1500); }
   function selfKey(s) { var b = s.breakdown || {}; return [b.stats && b.stats.total, b.growth && b.growth.mythicPct, b.growth && b.growth.streak, b.gear && b.gear.won, b.battles && b.battles.fights, b.battles && b.battles.wins].join(','); }
   /** moved(w, p, s, n) -> null | { delta, days, self, newPets }: change since the last chain day this browser showed the pet. */
-  function moved(w, p, s, n) { if (!ls() || !w || w.tip == null || !s || !n) return null; var H = hLoad(), d = Math.floor(w.tip / BPD), r = H[p.id], k = selfKey(s);
+  function moved(w, p, s, n) { if (!ls() || !w || w.tip == null || !s || !n) return null; var H = hLoad(), d = root.V2Rules && root.V2Rules.day ? root.V2Rules.day(w.tip) : Math.floor(w.tip / BPD), /* game-day-ok: rules day */ r = H[p.id], k = selfKey(s);
     if (!r || typeof r !== 'object') { H[p.id] = { d: d, s: s.score, n: n, k: k }; hSave(); return null; }
     if (r.d < d) { r = H[p.id] = { d: d, s: s.score, n: n, k: k, pd: r.d, ps: r.s, pn: r.n, pk: r.k }; hSave(); }
     else if (r.d === d && (r.s !== s.score || r.n !== n || r.k !== k)) { r.s = s.score; r.n = n; r.k = k; hSave(); }

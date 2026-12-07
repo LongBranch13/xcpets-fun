@@ -344,9 +344,9 @@
     }
     S.rrMiss = id; rrClear(id); return false;
   }
-  function mirrorPet(w) { var U = window.V2UI, V = window.V2Rules, R = window.V2Render; if (!U || !V || !R || !w) return; var pets = U.mine(w).filter(function (p) { return !p.dead && !p.released; }), pend = rrPendId(), P = w.byId[S.pet != null ? S.pet : S.rollPet];
+  function mirrorPet(w) { var U = window.V2UI, V = window.V2Rules, R = window.V2Render; if (!U || !V || !R || !w) return; var pend = rrPendId(), P = w.byId[S.pet != null ? S.pet : S.rollPet];
     if (pend && U.ME && !rrOwned(w, pend, U.ME) && S.rrMiss !== pend) { S.mirror = null; S.mirrorKey = null; return; }
-    if (!P) P = pets[0];
+    if (!P) P = U.mine(w).filter(function (p) { return !p.dead && !p.released; })[0]; /* Dec 4 2026: the wallet is walked only when no pet is picked */
     if (!S.pepe) { var pp = (w.pets || []).filter(function (q) { return q.species === 'pepe' && q.stage >= 3; })[0]; if (pp) try { S.pepe = toCv(R.framesWith(Object.assign({}, pp.art, { background: 'solid', bgColor: '#bfe9d6', pattern: 'none' }), pp.stage, [], [])); } catch (e) { } }
     S.mpId = P ? P.id : null; if (!P) { S.mirror = null; return; } var worn = V.wornOf(w, P.id), ids = worn.map(function (x) { return x.item; }), g = S.sel;
     if (g && g.item) { var it = (V.GEAR_BY_ID || {})[g.item] || g, sl = it.slot || g.slot; if ((P.openSlots || []).indexOf(sl) >= 0 || (V.slotOpen && V.slotOpen(P, sl))) ids = worn.filter(function (x) { return x.slot !== sl; }).map(function (x) { return x.item; }).concat([g.item]); }
@@ -371,13 +371,16 @@
   function hitAt(c, e) { var r = c.getBoundingClientRect(), mx = (e.clientX - r.left) * W / r.width, my = (e.clientY - r.top) * H / r.height; return S.hits.filter(function (q) { return mx >= q.x && mx < q.x + q.w && my >= q.y && my < q.y + q.h; })[0]; }
   function say(g) { } /* Dan keeps his own lines at the wheel; the price-tag sign shows the piece */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function dmg(itemId) { var V = window.V2Rules, it = V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; }
+  function dmg(itemId) { var V = window.V2Rules, it = window.V2Dress && V2Dress.item ? V2Dress.item(itemId) : V && (V.GEAR_BY_ID || {})[itemId]; return it ? 1 + 2 * (it.tier || 0) : 0; } /* the tier the rules count now (V2Rules.itemView at the next block): the Gear Audit re-tiered some pieces */
   /* the counter: in place under the shelves (no pop-up). Pick a pet chip -> gear-damage delta vs what it wears in that slot -> Wear / Take off / Roll. */
   /* DRESSING ROOM (owner Oct 22 2026 12:22 AM CT 'I want it to be easy to see and do'; replaces the brown V2Picker pet boxes in the Rare Room only):
    * pick a pet from a portrait strip (search over all your pets), its big preview + six slots (Take off per slot) sit right next to the gear that fits it.
    * Tap a card = try it on the preview (no scroll), big Wear button (or tap the card again), Equip Best + Undo in the same bar. Same free local equip ops. */
   var DR_N = 24;
-  function drPets(w) { var U = window.V2UI; return U.mine(w).filter(function (p) { return !p.dead && !p.released; }).sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || (b.tier || 0) - (a.tier || 0) || a.id - b.id; }); }
+  /* Dec 4 2026 (tap robot, 100,000 pets: 275 ms per repaint): sorted once per V2Own.stamp (world, its pets, block, wallet, Discard pile, pets
+   * changed in place); each caller gets its own copy, re-checked for what can change on a pet object without a new stamp. */
+  function drPets(w) { var U = window.V2UI, me = U.ME; if (window.V2Own && V2Own.memo) return V2Own.memo(w, me, 'shop.drPets', function () { return drPets0(w); }).filter(function (p) { return V2Own.isLiving(p, me); }); return drPets0(w); }
+  function drPets0(w) { var U = window.V2UI; return U.mine(w).filter(function (p) { return !p.dead && !p.released; }).sort(function (a, b) { return (b.stage || 0) - (a.stage || 0) || (b.tier || 0) - (a.tier || 0) || a.id - b.id; }); }
 
   /* DOOR PASS (owner Oct 22 2026 12:50 AM CT): a door in the Rare Room wall. Tap it = enter the dressing room (its own view, #dressing-room). Wood + gold like the room;
    * the transom glass follows the time-of-day window (day sky / dusk orange / night stars) and at night warm light leaks under it. Opens on enter, closes on return; still with reduced motion. */
@@ -505,7 +508,8 @@
     var freeB = tg ? (sv ? '<button type="button" class="btn rr-big rr-free" data-pickspins="' + sv + '"><b class="rr-bt">🎁 Free spins · ' + Number(sv).toLocaleString('en-US') + '</b><span class="cost">' + (mp != null ? 'use them on #' + mp + ' or pick pets' : 'pick the pets they land on') + ' · only the Bitcoin fee</span></button>'
       : '<button type="button" class="btn ghost rr-big rr-free" id="whFree0"><b class="rr-bt">🎁 Free spins · 0</b><span class="cost">' + (dropsNow() ? 'WAGMI, Fire Sales and raids give them' : 'lucky drops, Fire Sales and raids give them') + '</span></button>') : '';
     var head = '<div class="rr-door" id="pepeWheel"><div class="rr-dh">🎡 The Pepe Wheel</div>' + note + (tg ? '' : savedHtml());
-    if (!n) return head + '<p class="small">' + (V.allSlotsNow && V.allSlotsNow(w) ? 'You have no living pet for the wheel to pick yet.' : 'None of your living pets has an open gear slot yet. Slots open as pets grow (age and days fed).') + '</p>' + (freeB ? '<div class="rr-acts">' + freeB + '</div>' : '') + '</div>';
+    /* empty-why (Dec 6 2026, playthrough audit): the wheel picks one of your living pets (V2Rules.wheelPool); with none it says why and the next step */
+    if (!n) { var gone = U.mine ? U.mine(w).length : 0; return head + '<p class="small">' + (gone ? (gone === 1 ? 'Your only pet is gone' : 'All ' + gone.toLocaleString('en-US') + ' of your pets are gone') + ' (dead, released or discarded), and the wheel only rolls for a living pet.' : V.allSlotsNow && V.allSlotsNow(w) ? 'You have no living pet for the wheel to pick yet.' : 'None of your living pets has an open gear slot yet. Slots open as pets grow (age and days fed).') + ' <a href="play.html">🥚 Hatch a pet on Play</a>, then come back to spin.</p>' + (freeB ? '<div class="rr-acts">' + freeB + '</div>' : '') + '</div>'; }
     var res = '';
     if (ls) { var on = ls.item.on != null, lp = ls.pet; res = '<div class="wh-res"><canvas class="wh-pc" width="32" height="32" data-cpid="' + (lp ? lp.id : '') + '"></canvas><div class="wh-rt"><small>Last spin</small><b>' + (lp ? '#' + lp.id + ' ' + esc(String(lp.name || '')).slice(0, 14) : '?') + ' got</b><span><canvas width="16" height="16" data-gic="' + esc(ls.item.item) + '"></canvas> ' + esc(ls.item.label || ls.item.item) + ' · ' + (TN[tierOfG(ls.item)] || '') + '</span><small>' + (on ? '✅ wearing it now' : '📦 in your stash') + '</small></div>' +
       (on ? '' : '<button type="button" class="btn wh-wear" data-wpid="' + (lp ? lp.id : (bp ? bp.id : '')) + '" data-wgid="' + esc(ls.item.gid) + '">👕 Wear it</button>') + '</div>'; }
@@ -574,7 +578,7 @@
     var card = function (r) { return { p: r.p, why: null, stat: '👕 ' + r.worn + '/' + r.open + (r.gp ? ' · ⚔ ' + r.gp : ''), line: r.can ? '+' + r.can + ' slot' + (r.can === 1 ? '' : 's') + ' to fill' : '' }; };
     var more = rows.filter(function (r) { return r.can; }).sort(function (a, b) { return b.can - a.can || a.p.id - b.p.id; }), strong = rows.slice().sort(function (a, b) { return b.gp - a.gp || a.p.id - b.p.id; });
     var shelves = [{ id: 'more', label: '👕 Can wear more', list: more.map(card), why: 'Pets with an empty slot that your spare gear fits. Most to fill first.', empty: 'Every pet already wears what fits. Spin the wheel for more gear!' }]
-      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Tap ☆ on a card.' }] : [])
+      .concat(PK.canFav() ? [{ id: 'fav', label: '★ Favorites', list: PK.favOf(rows).map(card), why: 'Your ★ pets.', empty: 'No favorites yet. Star a pet in My Pets.' }] : [])
       .concat([{ id: 'recent', label: '🕘 Recent', list: PK.recentOf(rows).map(card), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'strong', label: '⚔ Most gear', list: strong.map(card), why: 'Pets with the strongest gear on.', empty: 'No pets yet.' },
         { id: 'all', label: '📋 All', list: rows.map(card), why: 'Every living pet, oldest stage first.', empty: 'No pets yet.' }]);
@@ -679,7 +683,7 @@
    * lowest #. Every button builds the SAME pet:roll:ID tag at the SAME 345 XCPETS through the same confirm + wasted-burn guard. No rule change. */
   var CREW_N = 8;
   function crewSort(pets) { return pets.filter(function (p) { return !p.released && (p.openSlots || []).length; }).sort(function (a, b) { return (b.openSlots || []).length - (a.openSlots || []).length || a.id - b.id; }); }
-  function pendAll() { var U = window.V2UI, f = window.UXB && UXB.pendingFor; if (!U || !f) return 0; if (UXB.pendingForIds) try { return UXB.pendingForIds(U.mine(U.world()).map(function (p) { return p.id; })); } catch (e) { return 0; } /* speed1-1101: one pass */ try { return U.mine(U.world()).reduce(function (s, p) { return s + (+f(p.id) || 0); }, 0); } catch (e) { return 0; } }
+  function pendAll() { var U = window.V2UI, f = window.UXB && UXB.pendingFor; if (!U || !f) return 0; if (UXB.pendingMine) try { return UXB.pendingMine(U.world()); } catch (e) { return 0; } /* Dec 4 2026: the waiting rolls, not the wallet (asked every frame) */ if (UXB.pendingForIds) try { return UXB.pendingForIds(U.mine(U.world()).map(function (p) { return p.id; })); } catch (e) { return 0; } /* speed1-1101: one pass */ try { return U.mine(U.world()).reduce(function (s, p) { return s + (+f(p.id) || 0); }, 0); } catch (e) { return 0; } }
   function openWheel(still) { var d = document.getElementById('pepeWheel'); if (!d) return; d.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); d.classList.remove('rr-flash'); void d.offsetWidth; d.classList.add('rr-flash'); if (!still) spinNow(900); }
   function wheelPanel(w, pets) { var V = window.V2Rules, L = crewSort(pets), best = L[0], pend = window.UXB && UXB.pendingFor ? UXB.pendingFor : null, n = S.crewN || CREW_N;
     if (!L.length) return '<div class="rr-door"><div class="rr-dh">🎡 The Pepe Wheel · Roll for gear</div><p class="small">' + (V.allSlotsNow && V.allSlotsNow(w) ? 'No living pet to roll for yet.' : 'No living pet with an open slot yet. Slots open as pets grow (age and days fed).') + '</p></div>';

@@ -1,0 +1,42 @@
+# Type checks (Dec 7 2026, Jake chose "Burn files first, ratchet"). TypeScript's free checker reads js/, rjs/ and tools/sync-server/
+# as they are (no build, nothing shipped, rule files never edited) and fails only on NEW warnings: today's are listed in
+# tools/types/baseline.json. ~10 s of checking on one machine; light (no matrix, under 40 min), so it never waits for a CI lane.
+# Read-only: no secrets, no deploy, nothing signed.
+name: types
+on:
+  pull_request:
+    # 'closed' only so a merged PR cancels its running check (the job is skipped for it)
+    types: [opened, synchronize, reopened, closed]
+    paths: ['js/**', 'rjs/**', 'tools/sync-server/**', 'tools/types/**', 'tools/types-check.js', '.github/workflows/types.yml']
+  push:
+    branches: [main]
+    paths: ['js/**', 'rjs/**', 'tools/sync-server/**', 'tools/types/**', 'tools/types-check.js', '.github/workflows/types.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write   # main only: one types-red issue while main has new warnings (tools/types-check.js --issue)
+concurrency:
+  group: types-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # the whole tree, never a sparse one: the checked files require hatchbot/ and others, and a missing file changes the
+      # warnings (Dec 7 2026, first run: 3 'new' warnings that were only files left out of the checkout)
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # a PR's merge commit and its first parent (main): the PR's own files
+      # A PR is judged only on the files it changes (Dec 7 2026: PRs checked before this workflow existed left main with warnings,
+      # and every later PR failed on files it never touched). Main's own run keeps one types-red issue until it is fixed.
+      - name: Type check, pull request (only new warnings in its own files fail)
+        if: github.event_name == 'pull_request'
+        run: node tools/types-check.js --install --changed-from HEAD^1
+      - name: Type check, main (new warnings fail and open the types-red issue)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/types-check.js --install --issue

@@ -21,8 +21,10 @@ function rig(o) { o = o || {}; const urls = [], mem = o.mem || {}, signs = []; c
   const win = { document: { getElementById() { return null; }, createElement: () => ({ setAttribute() {}, textContent: '' }) }, xcpwallet: { on() {}, request(a) {
     if (a.method === 'xcp_requestAccounts') return Promise.resolve({ accounts: [ME] }); if (a.method === 'xcp_getNetwork') return Promise.resolve('mainnet');
     if (a.method === 'xcp_signTransaction' || a.method === 'xcp_signPsbt') { signs.push(a); const e = new Error('User rejected (test wallet never signs)'); e.code = 4001; return Promise.reject(e); }
-    return Promise.reject(new Error('test wallet: refused ' + a.method)); } }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, CustomEvent: function CustomEvent() {}, setTimeout, clearTimeout, sessionStorage: storage, location: { href: 'https://xcpets.fun/play.html', search: '' } };
+    return Promise.reject(new Error('test wallet: refused ' + a.method)); } }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, CustomEvent: function CustomEvent() {}, setTimeout, clearTimeout, sessionStorage: storage, location: { href: 'https://xcpets.fun/play.html', search: '', pathname: '/play.html', protocol: 'https:' } };
+  if (o.page) win.document.querySelectorAll = () => [{ getAttribute: () => 'js/v2-wallet.js?v=' + o.page.own }];
   const fetch = (u) => { urls.push(String(u));
+    if (/^\/play\.html\?fresh=/.test(u)) { if (!o.page || o.page.live === 'fail') return Promise.reject(new Error('offline')); return Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('<script src="js/v2-wallet.js?v=' + o.page.live + '"></script>') }); }
     if (/fees\/precise/.test(u)) return J(fees);
     if (/fees\/recommended/.test(u)) return J({ fastestFee: 6, halfHourFee: 4, hourFee: 3, economyFee: 1, minimumFee: 1 });
     if (/compose\/destroy/.test(u)) { const q = new URL(u).searchParams; const r = TXF.result('destroy', ME, { asset: 'XCPETS', quantity: +q.get('quantity'), tag: q.get('tag') }, { type: 110, bodyHex: TXF.destroyBody('XCPETS', +q.get('quantity'), q.get('tag')) });
@@ -73,6 +75,17 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   chk('mempool.space down: the market checks are skipped, nothing else changes', code({ raw: null, rate: 2 }) === null && code({ raw: null, tip: 0 }) === 'block');
 
   /* ---------- the gate in the real send path ---------- */
+  /* stale tab (Dec 3 2026 evening): the fee fix was live at 17:26 UTC, yet tabs opened in the morning kept sending 0.2 sat/vB burns */
+  const cur = { ok: true, plans: [{}], skip: [], server: TIP };
+  let rs = rig({ page: { own: 'aaa111', live: 'bbb222' }, state: { view: true }, split: { checkPlans: () => Promise.resolve(cur), checkNote: () => '' } });
+  let xs = await rs.W.send({ tag: 'pet:hatch', amount: 69, label: 'Hatch' }, ME).then(v => v, e => e);
+  chk('a tab running old signing code (the live page has a newer v2-wallet.js) -> "reload", wallet never asked', xs && xs.gate === 'reload' && xs.reload === true && xs.retry === false && !rs.signs.length && /Reload the page/.test(xs.message), xs && (xs.gate || xs.message));
+  rs = rig({ page: { own: 'aaa111', live: 'aaa111' }, state: { view: true }, split: { checkPlans: () => Promise.resolve(cur), checkNote: () => '' } });
+  xs = await rs.W.send({ tag: 'pet:hatch', amount: 69, label: 'Hatch' }, ME).then(v => v, e => e);
+  chk('a tab on the current code -> the wallet window opens', xs && xs.code === 4001 && rs.signs.length === 1, xs && (xs.gate || xs.message));
+  rs = rig({ page: { own: 'aaa111', live: 'fail' }, state: { view: true }, split: { checkPlans: () => Promise.resolve(cur), checkNote: () => '' } });
+  xs = await rs.W.send({ tag: 'pet:hatch', amount: 69, label: 'Hatch' }, ME).then(v => v, e => e);
+  chk('the page itself can not be read -> never blocks the burn', xs && xs.code === 4001 && rs.signs.length === 1, xs && (xs.gate || xs.message));
   /* view page (fast world): the server check answers, at a stale block -> refused before the wallet window */
   let r = rig({ state: { view: true }, split: { checkPlans: () => Promise.resolve({ ok: true, plans: [{}], skip: [], server: TIP - 5 }), checkNote: () => '' } });
   let x = await r.W.send({ tag: 'pet:hatch', amount: 69, label: 'Hatch' }, ME).then(v => v, e => e);
@@ -132,6 +145,17 @@ const composed = r => r.urls.some(u => /compose\/destroy/.test(u));
   const files = fs.readdirSync(path.join(root, 'js')).filter(f => /\.js$/.test(f)).map(f => 'js/' + f);
   const bad = files.filter(f => !ALLOW[f] && /signAndBroadcast\(|xcp_signTransaction|xcp_broadcastTransaction|xcp_signPsbt|ww_signPsbt/.test(fs.readFileSync(path.join(root, f), 'utf8')));
   chk('no other page script signs or broadcasts (every burn goes through V2Wallet.send / sendDex)', !bad.length, bad.join(', '));
+
+  /* ---------- NO FREE PET (Dec 7 2026, Spam City List sheet said "give the token, get 0 XCPETS" with an empty price) ---------- */
+  { const R = rig(), W = R.W, A = 'A6558773293471858864', ord = (q, a, g) => ({ kind: 'order', give_asset: A, give_quantity: g == null ? 1 : g, get_asset: a || 'XCPETS', get_quantity: q, expiration: 288 });
+    chk('a pet-token order with price 0 is refused by the gate', (G({ kind: 'dex', order: ord(0) }) || {}).code === 'price');
+    chk('a pet-token order with no price (NaN) is refused, even off the live site', (G({ prod: false, kind: 'dex', order: ord(NaN) }) || {}).code === 'price');
+    chk('below 1 XCPETS is refused; 0.00001 XCP is the XCP minimum', !!W._orderWhy(ord(99999999)) && !W._orderWhy(ord(1000, 'XCP')) && !!W._orderWhy(ord(999, 'XCP')));
+    chk('a pet token can only be listed for XCPETS or XCP, 1 unit', !!W._orderWhy(ord(1e9, 'PEPECASH')) && !!W._orderWhy(ord(1e9, 'XCPETS', 2)));
+    chk('a priced listing and a buy order (gives XCPETS) pass', !W._orderWhy(ord(500e8)) && !W._orderWhy({ kind: 'order', give_asset: 'XCPETS', give_quantity: 500e8, get_asset: A, get_quantity: 1 }));
+    let err = null; await W.sendDex(ord(0)).catch(e => { err = e; });
+    chk('sendDex refuses a free listing before anything is composed or signed', err && err.gate === 'price' && !R.urls.some(u => /compose/.test(u)) && !R.signs.length, err && err.message);
+    chk('the List sheet button follows the typed price ("", "0" and ".5" XCPETS off; "500" XCPETS and "0.00001" XCP on)', !W._sheetPriceOk('', 'XCPETS') && !W._sheetPriceOk('0', 'XCPETS') && W._sheetPriceOk('500', 'XCPETS') && !W._sheetPriceOk('.5', 'XCPETS') && W._sheetPriceOk('1.5', 'XCPETS') && W._sheetPriceOk('0.00001', 'XCP')); }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

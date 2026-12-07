@@ -346,7 +346,7 @@ export function lagPosts(meta, tip, st, C) {
 }
 
 /* ---------------------------------------------------------------- routines (pet of the day, fight night, motel, leaderboard) */
-const ROUTINES = { keeper: { weekday: 0, hour_ct: 17, max_per_day: 1 }, pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 } };
+const ROUTINES = { keeper: { weekday: 0, hour_ct: 17, max_per_day: 1 }, pet_of_day: { hour_ct: 12, max_per_day: 1 }, fight_night: { hour_ct: 20, max_per_day: 1 }, motel_alert: { max_per_day: 6, min_gap_min: 120 }, leaderboard: { weekday: 0, hour_ct: 18, max_per_day: 1 }, drip: { weekday: 6, hour_ct: 17, max_per_day: 1 } };
 const QUIET = { start: 10, end: 21 };
 function topPets(P, n) { /* the ⭐ Pet Score from api/pets.json (its rarityScore column is PetScore.compute on the full replay, the number the site's ⭐ chip shows; Nov 28 2026: posts said "Rarity Score", which on the site is the 💎 trait rarity, a different number) */
   const out = [];
@@ -373,6 +373,27 @@ export function keeperText(k) {
   const p = k.pet, whole = (k.sats / 100000000n).toLocaleString("en-US");
   return "\u{1F451} KEEPER OF THE WEEK \u{1F451}\nThe keeper of " + p.name + " #" + p.id + " the " + p.label + " burned " + whole + " XCPETS this week in " + fmt(k.burns) + " burn" + (k.burns === 1 ? "" : "s") +
     ", more than any of the other " + fmt(k.burners - 1) + " burners. \u{1F525}\nThe crown is theirs until next Sunday. Come and take it. \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id;
+}
+/* DRIP OF THE WEEK (Dec 6 2026, Jake tapped "All three" on the HatchBot moments card): every Saturday at 5 PM CT the best-dressed living pet
+   gets the crown. Drip = the gear it wears (api/pets.json gear column: [slot, id, label, tier]), each piece worth 2^tier (Common 1 ... Legendary
+   8), +4 for a full outfit (6+ pieces); ties go to the higher Pet Score, then the lower id. Never a community pet, never the game's own wallet,
+   never last week's winner twice in a row. Named by pet, never by wallet. One post a week, inside the Worker's daily cap. */
+export const DRIP_FULL = 6;
+export function dripScore(r, gi) { const g = (r && r[gi]) || []; let n = 0; for (const it of g) n += 2 ** Math.max(0, Math.min(3, it[3] | 0)); return n + (g.length >= DRIP_FULL ? 4 : 0); }
+export function dripOfWeek(P, lastId) {
+  const gi = (P.c || []).indexOf("gear") >= 0 ? P.c.indexOf("gear") : 14, game = new Set(); (P.d.owner || []).forEach((a, i) => { if (GAME_WALLETS.has(a)) game.add(i); });
+  let best = null, bs = -1;
+  for (const r of P.rows) { if (r[10] || !(r[8] === 0) || game.has(r[11]) || r[0] === lastId || !(r[gi] && r[gi].length)) continue; const sc = dripScore(r, gi);
+    if (sc > bs || (sc === bs && ((r[4] || 0) > (best[4] || 0) || ((r[4] || 0) === (best[4] || 0) && r[0] < best[0])))) { best = r; bs = sc; } }
+  if (!best) return null;
+  const g = best[gi].slice().sort((a, b) => (b[3] | 0) - (a[3] | 0));
+  return { pet: petOf(P, best), score: bs, pieces: g.length, legendary: g.filter((x) => (x[3] | 0) >= 3).length, top: g.slice(0, 3).map((x) => String(x[2] || "").trim()).filter(Boolean) };
+}
+export function dripText(d) {
+  const p = d.pet, list = d.top.length ? d.top.join(", ") + (d.pieces > d.top.length ? " and " + (d.pieces - d.top.length) + " more" : "") : d.pieces + " pieces";
+  return "\u{1F454} DRIP OF THE WEEK \u{1F454}\n" + p.name + " #" + p.id + " the " + p.label + " pulled up in " + list + "." +
+    (d.legendary ? " " + d.legendary + " Legendary piece" + (d.legendary === 1 ? "" : "s") + "." : "") + (d.pieces >= DRIP_FULL ? " Full fit. Head to toe." : "") +
+    "\nThe rest of the swamp is dressing like it's laundry day. Gear up and take the crown next Saturday. \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id;
 }
 /* SWAMP REPORT (Dec 3 2026, Jake: "hatch bot doesnt post enough", he picked one roundup an hour, 8 AM to 11 PM CT). In the last day the
    announcer posted 7 times: hatches, Mythics, Legendaries, fights and raid hits post nothing on their own (Nov 25 and Dec 2 2026 choices),
@@ -444,6 +465,7 @@ export function routinePosts(P, W, st, C, nowMs, force, boot) {
   };
   const push = (name, key, text, photoId, photoWait) => { if (st.rt.sent[key] && !force) return; out.push({ type: name, prio: 2, keys: [key], routine: name, block: P ? P.tip : 0, text, photoId, photoWait }); };
   if (P && boot && ok("keeper")) { const k = keeperOfWeek(boot.rows, P, Math.min(P.tip, +boot.tip || P.tip)); if (k) push("keeper", "keeper:" + t.date, keeperText(k), k.pet.id); }
+  if (P && ok("drip")) { const last = (st.rt.drip || [])[0] || null, d = dripOfWeek(P, last); if (d && !st.rt.sent["drip:" + t.date]) { push("drip", "drip:" + t.date, dripText(d), d.pet.id); if (!force) st.rt.drip = [d.pet.id]; } }
   if (P && ok("pet_of_day")) {
     const top = topPets(P, 50), recent = new Set(st.rt.potd || []), pool = top.filter((p) => !recent.has(p.id)), p = (pool.length ? pool : top)[h32(t.date) % (pool.length || top.length || 1)];
     if (p) push("pet_of_day", "potd:" + t.date, "\u{1F31F} Pet of the Day: " + p.name + " #" + p.id + ", " + an(TIER[p.tier]) + " " + TIER[p.tier] + " " + p.label + " with a \u2B50 Pet Score of " + p.score + " (rank #" + fmt(p.rank) + "). Look upon it \u{1F5FF}\nxcpets.fun/pet.html?id=" + p.id, p.id);
@@ -602,7 +624,8 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
  * community pet % to Mythic + raiser prizes, the next feature gate, pets hatched so far. Never on warnings or the recap. */
 const NO_FOMO = /^(warning_|recap|feed_lag)/;
 export function withFomo(posts, s) {
-  for (const p of posts) if (p && p.text && !NO_FOMO.test(p.type || "")) p.text = FOMO.add(p.text, s, (p.keys && p.keys[0]) || p.type + p.text.length, 1000);
+  const used = new Set(); /* one line at most once per batch (Dec 7 2026: the same footer under every post of a run) */
+  for (const p of posts) if (p && p.text && !NO_FOMO.test(p.type || "")) p.text = FOMO.add(p.text, s, (p.keys && p.keys[0]) || p.type + p.text.length, 1000, used);
   return posts;
 }
 const fomoState = (W, P, st) => ({ tip: Math.max(W ? W.tip : 0, P ? P.tip : 0, st.wt || 0), cm: W ? { current: W.cm.current, fed: W.cm.fed } : (st.cmFed ? { current: st.cmFed.current, fed: st.cmFed.fed } : null), hatched: (P && P.maxId) || st.hatched || 0 });

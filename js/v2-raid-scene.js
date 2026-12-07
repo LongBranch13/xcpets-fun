@@ -167,12 +167,14 @@
     for (var i = 0; i < (replay ? 6 : 16); i++) { var a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 2.2; S.parts.push({ x: hx, y: hy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1, l: 14 + Math.random() * 10 | 0, c: ['#fff4d6', '#ffd84a', '#ff5a4a', '#ff5ec7'][i & 3] }); }
     S.pops.push({ v: h.hit, crit: h.crit || 1, x: 160 + (Math.random() - .5) * 40, y: 70, t: performance.now(), rp: replay }); S.shake = replay ? 4 : h.crit > 1 ? 14 : 8; S.flash = replay ? 2 : 5;
     if (replay) return; S.last = h; try { if (window.V2Sfx && V2Sfx.hit) V2Sfx.hit(); } catch (e) { } }
-  function hud(x, f, st, mode) { var b = st.boss || {}, name = String(b.name || (mode === 'wait' ? 'A NEW BOSS' : 'RAID BOSS')).toUpperCase();
+  /* raid-between (Dec 4 2026, flow audit "nothing to do between raids" + countdown fix): blocks -> "2D 5H" / "3H 20M" (10 minutes a block, an estimate) */
+  function eta(n) { var m = Math.max(0, n) * 10, d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60; return d ? d + 'D ' + h + 'H' : h ? h + 'H ' + mi + 'M' : mi + 'M'; }
+  function hud(x, f, st, mode) { var b = st.boss || {}, name = String(b.name || (mode === 'wait' ? (st.after ? 'NEXT BOSS: ???' : 'A NEW BOSS') : 'RAID BOSS')).toUpperCase();
     /* name plate */
     px(x, 'rgba(26,13,31,.82)', 3, 3, W - 6, 24); px(x, '#c9a227', 3, 3, W - 6, 1); px(x, '#7a5a14', 3, 26, W - 6, 1);
     txt(x, name.length > 26 ? name.slice(0, 25) + '.' : name, 8, 6, '#fff4d6', 8);
     if (mode === 'load') { txt(x, 'READING THE CHAIN' + '...'.slice(0, 1 + Math.floor(f / 400) % 3), 8, 17, '#ffc93c', 6); }
-    else if (mode === 'wait') { txt(x, st.nextIn != null ? 'ARRIVES IN ' + fmt(st.nextIn) + ' BLOCKS' : 'WAITING FOR THE NEXT BOSS', 8, 17, '#ffc93c', 6); }
+    else if (mode === 'wait') { txt(x, st.nextIn != null && st.nextIn > 0 ? 'ARRIVES IN ~' + eta(st.nextIn) + ' (' + fmt(st.nextIn) + ' BLOCKS)' : st.after ? 'IT COMES NEXT BLOCK...' : 'WAITING FOR THE NEXT BOSS', 8, 17, '#ffc93c', 6); }
     else { /* HP bar, segmented, with a white damage trail */
       var pct = st.hp ? Math.max(0, Math.min(1, st.left / st.hp)) : 0; S.hpShow += (pct - S.hpShow) * 0.06; if (Math.abs(S.hpShow - pct) < .002) S.hpShow = pct;
       var bw = W - 16 - 44, by = 17; px(x, '#1a0d1f', 7, by - 1, bw + 2, 8); px(x, '#fff4d6', 8, by, Math.round(bw * Math.max(pct, S.hpShow)), 7);
@@ -186,6 +188,7 @@
     else if (mode === 'won') { line = 'DEFEATED!' + (st.killPet ? ' FINAL BLOW #' + st.killPet : ''); col2 = '#ffd84a'; }
     else if (mode === 'escaped') { line = 'IT ESCAPED. NO LOOT THIS TIME.'; col2 = '#ff9a8a'; }
     else if (mode === 'load') line = 'THE BOSS IS IN THE FOG...';
+    else if (st.after) { line = S.spar ? 'SPAR: ' + S.spar + '   TAP TO SPAR AGAIN' : 'LAST: RAID ' + st.after.n + ' ' + (st.after.result === 'won' ? 'DEFEATED!' : 'ESCAPED') + '  -  TAP THE SHADOW TO SPAR'; col2 = S.spar ? '#ffd84a' : st.after.result === 'won' ? '#5effb0' : '#ff9a8a'; }
     else line = 'TAP THE BOSS TO LEARN HOW RAIDS WORK';
     px(x, 'rgba(26,13,31,.78)', 0, H - 13, W, 13); txt(x, line, W / 2, H - 10, col2, 6, 'center', false);
     if (mode === 'live' && !reduced() && Math.floor(f / 600) % 2) txt(x, 'TAP TO ATTACK', 160, 40, '#ffc93c', 6, 'center'); }
@@ -210,10 +213,14 @@
       hits.push({ petId: 1200 + (n * 37) % 900, name: names[n % 6], sp: SP[(n * 5) % SP.length], hit: hit, crit: crit }); n++; st.left = Math.max(0, st.left - hit);
       set(Object.assign({}, st, { hits: hits.slice() })); S.demoT = setTimeout(more, 1400 + Math.random() * 900); }
     S.demo = 1; set(st); clearTimeout(S.demoT); S.demoT = setTimeout(more, 600); }
-  window.V2RaidScene = { mount: mount, set: set, demo: demo, _state: function () { return S; } };
+  /** spar(h): raid-between (Dec 4 2026) a FREE practice hit against the shadow boss between raids: your pet hops in and strikes, the number pops.
+   * h = { petId, pet, sp, hit, crit }. Display only: nothing is burned, sent or saved on chain. */
+  function spar(h) { if (!S.c || !h) return; S.spar = (h.crit > 1 ? h.crit + 'X CRIT ' : '') + '-' + fmt(h.hit); queueHit(h, 0); kick(); }
+  window.V2RaidScene = { mount: mount, set: set, demo: demo, spar: spar, eta: eta, _state: function () { return S; } };
   /* raid.html: paint at once (before the chain is read); js/v2-raid.js calls set() with the real raid. Tap the boss = the attack box. */
   function boot() { var c = document.getElementById('rsCanvas'); if (!c) return; var p = document.getElementById('raidPanel'); if (p) p.classList.add('rs-on');
-    mount(c, { onBoss: function () { if (window.V2Raid && V2Raid.attack && document.getElementById('rdGo')) return V2Raid.attack(); /* attack-tap (Nov 24 2026): TAP TO ATTACK attacks (or asks for a pet first) instead of only scrolling */ var a = document.querySelector('#raidBox .rd-atk') || document.querySelector('#raidBox .rd-how') || document.getElementById('raidBox'); if (!a) return;
+    mount(c, { onBoss: function (st) { if (st && st.after && window.V2RaidBetween && V2RaidBetween.spar) return V2RaidBetween.spar(); /* raid-between: tap the shadow to spar */
+      if (window.V2Raid && V2Raid.attack && document.getElementById('rdGo')) return V2Raid.attack(); /* attack-tap (Nov 24 2026): TAP TO ATTACK attacks (or asks for a pet first) instead of only scrolling */ var a = document.querySelector('#raidBox .rd-atk') || document.querySelector('#raidBox .rd-how') || document.getElementById('raidBox'); if (!a) return;
       if (a.tagName === 'DETAILS') a.open = true; a.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); } });
     if (/[?&]raiddemo=1\b/.test(location.search)) demo(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();

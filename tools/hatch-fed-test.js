@@ -11,17 +11,23 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
+const LP = require('./lib/live-pick');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
-let nb = tip + 1; while (V.clock(nb) % 144 > 100 || V.clock(nb + 2) % 144 < V.clock(nb) % 144) nb++;
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amount, h) => ({ tx_index: tx++, tx_hash: h || ('f' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const ME = 'bc1qhatchfedhatchfedhatchfedhatchfedtest0';
-V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* nb: early enough in a chain day that nb + 2 is the same day, and (Dec 6 2026) in a calm stretch: inside a Fire Sale's grace the replay
+ * takes the sale price, so 'paying only the egg price' (half the full price) was accepted as a grace burn; a halving moves the price
+ * the same way. LP.calm: no sale, grace or halving from nb - 1 to nb + 5 (no burn lands between the tip and nb, so no replay to it). */
+const dayOk = b => !(V.clock(b) % 144 > 100 || V.clock(b + 2) % 144 < V.clock(b) % 144);
+let T0 = tip; for (;;) { T0 = LP.calm(V, wTip, T0, 6); if (dayOk(T0 + 1)) break; T0++; }
+const nb = T0 + 1; wTip = null;
 const mine = w => w.pets.filter(p => p.owner === ME).sort((a, b) => a.id - b.id);
 const logOf = (w, h) => w.log.filter(l => l.tx === h);
 

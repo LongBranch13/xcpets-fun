@@ -5,6 +5,7 @@
 # Run it by hand with a message to post a game update ("Post update"): Actions > hatchbot > Run workflow > type the update.
 # Or type yes in 'recap' to repost yesterday's daily recap (hatchbot/post-recap.mjs).
 # Or fill 'update' with the name of a prepared series in hatchbot/updates/ to post it with its pet pictures.
+# Or put "atBlock": N in the file and merge it ahead of time: the regular run posts it by itself once the chain reaches block N.
 # Update posts carry one of Jake's memes (hatchbot/meme-moods.json, Dec 4 2026): 'meme' picks the mood for a typed update, a series post sets its own "meme".
 # Posts carry pet pictures and short GIFs drawn by hatchbot/art.js (the site's own renderer); any drawing problem falls back to text.
 # Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID. Until both are set this job does nothing.

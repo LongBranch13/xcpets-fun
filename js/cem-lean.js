@@ -5,14 +5,18 @@
  * tools/sync-server/places/cemetery.js):
  *   home        my zombies, seances I hold, my discard pile, and the grave finder (24 graves a page from GET /xp/v1/graves)
  *   #g=ID       one grave: pick how many discards of each rarity go in, see the zombie it makes and the XCPETS it costs, RAISE
- *   #z=ID       one of my zombies: feed it, add halo points (best value first), Resurrect
+ *   #z=ID       a zombie: mine = feed it, add halo points (best value first), Resurrect, Unleash (the Mythic God road); someone
+ *               else's FERAL one = Hunt it with one of my pets (strongest first, 24 a page from the server)
+ *   home also lists the feral zombies anyone can hunt now, and the zombie and grave screens show the Road to Mythic God panel (the old
+ *   page's own js/v2-mg-road.js, drawn by the game server)
  * Every number a tap changes is worked out here from the few hundred numbers the server sent (no world walk, no plan rebuild per tap).
  * The exact burn comes from the server (the rules' own count burn + dry run) when the player presses the button, and the wallet window
  * opens only after the sign gate's server check (js/v2-wallet.js). No rule changes: the burns are the same count burns the old page sent.
- * The old page stays at cemetery-classic.html for anything this one does not do yet (hunts, gear offerings, the Mythic God road). */
+ * The old page stays at cemetery.html?classic=1 for what this one does not do yet (gear offerings). Hunts and the Mythic God road moved
+ * here on Dec 7 2026. */
 (function () {
   'use strict';
-  var L = window.XcpLean, $ = function (id) { return document.getElementById(id); }, root = null, cur = null, home = null, req = { crypt: 0, graves: 0, screen: 0 };
+  var L = window.XcpLean, $ = function (id) { return document.getElementById(id); }, root = null, cur = null, home = null, req = { crypt: 0, graves: 0, screen: 0, hunt: 0, hunters: 0 };
   var TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'], TC = ['#b9c2b0', '#5fd068', '#4aa8ff', '#ffb02e'], TK = ['C', 'U', 'R', 'L'];
   var CLASSIC = (document.body && document.body.getAttribute('data-classic')) || 'cemetery-classic.html'; /* the old page, for what this one does not do yet */
   var BIG_BURN = 1000; /* XCPETS: a second tap, as on every page (Dec 3 2026 overspend standard) */
@@ -39,9 +43,11 @@
   function drainStones() { stoneT = 0; var t0 = Date.now(); while (stoneQ.length && Date.now() - t0 < 10) { var j = stoneQ.shift(); if (j[0].isConnected && window.V2Gravestone) try { V2Gravestone.draw(j[0], j[1]); } catch (e) { } } if (stoneQ.length) stoneT = setTimeout(drainStones, 16); }
   var FAKE_W = { pets: [], byId: {}, items: {}, deeds: {}, cem: { altars: {} }, tip: 0 };
   /* the drawing scripts (the same ones every page uses) load once, after the first screen is up, in order */
-  var artQ = null;
+  var artQ = null, LIST_OK = /^(js|css)\/[\w.-]+\.(js|css)(\?v=[\w-]+)?(#\w+)?$/;
   function art(fn) { if (window.V2Render && V2Render.petFrames) { fn(); return; } if (artQ) { artQ.push(fn); return; } artQ = [fn];
-    var el = $('clArt'), list = el ? el.textContent.trim().split(/\s+/) : [], left = list.length;
+    /* only file paths: a lost </script> once put <script ...> tags into this list (Dec 6 2026), every load asked for 'src="js/...' and
+     * the script heal reloaded the page. tools/lean-lists-test.js checks the lists. */
+    var el = $('clArt'), list = el ? el.textContent.trim().split(/\s+/).filter(function (u) { return LIST_OK.test(u); }) : [], left = list.length;
     function done() { if (--left > 0) return; var q = artQ; artQ = []; q.forEach(function (f) { try { f(); } catch (e) { } }); }
     if (!left) { left = 1; done(); return; }
     list.forEach(function (src) { var t = document.createElement('script'); t.src = src; t.async = false; t.onload = done; t.onerror = done; document.body.appendChild(t); }); }
@@ -90,7 +96,7 @@
    * Only one of them draws at a time: the scene shows on the home screen, the altar on a grave, and each loop stops off screen. */
   var FUN = {}, funQ = {};
   function funJs(key, fn) { if (FUN[key]) return fn(); if (funQ[key]) { funQ[key].push(fn); return; } funQ[key] = [fn];
-    var el = $('clFun'), all = el ? el.textContent.trim().split(/\s+/) : [], list = all.filter(function (u) { return u.split('#')[1] === key; }).map(function (u) { return u.split('#')[0]; }), left = list.length;
+    var el = $('clFun'), all = el ? el.textContent.trim().split(/\s+/).filter(function (u) { return LIST_OK.test(u); }) : [], list = all.filter(function (u) { return u.split('#')[1] === key; }).map(function (u) { return u.split('#')[0]; }), left = list.length;
     function done() { if (--left > 0) return; FUN[key] = 1; var q = funQ[key]; funQ[key] = null; q.forEach(function (f) { try { f(); } catch (e) { if (window.console) console.warn('cem fun', e); } }); }
     if (!left) { left = 1; done(); return; }
     list.forEach(function (src) { if (/\.css(\?|$)/.test(src)) { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = src; document.head.appendChild(l); done(); return; }
@@ -143,6 +149,7 @@
   function showHome() {
     cur = { kind: 'home' }; var me = L.me(); scene(true);
     root.innerHTML = '<section class="cl-crypt" id="clCrypt"><p class="muted">' + (me ? 'Reading your crypt…' : '') + '</p></section>' +
+      '<section class="cl-hunt" id="clHunt"></section>' +
       '<section class="cl-find"><h2 class="meme">⚰️ Raise a grave</h2><p class="small muted">Dead pets can come back as zombies. Pick a grave, feed it your discarded pets, and it rises with up to 3 times its old power.</p>' +
       '<div class="cl-search"><input id="clQ" type="search" placeholder="Pet #, name or species" autocomplete="off" value="' + esc(finder.q) + '"><button type="button" class="btn" id="clGo">Find</button></div>' +
       '<div class="cl-chips" role="group" aria-label="Which graves">' + [['', finder.closed ? 'All' : 'All open'], ['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']].map(function (d) { return '<button type="button" class="cl-chip' + (finder.diff === d[0] && !finder.mine ? ' on' : '') + '" data-diff="' + d[0] + '">' + d[1] + '</button>'; }).join('') + (me ? '<button type="button" class="cl-chip' + (finder.mine ? ' on' : '') + '" data-mine="1">My graves</button>' : '') +
@@ -153,8 +160,55 @@
     root.querySelectorAll('[data-diff]').forEach(function (b) { b.onclick = function () { finder.diff = b.getAttribute('data-diff'); finder.mine = false; finder.closed = false; finder.page = 0; showHome(); }; });
     var mb = root.querySelector('[data-mine]'); if (mb) mb.onclick = function () { finder.mine = !finder.mine; finder.diff = ''; finder.page = 0; showHome(); }; /* the difficulty chips go dark under My graves, so their filter goes too (it used to stay on unseen) */
     $('clSort').onchange = function () { finder.sort = this.value; finder.page = 0; graves(); };
-    crypt(); graves();
+    crypt(); graves(); huntList();
   }
+  /* ---------- hunts (Dec 7 2026: moved here from the classic page) ----------
+   * home: other players' FERAL zombies (the only ones a hunt can take), most urgent first, and the Zombie Hunters board. A card opens the
+   * zombie's screen, where the player picks a fighter (huntPick). */
+  function huntList(quiet) {
+    var box = $('clHunt'); if (!box) return; var my = ++req.hunt;
+    L.place('cem', { view: 'hunt' }).then(function (j) { if (my !== req.hunt || !cur || cur.kind !== 'home' || !$('clHunt')) return; if (!j || !j.ok) { if (!quiet) box.innerHTML = ''; return; }
+      var P = j.prey || [];
+      box.innerHTML = '<h2 class="meme">⚔️ Hunt <span class="small muted">(' + fmt(P.length + (j.more || 0)) + ' feral now)</span></h2>' +
+        '<p class="small">Only a FERAL (starving) zombie can be hunted. Pick your fighter: win and the zombie is yours' + (j.revised ? '' : '') + '. Lose and ' + (j.revised ? 'you get a Grudge bonus and some rematch credit' : 'your pet gets a black eye') + '. ' + xcp(j.cost) + ' a hunt.</p>' +
+        ((j.top || []).length ? '<p class="small cl-hunters">🎯 <b>Zombie Hunters:</b> ' + j.top.map(function (t) { return esc(short(t.addr)) + (t.addr === L.me() ? ' (you)' : '') + ' · ' + fmt(t.n); }).join(' · ') + '</p>' : '') +
+        (P.length ? '<div class="cl-zrow">' + P.map(function (z) { var v = z.view || {};
+          return '<button type="button" class="cl-zcard hot" data-hz="' + z.id + '"><canvas width="32" height="32" data-hpic="' + z.id + '"></canvas><b>' + esc(petName(z)) + '</b>' + tierChip(z.tier) +
+            '<span class="small">😡 FERAL · ⚡' + fmt(v.power) + ' · crumbles in ' + days(v.crumbleIn || 0) + '</span><span class="small muted">' + esc(short(z.owner)) + '</span></button>'; }).join('') + '</div>' +
+          (j.more ? '<p class="small muted">and ' + fmt(j.more) + ' more.</p>' : '')
+          : '<p class="muted">No zombie is feral right now' + (j.calm ? ': all ' + fmt(j.calm) + ' of the other players\' zombies are fed' : '') + '. A zombie goes feral after 3 days without a meal.</p>');
+      box.querySelectorAll('[data-hz]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { location.hash = 'z=' + b.getAttribute('data-hz'); }; });
+      P.forEach(function (z) { petPic(box.querySelector('[data-hpic="' + z.id + '"]'), z, true); });
+    });
+  }
+  /* the fighter list for someone else's feral zombie: my pets that can hunt it, strongest first (the server runs the rules' hunt check on
+   * each page it sends), with the same verdict words as the classic picker; a tap plans the exact burn (pet:fight:A:Z) and opens the sheet */
+  function huntPick(Z) {
+    var z = Z.zombie, box = $('clHunters'); if (!box) return; var page = 0, rows = [], my = ++req.hunters, zp = 0, revised = false;
+    box.hidden = false; box.innerHTML = '<h2 class="meme">⚔️ Pick your fighter</h2><p class="muted">Lining up your strongest pets…</p>';
+    function more() { L.place('cem', { view: 'hunters', id: z.id, page: page }).then(function (j) { if (my !== req.hunters || !$('clHunters')) return;
+      if (!j || !j.ok) { box.innerHTML = '<h2 class="meme">⚔️ Pick your fighter</h2><p>⚠️ ' + esc((j && j.error) || 'The game server did not answer.') + '</p>'; return; }
+      zp = j.zpower; revised = j.revised; rows = rows.concat(j.rows || []); paint(j); }); }
+    function tone(r) { return r.power >= zp ? ['good', 'Stronger'] : r.power >= zp * 0.8 ? ['meh', 'Close fight'] : ['bad', 'Weaker']; }
+    function paint(j) {
+      box.innerHTML = '<h2 class="meme">⚔️ Pick your fighter</h2><p class="small">' + esc(petName(z)) + ' fights with ⚡<b>' + fmt(zp) + '</b>' + (revised ? ' (a feral zombie fights at 90%)' : '') + '. ' +
+        (revised ? 'Win: capture it and feed it. Lose: +5% Grudge (up to +15%) and a quarter of the burn back as rematch credit, for 432 blocks.' : 'A win lays the zombie to rest. A loss gives your hunter a black eye for 72 blocks.') + ' One fight per pet per chain day.</p>' +
+        (rows.length ? '<div class="cl-fighters">' + rows.map(function (r) { var t = tone(r);
+          return '<button type="button" class="cl-fighter ' + t[0] + '" data-hunt="' + r.id + '"><canvas width="32" height="32" data-fpic="' + r.id + '"></canvas><b>' + esc(petName(r)) + '</b>' + tierChip(r.tier) +
+            '<span class="small">⚡' + fmt(r.power) + (r.grudge ? ' (Grudge +' + r.grudge + '%)' : '') + ' · ' + t[1] + '</span><span class="small cl-xcp">' + xcp(r.cost) + (r.credit ? ' (credit ' + xcp(r.credit) + ')' : '') + '</span></button>'; }).join('') + '</div>'
+          : '<p class="muted">None of your pets can hunt right now' + (j && j.total ? ' (' + fmt(j.total) + ' pets: each one fights once a chain day, and a pet with a black eye or an open challenge waits)' : '') + '.</p>') +
+        (j && j.more ? '<p><button type="button" class="btn ghost" id="clHMore">More fighters</button></p>' : '');
+      box.querySelectorAll('[data-hunt]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var a = +b.getAttribute('data-hunt'), r = rows.filter(function (x) { return x.id === a; })[0]; if (!r) return;
+        askPlan({ kind: 'hunt', id: z.id, 'with': a }, function (P) { var t = tone(r);
+          sheet({ title: 'Hunt ' + petName(z), what: '<b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') fights <b>' + esc(petName(z)) + '</b> (⚡' + fmt(zp) + '). ' + (revised ? 'Win and the zombie is yours.' : 'Win and it is laid to rest.'),
+            total: P.total, plans: P.plans, warns: [t[0] === 'bad' ? 'The zombie is stronger than ' + esc(petName(r)) + '. A stronger fighter has better odds.' : ''], done: function () { showZombie(z.id); } }); }); }; });
+      rows.forEach(function (r) { petPic(box.querySelector('[data-fpic="' + r.id + '"]'), r, false); });
+      var m = /** @type {HTMLButtonElement} */ ($('clHMore')); if (m) m.onclick = function () { m.disabled = true; page++; more(); };
+    }
+    more(); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  /* the Road to Mythic God panel the game server drew with the old page's own js/v2-mg-road.js (its look comes from that file too) */
+  function roadBox(html) { if (!html) return ''; funJs('road', function () { }); return '<section class="cl-card cl-road">' + html + '</section>'; }
   function crypt(quiet) {
     var me = L.me(), box = $('clCrypt'); if (!box) return; quiet = quiet === true && !!home;
     if (!me) { box.innerHTML = '<div class="cl-card"><p>Connect your wallet to raise graves and care for your zombies. You can look around without one.</p><p><button type="button" class="btn" id="clConnect">Connect wallet</button></p></div>'; $('clConnect').onclick = connect; return; }
@@ -176,7 +230,9 @@
   function graves() {
     var host = $('clGraves'), pager = $('clPager'), b = L.base(); if (!host) return;
     if (!b) { host.innerHTML = trouble({ error: 'no server' }); return; }
-    host.innerHTML = '<p class="muted">Reading the graves…</p>';
+    /* Dec 6 2026 (live probe at 4x CPU): a second read of the same list blanked the graves for a moment, so a tap landed on nothing. Rows on
+     * screen stay (dimmed) until the new answer replaces them. */
+    if (host.querySelector('[data-g]')) host.style.opacity = '0.6'; else host.innerHTML = '<p class="muted">Reading the graves…</p>';
     var per = window.matchMedia && matchMedia('(max-width: 640px)').matches ? 12 : 24, me = L.me();
     var qs = ['per=' + per, 'page=' + finder.page, 'sort=' + finder.sort];
     if (finder.diff) qs.push('diff=' + finder.diff); if (finder.q) qs.push('text=' + encodeURIComponent(finder.q)); if (finder.mine && me) qs.push('mine=1', 'owner=' + encodeURIComponent(me)); /* sort-filter audit (Dec 6 2026): the server's index filters by owner only with mine=1, so My graves listed everybody's graves */
@@ -184,6 +240,7 @@
     var my = ++req.graves;
     fetch(b + '/xp/v1/graves?' + qs.join('&'), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : { error: 'server ' + r.status }; }, function () { return { error: 'offline' }; }).then(function (j) {
       if (my !== req.graves || !cur || cur.kind !== 'home') return;
+      host.style.opacity = '';
       if (!j || j.error || !Array.isArray(j.rows)) { host.innerHTML = trouble(j, 'The graves could not be read.'); host.querySelector('[data-retry]').onclick = graves; return; }
       if (!j.rows.length) { host.innerHTML = '<p class="muted">No grave matches' + (finder.q ? ' "' + esc(finder.q) + '"' : '') + '. <button type="button" class="btn ghost" id="clAll">Show every grave</button></p>'; $('clAll').onclick = function () { finder = { q: '', diff: '', sort: 'easiest', page: 0, mine: false, closed: true }; showHome(); }; pager.innerHTML = ''; return; }
       host.innerHTML = j.rows.map(function (g) { var t = Math.max(0, Math.min(3, g.tier | 0));
@@ -246,6 +303,7 @@
       '<div><h1 class="meme cl-h">🩸 ' + (why || !me ? esc(petName(g)) : 'Sacrifice for ' + esc(g.name || ('#' + g.id))) + '</h1><p>' + tierChip(g.tier) + ' ' + esc(g.spl || g.species) + (g.mgDead ? ' · <b class="cl-myth">Mythic grave</b>' : '') + (g.owner ? ' · was ' + (g.owner === me ? 'yours' : esc(short(g.owner))) : '') + '</p>' +
       '<p class="small">Power at death ⚡' + fmt(G.deathPower) + ' · a raise makes it up to ' + G.cap + '× stronger' + (v.ageFactor && v.ageFactor < 1 ? ' (an old grave gives ' + pct(v.ageFactor) + ' of the power per pet)' : '') + '.</p>' +
       (A ? '<p class="small">🕯️ An altar is open here (closes in ' + days(A.closesIn) + ').</p>' : '') + '</div></section>' +
+      roadBox(G.road) +
       (why ? '<div class="cl-card cl-closed"><p>🔒 This grave can not be raised: ' + esc(why) + '.</p></div>' : !me ? '<div class="cl-card"><p>Connect your wallet to raise this grave.</p><button type="button" class="btn" id="clConnect">Connect wallet</button></div>' :
         '<section class="cl-raise"><div id="clAltar" class="cl-altar"></div><div class="cl-altar-btns"><button type="button" class="btn ghost" id="clSee" hidden>👁️ See the rise</button><button type="button" class="btn ghost cl-snd" id="clSnd" aria-label="Altar sounds" aria-pressed="false" hidden>🔇</button></div><div class="cl-meter"><div class="cl-meter-top"><b class="meme cl-rank" id="clRank"></b><b id="clPow"></b></div><div class="cl-blood"><i id="clFill"></i><em>BLOOD SPILLED</em>' + (G.miles || []).filter(function (x) { return x[0] < G.cap; }).map(function (x) { var at = Math.round((x[0] - 1) / Math.max(0.01, G.cap - 1) * 1000) / 10; return '<span class="cl-mile" style="left:' + at + '%" title="' + esc(x[1]) + ' at ' + x[0] + '×"><small>' + esc(x[1]) + '</small></span>'; }).join('') + '</div><p class="small" id="clTimes"></p></div>' +
         '<p class="cl-need' + (G.need >= 2 ? ' hard' : '') + '">' + (G.held && G.held.n ? '⏳ ' + G.held.n + ' of your offerings already wait here and count. ' : '') + 'Needs at least 1 <b>' + esc(G.needLabel) + '</b> or better.</p>' +
@@ -305,16 +363,24 @@
     root.innerHTML = '<p><a href="#" class="btn ghost">← Cemetery</a></p><section class="cl-grave-hero"><div class="cl-pics"><canvas id="clZpic" width="32" height="32" class="cl-zbig"></canvas></div><div><h1 class="meme cl-h">🧟 ' + esc(petName(z)) + '</h1><p>' + tierChip(z.tier) + ' ' + esc(z.spl || z.species) + (v.mythic ? ' · <b class="cl-myth">Mythic zombie</b>' : '') + '</p>' +
       '<p>⚡<b class="cl-big">' + fmt(v.power) + '</b> power · ' + (v.times ? v.times.toFixed(2) + '× (top ' + v.cap + '×)' : '') + '</p>' +
       '<div class="cl-bar big"><i style="width:' + Math.round(h * 100) + '%"></i></div><p class="small">' + (v.mfed ? 'Mythic-fed: cured forever, never hungry.' : v.feral ? '😡 FERAL. Feed it now or it crumbles in ' + days(v.crumbleIn || 0) + '.' : 'Full for ' + days(v.hungerLeft || 0) + ' more.') + '</p></div></section>' +
-      (!Z.mine ? '<p class="cl-card">This zombie belongs to ' + esc(short(z.owner)) + '.</p>' : v.mfed ? '' :
+      roadBox(Z.road) +
+      (Z.mine && Z.unleash ? '<section class="cl-card"><h2 class="meme">🌕 Unleash it</h2><p class="small">The first step on the Road to Mythic God. Six blocks after the burn it eats one of your ' + fmt(Z.unleash.edible) + ' Mythic' + (Z.unleash.edible === 1 ? '' : 's') + ', picked by that block\'s hash (you don\'t choose which), and is cured forever. The eaten Mythic leaves a violet grave.</p><button type="button" class="btn" id="clUnleash">🌕 Unleash · ' + xcp(Z.unleash.cost) + '</button></section>' : '') +
+      (!Z.mine ? '<section class="cl-card"><p>This zombie belongs to ' + esc(short(z.owner)) + '.</p>' +
+        (Z.huntable === undefined ? '<p class="small muted">Hunts are on the <a href="' + CLASSIC + '">classic Cemetery</a> until the game server is updated.</p>' : /* an older game server sends no hunt fields */
+        Z.huntable ? '<p class="small">It is FERAL: anyone can hunt it. If your pet wins, the zombie becomes yours.</p><button type="button" class="btn cl-red" id="clHunt1">⚔️ Hunt it · ' + xcp(Z.huntCost) + '</button>'
+          : '<p class="small muted">' + (v.mfed ? 'Cured by a Mythic meal: it can never be hunted.' : !L.me() ? (v.feral ? 'Feral: connect a wallet to hunt it.' : 'Only a feral zombie can be hunted.') : v.feral ? 'It is waiting for its Mythic meal and can\'t be hunted until then.' : 'Fed, so it can\'t be hunted. It goes feral in ' + days(v.hungerLeft || 0) + ' unless its owner feeds it.') + '</p>') +
+        '</section><section class="cl-card" id="clHunters" hidden></section>' : v.mfed ? '' :
         '<section class="cl-card"><h2 class="meme">🍖 Feed it</h2><p class="small">One meal fills its hunger again and adds a little power. A meal is one pet from your discard pile (' + xcp(c.zmeal) + ' each).</p>' +
         (feedable ? '<div class="cl-presets">' + [0, 1, 2, 3].map(function (k) { return feedN[k] ? '<button type="button" class="cl-chip" data-feed="' + k + '" style="--tc:' + TC[k] + '">Feed 1 ' + TIERS[k] + ' <small>(' + fmt(feedN[k]) + ')</small></button>' : ''; }).join('') + '</div>' : '<p class="muted">Your discard pile is empty.</p>') + '</section>' +
         (H ? '<section class="cl-card"><h2 class="meme">😇 Halo points</h2><p class="small">Halo points raise the chance a Resurrection brings it back to life for good. Best value first: the rarest pets give the most points for the same price.</p>' +
           '<p>Chance now <b>' + pct(H.chance) + '</b> (' + fmt(H.points) + ' points)</p>' +
           (H.tiers.length ? '<input type="range" id="clHalo" min="0" max="' + H.tiers.length + '" value="0" aria-label="pets to add"><p id="clHaloT" class="small"></p><div class="cl-presets"><button type="button" class="cl-chip" data-halo="value">⭐ Best value</button><button type="button" class="cl-chip" data-halo="0">None</button></div><div class="cl-dock"><span id="clHaloSum" class="small"></span><button type="button" class="btn" id="clHaloGo">😇 Add halo points</button></div>' : '<p class="muted">No discards to pledge.</p>') + '</section>' : '') +
         '<section class="cl-card"><h2 class="meme">✨ Resurrect</h2><p class="small">Try to bring it back to life (' + pct(res.chance || 0) + ' chance with its halo points). If it fails, it turns to dust.</p><button type="button" class="btn" id="clRes">✨ Resurrect · ' + xcp(c.resurrect) + '</button></section>') +
-      '<p class="small muted">Hunts and the Mythic God road are on the <a href="' + CLASSIC + '">classic Cemetery</a> for now.</p>';
+      '<p class="small muted">Gear offerings are on the <a href="' + CLASSIC + '">classic Cemetery</a> for now.</p>';
     petPic($('clZpic'), z, true);
-    if (!Z.mine) return;
+    if (!Z.mine) { var hb = /** @type {HTMLButtonElement} */ ($('clHunt1')); if (hb) hb.onclick = function () { hb.disabled = true; huntPick(Z); }; return; }
+    if ($('clUnleash')) $('clUnleash').onclick = function () { askPlan({ kind: 'unleash', id: z.id }, function (P) { sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats one of your ' + fmt(Z.unleash.edible) + ' Mythics, picked by the block hash, and is cured forever. The eaten Mythic leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
+      warns: ['One of your Mythics will be eaten, and you don\'t choose which. Move or use any Mythic you want to keep first.'], done: function () { showZombie(z.id); } }); }); };
     root.querySelectorAll('[data-feed]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-feed'), cnt = [0, 0, 0, 0]; cnt[k] = 1;
       askPlan({ kind: 'zfeed', id: z.id, cnt: cnt.join('.') }, function (P) { sheet({ title: 'Feed ' + petName(z), what: 'Feed it <b>1 ' + TIERS[k] + '</b> from your discard pile (ripe first). Its hunger fills up again.', total: P.total, plans: P.plans, warns: [k === 3 ? 'This uses a Legendary pet. A Common fills the hunger just the same.' : ''], done: function () { showZombie(z.id); } }); }); }; });
     if (H && H.tiers.length) {

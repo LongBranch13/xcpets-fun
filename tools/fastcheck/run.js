@@ -88,7 +88,12 @@ async function fastDump(browser, addr) {
       if (st && st.ready && st.full) break;
     }
     if (!st || !st.ready) return { addr, error: 'page never built a world', errors, secs: (Date.now() - t0) / 1000 };
-    const d = await pg.evaluate(([src, me]) => { const fn = new Function(src + '\nreturn fastcheckDump;')(); const w = V2Mock.world(); const o = fn(w, V2Rules, me, w.tip);
+    const d = await pg.evaluate(([src, me]) => { const fn = new Function(src + '\nreturn fastcheckDump;')(); const w = V2Mock.world();
+      /* Dec 4 2026 (replay-audit thread): a page with 🟢 Live has this wallet's pets at the server's newest block (S.liveTip), past the published
+       * world's w.tip. Comparing them with a full replay at w.tip listed every pet the newest blocks changed as a difference (3,341 on the owner's
+       * wallet after a 1,000-egg hatch). Compare at the block the page really shows. */
+      const S0 = (() => { try { return V2Mock.state() || {}; } catch (e) { return {}; } })(), at = Math.max(w.tip || 0, S0.liveTip || 0);
+      const o = fn(w, V2Rules, me, at); o.tip = at;
       /* Nov 24 2026 root-cause pass: the world can be right while the page's own filter drops a pet (zombies hidden by the Discard pile).
        * Record what My Pets actually lists (V2UI.mine), so the compare checks the page, not only the data behind it. */
       try { o.shown = window.V2UI && V2UI.mine ? V2UI.mine(w).map(p => p.id).sort((a, b) => a - b) : null; } catch (e) { o.shown = 'THROWS: ' + String(e && e.message || e).slice(0, 120); }
@@ -228,6 +233,10 @@ function compare(fast, full, partial) {
     if (!Array.isArray(fast.shown)) add('My Pets list', '-', fast.shown, 'a list');
     else { want.forEach(id => { if (!got.has(id) && (!partial || gp[id].zombie)) add('pet missing from My Pets list', id, null, gp[id].zombie ? 'risen zombie' : gp[id].dead ? 'grave' : 'alive'); });
       fast.shown.forEach(id => { if (!gp[id]) add('My Pets lists a pet not owned in the full game', id, 'listed', null); }); } }
+  /* GEAR (place audit 6, Dec 3 2026): wallet answers (Dust, spins, meters, looks, Gear up / smash / fuse / take-off counts) and a few pets' answers.
+   * On a half-loaded wallet the wallet-wide counts can only see the loaded pets: those are listed as 'gear (partial)' (what the page shows, not a rules bug). */
+  if (fast.gear && full.gear) { Object.keys(Object.assign({}, fast.gear, full.gear)).forEach(k => { if (k === 'pets') return; if (J(fast.gear[k]) !== J(full.gear[k])) add((partial && /gearup|smash|fuse|gearoff/.test(k) ? 'gear (partial): ' : 'gear: ') + k, '-', fast.gear[k], full.gear[k]); });
+    Object.keys(fast.gear.pets || {}).forEach(id => { const a = fast.gear.pets[id], b = (full.gear.pets || {})[id] || {}; Object.keys(Object.assign({}, a, b)).forEach(k => { if (J(a[k]) !== J(b[k])) add('gear check: ' + k, id, a[k], b[k]); }); }); }
   ['communityFed', 'halving', 'mythicOwner'].concat(partial ? [] : ['ownAlive']).forEach(k => { if (J(fast.world[k]) !== J(full.world[k])) add('world: ' + k, '-', fast.world[k], full.world[k]); });
   return diffs;
 }

@@ -61,6 +61,20 @@
       species: { got: rows.reduce(function (a, r) { return a + r.have; }, 0), of: rows.reduce(function (a, r) { return a + r.of; }, 0) },
       legendGot: lg, hybridGot: hg };
   }
+  /* badges (Dec 6 2026, Jake tapped "Build all"; plan doc: "finishing a row earns a badge"). Earned from compute() alone, display only:
+   * one MASTER badge per mastered species row, LEGEND HUNTER for every special species, HYBRID HUNTER at 10 / 50 hybrids and for every one.
+   * badges(dex) -> { got: [{id, ico, name, why}], next: {...have, of} | null }. Pure. */
+  function emo(sp) { var X = root && root.XcpSpecies; try { return (X && X.emoji && X.emoji(sp)) || '⭐'; } catch (e) { return '⭐'; } }
+  function badges(dex) {
+    var got = [], next = [];
+    dex.rows.forEach(function (r) { var b = { id: 'row-' + r.sp, ico: emo(r.sp), name: String(r.name).toUpperCase() + ' MASTER', why: 'Every ' + r.name + ' rarity caught', have: r.have, of: r.of }; (r.done ? got : next).push(b); });
+    var L = dex.legends.length; if (L) { var lb = { id: 'legends', ico: '👑', name: 'LEGEND HUNTER', why: 'Every special species caught', have: dex.legendGot, of: L }; (dex.legendGot >= L ? got : next).push(lb); }
+    var H = dex.hybrids.length; [10, 50].filter(function (k) { return k < H; }).concat(H ? [H] : []).forEach(function (k, i, a) {
+      var hb = { id: k === H ? 'hybrids-all' : 'hybrids-' + k, ico: '🧬', name: k === H ? 'HYBRID GOD' : 'HYBRID HUNTER ' + (i ? 'II' : 'I'), why: k === H ? 'Every hybrid bred so far' : k + ' different hybrids', have: Math.min(dex.hybridGot, k), of: k };
+      (dex.hybridGot >= k ? got : next).push(hb); });
+    next.sort(function (a, b) { return (a.of - a.have) - (b.of - b.have) || b.have - a.have; });
+    return { got: got, next: next[0] || null };
+  }
   /** shareText(dex): Wordle-style grid. No address, no name. */
   function shareText(dex) {
     var sq = { 0: '⬜', 1: '🟩', 2: '🟦', 3: '🟨', M: '🟪' };
@@ -109,6 +123,12 @@
     '#petdex .pdx-stamp{font-size:9px;padding:1px 3px}#petdex .pdx-tabs button{font-size:9px;padding:7px 8px}#petdex .pdx-grid{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}#petdex .pdx-card{font-size:13px}}' +
     '@media (prefers-reduced-motion:reduce){#petdex .pdx-stamp,#petdex .pdx-c.pop{animation:none}#petdex .pdx-bar i{transition:none}}' +
     'body.pdx-open{overflow:hidden}' +
+    '#petdex .pdx-badges{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}#petdex .pdx-badge{display:inline-flex;align-items:center;gap:5px;font:10px/1.3 "Press Start 2P",monospace;padding:6px 8px;border:2px solid #2b2b2b;border-radius:8px;background:#ffe27a;box-shadow:0 2px 0 #2b2b2b;transform:rotate(-1deg)}' +
+    '#petdex .pdx-badge:nth-child(even){transform:rotate(1deg)}#petdex .pdx-badge.nx{background:#fff;opacity:.75;transform:none;border-style:dashed}#petdex .pdx-badge i{font-style:normal;font-size:14px}' +
+    '#petdex .pdx-badges{align-items:center}#petdex .pdx-bn{font:11px "Press Start 2P",monospace;margin-right:2px}#petdex .pdx-badge.ic{font-size:16px;padding:3px 5px;line-height:1}' +
+    '.pdx-new{position:fixed;left:50%;top:18%;z-index:100020;transform:translateX(-50%) rotate(-3deg);font:22px/1.2 Bangers,Impact,sans-serif;letter-spacing:1px;color:#2b2b2b;background:#ffe27a;border:4px solid #2b2b2b;border-radius:12px;box-shadow:0 6px 0 #2b2b2b;padding:12px 18px;text-align:center;animation:pdxNew 3.2s steps(8) forwards;pointer-events:none}' +
+    '.pdx-new small{display:block;font:11px "Press Start 2P",monospace;margin-top:4px}@keyframes pdxNew{0%{opacity:0;top:24%}12%,80%{opacity:1;top:18%}100%{opacity:0;top:16%}}' +
+    '@media (prefers-reduced-motion:reduce){.pdx-new{animation:none}}' +
     '.td-dex{display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;font:inherit;font-size:13px;text-align:left;color:inherit;cursor:pointer;padding:10px 12px;border:2px solid #2b2b2b;border-radius:10px;background:linear-gradient(90deg,rgba(180,108,255,.18),rgba(255,226,122,.18));box-shadow:0 3px 0 #2b2b2b}' +
     '.td-dex b{font:12px "Press Start 2P",monospace}.td-dex .td-go{margin-left:auto;white-space:nowrap;opacity:.85}';
     d.head.appendChild(s); }
@@ -152,30 +172,48 @@
   function tipFor(c) { var col = COLS.filter(function (k) { return k.k === c.col; })[0];
     var what = esc(c.name) + (col ? ' <b>' + col.name + '</b>' : '');
     if (c.mine) return '✅ ' + what + ': you have <b>' + fmt(c.mine) + '</b>. ' + fmt(c.n) + ' exist' + (c.n === 1 ? 's' : '') + ' on chain' + (c.n === 1 ? '. The only one. Absolute flex.' : '.');
-    var how = col && col.k === 'M' ? 'Raise one to Mythic (Road to Mythic on its pet page).' : isHyb(c.sp) ? 'Breed its parent species together, or find one for sale in Spam City.' : col ? 'Hatch eggs, breed, or find one for sale in Spam City.' : 'These are rare. Watch Spam City and the Telegram for one.';
+    var how = col && col.k === 'M' ? 'Raise one to Mythic (tap the ? on its care line to see the road).' : isHyb(c.sp) ? 'Breed its parent species together, or find one for sale in Spam City.' : col ? 'Hatch eggs, breed, or find one for sale in Spam City.' : 'These are rare. Watch Spam City and the Telegram for one.';
     return '❓ ' + what + ': not yet. <b>' + fmt(c.n) + '</b> exist' + (c.n === 1 ? 's' : '') + ', held by ' + fmt(c.players) + ' player' + (c.players === 1 ? '' : 's') + '. ' + how; }
   var pKey = '', pTimer = 0, boardAsked = 0;
+  var restAsked = 0;
   function paint() { var w = world(), m = me(); if (!el) return; wNow = w; pKey = m + '|' + (w && w.tip) + '|' + (w && w.pets ? w.pets.length : 0) + '|' + (w && w._full ? 1 : 0) + (w && w._ranked ? 'r' : '') + '|' + (w && w.itemList ? w.itemList.length : 0);
     if (!pTimer) pTimer = setInterval(function () { if (!el || el.hidden) { clearInterval(pTimer); pTimer = 0; return; } var w2 = world(), k = me() + '|' + (w2 && w2.tip) + '|' + (w2 && w2.pets ? w2.pets.length : 0) + '|' + (w2 && w2._full ? 1 : 0) + (w2 && w2._ranked ? 'r' : '') + '|' + (w2 && w2.itemList ? w2.itemList.length : 0); if (k !== pKey) paint(); }, 2000); /* the world keeps loading */
     var box = el.querySelector('.pdx'); if (!w || !w.pets || !w.pets.length) { box.querySelector('.pdx-body').innerHTML = '<p class="pdx-note">' + (m ? 'Reading the chain… the Petdex opens once your pets have loaded.' : 'Connect your wallet at the top (or view any wallet) to open your Petdex: every species, rarity, legend and hybrid on chain, and which ones you have caught.') + '</p>'; return; }
     /* a view-only / fast world carries only this wallet's pets: read every living pet once (view/rank.json, the same file Rankings uses) so
      * "how many exist" and the silhouettes are real. Until it lands the squares count only what this wallet has. */
+    var B = root.V2Split; if (PAGE && w._view && !w._held && !restAsked && w._pages && (w._pages.got || 1) < (w._pages.pages || 1) && B && B.rest) { restAsked = 1; try { B.rest(); } catch (e) {} } /* living-rest-1107 again (Dec 3 2026): the gear book counts worn gear from the owner pages; an older server's page 0 has no w._held list */
     var B = root.V2Split; if (PAGE && w._view && !w._ranked && B && B.loadBoard && !boardAsked) { boardAsked = 1; B.loadBoard().then(function () { boardAsked = 2; sumKey = ''; if (el && !el.hidden) paint(); }, function () { boardAsked = 2; }); }
     var counting = PAGE && w._view && !w._ranked && boardAsked !== 2;
     dexNow = compute(w, m);
     box.querySelector('.pdx-score').innerHTML = '<b>' + dexNow.got + '</b>/' + dexNow.total + ' caught';
     box.querySelector('.pdx-rank').textContent = dexNow.rank;
+    shelf(box.querySelector('.pdx-badges'), m, !counting && !!(w._full || w._ranked || !w._view));
     box.querySelector('.pdx-bar i').style.width = Math.max(2, dexNow.pct) + '%';
     box.querySelector('.pdx-sub').textContent = !m ? 'Connect a wallet (or view one) to see what you have caught.' : counting ? 'Counting every pet on chain\u2026 ' : (w._pages && !w._full && !w._ranked ? 'Still loading some pets… ' : '') + dexNow.mastered.length + ' row' + (dexNow.mastered.length === 1 ? '' : 's') + ' mastered · tap any square';
     [['species', 'Species ' + dexNow.species.got + '/' + dexNow.species.of], ['legends', 'Legends ' + dexNow.legendGot + '/' + dexNow.legends.length], ['hybrids', 'Hybrids ' + dexNow.hybridGot + '/' + dexNow.hybrids.length]].forEach(function (t) {
       var b = box.querySelector('[data-tab=' + t[0] + ']'); b.textContent = t[1]; b.setAttribute('aria-pressed', String(tab === t[0])); });
     var gb = box.querySelector('[data-tab=gear]'); if (gb) { gb.hidden = !GB(); gb.textContent = '🎽 ' + (GB() ? GB().tabLabel(w, m) : 'Gear'); gb.setAttribute('aria-pressed', String(tab === 'gear')); }
     var bd = box.querySelector('.pdx-body'); bd.innerHTML = body(); if (tab === 'gear' && GB()) GB().after(bd, PAGE ? null : el); else watch(bd); }
+  /* the badge shelf; a badge earned since this device last looked pops up once (per wallet). The first look only remembers, so
+   * a player opening the Petdex for the first time is not buried in pop-ups. Badges are judged only once every pet on chain is counted. */
+  function shelf(box, m, sure) { if (!box || !dexNow) return; var B = badges(dexNow);
+    /* look review (Dec 6): 13 named badges took three rows above the grid, so earned badges are icon stickers (name on hover / long-press)
+     * after one count, and only the next badge to chase is written out */
+    box.innerHTML = (B.got.length ? '<span class="pdx-bn">🏅 ' + B.got.length + ' badge' + (B.got.length === 1 ? '' : 's') + '</span>' : '') +
+      B.got.map(function (b) { return '<span class="pdx-badge ic" role="img" title="' + esc(b.name + ': ' + b.why) + '" aria-label="' + esc(b.name) + '">' + b.ico + '</span>'; }).join('') +
+      (B.next ? '<span class="pdx-badge nx" title="' + esc(B.next.why) + '"><i aria-hidden="true">' + B.next.ico + '</i>next: ' + esc(B.next.name) + ' ' + B.next.have + '/' + B.next.of + '</span>' : '');
+    if (!m || !sure) return; var k = 'xcpets-pdx-badges-' + m, seen = null; try { seen = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { seen = null; }
+    var ids = B.got.map(function (b) { return b.id; }), fresh = seen ? B.got.filter(function (b) { return seen.indexOf(b.id) < 0; }) : [];
+    try { localStorage.setItem(k, JSON.stringify(seen ? seen.concat(ids.filter(function (i) { return seen.indexOf(i) < 0; })) : ids)); } catch (e) { }
+    if (!fresh.length) return; var t = d.createElement('div'); t.className = 'pdx-new'; t.setAttribute('role', 'status');
+    t.innerHTML = '🏅 NEW BADGE: ' + fresh.map(function (b) { return b.ico + ' ' + esc(b.name); }).join(', ') + '<small>' + esc(fresh[0].why) + '</small>';
+    d.body.appendChild(t); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 3400);
+    try { if (root.V2Sfx && root.V2Sfx.fanfare) root.V2Sfx.fanfare(); } catch (e) { } }
   var PAGE = false;
   function open() { if (!PAGE) { location.href = 'petdex.html'; return; } css(); var w = world(); if (!el) { el = d.createElement('div'); el.id = 'petdex'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Petdex');
       el.innerHTML = '<div class="pdx"><button type="button" class="pdx-x" aria-label="Close">×</button><h2>📖 PETDEX</h2>' +
         '<div class="pdx-top"><span class="pdx-score"></span><span class="pdx-rank"></span><span class="pdx-sub small"></span><div class="pdx-bar"><i></i></div></div>' +
-        '<div class="pdx-tabs"><button type="button" data-tab="species"></button><button type="button" data-tab="legends"></button><button type="button" data-tab="hybrids"></button><button type="button" data-tab="gear" hidden></button><button type="button" class="pdx-share" data-share="1">📤 Share</button></div>' +
+        '<div class="pdx-badges" aria-label="Petdex badges"></div><div class="pdx-tabs"><button type="button" data-tab="species"></button><button type="button" data-tab="legends"></button><button type="button" data-tab="hybrids"></button><button type="button" data-tab="gear" hidden></button><button type="button" class="pdx-share" data-share="1">📤 Share</button></div>' +
         '<div class="pdx-body"></div><div class="pdx-tip">Tap a square: what it is, how many exist, how to get one.</div></div>';
       var mount = $('petdexMount'); if (mount) { el.className = 'pdx-page'; el.setAttribute('role', 'region'); el.removeAttribute('aria-modal'); mount.appendChild(el); } else d.body.appendChild(el); /* Dec 2 2026: on petdex.html the Petdex IS the page, not a pop-up (it read as a sheet that never closed: replays and arrivals waited forever, site tour 'stuck pop-up') */
       el.addEventListener('click', function (e) { if (e.target === el || e.target.closest('.pdx-x')) return close();
@@ -202,5 +240,5 @@
       if (!PAGE && (location.hash === '#petdex' || /[?&]petdex=/.test(location.search))) { location.replace('petdex.html' + (q ? '?tab=' + q[1] : '')); return; }
       if (!PAGE) return; var n = 0, t = setInterval(function () { var w = world(); if ((w && w.pets && w.pets.length) || ++n > 120 || (n > 20 && !me())) { clearInterval(t); open(); } }, 500); };
     if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', go); else go(); }
-  return { compute: compute, shareText: shareText, open: open, close: close, todayHtml: todayHtml, start: start, COLS: COLS, rankOf: rankOf };
+  return { compute: compute, badges: badges, shareText: shareText, open: open, close: close, todayHtml: todayHtml, start: start, COLS: COLS, rankOf: rankOf };
 });

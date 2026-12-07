@@ -12,7 +12,7 @@ on:
     paths: ['**.html', 'css/**', 'js/**', 'templates/**', 'tools/layout-check/**', '.github/workflows/layout-check.yml']
   workflow_dispatch:
 permissions: { contents: read }
-concurrency: { group: 'layout-check-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'layout-check-${{ github.event.pull_request.number || github.ref }}', cancel-in-progress: true }
 jobs:
   # The test world, built once per run and cached (Dec 3 2026, .github/actions/test-world): the check jobs below restore it instead
   # of each building the same world again (~3.5 min each). If this job fails, each check job builds its own world as before.
