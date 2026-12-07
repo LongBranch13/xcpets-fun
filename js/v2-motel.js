@@ -250,7 +250,15 @@
     var pk = ''; if (pend) { var ks = Object.keys(pend); if (ks.length) pk = ks.sort().join(','); }
     var k = (tip || 0) + '|' + (owner || '') + '|' + (selA == null ? '' : selA) + '|' + pk + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + (w.pets ? w.pets.length : 0); /* one-search (Nov 24 2026): a looked-up pet is pushed into this same world object, so the cache must notice it (it used to keep the old partner list, and the pet never showed) */
     if (PK.w === w && PK.k === k && PK.v) return PK.v;
-    PK = { w: w, k: k, v: V.breedPicker(w, owner, tip, selA, pend) }; return PK.v; }
+    /* pair-pick-fast (Dec 7 2026): picking a pair changed parent A, and breedPicker walked every living pet again (~0.4 s at phone speed on a
+     * 100,000-pet wallet). The part that doesn't depend on parent A (each pet's breedable reason) is kept per world / tip / owner; a new parent A
+     * only adds the rules' own pair checks on top, in the same order as V2Rules.breedPicker (already parent A, kinWhy, resPairWhy). */
+    var bk = k.replace(/^([^|]*\|[^|]*\|)[^|]*/, '$1'), base = PB.w === w && PB.k === bk && PB.v ? PB.v : null;
+    if (!base) { base = V.breedPicker(w, owner, tip, null, pend); PB = { w: w, k: bk, v: base }; }
+    if (selA == null || !V.kinWhy || !V.resPairWhy || !V.breedV2On) { PK = { w: w, k: k, v: selA == null ? base : V.breedPicker(w, owner, tip, selA, pend) }; return PK.v; }
+    var PA = w.byId[selA], sa = String(selA), t1 = (tip || 0) + 1, kinOn = !!(PA && V.breedV2On(t1));
+    PK = { w: w, k: k, v: { mine: base.mine, partners: base.partners.map(function (x) { var p = x.p, r = x.why; if (!r && String(p.id) === sa) r = 'already parent A'; if (!r && kinOn) r = V.kinWhy(PA, p); if (!r && PA) r = V.resPairWhy(PA, p, t1); return { p: p, why: r || null }; }) } }; return PK.v; }
+  var PB = { w: null, k: '', v: null };
   /* One newest-first list of bred pets per world. The guest book, Gooby's facts and the other-room windows used to each sort every egg. */
   var bredMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null, bredFallback = null;
   function bredKids(w) { if (!w) return []; var hit = bredMap ? bredMap.get(w) : (bredFallback && bredFallback.w === w ? bredFallback.v : null); if (hit) return hit;
@@ -291,7 +299,7 @@
      * each chip now shows species, rarity, Pet Score and an owner badge. If none can, one short line with the main reason replaces the empty box. */
     var mainWhy = function () { var c = {}; L.mine.forEach(function (x) { var r = x.why || (x.p.stage >= 3 ? '' : 'needs Adult+'); if (!r) return; r = /cooldown/.test(r) ? 'on breeding cooldown' : /Adult|young|stage/i.test(r) ? 'too young (Adult+)' : r; c[r] = (c[r] || 0) + 1; });
       var k = Object.keys(c).sort(function (p, q) { return c[q] - c[p]; })[0]; return k ? ' · mostly ' + k : (L.mine.length ? '' : ' · no live pets at this address'); };
-    var step = !a ? 'A' : !b ? 'B' : null, od = s.A && s.B ? odds(V, s.A, s.B) : null, T = ['Common', 'Uncommon', 'Rare', 'Legendary']; S.od = od; S.lounge = lounge(w, ME, tip); /* gene-pool */
+    var step = !a ? 'A' : !b ? 'B' : null, od = s.A && s.B ? odds(V, s.A, s.B) : null, T = ['Common', 'Uncommon', 'Rare', 'Legendary']; S.od = od; S.lounge = window.V2Own && V2Own.memo && ME ? V2Own.memo(w, ME, 'lounge|' + tip, function () { return lounge(w, ME, tip); }) : lounge(w, ME, tip); /* pair-pick-fast (Dec 7 2026): once per stamp + block, not every repaint */ /* gene-pool */
     var side0 = S.pickSide || step, resX = function (p) { return !!(s.A && V.resPairWhy && V.resPairWhy(s.A, p, (tip || 0) + 1)); }, resHid = !ezOn && V.RES_BREED_WHY && s.A ? L.partners.filter(function (x) { return (!x.why || x.why === V.RES_BREED_WHY) && x.p.stage >= 3 && resX(x.p); }).length : 0; /* resurrected-breed-only: one line with the reason when the rule hides mates */
     var flip = s.A && s.B && s.st !== 'open' && U.breedFlip ? U.breedFlip(w, s.A.id, s.B.id) : null; /* two-owner flip: warn before Check in when this burn would accept their request */
     var hint = flip ? U.breedFlipText(flip) : !ME ? 'Connect your wallet to check in' : step === 'A' ? '1 · Pick your guest' : step === 'B' ? '2 · Pick the date (yours or anyone\u2019s)' : s.st === 'half' ? 'Checked in · waiting for #' + s.B.id + '\u2019s owner' : s.st === 'invite' ? '💌 #' + s.B.id + ' already checked in · ring to join' : s.st === 'open' ? '🥚 Door\u2019s open: egg #' + (s.kid && s.kid.id) : '3 · Ring the bell';

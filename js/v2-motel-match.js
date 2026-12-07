@@ -98,7 +98,12 @@
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
   function dipRows(w) { var U = window.V2UI, V = window.V2Rules, ME = U && U.ME; if (!V || !V.dipInfo || !V.dipOn || !w || !w.pets || !ME) return null;
     var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
-    var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
+    var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {};
+    /* pair-pick-fast (Dec 7 2026): every Motel repaint asked dipInfo for each of my pets (~0.1 s at phone speed on 100,000 pets); the rows are
+     * kept per V2Own.stamp (owner, discards, pets changed in place), block and waiting dips. Callers get their own copy of the list. */
+    if (window.V2Own && V2Own.memo) return V2Own.memo(w, ME, 'dipRows|' + b + '|' + Object.keys(pd || {}).sort().join(','), function () { return dipRows0(w, U, V, ME, b, pd); }).slice();
+    return dipRows0(w, U, V, ME, b, pd); }
+  function dipRows0(w, U, V, ME, b, pd) { var rows = [];
     (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
       var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return; if (!I.why && !I.dipped && V.breedsLeft) { var BL = V.breedsLeft(p, b); if (BL && BL.on && !(BL.left > 0)) I = Object.assign({}, I, { why: 'breeding cap reached, a dip can\u2019t help' }); } /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so DIP ALL paid for pets that can never breed again */
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
