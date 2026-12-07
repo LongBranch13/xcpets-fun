@@ -25,8 +25,8 @@
   function confirmSend(plan, title) { var ME = me(), m = document.createElement('div'); m.className = 'bd-modal';
     m.innerHTML = '<div role="dialog" aria-modal="true"><h3>' + esc(title) + '</h3><p class="small">Burn <b>' + fmt(plan.amount) + ' XCPETS</b> with the memo<br><code>' + esc(plan.tag) + '</code></p>' +
       '<p class="small muted">Everyone sees the backdrop once this burn confirms. It stays with the pet, even if you sell or gift it.</p><p><button type="button" class="q" data-x>Cancel</button> <button type="button" class="btn" data-go>Send</button></p></div>';
-    document.body.appendChild(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; m.querySelector('[data-x]').onclick = function () { m.remove(); };
-    m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { alert('Connect the owner wallet first.'); return; } window.V2Wallet.send(plan, ME).catch(function () { }); }; }
+    document.body.appendChild(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; /** @type {HTMLElement} */ (m.querySelector('[data-x]')).onclick = function () { m.remove(); };
+    /** @type {HTMLElement} */ (m.querySelector('[data-go]')).onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { alert('Connect the owner wallet first.'); return; } window.V2Wallet.send(plan, ME).catch(function () { }); }; }
   function draw(el, w, p, b) { var V = window.V2Rules; css(); var L = rows(V, p, b), mine = L.filter(function (r) { return r.earned; });
     el.innerHTML = '<h3 class="sec" style="margin:0">🖼️ Backdrop</h3><div class="bd-row">' +
       '<button type="button" class="bd-c' + (!p.bg ? ' on' : '') + '" data-bd=""' + (!p.bg ? ' disabled' : '') + '><canvas width="32" height="32" data-pv=""></canvas>None</button>' +
