@@ -123,7 +123,7 @@
         st.ver = (st.ver || 0) + 1; st.seen = ''; paint(); },
       extra: allHtml(c, I, L) + '<p class="pp-sum">' + sum + '</p>' + saveHtml(c) }, st.pk);
     bindSave(c); bindAll(L); }
-  function bindAll(L) { d.querySelectorAll('#pantryCard [data-ppall]').forEach(function (b) { b.onclick = function () { var k = b.dataset.ppall;
+  function bindAll(L) { d.querySelectorAll('#pantryCard [data-ppall]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var k = b.dataset.ppall;
       if (k === 'clear') { st.add.clear(); st.del.clear(); } else (k === 'all' ? L.canAll : L.canHungry).forEach(function (id) { st.add.add(id); });
       st.ver = (st.ver || 0) + 1; st.shelf = 'list'; st.seen = ''; paint(); }; }); }
   function changes() { var a = st.add.size, r = st.del.size, amt = Number(st.amount) || 0, bits = [];
