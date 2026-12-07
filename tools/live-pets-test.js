@@ -152,6 +152,20 @@ const CH = require('./sync-server/checker');
   ok(/j\.rsig !== rsig/.test(fn) && /j\.since !== since/.test(fn) && /pageWallet\(\) !== me/.test(fn) && /takeMine\(\{ mode: 'diff'/.test(fn), 'the page merges a live answer only for its rules, its published block and its wallet, through takeMine');
   ok(/function follow\(\) \{\s*liveFollow\(\);(\s*topFresh\(\);)?\s*return followWorker\(\);/.test(sp), 'every refresh asks for live pets first; a finished device check still follows too');
   ok(/new EventSource\(base\(\) \+ '\/xp\/v1\/live'\)/.test(sp) && /liveStream\(\);\s*\}/.test(sp), 'a published-world page opens the live stream');
+  /* Dec 7 2026 (play robot, Evan's wallet: his own discards took 45-90+ s to show): a pushed block with the server's check behind it must
+   * start the page's own check worker at once, not wait for the 60 s poll. Runs the real liveStream with stubs. */
+  { const ls = sp.slice(sp.indexOf('function liveStream()'), sp.indexOf('function startVerify('));
+    const run = (ck, tip, checked) => { const k = { live: 0, worker: 0 }; let src = null;
+      const f = new Function('EventSource', 'k', 'checkedTip', ls + `; var liveSrc = null, liveRetry = 0, liveTip = 0, serverReady = false, last = { man: { tip: 100 } }, liveStat = { pushes: 0 }, window = {};
+        function liveOff() { return false; } function base() { return ''; } function noteHealth() {} function topFresh() {} function checkBack() {}
+        function liveFollow() { k.live++; return Promise.resolve(false); } function followWorker() { k.worker++; return true; }
+        liveStream(); return liveSrc;`);
+      src = f(function ES() { this.close = () => {}; }, k, checked); src.onmessage({ data: JSON.stringify({ tip: tip, ck: ck }) }); return k; };
+    const behind = run(100, 101, 100), ahead = run(101, 101, 100), known = run(0, 100, 100);
+    await new Promise(r => setTimeout(r, 0));
+    ok(behind.worker === 1 && behind.live === 0, 'a new block with the server\'s check behind starts the page\'s own check worker at once (' + JSON.stringify(behind) + ')');
+    ok(ahead.live === 1 && ahead.worker === 1, 'with the server\'s check at the block, the page asks for live pets first (then its worker if that fails)');
+    ok(known.worker === 0 && known.live === 0, 'a block the page already checked starts nothing'); }
   ok(/S\.liveTip >= ref/.test(stl) && /🟢 Live<\/span> · block ' \+ fmt\(live\)/.test(stl), 'the status line says Live at the newest block');
   fs.rmSync(data, { recursive: true, force: true });
   console.log(`live-pets-test: ${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

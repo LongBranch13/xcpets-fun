@@ -16,6 +16,7 @@ const PLAN = {
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
+  lazarus: P(),                                        /* SPECIAL CROSSES: a Lazarus died and rose by itself as a zombie */
   warage: P(),                                         /* ETERNAL WAR: an Age won (Jake: a HatchBot post per Age win) */
   breed: P('motel'),                                   /* held for the Motel roundup every ~6 h (PR 283) */
   gift: P('gifts'), swap: P('gifts'),                  /* tools/hatchbot-gifts.js: Legendary / Mythic gifts and swaps */
@@ -35,7 +36,7 @@ const PLAN = {
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),
   raid: Q('raid hits: the raid table posts boss in / HP / kill / escape'), season: Q('season steps: the season table posts'),
   breedReq: P('motel'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
-  aura: Q('a look change'), look: Q('a look change'),
+  aura: Q('a look change'), look: Q('a look change'), backdrop: Q('a backdrop change'),
   tokenBurnAddr: Q('token housekeeping'), tokenGone: Q('token housekeeping'), tokenMoveIgnored: Q('token housekeeping'),
   wizcold: Q('Wizard era, done (Oct 2026)'), kekcold: Q('Lord Kek era, done'), funtrumpcold: Q('FUNTRUMP era, done'), wizhat: Q('Wizard era, done')
 };
