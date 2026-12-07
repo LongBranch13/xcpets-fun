@@ -10,7 +10,7 @@
  * Off until the ANTHROPIC_API_KEY secret exists. Switches + limits: hatchbot/auto-config.json "ask".
  * KV: one day counter, written at most once per 5 answers (Cloudflare's free plan allows 1,000 KV writes a day for the account).
  * Test: node tools/hatchbot-ask-test.js */
-import { cpText } from "./cp-text.js";
+import { cpText, atTip } from "./cp-text.js";
 import { faqFor, fill } from "./faq.js"; /* plain answers to the common questions (Dec 5 2026) */
 
 export const DEFAULTS = {
@@ -125,10 +125,12 @@ let GUIDE = null, LIVE = { done: 0, cp: "" };
 export function guideLive() { return LIVE; }
 export function resetGuide() { GUIDE = null; }
 /** guide(get): every Guide page as text, cached for 30 minutes (the bytes stay the same between deploys, so Claude's prompt cache holds). */
-export async function guide(get) {
-  if (GUIDE && Date.now() - GUIDE.at < 30 * 60e3) return GUIDE.text;
+export async function guide(get, tipFn) {
+  let tip = 0; if (tipFn) try { tip = +(await tipFn()) || 0; } catch (e) { }
+  /* a cached Guide is rebuilt early when a scheduled halving passes (its prices and counts change at that block) */
+  if (GUIDE && Date.now() - GUIDE.at < 30 * 60e3 && !(GUIDE.c && atTip(GUIDE.c, tip).halvingsDone !== GUIDE.c.halvingsDone)) return GUIDE.text;
   let done = 0, live = "", cp = null;
-  try { const m = await get(SITE + "/api/meta.json"), c = (m && m.community) || {}; done = +c.halvingsDone || 0; live = communityLine(c); cp = m && m.community ? c : null; } catch (e) { }
+  try { const m = await get(SITE + "/api/meta.json"), c = atTip((m && m.community) || {}, tip); done = +c.halvingsDone || 0; live = communityLine(c); cp = m && m.community ? c : null; } catch (e) { }
   const parts = [];
   for (const [file, title] of GUIDE_PAGES) {
     try { const h = await get(SITE + "/" + file, "text"); if (h) parts.push("# " + title + " (" + SITE + "/" + file + ")\n\n" + pageText(h, file, done, cp)); } catch (e) { }
@@ -136,7 +138,7 @@ export async function guide(get) {
   if (!parts.length) return GUIDE ? GUIDE.text : "";
   LIVE = { done, cp: cp && cp.current ? (cp.current.the || "") + cp.current.name : "", c: cp };
   const text = "LIVE (newer than any page text below; where a page names a different current community pet or 1 in 777 egg, this wins): " + live + "Halvings so far: " + done + " (every amount below is already what a burn costs now, before any Fire Sale discount).\n\n" + parts.join("\n\n\n");
-  GUIDE = { at: Date.now(), text };
+  GUIDE = { at: Date.now(), text, c: cp };
   return text;
 }
 
@@ -313,7 +315,7 @@ const PET_Q = /(?:#|\bpet\s*#?\s*|\bno\.?\s*)(\d{1,7})\b/i, ADDR_Q = /\b(bc1[a-z
 const NOW_Q = /\b(is|are) (the )?(game|site|server|it|xcpets) (down|up|working|lagging|behind|broken)\b|\bserver\b|\blag\w*\b|\b(raid|boss)\b.*\b(now|today|current|right now|hp|health|left|alive|up)\b|\b(current|today'?s|this week'?s|which|who'?s the) (raid|boss)\b|\bis there a (raid|boss)\b|\b(next|when).*\bhalving\b|\bhalving\b.*\b(next|when|soon)\b|\bhow close\b|\bstatus\b/i;
 const BURNS_Q = /\b(how much|how many|total)\b.*\bburn(ed|t|s)?\b|\bburn(ed|t)? (today|so far|all time)\b/i, SEASON_Q = /\bseasons?\b|\bkekmas\b|\bfrozen eggs?\b/i;
 /* counts about the whole game ("how many pets have been hatched?"), never "how many eggs do I get" (a rules question) */
-const STATS_Q = /\b(how many|number of|count of|total|stats|statistics)\b/i, MINE_Q = /\b(i|i'?m|my|me|we|you|do i|can i|per|each|a pet|one pet|cost|costs|get|need|max|maximum|times|days?|blocks?|slots?)\b/i;
+const LIVE_COUNT_Q = /\bhalv(ing|ings|ed)\b|\bcold storage\b|\bcommunity pets?\b/i, STATS_Q = /\b(how many|number of|count of|total|stats|statistics)\b/i, MINE_Q = /\b(i|i'?m|my|me|we|you|do i|can i|per|each|a pet|one pet|cost|costs|get|need|max|maximum|times|days?|blocks?|slots?)\b/i;
 const STAT_NOUN = [["mythic", /\bmythics?\b/], ["dead", /\b(dead|graves?|cemetery|died)\b/], ["players", /\b(players?|wallets?|owners?|holders?|people|users)\b/], ["tiers", /\b(legendar(y|ies)|rares?|uncommons?|commons?)\b/], ["eggs", /\beggs?\b(?!.*\bhatch)/], ["pets", /\b(pets?|hatch\w*|bred|born|made|alive|living)\b/]];
 const BUG_Q = /\b(bug|broken|broke|stuck|lost|missing|disappear\w*|vanish\w*|not working|doesn'?t work|didn'?t work|won'?t|can'?t|error|glitch\w*|wrong)\b/i;
 const BUG_LINE = "\nLooks broken? Send /bug and what happened (pet numbers help) and the team gets it.";
@@ -400,11 +402,11 @@ export async function freeAnswer(msg, reason, deps) {
   if (stats) {
     const s = await run("game_stats"), L = s && statsAnswer(q, s);
     if (L) return say(L, "", bug);
-    if (reason === "listen") return "";
-    return say(CANT_COUNT, "", bug);
+    /* counts the live Guide state holds (halvings so far, community pets in Cold Storage) fall through to the FAQ, which fills them in */
   }
+  if (stats && !LIVE_COUNT_Q.test(q)) { if (reason === "listen") return ""; return say(CANT_COUNT, "", bug); }
   if (NOW_Q.test(q) && T.game_now) { const t = await run("game_now"); if (t) return "\u{1F5FF} " + String(t).trim() + bug; }
-  const g = await guide(deps.get), live = guideLive();
+  const g = await guide(deps.get, deps.tipNow), live = guideLive();
   const wp = g && whatPet(q, g, live.c);
   if (wp) return say(wp, "xcpets.fun/pets.html#g-the-species", bug);
   const f = faqFor(q);
@@ -451,7 +453,7 @@ export async function handle(env, msg, deps) {
   let out = "";
   try {
     const client = deps.client || await makeClient(env);
-    const g = await guide(deps.get);
+    const g = await guide(deps.get, deps.tipNow);
     if (!g) return { skip: "no_guide" };
     out = await reply(client, cfg, g, userText(msg, reason, deps.tip), deps.tools, (r) => { const u = r.usage || {}; console.log("ask usage", JSON.stringify({ in: u.input_tokens, cw: u.cache_creation_input_tokens, cr: u.cache_read_input_tokens, out: u.output_tokens, stop: r.stop_reason })); });
   } catch (e) {
