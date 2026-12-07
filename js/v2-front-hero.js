@@ -100,6 +100,7 @@
   }
   function loop(now) { raf = 0; if (!vis || d.hidden) return; if (now - last >= 66 || !last) draw(now); raf = requestAnimationFrame(loop); }
   function prefill() { /* a full belt on the first paint */ for (var x = 14; x < MX - GAP + 1; x += GAP) { if (!queue.length) break; var q = queue[qi % queue.length]; qi++; riders.push({ q: q, x: x + 34 }); lastOut = q; } }
+  /* index.html sets the same width at first paint (inline script after the canvas): change both together (tools/place-posters-test.js) */
   function start(img) { var cw = cv.clientWidth || 320; W = cw < 520 ? 200 : cw < 900 ? 260 : 320; MX = W - 42; cv.width = W; g.imageSmoothingEnabled = false; if (!live) queue = castQueue(img); if (!queue.length) return; prefill(); t0 = performance.now(); draw(t0);
     if (still) return;
     if (w.IntersectionObserver) new IntersectionObserver(function (es) { vis = es[es.length - 1].isIntersecting; if (vis && !raf) { last = 0; raf = requestAnimationFrame(loop); } }).observe(cv);

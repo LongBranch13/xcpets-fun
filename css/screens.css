@@ -10,7 +10,7 @@
  *     fee buttons on phones, and over the pet page's "Open pet page" link. They come back as soon as the sheet closes. */
 /*     A sheet that is .on but hidden does not count: in the Rare Room calm mode (js/v2-lair-calm.js, html.lair-calm) and on return visits (js/v2-intuitive.js, html.ip-hold) an incoming breed request
  *     (#inReqBox) and the Motel egg pop-up (#eggPop) wait hidden in the away chip; counting them hid the Select bar for good (play-test robot). */
-html body:has(.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv) :is(.tut-tip, .tut-point, .htray, #bulkRow, #xhBar, #xhPill, #xwPill, .mf-tray, .ip-away, .ip-tour, .ip-awayfix),
+html body:has(.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv, #psOv:not([hidden])) :is(.tut-tip, .tut-point, .htray, #bulkRow, #oneGuard, #ptDock, #xhBar, #xhPill, #xwPill, .mf-tray, .ip-away, .ip-tour, .ip-awayfix),
 html:not(.lair-calm):not(.ip-hold) body:has(#inReqBox.on, #eggPop) :is(.tut-tip, .tut-point, .htray, #bulkRow, #xhBar, #xhPill, #xwPill, .mf-tray, .ip-away, .ip-tour, .ip-awayfix,#xpInc){visibility:hidden;pointer-events:none}
 
 /* 2 · A sheet's own buttons stay in reach. The last button row of a sheet (Sign & burn / Cancel, Apply, Discard...) is pinned to the

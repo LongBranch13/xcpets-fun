@@ -1,4 +1,4 @@
-/* Quick pet sheet (js/v2-pet-sheet.js, Dec 3 2026): the need line, the big button and the four tiles for each kind of pet.
+/* Quick pet sheet (js/v2-pet-sheet.js, Dec 3 2026): the need line, the big button and the five tiles for each kind of pet.
  * Runs the real plan() with stubbed rules answers (display only: the sheet never signs; Feed hands off to V2UI.feed). */
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
@@ -41,4 +41,13 @@ ok(!P.main.feed && /View only/.test(P.need), 'view only: no Feed button');
 S = load({ pend: { 7: 1 } }).V2PetSheet;
 P = S.plan(W, pet({ hungry: true }));
 ok(/ON ITS WAY/.test(P.need) && !P.main.feed, 'meal already on its way: no second Feed');
+/* Token tile (Dec 5 2026, Jacob: "I don't see the tokenize buttons anymore") */
+S = load({}).V2PetSheet;
+P = S.plan(W, pet({ hungry: true }));
+ok(/pet\.html\?id=7#pcTok/.test(P.tiles) && /Tokenize/.test(P.tiles), 'my pet: a Token tile opens the pet card\'s token steps');
+{ const w2 = load({}); w2.V2Rules.deedOf = () => ({ asset: 'A1', ok: true }); P = w2.V2PetSheet.plan(W, pet({})); ok(/#pcTok/.test(P.tiles) && /Tied/.test(P.tiles), 'tied pet: the tile says Tied'); }
+{ const w3 = load({}); w3.V2Sales = { tok: { pend: () => ({ asset: 'A2', at: 978590 }) } }; P = w3.V2PetSheet.plan(W, pet({})); ok(/Step 2 ready/.test(P.tiles), 'token made a block ago: the tile says Step 2 ready'); }
+{ const w4 = load({}); w4.V2Rules.deedWhy = () => 'pet #7 is listed in the shop'; P = w4.V2PetSheet.plan(W, pet({})); ok(/ps-off[^>]*>🎟 Token<small>pet #7 is listed in the shop/.test(P.tiles), 'a pet that can\'t be tokenized: tile greyed with the rules\' reason'); }
+P = S.plan(W, pet({ owner: 'someone' }));
+ok(/🎟 Token<small>owner only/.test(P.tiles), 'not mine: Token tile owner only');
 console.log('pet-sheet: ' + pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);

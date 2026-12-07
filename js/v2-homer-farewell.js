@@ -67,7 +67,7 @@
     return { el: ov, close: done }; }
   /** maybeAutoplay(w, o, returning): ?preview=homer plays; else once per browser after w.homerMythic, only for a returning visitor (else just mark seen). */
   function maybeAutoplay(w, o, returning) { if (previewRequested()) { play(o); return true; } var x = w && w.homerMythic; if (!x) return false;
-    var key = String(x.tx || x.block); if (seenTx() === key) return false; try { localStorage.setItem(SEEN_KEY, key); } catch (e) { } if (!returning) return false; play(o); return true; }
+    var key = String(x.tx || x.block); if (seenTx() === key) return false; try { localStorage.setItem(SEEN_KEY, key); } catch (e) { } if (!returning) return false; var XD = typeof window !== 'undefined' && window.XcpDock; if (XD && XD.whenFree) XD.whenFree(function () { play(o); }); else play(o); return true; } /* Dec 6 2026: never over another pop-up (XcpDock.whenFree) */
   var api = { draw: draw, play: play, maybeAutoplay: maybeAutoplay, FRAMES: FRAMES, SEEN_KEY: SEEN_KEY, W: W, H: H, S: S, seen: seenTx, previewRequested: previewRequested };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.V2HomerFarewell = api;
 })(typeof window !== 'undefined' ? window : this);

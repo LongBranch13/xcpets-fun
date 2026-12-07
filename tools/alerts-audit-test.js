@@ -76,6 +76,21 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('the reporter watches long tasks', obs.length === 1);
   if (obs.length) { obs[0]({ getEntries: () => [{ duration: 800 }, { duration: 6200 }] }); obs[0]({ getEntries: () => [{ duration: 12000 }] }); }
   ok('a 6 s freeze is sent once ("froze 5-10 s", page path), short tasks and later freezes are not', out.length === 1 && out[0].b.k === 'freeze' && out[0].b.m === 'froze 5-10 s' && out[0].b.p === '/cemetery.html' && out[0].u === ER.URL);
+  /* Dec 7 2026: robots and local rigs never report (the wallet ladder's 4x-CPU cemetery check posted 'froze 5-10 s' on /cemetery.html all
+   * day and counted as player freezes); a classic Cemetery visit is marked '?classic=1' */
+  const runAt = (loc, nav, ss) => { const o = [], ob = []; const W2 = { addEventListener() {}, PerformanceObserver: function (cb) { ob.push(cb); this.observe = () => {}; }, location: loc, sessionStorage: ss };
+    W2.PerformanceObserver.supportedEntryTypes = ['longtask'];
+    vm.runInContext(ER.JS, vm.createContext({ window: W2, document: { querySelector: () => null }, navigator: Object.assign({ sendBeacon: (u, b) => { o.push(JSON.parse(b)); return true; } }, nav), location: loc, URL, JSON, String, PerformanceObserver: W2.PerformanceObserver }));
+    if (ob.length) ob[0]({ getEntries: () => [{ duration: 6200 }] }); return o; };
+  const live = { pathname: '/cemetery.html', href: 'https://xcpets.fun/cemetery.html', search: '' };
+  ok('a robot (navigator.webdriver) sends nothing', runAt(live, { webdriver: true }).length === 0);
+  ok('a local rig (127.0.0.1) sends nothing', runAt({ pathname: '/cemetery.html', href: 'http://127.0.0.1:8080/cemetery.html', search: '' }, {}).length === 0);
+  ok('www.xcpets.fun still reports', runAt({ pathname: '/play.html', href: 'https://www.xcpets.fun/play.html', search: '' }, {}).length === 1);
+  const cq = runAt({ pathname: '/cemetery.html', href: 'https://xcpets.fun/cemetery.html?classic=1&addr=x', search: '?classic=1&addr=x' }, {});
+  ok('a classic Cemetery visit is marked, nothing else of the query is sent', cq.length === 1 && cq[0].p === '/cemetery.html?classic=1');
+  const cs = runAt(live, {}, { getItem: k => k === 'xcpets-cem-classic' ? '1' : null });
+  ok('the tab that remembers the classic Cemetery is marked too', cs.length === 1 && cs[0].p === '/cemetery.html?classic=1');
+  ok('a plain cemetery.html (the redirect did not run) stays plain', runAt(live, {}, { getItem: () => null })[0].p === '/cemetery.html');
   /* 5 */
   const AS = require('./lib/alert-send.js'); process.env.TELEGRAM_ALERT_CHAT_ID = '7, 9';
   const posted = []; const n = await AS.send('hi', { subs: ['9', '42'], post: async c => { posted.push(c); return true; } });

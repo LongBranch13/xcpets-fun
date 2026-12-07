@@ -5,6 +5,6 @@
  * 978,029 and had 71,820 from 5. tools/game-day-test.js checks these against the rules themselves, block by block. */
 export const BLOCKS_PER_DAY = 144, PAUSE_FROM = 975817, PAUSE_UNTIL = 976518;
 export function clock(b) { b = Math.floor(Number(b) || 0); if (b < PAUSE_FROM) return b; return b - (Math.min(b, PAUSE_UNTIL - 1) - PAUSE_FROM + 1); }
-export function day(b) { return Math.floor(clock(b) / BLOCKS_PER_DAY); }
+export function day(b) { return Math.floor(clock(b) / BLOCKS_PER_DAY); } /* game-day-ok: this is the rules' own day */
 /* the first block of game day d (its clock reaches d * 144; pause blocks add no clock) */
 export function dayStart(d) { const t = d * BLOCKS_PER_DAY; return t < PAUSE_FROM ? t : t + (PAUSE_UNTIL - PAUSE_FROM); }

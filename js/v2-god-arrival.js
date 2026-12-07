@@ -161,7 +161,7 @@
     return open; }
   function previewRequested() { try { return new URLSearchParams(root.location.search).get('preview') === 'god-arrival'; } catch (e) { return false; } }
   function onPantheon() { try { return /pantheon\.html$/.test(root.location.pathname); } catch (e) { return false; } }
-  function sheetUp() { try { if (root.XcpDock && root.XcpDock.sheetUp) return root.XcpDock.sheetUp(); } catch (e) { } return !!root.document.querySelector('.reveal.on:not(.godarr)'); }
+  function sheetUp() { try { if (root.XcpDock && root.XcpDock.sceneUp) return root.XcpDock.sceneUp(); /* Dec 6 2026: never over another pop-up, scenes count too */ if (root.XcpDock && root.XcpDock.sheetUp) return root.XcpDock.sheetUp(); } catch (e) { } return !!root.document.querySelector('.reveal.on:not(.godarr)'); }
   /* the God look (petFrames' seat crown + seat titles) lives in js/v2-mythic-god.js, which some pages (index, ranking, shop...) do not load.
    * It wraps V2Render when it loads, so it must come AFTER js/v2-render.js, and a page that loads it itself (most game pages, from the
    * boot list) must be left to do so: injecting the same src early made the boot loader skip it and broke the page (cemetery, Dec 2 2026).

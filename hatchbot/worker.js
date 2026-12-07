@@ -16,6 +16,7 @@ import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeO
 import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */
 import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import { handle as askHandle } from './ask.js'; /* answers player questions from the Guide + live lookups, free (Dec 4 2026) */
+import { gameStats } from './game-stats.js'; /* live counts for count questions (Dec 5 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
@@ -715,7 +716,8 @@ function askDeps(env, me) {
         return "Chain block: " + (await tipNow() || "?") + ".\n" + await statusText() + await gameNow() + halv;
       },
       burn_totals: async () => (await cmdBurns(env)).text,
-      season: () => cmdSeason()
+      season: () => cmdSeason(),
+      game_stats: async () => gameStats(await loadPets())
     }
   };
 }

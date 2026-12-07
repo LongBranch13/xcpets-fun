@@ -47,7 +47,7 @@ const fails = []; const ok = (name, cond) => { console.log((cond ? 'PASS ' : 'FA
   const hits = [];
   files.filter(f => f !== 'js/v2-rules.js' && !/\.min\.js$/.test(f)).forEach(f => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').forEach((l, i) => {
     if (/game-day-ok/.test(l)) return;
-    const re = /Math\.(floor|ceil)\(([^()]|\([^()]*\))*\/\s*144\s*\)/g; let x;
+    const re = /Math\.(floor|ceil)\(([^()]|\([^()]*\))*\/\s*(144|BPD|\(?\s*[\w.]*(BLOCKS_PER_DAY|blocksPerDay)[^)]*\)?)\s*\)/g; /* grok-audit (Dec 3 2026): '/ BPD', '/ N.blocksPerDay' and '/ (V.BLOCKS_PER_DAY || 144)' got past the literal-144 check */ let x;
     while ((x = re.exec(l))) { const before = l.slice(Math.max(0, x.index - 60), x.index); if (/\?\s*$|:\s*$/.test(before) && /V2Rules|\.day\b|dayOf|gdV/.test(l)) continue; hits.push(f + ':' + (i + 1)); }
   }));
   ok('no day computed as floor(block / 144) outside the rules (only as a fallback when the rules are missing)' + (hits.length ? ': ' + hits.join(', ') : ''), hits.length === 0);

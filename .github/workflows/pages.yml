@@ -45,7 +45,7 @@ jobs:
         if: steps.src.outputs.type == 'workflow'
         run: |
           mkdir -p _site
-          rsync -a --exclude _site --exclude .git --exclude previews --exclude node_modules ./ _site/
+          rsync -a --exclude _site --exclude .git --exclude previews --exclude templates --exclude node_modules ./ _site/
           node tools/pets-pack.js --compact _site/api/pets.json
           # Dec 6 2026 (cheap-phone audit): the published scripts go out without comments and indentation (~1/4 fewer bytes for
           # phones). Lines and code stay exactly as written (checked token by token); rule files are never touched. The repo keeps
