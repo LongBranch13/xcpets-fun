@@ -103,6 +103,12 @@ const HALO_MAX = 400;
 function haloCurve(env, Z) {
   const V = env.V, w = env.w, b = env.b, by = V.cemCountPick(w, env.me, Z.id, b, 'rpl'), order = [];
   for (let k = 3; k >= 0 && order.length < HALO_MAX; k--) for (const p of by[k]) { if (order.length >= HALO_MAX) break; order.push({ id: p.id, t: k }); }
+  /* HALO BAR FULL (Dec 7 2026, place-cem-test at 979,207: zombie #12404 sat at 693 of 694 points and the slider offered 400 pets, the
+   * plan then failed as "could not be packed"): the rules refuse a pledge whose pets add nothing once the bar is full (ONE SACRIFICE,
+   * cemCountPlan -> null), so the slider stops at the most pets the rules' own plan still takes. A refusal at n pets holds for every n
+   * after it, so a binary search over the order (a few cemCountPlan calls) finds it. */
+  const takes = n => { if (!n) return true; const ids = order.slice(0, n).map(e => e.id); const P = V.cemCountPlan(w, 'rpl', Z.id, ids, env.me, b); return !!(P && P.length && P.every(x => x && x.tag)); };
+  if (order.length && !takes(order.length)) { let lo = 0, hi = order.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (takes(m)) lo = m; else hi = m; } order.length = lo; }
   const z0 = Z.zombie, now = V.cemResInfo(w, Z, b), curve = [now.chance], tiers = [];
   const add = [];
   for (const e of order) { add.push({ id: e.id }); tiers.push(e.t);
