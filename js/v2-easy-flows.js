@@ -102,8 +102,9 @@
       (e.passes.length ? '<ul class="ez-pass">' + e.passes.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
       e.notes.map(function (x) { return '<div class="ez-hint">' + esc(x) + '</div>'; }).join('') + '</div>'; }
   /* hotel quick filters (hotel-power-sort): species, stage, rarity, all hatched pets (not only the ones that can breed now), free gear slot */
-  function fbar(w, s, pets) { var sps = {}, o = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
-    pets.forEach(function (p) { sps[p.species] = spL(p); }); var spk = Object.keys(sps).sort(function (a, b) { return sps[a] < sps[b] ? -1 : sps[a] > sps[b] ? 1 : 0; });
+  /* pair-pick-fast (Dec 7 2026): the species list is worked out once per world and side (it named every pet on each repaint, ~0.1 s at phone speed on 100,000 pets) */
+  function fbar(w, s, pets, mk) { var o = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+    var sl = memo(w, 'fbar|' + (mk || '') + '|' + pets.length, function () { var sps = {}; pets.forEach(function (p) { sps[p.species] = spL(p); }); return { sps: sps, spk: Object.keys(sps).sort(function (a, b) { return sps[a] < sps[b] ? -1 : sps[a] > sps[b] ? 1 : 0; }) }; }), sps = sl.sps, spk = sl.spk;
     var SN = (V().STAGE_NAMES || ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fslot ? 1 : 0); /* '🐣 All hatched' chip removed (Dec 6 2026 audit): no list ever read it; 📋 All my pets is that list */
     return '<div class="ez-fb" role="group" aria-label="Filters"><span class="ez-fbl">🔎 Filter</span>' +
       '<label class="ez-so"><xc-select id="ezFsp" aria-label="Species">' + o('', 'All species', s.fsp) + spk.map(function (k) { return o(k, sps[k], s.fsp); }).join('') + '</xc-select></label>' +
@@ -181,7 +182,7 @@
     if (side === 'A') {
       all = mine;
       shelves = [{ id: 'best', label: '⭐ Best', list: ready, why: 'Your strongest pets that can fight today (' + fmt(ready.length) + ' of ' + fmt(mine.length) + ').', empty: mine.length ? (ready.length ? '' : (noneWhy(mine, 'fight', 2) || {}).t) || 'None of your pets can fight today (Juvenile+, one fight per pet per day). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: mine.length ? (ready.length ? null : (noneWhy(mine, 'fight', 2) || {}).go || null) : NOPETS_GO },
-        { id: 'fav', label: '★ Favorites', list: PK.favOf(mine), why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
+        { id: 'fav', label: '★ Favorites', list: PK.favOf(mine), why: 'Your ★ favorites (star a pet in My Pets).', empty: 'No favorites yet. Star a pet in My Pets.' },
         { id: 'recent', label: '🕘 Recent', list: PK.recentOf(mine), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'all', label: '📋 All my pets', list: mine, why: 'Every living pet. The ones that can’t fight today say why.', empty: mine.length ? 'No living pets at this address yet.' : 'No living pets at this address.', go: mine.length ? null : NOPETS_GO }];
       shelf = s.shA || 'best'; }
@@ -192,7 +193,7 @@
         .concat([{ id: 'best', label: '🎯 Best match', list: oppBest, why: A ? 'Fights ' + esc(A.name) + ' is likely to win come first, closest ones first.' : 'Pick your fighter first to see win chances.', empty: 'No opponent is loaded yet. Type a pet number or a wallet address in the search box.' },
           { id: 'strong', label: '💪 Strongest', list: oppStrong, why: 'Most power first. Big risk, big glory.', empty: 'No opponent is loaded yet.' },
           { id: 'any', label: '🔎 Any pet', list: oppAny, why: 'Every opponent loaded so far, by number. Type a pet number or a wallet address in the search box to find anyone.', empty: 'No opponent is loaded yet. Type a pet number or a wallet address in the search box.' },
-          { id: 'fav', label: '★ Favorites', list: PK.favOf(opp), why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorite opponents yet. Tap the ☆ on a pet.' },
+          { id: 'fav', label: '★ Favorites', list: PK.favOf(opp), why: 'Pets you starred.', empty: 'No starred opponents.' },
           { id: 'recent', label: '🕘 Recent', list: PK.recentOf(opp), why: 'Pets you picked lately.', empty: 'Nothing picked yet.' }]);
       shelf = s.shB || (incL.length && !A ? 'inc' : 'best'); }
     if (!shelves.some(function (x) { return x.id === shelf; })) shelf = shelves[0].id;
@@ -316,7 +317,7 @@
       if (sd === 'A') { /* empty-why: only when no pet of yours can breed at all (a filter that hides the ready ones keeps the old line) */
         var noneA = !bestA.length && !L.mine.some(function (x) { return !x.why && x.p.stage >= 3; }) ? noneWhy(L.mine, 'breed', 3) : null;
         shelves = [{ id: 'best', label: '⭐ Best', list: bestA, why: 'Your pets that can breed right now.', empty: L.mine.length ? (noneA || {}).t || 'None of your pets can breed right now (Adult+, fed, off cooldown). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: L.mine.length ? (noneA || {}).go || null : NOPETS_GO },
-          { id: 'fav', label: '★ Favorites', list: PK.favOf(allA), sort: false, why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
+          { id: 'fav', label: '★ Favorites', list: PK.favOf(allA), sort: false, why: 'Your ★ favorites (star a pet in My Pets).', empty: 'No favorites yet. Star a pet in My Pets.' },
           { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allA), sort: false, why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
           { id: 'all', label: '📋 All my pets', list: allA, why: fmt(bestA.length) + ' of ' + fmt(allA.length) + ' can breed now. The rest say why.', empty: allA.length ? 'No living pets at this address yet.' : (L.mine.length && (noneWhy(L.mine, 'breed', 3) || {}).t) || 'No living pets at this address.', go: allA.length ? null : L.mine.length ? FEED_GO : NOPETS_GO }];
         shelf = s.shA || 'best'; cfgList = allA; }
@@ -326,7 +327,7 @@
           .concat([{ id: 'best', label: '⭐ Best match', list: bestB, why: A ? 'Dates with the strongest eggs for ' + esc(A.name) + ' (🥚 ⚡ = egg power, about).' : 'Pick your pet first for egg power.', empty: 'No date can breed right now. Try 🌍 Other players.' },
             { id: 'mine', label: '🏠 My pets', list: mineB, scope: function (p) { return p.owner === ME; }, why: 'Both pets yours: one burn, the egg is yours.', empty: 'No other pet of yours can breed right now.' },
             { id: 'other', label: '🌍 Other players', list: otherB, scope: function (p) { return p.owner !== ME; }, why: 'Their owner gets ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
-            { id: 'fav', label: '★ Favorites', list: PK.favOf(allB), sort: false, why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorite dates yet. Tap the ☆ on a pet.' },
+            { id: 'fav', label: '★ Favorites', list: PK.favOf(allB), sort: false, why: 'Pets you starred.', empty: 'No starred dates yet.' },
             { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allB), sort: false, why: 'Pets you picked lately.', empty: 'Nothing picked yet.' }]);
         shelf = s.shB || (asks.length && !A ? 'asks' : 'best'); cfgList = allB; }
       if (!shelves.some(function (x) { return x.id === shelf; })) shelf = shelves[0].id;
@@ -355,7 +356,7 @@
     var bud = PK.buddy(), subA = function (p) { var bl = v2 && Vr.breedsLeft ? Vr.breedsLeft(p, T + 1) : null, sc = scoreOf(p); return '⚡ ' + pw(p) + (sc != null ? ' · ⭐ ' + sc : '') + (bl ? ' · 💞 ' + bl.left + ' of ' + bl.cap + ' left' : '') + ' · Gen ' + gen(p); };
     var slotA = { key: 'A', label: 'YOUR PET', pet: P1, empty: 'Pick your pet', buddy: P1 && P1.id === bud && P1.owner === ME, clear: !s.req, sub: P1 ? subA(P1) : '', locked: !!s.req };
     var slotB = { key: 'B', label: s.req ? 'ASKED BY' : 'THE DATE', pet: P2, empty: !A && reqs.length ? '💌 ' + reqs.length + ' asking you' : A ? 'Pick a date' : 'Then a date', clear: true, sub: P2 ? (P2.owner === ME ? '⚡ ' + pw(P2) + ' · yours' : '⚡ ' + pw(P2) + ' · 👤 ' + esc(short(P2.owner))) : '' };
-    var extra = '<details class="pk2-fx"' + (s.fx ? ' open' : '') + ' id="pkFx"><summary>⚙️ Filters and more sorts</summary>' + fbar(w, s, (side === 'A' ? L.mine : L.partners).map(px)) +
+    var extra = '<details class="pk2-fx"' + (s.fx ? ' open' : '') + ' id="pkFx"><summary>⚙️ Filters and more sorts</summary>' + fbar(w, s, (side === 'A' ? L.mine : L.partners).map(px), [side, T, ME, lookRev()].join('|')) +
       (side === 'A' ? sortSel('ezBsA', s.sa, 'Your pet') : sortSelMate('ezBsB', s.sb, A)) + '</details>';
     if (A || Bp) extra += '<details class="hs-wb"' + ((s.ways == null ? dual : s.ways) ? ' open' : '') + ' id="ezWays"><summary>⚡ Ways to more power</summary><div class="hs-wg">' + waysBox(w, A, T) + (Bp && (!A || Bp.id !== A.id) ? waysBox(w, Bp, T) : '') + '</div>' + '<div class="hs-bfp"><b>💞 Breeding for Power</b><p>An egg’s stats start at its parents’ average, give or take 2 each. Pair your strongest pets, then breed the best egg with another strong pet: each generation starts from a higher average. Same-species eggs can come out bred true (+3 on one stat), a hybrid egg keeps each parent’s best stat at full value, and a carried stat sets a floor. Quest Hauls (up to +3) also pass down through the average. The block hash picks each egg, so no climb is certain.</p></div></details>';
     /* the pink bar: shown while requests wait and the Asking you shelf is not the one on screen */

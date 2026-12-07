@@ -44,7 +44,10 @@
     return '<div class="mm-bar" aria-hidden="true">' + seg.map(function (s) { return '<i style="width:' + s[0].toFixed(1) + '%;background:' + s[1] + '"></i>'; }).join('') + '</div>' +
       '<div class="mm-odds">' + seg.map(function (s) { return Math.round(s[0]) + '% ' + esc(s[2]); }).join(' · ') + ' egg</div>'; }
   function spLine(od) { return od.sp.map(function (q) { return esc(q[0]) + ' ' + (q[1] === 100 ? '100' : q[1] < 10 ? q[1].toFixed(1) : Math.round(q[1])) + '%'; }).join(', '); }
-  function sprite(c, p, w) { try { var R = window.V2Render; if (!R || !R.petFrames) return; R.animate ? R.animate(c, R.petFrames(p, w, { noHunger: true })) : null; } catch (e) { } }
+  /* resting-pets-fast (Dec 7 2026, "Show all 100 resting pets" froze 8 s at phone speed on a 100,000-pet wallet): each picture is drawn when its
+   * canvas scrolls near the screen, a few per task, and hybrids in the picture worker (V2Render.lazy). Same animated pictures. */
+  function sprite(c, p, w) { try { var R = window.V2Render; if (!R || !R.petFrames) return; var make = function () { return R.petFrames(p, w, { noHunger: true }); };
+    if (R.lazy) R.lazy(c, make); else if (R.animate) R.animate(c, make()); } catch (e) { } }
   function css() { if (document.getElementById('mmCss')) return; var s = document.createElement('style'); s.id = 'mmCss'; s.textContent =
     '#mmSheet{background:#1b1430;border:3px solid #000;border-radius:12px;box-shadow:4px 4px 0 #000,0 0 0 2px #2aa8e0 inset;padding:12px;margin:10px 0;color:#fff;display:grid;gap:10px}' +
     '#mmSheet h3{font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.6;color:#7fd8ff;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:center}' +
@@ -98,7 +101,12 @@
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
   function dipRows(w) { var U = window.V2UI, V = window.V2Rules, ME = U && U.ME; if (!V || !V.dipInfo || !V.dipOn || !w || !w.pets || !ME) return null;
     var tip = (U.S && U.S().tip) || w.tip || 0, b = tip + 1; if (!V.dipOn(b)) return null;
-    var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {}, rows = [];
+    var pd = window.V2QuestClarity && V2QuestClarity.dipPending ? V2QuestClarity.dipPending() : {};
+    /* pair-pick-fast (Dec 7 2026): every Motel repaint asked dipInfo for each of my pets (~0.1 s at phone speed on 100,000 pets); the rows are
+     * kept per V2Own.stamp (owner, discards, pets changed in place), block and waiting dips. Callers get their own copy of the list. */
+    if (window.V2Own && V2Own.memo) return V2Own.memo(w, ME, 'dipRows|' + b + '|' + Object.keys(pd || {}).sort().join(','), function () { return dipRows0(w, U, V, ME, b, pd); }).slice();
+    return dipRows0(w, U, V, ME, b, pd); }
+  function dipRows0(w, U, V, ME, b, pd) { var rows = [];
     (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
       var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return; if (!I.why && !I.dipped && V.breedsLeft) { var BL = V.breedsLeft(p, b); if (BL && BL.on && !(BL.left > 0)) I = Object.assign({}, I, { why: 'breeding cap reached, a dip can\u2019t help' }); } /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so DIP ALL paid for pets that can never breed again */
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
