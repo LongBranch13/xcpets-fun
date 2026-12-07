@@ -213,6 +213,31 @@
    "use": "link preview card for every page",
    "by": "every page (og:image)"
   },
+  "img/places/poster-arena.png": {
+   "kind": "place",
+   "use": "home page Arena card: painted at once while the live scene loads",
+   "by": "css/front.css"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "place",
+   "use": "home page Cemetery card: painted at once while the live scene loads",
+   "by": "css/front.css"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "place",
+   "use": "home page Lair card: painted at once while the live scene loads",
+   "by": "css/front.css"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "place",
+   "use": "home page Gooby's Motel card: painted at once while the live scene loads",
+   "by": "css/front.css"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "place",
+   "use": "home page Spam City card: painted at once while the live scene loads",
+   "by": "css/front.css"
+  },
   "img/share-generic.png": {
    "kind": "share",
    "use": "link preview for a pet with no card yet",
