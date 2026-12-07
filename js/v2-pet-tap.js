@@ -44,7 +44,7 @@
       for (var i = 0; i < k; i++) { var f = d.createElement('span'); f.className = 'pt-fx'; f.textContent = i % 3 === 2 ? '✦' : '♥'; f.style.left = (ex - 8 + (Math.random() * 30 - 15)) + 'px'; f.style.top = (ey - 8) + 'px';
         f.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px'); f.style.color = i % 3 === 2 ? '#ffe27a' : i % 2 ? '#ff8fd8' : '#ff4f7a'; f.style.animationDelay = (i * 0.04) + 's'; box.appendChild(f); setTimeout(f.remove.bind(f), 1300); }
       Array.prototype.forEach.call(box.querySelectorAll('.pt-pop'), function (o) { o.remove(); }); var pop = d.createElement('span'); pop.className = 'pt-pop'; pop.textContent = combo >= 10 ? 'MAXIMUM VIBES' : combo > 1 ? '+1 ♥ x' + combo : '+1 ♥'; box.appendChild(pop); setTimeout(pop.remove.bind(pop), 900); }
-    if (S) try { if (combo >= 10 && S.reveal) S.reveal(3); else if (S.blip) S.blip(); } catch (er) { }
+    if (S) try { if (combo >= 10 && S.reveal) S.reveal(3); else if (combo === 1 && S.call && p) S.call(p.species); else if (S.blip) S.blip(); /* Dec 6 2026: the first pet of a combo is the pet's own call */ } catch (er) { }
     var L = SAY.any; if (p) { if (p.stage >= 5 || p.mythicCare) L = SAY.mythic.concat(L); else if (p.hungry) L = SAY.hungry.concat(SAY.hungry, L); var sp = String(p.species || '').replace(/^hyb3?:([a-z]+).*/, '$1'); if (SAY[sp]) L = SAY[sp].concat(SAY[sp], L); }
     if (combo >= 3) L = SAY.combo; say(box, combo >= 10 ? 'MAXIMUM VIBES' : pick(L));
     var c = box.querySelector('.pt-count'); if (c) c.textContent = '♥ ' + n.toLocaleString('en-US'); }

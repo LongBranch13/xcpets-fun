@@ -30,4 +30,10 @@ assert.ok(/^📖 My XCPETS Petdex: 7\/10 \(70%\)/.test(t)); assert.ok(t.includes
 assert.ok(!/\bA\b/.test(t.split('\n').slice(1).join(' ')), 'no address in the share text');
 const none = P.compute(w, '', MAIN); assert.strictEqual(none.got, 0);
 assert.strictEqual(P.rankOf(100), 'PETDEX GOD'); assert.strictEqual(P.rankOf(0), 'Egg Sniffer');
+/* badges (Dec 6 2026): a mastered row is a badge; the closest unearned one is "next"; nothing for a wallet with no pets */
+const B = P.badges(x);
+assert.deepStrictEqual(B.got.map(b => b.id), ['row-pepe'], 'only the mastered Pepe row earns a badge');
+assert.strictEqual(B.got[0].name, 'PEPE MASTER');
+assert.ok(B.next && B.next.id === 'legends' && B.next.have === 1 && B.next.of === 2, 'next badge = the closest one (Legends 1 of 2, ahead of Wojak 1 of 3)');
+assert.ok(!P.badges(none).got.length, 'no pets, no badges');
 console.log('petdex-test: all checks pass');
