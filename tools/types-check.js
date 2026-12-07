@@ -19,11 +19,11 @@ const ROOT = path.resolve(__dirname, '..'), DIR = path.join(__dirname, 'types');
 const BASE = path.join(DIR, 'baseline.json'), PIN = { typescript: '5.9.3', '@types/node': '22.20.7' };
 
 /* tsc's plain output -> [{file, line, col, code, msg}] (continuation lines that explain a warning are skipped) */
-function parse(text) {
-  const out = [];
+function parse(text, root) {
+  const out = [], rel = root ? String(root).replace(/\\/g, '/').replace(/\/?$/, '/') : null;
   String(text).split(/\r?\n/).forEach(l => {
     const m = /^(\S[^(]*)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(l);
-    if (m) out.push({ file: m[1].replace(/\\/g, '/'), line: +m[2], col: +m[3], code: m[4], msg: m[5] });
+    if (m) out.push({ file: m[1].replace(/\\/g, '/'), line: +m[2], col: +m[3], code: m[4], msg: rel ? m[5].split(rel).join('') : m[5] }); /* wording names files by full path: keep it the same on every machine */
   });
   return out;
 }
@@ -63,7 +63,7 @@ function run() {
   if (!tsc || !roots) { console.error('types-check: no checker found. Run: node tools/types-check.js --install'); process.exit(2); }
   const t0 = Date.now();
   const r = cp.spawnSync(process.execPath, [tsc, '-p', path.join(DIR, 'tsconfig.json'), '--pretty', 'false', '--typeRoots', roots], { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20 });
-  const text = (r.stdout || '') + (r.stderr || ''), list = parse(text);
+  const text = (r.stdout || '') + (r.stderr || ''), list = parse(text, ROOT);
   if (r.status !== 0 && !list.length) { console.error(text.slice(0, 4000)); console.error('types-check: the checker itself failed'); process.exit(2); }
   return { list, ms: Date.now() - t0 };
 }

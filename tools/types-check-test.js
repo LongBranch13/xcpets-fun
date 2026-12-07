@@ -20,6 +20,8 @@ const list = T.parse(out);
 ok(list.length === 3, 'reads 3 warnings, skips explanation lines (' + list.length + ')');
 ok(list[0].file === 'js/a.js' && list[0].line === 3 && list[0].code === 'TS2304', 'file, line and kind');
 ok(list[2].file === 'js/b.js', 'Windows slashes become /');
+const abs = T.parse("tools/x.js(8,2): error TS2306: File '/home/a/repo/js/v2-art.js' is not a module.", '/home/a/repo')[0];
+ok(abs.msg === "File 'js/v2-art.js' is not a module.", 'full paths in the wording become repo paths (same key on every machine)');
 
 /* 2. ratchet */
 const base = T.tally(list);

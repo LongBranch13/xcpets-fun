@@ -1582,10 +1582,10 @@
   "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
  },
  "tools/sync-server/snapshot.js": {
-  "TS2306 File '/home/user/xcpets-fun/js/v2-art.js' is not a module.": 1
+  "TS2306 File 'js/v2-art.js' is not a module.": 1
  },
  "tools/sync-server/split.js": {
-  "TS2306 File '/home/user/xcpets-fun/js/v2-art.js' is not a module.": 1,
+  "TS2306 File 'js/v2-art.js' is not a module.": 1,
   "TS2339 Property 'addr' does not exist on type '{ address: string; amount: any; }'.": 1,
   "TS2339 Property 'source' does not exist on type '{ address: string; amount: any; }'.": 1,
   "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
