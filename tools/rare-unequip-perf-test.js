@@ -163,8 +163,10 @@ const INIT = `(() => {
       if (window.V2Dress) V2Dress.open(pid);
       await new Promise(r => setTimeout(r, 50));
       const before = window.V2Rules.wornOf(V2UI.world(), pid).map(g => g.slot + ':' + g.gid);
-      const btn = document.querySelector('#dzModal [data-off]');
-      const slot = btn ? btn.getAttribute('data-off') : '';
+      /* Dec 7 2026 (easy Swap / Take off): once wearing for real is open, ✕ Take off ([data-offr]) shows the slot empty in the mirror and the
+       * foot offers the one take-off burn; it moves nothing until that burn confirms. Before the gate it is the free local Take off ([data-off]). */
+      const btn = document.querySelector('#dzModal [data-offr]') || document.querySelector('#dzModal [data-off]');
+      const real = !!(btn && btn.hasAttribute('data-offr')), slot = btn ? btn.getAttribute(real ? 'data-offr' : 'data-off') : '';
       window.__replays = 0; window.__long.length = 0;
       const t0 = performance.now();
       if (btn) btn.click();
@@ -172,6 +174,7 @@ const INIT = `(() => {
       const delays = [];
       for (let i = 0; i < 3; i++) { const a = performance.now(); await new Promise(r => setTimeout(r, 0)); delays.push(Math.round(performance.now() - a)); }
       const afterOne = window.V2Rules.wornOf(V2UI.world(), pid).map(g => g.slot + ':' + g.gid);
+      const row = document.querySelector('#dzModal .dz-row[data-sl="' + slot + '"]'), realOk = real && !!row && /Nothing/.test(row.innerText) && !!document.querySelector('#dzModal [data-realoff]') && afterOne.length === before.length;
       const ops = V2UI.S().ops.length;
       /* Unequip all: the same Yes button as the pet's gear box */
       if (window.V2Dress) V2Dress.close();
@@ -188,7 +191,7 @@ const INIT = `(() => {
       for (let i = 0; i < 3; i++) { const a = performance.now(); await new Promise(r => setTimeout(r, 0)); d2.push(Math.round(performance.now() - a)); }
       const left = window.V2Rules.wornOf(V2UI.world(), pid).map(g => g.gid);
       return {
-        pid: pid, slot: slot, before: before.length, afterOne: afterOne.length, tookSlot: before.some(s => s.indexOf(slot + ':') === 0) && !afterOne.some(s => s.indexOf(slot + ':') === 0),
+        pid: pid, slot: slot, before: before.length, afterOne: afterOne.length, tookSlot: real ? realOk : before.some(s => s.indexOf(slot + ':') === 0) && !afterOne.some(s => s.indexOf(slot + ':') === 0), real: real,
         oneMs: oneMs, oneDelay: Math.max(0, ...delays), oneReplay: window.__replays, oneLong: (window.__long || []).reduce((a, b) => Math.max(a, b), 0),
         allBtn: !!allBtn, allMs: allMs, allDelay: Math.max(0, ...d2), allReplay: window.__replays, allLong: (window.__long || []).reduce((a, b) => Math.max(a, b), 0),
         left: left.length, ops: ops, opsNow: V2UI.S().ops.length
@@ -198,7 +201,7 @@ const INIT = `(() => {
     console.log('MEASURE unequip 1280', JSON.stringify(gear));
     F = await desk.page.evaluate(WC.PAGE); console.log('MEASURE page %sx slower than quiet (time caps grow with it)', F.toFixed(1));
     ok(gear.before >= 2, 'pet #' + gear.pid + ' started with worn gear (' + gear.before + ')');
-    ok(gear.tookSlot, 'one Take off cleared slot ' + gear.slot);
+    ok(gear.tookSlot, gear.real ? 'one Take off shows slot ' + gear.slot + ' empty and offers the take-off burn (nothing moves before it confirms)' : 'one Take off cleared slot ' + gear.slot);
     ok(gear.oneMs < WC.capAt(1000, F), 'one Take off under 1s (' + gear.oneMs + 'ms, was 57112ms)');
     ok(gear.oneReplay === 0, 'one Take off did not replay the chain');
     ok(gear.oneDelay < WC.capAt(3000, F), 'page accepts input after one Take off (' + gear.oneDelay + 'ms)');
@@ -230,7 +233,7 @@ const INIT = `(() => {
       if (window.V2View && V2View.mark) V2View.mark();
       const only = !!(V2UI.viewOnly && V2UI.viewOnly());
       if (window.V2Dress) V2Dress.open(pid);
-      const btn = document.querySelector('#dzModal [data-off]');
+      const btn = document.querySelector('#dzModal [data-offr]') || document.querySelector('#dzModal [data-off]');
       if (btn) btn.click();
       if (window.V2Dress) V2Dress.close();
       const after = V2UI.S().ops.length, worn2 = window.V2Rules.wornOf(V2UI.world(), pid).length;
