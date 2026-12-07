@@ -51,7 +51,9 @@
         var ms = isFinite(s) && ra !== null ? s * 1000 : ra ? Math.max(0, Date.parse(ra) - Date.now()) : 2000 * (n + 1); if (url.indexOf(API) === 0) xcUntil = Math.max(xcUntil, Date.now() + Math.min(ms || 1000, 4000)); return wait(Math.min(ms || 1000 * (n + 1), PATIENT ? 60e3 : 4000)).then(function () { return getJ0(url, n + 1); }); }
       if (r.status === 404) { var e = new Error('DEX API 404'); e.status = 404; throw e; }
       if (!r.ok) return r.text().then(function (t) { return t; }, function () { return ''; }).then(function (t) { var m = ''; try { var jj = JSON.parse(t); m = jj && (jj.error || jj.message) || ''; if (typeof m !== 'string') m = JSON.stringify(m); } catch (x) { } /* api-hardening: say what the node said (400 = bad request, the same on every node) */
-        var e4 = new Error('DEX API ' + r.status + (r.status === 400 ? ' (request rejected)' : '') + (m ? ': ' + String(m).replace(/\s+/g, ' ').slice(0, 200) : '')); e4.http = r.status; throw e4; /* .http, not .status: callers treat .status as 404-only */ }); return r.json(); }).then(function (j) { memPut(url, j); return j; }); }
+        var e4 = new Error('DEX API ' + r.status + (r.status === 400 ? ' (request rejected)' : '') + (m ? ': ' + String(m).replace(/\s+/g, ' ').slice(0, 200) : '')); e4.http = r.status; throw e4; /* .http, not .status: callers treat .status as 404-only */ });
+      /* stalled body (Dec 7 2026, soak robot): the limit above ends when the headers arrive; a reply whose body stopped mid-way never ended. The body gets its own limit */
+      var tb = ac ? setTimeout(function () { ac.abort(); }, Math.max(REQ_MS, 60000)) : 0; return r.json().then(function (v) { clearTimeout(tb); return v; }, function (e) { clearTimeout(tb); throw e; }); }).then(function (j) { memPut(url, j); return j; }); }
   /* Read-only GETs try the HTTPS cache first (CFG.read: node.xcpets.fun/v2, then the two public Core nodes).
    * Composing and signing stay on composeList and never use this list. One node per paginated list (cursors belong to one node).
    * api.xcp.fun is not a read. Same JSON from every node, so the replay input is unchanged. */

@@ -109,6 +109,26 @@ const CH = require('./sync-server/checker');
   const F = D + 60, s5 = stateAt(F), loads2 = I._CK.loads; I.ckTick(s5, data, ROOT); await idle();
   ok(I._CK.loads === loads2 + 1 && I._CK.tip === F, 'a long jump reloads the check world (' + D + ' -> ' + F + ')');
   await compare(s5, fullAt(F), A, wA, 'after a reload, a page still on ' + A);
+  /* Dec 7 2026 (soak robot: every open tab stuck on its load block for hours): a NEW check process (a restart, a crash, a stop for a build's
+   * memory) starts from the notes kept on disk, so pages painted from an older published world are still answered, never 'too old' */
+  ok(fs.existsSync(path.join(data, 'live-notes.txt')), 'the notes are kept on disk');
+  I.ckStop('paused');
+  const G = F + 2, s6 = stateAt(G); I.ckTick(s6, data, ROOT); await idle();
+  ok(I._CK.state === 'ready' && I._CK.tip === G, 'a new check process loaded the newest world and replayed to ' + G);
+  const fG = fullAt(G);
+  await compare(s6, fG, A, wA, 'after a new check process, a page still on ' + A);
+  await compare(s6, fG, D, wD, 'after a new check process, a page on ' + D);
+  ok((await I.ckMine(s6, wallets[0], A - 1)).floor === A, 'the oldest block the notes cover survives the new process');
+  /* notes for other rules, a cut file or a bad line are never used: the new process starts its notes at its own world */
+  const CHK = require('./sync-server/checker'), nf = path.join(data, 'live-notes.txt'), full = fs.readFileSync(nf, 'utf8'), L = CHK._LIVE;
+  const tryRestore = (text, rs) => { fs.writeFileSync(nf + '.t', text); const keep = L.m; L.m = new Map(); const got = CHK._liveRestore(nf + '.t', rs); const n = L.m.size; L.m = keep; return got && n > 0; };
+  ok(tryRestore(full, rsig) === true, 'the saved notes read back');
+  ok(tryRestore(full, 'other-rules') === false && tryRestore(full.slice(0, full.length - 40), rsig) === false && tryRestore(full.replace(/\n[^\n]*\n/, '\nbad line\n'), rsig) === false, 'notes for other rules, a cut file or a bad line are refused');
+  /* a pet name with a tab or a line break survives the file */
+  { const keep = L.m, keepR = L.rsig; L.m = new Map([[1, ['a\tb\nc', 5, 4, 'x', 4]], [2, ['"q', 6, 6, 'y', 6]]]); L.rsig = 'r'; L.floor = 4; L.tip = 6; CHK._liveFile(nf + '.t'); CHK._liveSave(true);
+    L.m = new Map(); const got = CHK._liveRestore(nf + '.t', 'r'); const a = L.m.get(1), b = L.m.get(2);
+    ok(got && a && a[0] === 'a\tb\nc' && a[1] === 5 && a[2] === 4 && a[3] === 'x' && a[4] === 4 && b && b[0] === '"q', 'pet names with tabs, line breaks or quotes read back the same');
+    L.m = keep; L.rsig = keepR; CHK._liveFile(''); }
   /* 3. a build runs: the check service stays up and advances while there is room, and steps aside when memory is tight */
   ok(I.ckBuildRoom() === true, 'with room for a build, the check service is kept');
   I._snap.running = true;

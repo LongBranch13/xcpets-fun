@@ -40,9 +40,11 @@
       if (!r) throw new Error('lookup');
       if (r.status === 404) return { bytes: 0, json: null, missing: true, files: 1 };
       if (!r.ok) throw new Error('lookup ' + r.status);
+      t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 30000) : null; /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
       return r.arrayBuffer().then(function (buf) {
+        if (t) clearTimeout(t);
         return { bytes: buf.byteLength, json: JSON.parse(new TextDecoder().decode(buf)), missing: false, files: 1 };
-      });
+      }, function (e) { if (t) clearTimeout(t); throw e; });
     }, function (e) { if (t) clearTimeout(t); throw e; });
   }
   function folderOf(opts) {
