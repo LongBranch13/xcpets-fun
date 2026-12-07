@@ -38,7 +38,10 @@ let bad = 0; const log = (...a) => console.log(a.join(' ')), fail = (...a) => { 
   if (!opened) fail('no raisable grave among', ids.join(','));
   else { log(at(), 'grave #' + opened + ' open:', ((await pg.textContent('.cl-raise').catch(() => '')) || '').replace(/\s+/g, ' ').slice(0, 260));
     await pg.screenshot({ path: path.join(SHOTS, '2-grave.png') });
-    const tap = async (sel, nth) => { const els = await pg.$$(sel), el = els[Math.min(nth || 0, els.length - 1)]; if (!el) { fail('nothing to press:', sel); return false; }
+    /* a confirmed moment plays over the page (js/v2-cem-anim.js, "Tap to skip"); a fresh browser sees the last ~3 days of them in a row.
+     * Tap through them like a player before pressing anything (Dec 7 2026: the probe waited 20 s behind a Mythic meal and failed). */
+    const skipMoments = async () => { for (let k = 0; k < 40; k++) { const ov = await pg.$('.ca-ov'); if (!ov) return; log(at(), 'skipped a moment:', String((await ov.textContent().catch(() => '')) || '').split(/\s+/).join(' ').slice(0, 70)); await ov.click({ timeout: 3000 }).catch(() => {}); await pg.waitForTimeout(600); } };
+    const tap = async (sel, nth) => { await skipMoments(); const els = await pg.$$(sel), el = els[Math.min(nth || 0, els.length - 1)]; if (!el) { fail('nothing to press:', sel); return false; }
       const t = Date.now(); try { await el.click({ timeout: 20000 }); log(at(), 'pressed', sel, (Date.now() - t) + ' ms'); return true; }
       catch (e) { const who = await el.evaluate(x => { const r = x.getBoundingClientRect(), o = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return x.outerHTML.slice(0, 80) + ' | at its centre: ' + (o ? o.tagName + '#' + o.id + '.' + o.className + ' ' + (o.textContent || '').slice(0, 60) : 'nothing') + ' | box ' + [r.left, r.top, r.width, r.height].map(Math.round); });
         const lt = await pg.evaluate(() => (window.__lt || []).slice(-8)); fail('could not press', sel, 'in 20 s:', who, '| last long tasks', JSON.stringify(lt)); await pg.screenshot({ path: path.join(SHOTS, 'press-fail.png') }); return false; } };
