@@ -121,6 +121,7 @@
     '.pn-seat.pn-new{animation:pnPulse .9s ease-in-out 4;border-color:#f3dfa0}.pn-seat.pn-focus{outline:2px solid #f3dfa0;outline-offset:3px}' +
     '.pn-scroll .pn-line{opacity:0}.pn-scroll .pn-line.on{opacity:1;transition:opacity .4s ease}' +
     '.pn-bard.pn-sing canvas{box-shadow:0 0 16px #f3dfa0}.pn-hold{font-style:italic}' +
+    '.pn-how{background:#1a0d1f;border:1px solid #3d4268;border-radius:10px;padding:8px 14px;margin:14px 0 4px;color:#d8d4ee}.pn-how summary{cursor:pointer;font-weight:700;color:#f3dfa0}.pn-how ol{margin:6px 0;padding-left:22px}.pn-how li{margin:2px 0}.pn-how a{color:#b7a6ff}.pn-mine{color:#f3ecff;font-weight:600}' +
     '.pn-chal-box{background:#2a1530;border:2px solid #c0504d;border-radius:10px;padding:10px 14px;margin:8px 0 12px;color:#f3dfe0}.pn-chal-box select{font:inherit;margin-left:4px}.pn-seat .pn-chal{margin-top:8px;padding:5px 10px;font-size:13px;border-color:#ff8a8a;color:#ffd0d0}' +
     '.pn-dlg{position:fixed;inset:0;background:rgba(5,3,15,.78);display:flex;align-items:center;justify-content:center;z-index:9000;padding:16px}.pn-dlg-in{background:#171a2a;border:3px solid #f3dfa0;border-radius:12px;max-width:460px;width:100%;padding:16px 18px;color:#e6e3f5;max-height:90vh;overflow:auto}.pn-dlg-in h3{margin:0 0 10px;color:#f3dfa0}' +
     '.pn-vs{display:flex;align-items:center;justify-content:space-around;text-align:center;margin:8px 0}.pn-vs canvas{width:96px;height:96px;image-rendering:pixelated;background:#1b1f2e;border-radius:8px}.pn-vs-x{font-size:26px;font-weight:800;color:#ff8a8a}.pn-why{color:#ffb4a8;font-weight:700}.pn-dlg-btns{text-align:right}.pn-x[disabled]{opacity:.5;cursor:not-allowed}' +
@@ -141,6 +142,27 @@
   /* ?demo=1: one example seat battle between two example seats, so Homer's battle songs can be previewed (never on the chain) */
   function demoBattles(seats) { if (!seats || seats.length < 8) return []; return [{ n: 1, seat: 3, winner: seats[7].petId, loser: seats[2].petId, block: 978123, tx: 'demob1', demo: true }]; }
   function godPet(seat, w) { var p = w.byId[seat.petId]; if (!p) return null; if (!seat.demo) return p; return Object.assign(Object.create(Object.getPrototypeOf(p)), p, { mythicGod: { seat: seat.n, block: seat.block }, zombie: null, dead: false, stage: 5 }); }
+  /* HOW TO GET A SEAT (Dec 6 2026, playthrough audit: "no 'how does my Mythic get a seat' path, a spectator page"). The road is V2MgRoad.STEPS
+   * (the same copy as the pet card's road panel) and every number is the rules' own (V2Rules.MG); what a Mythic needs to be eaten is the rules'
+   * mgEdibleWhy. "Your best" walks only this wallet's pets (V2Own.ownerPets) once per page paint, and asks mgEdibleWhy for its strongest Mythics only. */
+  function howTo(w, ME, b) { var M = V.MG || {}, Rd = window.V2MgRoad, days = function (n) { return Math.round(n / 144); }, steps = (Rd && Rd.STEPS) || [];
+    var h = '<details class="pn-how"' + ((V.mgSeatsLeft ? V.mgSeatsLeft(w) : 1) > 0 ? ' open' : '') + '><summary>🌕 How to get a seat</summary><p class="small">A seat goes to a Mythic God. One of your Mythics becomes a God on this road:</p><ol class="small">' +
+      steps.map(function (s) { return '<li><b>' + esc(s.t) + '</b>: ' + esc(s.d) + '</li>'; }).join('') + '</ol>' +
+      '<p class="small">The zombie can eat a Mythic you have held ' + days(M.HOLD) + ' days or more that is not a 1 of 1 or edition, not tokenized, not listed in the shop, not in Cold Storage, not on a quest or in an open fight, and not ticked 🛡️ Safe. One unleash per wallet every ' + days(M.WALLET_GAP) + ' days. Gods sit in the order they rise; once all ' + fmt(M.SEATS) + ' seats are taken, a new God has to win one in a seat battle.</p>';
+    return h + mineLine(w, ME, b) + '</details>'; }
+  function mineLine(w, ME, b) { if (!ME || !window.V2Own) return ''; var P = V2Own.ownerPets(w, ME), Rd = window.V2MgRoad, gods = [], road = [], myth = [];
+    for (var i = 0; i < P.length; i++) { var p = P[i]; if (!p || p.owner !== ME || p.released || p.community) continue;
+      if (p.mythicGod) { gods.push(p); continue; }
+      var st = null; if (Rd && (p.mgDead || (p.zombie && !p.zombie.end && p.feral))) { try { st = Rd.state(w, p, ME, b); } catch (e) { st = null; } } if (st && !st.done && st.step >= 1) { road.push({ p: p, st: st }); continue; }
+      if (!p.dead && !p.zombie && V.isMythic && V.isMythic(p)) myth.push(p); }
+    var a = function (p) { return '<a href="pet.html?id=' + p.id + '">' + esc(p.name || ('#' + p.id)) + ' #' + p.id + '</a>'; };
+    if (gods.length) { var g = gods[0]; return '<p class="pn-mine">Your God ' + a(g) + (g.mythicGod.seat ? ' sits in Seat ' + MGd().ROMAN[g.mythicGod.seat - 1] + '.' : ' has no seat yet: challenge a throne above.') + '</p>'; }
+    if (road.length) { road.sort(function (x, y) { return y.st.step - x.st.step; }); var r = road[0], S = (Rd.STEPS[r.st.step] || {});
+      return '<p class="pn-mine">On the road: ' + a(r.p) + ' is at step ' + (r.st.step + 1) + ' of ' + Rd.STEPS.length + (S.t ? ' (' + esc(S.t) + ')' : '') + '. Open it for the next burn.</p>'; }
+    if (!myth.length) return '<p class="pn-mine">You have no Mythic yet. Keep feeding a pet: at Mythic care it is a Mythic. <a href="play.html">Play ▸</a></p>';
+    myth.sort(function (x, y) { return V.petPower(y) - V.petPower(x) || x.id - y.id; });
+    var best = myth[0], why = null, ready = null; for (var k = 0; k < myth.length && k < 24; k++) { var wy = null; try { wy = V.mgEdibleWhy ? V.mgEdibleWhy(w, myth[k], ME, b) : null; } catch (e) { wy = null; } if (k === 0) why = wy; if (!wy) { ready = myth[k]; break; } }
+    return '<p class="pn-mine">Your best Mythic: ' + a(best) + ' (⚡ ' + fmt(V.petPower(best)) + ' power)' + (!why ? ': ready for the road (a feral zombie of yours can eat it).' : ': not yet, ' + esc(why) + '.' + (ready ? ' Ready now: ' + a(ready) + '.' : '')) + '</p>'; }
   function page(ctx) { var w = ctx.w, R = ctx.R, sa = ctx.shortAddr || function (a) { return String(a).slice(0, 8) + '…'; }, root = document.getElementById('pantheon'), G = MGd(); if (!root || !G) return; css();
     var P = V.mgPantheon(w), demo = /[?&]demo=1\b/.test(location.search) && !P.seats.length, seats = demo ? demoSeats(w, 10) : P.seats, b = (w.tip || 0) + 1, on = V.mgOn ? V.mgOn(b) : false;
     var wantCer = /[?&]ceremony=1(?:&|$)/.test(location.search), href0 = hashRef();
@@ -171,14 +193,23 @@
       addSong('usurp-' + k, { title: 'The Usurper: ' + pname(w, B.winner) + ', ' + G.seatTitle(B.seat), kind: 'usurp', lines: function () { return usurpSong(B, w); } }); });
     laments.forEach(function (m) { addSong('lament-' + m.mythic, { title: 'The Lament of ' + pname(w, m.mythic), kind: 'lament', lines: function () { return lament(m, w); } }); });
     function li(key, label) { return '<li id="song-' + key + '"><a data-song="' + key + '">' + label + '</a></li>'; }
-    h += '</div><h2 id="odyssey" class="meme sec">📜 The Pantheon Odyssey</h2><p class="pn-sub">Sung by Homer Pepe, community pet #5, on his golden lyre. A new book for every Mythic God that takes a seat, a song for every God that falls from one and for the God who takes its place, and a lament for every Mythic that turned to dust at the gate. Tap a song and Homer sings it.</p>' +
+    h += '</div>' + (demo ? '' : howTo(w, ME, b)) + '<h2 id="odyssey" class="meme sec">📜 The Pantheon Odyssey</h2><p class="pn-sub">Sung by Homer Pepe, community pet #5, on his golden lyre. A new book for every Mythic God that takes a seat, a song for every God that falls from one and for the God who takes its place, and a lament for every Mythic that turned to dust at the gate. Tap a song and Homer sings it.</p>' +
       '<div class="pn-ody"><div class="pn-bard"><canvas width="120" height="68" id="pnBard" class="pn-stage" role="img" aria-label="Homer Pepe on his stage with a golden lyre"></canvas><div class="pn-bard-cap">Homer Pepe, the bard ' + (window.V2Sfx && V2Sfx.toggle ? V2Sfx.toggle('pn-snd') : '') + '</div></div><div class="pn-scroll" id="pnScroll"></div></div>' +
       '<div class="pn-songs"><div><h3>📖 Books of the seats</h3><ol class="pn-books">' + li('prologue', '<b>Prologue</b>: ' + esc(SONGS.prologue.title.replace(/^Prologue: /, ''))) +
       (seats.length ? seats.map(function (s) { return '<li id="book-' + s.n + '"><a data-song="book-' + s.n + '"><b>Book ' + G.ROMAN[s.n - 1] + '</b>: ' + esc(G.seatTitle(s.n)) + '</a> · ' + esc(s.name || ('#' + s.petId)) + '</li>'; }).join('') : '<li class="pn-none">No book yet: the first Mythic God has not taken its seat.</li>') + '</ol></div>' +
       '<div><h3>⚔️ Songs of the seat battles</h3><ol class="pn-books">' + (battles.length ? battles.map(function (B, i) { var k = B.n || (i + 1); return li('fall-' + k, '💔 ' + esc(SONGS['fall-' + k].title)) + li('usurp-' + k, '👑 ' + esc(SONGS['usurp-' + k].title)); }).join('') : '<li class="pn-none">When all 21 thrones are full, a new God can fight a seated God for its throne. Homer will sing of the God that falls and the God that takes its place.</li>') + '</ol></div>' +
       '<div><h3>🕯️ Laments</h3><ol class="pn-books">' + (laments.length ? laments.map(function (m) { return li('lament-' + m.mythic, esc(SONGS['lament-' + m.mythic].title)); }).join('') : '<li class="pn-none">' + (ready ? 'No Mythic has turned to dust at the gate.' : 'Reading the graves from the chain…') + '</li>') + '</ol></div></div>';
     root.innerHTML = h;
-    try { if (window.V2PantheonScene) V2PantheonScene.set({ w: w, seats: seats.map(function (s) { return { n: s.n, petId: s.petId, name: s.name, pet: godPet(s, w) }; }) }); } catch (e) { } /* living-scenes: the thrones at the top */
+    /* the Gods' pictures: the thrones at the top (living-scenes) and each seat card. Dec 7 2026 (Jake: "cant see any pet art in pantheon"): a fast
+     * world holds only the viewer's own pets, so other wallets' Gods were missing and every seat and throne drew empty. Load the missing Gods
+     * (V2Split.ensurePet + dress, like the Motel and the war), then draw again. */
+    function drawGods(w) {
+      try { if (window.V2PantheonScene) V2PantheonScene.set({ w: w, seats: seats.map(function (s) { return { n: s.n, petId: s.petId, name: s.name, pet: godPet(s, w) }; }) }); } catch (e) { }
+      root.querySelectorAll('canvas[data-seat]').forEach(function (c) { var s = seats[+c.dataset.seat - 1], p = s && godPet(s, w); if (!p) return; try { var fr = R.petFrames(p, w); R.animate(c, fr); } catch (e) { if (window.console) console.warn('pantheon seat', e); } }); }
+    drawGods(w);
+    var godsAway = seats.map(function (s) { return s.petId; }).filter(function (id) { var p = w.byId[id]; return !(p && p.art); }), SP = window.V2Split;
+    if (godsAway.length && SP && SP.ensurePet) Promise.all(godsAway.map(function (id) { return SP.ensurePet(id).catch(function () { return null; }); }))
+      .then(function () { return SP.dress ? SP.dress(godsAway) : 0; }).then(function () { var w2 = (ctx.M && ctx.M.world && ctx.M.world()) || w; if (root.isConnected) drawGods(w2); }, function () { });
     var rev = 0, locked = false, cur = null, stage = null;
     try { stage = window.V2HomerStage ? V2HomerStage.mount(document.getElementById('pnBard')) : null; } catch (e) { stage = null; }
     if (!stage) { var bc = document.getElementById('pnBard'); try { if (window.HomerSprite) { bc.width = 32; bc.height = 32; R.animate(bc, HomerSprite.frames(4, [27, 31, 46])); } } catch (e) {} }
@@ -230,7 +261,6 @@
         V2Wallet.send({ tag: plan.tag, amount: plan.amount, petId: gid, label: 'seat battle for Seat ' + G.ROMAN[n - 1] }, ME).then(function () { d.querySelector('.pn-dlg-in').innerHTML = '<h3>⚔️ Challenge sent!</h3><p>The battle is fought in the block your burn lands in. Check back here in a few minutes: the seat shows the winner, and if your God wins, Homer sings The Usurper.</p><p class="pn-dlg-btns"><button type="button" class="pn-x pn-no">OK</button></p>'; d.querySelector('.pn-no').onclick = function () { d.remove(); }; },
           function (e) { yes.disabled = false; yes.textContent = '⚔️ Challenge · ' + fmt(plan.amount) + ' XCPETS'; var p0 = document.createElement('p'); p0.className = 'pn-why'; p0.textContent = 'Not sent: ' + ((e && e.message) || e); yes.parentNode.parentNode.insertBefore(p0, yes.parentNode); }); };
       try { yes.focus(); } catch (e) { } }
-    root.querySelectorAll('canvas[data-seat]').forEach(function (c) { var s = seats[+c.dataset.seat - 1], p = s && godPet(s, w); if (!p) return; try { var fr = R.petFrames(p, w); R.animate(c, fr); } catch (e) { if (window.console) console.warn('pantheon seat', e); } });
     window.addEventListener('hashchange', function () { if (!locked) goHash(hashRef()); });
     if (!queue.length) { setTimeout(function () { if (!locked) goHash(hashRef()); }, 120); return; }
     if (root.getAttribute('data-pn-arm') === '1') return; root.setAttribute('data-pn-arm', '1');

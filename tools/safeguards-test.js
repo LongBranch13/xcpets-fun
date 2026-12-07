@@ -49,7 +49,7 @@ fs.readdirSync(ROOT).filter(f => /\.html$/.test(f)).forEach(f => { const s = fs.
   if (isRedirect(s)) { ok(!/<script src=/.test(s) && /location\.replace\(/.test(s), f + ': redirect stub, no page scripts (the page it forwards to has the reporter)'); return; }
   ok((s.match(/<!--err-report-1102--><script>/g) || []).length === (pr ? 0 : 1), f + (pr ? ': practice page has no reporter (practice sends nothing anywhere)' : ': exactly one reporter'));
   /* maintenance.js is the one script that belongs before the prerender guard. The reporter still sits after that guard and before every other page script. */
-  if (!pr) { const rest = s.replace(/<script src="js\/maintenance\.js\?v=[^"]*"><\/script>/, ''); ok(rest.indexOf('<!--err-report-1102-->') > rest.lastIndexOf('<!--nav-cache-1102-->') && rest.indexOf('<!--err-report-1102-->') < rest.indexOf('<script src='), f + ': after the prerender guard, before any page script'); } });
+  if (!pr) { const rest = s.replace(/<script src="\/?js\/maintenance\.js\?v=[^"]*"><\/script>/, ''); ok(rest.indexOf('<!--err-report-1102-->') > rest.lastIndexOf('<!--nav-cache-1102-->') && rest.indexOf('<!--err-report-1102-->') < rest.indexOf('<script src='), f + ': after the prerender guard, before any page script'); } });
 /* 4. tie tag = real rules */
 const R = require('./lib/load-rules.js').load().V2Rules;
 if (R && R.deedTag) { const t = R.deedTag(53884, 'A15031558553763406198'), p = R.deedPlan(53884, 'A15031558553763406198');
@@ -57,18 +57,24 @@ if (R && R.deedTag) { const t = R.deedTag(53884, 'A15031558553763406198'), p = R
 /* 3. real pages in Chrome */
 (async () => {
   let chromium; try { chromium = require('playwright-core').chromium; } catch (e) { chromium = require('/usr/local/lib/pnpm/5/.pnpm/playwright-core@1.59.1/node_modules/playwright-core').chromium; }
-  const O = 'http://localhost:' + (process.env.XCPETS_TEST_PORT || 8099), b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
-  try { for (const p of ['/index.html', '/play.html', '/pet.html?id=5', '/shop.html', '/cemetery.html']) {
-      const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }), pg = await ctx.newPage(), errs = [], got = [];
+  /* Dec 7 2026: the reporter sends only from https://xcpets.fun and never from a robot (navigator.webdriver), so the pages are served at
+   * the real origin (no socket: serve-repo fulfils every request) with webdriver hidden; one robot load checks that it sends nothing.
+   * cemetery.html is opened as the classic page (?classic=1), since a plain visit goes on to the lean page. */
+  const O = 'https://xcpets.fun', b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  try { for (const p of ['/index.html', '/play.html', '/pet.html?id=5', '/shop.html', '/cemetery.html?classic=1', 'robot:/play.html']) {
+      const robot = /^robot:/.test(p), path_ = p.replace(/^robot:/, ''), want = path_.replace(/\?classic=1$/, '#C').split('?')[0].replace('#C', '?classic=1');
+      const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }), pg = await ctx.newPage(), errs = [], got = [];
+      if (!robot) await ctx.addInitScript(() => { try { Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true }); } catch (e) { } });
       pg.on('pageerror', e => errs.push(e.message));
       await pg.route(u => !u.href.startsWith(O + '/'), r => { const u = r.request().url(); if (u.startsWith(ER.URL)) { got.push(r.request().postData()); return r.fulfill({ status: 204, body: '' }); } return r.abort(); });
       await require('./lib/serve-repo.js')(pg, {}, O);
-      await pg.goto(O + p, { waitUntil: 'load', timeout: 60000 }); await pg.waitForTimeout(1500);
+      await pg.goto(O + path_, { waitUntil: 'load', timeout: 60000 }); await pg.waitForTimeout(1500);
       const own = errs.slice(); await pg.evaluate(() => { setTimeout(() => { throw new Error('safeguards-test boom bc1qfgqx0q3ptr6gfy38kn5ehs4dzfg06y7up328e0'); }, 0); Promise.reject(new Error('safeguards-test reject')); });
       await pg.waitForTimeout(1500);
       const bodies = got.map(x => { try { return JSON.parse(x); } catch (e) { return {}; } }), boom = bodies.find(x => /safeguards-test boom/.test(x.m || '')), rej = bodies.find(x => /safeguards-test reject/.test(x.m || ''));
       ok(!own.length, p + ': page throws nothing on load (' + own.slice(0, 2).join(' | ') + ')');
-      ok(boom && boom.k === 'error' && /<addr>/.test(boom.m) && !/bc1q/.test(JSON.stringify(bodies)) && boom.p === p.split('?')[0] && /^[0-9a-f]{10}$/.test(boom.b), p + ': thrown error reaches the collector, scrubbed (' + JSON.stringify(boom) + ')');
+      if (robot) { ok(!got.length, p + ': a robot (navigator.webdriver) sends nothing (' + got.length + ' sent)'); await ctx.close(); continue; }
+      ok(boom && boom.k === 'error' && /<addr>/.test(boom.m) && !/bc1q/.test(JSON.stringify(bodies)) && boom.p === want && /^[0-9a-f]{10}$/.test(boom.b), p + ': thrown error reaches the collector, scrubbed (' + JSON.stringify(boom) + ')');
       ok(rej && rej.k === 'rejection', p + ': unhandled rejection reaches the collector');
       await ctx.close(); } } finally { await b.close(); }
   console.log('safeguards-test: ' + pass + ' pass, ' + fail + ' fail'); process.exit(fail ? 1 : 0);

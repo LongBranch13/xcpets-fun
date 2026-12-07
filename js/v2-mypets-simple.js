@@ -16,7 +16,7 @@
   /** selHungry(): the checked pets for Feed selected (mine() already leaves out discarded pets; hidden list checked again below).
    *  mypets-species-filter (Oct 28 2026): while species are ticked, only the checked pets that are shown (UXB.shownSel) */
   function selHungry() { var d = D(), w = d && d.world && d.world(); if (!w || !d.mine) return { w: w, sel: [], hungry: [] };
-    var s0 = (d.S().sel || []).map(Number), s = new Set(window.UXB && UXB.shownSel ? UXB.shownSel(s0) : s0);
+    var s0 = (d.S().sel || []).map(Number), s = new Set(d.pickIds ? d.pickIds(w) : window.UXB && UXB.shownSel ? UXB.shownSel(s0) : s0); /* one-selected-set (Dec 7 2026): the same set as every bulk action */
     var me = window.V2UI && V2UI.ME, eo = V2Own.eatOpts && me ? V2Own.eatOpts(me) : undefined, sel = d.mine(w).filter(function (p) { return s.has(p.id) && !p.dead && !p.released; }); /* d.mine already leaves out the whole Discard pile (V2Own.inPile) */
     return { w: w, sel: sel, hungry: sel.filter(function (p) { return V2Own.canEat(p, me, eo); }) }; } /* discards-never-nag (Dec 4 2026): a pet being discarded is never fed */
   /* smooth-select (Nov 26 2026): this label re-planned the checked pets' meals after every page update (the count text is rewritten each time),

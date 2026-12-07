@@ -16,6 +16,8 @@ const EXEMPT = {
   '#bulkRow': 'it IS the pinned bar (v2-dock.js BARS)',
   '#ptDock': 'it IS a pinned bar (data-dock, pet page tabs)',
   '.fs-edge': 'Fire Sale glow along the bottom edge, pointer-events:none, nothing to cover',
+  '#v2bigwait': 'shown only while a big wallet waits for the game server, before any pet, pinned bar or sheet is on screen (js/v2-chain.js prepareOrWait)',
+  '#xcDock': 'the corner stack itself (js/v2-header.js, Dec 7 2026): it measures the same pinned bars and rises above them as a whole; its pieces turn rule 7 off so they are not lifted twice',
   '.cl-flash': 'lean Cemetery only (cemetery-lean.html): that page has no pinned bar and no js/v2-dock.js',
 };
 /* hidden while a sheet is open is not needed for these: they are part of, or answer, a sheet */

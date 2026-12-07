@@ -280,11 +280,24 @@
   /* the background rebuild for world() above: one at a time (workerReplay joins a running job with the same inputs), then the page's repaint hooks */
   var behindP = null;
   function behind() { if (behindP) return; behindP = workerReplay().then(function () { behindP = null; if (cache) { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } freshHooks.forEach(function (fn) { try { fn(); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.cb', e); } }); } }, function () { behindP = null; }); }
+  /* price-block (Dec 3 2026, G Money's screenshot: "🔊 Stentorian Shriek Ark · 1,000 eggs (500,000)", the price before any halving; the real
+   * price was 62,500). Prices were worked out at S.tip + 1, and S.tip is 0 until this page has read the chain: a saved world shown while a big
+   * wallet loads (or any world before the first read) was priced at block 1, where no halving has happened, so every box, egg and meal showed
+   * its launch price, and a burn sheet opened then would have asked for it. The same cause made the Shock Box show 100,000 (Nov 23 2026).
+   * priceTip(w) = the newest block this page knows from a source it trusts (the world's own block, the chain read, the saved copy's block, the
+   * game server's health / live tips); 0 = not known yet, and then nothing is priced (labels stay (…), burns wait). One place for every page. */
+  function priceTip(w) { w = w || cache || lastW; var t = Math.max((w && !w.pending && w.tip) | 0, S.tip | 0, S.provisionalTip | 0, S.healthTip | 0, S.liveTip | 0);
+    try { if (window.V2Split && V2Split.healthTip) t = Math.max(t, V2Split.healthTip() | 0); } catch (e) {} return t; }
+  /* priceable(w) (Dec 3 2026, tools/price-truth robot): a world built before the chain was read (world() replaying no burns at all, tip 0) is
+   * not pending, but it has no Cold Storage records, so no halvings: priced, it set the launch prices for ~1 s on every page that loads
+   * without the game server. Only a world built from real burns (tip > 0) sets prices or prices a burn. */
+  function priceable(w) { return !!(w && !w.pending && (w.tip | 0) > 0); }
+  function price(w) { var t = priceTip(w); if (V.syncCosts && priceable(w) && t > 0) V.syncCosts(w, t + 1); }
   function world() {
-    if (S.view && lastW && lastW._view && !S.viewVerify) { if (V.syncCosts) V.syncCosts(lastW, Math.max(lastW.tip || 0, S.tip || 0, S.healthTip || 0, S.liveTip || 0) + 1); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
+    if (S.view && lastW && lastW._view && !S.viewVerify) { price(lastW); return lastW; } /* pet-path audit (Dec 2 2026): shown prices at the newest block the game server reported, as the confirm sheet prices them (priceTip in v2.js), not the published world's block: after a halving the shop showed the old price */
     if (!cache && wkBusy) { var oj = JSON.stringify(S.ops || []);
       if (lastW && lastOps !== oj && !lastW.pending && applyAppended(lastW, lastOps, S.ops)) lastOps = oj; /* gear saved meanwhile (this tab or another): worn on the shown world */
-      if (lastW && lastOps === oj) { if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
+      if (lastW && lastOps === oj) { price(lastW); return lastW; }
       if (!emptyW) { emptyW = V.replay([], {}, [], { tip: S.tip, live: E.RealCore }); emptyW.pending = true; } return emptyW; }
     /* no-main-replay (Nov 30 2026, Jake: the Cemetery raise screen froze, "Page Unresponsive", right after tapping 3 pets). Rebuilding every pet
      * from every burn here, on the page's own thread, took 52 s for 246,000 pets on a fast machine (longer on a laptop). It ran whenever the replay
@@ -294,9 +307,9 @@
      * boot. Only a page with no world yet, or with no worker (an old browser, a worker error), still replays here. */
     if (!cache && lastW && !lastW.pending && canWorker()) { var oj2 = JSON.stringify(S.ops || []);
       if (lastOps !== oj2) applyAppended(lastW, lastOps, S.ops); /* appended gear is worn at once; anything else shows when the worker's world lands */
-      lastOps = oj2; behind(); if (V.syncCosts) V.syncCosts(lastW, (S.tip || 0) + 1); return lastW; }
+      lastOps = oj2; behind(); price(lastW); return lastW; }
     if (!cache) { cache = V.replay(S.rows, S.hashes, S.ops, { tip: S.tip, live: E.RealCore, dex: S.dex || undefined }); opsSig = JSON.stringify(S.ops || []); cacheSig = inSig(); S.fromCache = false; }
-    if (V.syncCosts) V.syncCosts(cache, (S.tip || 0) + 1); /* halving: UI prices at the next block */ return keep(cache); }
+    price(cache); /* halving: UI prices at the next block */ return keep(cache); }
   function burn() { var m = 'Burns from the v2 pages are not wired to a wallet in this build. Nothing was burned.'; try { var t = document.getElementById('toasts'); if (t) { var d = document.createElement('div'); d.className = 'toast'; d.textContent = m; t.appendChild(d); setTimeout(function () { d.remove(); }, 5000); } else alert(m); } catch (e) {} }
   /* hotfix 3: a short-TTL (60 s) sessionStorage copy of the burns + tip, so moving between pages doesn't re-read the whole chain;
    * refresh() always goes to the network. Block hashes were already cached in localStorage (HKEY). */
@@ -576,7 +589,12 @@
       st.textContent = 'Building every pet from ' + (n ? fmtN(n) + ' ' : '') + 'XCPETS burns (block ' + fmtN(S.tip || 0) + ', from the game feed)… ' + s2 + ' s' + (s2 >= 4 ? ' · first visit on this device or new data: this runs once, then pages open from the saved copy' : ''); }
     iv = setInterval(tick, 1000); tick(); var stop = function () { clearInterval(iv); }; p.then(stop, stop); return p; }
   var freshHooks = [], armed = false, RL = 'xcpets-v2-swr-reload', RL_GAP = 120e3;
-  function onFresh(fn) { if (typeof fn === 'function') freshHooks.push(fn); }
+  /* late-hook (Dec 4 2026, cheap-phone audit: Spam City opened, drew, then reloaded itself 1-4 s later on a first visit with a wallet): most pages
+   * load their display scripts AFTER boot (the loader inside V2Mock.boot), so the fresh world could land before the page had registered its
+   * repaint, and the page reloaded although it would have repainted in place. A fresh world with no hook yet now waits up to FRESH_WAIT for one;
+   * a hook that registers meanwhile runs at once (same world, drawn in place). A page that never registers one reloads as before, a little later. */
+  var freshWaitT = 0, FRESH_WAIT = +window.XCPETS_FRESH_WAIT_MS || 10e3;
+  function onFresh(fn) { if (typeof fn !== 'function') return; freshHooks.push(fn); if (freshWaitT) { clearTimeout(freshWaitT); freshWaitT = 0; try { fn(); } catch (e) { try { console.warn('[v2] repaint', e); } catch (x) {} } } }
   function updBar(on) { try { var b = document.getElementById('v2upd'); if (!on) { if (b) b.remove(); return; } if (b || !document.body) return; b = document.createElement('div'); b.id = 'v2upd'; b.setAttribute('role', 'status');
     b.style.cssText = 'background:#1d1b2e;color:#ffc93c;padding:2px 10px;font-size:11px;line-height:1.5;text-align:center';
     b.textContent = '⟳ Updating to the latest block… (showing your last saved copy' + (S.provisionalTip ? ', block ' + fmtN(S.provisionalTip) : '') + '; burns wait until it is done)';
@@ -593,7 +611,7 @@
   function repaint() { try { window.dispatchEvent(new Event('xcpets-world-fresh')); } catch (e) {}
     if (freshHooks.length) { freshHooks.forEach(function (fn) { try { fn(); } catch (e) { try { console.warn('[v2] repaint', e); } catch (x) {} } }); return; }
     if (quietFresh()) return;
-    softReload(); }
+    if (!freshWaitT) freshWaitT = setTimeout(function () { freshWaitT = 0; if (freshHooks.length) { freshHooks.forEach(function (fn) { try { fn(); } catch (e) {} }); return; } softReload(); }, FRESH_WAIT); }
   /* smooth (Nov 26 2026, Jake: "you see the regular site then a glitch happens"): 9 pages reloaded themselves 1 to 4 s after opening on a first
    * visit (the whole page blinked and was drawn again) because the fresh world replaced the saved copy and they have no in-page repaint.
    * The pet page redraws in place (the xcpets-world-fresh event above + its own redraw); Home and the read-only catalog pages (Cold Storage
@@ -720,13 +738,51 @@
     if (window.V2Split && V2Split.prepare && !S.viewVerify && !/[?&]split=(0|off)(?:&|$)/.test(location.search)) {
       var st0 = document.getElementById('v2boot');
       if (st0) st0.textContent = 'Reading the published world…';
-      return V2Split.prepare(function (view) {
-        if (!view) return bootChain(then);
-        return bootFromView(view, then);
-      });
+      return prepareOrWait(then);
     }
     return bootChain(then);
   }
+  /* Never rebuild the whole game in a big wallet's tab (Dec 3 2026, G Money, 30,271 pets: Chrome 'Page Unresponsive' on Play every visit).
+   * One missed published-world read (a slow summary, a server restart) dropped the page to bootChain: every pet of the game rebuilt in this
+   * tab (~240k pets, 40-60 s, 350+ MB), and a wallet that big then froze the page. Now a missed read is asked again twice (3 s, 10 s) for every
+   * wallet. A wallet this browser has seen with BIG+ pets then keeps waiting for the server (every 30 s) with a bar and a button that still
+   * allows the slow load; smaller wallets fall back as before. Display only: the rules and the check before signing are unchanged. */
+  /* bigwait:start (tools/big-wallet-wait-test.js runs this part with stubs) */
+  var BIG = 3000, BIG_KEY = 'xcpets-v2-bigwallet';
+  function bigMap() { try { var m = JSON.parse(localStorage.getItem(BIG_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; } }
+  function isBig(addr) { return !!(addr && bigMap()[addr]); }
+  function noteBig(view) {
+    try { var me = ME; if (!me || !view) return; var r = view._roster || {}, p = view._pages || {}, n = Math.max((r.alive | 0) + (r.dead | 0), p.n | 0, (p.total | 0) * 24);
+      var m = bigMap(), was = !!m[me]; if (n >= BIG) m[me] = n; else if (p.got && !(p.pages > 1) && n < BIG) delete m[me]; else return;
+      if (was !== !!m[me] || m[me]) localStorage.setItem(BIG_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function prepareOrWait(then) {
+    var tries = 0, done = false, st0 = document.getElementById('v2boot');
+    function go() {
+      V2Split.prepare(function (view) {
+        if (done) return;
+        if (view) { done = true; hideWait(); noteBig(view); return bootFromView(view, then); }
+        tries++;
+        if (tries <= 2) { if (st0) st0.textContent = 'The game server is slow, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
+        if (!isBig(ME)) { done = true; return bootChain(then); }
+        showWait(); setTimeout(go, 30000);
+      });
+    }
+    function slow() { if (done) return; done = true; hideWait(); bootChain(then); }
+    function showWait() {
+      if (st0) st0.textContent = 'Waiting for the game server…';
+      var b = document.getElementById('v2bigwait'); if (b) return;
+      b = document.createElement('div'); b.id = 'v2bigwait';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffc93c;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+      b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
+      var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
+      a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffc93c;color:#ffc93c;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
+      a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);
+    }
+    function hideWait() { var b = document.getElementById('v2bigwait'); if (b && b.parentNode) b.parentNode.removeChild(b); }
+    go();
+  }
+  /* bigwait:end */
   function bootChain(then) {
     var B = window.V2BootSync;
     if (B && B.bootFirst && B.enabled() && !B.localOnly() && !B.saveData()) {
@@ -804,5 +860,5 @@
    * and some burn rows', but a fast (published-world) load keeps an empty #v2boot and has no rows, so on fast pages they never ran: no Fire Sale
    * banner during a live sale. Booted = the boot note is empty (or gone) and the page has a tip. Never starts a replay. */
   function ready() { var b = document.getElementById('v2boot'); if (b && String(b.textContent || '').trim()) return false; return (S.rows || []).length > 0 || (S.tip | 0) > 0; }
-  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, myPendingTags: function (me) { return myPending(me).map(function (e) { return e.tag; }); } /* money-path #4 (Dec 3 2026): the tags of the one pending list, on EVERY page (V2UI.myPendingTags exists only where js/v2.js loads) */, readMempool: readMempool, takeMempool: takeMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
+  window.V2Mock = { KEY: KEY, ready: ready, ME: ME, myPending: myPending, myPendingTags: function (me) { return myPending(me).map(function (e) { return e.tag; }); } /* money-path #4 (Dec 3 2026): the tags of the one pending list, on EVERY page (V2UI.myPendingTags exists only where js/v2.js loads) */, readMempool: readMempool, takeMempool: takeMempool, NPCS: [], prod: true, state: function () { return S; }, save: save, burn: burn, adv: function () {}, world: world, priceTip: priceTip, priceable: priceable, peek: peek, whenFresh: whenFresh, updating: updating, onFresh: onFresh, seed: function () {}, boot: boot, loadReal: loadReal, refresh: refresh, readBalance: function (opts) { return readViewBalance(opts || { force: true }); }, rulesSig: rulesSig, setViewWorld: setViewWorld, pickCopy: pickCopy, inSigOf: inSigOf, finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, mergeRows: mergeRows, behind: function () { var b = (S.chainTip || 0) - (S.tip || 0); return b > 0 ? b : 0; } };
 })();

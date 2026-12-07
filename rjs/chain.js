@@ -121,12 +121,17 @@
   };
   /** All XCPETS destructions, following next_cursor. */
   Chain.prototype.destructions = function (asset) {
-    var self = this, rows = [], seen = {};
+    var self = this, rows = [], seen = {}, want = null;
     function page(cursor) {
       return self.getJson('/assets/' + (asset || ASSET) + '/destructions?limit=1000' + (cursor != null ? '&cursor=' + cursor : '')).then(function (j) {
         rows = rows.concat(j.result || []);
+        /* Dec 6 2026 (wallet audit extra 6; the server follower and the feed got this on Dec 2): the first page says how many burns the list
+         * holds (result_count). A node that drops a page, or ends the cursor early, gives a list short of that count: refuse it, so this
+         * browser never replays a partial burn list (pets missing, owners wrong) and the caller tries again or another node. */
+        if (want == null && j && typeof j.result_count === 'number' && j.result_count >= 0) want = j.result_count;
         /* api-hardening: cursor paging has no 10,000 offset cap; a node that repeats a cursor would loop forever, so stop with an error instead */
         if (j.next_cursor != null && (j.result || []).length) { if (seen[j.next_cursor]) throw new Error('the node repeated a page cursor (' + j.next_cursor + '); not using a partial burn list'); seen[j.next_cursor] = 1; return page(j.next_cursor); }
+        if (want != null && rows.length < want) throw new Error('the node\'s burn list is short (' + rows.length + ' of ' + want + ' burns); not using a partial burn list');
         return rows;
       });
     }

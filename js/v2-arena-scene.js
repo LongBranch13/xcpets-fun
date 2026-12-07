@@ -120,13 +120,29 @@
    * Reduced motion: a static result in the scene (both pets, final HP bars, winner, spoils). Busy scene: the next fight waits its turn. */
   var Q = [];
   function mk(p, w, be) { var mp = Object.assign({}, p, { blackEye: !!be }); return (frames(mp, w) || []).map(function (i) { return toCanvas(i); }); }
+  /* fight-gear (Dec 4 2026, gear audit "show gear in fights"): a replay used to draw each pet in the gear it wears TODAY, so a fight won in a
+   * Legendary helmet replayed bare after the helmet came off. The rules keep what each pet wore when the fight was decided (F.snapA / F.snapB,
+   * snapshot()); the scene draws that, and a line under it names the pieces and their power. Display only. */
+  function snapOf(f, id) { return f && f.snapA && f.snapA.id === id ? f.snapA : f && f.snapB && f.snapB.id === id ? f.snapB : null; }
+  function withSnap(p, f) { var s = snapOf(f, p && p.id); if (!s || !s.gear) return p; return Object.assign({}, p, { _fightGear: s.gear.map(function (g) { return { gid: g.gid, item: g.item, slot: g.slot, on: p.id }; }) }); }
+  function gearPw(s, b) { var V = window.V2Rules; if (!s || !s.gear) return 0; return s.gear.reduce(function (a, g) { var it = V && V.itemView ? V.itemView(g.item, b) : V && V.GEAR_BY_ID ? V.GEAR_BY_ID[g.item] : null; return a + 1 + (it && it.tier ? it.tier : 0) * 2; }, 0) + (s.setBonus || 0); }
+  function gearSide(s, p, b) { var V = window.V2Rules, X = window.XcpSlots, esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    if (!s) return ''; var n = (s.gear || []).length, names = (s.gear || []).map(function (g) { var it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[g.item]; var l = it ? it.label || g.item : g.item; return X ? X.text(l) : l; });
+    return '<span class="ag-side"><b>#' + s.id + (p && p.name ? ' ' + esc(p.name) : '') + '</b>: ' + (n ? n + ' piece' + (n === 1 ? '' : 's') + ', +' + gearPw(s, b) + ' per hit' + (s.sets && s.sets.length ? ' (set bonus +' + s.setBonus + ')' : '') + '<small>' + esc(names.join(' · ')) + '</small>' : 'no gear') + '</span>'; }
+  function gearLine(f, w) { if (!S.c || !S.c.parentNode || !document.getElementById) return; var el = document.getElementById('arGearLine');
+    var a = snapOf(f, f.showA || f.a), b = snapOf(f, f.showB || f.b);
+    if (!a && !b) { if (el) el.hidden = true; return; }
+    if (!el) { el = document.createElement('div'); el.id = 'arGearLine'; el.className = 'ag-line small'; var stg = document.getElementById('arStage'); /* v2-arena.js empties #arStage on every redraw: sit right after it */ if (stg && stg.parentNode) stg.parentNode.insertBefore(el, stg.nextSibling); else S.c.parentNode.insertBefore(el, S.c.nextSibling);
+      if (!document.getElementById('agCss')) { var st = document.createElement('style'); st.id = 'agCss'; st.textContent = '.ag-line{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0;padding:6px 8px;border:2px solid #000;background:#1d1530;color:#fff4d6;box-shadow:3px 3px 0 #000}.ag-line[hidden]{display:none}.ag-side{display:flex;flex-direction:column;min-width:0}.ag-side small{opacity:.8;overflow-wrap:anywhere}'; document.head.appendChild(st); } }
+    el.hidden = false; el.innerHTML = '🎽 <b>Gear in this fight</b> ' + gearSide(a, w.byId[f.showA || f.a], f.acceptBlock || f.block) + gearSide(b, w.byId[f.showB || f.b], f.acceptBlock || f.block); }
   function sequence(f, o) { var U = window.V2UI, w = U && U.world(); if (!f || !f.turns || !w) return; var A = w.byId[f.showA || f.a], B = w.byId[f.showB || f.b]; if (!A || !B || !S.x) return; /* Tag Team: the final bout's pets */
     if (o && o.restart) { Q.length = 0; cancelAnimationFrame(S.raf); S.raf = 0; S.mode = 'idle'; if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { } } /* arena-replay: manual Replay restarts, never queues */
     if (S.mode !== 'idle' && S.mode !== 'result') { Q.push(f); return; }
     if (window.V2ArenaReplay) try { V2ArenaReplay.onShow(f); } catch (e) { }
     if (o && o.auto) watchToast(f); else showMe(); /* flow-fixes (2026-10-22): automatic replays never move the page; a toast offers ▶ Watch */
     S.f = f; S.koT = 0; S.hitT = 0; S.evT = null; S.gbT = null; S.mood = null; S.hp = { a: f.maxA, b: f.maxB }; S.fx = []; S.ann = window.V2Announcer ? V2Announcer.script(f, w) : []; S.annSaid = null; S.annSpoken = {}; S.endT0 = 0; if (window.V2Announcer && V2Announcer.reset) V2Announcer.reset(); S.rv = window.V2Rivals ? V2Rivals.rivalryFor(w, f) : null;
-    S.actors = [{ p: A, img: mk(A, w), lose: mk(A, w, true), side: 'a' }, { p: B, img: mk(B, w), lose: mk(B, w, true), side: 'b' }];
+    var A2 = withSnap(A, f), B2 = withSnap(B, f); try { gearLine(f, w); } catch (e) { }
+    S.actors = [{ p: A, img: mk(A2, w), lose: mk(A2, w, true), side: 'a' }, { p: B, img: mk(B2, w), lose: mk(B2, w, true), side: 'b' }];
     if (reduced()) { S.mode = 'result'; S.hp = { a: f.turns.length ? f.turns[f.turns.length - 1].hpA : f.maxA, b: f.turns.length ? f.turns[f.turns.length - 1].hpB : f.maxB }; S.t0 = performance.now(); frame(S.t0); setTimeout(done, 2500); return; }
     S.mode = 'walk'; S.t0 = performance.now(); kick(); var tok = S.seq = (S.seq || 0) + 1;
     S.onWalk = function () { if (S.seq !== tok || S.mode !== 'walk') return; S.mode = 'fight'; S.t0 = performance.now(); kick(); }; }
@@ -172,12 +188,12 @@
   /* test hooks for previews: force a phase at time t (ms) */
   function _pose(mode, f, t) { var w = S.w, A = w.byId[f.showA || f.a], B = w.byId[f.showB || f.b], Wn = w.byId[f.winner]; cancelAnimationFrame(S.raf); S.raf = 0;
     S.actors = mode === 'walk' ? [{ p: A, img: frames(A, w).map(function (i) { return toCanvas(i); }) }, { p: B, img: frames(B, w).map(function (i) { return toCanvas(i); }) }] : mode === 'idle' ? [] : [{ p: Wn, img: frames(Wn, w).map(function (i) { return toCanvas(i); }) }];
-    if (mode === 'fight' || mode === 'result') { S.f = f; S.koT = 0; S.hitT = 0; S.evT = null; S.gbT = null; S.fx = []; S.fxT = -1; S.actors = [{ p: A, img: mk(A, w), lose: mk(A, w, true) }, { p: B, img: mk(B, w), lose: mk(B, w, true) }]; var kk = Math.floor(t / TICK), ti2 = Math.min(f.turns.length, Math.floor(kk / 4)) - 1; S.hp = ti2 >= 0 ? { a: f.turns[ti2].hpA, b: f.turns[ti2].hpB } : { a: f.maxA, b: f.maxB }; }
+    if (mode === 'fight' || mode === 'result') { S.f = f; S.koT = 0; S.hitT = 0; S.evT = null; S.gbT = null; S.fx = []; S.fxT = -1; S.actors = [{ p: A, img: mk(withSnap(A, f), w), lose: mk(withSnap(A, f), w, true) }, { p: B, img: mk(withSnap(B, f), w), lose: mk(withSnap(B, f), w, true) }]; var kk = Math.floor(t / TICK), ti2 = Math.min(f.turns.length, Math.floor(kk / 4)) - 1; S.hp = ti2 >= 0 ? { a: f.turns[ti2].hpA, b: f.turns[ti2].hpB } : { a: f.maxA, b: f.maxB }; }
     S.ann = window.V2Announcer ? V2Announcer.script(f, w) : []; S.rv = window.V2Rivals ? V2Rivals.rivalryFor(w, f) : null; S.mode = mode; var now = performance.now(); S.t0 = now - t; S.onWalk = null; var keep = window.__arenaReducedMotion; window.__arenaReducedMotion = true; frame(now); window.__arenaReducedMotion = keep; }
   /* living-scenes (Nov 22 2026): fight.html paints the arena the moment the page opens (crowd, tunnel, 'the gates are opening' on the plinth);
    * js/v2-arena.js remounts it with the real world and today's champion. */
   function early() { var b = document.body, c = document.getElementById('arScene'); if (!b || b.getAttribute('data-split') !== 'fight' || !c || S.c || !document.getElementById('arStage')) return;
     try { mount(c, { pets: [], fights: [], byId: {} }, { loading: true }); } catch (e) { } }
   if (typeof document !== 'undefined') { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', early); else setTimeout(early, 0); }
-  window.V2ArenaScene = { mount: mount, sequence: sequence, champion: champion, _pose: _pose, _state: function () { return S; } };
+  window.V2ArenaScene = { withSnap: withSnap, gearPw: gearPw, mount: mount, sequence: sequence, champion: champion, _pose: _pose, _state: function () { return S; } };
 })();

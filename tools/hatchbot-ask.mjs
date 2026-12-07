@@ -74,7 +74,7 @@ function kvMock() { const m = new Map(), n = { read: 0, write: 0 }; return { m, 
 /* ---------------- the Guide */
 const local = async (url, kind) => {
   const u = new URL(url), f = path.join(ROOT, u.pathname.replace(/^\//, ''));
-  if (u.pathname === '/api/meta.json') return { community: Object.assign(JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}, { halvingsDone: 3 }) };
+  if (u.pathname === '/api/meta.json') return { community: JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {} }; /* the feed as it is (it once forced halvingsDone: 3, which went stale at halving 4) */
   const s = fs.readFileSync(f, 'utf8'); return kind === 'text' ? s : JSON.parse(s);
 };
 A.resetGuide();
@@ -82,7 +82,9 @@ const G = await A.guide(local);
 ok('Guide: all four pages', ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'].every((f) => G.includes('(https://xcpets.fun/' + f + ')')));
 ok('Guide: headings link to their part of the page', /## 1\. Hatch \(https:\/\/xcpets\.fun\/rules-short\.html#g-/.test(G), (G.match(/## 1\. Hatch[^\n]*/) || [])[0]);
 ok('Guide: opens with the live community pet line', /^LIVE .*community pet/.test(G) && A.communityLine({ current: { name: 'White Rabbit', the: 'the ', no: 6 }, egg: { name: 'Homer Pepe', plural: 'Homer Pepes' }, cold: [] }) === 'The community pet now is the White Rabbit (#6). The 1 in 777 egg hatches Homer Pepes. ');
-ok('Guide: amounts as they cost now (base 69 / 2^3 = 8.625)', /pet:hatch 8\.625/.test(G), (G.match(/pet:hatch [^ ]+/) || [])[0]);
+/* priced at the feed's own halving count (never a number written here: a halving changes it, Dec 7 2026 at 979,106) */
+const DONE = +((JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}).halvingsDone) || 0, NOW = base => A.costText(base, DONE);
+ok('Guide: amounts as they cost now (base 69 / 2^' + DONE + ' = ' + NOW(69) + ')', G.includes('pet:hatch ' + NOW(69) + ' '), (G.match(/pet:hatch [^ ]+/) || [])[0]);
 const G5 = A.pageText('<main><h2 id="g-x">Feed</h2><p>Meal <span data-cost="4140">999</span></p><script>alert(1)</script></main>', 'rules.html', 5);
 ok('Guide: amount follows the halvings', /Meal 129\.375/.test(G5), G5);
 ok('Guide: heading carries its link, no script', /## Feed \(https:\/\/xcpets\.fun\/rules\.html#g-x\)/.test(G5) && !/alert/.test(G5));
@@ -186,6 +188,52 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   ok('free: pet lookup uses the live tool', /Sabo/.test(x.out), x.out);
   x = await ask('hatchbot qwzx flurbo?');
   ok('free: no match, asked: points to the Guide, never guesses', /Not in my notes/.test(x.out) && /rules-short/.test(x.out), x.out);
+  /* Dec 5 2026, Jake tested it: "these answers are just ok. they are hard to read and the one I asked how many hatched it didnt have a
+   * good answer"; "what is a dip?" came back inside the fight + breed lines and "can you name pet types?" got the egg-names rule.
+   * Real player questions -> the answer that must come back. Every answer: a plain first line, at most 3 lines + the link, no wall. */
+  const ST = { tip: 978885, made: 326806, alive: 46714, dead: 102594, mythic: 3005, eggs: 120, newDay: 27, players: 23, tiers: { Common: 11975, Uncommon: 17018, Rare: 11555, Legendary: 6166 } };
+  const T2 = Object.assign({}, tools, { game_stats: async () => ST, game_now: async () => 'Chain block: 978,885. Raid: Titan.', burn_totals: async () => 'BURN TOTALS' });
+  const F = (q) => A.freeAnswer({ text: q }, 'mention', { get: local, tools: T2 });
+  const CASES = [
+    ['how do I hatch a pet', /^🗿 Burn [\d.]+ XCPETS with pet:hatch/, /pet:fight|pet:breed/],
+    ['how many pets have been hatched?', /326,806 pets have been hatched or bred/, /pet:hatch/],
+    ['what is a dip?', /^🗿 A Pool Dip cuts the breed cooldown/, /pet:fight|pet:breed/],
+    ['can you name pet types?', /Pepe, Wojak.*Dodo/, /egg name|"Wizard"/i],
+    ['what happens if I dont feed my pet', /dies after 7 full days/],
+    ['how many mythics are there', /3,005 living Mythic/],
+    ['how many legendaries are there', /6,166 living Legendary/],
+    ['how many players are there', /23 wallets/],
+    ['how many gods are there', /can't count that one live/],
+    ['how many eggs do I get with hatch12', /pet:hatch12 = 12 eggs/],
+    ['how many times can a pet breed', /breed \d+ times/],
+    ['how do raids work', /Raid Boss shows up/],
+    ['is there a raid right now', /Raid: Titan/],
+    ['when does my egg hatch', /^🗿 An egg hatches when you feed it/],
+    ['what is the pantry', /prepaid food/],
+    ['how do I use my saved spins', /Rare Room/],
+    ['how does seance work', /seance/],
+    ['how do I get a god', /Mythic God/],
+    ['what wallet should I use', /XCP Wallet/],
+    ['how much xcpets has been burned', /BURN TOTALS/],
+    ['how many pets do I have', /My Pets/],
+    ['what tf is a FUNTRUMP baby?', /^🗿 FUNTRUMP was community pet #4[\s\S]*FUNTRUMP baby is a pet bred from a FUNTRUMP parent/, /Jackpot|Nakamoto too/],
+    ['what is a homer pepe', /^🗿 Homer Pepe was community pet/, /smug green frog/],
+    ['what\'s a snibby', /^🗿 Snibby: a yellow crab/],
+    ['how do I breed my funtrump', /^🗿 Two Adult-or-older pets can breed/],
+    ['what are hidden traits', /hidden trait/i, /Discard/],
+    ['what is a golden egg', /Golden Egg/, /pet:hatch12/],
+    ['whats a zombie', /^🗿 A zombie is a dead pet raised from its grave/, /unleash.*ZOMBIE_ID/],
+    ['what is a halo', /^🗿 A Halo is a look a pet earns by finishing \d+ Mythic quests/],
+    ['what is a grave', /^🗿 A grave is what a pet leaves/],
+    ['what is a mythic', new RegExp('^🗿 Mythic is the last stage[\\s\\S]*' + NOW(69069).replace(/\./g, '\\.') + ' XCPETS in all[\\s\\S]*' + NOW(21000).replace(/\./g, '\\.') + ' XCPETS'), /69,069|21,000 care/], /* Jake Dec 5: "69069 was the original amount before the first halving"; care is counted in base units, so the bot says XCPETS at today's prices */
+    ['what\'s the grinder', /Meat Grinder/],
+    ['whats a fire sale', /Fire Sales from lucky blocks/],
+    ['hatchbot qwzx flurbo?', /Not in my notes/]
+  ];
+  for (const [q, want, never] of CASES) {
+    const out = await F(q), lines = out.split('\n');
+    ok('player question "' + q + '": right answer, short, plain first line', want.test(out) && !(never && never.test(out)) && lines.length <= 5 && lines[0].length <= 260 && !/ : |\( /.test(out), out);
+  }
   x = await ask('anyone know what the vibes are in here tonight for the game?');
   ok('free: unasked weak match: silent', !x.out, x.out);
   x = await ask('hatchbot is xcpets price going to pump?');
@@ -194,7 +242,27 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
 {
   A.resetGuide();
   const g = await A.guide(local), meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {};
-  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', !/Halvings so far: 2\b/.test(g) && (!meta.current || g.includes('after ' + meta.current.the + meta.current.name) || g.includes('after ' + meta.current.name)), (g.match(/Halvings so far[^\n]*/) || [])[0]);
+  /* the count the feed itself states (never a number written here: halvings keep coming), and what comes next: a scheduled block, or
+   * "6 blocks after <the community pet now> goes to Cold Storage" (Dec 7 2026: the old check only knew the second form) */
+  const nextOk = t => meta.nextHalving ? t.includes('Next halving at block ' + Number(meta.nextHalving).toLocaleString('en-US')) : (!meta.current || t.includes('after ' + meta.current.the + meta.current.name) || t.includes('after ' + meta.current.name));
+  const hl = (g.match(/Halvings so far: \d+[^\n]*/g) || []);
+  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', hl.length > 0 && hl.every(l => l.startsWith('Halvings so far: ' + (meta.halvingsDone || 0))) && hl.some(nextOk), hl.join(' | '));
+  /* the feed is ~20 min behind the chain: once Bitcoin passes a scheduled halving block, the Guide, its prices and the FAQ count it at once */
+  {
+    /* a halving scheduled 50 blocks past the feed's tip (the real schedule may have none pending): what the feed says, then what the chain says */
+    const H = (+meta.tip || 0) + 50, n = (meta.halvingsDone || 0) + 1;
+    const local2 = async (url, kind) => { const r = await local(url, kind); if (!/\/api\/meta\.json$/.test(url)) return r;
+      const m = typeof r === 'string' ? JSON.parse(r) : JSON.parse(JSON.stringify(r)), c = m.community;
+      c.halvings = (c.halvings || []).filter(b => b <= c.tip + 1).concat([H]); c.halvingsDone = n - 1; c.nextHalving = H; return typeof r === 'string' ? JSON.stringify(m) : m; };
+    A.resetGuide(); const g1 = await A.guide(local2, async () => H - 10);
+    ok('Guide: before the halving block, the feed\'s count and the block it comes at', A.guideLive().done === n - 1 && g1.includes('Next halving at block ' + H.toLocaleString('en-US')), (g1.match(/Halvings so far[^\n]*/) || [])[0]);
+    const g2 = await A.guide(local2, async () => H + 3);
+    ok('Guide: a halving the chain passed before the feed caught up counts at once (30-minute cache rebuilt)', A.guideLive().done === n && /Halvings so far: (\d+)/.exec(g2)[1] === String(n) && !/Next halving at block/.test(g2.split('\n\n')[0]), (g2.match(/Halvings so far[^\n]*/) || [])[0]);
+    A.resetLimits(); sentTg.length = 0; await A.handle({}, M('hatchbot how many halvings so far?'), { tg, me: ME, cfg: CFG, get: local2, tipNow: async () => H + 3, tools: {} });
+    const f = (sentTg.find((x) => x.method === 'sendMessage') || { body: {} }).body.text || '';
+    ok('FAQ: the halving answer counts the passed halving', f.includes('Halvings so far: ' + n), f);
+    A.resetGuide();
+  }
   ok('Guide: no old dead-pet rule left', !/dead for 14 game days leaves\. Legendary and Mythic pets stay/.test(g));
   ok('Guide: Discard is not "free"', !/Discard a pet \| free/.test(g) && !/Discard is free/.test(g));
 }

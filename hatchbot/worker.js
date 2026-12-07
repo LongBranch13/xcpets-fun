@@ -16,6 +16,8 @@ import { serverWatch, statusText, toggleAlerts, recipients as alertChats, storeO
 import * as PageAlert from './page-alert.js'; /* one Telegram alert when many players hit the same page error or freeze (Dec 3 2026) */
 import { burnWatch } from './burnwatch.js'; /* stuck player burns + burns stopped confirming (Dec 3 2026) */
 import { handle as askHandle } from './ask.js'; /* answers player questions from the Guide + live lookups, free (Dec 4 2026) */
+import { atTip } from './cp-text.js'; /* halvings recounted at the newest block (Dec 7 2026) */
+import { gameStats } from './game-stats.js'; /* live counts for count questions (Dec 5 2026) */
 import PACK_PETS from './stickers/pets.json'; /* XCPETS sticker + custom emoji packs (Nov 24 2026, hatchbot/stickers) */
 const TOKEN_IDS = TOKENS.map(m => m.id); /* every pet with a 512x512 picture (hatchbot/build-memes.js) */
 
@@ -695,7 +697,7 @@ async function getUrl(url, kind) {
 }
 function askDeps(env, me) {
   return {
-    tg, me, cfg: AUTO.ask || {}, get: getUrl,
+    tg, me, cfg: AUTO.ask || {}, get: getUrl, tipNow,
     tools: {
       pet_lookup: async ({ query }) => {
         const S = await loadPets(), rows = findRows(S, String(query || "").slice(0, 40));
@@ -711,11 +713,12 @@ function askDeps(env, me) {
           some: mine.slice(-15).reverse().map((p) => "#" + p.id + " " + p.name + " (" + p.tier + " " + p.speciesLabel + ", " + p.stage + (p.status !== "alive" ? ", " + p.status : "") + ")") };
       },
       game_now: async () => {
-        let halv = ""; try { const m = await getUrl(SITE + "/api/meta.json"), c = m.community || {}; halv = "\nHalvings so far: " + (c.halvingsDone || 0) + (c.nextHalving ? ", next at block " + c.nextHalving : "") + "."; } catch (e) { }
-        return "Chain block: " + (await tipNow() || "?") + ".\n" + await statusText() + await gameNow() + halv;
+        const tip = await tipNow(); let halv = ""; try { const m = await getUrl(SITE + "/api/meta.json"), c = atTip(m.community || {}, tip); halv = "\nHalvings so far: " + (c.halvingsDone || 0) + (c.nextHalving ? ", next at block " + c.nextHalving : "") + "."; } catch (e) { }
+        return "Chain block: " + (tip || "?") + ".\n" + await statusText() + await gameNow() + halv;
       },
       burn_totals: async () => (await cmdBurns(env)).text,
-      season: () => cmdSeason()
+      season: () => cmdSeason(),
+      game_stats: async () => gameStats(await loadPets())
     }
   };
 }
