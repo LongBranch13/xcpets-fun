@@ -63,7 +63,7 @@ w1 = null;
 const me = stars[0].owner, cost = V.costsAt(w0, nb + 1).hatchzap;
 const rz = row(me, 'pet:hatchzap', nb + 1, cost), rz2 = row(me, 'pet:hatchzap', nb + 1, cost);
 let w2 = run([rz, rz2], nb + 1);
-/* the eggs of these two burns, by their hatch tx (box eggs carry tx:i; Dec 7 2026: counting from w0.nextPet also took pets a sweep or a quest hatched at that block) */
+/* the two boxes' eggs by their own burn (hatchTx = '<tx>:<n>'), never by w.nextPet: a sweep at the block can hatch a pet first (CI red Dec 7 2026) */
 const boxTx = new Set([rz.tx_hash, rz2.tx_hash]), kids = w2.pets.filter(p => boxTx.has(String(p.hatchTx || '').split(':')[0])), kFinds = kids.filter(p => V.findPowerBand(p));
 console.log('     2 new boxes: ' + kids.length + ' eggs, ' + kFinds.length + ' rare finds (' + kFinds.map(p => p.species + (p.art && p.art.rareHatch ? '/' + p.art.rareHatch.kind : '') + ' ' + pow(p)).join(', ') + ')');
 ok(kids.length === 2000, 'two boxes hatched 2,000 eggs');
