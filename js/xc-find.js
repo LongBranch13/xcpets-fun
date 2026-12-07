@@ -1,6 +1,6 @@
 /* xc-find (Dec 6 2026, sort + filter audit; display only): the ONE rarity order and the ONE search-word rule for every pet list.
  * Jake: "all our sorts need audited for all the places we sort things". The audit found six different "Rarest first" orders (none put
- * Mythics or Gods on top) and pickers whose search typed "common" and got every Uncommon, or typed "#12" and got #120-#129 and #1200+
+ * Mythics or Gods on top) and pickers whose search typed "common" and got every Uncommon, or typed "#12" and got #120-129 and #1200+
  * (Clear the pile and the zombie meal picker then burned / discarded all of them with "Select all").
  *
  *  rank(p)        0 Common, 1 Uncommon, 2 Rare, 3 Legendary, 4 Mythic, 5 God, 6 Mythic God. "Rarest first" sorts by this, high first.

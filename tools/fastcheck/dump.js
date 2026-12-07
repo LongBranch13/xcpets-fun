@@ -30,6 +30,18 @@ function fastcheckDump(w, V, me, tip, ids) {
     if (p.dead) c.grave = safe(function () { return V.cemGraveWhy(w, p, me, b); });
     c.discard = safe(function () { var pl = V.hdPlan ? V.hdPlan(w, me, [id], b) : null; return pl && pl.plans && pl.plans.length ? send(pl.plans[0]) : (pl && pl.why) || 'no plan'; });
     out.checks[id] = c; });
+  /* GEAR (place audit 6, Dec 3 2026): the Rare Room / pet page forge, stash, Dust, spins and looks answers, wallet-wide and on a few pets */
+  var pv = function (f) { return safe(function () { var v = f(); return v && typeof v === 'object' ? (v.ok ? 'ok ' + (v.n == null ? '' : v.n) : v.why || 'no') : v; }); };
+  out.gear = { dust: safe(function () { return V.dustOf ? V.dustOf(w, me) : null; }), spins: safe(function () { return V.spinsLeft ? V.spinsLeft(w, me, b) : null; }),
+    luck: safe(function () { var L = V.luckInfo && V.luckInfo(w, me); return L ? [L.r, L.l, !!L.nextRare, !!L.nextLeg] : null; }),
+    gearup: pv(function () { return V.forgePreview(w, me, 'gearup', [], b); }), fuse: pv(function () { return V.forgePreview(w, me, 'fuse', null, b); }),
+    smash: [0, 1, 2, 3].map(function (t) { return pv(function () { return V.forgePreview(w, me, 'smash', t, b); }); }), gearoff: pv(function () { return V.stashPreview(w, me, 'gearoff', null, b); }),
+    looks: safe(function () { return (V.ownedLooks ? V.ownedLooks(w, me) : []).map(function (o) { return o.code + ':' + (o.on || []).join('/'); }).sort(); }), pets: {} };
+  var spare = items.filter(function (g) { return g && g.owner === me && g.on == null && g.bag == null && g.pledge == null && g.grave == null && V.gidCode && V.gidCode(g.gid) != null; }).sort(function (x, y) { return x.gid < y.gid ? -1 : 1; });
+  pick.slice(0, 40).forEach(function (id, ix) { var p = w.byId[id]; if (!p) return; var sp = spare[ix % Math.max(spare.length, 1)];
+    out.gear.pets[id] = { off: pv(function () { return V.stashPreview(w, me, 'gearoff', [id], b); }), dust: pv(function () { return V.forgePreview(w, me, 'dustroll', id, b); }),
+      wear: sp ? pv(function () { return V.stashPreview(w, me, 'wear', { petId: id, gids: [sp.gid] }, b); }) : null,
+      look: safe(function () { return send({ tag: 'pet:look:' + id + ':EF:on', amount: 0.00000001 }); }) }; });
   out.world.ownPets = mine.length; out.world.ownAlive = mine.filter(function (p) { return !p.dead && !p.released; }).length;
   out.world.communityFed = safe(function () { return w.community ? Math.floor(w.community.fed || 0) : null; });
   out.world.halving = safe(function () { return V.halvingBlocks ? V.halvingBlocks(w) : null; });

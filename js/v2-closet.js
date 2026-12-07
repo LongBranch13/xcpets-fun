@@ -65,14 +65,18 @@
   /** owned(w, addr): { itemId: copies } for every piece the wallet holds, worn or spare (one pass, cached per world) */
   var OWN = { w: null, n: -1, me: null, o: null };
   function owned(w, addr) { var L = (w && w.itemList) || []; if (OWN.w === w && OWN.n === L.length && OWN.me === addr) return OWN.o; var o = {};
-    for (var i = 0; i < L.length; i++) { var g = L[i]; if (g && g.owner === addr) o[g.item] = (o[g.item] || 0) + 1; } OWN = { w: w, n: L.length, me: addr, o: o }; return o; }
+    for (var i = 0; i < L.length; i++) { var g = L[i]; if (g && g.owner === addr) o[g.item] = (o[g.item] || 0) + 1; }
+    /* a big wallet's fast world loads only some owner pages, so pieces worn by pets on the others were missing (Dec 3 2026, "0/293 · Naked
+     * Chad" with 11,021 pieces): page 0 carries every kind the wallet holds (w._held); the larger count wins, loaded pieces may be newer */
+    var H = w && w._held; if (H && H.o && H.owner === addr) Object.keys(H.o).forEach(function (k) { if ((H.o[k] | 0) > (o[k] || 0)) o[k] = H.o[k] | 0; });
+    OWN = { w: w, n: L.length, me: addr, o: o }; return o; }
   /** looksFor(w, me, p, slot): every piece of that slot the wallet owns and the pet can show, rarest first */
   function looksFor(w, me, p, slot) { var V = RL(), o = owned(w, me), by = V.GEAR_BY_ID || {}, out = [];
     Object.keys(o).forEach(function (id) { var it = by[id]; if (it && it.slot === slot && fits(w, me, p, id)) out.push({ id: id, n: o[id], tier: it.tier || 0 }); });
     return out.sort(function (a, b) { var x = label(a.id), y = label(b.id); return b.tier - a.tier || (x < y ? -1 : x > y ? 1 : 0); }); } /* equal labels compare as equal (a comparator must return 0) */
   function label(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id], s = it ? it.label || id : id; return root.XcpSlots ? root.XcpSlots.text(s) : s; }
   function slotName(sl) { try { if (root.XcpSlots) return root.XcpSlots.label(sl); return RL().slotLabel(sl); } catch (e) { return sl; } }
-  function tierOf(id) { var V = RL(), it = V && V.GEAR_BY_ID && V.GEAR_BY_ID[id]; return it ? it.tier || 0 : 0; }
+  function tierOf(id) { var V = RL(), X = root && root.V2Dress, it = X && X.item ? X.item(id) : V && V.GEAR_BY_ID && V.GEAR_BY_ID[id]; return it ? it.tier || 0 : 0; } /* tier as the rules count it now (V2Dress.item: Gear Audit re-tiers) */
   function stars(id) { var t = tierOf(id); return t ? new Array(t + 1).join('★') : '☆'; }
   /* worn (power) pieces by slot, and what shows now (looks applied) */
   function wornBySlot(w, p) { var o = {}, V = RL(); (V.wornOf(w, p.id) || []).forEach(function (g) { var s = g.slot || ((V.GEAR_BY_ID || {})[g.item] || {}).slot; if (s) o[s] = g; }); return o; }
