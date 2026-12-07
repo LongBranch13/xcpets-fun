@@ -766,8 +766,8 @@
     var counted = settled || !!hDefer0;
     /* giant wallets (Dec 3 2026, tap robot): newHatches copies the seen list and walks the wallet (~0.2 s a repaint at phone speed on 100,000 pets).
      * Same world, same pets, same block and nothing new in seen since the last look = the same answer: no new eggs. */
-    var sN = seen ? Object.keys(seen).length : -1, r = hLast && hLast.w === w && hLast.P === w.pets && hLast.n === w.pets.length && hLast.tip === w.tip && hLast.me === ME && sN === hLast.outN ? { groups: [], seen: hLast.seen, first: false } : V.newHatches(ownView(w, ME), ME, seen);
-    hMem = r.seen; hMemN = Object.keys(r.seen).length; hLast = { w: w, P: w.pets, n: w.pets.length, tip: w.tip, me: ME, seen: r.seen, outN: hMemN };
+    var sN = seen ? (seen === hMem ? hMemN : Object.keys(seen).length) : -1, r = hLast && hLast.w === w && hLast.P === w.pets && hLast.n === w.pets.length && hLast.tip === w.tip && hLast.me === ME && sN === hLast.outN ? { groups: [], seen: hLast.seen, first: false } : V.newHatches(ownView(w, ME), ME, seen);
+    hMemN = r.seen === hMem ? hMemN : Object.keys(r.seen).length; hMem = r.seen; /* pair-pick-fast (Dec 7 2026): the same list keeps its count (100,000 keys counted twice a repaint) */ hLast = { w: w, P: w.pets, n: w.pets.length, tip: w.tip, me: ME, seen: r.seen, outN: hMemN };
     if ((hasKeys || settled) && (!mine0 || hMemN !== seenN || (hatchTip != null && hatchTip !== hTipW))) { try { var packed = JSON.stringify(hPack(r.seen)); localStorage.setItem(HKEY, packed); hRawW = packed; hTipW = hatchTip; } catch (e) { hRawW = null; } }
     var groups = hatchKeepGroups(r.groups, hatchTip, hasKeys);
     if (hSessTip == null && counted) hSessTip = w.tip || 0;
