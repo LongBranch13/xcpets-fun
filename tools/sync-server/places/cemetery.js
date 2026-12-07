@@ -6,9 +6,16 @@
  *   view=grave&id=G               one grave: the grave, its altar, what I already hold on it, and my offerable pets in the exact order a
  *                                 count burn (pet:sr:G:R12L40) takes them, each with the share of power it adds
  *   view=zombie&id=Z              one of my zombies: hunger, power, halo chance, and my pets in meal / halo order
+ *   view=hunt                     other players' FERAL zombies anyone can hunt now (Dec 7 2026: hunts moved off the classic page), the
+ *                                 Zombie Hunters board and the hunt price
+ *   view=hunters&id=Z&page=P      my pets that can hunt zombie Z, strongest first (grudge bonus included), 24 a page; the rules' own
+ *                                 cemHuntWhy runs only for the pets on that page (the classic picker's hunt-fast rule)
  *   view=moments                  my confirmed Cemetery moments of the last week, to animate with the old page's own scenes (cem-anim.js)
  *   view=plan&kind=K&id=X&cnt=C.U.R.L   the exact burn(s) for that many pets of each rarity (the rules' own cemCountPlan), priced, with the
- *                                 rules' own dry run (sendBlock) and preview. Kinds: seance, zfeed, rpl, resurrect, raise.
+ *                                 rules' own dry run (sendBlock) and preview. Kinds: seance, zfeed, rpl, resurrect, raise, hunt (with=A:
+ *                                 my pet A hunts zombie id), unleash (the Mythic God road's first burn).
+ * The zombie and grave screens also carry `road`: the Road to Mythic God panel, drawn by the old page's own js/v2-mg-road.js on the
+ * server's world (one copy of the road's words and maths), and `unleash` when the wallet's zombie can be unleashed now.
  * Display and planning only: it reads the world and never changes it. Every burn still passes the sign gate (js/v2-wallet.js), which asks
  * POST /xp/v1/check before the wallet window opens. Test: node tools/place-cem-test.js. */
 
@@ -77,7 +84,7 @@ function grave(env, q) {
   let whyMe = v && v.why ? v.why : null;
   if (!whyMe && v && v.headStart && v.headStart.owner !== env.me) whyMe = 'the last owner has a head start on this Mythic grave for ' + v.headStart.left + ' more block' + (v.headStart.left === 1 ? '' : 's') + ' (about ' + Math.max(1, Math.round(v.headStart.left / 6)) + ' h)';
   if (!whyMe && v && v.rest && v.rest.owner !== env.me) whyMe = 'only its owner can raise this rested zombie';
-  return { grave: card(V, G), view: v, whyMe: whyMe, need: need, needLabel: V.TIER_LABELS[need], held: held ? { n: held.n, pets: heldPets.map(p => ({ id: p.id, tier: tierOf(p.tier) })), gear: held.gear.length, s: heldS, closesAt: held.closesAt } : null,
+  return { grave: card(V, G), road: road(env, G), view: v, whyMe: whyMe, need: need, needLabel: V.TIER_LABELS[need], held: held ? { n: held.n, pets: heldPets.map(p => ({ id: p.id, tier: tierOf(p.tier) })), gear: held.gear.length, s: heldS, closesAt: held.closesAt } : null,
     lists: lists, graveGear: graveGear, gf: r6(pv.gf), deathPower: pv.deathPower, cap: pv.deathPower ? r6(pv.ceiling / pv.deathPower) : (G.mgDead ? V.MG.ZCAP : 3), flat: rest, costs: costs(env), miles: ((V.CEM && V.CEM.MILESTONES) || []).map(m => [m.at, m.name]) };
 }
 function zombie(env, q) {
@@ -85,7 +92,8 @@ function zombie(env, q) {
   if (!Z || !V.isZ(Z)) return { error: 'not a zombie' };
   const v = slimView(V.cemView(w, Z, b)), mine = !!env.me && Z.owner === env.me;
   const feed = mine ? pickLists(env, Z.id, 'zfeed').map(x => ({ n: x.n, ripe: x.list.map(p => (p.neglected ? 1 : 0)), stage: x.list.map(p => p.stage | 0) })) : null;
-  return { zombie: card(V, Z), view: v, mine: mine, feed: feed, halo: mine && !(Z.zombie && Z.zombie.mfed) ? haloCurve(env, Z) : null, costs: costs(env) };
+  const hw = env.me && !mine ? V.cemHuntWhy(w, -1, Z.id, env.me, b) : 'connect a wallet first';
+  return { zombie: card(V, Z), road: road(env, Z), unleash: unleashOf(env, Z), huntable: !hw || hw === 'hunter must be your pet', huntCost: V.cemCost(w, 'hunt', b), view: v, mine: mine, feed: feed, halo: mine && !(Z.zombie && Z.zombie.mfed) ? haloCurve(env, Z) : null, costs: costs(env) };
 }
 /* Halo points (Resurrection pledges, pet:rr:Z:L3R5): every pet costs the same XCPETS, but a Legendary is worth 33 points and a Common 1
  * (Evan, Dec 3 2026: 1,000 pets and 8,625 XCPETS for a chance a few Legendaries would nearly have reached). So the page offers pets best
@@ -102,12 +110,69 @@ function haloCurve(env, Z) {
     curve.push(V.cemResInfo(w, fake, b).chance); }
   return { avail: by.map(L => L.length), tiers: tiers, curve: curve, points: now.points, chance: now.chance };
 }
+
+/* ---------- the Road to Mythic God (Dec 7 2026) ----------
+ * js/v2-mg-road.js is display code the classic page runs in the browser on a world. Here it runs once per rules object in a small vm with
+ * window.V2Rules = the check world's rules, so the lean page shows the very same panel (steps, honest one-try warning, odds ceiling). */
+const vm = require('vm'), fs = require('fs'), path = require('path');
+const ROAD_SRC = path.join(__dirname, '..', '..', '..', 'js', 'v2-mg-road.js'), ROADS = new WeakMap();
+function roadApi(V) {
+  if (ROADS.has(V)) return ROADS.get(V);
+  let api = null;
+  try { const win = { V2Rules: V }; const c = vm.createContext({ window: win, document: { getElementById: () => null, createElement: () => ({}), head: null, documentElement: null } });
+    vm.runInContext(fs.readFileSync(ROAD_SRC, 'utf8'), c, { filename: 'v2-mg-road.js' }); api = win.V2MgRoad || null; } catch (e) { api = null; }
+  ROADS.set(V, api); return api;
+}
+function road(env, p) { if (!p) return null; const R = roadApi(env.V); if (!R) return null; try { return R.html(env.w, p, env.me || null, env.b) || null; } catch (e) { return null; } }
+/* unleash: the wallet's own feral zombie, when the rules would take it now (mgView.unleashWhy null and a Mythic to eat) */
+function unleashOf(env, Z) {
+  const V = env.V; if (!env.me || !Z || Z.owner !== env.me || !V.mgView || !V.mgPlan) return null;
+  let v = null; try { v = V.mgView(env.w, Z, env.b); } catch (e) { v = null; }
+  if (!v || !v.on || v.fed || v.mythicZombie || v.unleash || v.unleashWhy || !(v.edible && v.edible.length)) return null;
+  return { cost: V.mgPlan(env.w, Z.id, env.b).amount, edible: v.edible.length };
+}
+/* ---------- hunts (Dec 7 2026: off the classic page) ---------- */
+const ZIDX = new WeakMap(); /* world -> { tip, ids }: every zombie, found once per block (the check world moves in place) */
+function zombieIds(env) { const w = env.w, V = env.V, k = ZIDX.get(w); if (k && k.tip === w.tip && k.n === w.pets.length) return k.ids;
+  const ids = []; for (const p of w.pets) if (p && V.isZ(p)) ids.push(p.id); ZIDX.set(w, { tip: w.tip, n: w.pets.length, ids: ids }); return ids; }
+function hunt(env) {
+  const V = env.V, w = env.w, b = env.b, prey = []; let calm = 0;
+  for (const id of zombieIds(env)) { const Z = w.byId[id]; if (!Z || !V.isZ(Z) || (env.me && Z.owner === env.me)) continue;
+    const v = /** @type {any} */ (slimView(V.cemView(w, Z, b)) || {}); if (v.mfed) continue;
+    if (!v.feral || V.mgPending(w, Z.id)) { calm++; continue; }
+    const c = card(V, Z); c.view = { power: v.power, crumbleIn: v.crumbleIn, feral: 1 }; prey.push(c); }
+  prey.sort((a, c) => (a.view.crumbleIn || 0) - (c.view.crumbleIn || 0) || a.id - c.id);
+  const HB = (w.cem && w.cem.huntedBy) || {}, top = Object.keys(HB).sort((a, c) => HB[c] - HB[a]).slice(0, 5).map(a => ({ addr: a, n: HB[a] }));
+  return { prey: prey.slice(0, 60), more: Math.max(0, prey.length - 60), calm: calm, top: top, cost: V.cemCost(w, 'hunt', b), revised: !!(V.huntRulesOn && V.huntRulesOn(b)) };
+}
+const HUNT_PAGE = 24;
+function hunters(env, q) {
+  const V = env.V, w = env.w, b = env.b, Z = w.byId[q.id];
+  if (!Z || !V.isZ(Z)) return { error: 'not a zombie' };
+  if (!env.me) return { error: 'connect a wallet first' };
+  const zw = V.cemHuntWhy(w, -1, Z.id, env.me, b); /* the zombie's own reasons first (not feral, unleashed, yours); -1 = no hunter yet */
+  if (zw && zw !== 'hunter must be your pet') return { error: zw };
+  if (Z.owner === env.me) return { error: 'you cannot hunt your own zombie' };
+  const revised = !!(V.huntRulesOn && V.huntRulesOn(b)), G = (w.cem && w.cem.grudges) || {}, page = Math.max(0, Math.min(400, q.page | 0));
+  const mine = (V.ownerPets ? V.ownerPets(w, env.me) : w.pets.filter(p => p && p.owner === env.me)).filter(p => p && p.owner === env.me && !p.dead && !p.released && !V.isZ(p) && p.id !== Z.id);
+  const rows = mine.map(p => ({ p: p, power: V.petPower(p) * (revised && G[p.id + ':' + Z.id] ? 1 + V.huntQuote(w, p.id, Z.id, b).bonus / 100 : 1) }));
+  rows.sort((a, c) => c.power - a.power || a.p.id - c.p.id);
+  const want = (page + 1) * HUNT_PAGE, ready = []; let scanned = 0, skipped = 0;
+  while (ready.length < want && scanned < rows.length) { const r = rows[scanned++]; if (V.cemHuntWhy(w, r.p.id, Z.id, env.me, b)) { skipped++; continue; } ready.push(r); }
+  const out = ready.slice(page * HUNT_PAGE, want).map(r => { const q2 = V.huntQuote(w, r.p.id, Z.id, b), c = card(V, r.p); c.power = Math.round(r.power * 100) / 100; c.cost = q2.amount; c.credit = q2.credit || 0; c.grudge = q2.bonus || 0; return c; });
+  return { zombie: card(V, Z), zpower: Math.round(V.petPower(Z) * (revised ? 0.9 : 1) * 100) / 100, revised: revised, rows: out, page: page,
+    more: scanned < rows.length || ready.length > want, total: rows.length, busy: skipped, cost: V.cemCost(w, 'hunt', b) };
+}
 /* the exact burns for cnt pets of each rarity (or a plain resurrect / raise), each with the rules' dry run */
 function plan(env, q) {
   const V = env.V, w = env.w, b = env.b, id = +q.id, kind = String(q.kind || '');
   if (!env.me) return { error: 'connect a wallet first' };
   let plans = null, ids = [];
   if (kind === 'resurrect' || kind === 'raise') plans = [V.cemPlan(w, kind, id, null, b)];
+  else if (kind === 'hunt') { const a = q.with | 0, hw = V.cemHuntWhy(w, a, id, env.me, b); if (hw) return { error: hw };
+    const h = V.cemHuntPlan(w, a, id, b), A = w.byId[a], Z = w.byId[id]; h.label = 'Hunt ' + ((Z && Z.name) || 'Zombie') + ' #' + id + ' with ' + ((A && A.name) || 'Pet') + ' #' + a; plans = [h]; }
+  else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } return { error: (v && v.unleashWhy) || 'this zombie can\'t be unleashed now' }; }
+    plans = [Object.assign(V.mgPlan(w, id, b), { label: 'Unleash ' + ((Z && Z.name) || 'Zombie') + ' #' + id })]; }
   else if (KINDS[kind]) {
     const cnt = String(q.cnt || '').split('.').map(x => Math.max(0, Math.min(V.CEM_COUNT_MAX * 10, x | 0)));
     if (cnt.length !== 4 || !(cnt[0] + cnt[1] + cnt[2] + cnt[3] > 0)) return { error: 'pick at least one pet' };
@@ -129,4 +194,4 @@ function plan(env, q) {
 }
 /* view=moments: my confirmed Cemetery moments (raises, rolls, meals, pledges, hunts, feral, Mythic God) for the page to animate (cem-anim.js) */
 function moments(env) { return { anim: env.me ? Anim.events(env.w, env.V, env.me, env.w.tip) : null }; }
-module.exports = { views: { home, grave, zombie, plan, moments }, LIST_MAX, _card: card };
+module.exports = { views: { home, grave, zombie, plan, moments, hunt, hunters }, LIST_MAX, _card: card };

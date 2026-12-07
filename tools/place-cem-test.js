@@ -7,7 +7,10 @@
  *   4. a Mythic grave asks for a Legendary (Evan's 654.75 XCPETS, Dec 4 2026): need = Legendary on the screen
  *   5. halo points: best value first (rarest first), the chance curve only climbs, and the rules' plan for the picked counts is accepted
  *   6. moments: the old page's animation code finds a wallet's confirmed raises / rolls / meals on the server (small, quick)
- *   7. bad asks: unknown view, not a grave, no wallet -> a plain error, never a throw */
+ *   7. bad asks: unknown view, not a grave, no wallet -> a plain error, never a throw
+ *   8. hunts (Dec 7 2026, off the classic page): the feral list holds only other players' feral zombies, the fighter list is strongest
+ *      first and every pet on it passes the rules' own hunt check, and the planned pet:fight burn lands as a hunt at the next block
+ *   9. the Road to Mythic God: the zombie / grave screens carry the old page's own road panel, and an unleash plan is the rules' mgPlan */
 'use strict';
 const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path');
@@ -83,6 +86,43 @@ if (zw) {
   else console.log('skip moments: no Cemetery activity in the last week');
   ok(ask('', { view: 'moments' }).anim === null, 'moments with no wallet: none');
   ok(g.lists.every(L => Array.isArray(L.pics) && L.pics.length === Math.min(L.n, 8) && L.pics.every(p => p.art)), 'grave: the first 8 pets of each rarity carry their art for the altar'); }
+/* 8. hunts */
+{ const LADW = WAL.map(x => x[1]);
+  const h = ask(LADW[2], { view: 'hunt' });
+  ok(h.ok && Array.isArray(h.prey) && h.cost > 0 && h._kb < 120, 'hunt: ' + (h.prey || []).length + ' feral zombies (+' + h.more + '), ' + h.calm + ' fed, ' + h._ms + ' ms, ' + h._kb + ' KB');
+  ok((h.prey || []).every(z => { const Z = w.byId[z.id]; return Z && V.isZ(Z) && Z.feral && Z.owner !== LADW[2] && !V.mgPending(w, Z.id); }), 'hunt: every listed zombie is feral, someone else\'s and not waiting for a Mythic meal');
+  ok((h.prey || []).every((z, i, a) => i === 0 || (a[i - 1].view.crumbleIn || 0) <= (z.view.crumbleIn || 0)), 'hunt: the most urgent first (crumbles soonest)');
+  const Z = (h.prey || [])[0];
+  if (Z) {
+    const hw = LADW.find(a => a !== Z.owner), f = ask(hw, { view: 'hunters', id: String(Z.id) });
+    ok(f.ok && f.rows.length > 0 && f.rows.length <= 24 && f._kb < 60, 'hunters for #' + Z.id + ': ' + f.rows.length + ' of ' + f.total + ' pets, ' + f._ms + ' ms, ' + f._kb + ' KB');
+    ok(f.rows.every(r => V.cemHuntWhy(w, r.id, Z.id, hw, nb) === null), 'hunters: every pet listed can hunt it now (the rules\' own check)');
+    ok(f.rows.every((r, i, a) => i === 0 || a[i - 1].power >= r.power), 'hunters: strongest first');
+    ok(ask(Z.owner, { view: 'hunters', id: String(Z.id) }).error === 'you cannot hunt your own zombie', 'hunters: the owner cannot hunt their own zombie');
+    if (f.rows[0]) {
+      const a = f.rows[0].id, hp = ask(hw, { view: 'plan', kind: 'hunt', id: String(Z.id), with: String(a) });
+      ok(hp.ok && hp.plans.length === 1 && hp.plans[0].tag === 'pet:fight:' + a + ':' + Z.id && hp.why === null && Math.abs(hp.total - f.rows[0].cost) < 1e-9, 'hunt plan ' + (hp.plans && hp.plans[0] && hp.plans[0].tag) + ' at ' + hp.total + ' XCPETS = the price on the fighter card, dry run ok' + (hp.why ? ' (refused: ' + hp.why + ')' : ''));
+      if (hp.ok && hp.plans[0]) { const w2 = run([row(hw, hp.plans[0].tag, nb, hp.total)], nb);
+        const H = ((w2.cem && w2.cem.hunts) || []).filter(x => x.block === nb && x.hunter === a && x.zombie === Z.id)[0];
+        ok(!!H, 'replayed at block ' + nb + ': the hunt happened (#' + a + ' vs #' + Z.id + ', ' + (H ? (H.won ? 'won' : 'lost') : 'no hunt') + ')'); }
+      ok(ask(hw, { view: 'plan', kind: 'hunt', id: String(Z.id), with: String(Z.id) }).ok === false, 'hunt plan with the zombie as its own hunter: plain error');
+    }
+    const zo = ask(LADW.find(a => a !== Z.owner), { view: 'zombie', id: String(Z.id) });
+    ok(zo.ok && zo.huntable === true && zo.huntCost > 0 && !zo.unleash, 'a feral zombie seen by another wallet: huntable, no unleash');
+  } else console.log('skip hunters: no feral zombie at ' + tip);
+}
+/* 9. the Road to Mythic God */
+{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
+  if (fz) { const z = ask(fz.owner, { view: 'zombie', id: String(fz.id) });
+    ok(z.ok && /Road to Mythic God/.test(z.road || '') && z.unleash && z.unleash.edible > 0, 'a feral zombie with Mythics to eat (#' + fz.id + '): road panel + unleash (' + (z.unleash && z.unleash.edible) + ' Mythics)');
+    const u = ask(fz.owner, { view: 'plan', kind: 'unleash', id: String(fz.id) });
+    ok(u.ok && u.plans[0].tag === 'pet:unleash:' + fz.id && u.plans[0].amount === V.mgPlan(w, fz.id, nb).amount && u.why === null, 'unleash plan = the rules\' mgPlan, dry run ok' + (u.why ? ' (refused: ' + u.why + ')' : ''));
+    ok(ask(WAL.map(x => x[1]).find(a => a !== fz.owner), { view: 'plan', kind: 'unleash', id: String(fz.id) }).ok === false, 'unleash someone else\'s zombie: plain error'); }
+  else console.log('skip unleash: no feral zombie with Mythics to eat at ' + tip);
+  const mgG = w.pets.find(p => p && p.dead && p.mgDead && !p.mgDead.over && !V.isZ(p)); // fixture-ok: asked at the same world tip, no later block
+  if (mgG) { const gg = ask(mgG.owner, { view: 'grave', id: String(mgG.id) }); ok(!gg.ok || /Road to Mythic God/.test(gg.road || ''), 'a violet (Mythic) grave carries the road panel (#' + mgG.id + ')'); }
+  const plain = ask(me, { view: 'grave', id: String(G0.id) }); ok(plain.road === null, 'a plain grave carries no road panel');
+}
 /* 7. bad asks */
 ok(ask(me, { view: 'nope' }).ok === false, 'unknown view: plain error');
 ok(ask(me, { view: 'grave', id: '1' }).ok === false || ask(me, { view: 'grave', id: '1' }).error, 'not a grave: plain error');

@@ -17,7 +17,7 @@
  */
 (function () {
   'use strict';
-  var V = window.V2Rules; if (!V) return;
+  var V = window.V2Rules; if (!V) { css(); return; } /* a lean page (cemetery-lean.html) has no rules: the game server draws the panel, the page only needs its look */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
   function nf(n) { n = Number(n) || 0; return n.toLocaleString('en-US'); }
   function pct(x) { return Math.round((Number(x) || 0) * 100) + '%'; }
