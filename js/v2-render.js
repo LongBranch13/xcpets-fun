@@ -1481,7 +1481,7 @@
   function gsGet() { if (gsPref) return gsPref; try { gsPref = JSON.parse(localStorage.getItem(GS_KEY) || 'null'); } catch (e) { gsPref = null; } if (!gsPref || typeof gsPref !== 'object') gsPref = {}; if (!gsPref.hide || typeof gsPref.hide !== 'object') gsPref.hide = {}; return gsPref; }
   function gsSet(slot, hide) { var P = gsGet(); if (hide) P.hide[slot] = 1; else delete P.hide[slot]; try { localStorage.setItem(GS_KEY, JSON.stringify(P)); } catch (e) { } frCache.clear(); return P; }
   function gsHidden(slot) { var H = gsGet().hide; return !!(H.all || H[slot]); }
-  function shownWorn(w, id, p) { var L = wardrobe(w, p && p.id === id ? p : (w && w.byId && w.byId[id]), worn(w, id)), H = gsGet().hide; if (H.all) return []; return L.filter(function (g) { return !H[g.slot]; }); }
+  function shownWorn(w, id, p) { if (p && p.id === id && p._fightGear) return p._fightGear.slice(); /* fight-gear (Dec 4 2026): a fight replay draws the gear the pet wore IN that fight (the rules' snapshot), not what it wears today */ var L = wardrobe(w, p && p.id === id ? p : (w && w.byId && w.byId[id]), worn(w, id)), H = gsGet().hide; if (H.all) return []; return L.filter(function (g) { return !H[g.slot]; }); }
   /* Wardrobe (gear-closet, Jake Nov 28 2026 "I love all your suggestions": Outfits you save + Wardrobe / transmog, display only). A pet can show another
    * piece's LOOK in a slot while it keeps the piece it really wears (power, fights and other players are unchanged: fights read on-chain gear).
    * localStorage 'xcpets-wardrobe-v1' = { v: 1, w: { <owner address>: { pets: { <pet id>: { <slot>: <item id> | '-' } }, fits: [ saved outfits ] } } }.
@@ -1501,7 +1501,7 @@
     return out; }
   try { window.addEventListener('storage', function (e) { if (e.key === GS_KEY) { gsPref = null; frCache.clear(); } if (e.key === WD_KEY) { wdPref = null; wdVer++; frCache.clear(); } }); } catch (e) { }
   var frCache = new Map(), FR_MAX = 6000;
-  function frKey(p, w, extra) { return p.id + '|' + p.stage + '|' + shownWorn(w, p.id, p).map(function (g) { return g.item; }).join(',') + '|' + !!(p.blackEye || (extra && extra.blackEye)) + '|' + !!p.crowned + '|' + p.hatchBlock + '|' + JSON.stringify(p.art) + '|h' + (extra && extra.noHunger ? 0 : hungerDays(p, w)) + '|L' + looksOf(p, w, extra).map(function (L) { return L.id; }).join(',') + '|S' + (setGlowOf(p, w) || ''); }
+  function frKey(p, w, extra) { return p.id + '|' + p.stage + '|' + shownWorn(w, p.id, p).map(function (g) { return g.item; }).join(',') + '|' + !!(p.blackEye || (extra && extra.blackEye)) + '|' + !!p.crowned + '|' + p.hatchBlock + '|' + JSON.stringify(p.art) + '|h' + (extra && extra.noHunger ? 0 : hungerDays(p, w)) + '|L' + looksOf(p, w, extra).map(function (L) { return L.id; }).join(',') + '|S' + (setGlowOf(p, w) || '') + '|B' + (p.bg || ''); }
   function petFramesC(p, w, extra) { var k = frKey(p, w, extra), f = frCache.get(k); if (f) return f; f = petFrames(p, w, extra); if (picPass) { if (picPass.waited) return f; picPass.keys.push(k); } /* picture worker: a card still waiting for a picture keeps nothing */ if (frCache.size >= FR_MAX) frCache.clear(); frCache.set(k, f); return f; }
   /* page-unresponsive-fix (2026-10-27, owner: 'the arena freezes while picking fighters'): the observer used to paint EVERY sprite that came into view
    * in one task (a search in the Arena picker = dozens of Mythic sprites = 1.8 s on the owner's laptop). It now queues them and paints in ~12 ms
@@ -1888,6 +1888,7 @@
       fr = p && p.art && p.hatchBlock > cut ? fr.map(function (f, i) { return window.V2Bg ? V2Bg.apply(f, p.art, i, cpLogo) : cpLogo(f, p.art); }) : fr; } catch (e) { fr = null; if (window.console) console.warn('petFrames look step failed for #' + (p && p.id), e); }
     /* fail safe: if the hunger / background steps break a frame, draw the bare sprite instead of an empty (black) canvas */
     fr = okFrames(fr) ? fr : bare;
+    if (p.bg && window.V2Bg && V2Bg.backdrop) try { var bdf = V2Bg.backdrop(fr, keyed0('#ff00fe'), p.bg); if (okFrames(bdf)) fr = bdf; } catch (e) { if (window.console) console.warn('backdrop failed #' + p.id, e); } /* EVENT BACKDROPS (pet:bg): behind the pet, under any aura */
     if (p.stage !== 5 && !(p.art && p.art.rareHatch) && !looksOf(p, w, extra).length) try { fr = setGlow(fr, p, w, keyed0); } catch (e) { if (window.console) console.warn('set glow failed #' + p.id, e); } /* GEAR SETS: a Mythic, a weird hatch (its own look) or a pet with looks keeps only that aura */
     if (MYTH_MODE && p && p.stage === 5 && !p.dead && !p.released && !(p.art && p.art.rareHatch && ['tiny','giant','two-headed','backwards'].indexOf(p.art.rareHatch.kind)>=0)) fr = mythFx(fr, function (bg) { var kf = keyed0(bg); return fr.length === kf.length ? kf : fr.map(function (_, i) { return kf[i % kf.length]; }); }); /* mythic-look options */
     if (p && p.art && p.art.rareHatch) fr = rareHatchFrames(fr, p, w, extra);

@@ -346,6 +346,18 @@ function genCounter(world) {
 }
 /* feedDays keys are the rules' game days (V2Rules.day: the Nov 14-19 pause skipped). Nov 29 2026: this read floor(tip / 144), five days
  * ahead of every key, so every pet's feeding streak on the rank board was 0 and "fed today" was never set. */
+/* ovfOf (Dec 4 2026, gear audit: saved spins 9,766 on the fast page vs 9,814 in the full game for the biggest wallet). Saved spins
+ * count every Mythic's care overflow (V2Rules.overflowSpins walks the wallet's pets, graves too), and a fast page holds only the pets
+ * it loaded. Owner page 0 now carries { petId: overflow left } for each of the wallet's pets that has some (care over the Mythic line,
+ * so a handful per wallet); the page adds the ones it has not loaded (js/v2-split.js ovfAdd). null when none. */
+function ovfOf(rows, world, V, tip) {
+  if (!V || typeof V.overflowEarned !== 'function') return null;
+  const used = world.overflowUsed || {}, b = (tip || 0) + 1, line = V.MYTHIC_DISCOUNT_CARE || 21000; let out = null;
+  for (let i = 0; i < rows.length; i++) { const p = world.byId && world.byId[rows[i].rec.id]; if (!p || p.community || !((p.care || 0) > line)) continue;
+    let n = 0; try { n = V.overflowEarned(world, p, b) - (used[p.id] || 0); } catch (e) { n = 0; }
+    if (n > 0) (out || (out = {}))[p.id] = n; }
+  return out;
+}
 function streakAt(p, tip, dayOf) {
   const fd = p.feedDays || {}, d0 = dayOf ? dayOf(tip || 0) : Math.floor((tip || 0) / 144);
   let d = fd[d0] ? d0 : d0 - 1, n = 0;
@@ -436,8 +448,10 @@ function rankPet(p, rec, tip, hof, bits, dayOf) {
   if (p.shards) row.shards = p.shards;
   if (p.mutation) row.mu = p.mutation;
   if (p.shows) row.shw = p.shows;
+  if (p.bg) row.bg = p.bg; /* EVENT BACKDROPS: the backdrop a pet shows (pet:bg) */
   if (p.blackEye) row.be = p.blackEye;
   if (p.crowned) row.cr = p.crowned;
+  if (p.zHunts) row.zh = p.zHunts; /* won zombie hunts: the 🎯 ZOMBIE HUNTER badge (Dec 6 2026) */
   if (p.electric) row.el = 1;
   if (p.stentor) row.stn = 1; /* STENTORIAN SHRIEK ARK (Dec 2 2026): fast pages tell Stentorian Shriek Ark pets from Shock Box pets */
   if (p.rareHatch) row.rareHatch = p.rareHatch;
@@ -546,6 +560,7 @@ function write(dir, world, meta) {
   for (let i = 0; i < 256; i++) outs[i] = fs.createWriteStream(path.join(tmp, i.toString(16).padStart(2, '0') + '.ndjson'));
   const rankOut = fs.createWriteStream(path.join(tmp, 'rank.ndjson'));
   const opt = artOpt(meta); opt.gen = genCounter(world);
+  const RV = meta && meta.ctx && meta.ctx.V2Rules || null;
   const owners = [], omap = new Map(), hashes = [], hmap = new Map();
   const tables = {
     owner: function (addr) { let i = omap.get(addr); if (i == null) { i = owners.length; owners.push(addr); omap.set(addr, i); } return i; },
@@ -732,7 +747,8 @@ function write(dir, world, meta) {
             if (nb > largestPage.bytes) largestPage = { bytes: nb, file: rel };
           }
         }
-        writeSet(living, pg => pg === 0 ? key + '.json' : key + '.' + pg + '.json', pg => pg === 0 ? { deeds: side.deeds, mythicAt: side.mythicAt, roster: side.roster, rise: side.rise, looks: side.looks || undefined } : null);
+        const ovf = ovfOf(rows, world, RV, tip);
+        writeSet(living, pg => pg === 0 ? key + '.json' : key + '.' + pg + '.json', pg => pg === 0 ? { deeds: side.deeds, mythicAt: side.mythicAt, roster: side.roster, rise: side.rise, looks: side.looks || undefined, ovf: ovf || undefined } : null);
         writeSet(graves, pg => pg === 0 ? key + '.d.json' : key + '.d.' + pg + '.json', { graves: 1 });
       });
     }
@@ -800,6 +816,7 @@ function write(dir, world, meta) {
     /* lead file (Nov 23 2026, Jake: Rankings and Proof Parade took ~15 s on a phone reading every pet in rank.json): a small
      * file with the top of every board and every tokenized pet, so those pages paint in a second or two. See leadFile(). */
     bytes += writeJson(path.join(dir, 'p', LEAD_SHARD + '.json'), leadFile(rankPets, hashes, tip, rsig, leadWho, leadDeeds)); files++;
+    if (meta && meta.speciesRank) { const sr = writeSpeciesRanks(dir, rankPets, owners, tip, rsig); bytes += sr.bytes; files += sr.files; }
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) {}
     /* Counts and keys only. The old list put every pet of the largest wallets into the manifest,
      * and that file grew past 10 MB. A phone then sat on it and never painted. */
@@ -807,6 +824,27 @@ function write(dir, world, meta) {
     return { v: 2, summary: 'view/summary.json', owners: 'view/own', pets: 'view/p', pageSize: PAGE, ownerShard: 'sha256', petShard: PET_SHARD, files: files, bytes: bytes, n: n, alive: alive, largestOwner: largestOwner, largestPage: largestPage, largestShard: largestShard, top: ranked, sample: sample };
   });
   });
+}
+/* PER-SPECIES RANKS (Dec 6 2026, growth rehearsal; OFF by default: only written when write()'s meta.speciesRank is set, which the live
+ * server never sets). One small file per species, view/species/<species>.json: its living, non-community pets ranked by power (the five
+ * stats added up), then wins, then id. A species page could read its board without rank.json (every pet). Rows: [id, owner index, power, wins]. */
+const SPECIES_DIR = 'species';
+function speciesRanks(rankPets) {
+  const by = new Map();
+  rankPets.forEach(r => { if (!r || r.dead || r.rel || r.cm || !r.sp) return; let a = by.get(r.sp); if (!a) by.set(r.sp, a = []); a.push(r); });
+  const pw = r => (r.sg || []).reduce((s, v) => s + (+v || 0), 0), out = {};
+  by.forEach((a, sp) => { out[sp] = a.map(r => ({ r, p: pw(r) })).sort((x, y) => y.p - x.p || (y.r.w | 0) - (x.r.w | 0) || x.r.id - y.r.id).map(x => [x.r.id, x.r.o, x.p, x.r.w | 0]); });
+  return out;
+}
+function writeSpeciesRanks(dir, rankPets, owners, tip, rsig) {
+  const sd = path.join(dir, SPECIES_DIR), ranks = speciesRanks(rankPets); let bytes = 0, files = 0;
+  fs.mkdirSync(sd, { recursive: true });
+  Object.keys(ranks).sort().forEach(sp => {
+    const rows = ranks[sp], used = [], map = new Map();
+    const list = rows.map(x => { const a = owners[x[1]]; let i = map.get(a); if (i == null) { i = used.length; used.push(a); map.set(a, i); } return [x[0], i, x[2], x[3]]; });
+    bytes += writeJson(path.join(sd, String(sp).replace(/[^a-z0-9_-]/gi, '_') + '.json'), { v: 1, tip: tip, rsig: rsig, species: sp, n: list.length, by: 'power', owners: used, rows: list }); files++;
+  });
+  return { bytes, files };
 }
 /* Spam City shelves (Nov 24 2026): the order book pack the shop page needs (listings, the pets they name, their pet tokens, the dex
  * orders), written with every published world. Same fields as checker.js shop() and js/v2-orderbook-worker.js. The page shows it at
@@ -840,4 +878,4 @@ function writeShop(dir, world, meta) {
    * need a server repair; the p/ shard name works today, like the lead file (p/99900.json). Pet shards hold 2,000 ids each. */
   return { file: 'view/p/' + SHOP_SHARD + '.json', bytes: writeJson(path.join(dir, 'p', SHOP_SHARD + '.json'), pack), listings: pack.listings.length, open: pack.open };
 }
-module.exports = { bookOf, BOOK_SHARD, genCounter, stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };
+module.exports = { speciesRanks, SPECIES_DIR, ovfOf, bookOf, BOOK_SHARD, genCounter, stateOf, stateKind, STATE_OWN, STATE_SKIP, STATE_SLIM, STATE_KEY_MAX, looksByHolder, burnTotals, weekWins, crossNamesOf, shopPack, writeShop, SHOP_SHARD, liveBreedReqs, godsOf, LEAD_SHARD, leadFile, PET_SHARD, PAGE, COLD_KEYS, ownerKey, ownerShard, petShard, fromWorld, write, itemRec, petRec, fieldsOf, isHybRec, deedRec, ownerSide };

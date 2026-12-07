@@ -422,6 +422,7 @@
         last = { man: { tip: latest.tip, rsig: latest.rsig, view: true, other: otherRules }, url: manUrl, tip: chainTip };
         function paint(owners) {
           if (owners) viewOwners = owners;
+          if (own && own.page) ovfNote(own.page.owner || who, own.page.ovf);
           if (own && own.page) openOwnerPets(own.page, who);
           if (!own || !own.page || !own.page.pets || !own.page.pets.length) {
             if (own && own.page && (own.page.deeds || own.page.roster || own.page.mythicAt != null || (own.page.rise && own.page.rise.length))) {
@@ -1271,7 +1272,10 @@
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
-      }
+      } else if (j.tip > checkedTip) followWorker();
+      /* Dec 7 2026 (play robot, Evan's 40,000-pet wallet: his own discards took 45-90+ s to show): with the server's check behind the new
+       * block (a build, a restart) the push did nothing and the page waited for its 60 s poll before its own check worker caught up. The
+       * worker now follows at once (off the main thread; one follow at a time, followWorker's own 2-minute spacing still holds). */
       try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
     /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
@@ -1566,8 +1570,8 @@
       tier: p.tier | 0, stage: p.stage | 0, stageName: p.stageName || '', care: p.care || 0,
       wins: p.wins || 0, losses: p.losses || 0, hatchBlock: p.hatchBlock, dead: false, released: false,
       community: p.community || null, resurrected: p.resurrected || null, hybrid: p.hybrid || null,
-      parents: p.parents || null, mutation: p.mutation || null, shows: p.shows || null,
-      blackEye: p.blackEye || null, crowned: p.crowned || null,
+      parents: p.parents || null, mutation: p.mutation || null, shows: p.shows || null, bg: p.bg || null,
+      blackEye: p.blackEye || null, crowned: p.crowned || null, zHunts: p.zHunts || 0,
       stats: { vigor: s.vigor || 0, spark: s.spark || 0, grit: s.grit || 0, zoom: s.zoom || 0, luck: s.luck || 0 },
       _hof: { n: gn, t: gt }
     };
@@ -1667,7 +1671,7 @@
       wins: row.w || 0, losses: row.l || 0, hatchBlock: row.hb, hatchTx: row.tx || '',
       dead: !!row.dead, released: !!row.rel, community: row.cm ? 1 : null, resurrected: row.rs || null,
       hybrid: row.hybrid || (row.hy ? 1 : null), parents: row.par ? new Array(row.par).fill(0) : null,
-      mutation: row.mu || null, shows: row.shw || null, blackEye: row.be || null, crowned: row.cr || null,
+      mutation: row.mu || null, shows: row.shw || null, bg: row.bg || null, blackEye: row.be || null, crowned: row.cr || null, zHunts: row.zh || 0,
       deed: row.dd || '', electric: row.el ? 1 : 0, stentor: row.stn ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
       stats: { vigor: s[0] || 0, spark: s[1] || 0, grit: s[2] || 0, zoom: s[3] || 0, luck: s[4] || 0 },
       feedDays: feedDays(tip, row.sk || 0, row.td), _hof: { n: (row.hf && row.hf[0]) || 0, t: (row.hf && row.hf[1]) || 0 },
@@ -1959,5 +1963,19 @@
     zombieP = getJson(folder + 'view/zombies.json').then(function (z) { return applyZombies(z); }, function () { return scanZombies(folder, onProg); });
     return zombieP;
   }
-  window.V2Split = { fightsById: fightsById, _takeMine: takeMine, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  /* ovf (Dec 4 2026, gear audit): saved spins on a fast page. V2Rules.spinsLeft adds every Mythic's care overflow by walking the wallet's
+   * pets in the world, graves too, and a fast page holds only the pets it loaded (biggest wallet: 9,766 here vs 9,814 in the full game).
+   * Owner page 0 carries { petId: overflow left } (tools/sync-server/split.js ovfOf); spinsLeft adds the ones this world does not hold.
+   * A full world holds every pet, so it adds nothing there. Display and planning only: the rules' own replay never calls this copy. */
+  var ovfHold = null;
+  function ovfAdd(w, a) { var H = ovfHold; if (!H || !H.map || H.owner !== a || !w || !w.byId) return 0; var n = 0, k; for (k in H.map) if (!w.byId[k]) n += H.map[k] || 0; return n; }
+  function ovfNote(owner, map) { ovfHold = { owner: owner, map: map || null }; if (!map) return; var n = 0; (function go() { ovfPatch(); var V = window.V2Rules; if ((!V || !V.spinsLeft || !V.spinsLeft.__ovf) && ++n < 120) setTimeout(go, 250); })(); }
+  function ovfPatch() { var V = window.V2Rules; if (!V || typeof V.spinsLeft !== 'function' || V.spinsLeft.__ovf) return; var f = V.spinsLeft;
+    V.spinsLeft = function (w, a, b, pend) { var n = f.apply(this, arguments), x = ovfAdd(w, a); if (!x) return n;
+      if (n > 0) return n + x; /* not clamped: just add the overflow this world is missing */
+      try { if (!w || !a) return n; b = b != null ? b : (w.tip || 0) + 1; if (V.spinsOn && !V.spinsOn(b)) return n; var R = (w.spins && w.spins[a]) || { earned: 0, used: 0 }, pn = 0;
+        (pend || []).forEach(function (g) { var t = V.parseTag(g); if (t.action === 'usespin' || t.action === 'usespint') pn += t.all ? Infinity : t.n; });
+        return Math.max(0, R.earned + ((w.fireSpins && w.fireSpins[a]) || 0) + V.overflowSpins(w, a, b) + x - R.used - pn); } catch (e) { return n; } }; /* same sum as the rules' spinsLeft, plus x, then the clamp */
+    V.spinsLeft.__ovf = f; }
+  window.V2Split = { ovfAdd: ovfAdd, ovfNote: ovfNote, fightsById: fightsById, _takeMine: takeMine, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();

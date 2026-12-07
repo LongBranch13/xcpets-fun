@@ -62,7 +62,10 @@ const DBG = (w, b0, b1) => console.log(w.log.filter(e => e.block >= b0 && e.bloc
   ok(!!M, 'a Mythic held 30+ days is edible (#' + (M && M.id) + ')');
   const tryF = (k, v, re) => { const o = M[k]; M[k] = v; const y = V.mgEdibleWhy(w, M, SB, b); M[k] = o; ok(re.test(y || ''), k + ' -> ' + y); };
   tryF('supreme', { of: 1 }, /1 of 1|edition/); tryF('supreme', { of: 5 }, /edition/); tryF('contest', { n: 1 }, /edition/); tryF('burnLord', { rank: 1 }, /edition/);
-  tryF('deed', 'XCPETSA', /tokenized/); tryF('cold', { since: 1 }, /Cold Storage/); tryF('lastGot', b - 4319, /held 4319 of 4320/); tryF('lastGot', b - 4320, /^$/);
+  tryF('deed', 'XCPETSA', /tokenized/); tryF('cold', { since: 1 }, /Cold Storage/); /* the 30-day hold lasts until ACTIVATE_ODD_RULES_BLOCK (no unleash hold from then on, Dec 7 2026 bundle): check it below the gate, and that it is gone after */
+  const OG = V.oddRulesGate ? V.oddRulesGate() : null, hb = OG != null && OG <= b ? OG - 1 : b;
+  const tryH = (v, at, re) => { const o = M.lastGot; M.lastGot = v; const y = V.mgEdibleWhy(w, M, SB, at); M.lastGot = o; ok(re.test(y || ''), 'lastGot ' + (at - v) + ' blocks before ' + at + ' -> ' + y); };
+  tryH(hb - 4319, hb, /held 4319 of 4320/); tryH(hb - 4320, hb, /^$/); if (OG != null) tryH(Math.max(OG, b) - 10, Math.max(OG, b), /^$/);
   const o = M.owner; M.owner = OW; ok(V.mgEdibleWhy(w, M, SB, b) === 'not yours', 'only the unleasher\'s own Mythics'); M.owner = o;
   const cm = w.pets.find(p => p.community && (p.stage === 5 || p.mythicCare)); if (cm) ok(/community/.test(V.mgEdibleWhy(w, cm, cm.owner, b) || ''), 'community Mythics are never eaten');
   else tryF('community', true, /community/); /* snapshot 972901 has no community Mythic in w.pets: flag one (this was the test that went missing, 62 -> 61) */
