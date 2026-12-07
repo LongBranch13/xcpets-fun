@@ -57,7 +57,10 @@
     "top-feeder-all-gold.png",
     "top-feeder-all-silver.png",
     "top-feeder-week.png",
-    "upset.png"
+    "upset.png",
+    "zombie-hunter-bronze.png",
+    "zombie-hunter-gold.png",
+    "zombie-hunter-silver.png"
    ]
   },
   "img/raids/": {
@@ -349,6 +352,31 @@
    "kind": "token",
    "use": "XCPETS.fun.d token art (the on-chain token info links here)",
    "by": "fund/index.html, token/xcpets-fun-d.json"
+  },
+  "img/places/poster-arena.png": {
+   "kind": "front page",
+   "use": "front page: the Arena card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-cemetery.png": {
+   "kind": "front page",
+   "use": "front page: the Cemetery card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-lair.png": {
+   "kind": "front page",
+   "use": "front page: the Lair card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-motel.png": {
+   "kind": "front page",
+   "use": "front page: Gooby's Motel card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
+  },
+  "img/places/poster-spamcity.png": {
+   "kind": "front page",
+   "use": "front page: Spam City card before its scene script loads",
+   "by": "css/front.css (made by tools/place-posters.js)"
   }
  }
 }
