@@ -211,7 +211,7 @@
     else { var pw = 0; Object.keys(worn).forEach(function (sl) { pw += 1 + 2 * tierOf(worn[sl].item); }); txt('⚔ GEAR POWER ' + pw, 60, 960, '26px "Press Start 2P", monospace', '#3ddc84'); }
     txt('xcpets.fun', S - 60, 1040, '40px Bangers, Impact, sans-serif', '#ffd166', 'right'); txt('on-chain pets on Bitcoin', 60, 1040, 'bold 26px "Comic Neue", sans-serif', '#c3b4e0');
     try { c.toBlob(function (b) { res(b || null); }, 'image/png'); } catch (e) { res(null); } }); }); }
-  function fitCheck(w, p, btn) { var Sh = root.V2Share; if (!w || !p) return; var card = fitCard(w, p);
+  function fitCheck(w, p, btn) { var Sh = root.V2Share; if (!w || !p) return; var card = fitCard(w, p); if (root.V2Sfx && root.V2Sfx.shutter) try { root.V2Sfx.shutter(); } catch (e) { } /* Dec 6 2026: the Fit check click */
     if (Sh && Sh.open) { setTimeout(function () { var o = d.querySelector('.sh-ov'); if (o) o.style.zIndex = '2147483002'; }, 0); /* above the Dress drawer */
       Sh.open(p.id, btn, { card: card, title: '📸 Fit check #' + p.id, text: 'Rate my fit 🔥 ' + (p.name || 'Pet') + ' #' + p.id + ' on XCPETS @XCPets', name: 'xcpets-fit-' + p.id + '.png', noGif: true }); return; }
     card.then(function (b) { if (!b) return; var u = URL.createObjectURL(b), a = d.createElement('a'); a.href = u; a.download = 'xcpets-fit-' + p.id + '.png'; d.body.appendChild(a); a.click(); a.remove(); }); }

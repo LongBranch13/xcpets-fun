@@ -37,7 +37,7 @@ let D = O.discardSet(w, ME);
 ok(D[1] && D[7] && !D[2] && !D[3], 'discardSet: on-chain discards are in the pile with an empty browser list');
 ok(!D[4] && !D[6], 'discardSet: never a risen zombie, never another wallet\'s discard');
 ok(O.inPile(pets[0], ME, {}) && !O.inPile(pets[3], ME, { 4: 1 }) && O.inPile(pets[1], ME, { 2: 1 }), 'inPile: chain or browser, never a risen zombie');
-st['xcpets-hidden-mainnet-' + ME] = JSON.stringify([2]);
+st['xcpets-hidden-mainnet-' + ME] = JSON.stringify([2]); O.pileTouched(); /* as v2.js setHidden does (the stored pile is read once per task) */
 D = O.discardSet(w, ME); ok(D[1] && D[2] && D[7], 'discardSet: browser list + chain together');
 delete st['xcpets-hidden-mainnet-' + ME];
 

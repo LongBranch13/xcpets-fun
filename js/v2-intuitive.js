@@ -234,7 +234,7 @@
     var k = V2Own.stamp(w, mm) + '|' + ls('xcpets-ip-nba') + '|' + (window.XCPETS_FEED_ALL_PAUSED === true) + '|' + !!box; if (k === nbaK && (!box || box.isConnected)) return; nbaK = k; /* wallet-ladder: recount only when the wallet's answers can have changed */
     var L = myLive(w);
     if (ls('xcpets-ip-nba') === String(day) || !L.length) { if (box) box.remove(); return; }
-    var starve = urgent(w), hungry = L.filter(function (p) { return p.nextMeal && V2Own.canEat(p, mm); }) /* Nov 28 2026: discarded pets are never "hungry" here (same as Today) */, line = '';
+    var starve = urgent(w), eo = V2Own.eatOpts ? V2Own.eatOpts(mm) : undefined, hungry = L.filter(function (p) { return p.nextMeal && V2Own.canEat(p, mm, eo); }) /* Nov 28 2026: discarded pets are never "hungry" here (same as Today) */, line = '';
     if (starve.length) line = '🪦 ' + starve.length + ' neglected pet' + (starve.length === 1 ? '' : 's') + ' · first dies in ~' + left(Math.min.apply(null, starve.map(function (p) { return p.deathBlock - w.tip; }))) + ' · <a href="#" data-ipnba="urgent">see most urgent ▸</a>';
     else if (hungry.length) line = '🍽️ ' + hungry.length + ' hungry · ' + (window.XCPETS_FEED_ALL_PAUSED === true ? 'Feed all is paused for a fix.' /* feed-all-pause */ : '<a href="#" data-ipnba="feed">Feed all hungry ▸</a>');
     else { var f = L.filter(function (p) { return p.stage >= 2 && !p.neglected && !(p.fightDays && p.fightDays[day]); })[0]; if (f) line = '⚔️ #' + f.id + ' ' + esc(f.name) + ' can fight today · <a href="#kekimus">Kekimus ▸</a>'; }
