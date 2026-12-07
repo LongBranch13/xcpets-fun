@@ -45,6 +45,46 @@
       if (eq(d, i, o)) c = col(x, y, base); else if (eq(d, i, mix(o, K, 0.4))) c = mix(col(x, y, base), K, 0.4);
       if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } }
     return Object.assign({}, img, { data: d }); }
-  var API = { VARIANTS: V, variantFor: variantFor, apply: apply, hash: hash };
+  /* EVENT BACKDROPS (Dec 5 2026, Evan's idea): a pet that was alive during a big moment can show that moment's backdrop (pet:bg:ID:CODE,
+   * V2Rules.BACKDROPS). Painted only where the keyed sprite shows the key colour (or its ground shadow), so it never covers the pet; a Mythic aura
+   * is drawn later, on top. Pixel art, Bitcoin red for Doom (same family as js/doom-gear.js). paint(x, y, f) -> [r, g, b]. */
+  function bdDoom(x, y, f) { var c = mix(hex('#14060c'), hex('#2a0a12'), y / 31), i, cx, top, bot, k;
+    for (i = 0, cx = 2; cx < 32; cx += 5, i++) { top = 4 + i * 3; bot = top + 6 + (i % 2) * 3;
+      if (x === cx + 1 && y >= top - 3 && y <= bot + 3) c = mix(c, hex('#da291c'), 0.7);
+      if (x >= cx && x <= cx + 2 && y >= top && y <= bot) c = mix(c, hex('#d81c24'), 0.85); }
+    for (k = 0; k < 6; k++) if (x === (k * 11 + 3) % 32 && y === 31 - ((f * 2 + k * 7) % 32)) c = k % 2 ? hex('#ff2a2a') : hex('#ffb3a0');
+    return c; }
+  function bdPause(x, y, f) { var c = mix(hex('#231d10'), hex('#3a2f12'), y / 31);
+    if ((x + y) % 8 < 1 && y < 24) c = mix(c, hex('#f5c400'), 0.12);
+    if (y >= 27) c = Math.floor((x + y) / 3) % 2 === 0 ? hex('#f5c400') : hex('#1a1a1a'); if (y === 26) c = hex('#1a1a1a');
+    if ((x === 3 || x === 4) && (y === 3 || y === 4)) c = f % 4 < 2 ? hex('#ff8a00') : hex('#5a3a10');
+    if ((x === 27 || x === 28) && (y === 3 || y === 4)) c = f % 4 >= 2 ? hex('#ff8a00') : hex('#5a3a10');
+    return c; }
+  function bdKek(x, y, f) { var c = mix(hex('#0b1630'), hex('#1d3a6a'), y / 31), k;
+    [4, 26].forEach(function (px) { if (y >= 14 && y <= 27 && Math.abs(x - px) <= Math.floor((y - 14) / 2)) c = mix(c, hex('#0f5a3a'), 0.55); });
+    if (y >= 28) c = (x + y) % 5 ? hex('#e6eef8') : hex('#c8d6ea');
+    if (x === 27 && y === 4) c = hex('#ffe066');
+    if (f % 4 < 2 && ((Math.abs(x - 27) === 1 && y === 4) || (x === 27 && Math.abs(y - 4) === 1))) c = hex('#fff3b0');
+    for (k = 0; k < 9; k++) if (x === (k * 7 + (f >> 1) + (k % 3)) % 32 && y === (k * 9 + f) % 28) c = W;
+    return c; }
+  function bdHween(x, y, f) { var c = mix(hex('#1d0b2e'), hex('#3a1450'), y / 31), k, bx, by, bat, j;
+    if ((x - 25) * (x - 25) + (y - 7) * (y - 7) <= 16) c = (x - 24) * (x - 24) + (y - 6) * (y - 6) > 3 ? hex('#ff9a2e') : hex('#ffb85c');
+    for (k = 0; k < 2; k++) { bx = (f * 3 + k * 15) % 40 - 4; by = 10 + k * 6 + (f % 2);
+      bat = f % 2 ? [[0, 0], [1, 1], [2, 0], [-1, -1], [3, -1]] : [[0, 0], [1, 0], [2, 0], [-1, 1], [3, 1]];
+      for (j = 0; j < bat.length; j++) if (x === bx + bat[j][0] && y === by + bat[j][1]) c = hex('#0a0410'); }
+    if (y >= 26) c = mix(c, hex('#7a5a9a'), (x + f) % 3 === 0 ? 0.35 : 0.25);
+    return c; }
+  var BACKDROP_ART = { DOOM: bdDoom, PAUSE: bdPause, HWN26: bdHween, KEK1: bdKek };
+  var KEYC = [255, 0, 254], KEYS = mix(KEYC, K, 0.4);
+  /* backdrop(frames, keyed, code): frames = the pet's finished frames, keyed = the same pet on the solid key colour #ff00fe (same frame count or
+   * fewer: cycled). Unknown code or a size mismatch = the frames unchanged. */
+  function backdrop(frames, keyed, code) { var P = BACKDROP_ART[code]; if (!P || !frames || !keyed || !keyed.length) return frames;
+    return frames.map(function (img, f) { var kf = keyed[f % keyed.length], n = img.width || 32; if (!kf || !kf.data || kf.data.length !== img.data.length) return img;
+      var d = new Uint8ClampedArray(img.data), kd = kf.data, x, y, i, c;
+      for (y = 0; y < n; y++) for (x = 0; x < n; x++) { i = (y * n + x) * 4; c = null;
+        if (eq(kd, i, KEYC)) c = P(x, y, f); else if (eq(kd, i, KEYS)) c = mix(P(x, y, f), K, 0.4);
+        if (c) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255; } }
+      return Object.assign({}, img, { data: d }); }); }
+  var API = { VARIANTS: V, variantFor: variantFor, apply: apply, hash: hash, backdrop: backdrop, BACKDROP_ART: BACKDROP_ART };
   root.V2Bg = API; if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : this);
