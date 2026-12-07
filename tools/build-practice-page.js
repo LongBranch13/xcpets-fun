@@ -11,13 +11,15 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
-const MAINT = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'js/maintenance.js'))).digest('hex').slice(0, 10);
+/* Dec 7 2026: tokens in git are all the placeholder; pages.yml stamps content tokens at publish (tools/vtok.js) */
+const PH = require('./vtok').PH;
+const MAINT = PH;
 /* the pretend chain gets its own content token, so a fix to it reaches browsers without a whole-site build-id bump */
-const ENG = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'js/practice-engine.js'))).digest('hex').slice(0, 10);
+const ENG = PH;
 /* practice-ui.js / practice.css carry their own content hash (Dec 3 2026): with the shared build id an edit to them could stay cached */
-const PXUI = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'js/practice-ui.js'))).digest('hex').slice(0, 10);
-const PXCSS = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(ROOT, 'css/practice.css'))).digest('hex').slice(0, 10);
-const B = () => (fs.readFileSync(path.join(ROOT, 'build-id.txt'), 'utf8').trim() || 'dev');
+const PXUI = PH;
+const PXCSS = PH;
+const B = () => PH;
 const LG = require('./load-guard'); /* Dec 3 2026: the page's load guards come off first and are written again for the practice page's own scripts (last step) */
 function common(src) { let h = LG.strip(fs.readFileSync(path.join(ROOT, src), 'utf8')); h = h.replace(/<script src="js\/v2-resume\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<script src="js\/v2-boot-sync\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<!--nav-cache-1102-->[\s\S]*?<!--nav-cache-1102-->/, ''); h = h.replace(/<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/, ''); h = h.replace(/<!--mypets-snap-1103-->[\s\S]*?<!--mypets-snap-1103-->/, ''); /* site-speed-1103: no saved My Pets view on practice pages */ /* safeguards-1102: practice pages send nothing anywhere (practice-guard refuses outside hosts), so no page-error reporter */ /* nav-cache-1102: practice pages are never prerendered (links to them are left out), so no prerender guard here */ const b = B();
   const must = (re, what) => { if (!re.test(h)) throw new Error('build-practice-page: ' + src + ' changed, cannot find ' + what); };
@@ -44,7 +46,7 @@ function buildPet() { const c = common('pet.html'), sub = c.sub;
   return c.get(); }
 function build(src, title) {
   let h = fs.readFileSync(path.join(ROOT, src || 'play.html'), 'utf8'); h = h.replace(/<script src="js\/v2-resume\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<script src="js\/v2-boot-sync\.js\?v=[^"]*"><\/script>/g, ''); h = h.replace(/<!--nav-cache-1102-->[\s\S]*?<!--nav-cache-1102-->/, ''); h = h.replace(/<!--err-report-1102-->[\s\S]*?<!--err-report-1102-->/, ''); h = h.replace(/<!--mypets-snap-1103-->[\s\S]*?<!--mypets-snap-1103-->/, ''); /* site-speed-1103: no saved My Pets view on practice pages */ /* safeguards-1102: practice pages send nothing anywhere (practice-guard refuses outside hosts), so no page-error reporter */ /* nav-cache-1102: practice pages are never prerendered (links to them are left out), so no prerender guard here */
-  const B = (fs.readFileSync(path.join(ROOT, 'build-id.txt'), 'utf8').trim() || 'dev');
+  const B = PH;
   const must = (re, what) => { if (!re.test(h)) throw new Error('build-practice-page: ' + (src || 'play.html') + ' changed, cannot find ' + what); };
   const sub = (re, to, what) => { must(re, what); h = h.replace(re, to); };
   /* head */
