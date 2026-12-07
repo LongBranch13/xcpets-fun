@@ -20,7 +20,11 @@ ok(!!tok, 'templates/game.html loads js/v2-dress.js with a cache token');
   ok(rd(f).indexOf('js/v2-lair-qol.js') < rd(f).indexOf('js/v2-dress.js'), f + ' loads it after v2-lair-qol.js');
 });
 { const RP = require('./lib/rules-pin'); ok(RP.md5('js/v2-rules.js') === RP.pin('js/v2-rules.js'), 'js/v2-rules.js is the reviewed, pinned rules file (tools/fixtures/rules-pin.json)'); } /* was: matches origin/main, which turned red on every rules PR */
-ok(/kind: 'equip'/.test(src) && !/pet:[a-z]/.test(src) && !/confirmPlans\('(?!Equip)/.test(src), 'only the free local equip op, no burn tags');
+/* wear-for-real (Jake Dec 3 2026: "Yes, Wear for real is main"): the drawer's burns are built by the rules (forgePlan gearup / stashPlan wear)
+ * and go through confirmPlans; no tag is written by hand here, and the free path (try-on, Take off) stays the local equip op */
+ok(/kind: 'equip'/.test(src) && !/'pet:[a-z]/.test(src) && !/confirmPlans\('(?!Equip)/.test(src), 'no hand-written burn tags; the free path is the local equip op');
+ok(/forgePlan\(w, UI\(\)\.ME, 'gearup', \[p\.id\]/.test(src) && /stashPlan\(w, UI\(\)\.ME, 'wear'/.test(src) && /U\.confirmPlans\(pl\.label, \[\{ tag: pl\.tag, amount: pl\.amount/.test(src), 'Wear for real = the rules\' gearup / wear plan through confirmPlans');
+ok(/sendBlock\(w, pl, w\.tip/.test(src) && /myPending/.test(src), 'the pet page sheet runs the same pre-sign check (sendBlock + the one pending list)');
 ok(/html\.viewonly #pcDress/.test(src), 'the pet page button is hidden in view-only mode');
 /* card-tidy (Jake Nov 23 2026): no Dress button on My Pets cards; dress from the pet's own page */
 ok(!/dressbtn' ?;? ?b\.dataset\.dress|'pets', 'mpsBox'/.test(src) && !/querySelectorAll\('\.pet\.card/.test(src), 'My Pets cards get no Dress button');

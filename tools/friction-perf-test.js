@@ -11,6 +11,9 @@ const FEED = process.argv.indexOf('--feed') >= 0;
 let fail = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
 function ms(fn) { const t = process.hrtime.bigint(); const r = fn(); return { ms: Number(process.hrtime.bigint() - t) / 1e6, r: r }; }
+/* best of 5 for the small in-memory loops compared head to head: one sample of a ~1 ms loop flips on a single GC pause or a busy CI
+ * machine (PR 555, Dec 6 2026: "one parse finds the same discarded pets" went red, parse-each 1 ms vs once 0 ms on a shared runner) */
+function best(fn) { let o = ms(fn); for (let i = 0; i < 4; i++) { const x = ms(fn); if (x.ms < o.ms) o = x; } return o; }
 function load() {
   const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js', 'js/pet-sort.js', 'js/v2-lair-qol.js'];
   const ls = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -73,8 +76,8 @@ ok(fastOrder.join() === slowOrder.join(), 'Looks sort matches shownLooks counts 
 const overlap = live.filter(p => (p.flameLooks || []).length && Object.keys(lookCopies).some(k => lookCopies[k].at === p.id));
 ok(overlap.length > 0 && overlap.every(p => V.shownLooks(w, p).length >= 1), 'flame look and a wallet copy share pets (' + overlap.length + ')');
 
-const tSlowLooks = ms(() => live.reduce((n, p) => n + V.shownLooks(w, p).length, 0));
-const tFastLooks = ms(() => PS.sort(w, live, 'looks').length);
+const tSlowLooks = best(() => live.reduce((n, p) => n + V.shownLooks(w, p).length, 0));
+const tFastLooks = best(() => PS.sort(w, live, 'looks').length);
 console.log('MEASURE looks  pets ' + live.length + '  copies ' + Object.keys(lookCopies).length + '  shownLooks-each ' + Math.round(tSlowLooks.ms) + 'ms  PetSort.looks ' + Math.round(tFastLooks.ms) + 'ms');
 ok(tFastLooks.ms < tSlowLooks.ms, 'Looks sort is faster than calling shownLooks per pet');
 
@@ -99,8 +102,8 @@ const set = new Set(JSON.parse(raw));
 let same = 0, via = 0;
 pets.forEach(p => { const a = p.owner === ME && !p.released && hid.indexOf(p.id) >= 0; const b = p.owner === ME && !p.released && set.has(p.id); if (a) same++; if (a === b) via++; });
 ok(via === pets.length && same === hid.length, 'discard Set matches indexOf (' + same + ' hidden)');
-const tParse = ms(() => { let n = 0; pets.forEach(p => { if (p.owner === ME && !p.released && JSON.parse(raw).indexOf(p.id) >= 0) n++; }); return n; });
-const tOnce = ms(() => { const s = new Set(JSON.parse(raw)); let n = 0; pets.forEach(p => { if (p.owner === ME && !p.released && s.has(p.id)) n++; }); return n; });
+const tParse = best(() => { let n = 0; pets.forEach(p => { if (p.owner === ME && !p.released && JSON.parse(raw).indexOf(p.id) >= 0) n++; }); return n; });
+const tOnce = best(() => { const s = new Set(JSON.parse(raw)); let n = 0; pets.forEach(p => { if (p.owner === ME && !p.released && s.has(p.id)) n++; }); return n; });
 console.log('MEASURE discard  hidden ' + hid.length + '  parse-each ' + Math.round(tParse.ms) + 'ms  once ' + Math.round(tOnce.ms) + 'ms');
 ok(tOnce.r === tParse.r && tOnce.ms < tParse.ms, 'one parse finds the same discarded pets');
 

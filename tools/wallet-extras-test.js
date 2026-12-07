@@ -107,6 +107,14 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 20));
     chk('5 the stuck copy is marked replaced (by the new txid)', old && old.status === 'replaced' && old.by === 'cd'.repeat(32));
     chk('5 ... and is left out of the waiting amount (only the new copy counts)', r.W._waitingAmt(ME) === 12.5, String(r.W._waitingAmt(ME)));
     chk('5 ... and stays on the replaced list for the pending-burn check', r.W.replacedSet()[STUCK] > 0); }
+  { const r = rig({ mem: {} });
+    /* one fee-bump path (Dec 7 2026): Speed up keeps to bumpFor's caps, and is not bumped a second time by bumpFor */
+    chk('5 rate: above the stuck copy even when the hour rate is lower', r.W._bumpRate({ rate: 3, vsize: 150 }, 1) === 5);
+    chk('5 rate: the hour rate when it is higher', r.W._bumpRate({ rate: 3, vsize: 150 }, 40) === 40);
+    chk('5 rate: never past BUMP_MAX_SATS extra over the stuck copy', r.W._bumpRate({ rate: 3, vsize: 150 }, 900) <= 3 + r.W.BUMP_MAX_SATS / 150 + 0.1);
+    chk('5 rate: never past the 500 sat/vB cap', r.W._bumpRate({ rate: 450, vsize: 150 }, 900) <= 500); }
+  { const r = rig({ mem: { [TK]: JSON.stringify([entry(Date.now() - 40 * 60e3)]) } }); await r.W.bump(STUCK, ME).catch(() => null);
+    chk('5 a speed-up is composed once (bumpFor does not rebuild it at another rate)', r.S.composed === 1, String(r.S.composed)); }
   { const r = rig({ no: true, mem: { [TK]: JSON.stringify([entry(Date.now() - 40 * 60e3)]) } }); const x = await r.W.bump(STUCK, ME).then(v => ({ s: 'ok', v }), e => ({ s: 'err', e }));
     chk('5 "Cancel" on the speed-up question: nothing composed or signed, nothing marked', x.s === 'err' && x.e.cancelled && !r.S.composed && r.W.tracker.list()[0].status === 'mempool' && !Object.keys(r.W.replacedSet()).length); }
   { const r = rig({ outspends: [{ spent: true }, { spent: false }], mem: { [TK]: JSON.stringify([entry(Date.now() - 40 * 60e3)]) } }); const x = await r.W.bump(STUCK, ME).then(v => ({ s: 'ok', v }), e => ({ s: 'err', e }));

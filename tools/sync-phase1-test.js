@@ -2,6 +2,7 @@
 /* Phase 1 of the one-shot sync design. No network except the public boot.json for the current-tip digest,
  * and mempool is not required. Replay SAME, rule MD5s, and the worker file are checked against origin/main. */
 'use strict';
+/* price-weather-skip: sale, halving (this test checks that two loaders of the rules give byte-identical worlds; the replay worker loads the rules outside node's vm, so the weather reaches only one side) */
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto'), vm = require('vm'), cp = require('child_process'), os = require('os');
 const ROOT = path.resolve(__dirname, '..');
 const { bootSync, checkOf, PUBLIC } = require('./sync-server/client');

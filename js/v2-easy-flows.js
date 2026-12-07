@@ -35,7 +35,12 @@
   var EGG = typeof WeakMap === 'function' ? new WeakMap() : null;
   function eggOf(A, B, b) { try { if (!(A && B && A.id !== B.id && window.EggPower)) return null; var m = EGG && EGG.get(A), h = m && m.get(B.id);
     if (h && h.B === B && h.b === b) return h.e; var e = EggPower.preview(A, B, b); if (EGG) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGG.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
-  function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggOf(A, pet(x), b); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
+  /* the sort keys only (Dec 6 2026, Motel on a 100,000-pet wallet: picking a pair previewed every ready date, ~0.6 s at phone speed): EggPower.quick
+   * gives the same lowest / highest egg Power and the unrounded expected Power without the full distribution; the 'pass' sort still needs it */
+  var EGQ = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function eggKey(A, B, b, k) { if (k === 'pass' || !(window.EggPower && EggPower.quick)) return eggOf(A, B, b); try { if (!(A && B && A.id !== B.id)) return null; var m = EGQ && EGQ.get(A), h = m && m.get(B.id);
+    if (h && h.B === B && h.b === b) return h.e; var e = EggPower.quick(A, B, b); if (EGQ) { if (!m || m.b !== b) { m = new Map(); m.b = b; EGQ.set(A, m); } m.set(B.id, { B: B, b: b, e: e }); } return e; } catch (e) { return null; } }
+  function eggSort(arr, k, A, pet, b) { var m = arr.map(function (x, i) { var e = eggKey(A, pet(x), b, k); return { x: x, i: i, v: !e ? [-1e9, -1e9] : k === 'mate' ? [e.exp, e.lo] : k === 'pass' ? [e.passes.length, e.exp] : [e.hi, e.exp] }; }), dir = k === 'egg-' ? -1 : 1;
     m.sort(function (p, q) { for (var j = 0; j < 2; j++) if (p.v[j] !== q.v[j]) return dir * (q.v[j] - p.v[j]); return p.i - q.i; }); return m.map(function (o) { return o.x; }); }
   function sortSelMate(id, k, A) { var base = sortSel(id, EGGK.some(function (e) { return e[0] === k; }) ? 'x' : k, 'Mate'); if (!base || !A || !window.EggPower) return base;
     var eg = '<optgroup label="For Parent 1 #' + A.id + '">' + EGGK.map(function (e) { return '<option value="' + e[0] + '"' + (k === e[0] ? ' selected' : '') + '>' + e[1] + ': ' + e[2] + '</option>'; }).join('') + '</optgroup>';
@@ -378,10 +383,12 @@
     if (flip) hint = UI.breedFlipText(flip);
     var od = '';
     if (P1 && P2 && M && M.odds) { try { var o2 = M.odds(Vr, P1, P2); od = '<div class="ez-odds"><b>ODDS</b> ' + o2.sp.map(function (x) { return esc(x[0]) + ' ' + x[1].toFixed(x[1] === 100 ? 0 : 1) + '%'; }).join(' · ') + ' · ' + TL[o2.hiT] + ' ' + o2.tier.hi.toFixed(1) + '%' + (o2.tier.up ? ' · ⬆ ' + TL[Math.min(3, o2.hiT + 1)] + ' ' + o2.tier.up.toFixed(1) + '%' : '') + (o2.tier.lo ? ' · ' + TL[o2.loT] + ' ' + o2.tier.lo.toFixed(1) + '%' : '') + '</div>'; } catch (e) { od = ''; }
-      od += pairCard(P1, P2, T + 1); od = '<details class="pk2-dt"><summary>🔬 Egg details: odds and stats</summary>' + od + '</details>'; }
+      od += pairCard(P1, P2, T + 1); od = '<details class="pk2-dt"><summary>🔬 Egg details: odds and stats</summary>' + od + '</details>';
+      if (window.V2BreedEnd) try { od = V2BreedEnd.dreamHtml(P1, P2, T + 1) + od; } catch (e) { } } /* breed-endgame (Dec 4 2026): Gooby's dream, 3 babies this pair could make (js/v2-breed-endgame.js) */
     if (P1 && P2) { try { od = rolesBox(P1, P2, rmode, T + 1) + od; } catch (e) { } try { od = specialNote(P1, P2, T + 1) + od; } catch (e) { } }
     placeCheck('<div class="ez-checkin" role="region" aria-label="Check in">' + od + (flip ? UI.breedFlipNote(flip) : '') + '<div class="ez-acts"><button type="button" class="btn ico-egg ez-go" id="ezBGo"' + (ok ? '' : ' disabled') + '>' + esc(label) + '</button></div><div class="ez-hint">' + (flip ? '' : esc(hint)) + (view ? ' 👀 View only: connect the wallet that owns these pets to burn. Nothing is signed from this page until you confirm.' : (flip ? '' : ' Motel check-in (pet:breed), not the daily WAGMI check-in.')) + '</div></div>');
     if ($('ezCheck')) sprites($('ezCheck'), w);
+    if ($('ezCheck') && P1 && P2 && window.V2BreedEnd) try { V2BreedEnd.dreamPaint($('ezCheck'), P1, P2, T + 1); } catch (e) { }
     ['A', 'B'].forEach(function (k) { var so = $('ezBs' + k); if (so) so.onchange = function () { s['s' + k.toLowerCase()] = this.value; if (k === 'A') s.shA = 'best'; else s.shB = 'best'; var pp = k === 'A' ? s.pa : s.pb; if (pp) pp.n = 0; redraw(); }; /* a new sort starts at the top of the list */ });
     [['ezFsp', 'fsp'], ['ezFst', 'fst'], ['ezFrar', 'frar']].forEach(function (f) { var se = $(f[0]); if (se) se.onchange = function () { s[f[1]] = this.value; redraw(); }; });
     [['ezFslot', 'fslot']].forEach(function (f) { var bt = $(f[0]); if (bt) bt.onclick = function () { s[f[1]] = !s[f[1]]; redraw(); }; });

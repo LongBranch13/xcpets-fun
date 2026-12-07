@@ -1,13 +1,13 @@
 /* XCPETS Token Press animation (token-press, owner Oct 24 2026). DISPLAY ONLY: an 8-bit machine presses the pet and spits out a token card.
  * 160x112 logical pixels, 12 fps stepped frames, drawn from t (ms) so any frame can be rendered (frameAt). Pets are the pixel sprites
- * img/theme/sp-<species>.png (never smoothed). play(canvas, pet, {asset}) -> Promise when done; tap skips; reduced motion = last frame. */
+ * drawn by V2Render like everywhere else (img/theme/sp-<species>.png only when the renderer is missing; never smoothed). play(canvas, pet, {asset}) -> Promise when done; tap skips; reduced motion = last frame. */
 (function () {
   'use strict';
   var W = 160, H = 112, DUR = 3600, FPS = 12;
-  var IMG = {}; function img(src, cb) { if (!IMG[src]) { var i = new Image(); i.onload = function () { if (cb) cb(); }; i.src = src; IMG[src] = i; } return IMG[src].complete && IMG[src].naturalWidth ? IMG[src] : null; }
+  var IMG = {}; function img(src, cb) { if (!IMG[src]) { var i = new Image(); i.onload = function () { if (cb) cb(); }; i.onerror = function () { /* no picture for this species: the Pepe one, never a blank press (Grok audit A6) */ if (!/sp-pepe\.png$/.test(i.src)) i.src = 'img/theme/sp-pepe.png'; }; i.src = src; IMG[src] = i; } return IMG[src].complete && IMG[src].naturalWidth ? IMG[src] : null; }
   function spSrc(p) { var s = String((p && p.species) || 'pepe').replace(/^hyb3?:/, '').split(':')[0].replace(/[^a-z]/g, '') || 'pepe'; return 'img/theme/sp-' + s + '.png'; }
   var liveSprites=new WeakMap();
-  function liveSprite(p,o){var R=window.V2Render;if(!p||!p.art||!R||!(p.art.rareHatch||p.species==='chad'||/djpepe/.test(p.species)))return null;var w=o.world||(window.V2Mock&&V2Mock.world&&V2Mock.world()),old=liveSprites.get(p);if(old&&old.w===w)return old.c;try{var c=R.spriteCanvas(R.petFrames(p,w,{noHunger:true})[0],false);liveSprites.set(p,{w:w,c:c});return c;}catch(e){return null;}}
+  function liveSprite(p,o){var R=window.V2Render;if(!p||!p.art||!R||!R.petFrames||!R.spriteCanvas)return null;/* every pet is drawn as it looks in the game (Grok audit A6: a species list here left Homer, FUNTRUMP, Nakamoto... blank); the PNG is only the fallback when the renderer is missing */var w=o.world||(window.V2Mock&&V2Mock.world&&V2Mock.world()),old=liveSprites.get(p);if(old&&old.w===w)return old.c;try{var c=R.spriteCanvas(R.petFrames(p,w,{noHunger:true})[0],false);liveSprites.set(p,{w:w,c:c});return c;}catch(e){return null;}}
   function px(x, c, a, b, w, h) { x.fillStyle = c; x.fillRect(Math.round(a), Math.round(b), Math.round(w), Math.round(h)); }
   var F = { '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001', '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111',
     'T': '111010010010010', 'O': '111101101101111', 'K': '101101110101101', 'E': '111100111100111', 'N': '111101101101101', '!': '010010010000010', '#': '101111101111101', 'P': '111101111100100', 'R': '111101110101101', 'S': '111100111001111', ' ': '000000000000000', 'X': '101101010101101', 'C': '111100100100111', 'A': '111101111101101', 'I': '111010010010111', 'D': '110101101101110' };

@@ -31,6 +31,8 @@
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   /* cemetery raise steps: open to this viewer? 'open' (public launch reached), 'owner' (owner test, owner wallet saved in this browser), else 'soon' */
   var TIP = null;
+  /* grok-audit (Dec 3 2026): the Halloween column and bonus line showed a month after the window closed (block 975,670). Shown only inside it. */
+  function HW() { var t = TIP || (window.V2UI && V2UI.S && V2UI.S().tip) || null; return t == null ? false : t >= N.cemHw[0] && t <= N.cemHw[1]; }
   function cemState() {
     var R = typeof window !== 'undefined' && window.V2Rules, pub = R && R.cemPublicBlock ? R.cemPublicBlock() : N.cemPublic;
     if (pub != null && TIP != null && TIP >= pub) return 'open';
@@ -86,11 +88,11 @@
       var d = el('div', 'tut-demo'); d.appendChild(el('span', 'tut-tag gold', 'ODDS')); d.appendChild(el('div', 'tut-h', 'Resurrection odds'));
       var T = ['Common', 'Uncommon', 'Rare', 'Legendary'], h = '<div class="tut-oddsrow"><div class="tw"><table class="tut-body small tut-odds"><thead><tr><th>Each pledged pet or gear piece</th><th class="num">Points</th></tr></thead><tbody>' +
         T.map(function (t, i) { return '<tr><td>' + t + '</td><td class="num">' + N.resPts[i] + '</td></tr>'; }).join('') + '</tbody></table></div>';
-      h += '<div class="tw"><table class="tut-body small tut-odds"><thead><tr><th>Your points</th><th class="num">Chance</th><th class="num">🎃 Halloween</th></tr></thead><tbody>' +
-        '<tr><td>under ' + N.resMin + '</td><td class="num">can\'t roll</td><td class="num">can\'t roll</td></tr>' +
-        N.resRows.map(function (p) { return '<tr><td>' + fmt(p) + '</td><td class="num">' + pct(resChance(p)) + '</td><td class="num">' + pct(resChance(p, 1)) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      h += '<div class="tw"><table class="tut-body small tut-odds"><thead><tr><th>Your points</th><th class="num">Chance</th>' + (HW() ? '<th class="num">🎃 Halloween</th>' : '') + '</tr></thead><tbody>' +
+        '<tr><td>under ' + N.resMin + '</td><td class="num">can\'t roll</td>' + (HW() ? '<td class="num">can\'t roll</td>' : '') + '</tr>' +
+        N.resRows.map(function (p) { return '<tr><td>' + fmt(p) + '</td><td class="num">' + pct(resChance(p)) + '</td>' + (HW() ? '<td class="num">' + pct(resChance(p, 1)) + '</td>' : '') + '</tr>'; }).join('') + '</tbody></table></div></div>';
       d.appendChild(el('div', '', h));
-      d.appendChild(el('div', 'tut-body small', 'Chance = 5% + 60% of P / (P + 100), where P is your points (plus ' + N.resHwPts + ' in the Halloween window). It levels off and never reaches ' + pct(N.resTop) + ', so each extra point helps a bit less. Examples of ' + N.resMin + ' points: 1 Legendary, or 3 Rares, or 9 Uncommons, or ' + N.resMin + ' Commons.'));
+      d.appendChild(el('div', 'tut-body small', 'Chance = 5% + 60% of P / (P + 100), where P is your points' + (HW() ? ' (plus ' + N.resHwPts + ' in the Halloween window)' : '') + '. It levels off and never reaches ' + pct(N.resTop) + ', so each extra point helps a bit less. Examples of ' + N.resMin + ' points: 1 Legendary, or 3 Rares, or 9 Uncommons, or ' + N.resMin + ' Commons.'));
       return d; },
     hatch: function () {
       var d = demoBox('Crack a practice egg'), box = el('div', 'tut-egg'), egg = sprite('pepe', 0), out = el('div', 'tut-body', 'Tap the egg.');
@@ -244,7 +246,7 @@
       ['Zombies eat pets', function () { return 'A zombie eats <b>pets, not meals</b>. On its card in <b>My Pets</b> press <b>🍖 Feed it pets</b> and tick the pets it eats: your <b>discarded</b> pets are listed first, and <b>Select all discarded</b> ticks them all. ⭐ Starred pets are never offered. Every pet it eats is used up for good; the XCPETS is only a fee per burn.'; }],
       ['What a meal does', function () { return 'Each meal burn refills its hunger to full. Only <b>tier</b> and <b>neglect</b> count: rarer pets and ripe pets (unfed ' + N.neglectedAfter + '+ days, ' + N.cemRipe + ' times) add more power; meals and stage don\'t matter. Each pet adds a bit less, so extra pets add little near the ' + N.cemCap + ' times cap. If any pet in a burn can\'t be eaten, the whole burn fails.'; }],
       ['Keep it fed', function () { return 'Leave a zombie unfed for ' + N.cemFeral / N.blocksPerDay + ' days and it goes <b>feral</b>: it won\'t fight for you, and other players can hunt it. One meal calms it. Unfed another ' + N.cemFeral / N.blocksPerDay + ' days and it crumbles to dust: <b>gone forever</b>, with no grave to raise again.'; }],
-      ['Resurrection: the odds', function () { return 'A zombie\'s owner can try a <b>😇 Resurrection</b> to bring it back to life. On its cemetery card, <b>Pledge to Resurrection</b> adds one of your pets to it. Each pledged pet or gear piece adds points by tier: Common ' + N.resPts[0] + ', Uncommon ' + N.resPts[1] + ', Rare ' + N.resPts[2] + ', Legendary ' + N.resPts[3] + ' (ripe pets don\'t count extra here). You need at least <b>' + N.resMin + ' points</b> to roll. 🎃 In the Halloween window (Oct 31 to Nov 11) every roll gets <b>+' + N.resHwPts + ' bonus points</b>. It is <b>one roll</b>, and everything pledged is used up either way. Win: it is alive again with a halo and keeps its power. Miss: it turns to <b>dust forever</b>. The card shows your live chance next to <b>😇 Resurrect</b> before you burn.' + cemNote(1); }, 'resodds'],
+      ['Resurrection: the odds', function () { return 'A zombie\'s owner can try a <b>😇 Resurrection</b> to bring it back to life. On its cemetery card, <b>Pledge to Resurrection</b> adds one of your pets to it. Each pledged pet or gear piece adds points by tier: Common ' + N.resPts[0] + ', Uncommon ' + N.resPts[1] + ', Rare ' + N.resPts[2] + ', Legendary ' + N.resPts[3] + ' (ripe pets don\'t count extra here). You need at least <b>' + N.resMin + ' points</b> to roll.' + (HW() ? ' 🎃 In the Halloween window (Oct 31 to Nov 11) every roll gets <b>+' + N.resHwPts + ' bonus points</b>.' : '') + ' It is <b>one roll</b>, and everything pledged is used up either way. Win: it is alive again with a halo and keeps its power. Miss: it turns to <b>dust forever</b>. The card shows your live chance next to <b>😇 Resurrect</b> before you burn.' + cemNote(1); }, 'resodds'],
       ['Community pets', 'Some pets belong to everyone: anyone can feed them. When one reaches Mythic it goes to Cold Storage, the next one arrives, and burns cost half (the halving).']],
       quiz: [['What happens when a community pet reaches Mythic?', ['It goes to Cold Storage and burns cost half', 'It dies', 'Nothing'], 0],
         ['An offered pet dies before the raise. Does it still count?', ['No, hold a new seance with a living pet', 'Yes, it counts double', 'It comes back to life'], 0],
@@ -408,7 +410,14 @@
     ['streak30', '🏅', 'Feed 30 days in a row', function (s) { return s.best >= 30; }],
     ['mythic', '✨', 'Reach Mythic', function (s) { return s.stage >= 5; }]
   ];
+  /* grok-audit (Dec 3 2026): playTick asks every 4 s. It walked every pet in the world each time (the whole game on a full-world page) and
+   * every fed day of every own pet. Now: only my pets (the owner index), and the answer is kept while the world, tip and pet count are the same. */
+  var stMemo = null;
   function stats(w, me) {
+    var P = w.pets || []; if (stMemo && stMemo.w === w && stMemo.tip === w.tip && stMemo.n === P.length && stMemo.me === me) return Object.assign({}, stMemo.s);
+    var s0 = stats0(w, me); stMemo = { w: w, tip: w.tip, n: P.length, me: me, s: s0 }; return Object.assign({}, s0);
+  }
+  function stats0(w, me) {
     var s = { pets: 0, feeds: 0, best: 0, cur: 0, stage: 0, fights: 0, wins: 0, breeds: 0, hungry: 0, neglected: 0, tokens: 0 }, days = {};
     var O = window.V2Own, eo = O && O.eatOpts ? O.eatOpts(me) : null, dz = function (p) { return !!(O && O.discarded && O.discarded(p, me, eo || {})); };
     /* Dec 4 2026: this ran every 4 s over EVERY pet in the world (~240k on a whole-game page); the wallet's own index is the same set */
@@ -420,7 +429,7 @@
     });
     var list = Object.keys(days).map(Number).sort(function (a, b) { return a - b; }), run = 0, prev = null;
     list.forEach(function (d) { run = prev !== null && d === prev + 1 ? run + 1 : 1; prev = d; if (run > s.best) s.best = run; });
-    var today = Math.floor((w.tip || 0) / N.blocksPerDay); s.cur = prev !== null && prev >= today - 1 ? run : 0; s.today = !!days[today];
+    var RV = window.V2Rules, today = RV && RV.day ? RV.day(w.tip || 0) : Math.floor((w.tip || 0) / N.blocksPerDay); /* grok-audit: rules day, like the feedDays keys game-day-ok */ s.cur = prev !== null && prev >= today - 1 ? run : 0; s.today = !!days[today];
     return s;
   }
   /* ---------- rewards (owner pick Oct 25 2026) ----------
@@ -469,8 +478,8 @@
     ['neglect', function (s) { return s.neglected > 0; }, '<b>Careful!</b> A pet is neglected (3+ days unfed). Feed it soon: after 7 days it dies.'],
     ['mythic', function (s) { return s.stage >= 5; }, '<b>MYTHIC!</b> Your other pets now reach Mythic at just ' + fmt(N.mythicLine) + ' care.']
   ];
-  var SHEETS = '.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv'; /* every sheet and full-screen pop-up (same list as css/screens.css 1) */
-  var lastKey = '', tipOpen = false;
+  var SHEETS = '.reveal.on:not(#inReqBox), .mgr-bg, .ca-ov, .la-ov, .qa-ov, .cp-bg, .csac-bg, .dz-modal, .eggpop:not(#eggPop), .mg-dlg-wrap, .sg-bg, .wspin, .xcs-ov, .cs-ov.on, .sh-ov, .ip-sheet:not([hidden]), .pk-modal, .sh-modal.on, .ftg-ov, #xhOv, #psOv:not([hidden])'; /* every sheet and full-screen pop-up (same list as css/screens.css 1) */
+  var lastKey = '', tipOpen = false, statW = null, statK = '';
   function playTick() {
     /* pet-flow-smoother: no coach tips while the hatch review (#packBox) is open; they wait until it closes (lastKey is not touched, so the next tick retries) */
     if (document.querySelector(SHEETS) || (!/(^| )(lair-calm|ip-hold)( |$)/.test(document.documentElement.className) && document.querySelector('#inReqBox.on, #eggPop'))) return;
@@ -478,9 +487,12 @@
      * shared idle answer like every other such pop-up (js/v2-dock.js: 6 s with no tap, no sheet up, tab visible). The next tick retries. */
     if (window.XcpDock && XcpDock.idle && !XcpDock.idle()) return; /* screens (Nov 25 2026): not over ANY open sheet (it covered Sign & burn's fee buttons); css/screens.css also hides an already-open tip while a sheet is up */
     if (!window.V2UI || !V2UI.world) return; var w; try { w = V2UI.world(); } catch (e) { return; } if (!w || !w.pets) return;
-    var me = V2UI.ME || null; if (!me) return; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
+    var me = V2UI.ME || null; if (!me) return; /* Dec 3 2026 (GMONEY's 30,345 pets): stats() walked every pet every 4 s; now only when the world, its pets or its tip changed */ var sk = w.pets.length + ':' + (w.tip || 0) + ':' + me + ':' + graduated() + ':' + JSON.stringify((w.streakSpin && w.streakSpin[me]) || null); if (w === statW && sk === statK) return; statW = w; statK = sk; var s = stats(w, me); s.me = me; s.tip = w.tip || 0; s.grad = graduated(); s.spin = (w.streakSpin && w.streakSpin[me]) || null; var key = JSON.stringify(s); if (key === lastKey) return; lastKey = key;
     questsPanel(s);
     if (tipOpen || document.querySelector('.tut-spot')) return; var seen = jget(TIPS);
+    /* veteran-quiet (Dec 3 2026, real-player replay: "Your pet is a Juvenile!" greeted a 30,271-pet wallet on a new device): the milestone tips
+     * are for a player reaching them for the first time. A wallet with a Mythic or more than 25 pets passed them long ago: mark them seen, show none. */
+    if ((s.stage >= 5 || s.pets > 25) && TIPLIST.some(function (t) { return !seen[t[0]]; })) { TIPLIST.forEach(function (t) { seen[t[0]] = true; }); try { localStorage.setItem(TIPS, JSON.stringify(seen)); } catch (e) { } return; }
     for (var i = 0; i < TIPLIST.length; i++) if (!seen[TIPLIST[i][0]] && TIPLIST[i][1](s)) { tipOpen = true; tip(TIPLIST[i][2], [['Got it', function () { tipOpen = false; }, 'btn']], TIPLIST[i][0]); break; }
   }
 
