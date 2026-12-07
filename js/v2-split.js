@@ -1064,7 +1064,7 @@
     if (!ids.length) { ownEnd(job, []); return; }
     job.left = {}; for (i = 0; i < ids.length; i++) job.left[ids[i]] = 1;
     var wk;
-    try { wk = job.worker = new Worker(new URL('js/v2-own-worker.js?v=c84d6b4829', location.href).href); }
+    try { wk = job.worker = new Worker(new URL('js/v2-own-worker.js?v=0000000000', location.href).href); }
     catch (e) { ownFail(job); return; }
     wk.onmessage = function (ev) {
       var m = ev.data || {};
@@ -1311,7 +1311,7 @@
     var scripts = scriptList();
     if (!scripts || typeof Worker === 'undefined') return Promise.resolve(null);
     readyP = new Promise(function (res) {
-      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=sg1203a', location.href).href); }
+      try { worker = new Worker(new URL('js/v2-verify-worker.js?v=0000000000', location.href).href); }
       catch (e) { res(null); return; }
       worker.onmessage = function (ev) {
         var m = ev.data || {};

@@ -45,7 +45,7 @@
    * none. Their published owner pages are read with js/v2-lookup.js (the same reader as the other-wallet lookup, one screen of pages). ---- */
   var OWN = null, ownAsk = '', lookP = null;
   function lookupLib() { if (root.V2Lookup) return Promise.resolve(); if (lookP) return lookP;
-    lookP = new Promise(function (res) { var t = d.createElement('script'); t.src = 'js/v2-lookup.js?v=67e050f3fe'; t.onload = res; t.onerror = res; d.body.appendChild(t); }); return lookP; }
+    lookP = new Promise(function (res) { var t = d.createElement('script'); t.src = 'js/v2-lookup.js?v=0000000000'; t.onload = res; t.onerror = res; d.body.appendChild(t); }); return lookP; }
   function loadOwner() { if (!ADDR || ownAsk === ADDR || !W || !W._view) return; var a = ownAsk = ADDR;
     lookupLib().then(function () { return root.V2Lookup && root.V2Lookup.loadOwner ? root.V2Lookup.loadOwner(a) : null; }).then(function (r) { if (a !== ADDR || !r) return; OWN = r; refresh(true); }, function () { if (a === ADDR) ownAsk = ''; }); }
   /* ---- build the world view ---- */

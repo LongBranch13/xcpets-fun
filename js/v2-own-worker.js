@@ -7,7 +7,7 @@
  * the finished pets back in small pieces. js/v2-split.js (ownWork) appends them to the wallet's list and repaints rarely.
  * Display only: burns are still checked against the full world before signing. Nothing is signed here. */
 'use strict';
-importScripts('v2-art.js?v=7ee6fe71f5');
+importScripts('v2-art.js?v=0000000000');
 (function () {
   var mem = {}, st = { getItem: function (k) { return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; }, setItem: function (k, v) { mem[k] = String(v); }, removeItem: function (k) { delete mem[k]; } };
   self.window = self; self.localStorage = st; self.sessionStorage = st;
