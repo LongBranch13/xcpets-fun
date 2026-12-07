@@ -1,0 +1,258 @@
+"""Season 2-4 finds (DRAFT, Jake Dec 6 2026 "Start the art for Seasons 2-4"): the rare pets that could hide in each season's 690 eggs, like Season 1's
+Santa / Snowman / Softwar Reindeer / Mine Rat. 6 stages (Egg .. Mythic) of 32x32 key grids, drawn with shapes in an adult frame (the G painter from
+kekmas-sprite-gen.py) and scaled down for Hatchling / Juvenile; Elder adds a prop. Writes a JSON of grids + palettes and a preview sheet.
+  python3 tools/art/season-finds-gen.py OUT.json PREVIEW.png"""
+import sys, json, os, numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__))
+src = open(os.path.join(HERE, 'kekmas-sprite-gen.py')).read().split('# ---------------------------------------------------------------- pets')[0]
+_argv = sys.argv; sys.argv = ['x', '/dev/null', '/dev/null']; exec(src.split('OUTJS, PREV')[0] + src.split('OUTJS, PREV = sys.argv[1], sys.argv[2]')[1]); sys.argv = _argv
+OUT, PREV = sys.argv[1], sys.argv[2]
+
+def eyes(g, l, r, y, w=2, look=1):
+    """two eyes: white 'E' w px wide with a pupil 'P' on the look side"""
+    for x0 in (l, r):
+        g.rect(x0, y, x0 + w - 1, y + 1, 'E'); g.px([(x0 + (w - 1 if look > 0 else 0), y + 1)], 'P'); g.px([(x0 + (w - 1 if look > 0 else 0), y)], 'P')
+
+# ================= SEASON 2: RUG SEASON =================
+def djinn(g, elder=False):
+    """Carpet Djinn (1 of 1): a big blue genie rising out of a smoke tail that pours from a rolled-up rug, arms crossed, gold cuffs, a topknot,
+    a smug grin and a curled beard. Elder: a gold lamp floats by his shoulder and a ruby in his turban."""
+    g.poly([(6, 27), (26, 27), (24, 31), (8, 31)], 'R'); g.rect(8, 28, 24, 28, 'Y'); g.rect(8, 30, 24, 30, 'r'); g.px([(5, 28), (5, 30), (27, 28), (27, 30)], 'F')  # rolled rug base
+    g.poly([(13, 27), (19, 27), (21, 22), (11, 22)], 'b'); g.poly([(14, 24), (18, 24), (17, 27), (15, 27)], 'B')   # smoke tail
+    g.poly([(5, 13), (27, 13), (23, 23), (9, 23)], 'B'); g.poly([(19, 13), (27, 13), (23, 23), (18, 23)], 'b')     # chest
+    g.rect(7, 17, 25, 20, 'B'); g.rect(7, 19, 25, 20, 'b')                                                        # crossed arms
+    g.line(8, 18, 24, 18, 'b'); g.rect(6, 17, 8, 20, 'Y'); g.rect(24, 17, 26, 20, 'Y')                            # gold cuffs
+    g.disc(16, 9, 6.4, 5.4, 'B', 'b')                                                                              # head
+    g.poly([(9, 6), (23, 6), (22, 2), (16, 0), (10, 2)], 'W'); g.poly([(16, 0), (23, 6), (22, 2)], 'w')           # turban
+    g.px([(16, 0), (17, 0)], 'B'); g.line(16, 0, 19, -1, 'B')
+    g.line(10, 7, 13, 8, 'k'); g.line(22, 7, 19, 8, 'k'); eyes(g, 11, 19, 8, 2, 1)
+    g.px([(13, 12), (14, 13), (15, 13), (16, 13), (17, 13), (18, 12)], 'm'); g.px([(14, 12), (15, 12), (16, 12), (17, 12)], 'W')  # smug grin
+    g.poly([(14, 14), (18, 14), (17, 17), (16, 18), (15, 17)], 'k'); g.px([(15, 18), (14, 18)], 'k')                # curled beard
+    g.px([(9, 9), (23, 9)], 'Y')                                                                                   # gold earrings
+    if elder: g.px([(16, 3), (15, 3), (17, 3), (16, 2)], 'R'); g.poly([(26, 6), (31, 6), (30, 9), (27, 9)], 'Y'); g.px([(29, 5), (30, 4)], 'b')
+def rugpuller(g, elder=False):
+    """Rug Puller: a sneaky frog in a black hoodie hauling a rolled-up rug over his shoulder with both hands, side-eye and a guilty grin."""
+    g.rect(10, 27, 13, 30, 'K'); g.rect(18, 27, 21, 30, 'K'); g.rect(9, 30, 13, 30, 'k'); g.rect(18, 30, 22, 30, 'k')   # legs + shoes
+    g.poly([(7, 15), (25, 15), (23, 27), (9, 27)], 'K'); g.poly([(19, 15), (25, 15), (23, 27), (18, 27)], 'k')            # hoodie body
+    g.rect(13, 22, 19, 24, 'k')                                                                                            # front pocket
+    g.disc(16, 10, 7.4, 5.6, 'G', 'g'); g.poly([(8, 9), (24, 9), (25, 15), (7, 15)], 'K')                                  # head + hood rim
+    g.disc(16, 7.4, 7.6, 4.6, 'K'); g.disc(16, 9.6, 6.2, 4.2, 'G', 'g')
+    eyes(g, 11, 18, 8, 3, -1); g.line(11, 7, 13, 7, 'g'); g.line(18, 7, 20, 7, 'g')
+    g.rect(11, 12, 21, 12, 'm'); g.px([(10, 11), (21, 13)], 'm')                                                            # guilty grin
+    g.poly([(1, 14), (4, 11), (30, 21), (27, 24)], 'R'); g.line(3, 13, 29, 22, 'Y'); g.line(2, 15, 28, 23, 'r')            # the rug roll across his back
+    g.disc(3, 12.6, 2.2, 2.2, 'r'); g.px([(3, 12)], 'Y'); g.px([(29, 24), (30, 25), (28, 25)], 'F')                        # roll end + fringe
+    g.disc(8, 18, 1.8, 1.8, 'G'); g.disc(24, 21, 1.8, 1.8, 'G')                                                             # hands on the roll
+    if elder: g.rect(26, 26, 31, 30, 'S'); g.px([(27, 27), (29, 27), (28, 29)], 'Y')                                        # a sack of loot at his feet
+def bagholder(g, elder=False):
+    """Bagholder: a sad brown bear hunched under two huge sacks (one on his back, one in each paw), droopy eyes, a single tear."""
+    g.disc(16, 25, 8, 6, 'T', 't')                                                                                            # body
+    g.disc(16, 26, 4.5, 3.6, 'B')                                                                                             # belly
+    for sx in (-1, 1): g.disc(16 + sx * 8, 7, 2.4, 2.4, 'T', 't'); g.disc(16 + sx * 8, 7, 1.2, 1.2, 'B')                       # ears
+    g.disc(16, 12.5, 7, 5.8, 'T', 't'); g.disc(16, 15.2, 3.2, 2.2, 'B'); g.px([(15, 14), (16, 14)], 'k')                       # head + muzzle + nose
+    g.line(10, 10, 13, 11, 'k'); g.line(22, 10, 19, 11, 'k'); g.px([(12, 12), (13, 12), (19, 12), (20, 12)], 'E'); g.px([(12, 12), (20, 12)], 'P')   # droopy sad eyes
+    g.px([(12, 13), (12, 14), (12, 15)], 'L')                                                                                  # tear
+    g.px([(14, 17), (15, 16), (16, 16), (17, 17)], 'm')                                                                        # frown
+    for sx in (-1, 1): g.disc(16 + sx * 11, 25, 4.2, 4.6, 'S', 's'); g.rect(16 + sx * 11 - 1, 20, 16 + sx * 11 + 1, 21, 's'); g.px([(16 + sx * 11, 25), (16 + sx * 11, 26)], 'Y')   # two big sacks, $ marks
+    g.disc(16, 4, 5, 3, 'S', 's'); g.px([(16, 3), (16, 4)], 'Y')                                                               # a third sack balanced on his head
+    g.rect(10, 30, 13, 30, 't'); g.rect(19, 30, 22, 30, 't')
+    if elder: g.px([(10, 1), (11, 0), (21, 1), (22, 0), (23, 1)], 'L')                                                         # sweat drops: still holding
+def rugcat(g, elder=False):
+    """Persian Rug Cat: a fluffy cat whose whole coat IS a Persian rug: red with a gold diamond medallion, blue border, cream fringe tassels for a tail."""
+    g.disc(16, 24, 9, 6.5, 'R', 'r')                                                                                           # fluffy body
+    g.poly([(16, 19), (21, 24), (16, 29), (11, 24)], 'Y'); g.poly([(16, 21), (19, 24), (16, 27), (13, 24)], 'D'); g.px([(16, 24)], 'Y')   # medallion
+    for x in range(8, 25, 2): g.px([(x, 18 if 10 < x < 22 else 19)], 'D')
+    g.line(24, 26, 29, 22, 'F'); g.line(25, 27, 30, 23, 'f'); g.px([(30, 21), (31, 22), (29, 20)], 'F')                       # tassel tail
+    g.disc(16, 11.5, 7.6, 6.2, 'R', 'r'); g.rect(9, 15, 23, 16, 'D')                                                            # head + blue border ruff
+    for sx in (-1, 1): g.poly([(16 + sx * 3, 7), (16 + sx * 8, 1), (16 + sx * 8, 9)], 'R'); g.px([(16 + sx * 7, 4), (16 + sx * 7, 5)], 'p')   # ears
+    g.px([(16, 7), (15, 8), (17, 8), (16, 9)], 'Y')                                                                              # forehead diamond
+    g.rect(11, 10, 13, 11, 'E'); g.rect(19, 10, 21, 11, 'E'); g.px([(12, 10), (12, 11), (20, 10), (20, 11)], 'P')                 # green cat-slit eyes
+    g.px([(16, 12)], 'p'); g.px([(15, 13), (17, 13)], 'm')
+    for sx in (-1, 1): g.line(16 + sx * 4, 13, 16 + sx * 8, 13, 'F')                                                             # whiskers
+    g.rect(10, 30, 13, 30, 'r'); g.rect(19, 30, 22, 30, 'r')
+    if elder: g.disc(16, 2, 2, 1.4, 'Y'); g.px([(14, 1), (18, 1)], 'Y')                                                          # little gold crown
+
+# ================= SEASON 3: LASER EYES =================
+def laserbull(g, elder=False):
+    """Laser Bull (1 of 1): a huge golden bull, wide horns, nose ring, a heaving chest, and red LASER EYES firing out both sides."""
+    for x in (8, 12, 19, 23): g.rect(x, 26, x + 1, 30, 'Y'); g.px([(x, 30), (x + 1, 30)], 'k')                                    # legs + hooves
+    g.disc(16, 22, 11, 6.5, 'Y', 'y')                                                                                            # body
+    g.disc(16, 22, 4.5, 3.5, 'O')                                                                                                # orange chest blaze
+    g.disc(16, 12, 7, 6, 'Y', 'y')                                                                                               # head
+    for sx in (-1, 1): g.line(16 + sx * 6, 8, 16 + sx * 12, 5, 'W'); g.line(16 + sx * 6, 9, 16 + sx * 12, 6, 'W'); g.line(16 + sx * 12, 5, 16 + sx * 13, 1, 'W'); g.px([(16 + sx * 13, 0)], 'w')   # horns
+    g.disc(16, 15.5, 4, 2.6, 'O', 'o'); g.px([(14, 15), (18, 15)], 'k')                                                          # muzzle
+    g.px([(15, 17), (16, 18), (17, 17)], 'S'); g.px([(14, 17), (18, 17)], 'S')                                                   # nose ring
+    g.line(10, 9, 13, 10, 'k'); g.line(22, 9, 19, 10, 'k'); g.rect(11, 11, 13, 11, 'E'); g.rect(19, 11, 21, 11, 'E'); g.px([(12, 11), (20, 11)], 'P')   # laser eyes
+    g.line(0, 11, 10, 11, 'L'); g.line(22, 11, 31, 11, 'L'); g.line(0, 10, 9, 10, 'l'); g.line(23, 10, 31, 10, 'l'); g.line(0, 12, 9, 12, 'l'); g.line(23, 12, 31, 12, 'l')
+    if elder: g.px([(13, 20), (14, 19), (15, 18), (16, 19), (17, 18), (18, 19), (19, 20)], 'G')                                   # green up-only chart on his chest
+def hodlowl(g, elder=False):
+    """HODL Owl: a round orange owl with big tufts, folded wings hugging a gold coin, glowing laser eyes."""
+    g.disc(16, 20, 9, 9.5, 'O', 'o'); g.disc(16, 22, 5.5, 6, 'B')                                                               # body + belly
+    for y in (19, 22, 25): g.px([(14, y), (16, y + 1), (18, y)], 'b')
+    for sx in (-1, 1): g.poly([(16 + sx * 4, 6), (16 + sx * 9, 1), (16 + sx * 9, 8)], 'o')                                       # ear tufts
+    g.disc(11.5, 11, 3.4, 3.4, 'W'); g.disc(20.5, 11, 3.4, 3.4, 'W'); g.disc(11.5, 11, 1.6, 1.6, 'E'); g.disc(20.5, 11, 1.6, 1.6, 'E'); g.px([(11, 11), (20, 11)], 'P')   # big eyes
+    g.poly([(15, 13), (17, 13), (16, 16)], 'Y')                                                                                  # beak
+    for sx in (-1, 1): g.poly([(16 + sx * 8, 14), (16 + sx * 10, 18), (16 + sx * 6, 28), (16 + sx * 4, 22)], 'o')               # wings
+    g.disc(16, 24, 3.4, 3.4, 'Y', 'y'); g.px([(16, 23), (16, 24), (15, 24), (17, 24), (16, 25)], 'O')                              # gold coin
+    g.px([(12, 30), (14, 30), (18, 30), (20, 30)], 'Y')                                                                          # talons
+    g.line(0, 11, 7, 11, 'L'); g.line(25, 11, 31, 11, 'L')
+    if elder: g.rect(10, 3, 22, 4, 'K'); g.rect(13, 0, 19, 3, 'K'); g.px([(12, 4), (20, 4)], 'Y')                                 # graduation cap: wise old hodler
+def stacker(g, elder=False):
+    """Sats Stacker: a grey squirrel with a huge bushy tail, cheeks stuffed, hugging a tall stack of orange coins."""
+    g.disc(24, 14, 6, 10, 'G', 'g'); g.disc(25, 10, 4, 5, 'B')                                                                   # bushy tail
+    g.disc(13, 23, 6.5, 6.5, 'G', 'g'); g.disc(13, 24, 3.5, 4, 'B')                                                              # body
+    g.disc(12, 12, 6, 5.4, 'G', 'g'); g.disc(8.6, 14, 2.6, 2.2, 'B'); g.disc(15.4, 14, 2.6, 2.2, 'B')                            # head + stuffed cheeks
+    g.poly([(7, 8), (9, 3), (11, 8)], 'G'); g.poly([(13, 8), (16, 3), (17, 8)], 'G')                                             # ears
+    eyes(g, 8, 14, 10, 2, 1); g.px([(12, 13)], 'k'); g.px([(11, 15), (12, 16), (13, 15)], 'm'); g.px([(12, 16)], 'W')
+    for i, y in enumerate(range(28, 15, -2)): g.rect(17 + (i % 2), y, 22 + (i % 2), y + 1, 'O'); g.rect(17 + (i % 2), y + 1, 22 + (i % 2), y + 1, 'o')   # coin stack
+    g.disc(17, 21, 1.6, 1.6, 'G'); g.disc(17, 25, 1.6, 1.6, 'G')                                                                # paws on the stack
+    g.rect(8, 30, 11, 30, 'g'); g.rect(14, 30, 16, 30, 'g')
+    if elder: g.rect(17, 14, 22, 15, 'O'); g.rect(18, 12, 23, 13, 'O'); g.px([(20, 11)], 'Y')
+def diamondhands(g, elder=False):
+    """Diamond Hands: a crystal golem, faceted ice-blue body, two HUGE diamond fists raised, steady laser-calm eyes."""
+    g.poly([(9, 13), (23, 13), (25, 22), (21, 28), (11, 28), (7, 22)], 'D'); g.poly([(16, 13), (23, 13), (25, 22), (21, 28), (16, 28)], 'd')   # faceted body
+    g.line(16, 13, 12, 28, 'W'); g.line(16, 13, 21, 28, 'i')
+    g.rect(10, 28, 13, 30, 'd'); g.rect(19, 28, 22, 30, 'd')
+    g.poly([(11, 4), (21, 4), (23, 8), (16, 13), (9, 8)], 'D'); g.poly([(16, 4), (21, 4), (23, 8), (16, 13)], 'd'); g.line(9, 8, 23, 8, 'W')   # gem head
+    g.rect(12, 9, 14, 9, 'E'); g.rect(18, 9, 20, 9, 'E'); g.px([(13, 9), (19, 9)], 'P')
+    g.line(14, 11, 18, 11, 'm')
+    for sx in (-1, 1):
+        g.line(16 + sx * 8, 15, 16 + sx * 11, 8, 'd'); g.line(16 + sx * 9, 16, 16 + sx * 12, 8, 'd')                         # arms up
+        cx = 16 + sx * 12; g.poly([(cx - 3, 1), (cx + 3, 1), (cx + 4, 3), (cx, 9), (cx - 4, 3)], 'D'); g.line(cx - 4, 3, cx + 4, 3, 'W'); g.px([(cx - 1, 2), (cx + sx, 5)], 'W')   # diamond fists
+    if elder: g.px([(3, 2), (29, 2), (2, 12), (30, 12), (16, 1)], 'W'); g.px([(4, 3), (28, 3)], 'i')                          # sparkle
+
+# ================= SEASON 4: SPAM SEASON =================
+def spamking(g, elder=False):
+    """Spam King (1 of 1): a big living tin can whose peeled-back lid is his crown, pink meat face peeking out, a royal cape and a fork sceptre."""
+    g.poly([(3, 14), (29, 14), (30, 30), (2, 30)], 'C'); g.poly([(22, 14), (29, 14), (30, 30), (24, 30)], 'c')                 # cape behind
+    g.rect(8, 12, 24, 30, 'T'); g.rect(20, 12, 24, 30, 't'); for_y = [16, 22, 28]
+    for y in for_y: g.rect(8, y, 24, y, 't')                                                                                    # can ridges
+    g.rect(9, 18, 23, 21, 'R'); g.rect(9, 18, 23, 18, 'r')                                                                       # red label band
+    g.disc(16, 9, 6, 4.6, 'M', 'h')                                                                                             # meat head
+    for x in (11, 13, 15, 17, 19, 21): g.px([(x, 4 if x % 4 == 1 else 3)], 'T'); g.line(x, 5, x, 4, 'T')                         # peeled lid crown
+    g.rect(10, 5, 22, 5, 'T'); g.px([(16, 3)], 'Y'); g.px([(12, 3), (20, 3)], 'Y')
+    g.px([(10, 9), (21, 12), (14, 12)], 'f')                                                                                     # fat specks
+    eyes(g, 12, 18, 8, 2, 1); g.px([(14, 11), (15, 12), (16, 12), (17, 12), (18, 11)], 'k')                                       # royal smile
+    g.line(28, 9, 28, 29, 'S'); g.px([(27, 6), (27, 7), (27, 8), (29, 6), (29, 7), (29, 8), (28, 8)], 'S')                       # fork sceptre
+    g.disc(26, 20, 1.8, 1.8, 'M')
+    if elder: g.rect(7, 30, 25, 30, 'Y'); g.px([(9, 24), (12, 25), (20, 24), (23, 25)], 'Y')
+def spamcan(g, elder=False):
+    """Spam Can: a small living tin can with stubby legs, a pull-tab ring on top, a pink window of meat on its front with a happy face."""
+    g.rect(9, 9, 23, 27, 'T'); g.rect(19, 9, 23, 27, 't'); g.rect(9, 9, 23, 9, 'W')                                             # can
+    for y in (13, 24): g.rect(9, y, 23, y, 't')
+    g.rect(11, 15, 21, 22, 'M'); g.rect(11, 15, 21, 15, 'h')                                                                     # meat window
+    eyes(g, 12, 18, 17, 2, 1); g.px([(15, 20), (16, 21), (17, 20)], 'k'); g.px([(13, 21), (19, 21)], 'c')
+    g.disc(16, 6, 3, 2.2, 'T'); g.px([(15, 6), (16, 6), (17, 6)], '.'); g.rect(16, 8, 18, 8, 't')         # pull-tab ring
+    g.rect(11, 28, 13, 30, 't'); g.rect(19, 28, 21, 30, 't')
+    for sx in (-1, 1): g.line(16 + sx * 8, 16, 16 + sx * 10, 20, 't')                                                            # little arms
+    if elder: g.px([(5, 6), (27, 6), (4, 12), (28, 12)], 'f'); g.rect(12, 2, 20, 2, 'Y')
+def meatslime(g, elder=False):
+    """Meat Slime: a jiggly pink luncheon-meat cube that wobbles, fat specks, a jelly shine and a dopey grin."""
+    g.poly([(6, 12), (26, 12), (28, 29), (4, 29)], 'M'); g.poly([(20, 12), (26, 12), (28, 29), (21, 29)], 'h')                  # cube
+    g.rect(6, 12, 26, 13, 'J'); g.px([(8, 14), (9, 15)], 'W')                                                                      # jelly top + shine
+    for (x, y) in [(9, 18), (22, 17), (12, 25), (19, 23), (24, 26), (7, 22), (15, 27)]: g.px([(x, y)], 'f')
+    eyes(g, 10, 19, 17, 3, 1); g.rect(11, 22, 21, 22, 'k'); g.px([(10, 21), (22, 21)], 'k'); g.px([(15, 23), (16, 23)], 'p')        # dopey grin + tongue
+    g.px([(4, 30), (6, 30), (26, 30), (28, 30)], 'J')                                                                              # jelly drips
+    if elder: g.disc(16, 8, 4, 3, 'M'); g.px([(14, 7), (17, 8)], 'f'); g.rect(13, 10, 19, 11, 'J')                                  # a second slab stacked on top
+def inboxgoblin(g, elder=False):
+    """Inbox Goblin: a green goblin with huge ears and a mail sack, flinging spam envelopes, grinning with one fang."""
+    g.rect(11, 26, 13, 30, 'G'); g.rect(18, 26, 20, 30, 'G'); g.rect(10, 30, 13, 30, 'K'); g.rect(18, 30, 21, 30, 'K')
+    g.poly([(9, 16), (23, 16), (22, 26), (10, 26)], 'K'); g.poly([(18, 16), (23, 16), (22, 26), (18, 26)], 'k')                     # hoodie
+    g.disc(23, 22, 4.5, 4.5, 'S', 's'); g.line(14, 16, 24, 18, 's')                                                                # mail sack + strap
+    g.disc(16, 11, 6, 5.4, 'G', 'g')
+    for sx in (-1, 1): g.poly([(16 + sx * 5, 9), (16 + sx * 13, 6), (16 + sx * 6, 13)], 'G'); g.px([(16 + sx * 10, 8)], 'p')       # big ears
+    g.rect(12, 9, 14, 10, 'E'); g.rect(18, 9, 20, 10, 'E'); g.px([(14, 10), (20, 10)], 'P'); g.line(12, 8, 14, 8, 'g'); g.line(18, 8, 20, 8, 'g')
+    g.line(13, 14, 19, 14, 'm'); g.px([(17, 15)], 'W')                                                                              # grin + fang
+    g.disc(7, 19, 1.8, 1.8, 'G')                                                                                                   # flinging hand
+    for (x, y) in [(1, 13), (3, 2), (25, 1)]: g.rect(x, y, x + 4, y + 2, 'W'); g.px([(x + 1, y), (x + 2, y + 1), (x + 3, y)], 'w')   # flying envelopes
+    if elder: g.rect(25, 12, 29, 14, 'W'); g.px([(26, 12), (27, 13), (28, 12)], 'w'); g.px([(16, 3), (15, 4), (17, 4)], 'Y')
+
+# season eggs with a hint of the pet inside
+def rugegg(g, hint):
+    for y in range(N):
+        for x in range(N):
+            dx = (x + 0.5 - 16) / 9.5; dy = (y + 0.5 - 19) / (12 if y < 19 else 9.5)
+            if dx * dx + dy * dy <= 1:
+                a, b = (x + y) % 6, (x - y) % 6
+                g.k[y][x] = 'z' if (a == 0 and b == 0) else 'Z' if (a == 0 or b == 0) else 'x'
+    for y in (11, 27):
+        for x in range(N):
+            if g.k[y][x] != '.': g.k[y][x] = 'Z'
+    for x in range(9, 24, 2): g.k[30][x] = 'z'
+    hint(g)
+def laseregg(g, hint):
+    for y in range(N):
+        for x in range(N):
+            dx = (x + 0.5 - 16) / 9.5; dy = (y + 0.5 - 19) / (12 if y < 19 else 9.5); r = dx * dx + dy * dy
+            if r <= 1: l = 0.55 - 0.35 * dx - 0.35 * dy + 0.2 * (1 - r); g.k[y][x] = 'z' if l > 0.75 else 'Z' if l > 0.35 else 'x'
+    for (x, y) in [(10, 15), (11, 16), (12, 15), (13, 16), (14, 15), (15, 16), (16, 15), (17, 16), (18, 15), (19, 16), (20, 15), (21, 16)]: g.k[y][x] = 'k'
+    g.k[16][13] = 'Q'; g.k[16][19] = 'Q'
+    hint(g)
+def spamegg(g, hint):
+    for y in range(N):
+        for x in range(N):
+            dx = (x + 0.5 - 16) / 9.5; dy = (y + 0.5 - 19) / (12 if y < 19 else 9.5); r = dx * dx + dy * dy
+            if r <= 1: l = 0.55 - 0.35 * dx - 0.35 * dy + 0.2 * (1 - r); g.k[y][x] = 'z' if l > 0.75 else 'Z' if l > 0.35 else 'x'
+    for y in (13, 25):
+        for x in range(N):
+            if g.k[y][x] != '.': g.k[y][x] = 'x'
+    for y in range(17, 22):
+        for x in range(N):
+            if g.k[y][x] != '.': g.k[y][x] = 'M'
+    g.disc(16, 5.6, 2.6, 1.8, 'x'); g.px([(15, 5), (16, 5), (17, 5)], '.'); g.rect(16, 7, 18, 7, 'x')   # pull-tab ring on top
+    hint(g)
+
+EGGPAL = {
+    'rug': {'z': '#f2c14e', 'Z': '#1f4e8c', 'x': '#b3202e'},
+    'laser': {'z': '#5a5a66', 'Z': '#3a3a46', 'x': '#24242e', 'k': '#120408', 'Q': '#ff2a3a'},
+    'spam': {'z': '#e6ecf2', 'Z': '#b8c2ce', 'x': '#7c8898', 'M': '#e98a98'},
+}
+HINT = {
+    'djinn': lambda g: g.px([(15, 21), (16, 21), (17, 21), (16, 20)], 'Y'), 'rugpuller': lambda g: g.px([(12, 22), (13, 22), (19, 22), (20, 22)], 'G'),
+    'bagholder': lambda g: g.px([(14, 22), (15, 22), (16, 22), (15, 23)], 'S'), 'rugcat': lambda g: g.px([(12, 8), (20, 8), (13, 9), (19, 9)], 'R'),
+    'laserbull': lambda g: g.px([(9, 9), (23, 9), (10, 10), (22, 10)], 'W'), 'hodlowl': lambda g: g.px([(15, 22), (16, 22), (17, 22)], 'O'),
+    'stacker': lambda g: g.px([(20, 21), (21, 21), (20, 23), (21, 23)], 'O'), 'diamondhands': lambda g: g.px([(16, 21), (15, 22), (17, 22), (16, 23)], 'D'),
+    'spamking': lambda g: g.px([(13, 9), (15, 8), (17, 8), (19, 9)], 'Y'), 'spamcan': lambda g: g.px([(15, 5), (16, 4), (17, 5)], 'T'),
+    'meatslime': lambda g: g.px([(13, 15), (19, 15)], 'f'), 'inboxgoblin': lambda g: g.px([(10, 22), (11, 22), (12, 22), (11, 23)], 'W'),
+}
+BASE = {'n': '#1c1220', 'E': '#ffffff', 'P': '#1c1220', 'k': '#241a22', 'm': '#5a1e2a', 'W': '#f7f7fb', 'w': '#c9cfdc', 'Y': '#ffd23f', 'y': '#c99a14', 'K': '#2a262e',
+        'R': '#b3202e', 'r': '#6e1220', 'F': '#f3e6c8', 'f': '#fbe3d6', 'S': '#a8b0bc', 's': '#6e7684', 'L': '#ff2a3a', 'l': '#ffb3b8', 'G': '#5aa040', 'g': '#3a7028',
+        'O': '#f7931a', 'o': '#b86a0c', 'B': '#f2e2c0', 'b': '#c8a878', 'D': '#7fd8ff', 'd': '#3a8ac8', 'i': '#c8f0ff', 'T': '#c3ccd6', 't': '#7c8898', 'M': '#e98a98',
+        'h': '#b04a5e', 'J': '#ffc4cc', 'p': '#f2a0b4', 'C': '#6a1fa0', 'c': '#3e1060'}
+PETS = [  # (id, name, season, egg, draw, overrides, skin, suit, role)
+    ('djinn', 'Carpet Djinn', 'rug', rugegg, djinn, {'B': '#9a5ae8', 'b': '#6a2fb8', 'W': '#f2e8d8', 'w': '#c8b898', 'k': '#141c3a'}, 'Bb', 'Bb', '1 of 1'),
+    ('rugpuller', 'Rug Puller', 'rug', rugegg, rugpuller, {}, 'Gg', 'Kk', 'rare find'),
+    ('bagholder', 'Bagholder', 'rug', rugegg, bagholder, {'T': '#8a5a34', 't': '#5e3a1e', 'S': '#c8a46a', 's': '#8a6a3a'}, 'Tt', 'Tt', 'rare find'),
+    ('rugcat', 'Persian Rug Cat', 'rug', rugegg, rugcat, {'D': '#1f4e8c', 'Y': '#f2c14e', 'E': '#9ee05a'}, 'Rr', 'Rr', 'rare find'),
+    ('laserbull', 'Laser Bull', 'laser', laseregg, laserbull, {'Y': '#f2c230', 'y': '#b88a14', 'W': '#fff6dc', 'w': '#d8c89a', 'E': '#ffffff', 'P': '#ff2a3a', 'S': '#d8d8e0'}, 'Yy', 'Yy', '1 of 1'),
+    ('hodlowl', 'HODL Owl', 'laser', laseregg, hodlowl, {'E': '#ff2a3a', 'P': '#ffffff'}, 'Oo', 'Oo', 'rare find'),
+    ('stacker', 'Sats Stacker', 'laser', laseregg, stacker, {'G': '#8a8790', 'g': '#5f5c68', 'B': '#e8e0d8'}, 'Gg', 'Gg', 'rare find'),
+    ('diamondhands', 'Diamond Hands', 'laser', laseregg, diamondhands, {'E': '#ff2a3a', 'P': '#ffffff'}, 'Dd', 'Dd', 'rare find'),
+    ('spamking', 'Spam King', 'spam', spamegg, spamking, {}, 'Mm', 'Tt', '1 of 1'),
+    ('spamcan', 'Spam Can', 'spam', spamegg, spamcan, {}, 'Mm', 'Tt', 'rare find'),
+    ('meatslime', 'Meat Slime', 'spam', spamegg, meatslime, {}, 'Mm', 'Mm', 'rare find'),
+    ('inboxgoblin', 'Inbox Goblin', 'spam', spamegg, inboxgoblin, {'G': '#6ab04c', 'g': '#3e7a2a'}, 'Gg', 'Kk', 'rare find'),
+]
+SCALE = {1: 0.58, 2: 0.78, 3: 1.0}
+out = {}
+for pid, name, season, eggfn, fn, ov, skin, suit, role in PETS:
+    pal = dict(BASE); pal.update(ov); st = {}
+    g = G(); eggfn(g, HINT[pid]); st[0] = g.outline().rows()
+    for s in (1, 2, 3): g = G(SCALE[s]); fn(g); st[s] = g.outline().rows()
+    g = G(); fn(g, elder=True); st[4] = g.outline().rows()
+    out[pid] = {'name': name, 'season': season, 'role': role, 'grids': st, 'pal': pal, 'egg': EGGPAL[season], 'skin': skin, 'suit': suit}
+def paint(rows, pal):
+    a = np.zeros((N, N, 4), np.uint8); a[..., :3] = (27, 30, 39); a[..., 3] = 255
+    for y in range(N):
+        for x in range(N):
+            k = rows[y][x]
+            if k == '.': continue
+            h = pal.get(k, '#ff00ff'); a[y, x, :3] = tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+    return a
+K = 5; T = N * K + 6
+sheet = Image.new('RGBA', (6 * T + 6, len(out) * T + 6), (34, 34, 46, 255))
+for i, (pid, d) in enumerate(out.items()):
+    for s in range(6):
+        rows = d['grids'][min(s, 4)]; pal = dict(d['pal']); pal.update(d['egg'] if s == 0 else {})
+        sheet.paste(Image.fromarray(paint(rows, pal), 'RGBA').resize((N * K, N * K), Image.NEAREST), (6 + s * T, 6 + i * T))
+sheet.save(PREV); json.dump(out, open(OUT, 'w')); print('ok', len(out))
