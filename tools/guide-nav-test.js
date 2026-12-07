@@ -75,5 +75,14 @@ for (const [ph, why] of ALLOW.slice().sort((a, b) => b[0].length - a[0].length))
 g = g.replace(/<[^>]+>/g, ' ').replace(/&[a-z#0-9]+;/g, ' ');
 for (const m of g.matchAll(/\d[\d,.]*/g)) { const c = g.slice(Math.max(0, m.index - 40), m.index + m[0].length + 30).replace(/\s+/g, ' ').trim(); bad('bare number "' + m[0] + '" on guide.html: "' + c + '" (use {=EXPR} / {$EXPR} or ALLOW it with a reason)'); }
 n++;
+/* 5. Live text never goes stale in the HTML (Dec 7 2026, coordinator via HatchBot PR 599: rules.html said "Halvings so far: 2" after the third
+ * halving, and data/guide-index.json and HatchBot's fallback read it). A [data-cp] span is rewritten by js/v2-community.js on the page, so its
+ * HTML text is only a fallback: it must be true whatever the community pet and halving count are. No digits (but "1 in 777" and "6 blocks")
+ * and no community pet's name. pet:<id> lines are fixed history and are left alone. */
+{ const PETS = (fs.readFileSync(path.join(ROOT, 'js/v2-community.js'), 'utf8').match(/name: '([^']+)'/g) || []).map(x => x.slice(7, -1));
+  ['guide.html', 'rules.html'].forEach(file => { const h = fs.readFileSync(path.join(ROOT, file), 'utf8');
+    for (const m of h.matchAll(/<span[^>]*\sdata-cp="([^"]+)"[^>]*>([\s\S]*?)<\/span>/g)) { if (/^pet:/.test(m[1])) continue; n++;
+      const t = m[2].replace(/<[^>]+>/g, ' ').replace(/1 in 777|6 blocks/g, ''), who = PETS.filter(p => t.indexOf(p) >= 0);
+      if (/\d/.test(t) || who.length) bad(file + ' [data-cp="' + m[1] + '"] fallback text can go stale (' + (who.length ? who.join(', ') : 'a number') + '): "' + m[2].slice(0, 90) + '". Write it so it is true for any community pet and halving count.'); } }); }
 console.log(fail ? 'guide-nav-test: ' + n + ' checks, ' + fail + ' failed' : 'guide-nav-test: ' + n + ' checks, all ok');
 process.exit(fail ? 1 : 0);
