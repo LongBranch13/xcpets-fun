@@ -76,12 +76,13 @@ ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fw
   if (gapN) { const base = [row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, meal, nb + 1, 2 * cost)];
     const wr = run(base.concat([row(me, pl(gapN).tag, nb + 1, pl(gapN).amount)]), nb + 2), rr = wr.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
     ok(rr.length === 1 && /would add nothing/.test(rr[0].msg), 'and the chain refuses it when both land in one block: ' + (rr[0] ? rr[0].msg : 'not refused'));
-    const wo = run(base.concat([row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount)]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
-    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); /* Dec 7 2026 (main red at 979,101): "one pet fewer passes both" is not always true. With gapN = 2, one pet fewer is a 1-pet pledge: the
-     * chain lets the first pet of any burn through (it refills hunger), but my waiting meal has already filled the bar and the hunger, so the
-     * check (which counts that meal first) refuses it as adding nothing. That is the check protecting the player. What must always hold:
-     * a burn the check lets through is never refused on chain. */
-    ok(w1 || !ro.length, 'one pet fewer: whatever the check lets through, the chain accepts (check ' + (w1 || 'ok') + ', chain ' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
+    const r1 = row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount), wo = run(base.concat([r1]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
+    /* one pet fewer: the chain always takes a burn's first pet, even when the waiting meal already filled the bar ('halo +0'). The check
+     * refuses a pledge whose every pet adds nothing after my waiting meals (paying for nothing), and lets through one that still adds.
+     * 'halo +0' alone is not 'nothing': below its power ceiling the zombie still grows, so then the check may pass it. It must never
+     * refuse a pledge the chain grows the halo with, and may only refuse a 'halo +0' one as adding nothing. */
+    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }), e1 = wo.log.find(e => e.tx === r1.tx_hash && e.kind !== 'rejected'), none = !!(e1 && /halo \+0\b/.test(e1.msg));
+      ok(!ro.length && (none ? (!w1 || /would add nothing/.test(w1)) : !w1), 'one pet fewer: the chain takes it (' + (e1 ? e1.msg.slice(0, 80) : 'no row') + ') and the check ' + (none ? 'passes it or refuses it as adding nothing' : 'passes it') + ' (' + (w1 || 'ok') + ')'); } } }
 w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
