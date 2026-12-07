@@ -1272,7 +1272,10 @@
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
-      }
+      } else if (j.tip > checkedTip) followWorker();
+      /* Dec 7 2026 (play robot, Evan's 40,000-pet wallet: his own discards took 45-90+ s to show): with the server's check behind the new
+       * block (a build, a restart) the push did nothing and the page waited for its 60 s poll before its own check worker caught up. The
+       * worker now follows at once (off the main thread; one follow at a time, followWorker's own 2-minute spacing still holds). */
       try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
     /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
