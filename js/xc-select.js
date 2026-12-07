@@ -213,7 +213,7 @@
       return '<button type="button" role="radio" data-' + name + '="' + o[0] + '" aria-checked="' + (o[0] === val) + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
     /* now-playing chip (Dec 6 2026, art/sound audit, Jake approved Dec 3): when a new song starts, its name shows under the speaker for 4 s
      * (a place song says whose place it is). Once per song per page, never while the settings panel is open. */
-    var np = null, npKey = '', npT = 0;
+    var np = null, npKey = '', npT = /** @type {any} */ (0);
     function chip(m) { var key = (m.key || m.title) + '|' + (m.genre || ''); if (!on || !m.title || key === npKey || !pan.hidden) { npKey = key; return; } npKey = key;
       if (!np) { np = document.createElement('div'); np.id = 'xc-music-np'; np.setAttribute('role', 'status'); np.setAttribute('aria-live', 'polite'); wrap.appendChild(np); }
       np.innerHTML = '\u266a ' + esc(m.title) + (m.genre ? ' <i>\u00b7 ' + esc(m.genre) + '</i>' : ''); clearTimeout(npT); void np.offsetWidth; np.classList.add('show'); npT = setTimeout(function () { np.classList.remove('show'); }, 4000); }

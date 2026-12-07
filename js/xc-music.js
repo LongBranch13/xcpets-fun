@@ -657,8 +657,8 @@
   var placeK = null, placeAt = null, placePos0 = 0, PLACED = 'xcpets.music.placed';
   function listNow() { return placeK ? [placeK] : playlistFor(api.style); }
   function lane() { return api.style === 'chill' ? 'chill' : 'chip'; }
-  function loadCursors() { try { return JSON.parse(root.sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
-  function saveCursors(all) { try { root.sessionStorage.setItem(SS, JSON.stringify(all)); } catch (e) {} }
+  function loadCursors() { try { return JSON.parse((/** @type {any} */ (root)).sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
+  function saveCursors(all) { try { (/** @type {any} */ (root)).sessionStorage.setItem(SS, JSON.stringify(all)); } catch (e) {} }
   function heardPos() { if (!ctx || !src) return startOffset; return startOffset + Math.max(0, ctx.currentTime - startedAt); }
   function saveNow() {
     if (follower && ctx && ctx.currentTime >= follower.when - 0.03) adoptFollower(gen, true);
@@ -700,7 +700,7 @@
   /* Dec 3 2026 (tap robot: pressing 🔊 Sound and music froze the page 4 s at phone speed): a song is synthesized sample by sample (render),
    * ~1 s of main-thread work per song on a fast machine. It now runs in a Worker built from this same file (the file has no page work at
    * load), and the page plays the song when it arrives. No Worker (old browser, file://): rendered here a moment later, as before. */
-  var SELF_URL = (function () { try { var cs = root.document && root.document.currentScript; return cs && cs.src || ''; } catch (e) { return ''; } })(), wk = null, wkN = 0, wkCb = {};
+  var SELF_URL = (function () { try { var cs = (/** @type {any} */ (root)).document && (/** @type {any} */ (root)).document.currentScript; return cs && cs.src || ''; } catch (e) { return ''; } })(), wk = null, wkN = 0, wkCb = {};
   function worker() { if (wk !== null) return wk; wk = false;
     try { if (SELF_URL && typeof root.Worker === 'function') { wk = new root.Worker(SELF_URL);
       wk.onmessage = function (e) { var d = e.data || {}, cb = wkCb[d.id]; delete wkCb[d.id]; if (cb) cb(d.r || null); };
@@ -832,15 +832,15 @@
     root.setTimeout(function () { if (ctx && !shared && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900); /* a shared engine keeps running for the game's effects */
   };
   /* place songs: chosen when the music starts on a page; Prev/Next or a style change goes back to the playlist */
-  function placeHere() { var b = root.document && root.document.body; return b ? placeOf(b.getAttribute('data-v2page'), b.getAttribute('data-split')) : null; }
+  function placeHere() { var b = (/** @type {any} */ (root)).document && (/** @type {any} */ (root)).document.body; return b ? placeOf(b.getAttribute('data-v2page'), b.getAttribute('data-split')) : null; }
   function choosePlace() {
     var place = placeHere(), key = place && placeSong(place, api.style); if (!key || api.placeSongs === false) return;
     var all = loadCursors(), pc = all.place, now = Date.now(), gap = pc && pc.t ? (now - pc.t) / 1000 : 1e9;
     if (pc && pc.k === key && gap < 20 && pc.pos + gap < songLength(key) - 0.5) { placeK = key; placeAt = place; placePos0 = pc.pos + gap; return; } /* same place, next page: carry on */
-    var seen = {}; try { seen = JSON.parse(root.sessionStorage.getItem(PLACED)) || {}; } catch (e) { seen = {}; }
+    var seen = {}; try { seen = JSON.parse((/** @type {any} */ (root)).sessionStorage.getItem(PLACED)) || {}; } catch (e) { seen = {}; }
     if (seen[place] && now - seen[place] < 30 * 60000) return;
     var main = playlistFor(api.style), c = resolveCursor(api.style); if (main[c.i] === key) return; /* the playlist is already on that song */
-    seen[place] = now; try { root.sessionStorage.setItem(PLACED, JSON.stringify(seen)); } catch (e) { }
+    seen[place] = now; try { (/** @type {any} */ (root)).sessionStorage.setItem(PLACED, JSON.stringify(seen)); } catch (e) { }
     placeK = key; placeAt = place; placePos0 = 0;
   }
   function leavePlace(fade) { if (!placeK) return; saveNow(); var all = loadCursors(); delete all.place; saveCursors(all); placeK = null; placeAt = null; haltSource();
