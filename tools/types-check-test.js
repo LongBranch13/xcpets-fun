@@ -35,11 +35,18 @@ ok(T.compare(base, list.concat([{ file: 'js/clean.js', line: 1, col: 1, code: 'T
 const fewer = T.compare(base, list.slice(1));
 ok(fewer.added.length === 0 && fewer.fixed === 1, 'fixing one passes and is counted');
 ok(T.keyOf({ code: 'TS1', msg: 'x'.repeat(500) }).length < 200, 'long wording is cut');
+/* 2b. a PR is judged on its own files (Dec 7 2026: main red from PRs checked before the check existed blocked every PR) */
+const add2 = T.compare(base, more.concat([{ file: 'js/other.js', line: 1, col: 1, code: 'TS2362', msg: 'y' }])).added;
+const sp = T.split(add2, new Set(['js/a.js']));
+ok(sp.mine.length === 1 && sp.mine[0].file === 'js/a.js' && sp.main.length === 1 && sp.main[0].file === 'js/other.js', 'a PR fails only on new warnings in files it changes');
+ok(T.split(add2, null).mine.length === 2, 'no file list (main, or the PR changes the checker) = every file counts');
 
 /* 3. the checker is pinned (a new tsc release can't turn main red by itself) */
 ok(/^\d+\.\d+\.\d+$/.test(T.PIN.typescript) && /^\d+\.\d+\.\d+$/.test(T.PIN['@types/node']), 'exact versions are pinned');
 const wf = fs.readFileSync(path.join(ROOT, '.github/workflows/types.yml'), 'utf8');
 ok(/node tools\/types-check\.js --install/.test(wf), 'the types workflow installs the pinned checker and runs the check');
+ok(/--changed-from HEAD\^1/.test(wf) && /fetch-depth: 2/.test(wf), 'pull requests are judged on their own files (merge commit vs its main parent)');
+ok(/--issue/.test(wf) && /issues: write/.test(wf), 'main keeps a types-red issue while it has new warnings');
 const cfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/types/tsconfig.json'), 'utf8'));
 ok(cfg.include.some(p => /js\/\*\*/.test(p)) && cfg.include.some(p => /rjs\/\*\*/.test(p)), 'js/ and rjs/ are checked');
 ok(cfg.compilerOptions.noEmit === true, 'nothing is built or shipped');

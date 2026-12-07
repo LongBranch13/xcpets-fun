@@ -128,9 +128,11 @@
       '<div class="ps-chips">' + chips(w, p) + '</div>' +
       '<div class="ps-need" role="status">' + P.need + '</div>' + main +
       '<div class="ps-tiles">' + P.tiles + '</div>' +
+      (root.V2HybParts && p.art && p.art.hybrid ? '<div class="ps-hyb" id="psHyb"></div>' : '') + /* who gave what (I084, Dec 7 2026): a hybrid's parts by parent, under the buttons (js/v2-hyb-parts.js) */
       (u.statBars ? '<details class="ps-stats"><summary>Stats</summary><div class="statbox">' + u.statBars(p) + '</div></details>' : '') +
       '<div class="ps-foot"><a href="pet.html?id=' + p.id + '" data-ps="page">Full card →</a>' + (P.mine && u.toggleKeep ? '<button type="button" data-ps="keep" aria-pressed="' + kept + '">' + (kept ? '★ Kept' : '☆ Keep') + '</button>' : '') + (canDiscard ? '<button type="button" class="ps-disc" data-ps="discard">Discard</button>' : '') + '</div>';
     var cv = $('psCv'), R = root.V2Render; if (cv && R && R.lazy && R.petFrames) R.lazy(cv, function () { return R.petFrames(p, w); });
+    if ($('psHyb')) try { V2HybParts.mount($('psHyb'), p, w, $('psCv')); } catch (eH) { $('psHyb').hidden = true; }
     var art = $('psArt'); if (art) { var hop = function () { cv.classList.remove('ps-hop'); void cv.offsetWidth; cv.classList.add('ps-hop'); say(art, p); try { if (root.V2Sfx && V2Sfx.blip) V2Sfx.blip(); } catch (e) { } };
       art.onclick = hop; art.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hop(); } }; }
     sh.onclick = function (e) { var b = e.target.closest('[data-ps]'); if (!b) return; var k = b.getAttribute('data-ps');
