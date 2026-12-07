@@ -18,8 +18,14 @@ const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=doc
   "function cut(s,k){return String(s==null?'':s).replace(/\\b(bc1|tb1)[a-z0-9]{20,90}\\b/gi,'<addr>').replace(/\\b[13mn2][a-km-zA-HJ-NP-Z1-9]{25,34}\\b/g,'<addr>').replace(/\\b[0-9a-f]{40,}\\b/gi,'<hex>').replace(/[^\\s@]+@[^\\s@]+\\.[a-z]{2,}/gi,'<email>').slice(0,k)}" +
   "function pth(u){try{var x=new URL(u,location.href);return x.origin===location.origin?x.pathname:x.origin}catch(e){return ''}}" +
   "function bid(){var s=D.querySelector('script[src*=\"?v=\"]'),m=s&&/[?&]v=([0-9a-f]{6,12})/.exec(s.src);return m?m[1]:'?'}" +
-  "function go(o){try{var b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(U,b)))fetch(U,{method:'POST',body:b,mode:'no-cors',keepalive:true})}catch(e){}}" +
-  "function rep(k,m,f,l,c){m=cut(m,300);if(!m||/^Script error\\.?$/.test(m)||n>=5)return;var o={k:k,m:m,f:pth(f),l:l|0,c:c|0,b:bid(),p:location.pathname},key=[k,m,o.f,o.l].join('|');if(seen[key])return;seen[key]=1;n++;" +
+  /* Dec 7 2026: only real players on xcpets.fun report. Robots (navigator.webdriver: the wallet ladder's cemetery check loads the owner's
+   * wallet with the whole game at 4x CPU, playtest, soak...) and local rigs posted 'froze 5-10 s' on /cemetery.html all day, and those counted
+   * as player freezes on Jake's phone alert. A classic Cemetery visit (cemetery.html?classic=1, or the tab that remembers it) is marked as such
+   * (a fixed marker, never the query string), so a plain /cemetery.html report means a copy the lean-page redirect did not run on. */
+  "var RL=!!(navigator&&navigator.webdriver)||!/^https:\\/\\/(www\\.)?xcpets\\.fun\\//.test(String(location.href||''));" +
+  "function pg(){var p=location.pathname;try{if(p==='/cemetery.html'&&(/[?&]classic=1(&|$)/.test(location.search||'')||W.sessionStorage.getItem('xcpets-cem-classic')))p+='?classic=1'}catch(x){}return p}" +
+  "function go(o){if(RL)return;try{var b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(U,b)))fetch(U,{method:'POST',body:b,mode:'no-cors',keepalive:true})}catch(e){}}" +
+  "function rep(k,m,f,l,c){m=cut(m,300);if(!m||/^Script error\\.?$/.test(m)||n>=5)return;var o={k:k,m:m,f:pth(f),l:l|0,c:c|0,b:bid(),p:pg()},key=[k,m,o.f,o.l].join('|');if(seen[key])return;seen[key]=1;n++;" +
   "if(D.prerendering){if(!q.length)D.addEventListener('prerenderingchange',function(){q.splice(0).forEach(go)},{once:true});q.push(o)}else go(o)}" +
   "try{if(W.PerformanceObserver&&(PerformanceObserver.supportedEntryTypes||[]).indexOf('longtask')>=0){var fz=0;new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration;if(fz||d<3000)return;fz=1;" +
   "rep('freeze','froze '+(d<5000?'3-5':d<10000?'5-10':'10+')+' s','',0,0)})}).observe({type:'longtask',buffered:true})}}catch(x){}" +
