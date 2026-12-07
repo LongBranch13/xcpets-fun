@@ -7,7 +7,7 @@
  * Answers are cached per world (tip + load), wallet and query, so a page asking twice in one block costs nothing. */
 const PLACES = { cem: require('./places/cemetery') };
 const CACHE = new Map(), CACHE_MAX = 200;
-const Q_KEYS = /^(view|id|kind|cnt|page)$/;
+const Q_KEYS = /^(view|id|kind|cnt|page|with)$/;
 /* only short plain values travel (the server already limits names and values; this is the second fence) */
 function cleanQuery(q) {
   const o = {};
