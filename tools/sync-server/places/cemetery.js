@@ -179,6 +179,11 @@ function plan(env, q) {
     const by = V.cemCountPick(w, env.me, id, b, kind);
     for (let k = 0; k < 4; k++) { if (cnt[k] > by[k].length) return { error: 'only ' + by[k].length + ' ' + V.TIER_LABELS[k] + ' pets can go in' }; by[k].slice(0, cnt[k]).forEach(p => ids.push(p.id)); }
     plans = V.cemCountPlan(w, kind, id, ids, env.me, b);
+    /* One Sacrifice: once the halo bar is full and the zombie is at its power ceiling, more pets add nothing, so the rules plan no burn.
+     * Say how many still count instead of 'could not be packed' (Dec 7 2026, Evan's #12404: 3 picked, only the first filled the bar). */
+    if ((!plans || !plans.length) && (kind === 'zfeed' || kind === 'rpl') && ids.length > 1) {
+      let m = ids.length - 1; while (m > 0 && !V.cemCountPlan(w, kind, id, ids.slice(0, m), env.me, b)) m--;
+      if (m > 0) return { error: 'the halo bar fills and this zombie is at its power ceiling: only ' + m + ' of these ' + ids.length + ' pets would add anything, so pick ' + m, useful: m }; }
   } else return { error: 'unknown burn' };
   if (!plans || !plans.length || plans.some(p => !p || !p.tag)) return { error: 'these pets could not be packed into a burn' };
   const pending = (env.pending || []).slice(), out = [];
