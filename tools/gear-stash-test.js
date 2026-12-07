@@ -15,7 +15,7 @@ const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
-const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
+const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 let tx = rows.reduce((m, r) => Math.max(m, r.tx_index), 0) + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
@@ -25,7 +25,13 @@ const items = w => Object.keys(w.items).map(k => w.items[k]);
 const wornBy = (w, a) => items(w).filter(g => g.owner === a && g.on != null && w.byId[g.on] && w.byId[g.on].owner === a);
 const gate0 = V.stashGate();
 V._setGearStash(null);
-const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* Dec 6 2026: the scenario pins its own price state. A spin landing in a Fire Sale's grace keeps what it paid above the sale price in the
+ * Pantry and logs that after the roll, so 'gate off: a roll is still worn at once' read the Pantry line and went red (with a halving at
+ * tip + 1 the roll price moves too). T0 = LP.calm: no sale, grace or halving from T0 to T0 + 8; the world is replayed to T0 and every
+ * burn lands at T0 + 1 (and T0 + 2). */
+const T0 = LP.calm(V, wTip, tip, 8), nb = T0 + 1;
+const w0 = T0 > tip ? run([], T0) : wTip; wTip = null; if (T0 > tip) console.log('a Fire Sale / halving is near the tip ' + tip + ': the scenario starts at ' + T0);
 /* the wallet with the most worn pieces on living pets */
 const cnt = {}; items(w0).forEach(g => { const p = g.on != null && w0.byId[g.on]; if (p && !p.dead && !p.released && !p.community && p.owner === g.owner) cnt[g.owner] = (cnt[g.owner] || 0) + 1; });
 const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
@@ -41,7 +47,7 @@ ok(V.gidCode('g1000000') === (1000000).toString(32).toUpperCase(), 'gidCode: g10
 let wOff = run([row(me, 'pet:gearoff', nb)], nb);
 ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && wornBy(wOff, me).length === wornBy(w0, me).length, 'gate off: pet:gearoff is an unknown tag, nothing comes off');
 wOff = null; /* each world is ~570 MB at 215k pets: drop it once its checks are done, or the test runs out of heap */
-ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0.00000001 }, tip, { me: me }) || ''), 'gate off: the page refuses to sign pet:gearoff');
+ok(/later block/.test(V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0.00000001 }, T0, { me: me }) || ''), 'gate off: the page refuses to sign pet:gearoff');
 const rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb);
 const spinRow = row(me, 'pet:spin', nb, rollAmt); let wR0 = run([spinRow], nb), r0 = last(wR0), g0 = r0 && wR0.items[r0.gid];
 ok(r0.kind === 'roll' && !!g0 && g0.on != null, 'gate off: a roll is still worn at once (' + r0.msg + ')');
@@ -57,11 +63,12 @@ wR0 = wR = null;
 /* 3 */
 const pv = V.stashPreview(w0, me, 'gearoff', null, nb);
 ok(pv.ok && pv.n === wornBy(w0, me).filter(g => !w0.byId[g.on].dead).length || pv.n > 0, 'preview: take off ' + pv.n + ' pieces from ' + pv.pets + ' pets');
-ok(!V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0.00000001 }, tip, { me: me }), 'pre-sign: a useful take-off goes through');
+ok(!V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0.00000001 }, T0, { me: me }), 'pre-sign: a useful take-off goes through');
 const wT = run([row(me, 'pet:gearoff', nb)], nb);
 ok(last(wT).kind === 'gearoff' && last(wT).n === pv.n, 'take off: ' + last(wT).msg);
 ok(myPets.every(p => V.wornOf(wT, p.id).filter(g => g.owner === me && !g.grave && g.pledge == null && g.src !== 'trophy').length === 0), 'every living pet of the wallet wears none of its own gear now');
-ok(items(wT).filter(g => g.owner === me).length === items(w0).filter(g => g.owner === me).length, 'nothing was lost: the wallet still owns every piece');
+/* every piece it owned is still its own (Dec 6 2026: counted by piece, not total: a quest homecoming at nb can add pieces, as at 979,107) */
+ok(items(w0).filter(g => g.owner === me).every(g => wT.items[g.gid] && wT.items[g.gid].owner === me), 'nothing was lost: the wallet still owns every piece');
 ok(/no gear/.test(V.sendBlock(wT, { tag: 'pet:gearoff', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a second take-off (nothing left) is refused: ' + V.sendBlock(wT, { tag: 'pet:gearoff', amount: 0.00000001 }, nb, { me: me }));
 let wT2 = run([row(me, 'pet:gearoff', nb), row(me, 'pet:gearoff', nb + 1)], nb + 1);
 ok(last(wT2).kind === 'rejected', 'replay: a second take-off right after does nothing: ' + last(wT2).msg);
@@ -70,8 +77,8 @@ const one = dressed[0]; let wT1 = run([row(me, 'pet:gearoff:' + one, nb)], nb);
 ok(last(wT1).kind === 'gearoff' && last(wT1).petIds.join() === String(one) && V.wornOf(wT1, one).filter(g => g.owner === me).length === 0 && wornBy(wT1, me).length === wornBy(w0, me).length - V.wornOf(w0, one).filter(g => g.owner === me).length, 'pet:gearoff:' + one + ' undresses only that pet');
 wT1 = null;
 const naked = myPets.filter(p => !V.wornOf(w0, p.id).length)[0];
-if (naked) ok(/no gear/.test(V.sendBlock(w0, { tag: 'pet:gearoff:' + naked.id, amount: 0.00000001 }, tip, { me: me }) || ''), 'pre-sign: taking gear off a pet that wears none is refused');
-ok(/1 dander/.test(V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0 }, tip, { me: me }) || ''), 'pre-sign: a take-off below 1 dander is refused');
+if (naked) ok(/no gear/.test(V.sendBlock(w0, { tag: 'pet:gearoff:' + naked.id, amount: 0.00000001 }, T0, { me: me }) || ''), 'pre-sign: taking gear off a pet that wears none is refused');
+ok(/1 dander/.test(V.sendBlock(w0, { tag: 'pet:gearoff', amount: 0 }, T0, { me: me }) || ''), 'pre-sign: a take-off below 1 dander is refused');
 
 /* 4 */
 const tp = w0.byId[one], spare = items(wT).filter(g => /^g[0-9]+$/.test(g.gid) && g.owner === me && g.on == null && g.bag == null && g.pledge == null && !g.grave && g.src !== 'trophy');
@@ -85,7 +92,7 @@ const worn1 = V.wornOf(w0, one)[0];
 ok(/already wears/.test(V.sendBlock(wW, plan, nb + 1, { me: me }) || ''), 'pre-sign: wearing the same pieces again is refused');
 const other = Object.keys(cnt).filter(a => a !== me)[0], og = other && items(w0).filter(g => g.owner === other)[0];
 if (og) ok(/do not own/.test(V.sendBlock(wT, { tag: 'pet:wear:' + tp.id + ':' + V.gidCode(og.gid), amount: 0.00000001 }, nb, { me: me }) || ''), "pre-sign: another player's piece is refused");
-const two = dressed[1]; if (two && worn1) ok(/not in your stash/.test(V.sendBlock(w0, { tag: 'pet:wear:' + two + ':' + V.gidCode(worn1.gid), amount: 0.00000001 }, tip, { me: me }) || ''), 'pre-sign: a piece another pet wears is refused (take it off first)');
+const two = dressed[1]; if (two && worn1) ok(/not in your stash/.test(V.sendBlock(w0, { tag: 'pet:wear:' + two + ':' + V.gidCode(worn1.gid), amount: 0.00000001 }, T0, { me: me }) || ''), 'pre-sign: a piece another pet wears is refused (take it off first)');
 let wBad = run([row(me, 'pet:wear:' + tp.id + ':' + V.gidCode(pick[0].gid), nb)], nb);
 ok(last(wBad).kind === 'rejected' || last(wBad).kind === 'wear', 'replay: a wear burn either wears or is rejected with a reason: ' + last(wBad).msg);
 wBad = wW = null;
@@ -106,7 +113,7 @@ const gear = S[0].items.map((id, i) => ({ gid: 'g' + i, item: id, slot: ALLG[id]
 const f0 = V.simulateFight('seed', mk(gear), mk([])), f1 = V.simulateFight('seed', mk(gear, { sets: ['noob'], setBonus: V.SET_BONUS }), mk([]));
 const hitA = f => f.turns.filter(t => t.by === 'a' && t.dmg > 0);
 ok(hitA(f1).length > 2 && hitA(f1).every((u, i) => { const t = hitA(f0)[i]; return t && u.dmg === t.dmg + V.SET_BONUS * (t.crit ? 2 : 1); }), 'fight: a complete set adds +' + V.SET_BONUS + ' per hit (x2 on a crit), same seed otherwise ' + JSON.stringify([hitA(f0).map(t => t.dmg), hitA(f1).map(t => t.dmg)]));
-V._setGearStash(null); ok(V.setsOf(w0, myPets[0].id, tip).length === 0, 'setsOf: nothing before the gate'); V._setGearStash(nb);
+V._setGearStash(null); ok(V.setsOf(w0, myPets[0].id, T0).length === 0, 'setsOf: nothing before the gate'); V._setGearStash(nb);
 
 V._setGearStash(gate0);
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
