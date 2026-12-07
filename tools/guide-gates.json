@@ -56,5 +56,7 @@
  "ACTIVATE_RAID_SIZED_BLOCK": "guide: sized to the players",
  "ACTIVATE_ONE_SAC_BLOCK": "guide: one Sacrifice",
  "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move",
- "ACTIVATE_GROK_FIXES_BLOCK": "later 2026-12-13: Pantry page: feed change and money paid above a price go to the Pantry; a 'pet list' burn planned 900+ blocks ago is refused (Pantry gets it); quest odds are fixed when the pet sets off"
+ "ACTIVATE_GROK_FIXES_BLOCK": "later 2026-12-13: Pantry page: feed change and money paid above a price go to the Pantry; a 'pet list' burn planned 900+ blocks ago is refused (Pantry gets it); quest odds are fixed when the pet sets off",
+ "ACTIVATE_HALVING_SALE_BLOCK": "later 2026-12-13: Pantry / halving lines: a halving during a Fire Sale now keeps the difference too (a burn paid at the old sale price gets the extra back in the Pantry); the Guide rewrite (PR 592) adds it",
+ "ACTIVATE_ODD_RULES_BLOCK": "later 2026-12-13: Guide rewrite (PR 592): each quest homecoming rolls its own Ambush; every feed / breed / hatch burn chips the raid boss for at least 1; Mythic grave halo bar stops at 694 (V.oneSacFull({mgDead:1,zombie:{}},99e6)); a captured zombie keeps its halo bar; no 30-day hold before a Mythic can be eaten"
 }
