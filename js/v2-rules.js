@@ -246,11 +246,33 @@
   function frClockDead(p, A) { var last = p.lastFed != null ? p.lastFed : p.hatchBlock; if (p.clockFrom != null) last = Math.max(last, p.clockFrom); return (day(last) + NEGLECT_DAYS + 1) * BLOCKS_PER_DAY <= clock(A); }
   function frOwnedAt(w, p, src, A) { var moved = p.lastGot != null && p.lastGot > A; return p.owner === src ? !moved : moved && !!w.leftBy && w.leftBy[p.id] === src; }
   /** refList(w, src, A, b): the signer's eater list at anchor A (see above). Same function for the planner (A = tip) and the rules (A from the tag). */
-  function refList(w, src, A, b) { var P = w.pets, out = [], p, m; /* one pass, frMythic once per pet (same list as the filter it replaced) */
+  function refList(w, src, A, b) { var C = ownIxList(w, src); if (C && OWN_IX_CHECK) ownIxSame('refList', refList0(w, w.pets, src, A, b), refList0(w, C, src, A, b)); return refList0(w, C || w.pets, src, A, b); }
+  function refList0(w, P, src, A, b) { var out = [], p, m; /* one pass, frMythic once per pet (same list as the filter it replaced) */
     for (var i = 0; i < P.length; i++) { p = P[i];
       if (p.community || p.hatchBlock == null || !(p.hatchBlock <= A) || !frOwnedAt(w, p, src, A) || (p.released && !(typeof p.released === 'number' && p.released > A))) continue;
       m = frMythic(w, p, b); if (!m && frClockDead(p, A)) continue; if (m && !(p.lastFed != null && p.lastFed > A)) continue; if (hdHiddenAt(p, src, A, b)) continue; out.push(p); }
     return out.sort(function (x, y) { return x.id - y.id; }); }
+  /* OWNER INDEX (replay speed, Dec 6 2026; back-end scale audit: ~20% of a full replay was refList / hdPlaceList walking every pet for
+   * each tag that names places). While a replay runs (REPLAYING), a per-world index keeps, for each address, every pet that address has
+   * owned (or that w.leftBy says it left) since the index was built: a superset that never shrinks. refList / hdPlaceList run their same
+   * filter on those pets only and sort by id as before, so every answer is the same list (rebuild-bench SAME). Kept current by ownIxNote
+   * (noteGot + the zombie raise: every place the rules change a pet's owner), new pets at the end of w.pets, and a rebuild when w.pets is
+   * replaced (dropPets) or another world asks. Outside a replay (pages, planners) nothing changes: the full scan. A pet owner change that
+   * skips noteGot must call ownIxNote. self.XP_OWN_IX_CHECK = {} compares every indexed answer with the scan and counts them (tools/owner-index-test.js). */
+  var OWN_IX = null, OWN_IX_CHECK = typeof self !== 'undefined' && self && self.XP_OWN_IX_CHECK ? self.XP_OWN_IX_CHECK : null;
+  function ownIxAdd(X, a, p) { if (a == null) return; var s = X.by.get(a), k; if (!s) X.by.set(a, s = new Set()); if (s.has(p)) return; s.add(p);
+    k = X.at.get(p); if (!k) X.at.set(p, [a]); else k.push(a); }
+  function ownIxList(w, src) { if (!REPLAYING || !w || !w.pets) return null; var X = OWN_IX, P = w.pets, p, lb;
+    if (!X || X.w !== w || X.arr !== P || X.n > P.length) X = OWN_IX = { w: w, arr: P, n: 0, by: new Map(), at: new Map() };
+    for (lb = w.leftBy; X.n < P.length; X.n++) { p = P[X.n]; if (!p) continue; ownIxAdd(X, p.owner, p); if (lb && lb[p.id] != null) ownIxAdd(X, lb[p.id], p); }
+    var s = X.by.get(src); return s ? Array.from(s) : []; }
+  function ownIxNote(w, p, to) { var X = OWN_IX; if (X && X.w === w && p) ownIxAdd(X, to, p); }
+  /* dropPets: the same pets minus gone, in a new array. A fully built index drops them from its lists and follows the new array (no rebuild). */
+  function ownIxDrop(w, old, gonePets) { var X = OWN_IX; if (!X || X.w !== w || X.arr !== old) return; if (X.n !== old.length) { OWN_IX = null; return; }
+    gonePets.forEach(function (p) { var k = X.at.get(p); if (!k) return; k.forEach(function (a) { var s = X.by.get(a); if (s) s.delete(p); }); X.at.delete(p); });
+    X.arr = w.pets; X.n = w.pets.length; }
+  function ownIxSame(what, a, c) { if (typeof OWN_IX_CHECK === 'object') OWN_IX_CHECK[what] = (OWN_IX_CHECK[what] || 0) + 1; var x = a.map(function (p) { return p.id; }).join(','), y = c.map(function (p) { return p.id; }).join(',');
+    if (x !== y) throw new Error('owner index: ' + what + ' differs from the full scan (' + a.length + ' vs ' + c.length + ' pets)'); }
   /* PANTRY: prepaid meals (owner Jake Nov 22 2026: "prepay is cool"; picked "Only pets the player picks"). Inert while ACTIVATE_PANTRY_BLOCK is null:
    * below the gate every tag here is an unknown pet: tag (community food), exactly as before.
    *   pet:pantry        the whole burn goes into the signer's pantry (a balance in XCPETS; it can't be taken back out).
@@ -348,7 +370,8 @@
   function hdHiddenAt(p, src, A, b) { if (!hdAnchorOn(b) || !p || !p.hdH) return hdHidden(p, src, b);
     for (var i = 0; i < p.hdH.length; i++) if (p.hdH[i][0] > A) return !!(hdOn(A) && p.hdH[i][1] && p.hdH[i][1] === src); /* the first change after A holds the value at A */
     return hdHidden(p, src, b); }
-  function hdPlaceList(w, src, A, b) { var P = w.pets || [], out = [], p;
+  function hdPlaceList(w, src, A, b) { var C = ownIxList(w, src); if (C && OWN_IX_CHECK) ownIxSame('hdPlaceList', hdPlaceList0(w, w.pets || [], src, A, b), hdPlaceList0(w, C, src, A, b)); return hdPlaceList0(w, C || w.pets || [], src, A, b); }
+  function hdPlaceList0(w, P, src, A, b) { var out = [], p;
     for (var i = 0; i < P.length; i++) { p = P[i]; if (p.community || p.hatchBlock == null || !(p.hatchBlock <= A) || !frOwnedAt(w, p, src, A) || (p.released && !(typeof p.released === 'number' && p.released > A)) || frDeadAt(w, p, b, A) || deadPlaceGone(w, p, A, b) || isZ(p)) continue; out.push(p); }
     return out.sort(function (x, y) { return x.id - y.id; }); }
   function hdCode(p, code) { code = String(code || '').toLowerCase(); if (code === 'all') return true; if (code === 'c') return (p.tier | 0) === 0; if (code === 'u') return (p.tier | 0) === 1; if (code === 'r') return (p.tier | 0) === 2; if (code === 'l') return (p.tier | 0) === 3; if (code === 'nf') return p.lastFed == null; if (/^s[0-5]$/.test(code)) return (p.stage | 0) === +code.slice(1); return false; }
@@ -2153,7 +2176,7 @@
   /** mythicNoMeal(p): p is a Mythic of its own (Mythic for good after a move, stage 5 or Mythic care): it never eats, whatever its owner's ladder says. */
   function mythicNoMeal(p) { return !!p && !p.community && !!(p.ascended || p.mythicCare || p.stage === 5); }
   /** noteGot(w, P, to): record an ownership change (call BEFORE P.owner is set). mythic = P was already Mythic for its old owner, or past the natural Mythic line. */
-  function noteGot(w, P, to) { if (!P || !to || P.owner === to) return; lookDirty(w, P); (w.leftBy || (w.leftBy = {}))[P.id] = P.owner; /* feed runs: who had it before (world-level map, not a pet field) */ if (P.skipBy) P.skipBy = null; /* feed-skip clears on any transfer */ if (P.hd) hdSet(P, null, w._b); /* on-chain discard is this owner's flag; a new owner sees a normal pet (anchored history: hdSet) */ w.mythicGot = w.mythicGot || {}; w.mythicGot[P.id] = { owner: to, own: 0 }; }
+  function noteGot(w, P, to) { if (!P || !to || P.owner === to) return; ownIxNote(w, P, to); lookDirty(w, P); (w.leftBy || (w.leftBy = {}))[P.id] = P.owner; /* feed runs: who had it before (world-level map, not a pet field) */ if (P.skipBy) P.skipBy = null; /* feed-skip clears on any transfer */ if (P.hd) hdSet(P, null, w._b); /* on-chain discard is this owner's flag; a new owner sees a normal pet (anchored history: hdSet) */ w.mythicGot = w.mythicGot || {}; w.mythicGot[P.id] = { owner: to, own: 0 }; }
   /** noteOwnCare(w, P, m): the owner fed P m care (feeds are owner-only); counted only for a pet that has changed owner (never-moved pets qualify by (a)). */
   function noteOwnCare(w, P, m) { var g = w.mythicGot && w.mythicGot[P.id]; if (g && g.owner === P.owner) g.own += m; }
   /** raisedBy(w, p): true when p's current owner raised it: never moved (a), or the owner added more than half of its care (b). */
@@ -2555,7 +2578,7 @@
    * (null = off; the daily rules bundle sets it) a burn in the keep window during a sale keeps what it paid above its due price, up to 2x: the
    * new sale price (fixed-price burns: costAt; feeds: the sale price of the pets fed), or the full price when it paid full (it still earns its
    * Fire Sale credit). The grace after a sale is GRACE KEEP's, as before. Below the gate nothing changes (replay SAME). */
-  var ACTIVATE_HALVING_SALE_BLOCK = 979175;
+  var ACTIVATE_HALVING_SALE_BLOCK = 979185;
   function halvingSaleOn(b) { return ACTIVATE_HALVING_SALE_BLOCK != null && b != null && Number(b) >= ACTIVATE_HALVING_SALE_BLOCK; }
   var ACTIVATE_HALVING_KEEP_BLOCK = 978570, HALVING_KEEP_BLOCKS = 6; // Dec 2 2026: tip ~978,522 + ~23 (a few hours; owner rule: switch-ons a few hours out)
   function halvingKeepOn(b) { return ACTIVATE_HALVING_KEEP_BLOCK != null && b != null && b >= ACTIVATE_HALVING_KEEP_BLOCK; }
@@ -3760,14 +3783,16 @@
     if (C && C.altars) Object.keys(gone).forEach(function (id) { var A = C.altars[id]; if (!A || A.status !== 'open') return; cemFree(w, A, null); A.status = 'missed'; A.closed = b; });
     if (C && C.zombies) C.zombies = C.zombies.filter(function (id) { return !gone[id]; });
     if (w.everMythic) Object.keys(gone).forEach(function (id) { delete w.everMythic[id]; });
+    var oldPets = w.pets, gonePets = [];
     Object.keys(gone).forEach(function (id) { delete w.byId[id]; });
-    w.pets = w.pets.filter(function (q) { return !gone[q.id]; });
+    w.pets = w.pets.filter(function (q) { if (!gone[q.id]) return true; gonePets.push(q); return false; });
+    ownIxDrop(w, oldPets, gonePets); /* OWNER INDEX */
   }
 
   // ---------------------------------------------------------------- replay
   var SALE_DEX = null;
   var CG_CACHE = null;
-  function replay(rows, blockHashes, ops, opts) { var was = REPLAYING; REPLAYING = true; try { return replay0(rows, blockHashes, ops, opts); } finally { REPLAYING = was; } } /* FIRE SALE GRACE: REPLAYING is true only inside the replay */
+  function replay(rows, blockHashes, ops, opts) { var was = REPLAYING; REPLAYING = true; try { return replay0(rows, blockHashes, ops, opts); } finally { REPLAYING = was; OWN_IX = null; } } /* FIRE SALE GRACE: REPLAYING is true only inside the replay */
   function replay0(rows, blockHashes, ops, opts) {
     rows = rows || []; blockHashes = blockHashes || {}; ops = ops || []; opts = opts || {};
     var cgIn = null; /* ACTIVATE_FIGHT_GEAR_BLOCK: the on-chain gear record (a replay of the same rows with no local ops; cached per input) */
@@ -3911,7 +3936,7 @@
    *  4) QUEST ODDS AT LAUNCH: a quest's haul / loot / empty odds are fixed when it sets off (stats and gear against the Mythic average of that
    *     block), the odds the player saw when sending, instead of moving with every other player's Mythics until it comes home.
    * null = off: the replay is unchanged. */
-  var ACTIVATE_GROK_FIXES_BLOCK = 979175, RUNS_ANCHOR_MAX = 900;
+  var ACTIVATE_GROK_FIXES_BLOCK = 979185, RUNS_ANCHOR_MAX = 900;
   function grokFixOn(b) { return ACTIVATE_GROK_FIXES_BLOCK != null && b != null && b >= ACTIVATE_GROK_FIXES_BLOCK; }
   /** restKeep(w, r, t, amt, res, L, kept): GROK FIXES 1 + 2. kept = what HALVING KEEP already put in the Pantry for this burn. Runs before fireCredit. */
   function restKeep(w, r, t, amt, res, L, kept) { var b = r.block_index;
@@ -4462,7 +4487,7 @@
   /* ODD RULES (Jake Dec 5 2026: "I like all the suggestions from the rules that don't make sense" list): ONE switch-on block for six fixes:
    * AMBUSH EACH (here), CHIP MIN (raidChip), HALO TOP (oneSacFull), ONE SACRIFICE ORDER (cemCountPick), CAPTURE KEEPS THE HALO (hunt capture)
    * and NO UNLEASH HOLD (mgEdibleWhy). Before the gate nothing changes: replay SAME. */
-  var ACTIVATE_ODD_RULES_BLOCK = 979175; function oddRulesOn(b) { return ACTIVATE_ODD_RULES_BLOCK != null && b != null && Number(b) >= ACTIVATE_ODD_RULES_BLOCK; }
+  var ACTIVATE_ODD_RULES_BLOCK = 979185; function oddRulesOn(b) { return ACTIVATE_ODD_RULES_BLOCK != null && b != null && Number(b) >= ACTIVATE_ODD_RULES_BLOCK; }
   function ambushEachOn(b) { return oddRulesOn(b); }
   /* ===== POWER SHARDS (quest-shards-1103, Option B; PREVIEW, NOT DEPLOYED, needs the owner's OK; gated: null or a later block = replay SAME) =====
    * From ACTIVATE_QUEST_SHARDS_BLOCK a quest that comes home with a Loot or a Haul also brings Power Shards: permanent stat points that land on the quest's
@@ -4658,7 +4683,7 @@
    * backdrop, so a pet hatched before the window lived through it (p.deathBlock is not read: living pets carry old ones, see tools/lib/live-pick.js;
    * a pet raised from the grave keeps what it had before, a detail not worth a burn's worth of state).
    * The backdrop belongs to the pet: it stays through a sale or gift. It is a picture only (no power). Unknown tag below ACTIVATE_BACKDROP_BLOCK. */
-  var ACTIVATE_BACKDROP_BLOCK = 979175; /* READY, OFF: the next daily rules bundle sets the block */
+  var ACTIVATE_BACKDROP_BLOCK = 979185; /* READY, OFF: the next daily rules bundle sets the block */
   function backdropOn(b) { return ACTIVATE_BACKDROP_BLOCK != null && b != null && b >= ACTIVATE_BACKDROP_BLOCK; }
   var BACKDROPS = { DOOM: { name: 'Doom Week', from: 977136, to: 979058 }, PAUSE: { name: 'Pause Survivor', from: 975817, to: 976518 },
     HWN26: { name: "Halloween '26", from: 973935, to: 974223 }, KEK1: { name: 'Kekmas S1', from: 979058, to: 983090 } };
@@ -5111,7 +5136,7 @@
    *   ophan    : Seraph x Seraph (both parents carry art.rareTier 'seraph'), every egg, no roll. War: Light x7.
    *   copium   : a Light-born (God-born or Seraph, not Demon-born or Grigori) x a Demon-born (not a Grigori). War: a free pet x3.
    * Twins get the same kind. Looks are drawn by the pages (display only). */
-  var ACTIVATE_CROSSES_BLOCK = 979175;
+  var ACTIVATE_CROSSES_BLOCK = 979185;
   function crossesOn(b) { return ACTIVATE_CROSSES_BLOCK != null && b != null && Number(b) >= ACTIVATE_CROSSES_BLOCK; }
   var CROSS_RES_WHY = 'a God breeds only with another God or a Mythic', CROSS_Z_WHY = 'a zombie breeds only with a God', CROSS_ZZ_WHY = 'two zombies cannot breed';
   function crossPairWhy(A, B) { var za = isZ(A), zb = isZ(B); if (za || zb) return za && zb ? CROSS_ZZ_WHY : isRes(za ? B : A) ? null : CROSS_Z_WHY;
@@ -5473,7 +5498,7 @@
     var freshRest = huntRulesOn(b) && huntRest(G); if (freshRest) keep = 1;
     var prev = G.owner, owner = freshRest ? freshRest.owner : chk.top; if (G.zDeath == null) G.zDeath = Object.assign({}, G.stats); if (G.zFirstDeath == null) G.zFirstDeath = G.deathBlock;
     G.zRaises = (G.zRaises || 0) + 1; if (G.deed) { G.keepsake = G.deed; if (w.deeds && w.deeds[G.deed]) w.deeds[G.deed].untied = b; G.deed = null; } /* raising unties the old token (a keepsake) */
-    lookDirty(w, G); G.owner = owner; G.lastGot = b; newLife(G, b); if (freshRest) { delete G.zRest; delete G.graveState; } delete G.graveGear; delete G.graveTx;
+    lookDirty(w, G); ownIxNote(w, G, owner); G.owner = owner; G.lastGot = b; newLife(G, b); if (freshRest) { delete G.zRest; delete G.graveState; } delete G.graveGear; delete G.graveTx;
     G.zombie = { gen: G.zRaises, raisedAt: b, tx: tx, by: owner, prevOwner: prev, death: Object.assign({}, G.zDeath), keep: cemR6(keep), bonus: {}, cap: G.mgDead ? MG.ZCAP : CEM_CAP, fedAt: b, meals: 0,
       givers: chk.givers.map(function (x) { return { src: x.src, points: x.points }; }), points: chk.givers.reduce(function (s, x) { return s + x.points; }, 0), shares: shares,
       hw: cemHw(b), pool: only ? false : A.pledges.length > 1 || A.pool, altar: A.n, rpl: [] }; if (oneSacOn(b)) G.zombie.halo = 0;
