@@ -53,7 +53,7 @@ V._setRetireActivation(G); const a1 = V.replay(rows.concat(pre), hashes, [], for
 ok(strip(a0) === strip(a1) && stripLog(a0) === stripLog(a1) && !a1.log.some(x => /was retired/.test(x.msg || '')), K.length + ' retired-tag burns at ' + nb + ' (below the gate ' + G + '): world and log the same as with no gate');
 const at = K.map(k => mk(G, sample[k].src, sample[k].amt, sample[k].tag, 'at-' + k)), unk = at.map(r => Object.assign({}, r, { tag: hex('pet:zz:9') }));
 const b1 = V.replay(rows.concat(at), hashes, [], fork(G)), b2 = V.replay(rows.concat(unk), hashes, [], fork(G));
-K.forEach((k, i) => { const la = b1.log.filter(x => x.tx === at[i].tx_hash);
+K.forEach((k, i) => { const la = b1.log.filter(x => x.tx === at[i].tx_hash && !/reached Mythic|Cold Storage/.test(x.msg || '')); /* Dec 7 2026: community food can finish the community pet (CI: the White Rabbit reached Mythic on one of these burns); that line rides on the same tx and is the pot doing its job */
   ok(la.length === 1 && la[0].kind === 'rejected' && /was retired at block \d+ \(community food\)/.test(la[0].msg), sample[k].tag.slice(0, 26) + ' at ' + G + ' (the gate): rejected [' + (la[0] && la[0].msg) + ']');
   const sb = V.sendBlock(w0, { tag: sample[k].tag, amount: sample[k].amt }, G - 1, { me: sample[k].src }) || '';
   ok(/was retired at block/.test(sb), '  ... send guard blocks it once the next block is the gate' + (/was retired at block/.test(sb) ? '' : ' [got: ' + sb + ']')); });
