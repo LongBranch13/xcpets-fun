@@ -56,8 +56,8 @@ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }
 if (!V.hdOn(nb)) { console.log('skip real chain: on-chain discard is not open at ' + nb); process.exit(fails ? 1 : 0); }
 const ARVIK = '15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA';
 const place = o => V.hdPlaceList(w0, o, tip, nb);
-/* Dec 7 2026 (CI at 979,179: 1,005 pets listed but only ~15 usable, "add back 0 Uncommons"): a wallet counts as mixed only by the pets the
- * scenarios can really pick (not discarded, still alive and fed through the add back), the same test as `free` below */
+/* Dec 7 2026 (CI red: Arvik's wallet still had 20+ of each rarity not discarded, but almost all were starving, so the picks held 2 Commons
+ * and no Uncommon to add back): count only pets that last through the add back (LP.lasts), the same filter the picks use below */
 const lastsTo = LP.until(nb, 2);
 const mixed = o => { const L = place(o), t = [0, 0, 0, 0]; L.forEach(p => { if (!p.hd && (p.tier | 0) < 4 && LP.lasts(V, w0.byId[p.id] || p, lastsTo)) t[p.tier | 0]++; }); return L.length >= 800 && t.every(n => n >= 20); };
 let who = mixed(ARVIK) ? ARVIK : null;
@@ -67,7 +67,7 @@ if (!who) { console.log('skip real chain: no wallet with 800+ pets of every rari
 const L = place(who), onSale = new Set(V.hdPlan(w0, who, L.map(p => p.id), nb).left.filter(x => x.why === 'listed for sale').map(x => x.id)); /* one plan, not one per pet (CI timeout) */
 console.log('wallet ' + who.slice(0, 10) + '... at block ' + tip + ': ' + L.length + ' pets in its discard list, ' + L.filter(p => p.hd === who).length + ' already discarded on chain');
 /* picks must stay usable through the add back at nb + 1 (Dec 4 2026: a picked pet that starved or changed between the tip and the
- * burns' blocks left the add back one pet off, 295 of 294); LP.lasts = alive and not starving by then (lastsTo, above) */
+ * burns' blocks left the add back one pet off, 295 of 294); LP.lasts = alive and not starving by then */
 const free = L.filter(p => p.hd !== who && !onSale.has(p.id) && LP.lasts(V, w0.byId[p.id] || p, lastsTo));
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 const blocks = {}; free.forEach(p => { if (!(p.hatchBlock in blocks)) blocks[p.hatchBlock] = rnd() < 0.7; });
