@@ -803,10 +803,11 @@
      * not load js/v2-view-log.js), so History showed only the hatch row. On a fast world the table now reads the replay's own lines of the last
      * 432 blocks, published with the world (V2Split.recentLog, view/p/99903.json, the same file the Play page reads), asked once when the page
      * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
+    var histMem = { recent: null, asked: 0 };
     function histDraw() {
       w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
-      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? pet.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
-      if (fast && !pet.recentAsked && window.V2Split && V2Split.recentLog) { pet.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { pet.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
+      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? histMem.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !histMem.asked && window.V2Split && V2Split.recentLog) { histMem.asked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { histMem.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;
@@ -880,6 +881,7 @@
     /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
      * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
     var HYB_STEP = 40, upto = HYB_STEP;
+    var drawWent = 0;
     function draw() { list = sorted(); if (focus) { var fi = list.map(function (e) { return e.key; }).indexOf(focus.key); if (fi < 0 && order === 'mine') { order = 'bred'; list = sorted(); fi = list.map(function (e) { return e.key; }).indexOf(focus.key); } if (fi >= upto) upto = Math.ceil((fi + 1) / HYB_STEP) * HYB_STEP; }
       var more = list.length - upto, mb = $('hybMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
@@ -895,7 +897,7 @@
       Array.prototype.forEach.call(cs, function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], st0 = stage;
         var make = function () { var art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl; return R.framesWith ? R.framesWith(art, st0, [], []) : [V.hybridRender(art, { stage: st0, frame: 0 })]; };
         if (R.lazy && R.framesWith) R.lazy(c, make, true); else R.paint(c, make()[0]); });
-      if (focus && !draw.went) { draw.went = 1; var fe = $('hybFocusBody') || grid.querySelector('.hybfocus'); if (fe) setTimeout(function () { try { fe.scrollIntoView({ block: 'center' }); } catch (x) { } }, 0); }
+      if (focus && !drawWent) { drawWent = 1; var fe = $('hybFocusBody') || grid.querySelector('.hybfocus'); if (fe) setTimeout(function () { try { fe.scrollIntoView({ block: 'center' }); } catch (x) { } }, 0); }
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }

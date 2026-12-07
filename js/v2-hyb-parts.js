@@ -39,7 +39,7 @@
   function badge(j) { return (j & 31) > 25 && (j >> 5) < 6; } /* the hybrid DNA badge, top right: never a part */
   function drawn(fr) { var f = fr && fr[0]; return !!(f && f.data && f.data.length === 4096 && f.data[3] === 255); } /* a picture still in the worker is blank (alpha 0) */
   /** region(full, without): the pixel mask (1024 flags) of what `without` lacks. without = null: the whole pet (silhouette on the key). */
-  function region(full, without) { var a = full && full.data, b = without && without.data, m = new Array(1024), j, n = 0, k;
+  function region(full, without) { var a = full && full.data, b = without && without.data, m = /** @type {any} */ (new Array(1024)), j, n = 0, k;
     for (j = 0; j < 1024; j++) { m[j] = false; if (!a || badge(j) || (j >> 5) >= GROUND) continue;
       if (!b) m[j] = !isKey(a, j);
       else for (k = 0; k < 3; k++) if (a[j * 4 + k] !== b[j * 4 + k]) { m[j] = !isKey(a, j) || !isKey(b, j); break; }
@@ -72,7 +72,7 @@
     c.style.left = pic.offsetLeft + 'px'; c.style.top = pic.offsetTop + 'px'; c.style.width = pic.offsetWidth + 'px'; c.style.height = pic.offsetHeight + 'px'; return c; }
   function show(c, p, r) { var R = root.V2Render; if (!c || !R || !R.framesWith || !p || !p.art) return false;
     var make = function () { var P = pics(p, r); if (!drawn(P[0]) || (P[1] && !drawn(P[1]))) return [{ data: new Uint8ClampedArray(4096), width: 32, height: 32 }]; /* still drawing: nothing yet, painted again when the worker's pictures come back */
-      var m = region(P[0][0], P[1] && P[1][0]); if (!m.n) m = region(P[0][0], null); /* a part the body hides (or drawn the same either way): the whole pet */
+      var m = /** @type {any} */ (region(P[0][0], P[1] && P[1][0])); if (!m.n) m = region(P[0][0], null); /* a part the body hides (or drawn the same either way): the whole pet */
       c.classList.remove('on'); void c.offsetWidth; c.classList.add('on'); return [overlayFrame(m)]; };
     if (R.lazy) R.lazy(c, make, true); else R.paint(c, make()[0]); return true; }
   /** wire(box, p, w, pic): the strip's buttons light their part on the pet's drawing (pic = its canvas) */

@@ -155,9 +155,9 @@
       if ((m = /^cage(\d)$/.exec(id))) { var p = cg[+m[1]]; l = p ? (p.name || 'Pet') + ' #' + p.id + ': sell or gift' : 'Empty cage'; }
       if (l) { b.setAttribute('aria-label', l); b.querySelector('.cs-lab').textContent = l; } }); }
   place();
-  hots && hots.addEventListener('mouseover', function (e) { var b = e.target.closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
+  hots && hots.addEventListener('mouseover', function (e) { var b = /** @type {Element} */ (e.target).closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
   hots && hots.addEventListener('mouseleave', function () { ST.hover = null; if (reduced()) draw(); });
-  hots && hots.addEventListener('focusin', function (e) { var b = e.target.closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
+  hots && hots.addEventListener('focusin', function (e) { var b = /** @type {Element} */ (e.target).closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
 
   var LUKE = ['Ow. I keep a shop, not a drum.', 'Mint condition. Well, mostly. The crab chewed a corner.', 'Holo foil is for Mythics only. House rules.', 'The cat runs this shop. I just wear the hat.',
     'Ring that bell one more time. I dare you.', 'Sleeves on. Fingers off the foil.', 'Every card in that binder is 100% organic pet.', 'I tried to filter spam once. Spam filtered me.',
@@ -245,13 +245,13 @@
 (function () {
   'use strict';
   var m = document.getElementById('shModal'); if (!m || !window.MutationObserver) return;
-  var last = null, lastT = 0, cand = null, timer = 0, WAIT = 15000;
+  var last = null, lastT = 0, cand = null, timer = /** @type {any} */ (0), WAIT = 15000;
   document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('button,a,[role="button"]'); if (b && !m.contains(b)) { last = b; lastT = Date.now(); } }, true);
   function waiting() { return m.style.display !== 'none' && /🛒 One moment/.test(m.textContent || ''); }
   function slow() { timer = 0; if (!waiting() || m.querySelector('[data-shslow]')) return; var box = m.querySelector('.box') || m, p = document.createElement('div'); p.setAttribute('data-shslow', '1');
     p.innerHTML = '<p class="sh-warn">This is taking longer than usual: the newest blocks are slow to load right now. Nothing was sent.</p>' +
       (cand ? '<button type="button" class="sh-btn" data-shretry>⟳ Try again</button> ' : '<p class="sh-hint">Close this and press the button again in a moment.</p>') + '<button type="button" class="sh-btn" data-close>Close</button>';
-    box.appendChild(p); var r = p.querySelector('[data-shretry]'), b = cand;
+    box.appendChild(p); var r = /** @type {HTMLElement} */ (p.querySelector('[data-shretry]')), b = cand;
     if (r) r.onclick = function (e) { e.stopPropagation(); m.style.display = 'none'; if (b && b.isConnected) setTimeout(function () { b.click(); }, 50); }; }
   new MutationObserver(function () { if (waiting()) { if (!timer && !m.querySelector('[data-shslow]')) { cand = last && Date.now() - lastT < 2000 ? last : null; /* only the press that opened this wait */ timer = setTimeout(slow, WAIT); } } else if (timer) { clearTimeout(timer); timer = 0; } })
     .observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
