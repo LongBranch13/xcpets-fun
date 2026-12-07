@@ -2,6 +2,7 @@
 /* Phase 1 of the one-shot sync design. No network except the public boot.json for the current-tip digest,
  * and mempool is not required. Replay SAME, rule MD5s, and the worker file are checked against origin/main. */
 'use strict';
+/* price-weather-skip: sale, halving (this test checks that two loaders of the rules give byte-identical worlds; the replay worker loads the rules outside node's vm, so the weather reaches only one side) */
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto'), vm = require('vm'), cp = require('child_process'), os = require('os');
 const ROOT = path.resolve(__dirname, '..');
 const { bootSync, checkOf, PUBLIC } = require('./sync-server/client');
@@ -26,7 +27,7 @@ function loadPage(fetchImpl, extra) {
 }
 function gitBuf(f) { return cp.execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, maxBuffer: 64e6 }); }
 function listen(server) { return new Promise(res => server.listen(0, '127.0.0.1', () => res(server.address().port))); }
-const RULE7 = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/config.js'];
+const RULE7 = ['js/v2-rules.js', 'js/pet-core.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/config.js']; /* Dec 5 2026: rjs/burn-core.js left this list: it is the pre-sign checker (compose check, fee cap), not a replay rule file (not in RULE_SCRIPTS / the rules signature or tools/fixtures/rules-pin.json), and wallet fixes change it (PR 550) */
 const RULE11 = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js'];
 const CHAIN_PAGES = ['index.html', 'play.html', 'fight.html', 'breed.html', 'rare-room.html', 'raid.html', 'pet.html', 'shop.html', 'cemetery.html', 'ranking.html', 'pantheon.html', 'tokens.html', 'live.html', 'archive.html', 'verify-pet.html', 'hybrids.html', 'inscriptions.html', 'templates/game.html'];
 const PRACTICE = ['practice.html', 'practice-fight.html', 'practice-rare.html', 'practice-breed.html', 'practice-pet.html'];

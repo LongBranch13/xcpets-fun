@@ -13,6 +13,7 @@
  *  6. the sheet opens in well under a second with 37,000 pets.
  *   node tools/cem-halo-picker-test.js [--shots DIR] */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with the page's load right now (tools/time-cap-guard-test.js) */
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 function chromium() { for (const p of [process.env.PW, 'playwright-core', 'playwright']) { if (!p) continue; try { return require(p).chromium; } catch (e) {} } throw new Error('playwright not found'); }
@@ -31,7 +32,10 @@ const SETUP = () => {
   /* the real rules, except the pieces that need a replayed world: who may be offered (every Discarded pet, Mythics too, so the sheet's own
    * Mythic guard is what is tested), and burn plans (one id list per burn) */
   const V = Object.assign(Object.create(R), { cemOfferWhy: (w, p, src) => (p && p.owner === src && p.hd === src ? null : 'no'), cemCost: () => 8.625, cemPetAmount: (w, p) => p,
-    cemPlan: (w, kind, z, ids) => ({ tag: 'pet:' + kind + ':' + z + ':' + ids.join('.'), amount: 8.625 * ids.length, ids: ids.slice() }), cemRunsPlan: null, isZ: (p) => !!(p && p.zombie && !p.zombie.end) });
+    cemPlan: (w, kind, z, ids) => ({ tag: 'pet:' + kind + ':' + z + ':' + ids.join('.'), amount: 8.625 * ids.length, ids: ids.slice() }), cemRunsPlan: null,
+    /* the rules' count pick (the page's list since PR 491) with this stand-in cemOfferWhy, same order as V2Rules.cemCountPick: by rarity, ripe first (a pledge ripe last), lowest stage, lowest id */
+    cemCountPickUI: (w, src, t, b, kind) => { const rl = kind === 'rpl' ? -1 : 1, by = [[], [], [], []]; w.pets.forEach(p => { if (p.owner === src && p.hd === src && p.id !== t && !V.cemOfferWhy(w, p, src)) by[Math.max(0, Math.min(3, p.tier | 0))].push(p); });
+      by.forEach(L => L.sort((x, y) => rl * ((y.neglected ? 1 : 0) - (x.neglected ? 1 : 0)) || (x.stage | 0) - (y.stage | 0) || x.id - y.id)); return by; }, isZ: (p) => !!(p && p.zombie && !p.zombie.end) });
   window.T = { R, V, w, Z, me, b, sent: [] };
   window.openSheet = (kind) => { const t0 = performance.now(); V2CemSacrifice.open({ kind, z: Z.id, w, V, R: { lazy() {} }, ME: me, b, send: (L, title) => window.T.sent.push({ L, title }) }); return performance.now() - t0; };
 };
@@ -62,7 +66,8 @@ function chanceCheck(ok) { const Lr = require('./lib/load-rules'), vm = require(
 
     /* 2. Add halo, Legendary chip */
     const ms = await page.evaluate(() => window.openSheet('rpl'));
-    ok(ms < 1500, 'the halo sheet opens with 37,000 Discarded pets in ' + Math.round(ms) + ' ms');
+    const fPage = await page.evaluate(WC.PAGE);
+    ok(ms < WC.capAt(1500, fPage), 'the halo sheet opens with 37,000 Discarded pets in ' + Math.round(ms) + ' ms (page ' + fPage.toFixed(1) + 'x slower than quiet)');
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, 'halo-phone-open.png') }); }
     const leg = await page.evaluate(() => { const S = V2CemSacrifice._sheet(), cnt = document.querySelector('[data-kn="3"]').textContent; document.querySelector('[data-k="3"]').click();
       const Q = S.build(), best = [...document.querySelectorAll('#csacChips [data-qn]')].pop(); best.click(); const I = S.ids(), w = window.T.w;

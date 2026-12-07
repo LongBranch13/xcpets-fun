@@ -14,8 +14,9 @@ function chromium() {
   throw new Error('playwright-core not found');
 }
 function md5(p) { return crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex'); }
+const RPIN = require('./lib/rules-pin');
 function gitFile(f) { return cp.execFileSync('git', ['show', 'origin/main:' + f], { cwd: ROOT, encoding: 'utf8', maxBuffer: 32e6 }); }
-const RULES = ['js/v2-rules.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/burn-core.js', 'rjs/bonus-gear.js', 'rjs/chain.js']; /* rjs/wallet.js left out (Dec 3 2026): it is the wallet connector, not a rules file (not in the rsig), so a wallet PR (Wonder Wallet) must not turn this gear test red */
+const RULES = ['js/v2-rules.js', 'rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/real-core.js', 'rjs/bonus-gear.js', 'rjs/chain.js']; /* Dec 5 2026: rjs/burn-core.js left this list: it is the pre-sign checker (compose check, fee cap), not a replay rule file (not in RULE_SCRIPTS / the rules signature or tools/fixtures/rules-pin.json), and wallet fixes change it (PR 550) */ /* rjs/wallet.js left out (Dec 3 2026): it is the wallet connector, not a rules file (not in the rsig), so a wallet PR (Wonder Wallet) must not turn this gear test red */
 const fail = [];
 const ok = (c, m) => { if (c) console.log('ok', m); else { fail.push(m); console.log('FAIL', m); } };
 function serve() {
@@ -71,7 +72,7 @@ const SEED = `() => {
 (async () => {
   fs.mkdirSync(ART, { recursive: true });
   const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');
-  RULES.forEach(f => { const a = md5(path.join(ROOT, f)); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === crypto.createHash('md5').update(gitFile(f)).digest('hex'), f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule unchanged ' + f); });
+  RULES.forEach(f => { const a = md5(path.join(ROOT, f)); ok(f === 'js/v2-rules.js' ? a === RULES_MD5 : a === (RPIN.PIN[f] || crypto.createHash('md5').update(gitFile(f)).digest('hex')) /* Dec 6 2026: rule files compare to the one pin (tools/fixtures/rules-pin.json), so a reviewed rules PR that updates it stays green; others to main */, f === 'js/v2-rules.js' ? 'js/v2-rules.js MD5 is ' + RULES_MD5 : 'rule unchanged ' + f); });
   ok(/function stackPieces/.test(fs.readFileSync(path.join(ROOT, 'js/v2-shop.js'), 'utf8')), 'the shop still stacks gear pieces');
   const server = await serve();
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -106,7 +107,10 @@ const SEED = `() => {
     return page.evaluate(async a => {
       const wait = ms => new Promise(r => setTimeout(r, ms)); let dz = document.getElementById('dzModal');
       const t = dz.querySelector('[data-try="' + a.slot + '|' + a.item + '"]'); if (!t) return { err: 'no row for ' + a.item }; t.click(); await wait(400);
-      dz = document.getElementById('dzModal'); const b = dz.querySelector('[data-wear="' + a.slot + '|' + a.item + '"]'); if (!b) return { err: 'no Wear button for ' + a.item }; b.click();
+      dz = document.getElementById('dzModal'); const lw = dz.querySelector('[data-wear="' + a.slot + '|' + a.item + '"]');
+      if (lw) lw.click(); /* before the Gear Stash gate (the practice ledger's blocks) the free Wear is the way to dress */
+      else { const b = dz.querySelector('[data-realtry]'); if (!b || b.disabled) return { err: 'no Wear button for ' + a.item + (b ? ' (' + b.title + ')' : '') }; b.click(); /* wear-for-real (Jake Dec 3 2026): try on, then the one burn */
+        for (let k = 0; k < 20 && !document.getElementById('cfYes'); k++) await wait(250); const y = document.getElementById('cfYes'); if (!y) return { err: 'no confirm sheet for ' + a.item }; y.click(); }
       for (let k = 0; k < 20 && !V2Rules.wornOf(V2UI.world(), a.id).some(x => x.item === a.item); k++) await wait(250);
       return { worn: V2Rules.wornOf(V2UI.world(), a.id).map(x => x.slot + ':' + x.item) };
     }, { id, slot, item });

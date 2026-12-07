@@ -104,12 +104,62 @@
   window.XcSelect = XcSelect;
 })();
 
+/* ONE SOUND SWITCH (Dec 4 2026, art/words/sound audit item 2; Jake approved the audit's plan). Sound used to be four separate saved
+ * switches (xcpets-announcer-voice for the 8-bit blips + announcer, xcpets-cem-sfx for the altar, xcpets-firesale-siren, xcpets.music)
+ * and six audio engines: turning sound on in the Lair did nothing in the Cemetery, and on iPhones a second engine could stay silent.
+ * window.V2Sound is now the one setting (localStorage 'xcpets-sound-v1'): a master on/off and a volume, then Effects, Music, Announcer and
+ * the Fire Sale siren under it. on(kind) = master AND that part. One shared AudioContext (ctx()) with one volume knob (out()).
+ * Old saved choices carry over the first time (migrate), and every change is also written back to the old keys, so an older cached
+ * script or the Telegram mini app keeps agreeing. Every speaker button on the site reads and writes this; the header speaker opens it.
+ * Sound still starts OFF for a new player and nothing plays without a tap. Test: tools/sound-switch-test.js. */
+(function () {
+  'use strict';
+  if (window.V2Sound) return;
+  var K = 'xcpets-sound-v1', OLD = { voice: 'xcpets-announcer-voice', cem: 'xcpets-cem-sfx', siren: 'xcpets-firesale-siren', music: 'xcpets.music', vol: 'xcpets.music.vol' };
+  var PARTS = ['fx', 'music', 'voice', 'siren'], VOLS = { low: 0.45, med: 1, high: 1.5 };
+  function g(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function s(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  /** migrate(get): the first state, from the four old switches. Pure (tools/sound-switch-test.js). */
+  function migrate(get) { var voice = get(OLD.voice) === '1', cem = get(OLD.cem) === 'on', siren = get(OLD.siren) === 'on', music = get(OLD.music) === 'on', vol = get(OLD.vol);
+    var none = !(voice || cem || siren || music); /* a player who never chose: the header speaker plays music + effects, as it always did */
+    return { on: !none, fx: voice || cem || none, music: music || (none && get(OLD.music) == null), voice: voice, siren: siren, vol: VOLS[vol] ? vol : 'med' }; }
+  function clean(o) { var d = migrate(function () { return null; }); o = o && typeof o === 'object' ? o : {}; var r = { on: !!o.on, vol: VOLS[o.vol] ? o.vol : 'med' };
+    PARTS.forEach(function (p) { r[p] = typeof o[p] === 'boolean' ? o[p] : d[p]; }); return r; }
+  function read() { var raw = g(K); if (raw) try { return clean(JSON.parse(raw)); } catch (e) { } return clean(migrate(g)); }
+  var fresh = !g(K) && [OLD.voice, OLD.cem, OLD.siren, OLD.music].every(function (k) { return g(k) == null; });
+  var st = read(), ctx = null, master = null, subs = [];
+  function legacy() { s(OLD.voice, st.on && st.voice ? '1' : '0'); s(OLD.cem, st.on && st.fx ? 'on' : 'off'); s(OLD.siren, st.on && st.siren ? 'on' : 'off'); s(OLD.music, st.on && st.music ? 'on' : 'off'); s(OLD.vol, st.vol); }
+  function emit(why) { if (master && ctx) try { master.gain.setTargetAtTime(VOLS[st.vol], ctx.currentTime, 0.05); } catch (e) { }
+    subs.slice().forEach(function (f) { try { f(st, why); } catch (e) { } });
+    try { window.dispatchEvent(new CustomEvent('xcpets-sound', { detail: { state: get(), why: why } })); } catch (e) { } }
+  function save(why) { fresh = false; s(K, JSON.stringify(st)); legacy(); emit(why); }
+  function get() { return clean(st); }
+  /** on(kind): is this part audible now? on() = the master switch alone. */
+  function on(kind) { if (!st.on) return false; return kind ? !!st[kind] : true; }
+  /** set(kind, v): turning a part on also turns the master on (one tap from any speaker button is enough); set(null, v) = master. */
+  function set(kind, v) { v = !!v; if (!kind || kind === 'master') st.on = v; else if (PARTS.indexOf(kind) >= 0) { st[kind] = v; if (v) st.on = true; } else return get(); save(kind || 'master'); return get(); }
+  /** speaker(v): what every small 🔊 button means: the whole game's sound on or off. On = master + effects (music keeps its own choice). */
+  function speaker(v) { if (v) { if (fresh) st.music = false; /* "Hear it?" on a hatch: effects, not a song out of nowhere */ st.on = true; st.fx = true; } else st.on = false; save('speaker'); return get(); }
+  function volume(v) { if (v && VOLS[v]) { st.vol = v; save('vol'); } return st.vol; }
+  function level() { return VOLS[st.vol]; }
+  /** ctx(): the one AudioContext of the page (made on first use, woken if a phone put it to sleep) */
+  function getCtx() { if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { ctx = new C(); } catch (e) { return null; } }
+    if (ctx.state === 'suspended') try { ctx.resume(); } catch (e) { } return ctx; }
+  /** out(): effects connect here instead of ctx.destination, so the volume reaches them */
+  function out() { var a = getCtx(); if (!a) return null; if (!master) { master = a.createGain(); master.gain.value = VOLS[st.vol]; master.connect(a.destination); } return master; }
+  function sub(f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
+  window.addEventListener('storage', function (e) { if (e.key === K) { st = read(); emit('tab'); } });
+  window.V2Sound = { KEY: K, OLD: OLD, VOLS: VOLS, on: on, set: set, speaker: speaker, volume: volume, level: level, state: get, ctx: getCtx, out: out, sub: sub, migrate: migrate, clean: clean };
+})();
+
 /* Speaker toggle on every page (music-playlist-1107). Same spot as before: header, just left of the glossary button,
  * or a fixed spot on the right edge when a page has no header.
  * Muted by default. No audio code loads until a tap: the first tap pulls js/xc-music.js (synth, no audio files).
  * Tap = on/off. While on, a small knob opens Volume (Low / Med / High), Style (8-bit / Chill) and Prev / Next.
  * One playlist plays on every page and moves to the next song by itself. The song and its position are kept in sessionStorage.
- * Saved in localStorage: 'xcpets.music' on|off, 'xcpets.music.vol' low|med|high (default med), 'xcpets.music.style' chip|chill (default chip). */
+ * Saved in localStorage: 'xcpets.music' on|off, 'xcpets.music.vol' low|med|high (default med), 'xcpets.music.style' chip|chill (default chip).
+ * Dec 4 2026 (one sound switch): this button is now the game's ONE sound switch (window.V2Sound above): tap = all sound on/off, and the
+ * knob's panel holds Effects, Music, Announcer and Siren plus the one volume. Music plays when V2Sound.on('music'). */
 (function () {
   'use strict';
   if (window.__xcMusicBtn) return; window.__xcMusicBtn = 1;
@@ -143,52 +193,72 @@
       '#xc-music-pan[hidden]{display:none}#xc-music-pan .r{display:flex;gap:3px;align-items:center}#xc-music-pan .l{width:42px;opacity:.8}' +
       '#xc-music-pan .now{display:flex;flex-direction:column;gap:1px;padding:1px 2px 4px;border-bottom:2px solid #000;margin-bottom:1px;max-width:240px}' +
       '#xc-music-pan .now b{font-weight:700}#xc-music-pan .now span{opacity:.75;font-size:10px}' +
-      '#xc-music-pan button{padding:4px 7px;min-height:26px;box-shadow:1px 1px 0 #000}#xc-music-pan button[aria-checked="true"]{background:#3ddc84;color:#04130a;font-weight:700}' +
+      '#xc-music-pan button{padding:4px 7px;min-height:26px;box-shadow:1px 1px 0 #000}#xc-music-pan button[aria-checked="true"],#xc-music-pan button[aria-pressed="true"]{background:#3ddc84;color:#04130a;font-weight:700}' +
+      '#xc-music-pan .xs-parts{flex-wrap:wrap;max-width:250px;border-top:2px solid #000;padding-top:5px}#xc-music-pan button[aria-pressed="false"]{opacity:.7}' +
+      '#xc-music-np{position:absolute;right:0;top:100%;margin-top:6px;background:#14201a;color:#e9fbe9;border:2px solid #000;box-shadow:3px 3px 0 #000;padding:5px 8px;font-size:11px;white-space:nowrap;max-width:min(70vw,260px);overflow:hidden;text-overflow:ellipsis;pointer-events:none;opacity:0;transform:translateY(-4px);transition:opacity .25s,transform .25s;z-index:5}' +
+      '#xc-music-np.show{opacity:1;transform:none}#xc-music-np i{font-style:normal;opacity:.75}@media (prefers-reduced-motion:reduce){#xc-music-np{transition:none}}' +
       '@media print{#xc-music{display:none}}';
     document.head.appendChild(st);
     var wrap = document.createElement('div'); wrap.id = 'xc-music';
     var b = document.createElement('button'); b.id = 'xc-music-btn'; b.type = 'button';
-    var k = document.createElement('button'); k.id = 'xc-music-knob'; k.type = 'button'; k.title = 'Music volume, track and style'; k.setAttribute('aria-label', k.title); k.setAttribute('aria-expanded', 'false'); k.textContent = '\u2261';
-    var pan = document.createElement('div'); pan.id = 'xc-music-pan'; pan.hidden = true; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Music settings');
-    var on = get(KEY, 'off') === 'on', vol = get(KEY + '.vol', 'med'), sty = get(KEY + '.style', 'chip');
+    var k = document.createElement('button'); k.id = 'xc-music-knob'; k.type = 'button'; k.title = 'Sound settings: volume, music, effects'; k.setAttribute('aria-label', k.title); k.setAttribute('aria-expanded', 'false'); k.textContent = '\u2261';
+    var pan = document.createElement('div'); pan.id = 'xc-music-pan'; pan.hidden = true; pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'Sound settings');
+    var SND = window.V2Sound, on = SND ? SND.on('music') : get(KEY, 'off') === 'on', vol = SND ? SND.volume() : get(KEY + '.vol', 'med'), sty = get(KEY + '.style', 'chip');
+    function all() { return SND ? SND.on() : on; } /* the button shows the master switch; `on` = music is playing */
+    var PARTS = [['fx', '🔔 Effects'], ['music', '🎵 Music'], ['voice', '🎙️ Announcer'], ['siren', '🚨 Siren']];
     if (!LV[vol]) vol = 'med'; if (sty !== 'chill') sty = 'chip';
-    var nowTitle = '', nowSub = 'Same songs on every page';
+    var nowTitle = '', nowSub = 'Same songs on every page', places = get(KEY + '.places', 'on') === 'off' ? 'off' : 'on';
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
     function chips(lbl, name, opts, val) { return '<div class="r" role="radiogroup" aria-label="' + lbl + '"><span class="l">' + lbl + '</span>' + opts.map(function (o) {
       return '<button type="button" role="radio" data-' + name + '="' + o[0] + '" aria-checked="' + (o[0] === val) + '">' + o[1] + '</button>'; }).join('') + '</div>'; }
+    /* now-playing chip (Dec 6 2026, art/sound audit, Jake approved Dec 3): when a new song starts, its name shows under the speaker for 4 s
+     * (a place song says whose place it is). Once per song per page, never while the settings panel is open. */
+    var np = null, npKey = '', npT = /** @type {any} */ (0);
+    function chip(m) { var key = (m.key || m.title) + '|' + (m.genre || ''); if (!on || !m.title || key === npKey || !pan.hidden) { npKey = key; return; } npKey = key;
+      if (!np) { np = document.createElement('div'); np.id = 'xc-music-np'; np.setAttribute('role', 'status'); np.setAttribute('aria-live', 'polite'); wrap.appendChild(np); }
+      np.innerHTML = '\u266a ' + esc(m.title) + (m.genre ? ' <i>\u00b7 ' + esc(m.genre) + '</i>' : ''); clearTimeout(npT); void np.offsetWidth; np.classList.add('show'); npT = setTimeout(function () { np.classList.remove('show'); }, 4000); }
     function note(m) {
-      if (!m) return;
+      if (!m) return; try { chip(m); } catch (e) { }
       nowTitle = m.title || '';
       nowSub = (m.genre || '') + (m.total ? ' · ' + (m.index + 1) + ' / ' + m.total : '');
       if (on && nowTitle) { var t = 'Music on: ' + nowTitle + (m.genre ? ' (' + m.genre + ')' : '') + '. Tap to mute, hold for settings'; b.title = t; b.setAttribute('aria-label', t); }
       var el = document.getElementById('xc-music-now'); if (el) el.innerHTML = '<b>' + esc(nowTitle || 'Playlist') + '</b><span>' + esc(nowSub) + '</span>';
     }
     function paint() {
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      if (!(on && nowTitle)) { var t = on ? 'Music on (tap to mute, hold for settings)' : 'Music off (tap to play)'; b.title = t; b.setAttribute('aria-label', t); }
-      b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true">' + SPK + (on ? WAVES : MUTE) + '</svg>';
-      k.hidden = !on; if (!on) { pan.hidden = true; k.setAttribute('aria-expanded', 'false'); }
+      var A = all(); b.setAttribute('aria-pressed', A ? 'true' : 'false');
+      if (!(on && nowTitle)) { var t = A ? 'Sound on (tap to mute everything, hold for settings)' : 'Sound off (tap for music and game sounds)'; b.title = t; b.setAttribute('aria-label', t); }
+      b.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true">' + SPK + (A ? WAVES : MUTE) + '</svg>';
+      k.hidden = !A; if (!A) { pan.hidden = true; k.setAttribute('aria-expanded', 'false'); }
       pan.innerHTML = '<div class="now" id="xc-music-now"><b>' + esc(nowTitle || 'Playlist') + '</b><span>' + esc(nowSub) + '</span></div>' +
         '<div class="r"><span class="l">Track</span><button type="button" data-skip="-1" aria-label="Previous track">Prev</button><button type="button" data-skip="1" aria-label="Next track">Next</button></div>' +
-        chips('Volume', 'vol', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], vol) + chips('Style', 'sty', [['chip', '8-bit'], ['chill', 'Chill']], sty);
+        chips('Volume', 'vol', [['low', 'Low'], ['med', 'Med'], ['high', 'High']], vol) + chips('Style', 'sty', [['chip', '8-bit'], ['chill', 'Chill']], sty) +
+        chips('Places', 'plc', [['on', 'Place songs'], ['off', 'Playlist only']], places) + /* Dec 6 2026: Cemetery / Raid / Circus / My Pets songs on top of the playlist (js/xc-music.js PLACES) */
+        (SND ? '<div class="r xs-parts" aria-label="What makes sound">' + PARTS.map(function (q) { var v = SND.state()[q[0]]; return '<button type="button" data-part="' + q[0] + '" aria-pressed="' + v + '">' + q[1] + (v ? '' : ' off') + '</button>'; }).join('') + '</div>' : '');
     }
-    function apply(M) { if (!M) return; M.style = sty; M.setVolume(LV[vol]); M.onTrack = note; }
+    function apply(M) { if (!M) return; M.style = sty; M.setVolume(LV[vol]); M.onTrack = note; M.placeSongs = places !== 'off'; }
     function play() { load(function (M) { if (M && on) { apply(M); M.start(); note(M.current()); } }); }
     paint();
     var held = false, ht = 0;
-    b.addEventListener('pointerdown', function () { held = false; clearTimeout(ht); ht = setTimeout(function () { held = true; if (!on) { on = true; set(KEY, 'on'); paint(); play(); } pan.hidden = false; k.setAttribute('aria-expanded', 'true'); }, 550); });
+    function master(v) { if (SND) { if (v && !SND.state().fx && !SND.state().music && !SND.state().voice) { SND.set('fx', true); SND.set('music', true); } SND.set(null, v); return; } /* sync() follows */
+      on = v; set(KEY, on ? 'on' : 'off'); paint(); if (on) play(); else if (window.XCMusic) window.XCMusic.stop(); }
+    /* any speaker button anywhere (V2Sound) -> start / stop the music and repaint here */
+    function sync() { var m = SND.on('music'), v = SND.volume(); if (v !== vol) { vol = v; if (window.XCMusic) window.XCMusic.setVolume(LV[vol]); }
+      if (m !== on) { on = m; if (on) play(); else if (window.XCMusic) window.XCMusic.stop(); } var keep = !pan.hidden; paint(); if (keep && all()) pan.hidden = false; }
+    if (SND) SND.sub(sync);
+    b.addEventListener('pointerdown', function () { held = false; clearTimeout(ht); ht = setTimeout(function () { held = true; if (!all()) master(true); pan.hidden = false; k.setAttribute('aria-expanded', 'true'); }, 550); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(ht); }); });
     b.addEventListener('contextmenu', function (e) { if (held) e.preventDefault(); });
     b.addEventListener('click', function (e) {
       e.stopPropagation(); if (held) { held = false; return; }
-      on = !on; set(KEY, on ? 'on' : 'off'); paint();
-      if (on) play(); else if (window.XCMusic) window.XCMusic.stop();
+      master(!all());
     });
     k.addEventListener('click', function (e) { e.stopPropagation(); pan.hidden = !pan.hidden; k.setAttribute('aria-expanded', String(!pan.hidden)); });
     pan.addEventListener('click', function (e) {
       e.stopPropagation(); var t = e.target.closest && e.target.closest('button'); if (!t) return;
       if (t.dataset.skip) { var dir = +t.dataset.skip; load(function (M) { if (!M) return; apply(M); M.skip(dir); note(M.current()); }); paint(); return; }
-      if (t.dataset.vol) { vol = t.dataset.vol; set(KEY + '.vol', vol); if (window.XCMusic) window.XCMusic.setVolume(LV[vol]); }
+      if (t.dataset.part && SND) { SND.set(t.dataset.part, !SND.state()[t.dataset.part]); pan.hidden = false; if (t.dataset.part === 'fx' && SND.on('fx') && window.V2Sfx) window.V2Sfx.coin(); return; }
+      if (t.dataset.vol) { vol = t.dataset.vol; if (SND) SND.volume(vol); else set(KEY + '.vol', vol); if (window.XCMusic) window.XCMusic.setVolume(LV[vol]); }
+      if (t.dataset.plc && t.dataset.plc !== places) { places = t.dataset.plc; set(KEY + '.places', places); if (window.XCMusic) { window.XCMusic.placeSongs = places !== 'off'; if (places === 'off' && window.XCMusic.place && window.XCMusic.place()) window.XCMusic.skip(1); note(window.XCMusic.current()); } }
       if (t.dataset.sty && t.dataset.sty !== sty) { sty = t.dataset.sty; set(KEY + '.style', sty); if (window.XCMusic) window.XCMusic.setStyle(sty); if (window.XCMusic) note(window.XCMusic.current()); }
       paint(); pan.hidden = false;
     });

@@ -155,9 +155,9 @@
       if ((m = /^cage(\d)$/.exec(id))) { var p = cg[+m[1]]; l = p ? (p.name || 'Pet') + ' #' + p.id + ': sell or gift' : 'Empty cage'; }
       if (l) { b.setAttribute('aria-label', l); b.querySelector('.cs-lab').textContent = l; } }); }
   place();
-  hots && hots.addEventListener('mouseover', function (e) { var b = e.target.closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
+  hots && hots.addEventListener('mouseover', function (e) { var b = /** @type {Element} */ (e.target).closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
   hots && hots.addEventListener('mouseleave', function () { ST.hover = null; if (reduced()) draw(); });
-  hots && hots.addEventListener('focusin', function (e) { var b = e.target.closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
+  hots && hots.addEventListener('focusin', function (e) { var b = /** @type {Element} */ (e.target).closest('[data-cs]'); ST.hover = b ? b.getAttribute('data-cs') : null; if (reduced()) draw(); });
 
   var LUKE = ['Ow. I keep a shop, not a drum.', 'Mint condition. Well, mostly. The crab chewed a corner.', 'Holo foil is for Mythics only. House rules.', 'The cat runs this shop. I just wear the hat.',
     'Ring that bell one more time. I dare you.', 'Sleeves on. Fingers off the foil.', 'Every card in that binder is 100% organic pet.', 'I tried to filter spam once. Spam filtered me.',
@@ -167,7 +167,7 @@
   /* ---- binder overlay: big binder, 9 sleeves a page, page flip, tap a card to flip it */
   var BP = 0, PER = 9;
   function ov(id, cls) { var m = $(id); if (!m) { m = document.createElement('div'); m.id = id; m.className = 'cs-ov ' + cls; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m);
-      m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('[data-csclose]')) shut(m); }); } return m; }
+      m.addEventListener('click', function (e) { if (e.target === m || /** @type {Element} */ (e.target).closest('[data-csclose]')) shut(m); }); } return m; }
   function shut(m) { m.classList.remove('on'); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') document.querySelectorAll('.cs-ov.on').forEach(shut); });
   function gearList(d, p) { var V = window.V2Rules, g = []; try { g = (V.wornOf ? V.wornOf(d.W, p.id) : []) || []; } catch (e) { g = []; }
@@ -192,7 +192,7 @@
   function turn(dir) { var m = $('csBinder'), pgEl = $('csPage'); if (!m) return; sfx('flip');
     var go = function () { BP += dir; m.innerHTML = binderHtml(D()); paintArt(); var n = $('csPage'); if (n && !reduced()) n.classList.add(dir > 0 ? 'cs-in-r' : 'cs-in-l'); };
     if (reduced() || !pgEl) return go(); pgEl.classList.add(dir > 0 ? 'cs-out-r' : 'cs-out-l'); setTimeout(go, 230); }
-  document.addEventListener('click', function (e) { var t = e.target; if (!t.closest) return; var m;
+  document.addEventListener('click', function (e) { var t = /** @type {any} */ (e.target); if (!t.closest) return; var m;
     if ((m = t.closest('[data-csturn]'))) { turn(Number(m.getAttribute('data-csturn'))); return; }
     if ((m = t.closest('[data-cscancel]'))) { e.stopPropagation(); document.querySelectorAll('.cs-ov.on').forEach(shut); SC().cancel(Number(m.getAttribute('data-cscancel'))); return; }
     if ((m = t.closest('[data-csbuy]'))) { e.stopPropagation(); document.querySelectorAll('.cs-ov.on').forEach(shut); sfx('coin'); SC().buy(Number(m.getAttribute('data-csbuy'))); return; }
@@ -208,7 +208,7 @@
     sfx('wrap'); if (reduced()) return go(); ST.wrap = 900; kick(); setTimeout(go, 750); }
   function cagePick(p) { var d = D(), ok = d.sellable ? d.sellable(p) : true, m = ov('csPick', 'cs-pov'), V = window.V2Rules, tk = !!(V && V.sellStep && d.W && V.sellStep(d.W, p, d.ME) === 'list'), G = !!window.V2Gift && tk, pz = !tk && SC().pressable && SC().pressable(p);
     m.innerHTML = '<div class="box cs-pick"><h3>' + esc(p.name || 'Pet') + ' #' + p.id + '</h3><div class="cs-pickrow">' + SC().card(p) + '<div><p class="sh-hint">What should ' + esc(p.name || 'this pet') + ' do?</p>' +
-      '<button type="button" class="sh-btn" data-cssell="' + p.id + '"' + (ok ? '' : ' disabled title="Locked right now (fight, breed, Rug Me ad or a pending gift)"') + '>🏷️ List it</button> ' +
+      '<button type="button" class="sh-btn" data-cssell="' + p.id + '"' + (ok ? '' : ' disabled title="Locked right now (in a fight, a breed request or a pending gift)"') + '>🏷️ List it</button> ' +
       '<button type="button" class="sh-btn" data-csgift="' + p.id + '"' + (G ? '' : ' disabled') + (tk ? '' : ' title="No token yet: press one first"') + '>🎁 Gift it</button> ' + (pz ? '<button type="button" class="sh-btn" data-cspress="' + p.id + '">🏭 Press its token</button> ' : '') + '<button type="button" class="sh-btn sh-ghost" data-csclose>Back</button>' + (ok ? '' : '<p class="sh-warn">This pet is locked right now, so it can’t list.</p>') + '</div></div></div>';
     paintArt(); m.classList.add('on'); }
   function act(id) { var d = D(), m;
@@ -227,7 +227,33 @@
 
   document.addEventListener('v2sales:ready', function () { label(); draw(); kick(); if (location.hash === '#press') setTimeout(function () { act('press'); }, 300); });
   document.addEventListener('v2sales:fresh', function () { label(); draw(); }); /* spam-city-shelves: the newest book replaced the published one */
+  /* late-hook (Dec 5 2026, cheap-phone audit): Spam City reloaded the whole page 1-4 s after opening on a first visit, because no in-page
+   * repaint was registered for the fresh world (js/v2-chain.js onFresh; it now waits a while for a late one). The shop draws its current tab
+   * again here instead. This lives here, not in js/v2-sales.js, because that file is part of the rules signature: a change there makes every
+   * page skip the published world until the server rebuilds it. The shelves come from the order book; the Sell / Token Press lists and every
+   * wallet step already read the fresh world themselves (v2-sales.js freshW / fresh). */
+  if (window.V2Mock && V2Mock.onFresh) V2Mock.onFresh(function () { var S = window.V2Sales; if (!S || !S.scene || !S.scene.ready || !S._tab) return;
+    try { S._tab((/^#(buy|sell|trade|gift)$/.exec(location.hash) || [0, 'buy'])[1]); document.dispatchEvent(new CustomEvent('v2sales:fresh')); } catch (e) { if (window.console) console.warn('[shop] repaint', e); } });
   var sx = $('csSfx'); if (sx && window.V2Sfx && V2Sfx.toggle) sx.innerHTML = V2Sfx.toggle('cs-sfx');
   root.classList.add('cs-on'); draw(); kick();
   window.V2ShopScene = { act: act, openBinder: openBinder, _st: ST };
+})();
+/* shop-wait-timeout (Dec 6 2026, playthrough audit: "List my pet" sat on "One moment, reading the newest blocks" forever when the read hung).
+ * Display only: js/v2-sales.js (a pinned rules file) opens that wait window; this watches it, and after 15 s still waiting says so in plain words
+ * with Try again (shuts the window and presses the button the player pressed, which waits again or opens the window if the read has landed) and Close.
+ * Nothing is sent from here; a late read still opens the window by itself, as before. */
+(function () {
+  'use strict';
+  var m = document.getElementById('shModal'); if (!m || !window.MutationObserver) return;
+  var last = null, lastT = 0, cand = null, timer = /** @type {any} */ (0), WAIT = 15000;
+  document.addEventListener('click', function (e) { var b = e.target && e.target.closest && e.target.closest('button,a,[role="button"]'); if (b && !m.contains(b)) { last = b; lastT = Date.now(); } }, true);
+  function waiting() { return m.style.display !== 'none' && /🛒 One moment/.test(m.textContent || ''); }
+  function slow() { timer = 0; if (!waiting() || m.querySelector('[data-shslow]')) return; var box = m.querySelector('.box') || m, p = document.createElement('div'); p.setAttribute('data-shslow', '1');
+    p.innerHTML = '<p class="sh-warn">This is taking longer than usual: the newest blocks are slow to load right now. Nothing was sent.</p>' +
+      (cand ? '<button type="button" class="sh-btn" data-shretry>⟳ Try again</button> ' : '<p class="sh-hint">Close this and press the button again in a moment.</p>') + '<button type="button" class="sh-btn" data-close>Close</button>';
+    box.appendChild(p); var r = /** @type {HTMLElement} */ (p.querySelector('[data-shretry]')), b = cand;
+    if (r) r.onclick = function (e) { e.stopPropagation(); m.style.display = 'none'; if (b && b.isConnected) setTimeout(function () { b.click(); }, 50); }; }
+  new MutationObserver(function () { if (waiting()) { if (!timer && !m.querySelector('[data-shslow]')) { cand = last && Date.now() - lastT < 2000 ? last : null; /* only the press that opened this wait */ timer = setTimeout(slow, WAIT); } } else if (timer) { clearTimeout(timer); timer = 0; } })
+    .observe(m, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+  window.V2ShopWait = { ms: WAIT, check: slow };
 })();

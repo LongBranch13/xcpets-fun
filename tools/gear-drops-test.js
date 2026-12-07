@@ -19,13 +19,16 @@ let tx = rows.reduce((m, r) => Math.max(m, r.tx_index), 0) + 1;
 const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amount == null ? 0.00000001 : amount) * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack) return w.log[i]; }; /* from the safety-net gate (978,570) a refused burn also writes a Pantry row (rejectBack) after its own */
+const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pantry note on the same burn (refused-burn credit, Fire Sale grace, halving keep) */
 const gate0 = V.dropsGate();
 V._setGearDrops(null);
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 /* the wallet with the most living pets it has not discarded (pet:hd) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community && !p.hd) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
-const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0], rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb), dust0 = (w0.dust && w0.dust[me]) || 0;
+/* Dec 6 2026: the biggest wallet no longer had a Common pet that lasts the test, and part 3 (lucky meters) needs one: pick the biggest wallet
+ * that has one (living, not discarded, stage 1-4, lasts until nb + 20) */
+const commonOf = (w, who) => w.pets.filter(p => p.owner === who && !p.dead && LP.lasts(V, p, LP.until(nb, 20)) && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5).sort((a, b) => b.lastFed - a.lastFed)[0];
+const me = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).find(a => cnt[a] > 50 && commonOf(w0, a)), rollAmt = V.costAt(w0, V.BASE_COSTS.roll, nb), dust0 = (w0.dust && w0.dust[me]) || 0;
 const earned = w => (w.spins && w.spins[me] ? w.spins[me].earned - w.spins[me].used : 0), spins0 = earned(w0), pet0 = w0.pets.find(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb, 20)) && !p.released && !p.community && !p.hd && p.stage < 5);
 ok(!!me && cnt[me] > 50 && !!pet0, 'test wallet ' + me.slice(0, 10) + '… has ' + cnt[me] + ' living pets');
 
@@ -66,7 +69,7 @@ ok(!V.sendBlock(w0, { tag: 'pet:spin:RIDE', amount: rollAmt }, nb, { me: me }), 
 
 /* 3: lucky meters. Smash spare pieces into Dust, then dust-roll a Common pet again and again (its rolls are Common, so the Rare meter must come due);
  * the meter is replayed by hand from each piece's tier and every promised roll is checked */
-{ const P = w0.pets.filter(p => p.owner === me && !p.dead && LP.lasts(V, p, LP.until(nb, 20)) && !p.released && !p.community && p.tier === 0 && p.stage >= 1 && p.stage < 5).sort((a, b) => b.lastFed - a.lastFed)[0];
+{ const P = commonOf(w0, me);
   let ws = run([row(me, 'pet:smash:L', nb)], nb); const dust = (ws.dust && ws.dust[me]) || 0, smsg = last(ws).msg; ws = null;
   const N = Math.min(45, Math.floor(dust / 100)), ex = [row(me, 'pet:smash:L', nb)]; for (let i = 0; i < N; i++) ex.push(row(me, 'pet:dustroll:' + P.id, nb + 1 + Math.floor(i / 5), 0.00000001));
   ok(!!P && N >= V.LUCKY_RARE_AT + 1, 'Common pet #' + (P && P.id) + '; ' + smsg + ' -> ' + N + ' dust rolls');

@@ -1,0 +1,97 @@
+/* The lean Pet Cemetery (Dec 4 2026, js/cem-lean.js): one screen at a time, no animated scene behind it, gory meme style kept with CSS. */
+.cl-page{--blood:#c3122f;--blood2:#7a0718;--bone:#efe6d2;--moss:#4a7a3a;--ink:#130f17;--card:#1d1622;--line:#3a2a40}
+.cl-panel{position:relative;overflow:hidden;background:linear-gradient(180deg,#1b1020 0,#120c16 100%)!important;color:var(--bone)}
+.cl-panel:before{content:"";position:absolute;left:0;right:0;top:0;height:16px;background:radial-gradient(circle at 10px -4px,var(--blood) 9px,transparent 10px) 0 0/22px 16px repeat-x;opacity:.9;pointer-events:none}
+.cl-title{color:#ff3b4e;text-shadow:2px 2px 0 #000}
+.cl-main{min-height:340px}
+.cl-card,.cl-crypt,.cl-find,.cl-raise{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.cl-main h2.meme{margin:.2em 0 .4em;color:#ffcf4a;font-size:1.35em}
+.cl-tier{display:inline-block;padding:1px 7px;border-radius:9px;border:1px solid var(--tc);color:var(--tc);font-size:12px;font-weight:700;margin:0 2px}
+.cl-chip{background:#241a2b;color:var(--bone);border:2px solid var(--line);border-radius:18px;padding:7px 12px;font:inherit;font-weight:700;cursor:pointer;min-height:40px}
+.cl-chip.on,.cl-chip:hover{border-color:var(--blood);background:#3a0f1a}
+.cl-chips,.cl-presets{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.cl-chips select{background:#241a2b;color:var(--bone);border:2px solid var(--line);border-radius:10px;padding:7px;min-height:40px;font:inherit}
+.cl-search{display:flex;gap:6px}.cl-search input{flex:1;min-width:0;padding:9px;border-radius:10px;border:2px solid var(--line);background:#0f0b12;color:var(--bone);font:inherit}
+.cl-graves{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cl-grave{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;background:linear-gradient(180deg,#221828,#15101a);border:2px solid var(--line);border-radius:12px;padding:8px 6px;color:var(--bone);font:inherit;cursor:pointer}
+.cl-grave:hover,.cl-grave:focus-visible{border-color:var(--blood);transform:translateY(-1px)}
+.cl-grave canvas{width:52px;height:62px;image-rendering:pixelated}
+.cl-gname{font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cl-pager{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:10px}
+.cl-zrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.cl-zcard{display:grid;grid-template-columns:40px 1fr;gap:2px 8px;align-items:center;text-align:left;background:#16201a;border:2px solid #2f4a35;border-radius:12px;padding:8px;color:var(--bone);font:inherit;cursor:pointer}
+.cl-zcard canvas{grid-row:span 4;width:40px;height:40px;image-rendering:pixelated}
+.cl-zcard.hot{border-color:var(--blood);animation:clPulse 1.6s ease-in-out infinite}
+@keyframes clPulse{50%{box-shadow:0 0 0 3px #c3122f55}}
+.cl-bar{display:block;height:7px;border-radius:4px;background:#2b2230;overflow:hidden}.cl-bar i{display:block;height:100%;background:linear-gradient(90deg,#c3122f,#ffb02e 60%,#5fd068)}
+.cl-bar.big{height:12px;max-width:340px}
+.cl-zfx{filter:hue-rotate(60deg) saturate(.7) brightness(.95)}
+.cl-grave-hero{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.cl-pics{position:relative;width:104px;height:124px}.cl-pics canvas{image-rendering:pixelated}
+#clStone{width:104px;height:124px}.cl-ghost{position:absolute;right:-26px;top:-6px;width:64px;height:64px;opacity:.85;animation:clBob 2.4s ease-in-out infinite}
+.cl-zbig{width:112px;height:112px}
+@keyframes clBob{50%{transform:translateY(-6px)}}
+.cl-h{color:#ff3b4e;margin:.1em 0;font-size:1.7em;text-shadow:2px 2px 0 #000}
+.cl-myth{color:#c78bff}
+.cl-meter{background:#0f0b12;border:2px solid var(--blood2);border-radius:12px;padding:10px}
+.cl-meter-top{display:flex;justify-content:space-between;align-items:baseline;font-weight:700}
+.cl-big{font-size:1.6em;color:#7dff6a;font-family:Bangers,system-ui;letter-spacing:1px}
+.cl-blood{height:18px;border-radius:9px;background:#2b1418;overflow:hidden;margin:6px 0;border:1px solid #000}
+.cl-blood i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,#c3122f 0 14px,#a10e27 14px 18px);transition:width .25s}
+.cl-need{margin:10px 0 4px}.cl-need.hard b{color:#ffb02e}
+.cl-rows{display:grid;gap:6px}
+.cl-row{display:grid;grid-template-columns:1fr 44px 76px 44px;gap:6px;align-items:center;border-left:4px solid var(--tc);padding:4px 0 4px 8px;background:#150f19;border-radius:8px}
+.cl-row.empty{opacity:.45}
+.cl-rl{font-weight:700;color:var(--tc)}.cl-rl small{display:block;color:#a99fb0;font-weight:400}
+.cl-step{min-height:44px;border-radius:10px;border:2px solid var(--line);background:#241a2b;color:var(--bone);font-size:22px;font-weight:700;cursor:pointer}
+.cl-row input{min-height:44px;width:100%;text-align:center;border-radius:10px;border:2px solid var(--line);background:#0f0b12;color:var(--bone);font:700 18px system-ui}
+.cl-dock{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:12px;padding:10px;background:#1d1622ee;border-top:2px solid var(--blood);border-radius:10px}
+.cl-go{background:linear-gradient(180deg,#e02240,#8e0b20)!important;color:#fff!important;font-family:Bangers,system-ui;font-size:1.25em;letter-spacing:1px;border:2px solid #000!important;min-height:48px;padding:6px 16px}
+.cl-go:disabled{filter:grayscale(.8);opacity:.6}
+.cl-xcp{color:#ffcf4a}.cl-warnx{color:#ff8a3d}
+.cl-trouble{border:2px dashed #ff8a3d;border-radius:12px;padding:10px;background:#2a1a10}
+.cl-held{background:#20163a;border-radius:10px;padding:8px}
+.cl-closed{border-color:#6b5a72}
+.cl-sheet{position:fixed;inset:0;z-index:9999;background:#000b;display:flex;align-items:flex-end;justify-content:center}
+.cl-sheet[hidden]{display:none}
+.cl-sheet-card{width:min(520px,100%);max-height:92vh;overflow:auto;background:#1b1220;color:var(--bone);border:3px solid var(--blood);border-radius:16px 16px 0 0;padding:16px}
+@media(min-width:700px){.cl-sheet{align-items:center}.cl-sheet-card{border-radius:16px}}
+.cl-sheet-card h2{color:#ff3b4e;margin:0 0 8px}
+.cl-cost{display:flex;flex-direction:column;align-items:center;background:#0f0b12;border-radius:12px;padding:10px;margin:10px 0}.cl-cost b{font-size:1.8em;color:#ffcf4a;font-family:Bangers,system-ui;letter-spacing:1px}
+.cl-warn{background:#2a1a10;border-left:4px solid #ff8a3d;border-radius:8px;padding:8px 8px 8px 26px;margin:8px 0}
+.cl-sheet-btns{display:flex;gap:8px;justify-content:flex-end;margin:10px 0 4px}
+.cl-flash{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:10000;max-width:min(560px,92vw);background:#2a1a10;color:#fff;border:2px solid #ff8a3d;border-radius:12px;padding:10px 14px}
+.cl-busy{position:fixed;right:14px;top:70px;z-index:10000;background:#1d1622;color:#ffcf4a;border:2px solid var(--line);border-radius:12px;padding:6px 12px}
+html.cl-sheet-open body{overflow:hidden}
+.cl-back{text-align:center;margin-top:14px}
+@media(max-width:640px){.cl-graves{grid-template-columns:repeat(2,1fr)}.cl-h{font-size:1.4em}.cl-row{grid-template-columns:1fr 44px 64px 44px}}
+@media(prefers-reduced-motion:reduce){.cl-ghost,.cl-zcard.hot{animation:none}}
+.cl-zcard{grid-template-columns:56px 1fr}.cl-zcard canvas{width:56px;height:56px}.cl-zcard .cl-tier{justify-self:start}
+.cl-zbig{border-radius:14px;box-shadow:0 0 0 3px #2f4a35,0 0 18px #5fd06855}.cl-zcard canvas{border-radius:8px}
+.cl-card input[type=range]{width:100%;accent-color:#c3122f;min-height:36px}
+/* the old page's fun (Dec 4 2026): Mort's graveyard on the home screen, the sacrifice altar on a grave (js/v2-cemetery-altar.js stage) */
+.cl-panel .cem-scene{margin:4px 0 12px}
+.cl-panel .cem-card{margin:-4px 0 12px}
+.cl-altar{margin:0 0 6px}
+.cl-altar:empty{min-height:0}
+.cl-altar .alt-cvwrap{max-width:640px;margin:0 auto}
+.cl-altar-btns{display:flex;gap:8px;justify-content:center;margin:0 0 10px}
+.cl-altar-btns .btn{padding:6px 12px;font-size:14px}
+.cl-rank{font-size:clamp(20px,4vw,28px);color:#ffc93c;letter-spacing:.5px}
+.cl-blood{position:relative;overflow:visible;margin:22px 0 6px}
+.cl-blood i{border-radius:9px}
+.cl-blood em{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:8px/1 "Press Start 2P",monospace;color:#f4e9e9;letter-spacing:1px;text-shadow:1px 1px 0 #000;pointer-events:none;font-style:normal}
+.cl-mile{position:absolute;top:-2px;bottom:-2px;width:2px;background:#e9e3d0;opacity:.8}
+.cl-mile small{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font:7px/1 "Press Start 2P",monospace;color:#ffc93c;white-space:nowrap}
+.cl-mile:nth-of-type(even) small{bottom:auto;top:100%;margin:3px 0 0;color:#c8ccd4}
+/* hunts + the Road to Mythic God (Dec 7 2026) */
+.cl-hunt{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.cl-hunt:empty{display:none}
+.cl-hunters{color:#ffc93c}
+.cl-fighters{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.cl-fighter{display:grid;grid-template-columns:40px 1fr;gap:2px 8px;align-items:center;text-align:left;background:#16201a;border:2px solid #2f4a35;border-radius:12px;padding:8px;color:var(--bone);font:inherit;cursor:pointer}
+.cl-fighter canvas{grid-row:span 4;width:40px;height:40px;image-rendering:pixelated}
+.cl-fighter.good{border-color:#5fd068}.cl-fighter.meh{border-color:#ffb02e}.cl-fighter.bad{border-color:#2a3a2e;opacity:.85}
+.cl-fighter:hover,.cl-fighter:focus-visible{transform:translateY(-1px);border-color:var(--blood)}
+.btn.cl-red{background:var(--blood);border-color:var(--blood);color:#fff}
+.cl-road{padding:6px 8px}

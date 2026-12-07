@@ -8,8 +8,9 @@
 
   // --------------------------------------------------------------- animation
   var animated = [];
-  setInterval(function () {
-    for (var i = 0; i < animated.length; i++) { var a = animated[i]; a.f = (a.f + 1) % a.frames.length; paint(a.ctx, a.frames[a.f]); }
+  setInterval(function () { if (document.hidden || !animated.length) return; /* grok-audit: nothing to draw while the tab is hidden; drop canvases that left the page */
+    for (var i = animated.length - 1; i >= 0; i--) if (!animated[i].canvas.isConnected) animated.splice(i, 1);
+    for (i = 0; i < animated.length; i++) { var a = animated[i]; a.f = (a.f + 1) % a.frames.length; paint(a.ctx, a.frames[a.f]); }
   }, 280);
   function paint(ctx, img) { ctx.putImageData(new ImageData(new Uint8ClampedArray(img.data), 32, 32), 0, 0); }
   function canvas32(label) { var c = document.createElement('canvas'); c.width = c.height = 32; c.className = 'pixel'; if (label) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); } return c; }
@@ -33,23 +34,9 @@
     return d;
   }
 
-  // -------------------------------------------------------------------- hero
+  // hero: removed (grok-audit, Dec 3 2026). The home page's own hero (js/v2-pages.js heroGrid) replaces #heroPets, so this one kept painting
+  // 9 canvases nobody could see, every 280 ms, and re-rendered them every 4.2 s for as long as the tab was open.
   var heroFill = function () {}, castMode = 'legendary';
-  (function hero() {
-    var box = $('heroPets'); if (!box) return;
-    var ids = PetCore.SPECIES.map(function (s) { return s.id; }), slots = [], k = 0;
-    for (var i = 0; i < 9; i++) { var c = canvas32(); box.appendChild(c); slots.push(c); }
-    function fill() {
-      slots.forEach(function (c, i) {
-        var id = ids[(k + i) % ids.length], sp = PetCore.SPECIES[(k + i) % ids.length];
-        c.setAttribute('role', 'img'); c.setAttribute('aria-label', sp.label + ' at Mythic');
-        show(c, PetCore.characterPet(id, { tier: 'legendary' }), 5);
-      });
-      k = (k + 9) % ids.length;
-    }
-    heroFill = fill;
-    fill(); setInterval(fill, 4200);
-  })();
 
   // ----------------------------------------------------------------- gallery + cast: LIVE hatch rules (ux-batch 2026-10-16)
   // Species/tier legality and odds come from V2Rules (tier unlock from 971,669, Nakamoto 1 in 777 always Legendary, Legendary boost), sprites from

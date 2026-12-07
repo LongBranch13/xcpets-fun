@@ -11,6 +11,7 @@
  *   - get(w, { now: true }) still grades at once; small worlds are graded at once as before.
  *   node tools/score-no-freeze-test.js */
 'use strict';
+const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
 const path = require('path'), fs = require('fs'), vm = require('vm');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const SRC = fs.readFileSync(path.join(__dirname, '../js/pet-score.js'), 'utf8');
@@ -43,11 +44,11 @@ function page() { const ev = []; const doc = { createElement: () => ({ style: {}
   ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx); vm.runInContext(SRC, ctx); return { PS: ctx.PetScore, ev, T, run() { let longest = 0, n = 0; while (T.length && n < 1e6) { const f = T.shift(); const t = Date.now(); f(); longest = Math.max(longest, Date.now() - t); n++; } return { longest, n }; } }; }
 const P = page(), wb = world(20000);
 let t = Date.now(); const first = P.PS.of(wb, wb.pets[10]); const tapMs = Date.now() - t;
-ok(first === null && tapMs < 50, 'page: of() on a 20,000-pet world answers at once (' + tapMs + ' ms, null until graded)');
+ok(first === null && tapMs < WC.cap(50), 'page: of() on a 20,000-pet world answers at once (' + tapMs + ' ms, null until graded)');
 ok(P.PS.rarity(wb, wb.pets[10]) === null && P.PS.bitsOf(wb, wb.pets[10]) === -1, 'page: rarity()/bitsOf() wait for the grading too (no grading in the tap)');
 const run = P.run();
 ok(run.n > 10, 'page: graded in ' + run.n + ' slices');
-ok(run.longest < 80, 'page: longest slice ' + run.longest + ' ms (each step over every pet is cut into ~12 ms pieces)');
+ok(run.longest < WC.cap(80), 'page: longest slice ' + run.longest + ' ms (each step over every pet is cut into ~12 ms pieces)');
 ok(P.ev.indexOf('xcpets-score-ready') >= 0, "page: 'xcpets-score-ready' fires when the grading lands");
 const ref = PS.compute(wb), got = P.PS.get(wb);
 ok(got && JSON.stringify(got.ranked.map(x => [x.id, x.score, x.rank, x.rarityBits, x.top])) === JSON.stringify(ref.ranked.map(x => [x.id, x.score, x.rank, x.rarityBits, x.top])), 'page: the background grading has exactly the numbers compute() gives');

@@ -113,9 +113,11 @@
   function watch() { if (WT) return; WT = setInterval(function () { var x = wait(); if (!x) { clearInterval(WT); WT = null; return; } var c = chain(); if (!c) return;
       if (c.I.claimed && c.I.last && c.I.last.day >= x.day) { setWait(null); clearInterval(WT); WT = null; repaint(); reveal(c, c.I.last, true); } }, 4000); }
   /** reveal(c, L, fresh): the prize from the chain: chest shakes and bursts, then the prize, what to do with it, and the meme as a small bonus. */
+  /** crateLine(cr): the gear crate the rules cracked on this claim (LR.last.crate, from ACTIVATE_GEAR_CRATE_BLOCK): a piece in the stash or Gear Dust */
+  function crateLine(cr) { if (!cr) return ''; return '<br>🧰 Gear crate: ' + (cr.kind === 'piece' ? '<b>' + esc(cr.label) + '</b> for <a href="pet.html?id=' + cr.petId + '">#' + cr.petId + '</a> (in your gear stash)' : '+' + cr.dust + ' Gear Dust'); }
   function reveal(c, L, fresh) { var z = PZ[L.prize] || ['🎁', 'PRIZE'], ch = L.chest, p = L.petId ? c.w.byId[L.petId] : null, V = c.V, reduced = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var tier = p && V.TIER_LABELS ? V.TIER_LABELS[p.tier] : null, sp = p && V.speciesLabel ? V.speciesLabel(p.species) : '', PI = V.pantryInfo ? V.pantryInfo(c.w, c.U.ME, c.nb) : null;
-    var sub = (p ? '#' + p.id + (tier ? ' · ' + tier + ' ' + sp : '') + (L.meals ? '<br>+ ' + L.meals + ' meals in your Pantry' : '') : '+' + L.credit + ' XCPETS of meals in your Pantry') + (ch === 'lucky' ? '<br>🏅 Loot Goblin title earned' : '');
+    var sub = (p ? '#' + p.id + (tier ? ' · ' + tier + ' ' + sp : '') + (L.meals ? '<br>+ ' + L.meals + ' meals in your Pantry' : '') : '+' + L.credit + ' XCPETS of meals in your Pantry') + (ch === 'lucky' ? '<br>🏅 Loot Goblin title earned' : '') + crateLine(L.crate);
     var act = p ? '<button type="button" class="dl-go" data-dl="pet">' + z[0] + ' SEE YOUR EGG</button>' : '<button type="button" class="dl-go" data-dl="pantry">🥫 ' + (PI && PI.ids && PI.ids.length ? 'SEE YOUR PANTRY' : 'PICK PETS TO EAT IT') + '</button>';
     var lvl = { meal1: 1, meal3: 2, egg: 2, golden: 3, lucky: 4 }[L.prize] || 1;
     memeRow(function (mh, m) {
@@ -125,7 +127,7 @@
         '<div class="dl-sub">Saved on Bitcoin for good. Streak: <b>' + (L.streak || 1) + '</b> day' + (L.streak === 1 ? '' : 's') + '. A new chest unlocks next game day.</div>' + act + mh +
         '<div class="dl-row"><button type="button" data-dl="close">Close</button></div></div>');
       ov.className = fresh && !reduced ? '' : 'open';
-      var S2 = root.V2Sfx; if (fresh && S2 && S2.knock) { [0, 300, 600, 900].forEach(function (t) { setTimeout(function () { S2.knock(); }, t); }); setTimeout(function () { S2.crack(); S2.reveal(lvl); }, 1100); }
+      var S2 = root.V2Sfx; if (fresh && S2 && S2.knock) { [0, 300, 600, 900].forEach(function (t) { setTimeout(function () { S2.knock(); }, t); }); setTimeout(function () { S2.crack(); S2.reveal(lvl); }, 1100); if (S2.streak && (L.streak || 1) > 1) setTimeout(function () { S2.streak(L.streak); }, 2300); } /* Dec 6 2026: the streak chime, one note per day of the 7-day strip */
       if (fresh && !reduced) setTimeout(function () { ov.classList.add('open'); }, 1300);
       ov.addEventListener('click', function (e) { var b = e.target.closest('[data-dl]'); if (!b) return; var k = b.getAttribute('data-dl'); e.stopPropagation();
         if (k === 'share') return share(m, b, L); ov.remove();

@@ -11,16 +11,11 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), FULL = A.includes('--full'), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
-const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
-function load() { const store = {}; const ls = { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-  const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, structuredClone, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
-  win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
-  win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win; const ctx = vm.createContext(win);
-  for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext("window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};", ctx); continue; } vm.runInContext(require('./lib/fork-replay').patchRules(f, fs.readFileSync(path.join(ROOT, f), 'utf8')), ctx, { filename: f }); } /* fork-replay patch: one live replay, each scenario continues from a copy (7 full replays ran ~300 s alone and hit 600 s under --jobs 4) */
-  return ctx; }
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
-const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine;
+/* the shared loader (Dec 5 2026): its own copy had no on-disk checkpoint, so pantry and pantry-full each replayed the whole chain
+ * twice and pantry-full hit the 600 s limit on CI; now pantry-full reads pantry's checkpoint (AFTER in tools/run-tests) */
+const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
@@ -45,7 +40,7 @@ wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its ch
 /* 2. gate on */
 V._setPantryActivation(nb);
 const owners = {}; w0.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
-const o = Object.keys(owners).filter(a => V.refList(w0, a, tip, nb).length >= 8).sort((a, b) => owners[a].length - owners[b].length)[0];
+const o = Object.keys(owners).filter(a => !(w0.pantry && w0.pantry[a]) && V.refList(w0, a, tip, nb).length >= 8) /* a wallet with no Pantry yet: the checks count the balance from 0 (Dec 6 2026: the seance payback put 370.125 in the picked wallet's Pantry) */.sort((a, b) => owners[a].length - owners[b].length)[0];
 const ref = V.refList(w0, o, tip, nb), pick = ref.filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
 const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick });
 ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: ' + (plan && plan.plans.length) + ' burn(s), every tag fits 34 bytes');

@@ -45,11 +45,16 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
   ok(!!ME, 'fixture owner from pets.json');
   const server = await serve();
   const origin = 'http://127.0.0.1:' + server.address().port;
-  const browser = await chromium().launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+  /* One browser profile for both widths (Dec 6 2026): the first My Pets load replays the whole game (~100 s locally, over the 180 s
+   * wait on a busy CI machine) and keeps the result in the page's own saved world, so the phone width loads it like a returning player
+   * instead of replaying the whole game a second time. Everything else is checked at both widths as before. */
+  const profile = fs.mkdtempSync(path.join(require('os').tmpdir(), 'xcpets-feed-smoke-'));
   const times = [];
+  let ctx = null, first = true;
   try {
     for (const width of [1280, 390]) {
-      const ctx = await browser.newContext(Object.assign({ viewport: { width: width, height: width === 390 ? 844 : 800 }, reducedMotion: 'reduce' }, width === 390 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}));
+      ctx = await chromium().launchPersistentContext(profile, Object.assign({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'],
+        viewport: { width: width, height: width === 390 ? 844 : 800 }, reducedMotion: 'reduce' }, width === 390 ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}));
       await ctx.addInitScript(me => { try { localStorage.setItem('xcpets-v2-me', me); localStorage.setItem('xcpets-xcpwallet-address', me); } catch (e) {} }, ME);
       await ctx.route('**/*', route => {
         const u = route.request().url();
@@ -64,7 +69,10 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
         page.on('console', m => { if (m.type() === 'error') errors.push('console ' + m.text()); });
         const t0 = Date.now();
         await page.goto(origin + '/' + pg.file, { waitUntil: 'domcontentloaded', timeout: 120000 });
-        await page.waitForFunction(pg.ready, null, { timeout: 180000 });
+        /* the first page replays the whole chain once (~100 s locally, about twice that on a 4-job CI runner), so its wait is sized
+         * for that; every later page starts from the saved world and keeps 180 s. */
+        await page.waitForFunction(pg.ready, null, { timeout: first ? 420000 : 180000 });
+        first = false;
         const ms = Date.now() - t0;
         const info = await page.evaluate(() => ({
           pets: window.V2Mock && V2Mock.world ? V2Mock.world().pets.length : 0,
@@ -94,9 +102,9 @@ function noise(s) { return /favicon|net::ERR_|Failed to load resource|fonts\.goo
       ok(verr.filter(e => !noise(e)).length === 0, width + ' verify-pet 0 page errors');
       ok(expanded.owner === 'bc1qabc' && expanded.stageName === 'Hatchling' && expanded.url === 'https://xcpets.fun/pet.html?id=1' && expanded.stat === 2, width + ' verify expand ' + JSON.stringify(expanded));
       await vpage.close();
-      await ctx.close();
+      await ctx.close(); ctx = null;
     }
-  } finally { await browser.close(); server.close(); }
+  } finally { if (ctx) await ctx.close().catch(() => {}); server.close(); fs.rmSync(profile, { recursive: true, force: true }); }
   console.log(times.join('\n'));
   console.log('feed-pages-smoke-test: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

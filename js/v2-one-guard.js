@@ -16,7 +16,10 @@
   /** danger(w, me, tip) -> [{ p, left }] the wallet's living, non-Mythic one-of-a-kind pets that starve within 2 days, soonest first. */
   function danger(w, me, tip) { if (!w || !w.pets || !me || tip == null) return [];
     /* Dec 3 2026 replay audit: this ran every 3 s over every pet in the world (250k on a whole-game page); the wallet index is enough */
-    var P = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, me) : w.pets;
+    /* Dec 6 2026 (Motel, 100k wallet: ~100 ms at phone speed every 3 s, inside taps): one answer per wallet stamp and block (V2Own.memo) */
+    if (window.V2Own && V2Own.memo) return V2Own.memo(w, me, 'oneGuard|' + tip, function () { return dangerOf(w, me, tip); }).slice();
+    return dangerOf(w, me, tip); }
+  function dangerOf(w, me, tip) { var P = window.V2Own && V2Own.ownerPets ? V2Own.ownerPets(w, me) : w.pets;
     var out = []; for (var i = 0; i < P.length; i++) { var p = P[i]; if (p.owner !== me || !isOne(p) || p.dead || p.released || p.community || p.mythicCare || p.stage === 5 || p.ascended || p.zombie || p.deathBlock == null) continue;
       var l = p.deathBlock - tip; if (l <= AMBER) out.push({ p: p, left: l }); }
     return out.sort(function (a, b) { return a.left - b.left; }); }

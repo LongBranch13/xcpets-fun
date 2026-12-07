@@ -41,10 +41,10 @@
   /* phone-handoff (Nov 24 2026): no wallet on this phone -> plan mode (js/handoff.js): pick burns here, scan a code with the computer to sign there */
   function planOk() { return !!(w.XcpHandoff && w.XcpHandoff.can && w.XcpHandoff.can()); }
   function planOn() { return !!(w.XcpHandoff && w.XcpHandoff.on && w.XcpHandoff.on()); }
-  function planStart() { var H = w.XcpHandoff; if (!H) return; var cur = w.V2View && w.V2View.me ? w.V2View.me() : null, addr = null;
-    if (cur && w.confirm('Pick burns for ' + short(cur) + ' on this phone and sign them on your computer?\n\nPress Cancel to type a different address.')) addr = cur;
-    else addr = w.prompt('Your wallet address (the one in XCP Wallet on your computer):', '');
-    if (!addr) return; var err = H.start(addr); if (err) say(err, 'cc-hint'); }
+  /* Dec 3 2026: one game sheet (XcpHandoff.startSheet) instead of the browser's confirm() + prompt() boxes */
+  function planStart() { var H = w.XcpHandoff; if (!H) return; var cur = w.V2View && w.V2View.me ? w.V2View.me() : null;
+    if (H.startSheet) return H.startSheet(cur);
+    var addr = w.prompt('Your wallet address (the one in XCP Wallet on your computer):', cur || ''); if (!addr) return; var err = H.start(addr); if (err) say(err, 'cc-hint'); }
   d.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-xh-start],[data-xh-stop]') : null; if (!t) return; e.preventDefault();
     if (t.hasAttribute('data-xh-stop')) { if (w.XcpHandoff) w.XcpHandoff.stop(); } else planStart(); });
   function paint() {
@@ -74,7 +74,7 @@
     w.V2Wallet.connect().then(function (a) { busy = false; paint(); say('Connected <b>' + short(a) + '</b>.');
       var x = d.getElementById('xcpConnect'); if (x) x.textContent = 'Connected: ' + a.slice(0, 8) + '\u2026';
       if (d.getElementById('wconnect') && before !== a) setTimeout(function () { location.replace(location.href.replace(/[?&]cc=1/, '')); }, 600); /* game pages draw for one address: reload, as the top-bar button does */
-    }, function (e) { busy = false; paint(); var h = (w.V2Wallet.errHtml || function (x) { return String(x && x.message || x); })(e); say(h + (e && e.notFound && !inCasa() && phone() ? ' ' + openLink() : ''), 'cc-hint'); });
+    }, function (e) { busy = false; paint(); var h = (w.V2Wallet.errHtml || function (x) { return String(x && x.message || x); })(e); say(h + (e && e.notFound && !inCasa() && phone() && h.indexOf('casatookan://') < 0 ? ' ' + openLink() : ''), 'cc-hint'); });
   }
   function tick() { paint(); if (Date.now() - t0 < POLL_FOR && !anyProv()) timer = setTimeout(tick, POLL_MS); else { timer = null; paint(); } }
   function again() { if (timer) return; if (!anyProv()) { t0 = Date.now(); } tick(); }

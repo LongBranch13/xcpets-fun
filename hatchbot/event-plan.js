@@ -16,6 +16,8 @@ const PLAN = {
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
+  lazarus: P(),                                        /* SPECIAL CROSSES: a Lazarus died and rose by itself as a zombie */
+  warage: P(),                                         /* ETERNAL WAR: an Age won (Jake: a HatchBot post per Age win) */
   breed: P('motel'),                                   /* held for the Motel roundup every ~6 h (PR 283) */
   gift: P('gifts'), swap: P('gifts'),                  /* tools/hatchbot-gifts.js: Legendary / Mythic gifts and swaps */
   /* ---- the Cloudflare bot */
@@ -28,12 +30,13 @@ const PLAN = {
   swapOffer: Q('an offer; the swap itself posts'), swapClose: Q('a closed offer'), listing: Q('market listing'), unsell: Q('market listing'), sign: Q('market signature'),
   pledge: Q('a step on the road; the Resurrection result posts'), seance: Q('a step on the road; the rise posts'), grave: Q('a step on the road'), altarClosed: Q('a step on the road; the result posts'),
   mgsafe: Q('a Mythic marked safe from unleash'), mgcancel: Q('an unleash called off: nothing happened'), mythicKeep: Q('housekeeping'),
+  war: Q('Eternal War orders: sides, enlisting, switches, pledges'), warclash: Q('the daily Eternal War Clash: one a day; the Age win posts'), warduel: Q('Champion Duels: the Swamp Report and the Age win carry them; keeps the daily post count'),
   zfeed: Q('zombie meals'), halo: Q('One Sacrifice switch-on: held halo pledges turned into halo points (one-time bookkeeping)'), zsteal: Q('zombie battle steal (fight result)'), cfeed: Q('community pet meal (its Mythic posts)'),
-  grind: Q('Meat Grinder runs: many a day'), mz: Q('Meat Zombie raises: rare for now; a post waits on the quiet-limit count'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
+  grind: Q('Meat Grinder runs: many a day'), mz: Q('Meat Zombie raises: rare for now; a post waits on the quiet-limit count'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), raidPrize: Q('the raid result post already covers it: 1 Pantry meal per hitter'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),
   raid: Q('raid hits: the raid table posts boss in / HP / kill / escape'), season: Q('season steps: the season table posts'),
-  breedReq: Q('a breed request; the breed posts'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
-  aura: Q('a look change'), look: Q('a look change'),
+  breedReq: P('motel'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),
+  aura: Q('a look change'), look: Q('a look change'), backdrop: Q('a backdrop change'),
   tokenBurnAddr: Q('token housekeeping'), tokenGone: Q('token housekeeping'), tokenMoveIgnored: Q('token housekeeping'),
   wizcold: Q('Wizard era, done (Oct 2026)'), kekcold: Q('Lord Kek era, done'), funtrumpcold: Q('FUNTRUMP era, done'), wizhat: Q('Wizard era, done')
 };

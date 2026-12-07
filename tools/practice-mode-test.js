@@ -80,9 +80,14 @@ ok((() => { try { X.burn({ tag: 'pet:hatch', amount: 69 }); return false; } catc
 const L = X.load(), w = X._replay(L.rows, L.tip), mine = w.pets.filter(p => p.owner === X.ME);
 ok(mine.length === 1 && mine[0].tier === 3, 'the real replay sees the practice pet as a Legendary');
 let leg = 0, bad = 0; const N = 30;
+/* Dec 7 2026 (red on a busy CI runner: '4 of 30 Legendary'): each egg aims at a random tier (Math.random, 40% Legendary) and grinds for at most
+ * 1.5 s of wall clock, so a slow runner ran out of time and kept a lesser egg. Fix the luck and the clock for this check: a seeded Math.random
+ * and a clock that only moves a little per call, so every runner grinds the same number of tries and gets the same answer. */
+vm.runInContext('(function(){var s=20261207;globalThis.__xcpRnd=Math.random;globalThis.__xcpNow=Date.now;Math.random=function(){s=(s+0x6D2B79F5)|0;var t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return((t^(t>>>14))>>>0)/4294967296;};var c=0;Date.now=function(){return (c+=0.01);};})()', c);
 /* blockHash() is null above the practice tip. A null hash is not a rare-hatch seed, so this luck check uses its own 64-hex block hash. */
 for (let i = 0; i < N; i++) { const b = 980000 + i, bh = crypto.createHash('sha256').update('practice-rare-hatch:' + b).digest('hex'), g = X._grindHatch(bh, b, false); if (!g) continue; if (g.art.tierIndex === 3) leg++;
   if (g.art.crown === 'flame-crown' || g.art.auraFire || g.art.edition || !X._okArt(g.art)) bad++; }
+vm.runInContext('Math.random=globalThis.__xcpRnd;Date.now=globalThis.__xcpNow;', c);
 ok(leg >= 5, 'boosted eggs: ' + leg + ' of ' + N + ' Legendary (real eggs about 1)');
 ok(bad === 0, 'never a flame crown, fire aura, edition or special egg');
 ok(X.tidyArt({ crown: 'flame-crown', auraFire: 1, edition: 2, goldFrame: 1 }).crown === 'jeweled-crown', 'a rolled flame crown shows as a jeweled crown');

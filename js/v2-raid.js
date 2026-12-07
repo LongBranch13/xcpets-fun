@@ -9,6 +9,13 @@
   var STAGE = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   function world() { var M = window.V2Mock; try { return M && M.world ? M.world() : null; } catch (e) { return null; } }
   function tip() { var M = window.V2Mock, S = M && M.state && M.state(); return (S && S.tip) || 0; }
+  /* GEAR CRATES (rules from ACTIVATE_GEAR_CRATE_BLOCK): the boss crates the rules gave the top pets of a beaten raid (R.crates), or what a win would give.
+   * Read from the rules' own record, never a count of the page's own. */
+  function crateLine(R, st, b, ME, w) { var V = window.V2Rules; if (!V || !V.crateOn) return '';
+    if (R.crates && R.crates.length) return '<p class="small rd-crates">🧰 <b>Boss crates</b> (into the gear stash): ' + R.crates.map(function (c) { var mine = ME && c.owner === ME;
+      return (mine ? '<b>' : '') + '#' + c.rank + ' <a href="pet.html?id=' + c.petId + '">#' + c.petId + '</a> ' + esc(c.label) + (mine ? ' (yours!)</b>' : ''); }).join(' · ') + '</p>';
+    if (st === 'live' && V.crateOn(b) && V.CRATE) return '<p class="small rd-crates">🧰 If the boss falls, the top ' + V.CRATE.BOSS_TOP + ' pets by damage each get a Rare-or-better gear piece (' + V.CRATE.BOSS_LEG_PCT + '% chance it is Legendary).</p>';
+    return ''; }
   function me() { return (window.V2Mock && V2Mock.ME) || (window.V2UI && V2UI.ME) || null; }
   var last = '', selPet = null;
   /* hit meter (raid-meter, Oct 24 2026): arcade HP bar (segments, damage trail, color zones), combo slot and a live 'last hits' ticker. Display only. */
@@ -37,7 +44,7 @@
           st === 'won' ? '<b>Defeated</b> at block ' + fmt(R.killBlock) + (R.killPet != null ? ' by #' + R.killPet : ' by a community burn') + '. ' + (R.settled ? 'Rewards counted at block ' + fmt(R.countsAt) + '.' : 'Rewards count at block ' + fmt(R.countsAt) + ' (6 confirmations).') :
           '<b>Escaped</b> at block ' + fmt(R.end) + ' with HP left. No rewards this time.') + (st !== 'live' ? ' Next raid opens at block ' + fmt(I.nextOpen) + '.' : '') + '</p>' +
         (R.v2 ? '<p class="small rd-chip">🧱 Community chip: <b>' + fmt(R.chipTotal) + '</b> damage from ' + R.chipWallets + ' wallet' + (R.chipWallets === 1 ? '' : 's') + '. Every feed, breed and hatch of ' + Math.ceil(100 / V.RAID.CHIP_PCT) + '+ XCPETS while the raid is open hits the boss for ' + V.RAID.CHIP_PCT + '% of the burn (rounded down, so smaller burns do 0).' + (R.settled && R.result === 'won' ? ' 🎡 ' + R.spinWallets + ' wallet' + (R.spinWallets === 1 ? '' : 's') + ' got ' + V.RAID.V2_SPINS + ' saved spin' + (V.RAID.V2_SPINS === 1 ? '' : 's') + '.' : ' If it falls, every wallet that hit it gets ' + V.RAID.V2_SPINS + ' saved Pepe Wheel spin' + (V.RAID.V2_SPINS === 1 ? '' : 's') + '.') + '</p>' : '') +
-        (R.settled && R.lucky != null ? '<p class="small">🍀 Lucky drop: <a href="pet.html?id=' + R.lucky + '">#' + R.lucky + '</a> (Boss Relic + ' + V.RAID.RELIC_SPINS + ' saved Pepe Wheel spins)</p>' : '') + '</div></div>';
+        (R.settled && R.lucky != null ? '<p class="small">🍀 Lucky drop: <a href="pet.html?id=' + R.lucky + '">#' + R.lucky + '</a> (Boss Relic + ' + V.RAID.RELIC_SPINS + ' saved Pepe Wheel spins)</p>' : '') + crateLine(R, st, b, ME, w) + '</div></div>';
       if (st === 'live') h += attackBox(w, b, ME, R) + goal(w, b, R); else h += nextCard(w, b, I, R);
       h += '<h3 class="rd-h">Damage leaderboard</h3>' + (R.board.length ? '<table class="rd-board"><thead><tr><th>#</th><th>Pet</th><th>Damage</th><th>Hits</th></tr></thead><tbody>' + R.board.slice(0, 25).map(function (x) {
         return '<tr' + (x.owner === ME ? ' class="rd-me"' : '') + '><td>' + (x.rank <= 3 ? ['🥇', '🥈', '🥉'][x.rank - 1] : x.rank) + '</td><td><a href="pet.html?id=' + x.petId + '">#' + x.petId + ' ' + esc(x.name) + '</a>' + (x.petId === R.killPet ? ' 🗡️' : '') + '</td><td class="rm-pd"><i style="--w:' + Math.max(3, Math.round(x.dmg / (R.board[0].dmg || 1) * 100)) + '"></i><span>' + fmt(x.dmg) + '</span></td><td>' + x.hits + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="muted small">No hits yet. Be the first.</p>');
@@ -56,6 +63,10 @@
   function scene(w, I, R, b) { var RS = window.V2RaidScene; if (!RS || (RS._state && RS._state().demo)) return; try {
     if (!R) { RS.set({ mode: 'wait', nextIn: Math.max(0, (I.on ? I.nextOpen : I.gate) - b) || null }); return; }
     var st = R.live ? 'live' : R.result === 'won' || R.killBlock != null ? 'won' : b <= R.end ? 'live' : 'escaped', sp = function (id) { var p = w && w.byId && w.byId[id]; return p ? p.species : 'pepe'; };
+    /* raid-between countdown fix (Dec 4 2026, flow audit: "IT ESCAPED. NO LOOT THIS TIME" stayed on the scene for days next to "next raid at block N").
+     * The result shows for a while (a win 36 blocks after it counts, an escape 12 blocks after the window), then the scene turns to the next boss:
+     * its shadow, a live countdown and the last result line. Tap the shadow to spar (js/v2-raid-between.js). */
+    if (st !== 'live' && b > (st === 'won' ? (R.countsAt || R.end) + 36 : R.end + 12)) { RS.set({ mode: 'wait', nextIn: Math.max(0, I.nextOpen - b), after: { n: R.n, result: st, name: R.boss.name } }); return; }
     RS.set({ w: w, mode: st, boss: { name: R.boss.name, art: R.boss.art, champion: R.boss.champion || null }, hp: R.hp, left: R.left, blocksLeft: Math.max(0, R.end - b + 1), killPet: R.killPet,
       hits: R.hits.map(function (x) { return { petId: x.petId, hit: x.hit, crit: x.crit, sp: sp(x.petId), pet: w && w.byId ? w.byId[x.petId] : null }; }) }); } catch (e) { } }
   /* animation state survives the innerHTML rebuilds: last HP %, hit count and status per raid */
@@ -103,7 +114,7 @@
       verdict: p ? { tone: 'good', big: 'HITS FOR ABOUT ' + fmt(dmg(p, a)), small: fmt(dmg(p, a) * 2) + ' on a crit, ' + fmt(dmg(p, a) * 3) + ' on a mega crit. Older and rarer pets hit harder.' } : { tone: 'wait', big: 'PICK WHO HITS THE BOSS', small: 'Each pet can hit once per chain day.' },
       prompt: 'Pick your hitter', shelf: PS.shelf, searchList: PS.st.q ? dec(all.filter(function (c) { return PK.match(c.p, PS.st.q); })) : null, searchPh: 'Search ' + fmt(all.length) + ' pets: name, #number, species', selected: p ? p.id : '',
       shelves: [{ id: 'best', label: '⭐ Hardest hitters', list: dec(ready), why: 'Your pets that can hit today, biggest damage first.', empty: 'None of your pets can hit right now. Try 📋 All my pets to see why.' },
-        { id: 'fav', label: '★ Favorites', list: dec(PK.favOf(all)), why: 'Tap the ☆ on any pet to keep it here.', empty: 'No favorites yet. Tap the ☆ on a pet.' },
+        { id: 'fav', label: '★ Favorites', list: dec(PK.favOf(all)), why: 'Your ★ favorites (star a pet in My Pets).', empty: 'No favorites yet. Star a pet in My Pets.' },
         { id: 'recent', label: '🕘 Recent', list: dec(PK.recentOf(all)), why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
         { id: 'all', label: '📋 All my pets', list: dec(all), why: 'Every living pet. The ones that can\u2019t hit say why.', empty: 'No living pets yet.' }],
       drop: [document.getElementById('raidScene')], onRedraw: function () { pick(w, b, ME, R); },
@@ -143,7 +154,7 @@
   (function () { if (document.getElementById('rdAtkCss')) return; var st = document.createElement('style'); st.id = 'rdAtkCss';
     st.textContent = '#raidBox .rd-atk .rd-bar{position:sticky;bottom:0;z-index:7;background:#fff4d6;margin:8px -12px -12px;padding:8px 12px max(8px,env(safe-area-inset-bottom));border-top:3px solid #1a0d1f}#raidBox .rd-atk .rd-bar p{margin:4px 0}#raidBox .rd-atk .rd-bar p:has(#rdGo){position:static;margin:0;border:0;padding:0}#raidBox .rd-atk #rdGo{font-size:1.05em}#raidBox #rdEst.rd-say{color:#8a1f12;font-weight:bold;opacity:1}';
     (document.head || document.documentElement).appendChild(st); })();
-  window.V2Raid = { attack: attack, need: need, draw: function () { last = ''; draw(); },
+  window.V2Raid = { attack: attack, need: need, crateLine: crateLine, draw: function () { last = ''; draw(); },
     /* preview / recording helper: play one effect on the current stage. kind = hit | crit2 | crit3 | defeat | escape */
     play: function (kind) { var A = window.V2RaidAnim, wrap = document.querySelector('#raidBox .ra-wrap'); if (!A || !wrap) return;
       if (kind === 'defeat') return A.defeat(wrap); if (kind === 'escape') return A.escape(wrap);

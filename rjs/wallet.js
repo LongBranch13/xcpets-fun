@@ -178,6 +178,10 @@
     var root = typeof self !== 'undefined' ? self : {}, C = root.XCPETS_CONFIG || {}, api = String(C.mempoolApi || 'https://mempool.space/api').replace(/\/+$/, '');
     return root.fetch(api + '/tx/' + id + '/hex').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); });
   }
+  /** the wallet's broadcast failed on the way (no answer, timeout, gateway), not a refusal by the network or the player */
+  function netFail(e) { if (!e) return false; var c = e.code; if (c === 4001 || c === 4100 || c === 4200 || c === -32602 || c === -32005 || c === 4900) return false;
+    var m = String(e.message || (e.data && e.data.message) || ''); if (/bad-txns|mempool-conflict|missingorspent|min relay|fee|dust|non-final|rejected|refused|insufficient|already/i.test(m)) return false;
+    return /failed to fetch|fetch failed|network ?error|networkerror|timed? ?out|timeout|econn|socket|abort|load failed|502|503|504|bad gateway|unavailable|could not connect|unable to connect/i.test(m); }
   function netOf(a) { return /^(1|3|bc1)/.test(a || '') ? 'mainnet' : /^(m|n|2|tb1|bcrt1)/.test(a || '') ? 'testnet' : null; }
   function defaultBroadcast(hex) {
     var root = typeof self !== 'undefined' ? self : {}, C = root.XCPETS_CONFIG || {}, api = String(C.mempoolApi || 'https://mempool.space/api').replace(/\/+$/, '');
@@ -216,11 +220,18 @@
   Wallet.prototype.signAndBroadcast = function (composed) {
     var p = this.w.p;
     if (this.w.kind === 'xcpwallet') {
+      var bc = this.w.broadcast;
       return p.request({ method: 'xcp_signTransaction', params: [{ hex: composed.rawtransaction }] }).then(function (r) {
         var hex = typeof r === 'string' ? r : r && r.hex;
         if (!hex || !/^[0-9a-f]+$/i.test(hex)) throw new Error('wallet returned no signed hex');
-        return p.request({ method: 'xcp_broadcastTransaction', params: [hex] });
-      }).then(function (b) { if (!b || !/^[0-9a-f]{64}$/i.test(b.txid || '')) throw new Error('wallet returned no txid'); return { txid: b.txid }; });
+        /* lost-broadcast (Dec 3 2026, wallet audit): when XCP Wallet's own send fails on its network (not a refusal by the network, not the
+         * player), the page sends the very tx the player just approved itself, after checking it is exactly the composed + checked one. */
+        return p.request({ method: 'xcp_broadcastTransaction', params: [hex] }).catch(function (be) {
+          if (!bc || !netFail(be)) throw be;
+          var bad; try { bad = sameTx(composed.rawtransaction, hex); } catch (e) { bad = ['unreadable']; } if (bad.length) throw be;
+          return bc(hex).then(function (t) { return { txid: typeof t === 'string' ? t.trim() : t && t.txid }; });
+        });
+      }).then(function (b) { if (!b || !/^[0-9a-f]{64}$/i.test(b.txid || '')) throw new Error('wallet returned no txid'); return { txid: String(b.txid).toLowerCase() }; });
     }
     if (this.w.kind === 'webxcp') {
       /* Casa Tookan: PSBT (base64) built from the composed + checked raw tx -> signed raw tx -> same tx? -> site broadcast -> {txid} */
@@ -257,8 +268,17 @@
   };
   /** Pending-tx tracker. statusFn(txid) -> Promise<{confirmed:bool, block?:n} | null>. Stored per network in storage. */
   function Tracker(storage, key) { this.s = storage; this.k = key; }
-  Tracker.prototype.list = function () { try { return JSON.parse(this.s.getItem(this.k) || '[]'); } catch (e) { return []; } };
-  Tracker.prototype.save = function (l) { this.s.setItem(this.k, JSON.stringify(l)); };
+  /* money-path #1 (Dec 3 2026): saving runs AFTER the broadcast. A full localStorage (QuotaExceededError) used to throw into the
+   * success path, so a sent burn looked failed and "Continue from burn k" sent it again. save() never throws now: it retries with the
+   * confirmed lines dropped, and if the browser still refuses it keeps the list in this page's memory (list() reads that copy first,
+   * so the pre-sign check and the waiting list still see the burn). */
+  Tracker.prototype.list = function () { if (this.mem) return this.mem.slice(); try { return JSON.parse(this.s.getItem(this.k) || '[]'); } catch (e) { return []; } };
+  Tracker.prototype.save = function (l) { var self = this;
+    function put(x) { try { self.s.setItem(self.k, JSON.stringify(x)); return true; } catch (e) { return false; } }
+    if (put(l)) { this.mem = null; return; }
+    if (put(l.filter(function (t) { return t.status !== 'confirmed'; }))) { this.mem = l.slice(); return; }
+    this.mem = l.slice();
+    try { var g = typeof window !== 'undefined' ? window : null; if (g && g.xcErr) g.xcErr('tracker save', new Error('localStorage full: sent burns kept in memory')); } catch (e) { } };
   Tracker.prototype.add = function (tx) { var l = this.list().filter(function (x) { return x.txid !== tx.txid; }); l.push(tx); this.save(l); return tx; };
   /** Resolves the number of txs that newly confirmed. api-hardening (2026-10-27): with tip given, a tx confirmed fewer than 6 blocks below the tip
    *  is checked again; if the source now says it is not in a block (a reorg dropped that block), it goes back to mempool / sent (t.reorged). */
@@ -274,5 +294,5 @@
       }).catch(function () { return 0; });
     })).then(function (n) { self.save(l); return n.reduce(function (a, b) { return a + b; }, 0); });
   };
-  return { detect: detect, discover: discover, Wallet: Wallet, Tracker: Tracker, errMsg: errMsg, _psbtFromRaw: psbtFromRaw, _signedHex: signedHex, _sameTx: sameTx, _parseTx: parseTx, _psbtWithPrevs: psbtWithPrevs, _prevsFor: prevsFor, _txidOf: txidOf };
+  return { detect: detect, discover: discover, Wallet: Wallet, Tracker: Tracker, errMsg: errMsg, _psbtFromRaw: psbtFromRaw, _signedHex: signedHex, _sameTx: sameTx, _parseTx: parseTx, _psbtWithPrevs: psbtWithPrevs, _prevsFor: prevsFor, _txidOf: txidOf, _netFail: netFail };
 });

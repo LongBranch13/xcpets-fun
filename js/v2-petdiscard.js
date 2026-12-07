@@ -12,7 +12,7 @@
     : 'Discard: free, only hidden in this browser, Undo anytime, no burn. Starred pets are never discarded.'; }
   var CLS = 'pet-discard', DW = dw(), RW = 'Release: on-chain burn, permanent, you sign it in your wallet.', RC = 'pet-release', RT = 'Release: on-chain burn, permanent, signed in your wallet';
   function addBtn(d) {
-    if (!d || !d.classList || !d.classList.contains('card') || !d.dataset || !d.dataset.pid || d.classList.contains('dead') || d.querySelector('.' + CLS)) return;
+    if (!d || !d.classList || !d.classList.contains('card') || !d.dataset || !d.dataset.pid || d.classList.contains('dead') || d.classList.contains('shell') /* on-screen cards: the real card gets it when it replaces the shell */ || d.querySelector('.' + CLS)) return;
     var b = document.createElement('button'); b.type = 'button'; b.className = CLS; b.dataset.discard = d.dataset.pid; b.title = dw();
     b.setAttribute('aria-label', 'Discard #' + d.dataset.pid); b.textContent = '🗑️'; d.appendChild(b);
     if ((window.V2Rules && V2Rules.retiredUI && window.V2UI && V2UI.world && V2Rules.retiredUI(V2UI.world()))) return; /* pet:rel retired at ACTIVATE_RETIRE_TAGS_BLOCK: Discard only */
@@ -38,15 +38,18 @@
     /* '🗑️ Discard selected' (bulk): confirm with the count -> the same free local discard (Undo toast) -> selection cleared. Disabled with 0 selected. */
     if (rel && !document.getElementById('bDiscSel')) { var ds = document.createElement('button'); ds.type = 'button'; ds.className = 'q'; ds.id = 'bDiscSel'; ds.textContent = '🗑️ Discard selected'; ds.title = dw();
       var hn = document.getElementById('relHint'); rel.parentNode.insertBefore(ds, (hn || rel).nextSibling);
-      var upd = function () { var n = D.S().sel.length; ds.disabled = !n; ds.textContent = '🗑️ Discard selected' + (n ? ' (' + n + ')' : ''); };
-      ds.onclick = function () { var ids = D.S().sel.slice(); if (!ids.length) return; var n = ids.length;
+      /* one-selected-set (Dec 7 2026): the button counts and discards the one selected set (V2UI.pickIds: checked, living, not already discarded,
+       * only the shown ones while species are ticked), the same pets the Select bar counts. It used to take every raw tick. */
+      var picked = function () { return D.pickIds ? D.pickIds() : D.S().sel.slice(); };
+      var upd = function () { var n = picked().length; ds.disabled = !n; ds.textContent = '🗑️ Discard selected' + (n ? ' (' + n + ')' : ''); };
+      ds.onclick = function () { var ids = picked(); if (!ids.length) return; var n = ids.length;
         var kk = D.isKept ? ids.filter(D.isKept) : [], go = n - kk.length; if (!go) { D.discardIds(ids); return; } /* favorite-star-restore: starred pets skipped (as before 8ef7007) */
         if (!window.confirm('Discard ' + go + ' selected pet' + (go > 1 ? 's' : '') + '? (' + D.idList(ids.filter(function (id) { return kk.indexOf(id) < 0; })) + ')' + (kk.length ? '\n\n' + kk.length + ' starred pet' + (kk.length > 1 ? 's are' : ' is') + ' skipped (' + D.idList(kk) + '): starred pets are never discarded.' : '') + '\n\nThey move to the Discard pile at the bottom of My Pets.\n' + dw())) return;
-        D.discardIds(ids); var S = D.S(); S.sel = []; D.selUi(); upd(); };
+        D.discardIds(ids); var S = D.S(), gone = new Set(ids.map(Number)); S.sel = S.sel.filter(function (id) { return !gone.has(Number(id)); }); D.selUi(); upd(); }; /* only the pets it acted on leave the selection */
       var sc = document.getElementById('selCount'); if (sc && window.MutationObserver) new MutationObserver(upd).observe(sc, { childList: true, characterData: true, subtree: true }); upd();
       window.V2PetDiscard && (window.V2PetDiscard.updDiscSel = upd); }
     box.addEventListener('click', function (e) { onClick(e, D); }, true);
-    box.querySelectorAll('.pet.card[data-pid]').forEach(addBtn);
+    box.querySelectorAll('.pet.card[data-pid]:not(.shell)').forEach(addBtn);
     if (window.MutationObserver) new MutationObserver(function (ms) { ms.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) addBtn(m.addedNodes[i]); }); }).observe(box, { childList: true });
   }
   window.V2PetDiscard = { DW: DW, dw: dw, RW: RW, init: init, addBtn: addBtn, onClick: onClick };

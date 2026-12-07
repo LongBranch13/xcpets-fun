@@ -118,22 +118,27 @@
   function pick(list, tip, seen) { seen = seen || []; var fresh = (list || []).filter(function (m) { return m.block && tip - m.block <= MAX_AGE && seen.indexOf(m.key) < 0; }); return fresh.length ? fresh[fresh.length - 1] : null; }
 
   /* ------------------------------------------------------------------ sprites */
-  function petSprite(w, id) { var R = root.V2Render, p = w && w.byId && w.byId[id]; if (!R || !p || !p.art) return null;
-    try { var k = Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), fr = R.petFrames(k, w, { noHunger: true }); return fromImage(fr && fr[0]); } catch (e) { return null; } }
+  /* soon (Dec 4 2026, tap robot: pressing "God" froze play.html 1,346 ms, all of it drawing a geared Mythic God in pet-core on the main thread):
+   * with soon, a picture the background picture worker can draw (V2Render.petFramesSoon) is asked for and null comes back; the scene asks
+   * again on later frames and the God steps in when it is ready. Without the worker it is drawn here, as before. */
+  function petSprite(w, id, soon) { var R = root.V2Render, p = w && w.byId && w.byId[id]; if (!R || !p || !p.art) return null;
+    try { var k = Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }) }), fr = soon && R.petFramesSoon ? R.petFramesSoon(k, w, { noHunger: true }) : R.petFrames(k, w, { noHunger: true }); return fr ? fromImage(fr[0]) : null; } catch (e) { return null; } }
   function homerSprite() { var HS = root.HomerSprite; if (!HS || !HS.draw) return null; try { var g = HS.draw(5, 0, null), out = [];
       for (var y = 0; y < 32; y++) for (var x = 0; x < 32; x++) { var key = g[y] && g[y][x]; if (key) out.push([x, y, HS.PAL[key] || key]); } return out.length ? { w: 32, h: 32, px: out } : null; } catch (e) { return null; } }
   /* the lyre's plucks (same notes as the Pantheon stage), only when the player has sound on */
   var actx = null;
-  function pluck(i) { try { if (!(root.V2Sfx && root.V2Sfx.on && root.V2Sfx.on())) return; var Ctx = root.AudioContext || root.webkitAudioContext; if (!Ctx) return;
-      actx = actx || (root.V2Sfx.ctx && root.V2Sfx.ctx()) || new Ctx(); var f = [523.25, 587.33, 659.25, 783.99, 880][i % 5], t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
-      o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.08, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9); o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.95); } catch (e) { } }
+  /* one sound switch (Dec 4 2026): V2Sound (xc-select.js, on every page) decides, so pages without v2-sfx.js play the lyre too */
+  function pluck(i) { try { var S = root.V2Sound; if (!(S ? S.on('fx') : root.V2Sfx && root.V2Sfx.on && root.V2Sfx.on())) return; var Ctx = root.AudioContext || root.webkitAudioContext; if (!Ctx) return;
+      actx = actx || (S && S.ctx && S.ctx()) || (root.V2Sfx && root.V2Sfx.ctx && root.V2Sfx.ctx()) || new Ctx(); if (!actx) return; var f = [523.25, 587.33, 659.25, 783.99, 880][i % 5], t0 = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'triangle'; o.frequency.setValueAtTime(f, t0); g.gain.setValueAtTime(0.08, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.9); o.connect(g); g.connect((S && S.out && S.out()) || actx.destination); o.start(t0); o.stop(t0 + 0.95); } catch (e) { } }
 
   /* ------------------------------------------------------------------ the pop-up */
   function reduced() { try { return root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var open = null;
   function play(w, ev, o) { o = o || {}; if (open || !ev) return open; var doc = root.document;
-    var sp = { ev: ev, god: petSprite(w, ev.petId), homer: homerSprite(), other: ev.other != null ? petSprite(w, ev.other) : null };
+    var soon = !!(root.V2Render && root.V2Render.petFramesSoon), sp = { ev: ev, god: petSprite(w, ev.petId, soon), homer: homerSprite(), other: ev.other != null ? petSprite(w, ev.other, soon) : null };
+    function fill(f, now) { if (!soon || (f % 6 && !now)) return; if (!sp.god) sp.god = petSprite(w, ev.petId, true); if (!sp.other && ev.other != null) sp.other = petSprite(w, ev.other, true); } /* a picture still being drawn: ask again */
     var head = ev.kind === 'battle' ? (ev.won ? '⚔️ The throne of Seat ' + roman(ev.seat) + ' has fallen' : '🛡️ The throne of Seat ' + roman(ev.seat) + ' holds') : (ev.n === 1 ? '🌕 The first God has risen' : '🌕 A new God has risen');
     var line = ev.kind === 'battle' ? esc(ev.name) + (ev.won ? ' now sits on Seat ' + roman(ev.seat) : ' kept Seat ' + roman(ev.seat)) + (ev.title ? ', ' + esc(ev.title) : '') + '.'
       : esc(ev.name) + ' #' + ev.petId + ' sits on Seat ' + roman(ev.n) + ' of XXI' + (ev.title ? ': ' + esc(ev.title) : '') + '. Homer Pepe has written Book ' + roman(ev.n) + ' of the Pantheon Odyssey.';
@@ -150,13 +155,13 @@
     /* it opened by itself: the moment the player opens a sheet (the Grinder from play.html#grinder, a burn sheet, a picker...), it steps
      * aside instead of covering what they asked for (playtest Dec 2 2026: the cutscene sat over the Grinder's GRIND button) */
     try { if (!o.manual && root.XcpDock && root.XcpDock.stepAside) root.XcpDock.stepAside(ov, function () { unsee(ev.key); done(); }); } catch (e) { }  /* stepped aside = not seen: plays on the next page */
-    function paint(f) { ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false; draw(ctx, f, sp); }
-    if (reduced()) { paint(ev.kind === 'battle' ? 200 : B2 + 30); return open; }
+    function paint(f) { fill(f); ctx.setTransform(S, 0, 0, S, 0, 0); ctx.imageSmoothingEnabled = false; draw(ctx, f, sp); }
+    if (reduced()) { (function still(k) { if (stop) return; fill(0, true); paint(ev.kind === 'battle' ? 200 : B2 + 30); if (soon && k < 40 && (!sp.god || (ev.other != null && !sp.other))) setTimeout(function () { still(k + 1); }, 250); })(0); return open; }
     (function step(ts) { if (stop) return; if (!last || ts - last >= 33) { last = ts || 0; paint(t); if (ev.kind !== 'battle' && t > B3 + 30 && t < B4 && t % 16 === 0) pluck(t / 16); t++; if (t >= FRAMES) btn.textContent = 'Close'; } if (t < FRAMES) root.requestAnimationFrame(step); })();
     return open; }
   function previewRequested() { try { return new URLSearchParams(root.location.search).get('preview') === 'god-arrival'; } catch (e) { return false; } }
   function onPantheon() { try { return /pantheon\.html$/.test(root.location.pathname); } catch (e) { return false; } }
-  function sheetUp() { try { if (root.XcpDock && root.XcpDock.sheetUp) return root.XcpDock.sheetUp(); } catch (e) { } return !!root.document.querySelector('.reveal.on:not(.godarr)'); }
+  function sheetUp() { try { if (root.XcpDock && root.XcpDock.sceneUp) return root.XcpDock.sceneUp(); /* Dec 6 2026: never over another pop-up, scenes count too */ if (root.XcpDock && root.XcpDock.sheetUp) return root.XcpDock.sheetUp(); } catch (e) { } return !!root.document.querySelector('.reveal.on:not(.godarr)'); }
   /* the God look (petFrames' seat crown + seat titles) lives in js/v2-mythic-god.js, which some pages (index, ranking, shop...) do not load.
    * It wraps V2Render when it loads, so it must come AFTER js/v2-render.js, and a page that loads it itself (most game pages, from the
    * boot list) must be left to do so: injecting the same src early made the boot loader skip it and broke the page (cemetery, Dec 2 2026).

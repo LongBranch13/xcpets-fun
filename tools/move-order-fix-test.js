@@ -7,6 +7,7 @@
 'use strict';
 const path = require('path'), ROOT = path.resolve(__dirname, '..');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const LP = require('./lib/live-pick');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = require(path.join(ROOT, 'api/boot.json'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
@@ -27,7 +28,12 @@ ok(V.orderBlock({ block_index: 889, expire_index: 888, expiration: 288 }) === 88
 /* 1) the move given back (skipped by --full: that file has only the two full replays below, its own 600 s) */
 if (!process.argv.includes('--full')) {
 let w = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex, _forkSave: true });
-const b = tip + 1, owners = {};
+/* Dec 6 2026: the breeds land in a calm stretch. Inside a Fire Sale's grace the replay takes the sale price, so the breed 0.001 under the
+ * full price was accepted and 'the underpaid breed is refused' went red (a halving at tip + 1 moves the price the same way).
+ * T0 = LP.calm: no sale, grace or halving from T0 to T0 + 6; the world is replayed to T0 and both breeds land at T0 + 1. */
+const H = Object.assign({}, hashes), T0 = LP.calm(V, w, tip, 6), b = T0 + 1, owners = {};
+for (let k = tip + 1; k <= b; k++) if (!H[k]) H[k] = '0'.repeat(56) + k.toString(16).padStart(8, '0');
+if (T0 > tip) { console.log('     a Fire Sale / halving is near the tip ' + tip + ': the breeds land at ' + b); w = V.replay(rows, H, [], { tip: T0, live: E && E.RealCore, dex: boot.dex, _forkUse: tip }); }
 for (const p of w.pets) if (!p.dead && !p.released && !V.breedable(p, b)) (owners[p.owner] = owners[p.owner] || []).push(p);
 let src = null, A = null, C = null;
 for (const o of Object.keys(owners)) { const R = owners[o]; if (R.length < 2) continue; const a = R[0], c = R.find(q => q.id !== a.id && !V.kinWhy(a, q) && !(V.resPairWhy && V.resPairWhy(a, q, b))); if (c) { src = o; A = a; C = c; break; } }
@@ -35,7 +41,6 @@ const cost = V.costsAt(w, b).breed; w = null;
 ok(!!src, 'found a wallet with two pets that can breed (#' + (A && A.id) + ' x #' + (C && C.id) + ', cost ' + cost + ')');
 const hex = s => Buffer.from(s).toString('hex'); let tx = rows[rows.length - 1].tx_index + 1;
 const row = (tag, amt) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amt * 1e8), tag: hex(tag), status: 'valid' });
-const H = Object.assign({}, hashes); H[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0');
 function run(gate) { V._setMoveOrderFixActivation(gate); const extra = [row('pet:breed:' + A.id + ':' + C.id, cost - 0.001), row('pet:breed:' + A.id + ':' + C.id, cost)];
   const w2 = V.replay(rows.concat(extra), H, [], { tip: b, live: E && E.RealCore, dex: boot.dex, _forkUse: tip });
   const k = extra.map(r => w2.log.filter(x => x.tx === r.tx_hash && x.kind !== 'pantry'));

@@ -39,6 +39,8 @@
     ['black-eye', 'RIGHT IN THE EYE', 'Somebody call the medic!', 'A pet loses a fight', 'common', 1],
     ['ngmi', 'NGMI', 'WAGMI \u2192 NGMI, speedrun.', 'A pet loses 5 fights in a row', 'uncommon', 1],
     ['rip', 'PRESS F', 'Gone but not forgotten.', 'A pet in the Pet Cemetery', 'common', 1],
+    /* ZOMBIE HUNTER (Jake chose Dec 6 2026, HatchBot moments card "All three"): a pet's won zombie hunts (the rules count them on the hunter, p.zHunts) */
+    ['zombie-hunter', 'ZOMBIE HUNTER', 'Aim for the head. Every time.', 'A pet wins {N} zombie hunts', [1, 5, 25], 1],
     ['old-money', OLD_MONEY_NAME, 'Paid full freight. Rarer: bred when breeding cost 690.', OLD_MONEY_RULE, 'rare', 1],
     ['day-one-degen', 'DAY ONE DEGEN', 'First five through the door. WAGMI.', 'One of the first five wallets to say WAGMI on a chain day', 'uncommon'],
     /* OG BACKER (owner Nov 24 2026; art = a mini replica of the XCPETS.FUN.D token (img/xcpets_fun_d_token.png), no flavour quote): wallets holding the owner's XCPETS.FUN.D sub-asset (sold from its dispenser) = early backers of the game.
@@ -69,7 +71,7 @@
     if (!cur || (b.tier || 0) > (cur.tier || 0) || ((b.tier || 0) === (cur.tier || 0) && (b.block || 0) < (cur.block || 0))) L[id] = Object.assign(b, cur && cur.count ? { count: cur.count } : {}); }
   /** compute(w, rows, V) -> { byAddr: {addr: [badge]}, byPet: {petId: [badge]} }. Pure; same inputs => same badges. */
   function compute(w, rows, V, extra) {
-    V = V || root.V2Rules; var out = {}, byPet = {}, tip = w.tip || 0, dayOf = function (b) { return Math.floor(b / (V.BLOCKS_PER_DAY || 144)); };
+    V = V || root.V2Rules; var out = {}, byPet = {}, tip = w.tip || 0, dayOf = function (b) { return V.day ? V.day(b) : Math.floor(b / (V.BLOCKS_PER_DAY || 144)); }; /* grok-audit: rules day game-day-ok */
     var bad = {}; (w.log || []).forEach(function (l) { if (l.kind === 'rejected' && l.tx) bad[l.tx] = 1; });
     var feedTx = {}; (w.log || []).forEach(function (l) { if ((l.kind === 'feed' || l.kind === 'cfeed') && l.tx) feedTx[l.tx] = 1; });
     var burns = (V.readBurns ? V.readBurns(rows || []) : []).filter(function (r) { return !bad[r.tx_hash] && r.block_index <= tip; });
@@ -111,6 +113,7 @@
       if (p.tier === 3) petBadge(p, 'legendary', { block: p.hatchBlock });
       if (sp === 'nakamoto' && !kids) petBadge(p, 'nakamoto', { block: p.hatchBlock });
       if (p.dead) petBadge(p, 'rip', { block: p.deathBlock });
+      var zh = tierFor(DEF['zombie-hunter'].kind, p.zHunts | 0); if (zh >= 0) petBadge(p, 'zombie-hunter', { tier: zh, n: p.zHunts | 0 });
       if (kids) { var pa = w.byId[p.parents[0]], pb = w.byId[p.parents[1]];
         if (p.hybrid || /^hyb/.test(sp)) petBadge(p, 'first-hybrid', { block: p.hatchBlock });
         else if (pa && pb && pa.species === sp && pb.species === sp) petBadge(p, 'bred-true', { block: p.hatchBlock });

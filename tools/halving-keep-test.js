@@ -11,6 +11,7 @@
  *  4. forked = full replay for the main scenario.
  *   node --max-old-space-size=9000 tools/halving-keep-test.js [--boot FILE] [--full] */
 'use strict';
+/* price-weather-skip: halving (this test makes its own Cold Storage and halving at the tip; an extra one from the weather would double it) */
 const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
@@ -37,7 +38,8 @@ const cs = tip + 2, g = cs + V.HALVING_KEEP_BLOCKS, oldHatch = V.costAt(w0, 69, 
 console.log('tip ' + tip + ', era ' + eraNow + ', White Rabbit needs ' + Math.ceil(need) + '; feeder ' + who.slice(0, 10) + '... pet #' + pet.id + ' meal ' + oldMeal + '; hatch ' + oldHatch);
 
 /* 1 + 2: Cold Storage at cs, halving at cs + 6 */
-V._setHalvingKeep(tip + 1);
+V._setHalvingKeep(tip + 1); V._setHalvingSale(tip + 1); /* Dec 6 2026: a real Fire Sale can be on at the made-up halving (979,016-979,052 was) */
+const inSale = !!V.saleAt(w0, tip + 1); console.log('Fire Sale at the halving: ' + (inSale ? 'yes' : 'no'));
 const ex = [row(big, 'xcpets community', cs, need + 10),
   row(who, 'pet:hatch', g, oldHatch),            /* old price, lands at the halving block: keeps half */
   row(who, 'pet:feed:' + pet.id, g + 1, oldMeal), /* old meal price in the window: keeps the difference */
@@ -59,11 +61,11 @@ ok(P && Math.abs((P.halv || 0) - (oldHatch / 2 + oldMeal / 2)) < 1e-6, 'Pantry .
 ok(keeps.length === 2, 'exactly 2 halving keeps (' + keeps.length + ')');
 
 /* gate off: nothing kept, everything else the same */
-V._setHalvingKeep(null);
+V._setHalvingKeep(null); V._setHalvingSale(null);
 const wOff = run(ex, T);
 ok(!wOff.log.some(l => l.block > tip && l.halvingKeep != null), 'gate off: no halving keep');
 ok(JSON.stringify(V.halvingBlocks(wOff)) === JSON.stringify(hb) && wOff.log.filter(l => l.block > tip && l.kind !== 'pantry').length === w.log.filter(l => l.block > tip && l.kind !== 'pantry').length, 'gate off: same halvings and same other log lines');
-V._setHalvingKeep(tip + 1);
+V._setHalvingKeep(tip + 1); V._setHalvingSale(tip + 1);
 
 /* 3: the check before signing */
 const wPre = run(ex.slice(0, 1), g - 1); /* world at g - 1: the next block is the halving */

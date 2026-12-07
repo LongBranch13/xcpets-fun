@@ -1,0 +1,32 @@
+{
+ "_about": [
+  "The site's named colours (Dec 6 2026, art tools). Page and menu code (not pixel art) picks from this list.",
+  "tools/palette-test.js is a ratchet: a NEW hex colour in a page script or stylesheet fails unless it is a palette colour here, and the failure names the nearest one. Old colours already in the code are allowed (tools/fixtures/hex-ratchet.json) and the list only shrinks: after removing some, run node tools/palette-test.js --write.",
+  "Pixel art (pet sprites, gear, auras, scenes drawn pixel by pixel) keeps its own palettes: those files are listed under art."
+ ],
+ "colours": {
+  "bg":        { "hex": "#0d1117", "css": "--bg",    "use": "page background" },
+  "bg2":       { "hex": "#111a14", "css": "--bg2",   "use": "second background, bands" },
+  "panel":     { "hex": "#18221b", "css": "--panel", "use": "cards and panels" },
+  "line":      { "hex": "#2a3a2e", "css": "--line",  "use": "card borders, dividers" },
+  "ink":       { "hex": "#e8f5ec", "css": "--ink",   "use": "body text" },
+  "dim":       { "hex": "#93a89a", "css": "--dim",   "use": "quiet text, hints" },
+  "green":     { "hex": "#3ddc84", "css": "--acc",   "use": "main buttons, good news, Pepe green" },
+  "gold":      { "hex": "#ffc93c", "css": "--legendary", "use": "THE yellow: highlights, coins, Legendary. Use it instead of #ffd166, #ffd23f, #ffd24a, #e8b33a, #ffe94a" },
+  "cyan":      { "hex": "#33d6ff", "css": "--cyan",  "use": "links, info" },
+  "red":       { "hex": "#ff5a5a", "css": "--warn",  "use": "warnings, danger, losses" },
+  "common":    { "hex": "#9aa3b5", "css": "--common",    "use": "Common rarity" },
+  "uncommon":  { "hex": "#4fd18b", "css": "--uncommon",  "use": "Uncommon rarity" },
+  "rare":      { "hex": "#4f9dff", "css": "--rare",      "use": "Rare rarity" },
+  "legendary": { "hex": "#ffc93c", "css": "--legendary", "use": "Legendary rarity (same as gold)" },
+  "black":     { "hex": "#000000", "use": "pixel outlines, button borders" },
+  "white":     { "hex": "#ffffff", "use": "text on dark buttons" },
+  "blood":     { "hex": "#c8102e", "use": "Cemetery, altar, pixel blood" },
+  "night":     { "hex": "#1a0d1f", "use": "Cemetery and Pantheon night panels" },
+  "toxic":     { "hex": "#7dff6a", "use": "zombie glow, food bars" },
+  "ice":       { "hex": "#9fe8ff", "use": "Cold Storage, frozen eggs" }
+ },
+ "art": ["js/*-sprite.js", "js/*-sprites.js", "js/pet-core.js", "js/bonus-gear.js", "js/mythic-sig.js", "js/season-ice.js", "js/v2-art.js",
+  "js/v2-cemetery-art.js", "js/v2-clown-hair.js", "js/v2-fit.js", "js/v2-gear.js", "js/v2-looks.js", "js/v2-render.js", "js/v2-sharp.js",
+  "js/v2-zombie-look.js", "js/weird-looks.js", "js/doom-gear.js", "js/v2-bg.js"]
+}

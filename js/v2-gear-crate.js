@@ -118,7 +118,7 @@
       if (k === 'next') { C.i = Math.min(n - 1, C.i + 1); return draw(ctx); } if (k === 'prev') { C.i = Math.max(0, C.i - 1); return draw(ctx); }
       if (k === 'all') { box.classList.remove('gcrate'); box.style.removeProperty('--gc'); return ctx.list(); }
       if (k === 'close') { box.classList.remove('gcrate'); box.style.removeProperty('--gc'); return ctx.close(); }
-      if (k === 'clean') { behind(box); cleanGo(ctx.world(), ctx.ME, ctx.confirmPlans, function () { C.clean = null; C.cleanSent = 1; if (ctx.rev === rev && box.classList.contains('on')) draw(ctx); }); return; }
+      if (k === 'clean') { behind(box); (window.V2GearCrate && V2GearCrate.cleanGo || cleanGo)(ctx.world(), ctx.ME, ctx.confirmPlans, /* gear-tidy: the ordered clean-up sheet when loaded */ function () { C.clean = null; C.cleanSent = 1; if (ctx.rev === rev && box.classList.contains('on')) draw(ctx); }); return; }
       if (k === 'keep') { C.st[x.gid] = 'keep'; if (C.i < n - 1) C.i++; return draw(ctx); }
       var a = k === 'wear' ? A.wear : A.smash; if (!a || !a.plan) return;
       behind(box);

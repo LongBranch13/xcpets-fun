@@ -48,12 +48,13 @@
     if (f instanceof HTMLCanvasElement) { c.getContext('2d').drawImage(f, 0, 0); return c; }
     if (w.V2Render && V2Render.paint) { V2Render.paint(c, f); return c; }
     var x = c.getContext('2d'), im = x.createImageData(f.width, f.height); im.data.set(f.data); x.putImageData(im, 0, 0); return c; }); }
-  /* placeholder crates: the cast, same art as the game (js/pet-core.js) */
-  function castQueue() { var P = w.PetCore, ids = ['pepe', 'doge', 'wojak', 'peepo', 'chud', 'nakamoto', 'bobo', 'lenny'], out = [];
-    if (!P || !P.characterPet || !P.render) return out;
-    ids.forEach(function (id, k) { try { var tier = ['common', 'uncommon', 'rare', 'legendary'][k % 4], pet = P.characterPet(id, { tier: tier }), fr = [];
-      for (var f = 0; f < 4; f++) fr.push(P.render(pet, { stage: 3, frame: f }));
-      out.push({ fr: offFrames(fr), tier: k % 4, demo: true }); } catch (e) { } });
+  /* placeholder crates: the cast, same art as the game. Dec 6 2026 (cheap-phone audit, light front page): drawn ahead of time by
+   * tools/build-front-cast.js into one 3 KB picture sheet (4 frames across, one row per pet; same pixels as js/pet-core.js),
+   * kept right here so it never waits behind the engine's downloads. So the conveyor runs at first paint instead of waiting ~23 s for the game engine on a cheap phone. */
+  var CAST = ['pepe', 'doge', 'wojak', 'peepo', 'chud', 'nakamoto', 'bobo', 'lenny'], SHEET = 'data:image/png;base64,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';
+  function castQueue(img) { var out = []; if (!img) return out;
+    CAST.forEach(function (id, k) { var fr = []; for (var f = 0; f < 4; f++) { var c = d.createElement('canvas'); c.width = c.height = 32; c.getContext('2d').drawImage(img, f * 32, k * 32, 32, 32, 0, 0, 32, 32); fr.push(c); }
+      out.push({ fr: fr, tier: k % 4, demo: true }); });
     return out; }
   function short(a) { a = String(a || ''); return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a; }
   function ago(blocks) { var m = Math.max(0, blocks) * 10; return m < 15 ? 'just now' : m < 90 ? '~' + m + ' min ago' : m < 60 * 36 ? '~' + Math.round(m / 60) + ' h ago' : '~' + Math.round(m / 1440) + ' days ago'; }
@@ -99,7 +100,8 @@
   }
   function loop(now) { raf = 0; if (!vis || d.hidden) return; if (now - last >= 66 || !last) draw(now); raf = requestAnimationFrame(loop); }
   function prefill() { /* a full belt on the first paint */ for (var x = 14; x < MX - GAP + 1; x += GAP) { if (!queue.length) break; var q = queue[qi % queue.length]; qi++; riders.push({ q: q, x: x + 34 }); lastOut = q; } }
-  function start() { var cw = cv.clientWidth || 320; W = cw < 520 ? 200 : cw < 900 ? 260 : 320; MX = W - 42; cv.width = W; g.imageSmoothingEnabled = false; queue = castQueue(); if (!queue.length) return; prefill(); t0 = performance.now(); draw(t0);
+  /* index.html sets the same width at first paint (inline script after the canvas): change both together (tools/place-posters-test.js) */
+  function start(img) { var cw = cv.clientWidth || 320; W = cw < 520 ? 200 : cw < 900 ? 260 : 320; MX = W - 42; cv.width = W; g.imageSmoothingEnabled = false; if (!live) queue = castQueue(img); if (!queue.length) return; prefill(); t0 = performance.now(); draw(t0);
     if (still) return;
     if (w.IntersectionObserver) new IntersectionObserver(function (es) { vis = es[es.length - 1].isIntersecting; if (vis && !raf) { last = 0; raf = requestAnimationFrame(loop); } }).observe(cv);
     d.addEventListener('visibilitychange', function () { if (!d.hidden && vis && !raf) { last = 0; raf = requestAnimationFrame(loop); } });
@@ -160,7 +162,7 @@
       if (!items.length) return;
       items = items.slice(0, 16);
       var fresh = items.filter(function (it) { return !shown[it.key]; });
-      if (!live) { live = true; queue = items; qi = 0; riders = riders.filter(function (r) { return r.x < MX - GAP * 2; }); }
+      if (!live) { live = true; queue = items; qi = 0; riders = riders.filter(function (r) { return r.x < MX - GAP * 2; }); if (!started) go(null); }
       else if (fresh.length) { queue = items; qi = 0; }
       items.forEach(function (it) { shown[it.key] = 1; });
       newestBlock = items[0].block;
@@ -175,7 +177,12 @@
   cv.addEventListener('click', function (e) { var r = cv.getBoundingClientRect(), gx = (e.clientX - r.left) * W / r.width, hit = null;
     riders.forEach(function (x) { if (gx >= x.x - 35 && gx <= x.x) hit = x; }); if (hit && hit.q.id) location.href = 'pet.html?id=' + hit.q.id; else if (gx >= MX) location.href = $('heroHatch').href; });
   cv.style.cursor = 'pointer';
-  function boot() { start(); var n = 0, tm = setInterval(function () { if (goLive() || ++n > 400) { clearInterval(tm); setInterval(refresh, 120000); } }, 3000); }
-  if (w.PetCore) boot(); else w.addEventListener('load', boot);
+  /* the page loads this script right after the front page's own markup, before the engine: the conveyor starts as soon as the
+   * sheet is in (a missing sheet still goes live once the engine has drawn the real hatches) */
+  var started = false;
+  function go(img) { if (started) return; started = true; start(img); }
+  function boot() { var img = new Image(); img.onload = function () { go(img); };  img.src = SHEET;
+    var n = 0, tm = setInterval(function () { if (goLive() || ++n > 400) { clearInterval(tm); setInterval(refresh, 120000); } }, 3000); }
+  boot();
   w.V2FrontHero = { live: function () { return live; }, refresh: refresh };
 })();

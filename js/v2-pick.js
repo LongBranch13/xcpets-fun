@@ -30,12 +30,11 @@
   function isFav(id) { var u = U(); return !!(u && u.isKept && u.isKept(id)); }
   function favIds() { var u = U(); return u && u.keptIds ? u.keptIds() : []; }
   function canFav() { var u = U(); return !!(u && u.toggleKeep && u.keptIds); }
-  function toggleFav(id) { var u = U(); if (u && u.toggleKeep) u.toggleKeep(id); }
   /** shelf helpers: keep the order of `list` (items {p}) but only favorites / recent ones */
   function favOf(list) { var F = new Set(favIds()); return list.filter(function (x) { return F.has(x.p.id); }); }
   function recentOf(list) { var R = recent(), at = {}; R.forEach(function (id, i) { at[id] = i; }); return list.filter(function (x) { return x.p.id in at; }).sort(function (a, b) { return at[a.p.id] - at[b.p.id]; }); }
   function match(p, q, spL) { if (!q) return true; q = String(q).toLowerCase().trim().replace(/^#/, ''); if (!q) return true;
-    return String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0 || (spL ? String(spL(p.species) || '') : String(p.species || '')).toLowerCase().indexOf(q) === 0 || (q.length >= 4 && String(p.owner || '').toLowerCase().indexOf(q) === 0); }
+    return String(p.id).indexOf(q) === 0 || String(p.name || '').toLowerCase().indexOf(q) >= 0 || (spL ? String(spL(p.species) || '') : String(p.species || '')).toLowerCase().indexOf(q) >= 0 || /* Dec 6 2026 audit: anywhere in the species name ('rabbit' finds The White Rabbit), like the name */ (q.length >= 4 && String(p.owner || '').toLowerCase().indexOf(q) === 0); }
 
   /* one-search (Nov 24 2026, Evan: "there seem to be 2 search windows, and entering a pet id shows it registers ... but the pet doesn't show up
    * at the top or at all"). The date / opponent side used to have the picker's search box AND a separate "Look up a mate" box. The lookup loaded
@@ -103,7 +102,10 @@
   function attrs(c, sel, cls) { var p = c.p, why = c.why || '';
     return '<button type="button" class="pk2-c' + (cls || '') + ' t' + (p.tier | 0) + (sel ? ' on' : '') + (why ? ' no' : '') + '" data-pk2="' + esc(c.key || p.id) + '" data-pk2id="' + p.id + '"' + (why ? ' aria-disabled="true"' : '') +
       ' aria-pressed="' + !!sel + '" title="' + esc('#' + p.id + ' ' + (p.name || '') + (why ? ' · ' + why : '')) + '">'; }
-  function star(c) { var p = c.p; return c.noStar || !canFav() ? '' : '<button type="button" class="pk2-star' + (isFav(p.id) ? ' on' : '') + '" data-pk2star="' + p.id + '" aria-pressed="' + isFav(p.id) + '" aria-label="' + (isFav(p.id) ? 'Unstar' : 'Star') + ' #' + p.id + ' as a favorite">' + (isFav(p.id) ? '★' : '☆') + '</button>'; }
+  /* picker-no-star (Dec 7 2026, Jake on the fight picker: "its allowing me to star and unstar pets on this screen"): a picker card only picks.
+   * The ☆ button (the My Pets favorite: never discarded) sat on every card, so a tap near its corner starred or unstarred a pet instead of
+   * picking it. Starring now lives only in My Pets and on the pet card; a picker shows a starred pet's ★ as a plain mark, never a button. */
+  function star(c) { var p = c.p; return c.noStar || !canFav() || !isFav(p.id) ? '' : '<span class="pk2-star on" aria-label="Favorite" title="★ Favorite (star or unstar it in My Pets)">★</span>'; }
   function card(c, sel, mode) {
     var p = c.p, why = c.why || '';
     if (mode === 'list') return '<div class="pk2-cw">' + attrs(c, sel, ' pk2-row') + '<span class="pk2-sp" data-pk2sp="' + p.id + '"></span><span class="pk2-rt">' +
@@ -176,7 +178,6 @@
     var al = el.querySelector('[data-pk2alert]'); if (al) al.onclick = function () { if (cfg.onAlert) cfg.onAlert(); };
     el.querySelectorAll('[data-pk2slot]').forEach(function (b) { b.onclick = function (e) { if (e.target.closest('[data-pk2clear]')) return; if (b.getAttribute('aria-disabled')) return; if (cfg.onSlot) cfg.onSlot(b.dataset.pk2slot); }; });
     el.querySelectorAll('[data-pk2clear]').forEach(function (b) { var go = function (e) { e.stopPropagation(); e.preventDefault(); if (cfg.onClear) cfg.onClear(b.dataset.pk2clear); }; b.onclick = go; b.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') go(e); }; });
-    el.querySelectorAll('[data-pk2star]').forEach(function (b) { b.onclick = function () { toggleFav(+b.dataset.pk2star); var on = isFav(+b.dataset.pk2star); b.classList.toggle('on', on); b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', String(on)); }; });
     el.querySelectorAll('[data-pk2view]').forEach(function (b) { b.onclick = function () { set(KV, b.dataset.pk2view); redraw(); }; });
     sides.forEach(function (sd) { var side = sd[0], x = sd[1], box = el.querySelector('.pk2-pick[data-pk2side="' + side + '"]'); if (!box) return;
       box.querySelectorAll('[data-pk2shelf]').forEach(function (b) { b.onclick = function () { x.st.q = ''; x.st.n = per; if (cfg.onShelf) cfg.onShelf(b.dataset.pk2shelf, side || null); }; });
@@ -252,7 +253,7 @@
     '.pk2-nm{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk2-id{color:#b9b0d6}.pk2-st{font-family:"Press Start 2P",monospace;font-size:8px;color:#9fe8ff;line-height:1.5}.pk2-ln{color:#d9d2f0;font-size:11px;max-width:100%;overflow-wrap:anywhere}' +
     '.pk2-why{color:#ff9a9a;font-weight:700;font-size:11px}.pk2-ok{font-family:"Press Start 2P",monospace;font-size:7px;color:#140f24}' +
     '.pk2-tag{font-size:10px;font-weight:700;background:#4b3f7a;padding:1px 3px;max-width:100%;overflow-wrap:anywhere}.pk2-tag.me{background:#4fd18b;color:#0d1a12}' +
-    '.pk2-star{position:absolute;top:2px;right:2px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;color:#c9bff0;font-size:18px;cursor:pointer;text-shadow:1px 1px 0 #000}.pk2-star.on{color:#ffd166}' +
+    '.pk2-star{position:absolute;top:2px;right:2px;width:22px;height:22px;display:flex;align-items:center;justify-content:center;color:#c9bff0;font-size:15px;pointer-events:none;text-shadow:1px 1px 0 #000}.pk2-star.on{color:#ffd166}' +
     '.pk2-more{display:block;width:100%;margin-top:8px;min-height:44px;background:#1e1638;border:2px solid #4b3f7a;color:#ffd166;font-family:"Press Start 2P",monospace;font-size:9px;cursor:pointer}' +
     '.pk2-empty{grid-column:1/-1;margin:0;padding:14px;text-align:center;border:2px dashed #4b3f7a;color:#c9bff0}' +
     '.pk2-go{display:inline-block;margin:8px 0 0;padding:6px 12px;border:2px solid #1a0d1f;background:#ffd84a;color:#1a0d1f;font-weight:700;text-decoration:none;box-shadow:3px 3px 0 #1a0d1f}' +

@@ -157,6 +157,17 @@
       rc: ['Eb3 T', 'B2 o', 'C3 t', 'G2 7'], Rc2: ['Ab2 T', 'G2 7'],
       R: ['G4 - - - Bb4 -', 'Ab4 - - - F4 -', 'G4 - - - Eb4 -', 'D4 - - - B3 -'], Ra: ['C5 - - Ab4 Eb4 C4', 'D4 - F4 - B4 -'],
       oc: 'G2 7', O: 'D4 - - - B3 -' },
+    // Place song (Dec 6 2026, art/sound audit "boss theme in raids"; Jake: keep today's music, add to it). Not in the playlist: the Raid page
+    // plays it on arrival, then the playlist goes on. Written here for this game: D minor, the boss wakes up and the crowd charges.
+    'boss-wake': { title: 'The Boss Wakes', genre: '8-bit', bpm: 160, meter: 8, duty: 0.5, lift: 1, // raid boss, D minor, 4/4
+      ic: ['D2 t', 'D2 t', 'Bb2 T', 'A2 7'], I: ['. . . . . . . .', 'D4 . D4 . D4 . D4 D4', 'F4 - - - E4 - - -', 'C#4 - - - A3 - - -'],
+      ac: ['D3 t', 'Bb2 T', 'C3 T', 'A2 7'], Ac2: ['G2 t', 'A2 7'],
+      A: ['D4 - F4 - A4 - D5 -', 'D5 - C5 Bb4 F4 - D4 -', 'E4 - G4 - C5 - E5 -', 'C#5 - - - A4 - E4 -'], Aa: ['G4 - Bb4 - D5 - Bb4 G4', 'A4 - - - C#5 - E5 -'],
+      bc: ['Bb2 T', 'F2 T', 'G2 t', 'A2 7'], Bc2: ['G2 t', 'A2 7'],
+      B: ['F5 - - D5 Bb4 - F4 -', 'C5 - - A4 F4 - C5 -', 'D5 - Bb4 G4 D4 - G4 Bb4', 'A4 - - - - - C#5 -'], Ba: ['Bb4 - D5 - G5 - F5 D5', 'E5 - - - C#5 - A4 -'],
+      rc: ['G2 t', 'D3 t', 'Eb3 T', 'A2 7'], Rc2: ['Bb2 T', 'A2 7'],
+      R: ['G4 - - - Bb4 - - -', 'F4 - - - A4 - - -', 'G4 - - - Bb4 - Eb5 -', 'E4 - - - C#4 - - -'], Ra: ['D5 - C5 Bb4 G4 - Bb4 D5', 'C#5 - - - - - - -'],
+      oc: 'A2 7', O: 'A3 - - - C#4 - E4 -' },
     // New electronic tracks: 16 sixteenths per bar (div 4). Melodies written for this game, not borrowed.
     'night-market': { title: 'Night Market', genre: 'Drum and bass', bpm: 174, meter: 16, div: 4, duty: 0.25, lift: 0, kit: 'dnb', bass: 'reese', pump: 0.22, pad: 0.028, arpEvery: 2, arpV: 0.016, counter: false,
       ic: ['F#2 t', 'F#2 t', 'C#2 s', 'C#2 7'],
@@ -617,31 +628,48 @@
     var ov = remain < xf + 0.35 ? Math.max(0.4, remain * 0.5) : xf;
     return { overlap: ov, delay: Math.max(0, remain - ov), startNow: false };
   }
+  // Place songs (Dec 6 2026, Jake: "I like the music we have but you can add to it"). On top of the playlist, never instead of it:
+  // arriving at a place plays its song once (at most every 30 minutes per place), then the playlist goes on from where it was.
+  // A place with no song for the chosen style just keeps the playlist. Pages in the same place carry the song on.
+  var PLACES = {
+    cemetery: { name: 'Cemetery', chip: 'crypt', chill: 'cemetery' },
+    raid: { name: 'Raid', chip: 'boss-wake', chill: null },
+    fight: { name: 'Circus', chip: 'arena-chip', chill: 'arena' },
+    play: { name: 'My Pets', chip: 'yard', chill: 'yard' }
+  };
+  /** placeOf(body attrs) -> place id or null. */
+  function placeOf(v2page, split) { var p = String(v2page || ''), q = String(split || ''); if (/^cemetery/.test(p)) return 'cemetery'; return PLACES[q] ? q : null; }
+  function placeSong(place, style) { var P = PLACES[place]; return P ? P[style === 'chill' ? 'chill' : 'chip'] || null : null; }
   // path is ignored: every page shares the playlist. Returns the first song of that lane.
   function pickTrack(path, style) { void path; return playlistFor(style)[0]; }
 
-  var api = { render: render, pickTrack: pickTrack, tracks: Object.keys(TRACKS), chipTracks: Object.keys(CHIP), playlist: PLAYLIST, playlistFor: playlistFor, trackMeta: trackMeta, songLength: songLength, bodyLength: bodyLength, advance: advance, crossfadePlan: crossfadePlan, FADE: FADE_S, XFADE: XFADE_S };
+  var api = { render: render, pickTrack: pickTrack, tracks: Object.keys(TRACKS), chipTracks: Object.keys(CHIP), playlist: PLAYLIST, playlistFor: playlistFor, trackMeta: trackMeta, songLength: songLength, bodyLength: bodyLength, advance: advance, crossfadePlan: crossfadePlan, places: PLACES, placeOf: placeOf, placeSong: placeSong, FADE: FADE_S, XFADE: XFADE_S };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   // ---- browser player: songs play back to back. sessionStorage keeps the song and the position across navigations. ----
   var SS = 'xcpets.music.cursor';
-  var ctx = null, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0, arming = 0;
+  var ctx = null, shared = false, src = null, srcGain = null, srcKey = '', gain = null, cache = {}, curI = 0, startOffset = 0, startedAt = 0, tick = 0, gen = 0, follower = null, followTimer = 0, arming = 0;
   api.LEVELS = { low: 0.18, med: 0.35, high: 0.55 };
   api.VOLUME = 0.35;
   api.style = 'chip';
   api.onTrack = null;
+  /* place songs (see PLACES): while placeK is set the player's list is that one song and the playlist's own cursor is left alone */
+  var placeK = null, placeAt = null, placePos0 = 0, PLACED = 'xcpets.music.placed';
+  function listNow() { return placeK ? [placeK] : playlistFor(api.style); }
   function lane() { return api.style === 'chill' ? 'chill' : 'chip'; }
-  function loadCursors() { try { return JSON.parse(root.sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
-  function saveCursors(all) { try { root.sessionStorage.setItem(SS, JSON.stringify(all)); } catch (e) {} }
+  function loadCursors() { try { return JSON.parse((/** @type {any} */ (root)).sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
+  function saveCursors(all) { try { (/** @type {any} */ (root)).sessionStorage.setItem(SS, JSON.stringify(all)); } catch (e) {} }
   function heardPos() { if (!ctx || !src) return startOffset; return startOffset + Math.max(0, ctx.currentTime - startedAt); }
   function saveNow() {
     if (follower && ctx && ctx.currentTime >= follower.when - 0.03) adoptFollower(gen, true);
     var all = loadCursors();
     var live = ctx && ctx.state === 'running' && gain && gain.gain.value > 0.02;
+    if (placeK) all.place = { k: placeK, pos: heardPos(), t: live ? Date.now() : 0 }; else
     all[lane()] = { i: curI, pos: heardPos(), t: live ? Date.now() : 0 };
     saveCursors(all);
   }
   function resolveCursor(style) {
+    if (placeK) return { i: 0, pos: placePos0 };
     var all = loadCursors(), c = all[style === 'chill' ? 'chill' : 'chip'] || { i: 0, pos: 0, t: 0 };
     var pos = +c.pos || 0, gap = c.t ? (Date.now() - c.t) / 1000 : 0;
     if (gap > 0 && gap < 20) pos += gap;
@@ -672,7 +700,7 @@
   /* Dec 3 2026 (tap robot: pressing 🔊 Sound and music froze the page 4 s at phone speed): a song is synthesized sample by sample (render),
    * ~1 s of main-thread work per song on a fast machine. It now runs in a Worker built from this same file (the file has no page work at
    * load), and the page plays the song when it arrives. No Worker (old browser, file://): rendered here a moment later, as before. */
-  var SELF_URL = (function () { try { var cs = root.document && root.document.currentScript; return cs && cs.src || ''; } catch (e) { return ''; } })(), wk = null, wkN = 0, wkCb = {};
+  var SELF_URL = (function () { try { var cs = (/** @type {any} */ (root)).document && (/** @type {any} */ (root)).document.currentScript; return cs && cs.src || ''; } catch (e) { return ''; } })(), wk = null, wkN = 0, wkCb = {};
   function worker() { if (wk !== null) return wk; wk = false;
     try { if (SELF_URL && typeof root.Worker === 'function') { wk = new root.Worker(SELF_URL);
       wk.onmessage = function (e) { var d = e.data || {}, cb = wkCb[d.id]; delete wkCb[d.id]; if (cb) cb(d.r || null); };
@@ -699,8 +727,8 @@
     return { src: s, g: g, when: t, offset: off };
   }
   function scheduleFollower(token) {
-    if (!ctx || !src || token !== gen) return;
-    var list = playlistFor(api.style), ni = (curI + 1) % list.length, nk = list[ni];
+    if (!ctx || !src || token !== gen || placeK) return; /* a place song ends on its own fade, then the playlist comes back (leavePlace) */
+    var list = listNow(), ni = (curI + 1) % list.length, nk = list[ni];
     function planNow() {
       if (token !== gen || !src || !ctx) return null;
       return api.crossfadePlan(src.buffer.duration, startOffset + Math.max(0, ctx.currentTime - startedAt), api.XFADE);
@@ -726,14 +754,14 @@
     if (followTimer) { clearTimeout(followTimer); followTimer = 0; }
     var prev = src, prevG = srcGain, f = follower; follower = null;
     src = f.src; srcGain = f.g; curI = f.i; startOffset = f.offset || 0; startedAt = f.when;
-    srcKey = playlistFor(api.style)[curI];
+    srcKey = listNow()[curI];
     if (prev && prev !== src) { prev.onended = function () { dropGain(prevG); killSrc(prev); }; }
     if (!fromSave) saveNow();
     emit();
     scheduleFollower(token);
   }
   function arm(i, offset, fade) {
-    var list = playlistFor(api.style);
+    var list = listNow();
     i = ((i % list.length) + list.length) % list.length;
     var key = list[i], token = ++gen;
     haltSource();
@@ -742,14 +770,14 @@
   }
   function play(r, i, offset, fade, token) {
     if (!ctx) return;
-    var list = playlistFor(api.style), buf = makeBuf(r), off = Math.max(0, offset || 0);
+    var list = listNow(), buf = makeBuf(r), off = Math.max(0, offset || 0);
     if (off > buf.duration - 0.12) { arm((i + 1) % list.length, Math.max(0, off - buf.duration), fade); return; }
     var node = spawn(buf, off, ctx.currentTime, false, api.XFADE);
     src = node.src; srcGain = node.g; startOffset = off; startedAt = ctx.currentTime;
     src.onended = function () {
       if (token !== gen) return;
       if (follower) { adoptFollower(token, false); return; }
-      if (src === this) arm(i + 1, 0, true);
+      if (src === this) { if (placeK) leavePlace(true); else arm(i + 1, 0, true); }
     };
     gain.gain.cancelScheduledValues(ctx.currentTime);
     if (fade) { gain.gain.setValueAtTime(Math.max(0.0001, api.VOLUME * 0.45), ctx.currentTime); gain.gain.setTargetAtTime(api.VOLUME, ctx.currentTime, 0.08); }
@@ -758,7 +786,7 @@
     scheduleFollower(token);
   }
   api.current = function () {
-    var list = playlistFor(api.style);
+    var list = listNow();
     var i = src ? curI : resolveCursor(api.style).i;
     i = ((i % list.length) + list.length) % list.length;
     var m = trackMeta(list[i]); m.index = i; m.total = list.length; return m;
@@ -776,14 +804,15 @@
   };
   api.skip = function (dir) {
     if (!ctx) return api.start();
-    var list = playlistFor(api.style), i = curI + (dir < 0 ? -1 : 1);
+    var list = listNow(), i = curI + (dir < 0 ? -1 : 1);
     if (i < 0) i = list.length - 1;
     arm(i, 0, true);
     return true;
   };
   api.start = function () {
     var AC = root.AudioContext || root.webkitAudioContext; if (!AC) return false;
-    if (!ctx) { ctx = new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
+    /* one sound engine (Dec 4 2026): music shares the page's one AudioContext (V2Sound), so iPhones never hold two */
+    if (!ctx) { var sc = root.V2Sound && root.V2Sound.ctx && root.V2Sound.ctx(); shared = !!sc; ctx = sc || new AC(); gain = ctx.createGain(); gain.gain.value = 0; gain.connect(ctx.destination); }
     if (ctx.state === 'suspended') ctx.resume();
     if (!src && !arming) { var c = resolveCursor(api.style); arm(c.i, c.pos, false); }
     else if (!src) { gain.gain.cancelScheduledValues(ctx.currentTime); gain.gain.setTargetAtTime(api.VOLUME, ctx.currentTime, 0.4); }
@@ -800,8 +829,30 @@
     if (follower) { killSrc(follower.src); dropGain(follower.g); follower = null; }
     gain.gain.cancelScheduledValues(ctx.currentTime);
     gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
-    root.setTimeout(function () { if (ctx && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900);
+    root.setTimeout(function () { if (ctx && !shared && gain.gain.value < 0.01 && ctx.state === 'running') ctx.suspend(); }, 900); /* a shared engine keeps running for the game's effects */
   };
+  /* place songs: chosen when the music starts on a page; Prev/Next or a style change goes back to the playlist */
+  function placeHere() { var b = (/** @type {any} */ (root)).document && (/** @type {any} */ (root)).document.body; return b ? placeOf(b.getAttribute('data-v2page'), b.getAttribute('data-split')) : null; }
+  function choosePlace() {
+    var place = placeHere(), key = place && placeSong(place, api.style); if (!key || api.placeSongs === false) return;
+    var all = loadCursors(), pc = all.place, now = Date.now(), gap = pc && pc.t ? (now - pc.t) / 1000 : 1e9;
+    if (pc && pc.k === key && gap < 20 && pc.pos + gap < songLength(key) - 0.5) { placeK = key; placeAt = place; placePos0 = pc.pos + gap; return; } /* same place, next page: carry on */
+    var seen = {}; try { seen = JSON.parse((/** @type {any} */ (root)).sessionStorage.getItem(PLACED)) || {}; } catch (e) { seen = {}; }
+    if (seen[place] && now - seen[place] < 30 * 60000) return;
+    var main = playlistFor(api.style), c = resolveCursor(api.style); if (main[c.i] === key) return; /* the playlist is already on that song */
+    seen[place] = now; try { (/** @type {any} */ (root)).sessionStorage.setItem(PLACED, JSON.stringify(seen)); } catch (e) { }
+    placeK = key; placeAt = place; placePos0 = 0;
+  }
+  function leavePlace(fade) { if (!placeK) return; saveNow(); var all = loadCursors(); delete all.place; saveCursors(all); placeK = null; placeAt = null; haltSource();
+    var c = resolveCursor(api.style); arm(c.i, c.pos, fade); }
+  api.placeSongs = true;
+  api.place = function () { return placeK ? { place: placeAt, name: PLACES[placeAt].name, key: placeK } : null; };
+  (function (start0, cur0, skip0, style0) {
+    api.start = function () { if (!src && !arming && !placeK) choosePlace(); return start0.apply(this, arguments); };
+    api.current = function () { if (!placeK) return cur0.apply(this, arguments); var m = trackMeta(placeK); m.genre = PLACES[placeAt].name + ' song'; m.place = placeAt; m.index = 0; m.total = 0; return m; };
+    api.skip = function (dir) { if (placeK && ctx) { leavePlace(false); return; } return skip0.apply(this, arguments); };
+    api.setStyle = function (st) { if (placeK && ctx) { saveNow(); placeK = null; placeAt = null; haltSource(); } return style0.apply(this, arguments); };
+  })(api.start, api.current, api.skip, api.setStyle);
   root.addEventListener('pagehide', saveNow);
   root.addEventListener('visibilitychange', function () { if (root.document && root.document.visibilityState === 'hidden') saveNow(); });
   root.XCMusic = api;

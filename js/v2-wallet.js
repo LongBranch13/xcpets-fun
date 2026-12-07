@@ -28,7 +28,7 @@
   function inCasa() { try { return !!(win.casaTookan && win.casaTookan.isCasaTookan); } catch (e) { return false; } }
   var CASA_MISS = 'Casa Tookan did not give this page its wallet yet. Unlock your casa, fully close and reopen Casa Tookan, then open XCPETS from Browse \u203a Apps (or type xcpets.fun/play.html) and tap Connect Casa Tookan again.';
   /** label(): the wallet name for page copy: 'Casa Tookan' inside Casa Tookan, else 'XCP Wallet' (all XCP Wallet copy unchanged) */
-  function label() { if (wallet && wallet.w && wallet.w.label) return wallet.w.label; /* wallet-name (Nov 1 2026): the connected wallet's own name (XCP Wallet / Casa Tookan / Horizon Wallet) */ var k = get(PROV_KEY) === 'wonder' && wonderHere() ? 'wonder' : win.xcpwallet ? 'xcpwallet' : casa() ? 'webxcp' : wonderHere() ? 'wonder' : get(PROV_KEY); return k === 'webxcp' ? 'Casa Tookan' : k === 'horizon' ? 'Horizon Wallet' : k === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet'; }
+  function label() { if (wallet && wallet.w && wallet.w.label) return wallet.w.label; /* wallet-name (Nov 1 2026): the connected wallet's own name (XCP Wallet / Casa Tookan / Horizon Wallet) */ var k = get(PROV_KEY) === 'wonder' && wonderHere() ? 'wonder' : win.xcpwallet ? 'xcpwallet' : casa() ? 'webxcp' : wonderHere() ? 'wonder' : get(PROV_KEY); if (!k) return 'wallet'; /* wallet-audit (Dec 3 2026, Jake's phone sheet said "Connect XCP Wallet"): no wallet in this page and none used before = say "wallet", never a name this device may not be able to run */ return k === 'webxcp' ? 'Casa Tookan' : k === 'horizon' ? 'Horizon Wallet' : k === 'wonder' ? 'Wonder Wallet' : 'XCP Wallet'; }
   function isCasa() { return label() === 'Casa Tookan'; }
   function waitForXcp(ms) {
     return new Promise(function (resolve) {
@@ -42,14 +42,15 @@
   }
   var WONDER = 'https://wonder-wallet.com';
   var NOT_FOUND = 'No wallet found. Use the XCP Wallet or Wonder Wallet Chrome extension, or open xcpets.fun in the Casa Tookan app.';
-  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet</a> or <a href="' + WONDER + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
+  var NOT_FOUND_PHONE = 'No wallet in this browser. On a phone, open xcpets.fun in the Casa Tookan app to sign, or plan your burns here and sign them on your computer. XCP Wallet and Wonder Wallet are Chrome extensions for computers.';
+  function NotFound() { if (inCasa() && !win.xcpwallet) { var c = new Error(CASA_MISS); c.notFound = true; c.casaMiss = true; return c; } var wy = ways(); if (wy.phone) { var p = new Error(NOT_FOUND_PHONE); p.notFound = true; p.html = 'No wallet in this browser. On a phone, <a href="' + wy.casa + '">open xcpets.fun in the Casa Tookan app</a> to sign, or plan your burns here and sign them on your computer. XCP Wallet and Wonder Wallet are Chrome extensions for computers.'; return p; } var e = new Error(NOT_FOUND); e.notFound = true; e.html = 'No wallet found. Use the <a href="' + STORE + '" target="_blank" rel="noopener">XCP Wallet</a> or <a href="' + WONDER + '" target="_blank" rel="noopener">Wonder Wallet</a> Chrome extension (then refresh), or open xcpets.fun in the Casa Tookan app.'; return e; }
   /* hotfix-chain (2026-10-14): keep the wallet's real reason. Wallet.errMsg maps -32603 to a bare 'Wallet error.' and drops e.message
    * (e.g. 'txn-mempool-conflict' / 'bad-txns-inputs-missingorspent'); show both. */
   /* wallet-unlock (2026-10-22): XCP Wallet answers 4100 when it is locked (or this site is not connected). Say plainly what to do. */
   var UNLOCK = 'Unlock XCP Wallet to continue. It is locked (or this site is not connected): click again and unlock it in the XCP Wallet window that opens (it may be behind this window).';
   var CASA_4100 = 'Casa Tookan says this is not the active casa\'s address. Switch back to the casa you connected with, or tap Reconnect.';
   /* wallet-name: wallet error text names the wallet in use (rjs/wallet.js messages say XCP Wallet) */
-  function errText(e) { var s = errText0(e), L = label(); return L !== 'XCP Wallet' ? String(s).replace(/XCP Wallet/g, L) : s; }
+  function errText(e) { var s = errText0(e), L = label(); return L !== 'XCP Wallet' && L !== 'wallet' ? String(s).replace(/XCP Wallet/g, L) : s; }
   function errText0(e) { if (!e) return 'Wallet request failed.'; if (e.code === 4100) return (isCasa() ? CASA_4100 : UNLOCK) + ' [code 4100]'; if (!e.code) return e.message || String(e); var m = Wallet.errMsg(e), raw = e.message || (e.data && (e.data.message || JSON.stringify(e.data))) || '';
     return m + (raw && m.indexOf(raw) < 0 ? ' (wallet said: ' + raw + ')' : '') + ' [code ' + e.code + ']'; }
   /* burn-wait-confirm (2026-10-26, PREVIEW): the only usable coin is the unconfirmed change of the player's last burn. XCP Wallet's input check
@@ -57,7 +58,7 @@
    * Continue re-checks for confirmed coins; 'Try anyway' (V2Wallet.allowUnconfirmedOnce) runs the old inputs_set + allow_unconfirmed_inputs path once. */
   var CONFIRM_NOTE = 'Your last burn is still confirming. Wait about one block (~10 min) and press Continue. Tip: keep a few separate small BTC coins to burn several times per block.';
   function confirmErr(raw) { var e = new Error(CONFIRM_NOTE); e.waitConfirm = true; e.confirmNote = true; e.retry = false; if (raw) e.raw = raw; return e; }
-  function noteHtml(buttons) { injectNoteCss(); return '<div class="bwc-note" role="status"><div class="bwc-h">\u23f3 STILL CONFIRMING</div><div class="bwc-t">Your last burn is still confirming. Wait about one block (~10 min) and press Continue.</div><div class="bwc-tip">Tip: keep a few separate small BTC coins to burn several times per block.</div>' + (buttons ? '<div class="bwc-b"><button type="button" class="bwc-go">Continue</button> <a href="#" class="bwc-try">Try anyway</a></div>' : '') + '</div>'; }
+  function noteHtml(buttons) { injectNoteCss(); return '<div class="bwc-note" role="status"><div class="bwc-h">\u23f3 STILL CONFIRMING</div><div class="bwc-t">Your last burn is still confirming. Wait about one block (~10 min) and press Continue.</div><div class="bwc-tip">Tip: keep a few separate small BTC coins to burn several times per block.</div>' + (buttons ? '<div class="bwc-tip">Waiting a long time? <b>Try anyway</b> builds this burn on the waiting one and pays enough network fee for both to confirm.</div>' : '') + '' + (buttons ? '<div class="bwc-b"><button type="button" class="bwc-go">Continue</button> <a href="#" class="bwc-try">Try anyway</a></div>' : '') + '</div>'; }
   function injectNoteCss() { var doc = win && win.document; if (!doc || !doc.head || doc.getElementById('bwc-css')) return; var st = doc.createElement('style'); st.id = 'bwc-css';
     st.textContent = '.bwc-note{display:block;margin:8px 0;padding:10px 12px;background:#141a2e;border:3px solid #ffd166;box-shadow:4px 4px 0 #000;color:#f4f4f4;text-align:left;image-rendering:pixelated;max-width:100%;box-sizing:border-box}'
       + '.bwc-h{font-family:"Press Start 2P",monospace;font-size:10px;color:#ffd166;margin-bottom:8px;letter-spacing:1px}.bwc-t{font-size:14px;line-height:1.5}.bwc-tip{font-size:12px;line-height:1.5;opacity:.8;margin-top:6px}'
@@ -70,7 +71,7 @@
   /* hotfix-chain: chained burns. The compose node does not see our own just-broadcast (unconfirmed) burns, so burn 3 could be built on an
    * input that burn 1 or 2 already spent -> the wallet's broadcast is rejected as a double-spend ('Wallet error.'). We remember every input we
    * spent this session and pass exclude_utxos; if that leaves no confirmed input, we spend the previous burn's change with inputs_set. */
-  var spent = [], lastChange = null, SPENT_MS = 3 * 3600e3;
+  var spent = [], lastChange = null, SPENT_MS = 48 * 3600e3, SPENT_FREE_MS = 3 * 3600e3; /* money-path #8 (Dec 3 2026): a cheap burn can wait many hours. A spent coin is kept until its burn confirms or mempool.space no longer knows it (gone); 3 h only for coins with no tracked tx, 48 h as the last resort */
   function rd(h, o, n) { return h.slice(o * 2, (o + n) * 2); }
   function le(hex) { return hex.match(/../g).reverse().join(''); }
   function decodeTx(hex) {
@@ -84,16 +85,21 @@
   /* hotfix-compose (2026-10-15): exclusions are only for OUR still-unconfirmed burns. Drop an entry once its burn is confirmed (tracker), after 3 h,
    * and keep at most MAX_EX so the compose URL stays short; chainClear() wipes them after a failed compose. */
   var MAX_EX = 30, CHAIN_CAP = 20; /* feed-chain (2026-10-27): our own burns may chain on their unconfirmed change up to 20 in a row (Bitcoin's ancestor limit is 25) */
+  /* a tracked burn mempool.space has not known for 30+ min (goneAt) is gone: its coins are free again */
+  function goneTx() { var o = {}, t = Date.now(); try { tracker.list().forEach(function (x) { if (x.status !== 'confirmed' && x.goneAt && t - x.goneAt > 30 * 60e3) o[x.txid] = 1; }); } catch (e) { } return o; }
   function confirmedTx() { var o = {}; try { tracker.list().forEach(function (x) { if (x.status === 'confirmed') o[x.txid] = 1; }); } catch (e) { }
     /* fix (2026-10-17): the tracker is never polled, so also treat any burn already in the confirmed chain rows as confirmed (the pending count used to clear only after 3 h) */
     try { ((window.V2Mock && V2Mock.state().rows) || []).forEach(function (r) { if (r && r.tx_hash) o[r.tx_hash] = 1; }); } catch (e) { } return o; }
-  function live() { var t = Date.now(), c = confirmedTx(); spent = spent.filter(function (x) { return t - x.at < SPENT_MS && !(x.tx && c[x.tx]); }).slice(-MAX_EX);
-    if (lastChange && (t - lastChange.at >= SPENT_MS || c[lastChange.u.split(':')[0]])) lastChange = null; return spent.map(function (x) { return x.u; }); }
+  function live() { var t = Date.now(), c = confirmedTx(), g = goneTx(); spent = spent.filter(function (x) { return t - x.at < (x.tx ? SPENT_MS : SPENT_FREE_MS) && !(x.tx && (c[x.tx] || g[x.tx])); }).slice(-MAX_EX);
+    if (lastChange && (t - lastChange.at >= SPENT_MS || c[lastChange.u.split(':')[0]] || g[lastChange.u.split(':')[0]])) lastChange = null; return spent.map(function (x) { return x.u; }); }
   function chainClear() { spent = []; lastChange = null; saveSpent(); }
   /* build 2 (2026-10-16): the spent-input list survives a reload (per network + address) so Continue after a reload does not rebuild on spent inputs */
   var spentAddr = null; function spentKey(a) { return 'xcpets-v2-spent-' + NET + '-' + a; }
   function saveSpent() { if (!spentAddr) return; try { if (spent.length || lastChange) store.setItem(spentKey(spentAddr), JSON.stringify({ spent: spent, lastChange: lastChange })); else store.removeItem(spentKey(spentAddr)); } catch (e) { } }
   function loadSpent(a) { if (spentAddr === a) return; spentAddr = a; try { var o = JSON.parse(store.getItem(spentKey(a)) || 'null'); if (o && Array.isArray(o.spent)) { var have = {}; spent.forEach(function (x) { have[x.u] = 1; }); o.spent.forEach(function (x) { if (x && x.u && !have[x.u]) spent.push(x); }); if (!lastChange && o.lastChange) lastChange = o.lastChange; } } catch (e) { } live(); saveSpent(); }
+  function unconfCoin(addr) { return withTimeout(F(CFG.mempoolApi + '/address/' + encodeURIComponent(addr) + '/utxo').then(function (r) { if (!r || !r.ok) return null; return r.json().then(function (u) { return Array.isArray(u) ? u.some(function (x) { return x && x.status && x.status.confirmed === false; }) : null; }); }), 8000, 'utxo read timed out').catch(function () { return null; }); }
+  function waitOrFee(addr, e, friendly) { if (ownWaiting()) return Promise.reject(confirmErr()); return unconfCoin(addr).then(function (u) { throw u === false ? friendly(e) : confirmErr(); }); }
+  function ownWaiting() { if (pendingChain() > 0) return true; try { var M = win.V2Mock || (typeof window !== 'undefined' ? window.V2Mock : null); return !!(M && M.myPending && M.myPending(spentAddr || undefined).length); } catch (e) { return false; } }
   function pendingChain() { live(); var o = {}; spent.forEach(function (x) { if (x.tx) o[x.tx] = 1; }); return Object.keys(o).length; }
   function noteSent(res, txid) {
     try { var d = decodeTx(res.rawtransaction), t = Date.now(); d.ins.forEach(function (u) { spent.push({ u: u, at: t, tx: txid }); });
@@ -127,15 +133,39 @@
     x.signAndBroadcast = retry(sb); x.signMessage = retry(sm); return x;
   }
   /* casatookan-wallet: Casa Tookan signs, the site broadcasts (POST mempool /tx, like the inscribe flow). 30 s limit; a timeout may still have sent it. */
+  /* lost-broadcast (Dec 3 2026, wallet audit): a send that timed out or got no answer may still have reached the network, and a Retry then built
+   * and signed a SECOND burn. The page holds the very tx the player approved, so it works out that tx's id, asks mempool.space for it, and sends
+   * the same signed tx once more (the same tx twice is harmless: the network keeps one; "already in the mempool / chain" counts as sent).
+   * Only when that still can't be settled does it stop with e.maybeSent = txid: send0 puts that tx on the waiting list (maybe), so the check
+   * before signing counts it and the player sees it, and pollPending drops it once it never showed up. A plain refusal stays "Nothing was sent". */
+  var MAYBE_MSG = 'Broadcasting did not answer, so this burn may still have been sent. It is on your waiting list: check your address on mempool.space before trying again.';
+  function postTx(hex) { return F(CFG.mempoolApi + '/tx', { method: 'POST', body: hex }).then(function (r) { return r.text().then(function (t) { t = String(t || '').trim();
+      if (!r.ok) { var e = new Error('The network refused the signed transaction (' + (t || 'HTTP ' + r.status) + '). Nothing was sent.'); e.refused = true; throw e; } return t; }); }); }
+  function alreadyThere(m) { return /already in (the )?(block ?chain|mempool)|txn-already-(known|in-mempool)|transaction already exists/i.test(String(m || '')); }
+  function txSeen(id) { return withTimeout(F(CFG.mempoolApi + '/tx/' + id + '/status').then(function (r) { return !!(r && r.ok); }), 10000, 'status timed out').catch(function () { return false; }); }
+  function maybeErr(id) { var e = new Error(MAYBE_MSG); e.maybeSent = id || true; e.timeout = true; return e; }
   function broadcast(hex) {
     if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
-    return withTimeout(F(CFG.mempoolApi + '/tx', { method: 'POST', body: hex }).then(function (r) { return r.text().then(function (t) { t = String(t || '').trim();
-      if (!r.ok) throw new Error('The network refused the signed transaction (' + (t || 'HTTP ' + r.status) + '). Nothing was sent.'); return t; }); }),
-      30000, 'Broadcasting did not answer in 30 s. The transaction may still have been sent: check your address on mempool.space before trying again.');
+    var idP = Wallet._txidOf ? Promise.resolve().then(function () { return Wallet._txidOf(hex); }).catch(function () { return null; }) : Promise.resolve(null);
+    function once() { return withTimeout(postTx(hex), 30000, 'Broadcasting did not answer in 30 s.'); }
+    return once().catch(function (e) {
+      if (e && e.refused && !alreadyThere(e.message)) throw e; /* a real refusal: nothing was sent */
+      return idP.then(function (id) {
+        if (e && e.refused) { if (id) return id; throw e; } /* "already in the mempool": it went out */
+        if (!id) throw maybeErr(null);
+        return txSeen(id).then(function (seen) { if (seen) return id;
+          return once().then(function (t) { return /^[0-9a-f]{64}$/i.test(String(t || '')) ? t : id; }, function (e2) {
+            if (e2 && e2.refused) { if (alreadyThere(e2.message)) return id; throw e2; }
+            return txSeen(id).then(function (s2) { if (s2) return id; throw maybeErr(id); }); }); });
+      });
+    });
   }
+  /** a broadcast that may have gone out: put it on this wallet's waiting list (display + the check before signing); its coins are NOT marked
+   *  spent, so a retry that picks the same coin is refused by the network or replaces it instead of becoming a second burn */
+  function noteMaybe(we, entry) { if (!we || !we.maybeSent || typeof we.maybeSent !== 'string') return; try { entry.txid = we.maybeSent; entry.maybe = true; entry.at = Date.now(); entry.status = 'sent'; tracker.add(entry); } catch (e) { } }
   /* wonder-wallet: the previous tx of each input (Wonder Wallet needs it in the PSBT); rjs/wallet.js checks its txid. 20 s limit. */
   function getTx(id) { return withTimeout(F(CFG.mempoolApi + '/tx/' + id + '/hex').then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }), 20000, 'reading the previous transaction timed out'); }
-  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : f.kind === 'wonder' ? { kind: 'wonder', label: f.label, p: f.p, broadcast: broadcast, getTx: getTx } : { kind: f.kind, label: f.label, p: f.p }); }
+  function mk(f) { return new Wallet.Wallet(f.kind === 'webxcp' ? { kind: 'webxcp', label: f.label, p: f.p, broadcast: broadcast } : f.kind === 'wonder' ? { kind: 'wonder', label: f.label, p: f.p, broadcast: broadcast, getTx: getTx } : f.kind === 'xcpwallet' ? { kind: 'xcpwallet', label: f.label, p: f.p, broadcast: broadcast } : { kind: f.kind, label: f.label, p: f.p }); } /* xcpwallet: broadcast = the fallback when XCP Wallet's own send fails on its network (rjs/wallet.js) */
   /** the event source for accountsChanged/disconnect: XCP Wallet itself; in Casa Tookan its window.unisat emitter (casa switch) */
   function evp(f) { return f.kind === 'webxcp' ? (win.casaTookan && win.unisat && win.unisat.on ? win.unisat : null) : f.p; }
   function getWallet() {
@@ -236,6 +266,28 @@
   /** feeInfo(res, rate): the chosen rate and the fee of the composed transaction, shown before every signing */
   function feeInfo(res, rate) { var es = res && res.signed_tx_estimated_size, vb = es && Number(es.vsize || es.adjusted_vsize), sats = res && Number(res.btc_fee);
     if (!isFinite(sats) || sats < 0) sats = feeEstimate(1, rate, vb > 0 ? vb : null); return { rate: rate, sats: sats, vsize: vb > 0 ? vb : null, text: 'network fee ' + fmtSats(sats) + ' sats at ' + rateText(rate) }; }
+  /* stuck-burns speed-up (Dec 3 2026): burns sent at 0.2 sat/vB sat unconfirmed for hours and the next burn could only build on their unconfirmed
+   * change. When a burn IS built on unconfirmed coins (res._unconf: 'Try anyway' or the feed chain), it pays enough fee for the whole waiting
+   * chain to reach the chosen rate (child pays for parent, CPFP): childRate = (rate x (parents vB + child vB) - parents' fees) / child vB.
+   * Parents and their ancestors come from mempool.space (/tx/:id, /v1/cpfp/:id). Capped at BUMP_MAX_SATS extra and FEE_CAP; any read that
+   * fails = no bump (the burn goes at the normal rate). Fee only: the burn itself, its tag and amount are unchanged. */
+  var BUMP_MAX_SATS = 20000;
+  function getJson(path) { return withTimeout(F(CFG.mempoolApi + path).then(function (r) { if (!r || (r.status && r.status >= 400)) throw new Error('HTTP ' + (r && r.status)); return r.json(); }), FEE_MS, 'mempool read timed out'); }
+  function bumpFor(res, rate) {
+    if (!res || !res._unconf || !res.rawtransaction || !(rate > 0) || !CFG.mempoolApi) return Promise.resolve(null);
+    var ids; try { ids = decodeTx(res.rawtransaction).ins.map(function (u) { return u.split(':')[0]; }); } catch (e) { return Promise.resolve(null); }
+    var seen = {}, list = [];
+    function add(t) { if (!t || !t.txid || seen[t.txid] || !(t.weight > 0) || !(t.fee >= 0)) return; seen[t.txid] = 1; list.push({ vb: t.weight / 4, fee: Number(t.fee) }); }
+    return Promise.all(ids.map(function (id) { return getJson('/tx/' + id).then(function (t) { if (!t || !t.status || t.status.confirmed) return;
+      add({ txid: id, weight: t.weight, fee: t.fee }); return getJson('/v1/cpfp/' + id).then(function (c) { ((c && c.ancestors) || []).forEach(add); }); }); })).then(function () {
+      if (!list.length) return null;
+      var es = res.signed_tx_estimated_size, cvb = Number(es && (es.vsize || es.adjusted_vsize)) || burnVb(), pvb = 0, pfee = 0;
+      list.forEach(function (x) { pvb += x.vb; pfee += x.fee; });
+      if (pfee >= rate * pvb) return null; /* the waiting burns already pay this rate */
+      var want = (rate * (pvb + cvb) - pfee) / cvb, cap = Math.min(FEE_CAP, rate + BUMP_MAX_SATS / cvb), r2 = Math.ceil(Math.min(want, cap) * 1000) / 1000;
+      if (!(r2 > rate * 1.02)) return null;
+      return { rate: r2, n: list.length, extra: Math.round((r2 - rate) * cvb), full: want <= cap };
+    }, function () { return null; }); }
   function fmtSats(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   /* Callers that pass no progress callback (shop, quests, gifts, looks, deeds) get the same line as a toast, right before the XCP Wallet window. */
   function feeToast(info, what) { try { var D = win.document, t = D && D.getElementById('toasts'); if (!t) return; var x = D.createElement('div'); x.className = 'toast'; x.setAttribute('role', 'status');
@@ -300,8 +352,10 @@
         if (e && e.cancelled) throw e;
         if (!e.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e.message) && !allowUnconf) {
           /* burn-wait-confirm: no confirmed coin left. Stop with the wait note (nothing composed on unconfirmed change) unless 'Try anyway'. */
-          if (chained && !plainRetry) { if (pendingChain() > 0) throw confirmErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { if (!e3.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e3.message)) throw confirmErr(); throw friendly(e3); }); }
-          throw confirmErr(); }
+          if (chained && !plainRetry) { if (pendingChain() > 0) throw confirmErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { if (!e3.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e3.message)) return waitOrFee(me, e3, friendly); throw friendly(e3); }); }
+          /* money-path #6 (Dec 3 2026): "still confirming" only when a burn of this wallet is on its way or mempool.space shows an
+           * unconfirmed coin; a wallet with no spendable BTC at all gets the fee message (it used to be told to wait for a burn it never sent) */
+          return waitOrFee(me, e, friendly); }
         if (!e.retryable && /utxo|insufficient.*btc|not enough|no .*inputs|unconfirmed/i.test(e.message)) return (lastChange ? call(i, 'change').catch(function () { return call(i, 'unconf'); }) : call(i, 'unconf')).catch(function (e2) {
           if (chained && !plainRetry) { if (pendingChain() > 0) throw waitErr(); plainRetry = true; chainClear(); return call(i, false).catch(function (e3) { throw friendly(e3); }); } throw friendly(e2); });
         if (e.retryable) { errs.push(host(urls[i]) + ': ' + e.message); return go(i + 1); }
@@ -321,7 +375,11 @@
   /* boot-from-cache (Oct 31 2026): also while the page shows a provisional saved world or the fresh replay is still being built (V2Mock.updating()):
    * whenFresh then waits for the fresh world and answers same:false if it differs from the one the action was built from (recheck or stop). */
   function upd() { try { return !!(window.V2Mock && window.V2Mock.updating && window.V2Mock.updating()); } catch (e) { return false; } }
-  function mockState() { try { return window.V2Mock && window.V2Mock.state && window.V2Mock.state(); } catch (e) { return null; } }
+  /* Lean pages (Dec 4 2026, js/xcp-lean.js): a page that never loads the whole game has no V2Mock. Its state and its trusted check (the
+   * game server's POST /xp/v1/check) come from XcpLean instead, and every burn goes through the same send0 + sign gate below. A lean page
+   * with no answer from the server refuses (nothing signed): it never signs without a judge. */
+  function mockState() { try { if (window.V2Mock && window.V2Mock.state) return window.V2Mock.state(); return win.XcpLean && win.XcpLean.walletState ? win.XcpLean.walletState() : null; } catch (e) { return null; } }
+  function planChecker() { if (window.V2Split && V2Split.checkPlans) return V2Split; var L = win.XcpLean; return !window.V2Mock && L && L.checkPlans ? L : null; }
   /* ONE SIGN GATE (Dec 3 2026, Jake: "We cannot have these issues anymore. Please find a way to fix all future bugs that haven't happened").
    * Three bugs reached players on one day, each a different screen but the same kind of hole: a burn was signed while the page was wrong
    * about something it never double-checked. Burns sat for hours at 0.2 sat/vB (the fee picker chose the bottom of the backlog); a big wallet's
@@ -350,7 +408,25 @@
   function gateNo(code, text) { return { code: code, text: text }; }
   function fmtN(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   /** signGate(c) -> null (go) or {code, text} (refuse). Pure. c: { prod, kind 'burn'|'dex', tip, chainTip, judge {tip, by}, rate, tier, raw } */
-  function signGate(c) { c = c || {}; if (!c.prod) return null;
+  /* NO FREE PET (Dec 7 2026, Jake: the Spam City List pop-up said "give the token, get 0 XCPETS" with the price box empty). A DEX order that
+   * gives a pet token (A + 17-20 digits) must ask a whole price of at least the game's minimum in XCPETS or XCP, or anyone could take the
+   * pet for nothing on the DEX (the rules would not even count it as a listing). Checked at the start of sendDex and again in signGate. */
+  function orderWhy(o) { if (!o || o.kind !== 'order' || !/^A[1-9][0-9]{16,19}$/.test(String(o.give_asset || ''))) return null;
+    var R = win.V2Rules, MIN = (R && R.SALE_MIN) || { XCPETS: 1e8, XCP: 1000 }, q = Number(o.get_quantity);
+    if (!MIN[o.get_asset]) return 'A pet token can only be listed for XCPETS or XCP. Nothing was signed.';
+    if (!(q >= MIN[o.get_asset]) || q !== Math.floor(q)) return 'This listing has no price (or one below the minimum of ' + (o.get_asset === 'XCP' ? '0.00001 XCP' : '1 XCPETS') + '), so it would give the pet away. Nothing was signed. Type a price, then press the button again.';
+    if (Number(o.give_quantity) !== 1) return 'A listing gives exactly 1 pet token. Nothing was signed.';
+    return null; }
+  /* Dec 7 2026 (Jake: "this pop up in the spamcity is unresponsive"): the Spam City List sheet (js/v2-sales.js sellPrice, a rules file, so
+   * this lives here) switches its window button off while the price box is empty, and on again only at the box's change event (leaving it).
+   * A tap on a switched-off button is never seen, so the first tap after typing a price did nothing. The button now follows every keystroke
+   * (same test as the sheet: whole 1e-8 units, at least the minimum); the tap then redraws with the typed price as before, and orderWhy still
+   * refuses a listing with no price. */
+  function sheetPriceOk(str, asset) { str = String(str == null ? '' : str).trim(); var m = /^(\d{1,12})(?:\.(\d{0,8}))?$/.exec(str) || /^()\.(\d{1,8})$/.exec(str); if (!m) return false;
+    var q = Number(m[1] || 0) * 1e8 + Number(((m[2] || '') + '00000000').slice(0, 8)), R = win.V2Rules, MIN = (R && R.SALE_MIN) || { XCPETS: 1e8, XCP: 1000 }; return !!MIN[asset] && q >= MIN[asset]; }
+  try { if (win.document && win.document.addEventListener) win.document.addEventListener('input', function (e) { var t = e && e.target; if (!t || t.id !== 'shSticker') return;
+    var d = win.document, a = d.getElementById('shAsset'), ok = sheetPriceOk(t.value, a && a.value || 'XCPETS'); ['shGo', 'shTie'].forEach(function (id) { var b = d.getElementById(id); if (b) b.disabled = !ok; }); }, true); } catch (e) { }
+  function signGate(c) { c = c || {}; var ow = c.kind === 'dex' ? orderWhy(c.order) : null; if (ow) return gateNo('price', ow); if (!c.prod) return null;
     var tip = Number(c.tip) || 0, ch = Number(c.chainTip) || 0, j = c.judge || null, jt = j ? Number(j.tip) || 0 : 0, top = Math.max(tip, ch, jt);
     if (!(tip >= GATE_MIN_TIP)) return gateNo('block', 'The game has not read the latest Bitcoin block yet, so prices on this page could be wrong. Nothing was signed. Wait a moment, then press Retry.');
     if (c.kind !== 'dex') {
@@ -370,15 +446,30 @@
       else if (rate < need * GATE_LOW - 1e-9) { batchPin = null; feeCache = null; return gateNo('fee-low', 'The network fee picked for this (' + rateText(rate) + ') is below what Bitcoin needs to confirm within about an hour right now (' + rateText(need) + '), so it could sit unconfirmed for hours. Nothing was signed. Press Retry to use the current rate.'); }
       if (c.tier !== 'custom' && isFinite(fast) && rate > Math.max(fast * GATE_HIGH, fast + 5)) { batchPin = null; feeCache = null; return gateNo('fee-high', 'The network fee picked for this (' + rateText(rate) + ') is far above the fastest rate Bitcoin needs right now (' + rateText(fast) + '). Nothing was signed. Press Retry to use the current rate.'); } }
     return null; }
-  function gateErr(no) { var e = new Error(no.text); e.gate = no.code; e.retry = true; e.unverified = no.code === 'block' || no.code === 'judge' || no.code === 'behind';
+  function gateErr(no) { var e = new Error(no.text); e.gate = no.code; e.retry = no.code !== 'reload'; if (no.code === 'reload') e.reload = true; e.unverified = no.code === 'block' || no.code === 'judge' || no.code === 'behind';
     try { if (typeof xcErr === 'function') xcErr('signgate.' + no.code, new Error(no.code + ': ' + no.text.slice(0, 160))); } catch (x) { }
     try { var VM = win.V2Mock; if (e.unverified && VM && typeof VM.whenFresh === 'function') VM.whenFresh().then(null, function () {}); } catch (x2) { } /* start the re-read the Retry needs */
     return e; }
   /** the gate with the market read: Promise that rejects with the refusal, or resolves */
-  function gateCheck(kind, judge, fee) { var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve();
-    var ch = feeChoice(); return gateMarket().then(function (raw) {
-      var no = signGate({ prod: true, kind: kind, tip: VS.tip, chainTip: VS.chainTip, judge: judge, rate: fee, tier: ch.mode, raw: raw });
+  function gateCheck(kind, judge, fee, order) { var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve();
+    var ch = feeChoice(); return Promise.all([gateMarket(), codeFresh()]).then(function (got) { var raw = got[0];
+      var no = got[1] || signGate({ prod: true, kind: kind, tip: VS.tip, chainTip: VS.chainTip, judge: judge, rate: fee, tier: ch.mode, raw: raw, order: order });
       if (no) throw gateErr(no); }); }
+  /* stale tab (Dec 3 2026 evening): the 0.2 sat/vB fee fix went live at 17:26 UTC, yet burns kept going out at 0.2-0.24 from tabs opened in the
+   * morning (13 burns from 6 wallets stuck, one 11 h). A fix to signing never reached a page that was already open. Before signing, the gate
+   * reads this page's live HTML (at most every 2 minutes) and compares the version tokens of the files that build and judge a burn
+   * (this file, the rules, the chain reader). Different = this tab runs old code: refuse with 'reload'. A failed read never blocks a burn. */
+  var FRESH_FILES = ['v2-wallet.js', 'v2-rules.js', 'v2-chain.js'], CODE_FRESH_MS = 120000, freshMemo = null;
+  function tokenIn(html, f) { var m = new RegExp('js/' + f.replace(/[.]/g, '\\.') + '\\?v=([0-9A-Za-z]+)').exec(String(html || '')); return m ? m[1] : null; }
+  function ownTokens() { var o = {}, d0 = win.document, list; try { list = d0 && d0.querySelectorAll ? d0.querySelectorAll('script[src]') : []; } catch (e) { list = []; }
+    for (var i = 0; i < list.length; i++) { var src = String(list[i].getAttribute ? list[i].getAttribute('src') : list[i].src || ''); FRESH_FILES.forEach(function (f) { var t = tokenIn(src, f); if (t && !o[f]) o[f] = t; }); }
+    return o; }
+  function codeFresh() { var now = Date.now(); if (freshMemo && now - freshMemo.at < CODE_FRESH_MS) return Promise.resolve(freshMemo.no);
+    var mine = ownTokens(), loc = win.location; if (!Object.keys(mine).length || !loc || !loc.pathname || !/^https?:$/.test(loc.protocol || '')) return Promise.resolve(null);
+    return withTimeout(Promise.resolve(F(loc.pathname + '?fresh=' + now, { cache: 'no-store' })).then(function (r) { return r && r.ok !== false && r.text ? r.text() : ''; }), 5000, 'page read timed out').then(function (html) {
+      var old = FRESH_FILES.filter(function (f) { var t = tokenIn(html, f); return mine[f] && t && t !== mine[f]; });
+      var no = old.length ? gateNo('reload', 'XCPETS was updated since this page was opened (' + old.join(', ') + '), and this tab still runs the old version. Nothing was signed. Reload the page, then burn again.') : null;
+      freshMemo = { at: Date.now(), no: no }; return no; }, function () { return null; }); }
   /** the trusted judge on a full page: this page's own verified world runs the real rules on this exact burn (every caller, not only the
    * confirm sheet: the shop, quests, looks, deeds, the Pantheon and the altar used to send without it). -> {tip, by} or throws. */
   function pageJudge(plan, me) { var VS = mockState(), M = win.V2Mock, R = win.V2Rules, w = null;
@@ -388,7 +479,7 @@
     if (!R || typeof R.sendBlock !== 'function') return { err: gateErr(gateNo('judge', 'The game rules did not load on this page, so this burn can not be checked. Nothing was signed. Reload the page.')) };
     var pend = []; try { pend = (M.myPending ? M.myPending(me) : []).map(function (x) { return x.tag; }); } catch (e1) { pend = []; }
     var why; try { why = R.sendBlock(w, plan, tip, { me: me, pending: pend }); } catch (e2) { return { err: gateErr(gateNo('judge', 'The safety check hit an error on this burn (' + String(e2 && e2.message || e2).slice(0, 100) + '). Nothing was signed. Reload the page and try again.')) }; }
-    if (why) { var e3 = new Error(String(why) + '. Nothing was signed.'); e3.retry = false; e3.gate = 'rules'; return { err: e3 }; }
+    if (why) { presignNote(plan, why); var e3 = new Error(String(why) + '. Nothing was signed.'); e3.retry = false; e3.gate = 'rules'; return { err: e3 }; }
     return { judge: { tip: Number(w.tip) || tip, by: 'page' } }; }
   /* chores-fresh-1110: FRESH_MS is only for a read that has not verified. After S.verified, the rest is this device rebuilding pets.
    * That wait is not "the servers did not answer". Cancel (cancelP) still stops a burn that has not reached the wallet. */
@@ -414,10 +505,61 @@
    * CHECK_MS on a fast page) with nothing on screen, and the signing lock was only taken after that check, so a second tap ran a second check
    * and could open a second wallet window for the same burn. The same burn (tag + amount) can now be on its way only once per tab. */
   var inflight = {};
+  /* Big-burn ask for EVERY burn (Dec 4 2026, flow audit + red-team replay): the confirm sheet's 'Yes, burn N' second tap (js/v2.js confirmPlans)
+   * only covered burns that go through that sheet; the altar, quests, Pantheon, looks, the market and deeds call send() directly and stayed one
+   * tap. Here, before anything else, a burn of BIG_MIN+ XCPETS that is BIG_SHARE+ of the wallet (V2Spend.big, js/v2-spend.js) asks once more.
+   * Burns sent one after another (a look picker's chain, five quest taps) count together over BIG_RUN_MS, so a run of small burns that adds up
+   * to a big one asks too. A sheet that already asked marks its plans bigOk and is never asked twice; a 'yes' starts a new run. Display only. */
+  var BIG_RUN_MS = 10 * 60e3, bigRun = [];
+  function bigRunSum(now) { bigRun = bigRun.filter(function (x) { return now - x.at < BIG_RUN_MS; }); return bigRun.reduce(function (a, x) { return a + x.amount; }, 0); }
+  function fmtX(n) { n = Number(n) || 0; return n.toLocaleString('en-US', { maximumFractionDigits: n >= 100 ? 0 : 3 }); }
+  /* the ask is an in-page sheet, never the browser's confirm(): native dialogs read badly on phones and some wallet in-app browsers block or
+   * auto-dismiss them, which would cancel a real burn with no word. A page without a body (tests) falls back to win.confirm. */
+  function bigSheet(text, yes) { var doc = win.document; if (!doc || !doc.body || !doc.createElement) { var conf = win.confirm; return Promise.resolve(conf ? !!conf.call(win, text) : true); }
+    return new Promise(function (res) { var bg = doc.createElement('div'); bg.id = 'bigBurnAsk'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
+      bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+      var box = doc.createElement('div'); box.style.cssText = 'max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
+      var p = doc.createElement('p'); p.style.cssText = 'margin:0 0 14px;white-space:pre-line'; p.textContent = text; box.appendChild(p);
+      var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end';
+      function btn(label, css, v) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + css;
+        b.onclick = function () { try { bg.remove(); } catch (e) { } res(v); }; row.appendChild(b); return b; }
+      btn('Cancel', 'background:#2b2440;color:#FAFAF5', false); var y = btn(yes, 'background:#ff5a3c;color:#100E14;box-shadow:3px 3px 0 #000', true);
+      box.appendChild(row); bg.appendChild(box); bg.addEventListener('click', function (e) { if (e.target === bg) { try { bg.remove(); } catch (x) { } res(false); } }); doc.body.appendChild(bg); try { y.focus(); } catch (e) { } }); }
+  /* bigAsk(plan) -> Promise<boolean>: true = go on (not big, already asked, or the player said yes) */
+  function bigAsk(plan) { var amt = Number(plan && plan.amount) || 0, Sp = win.V2Spend || (typeof V2Spend !== 'undefined' ? V2Spend : null);
+    if (!(amt > 0) || !plan || plan.bigOk || !Sp || (win.XcpHandoff && win.XcpHandoff.on())) return Promise.resolve(true);
+    var before = bigRunSum(Date.now()), S = mockState(), bal = S && S.balanceAt ? Number(S.balance) || 0 : 0, g = Sp.big(before + amt, bal ? bal + before : 0);
+    if (!g) return Promise.resolve(true);
+    var what = plan.label || plan.tag || 'this burn', text = '\ud83d\udd25 Big burn: ' + fmtX(amt) + ' XCPETS for ' + what + '.' +
+      (before > 0 ? '\nWith your last few burns that is ' + fmtX(before + amt) + ' XCPETS in ' + Math.max(1, Math.round(BIG_RUN_MS / 60e3)) + ' minutes.' : '') +
+      (g.pct ? '\nThat is ' + g.pct + '% of your wallet.' : '') + '\nBurned XCPETS are gone for good.';
+    return bigSheet(text, '\ud83d\udd25 Yes, burn ' + fmtX(amt) + ' XCPETS').then(function (ok) { if (ok) bigRun = []; return ok; }); }
+  function bigSent(plan) { var amt = Number(plan && plan.amount) || 0; if (amt > 0 && !(plan && plan.bigOk)) bigRun.push({ at: Date.now(), amount: amt }); }
   function send(plan, viewed, onTry, recheck) { var key = plan ? String(plan.tag) + '|' + String(plan.amount) : '';
     if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
     var at = Date.now(); if (key) inflight[key] = at; function off(x) { if (key && inflight[key] === at) delete inflight[key]; return x; }
-    return sendInner(plan, viewed, onTry, recheck).then(off, function (e) { off(); throw e; }); }
+    return bigAsk(plan).then(function (yes) { if (!yes) { var eb = cancelErr(); eb.bigNo = true; throw eb; } return tieIss(plan).then(function (pl) { return sendInner(pl, viewed, onTry, recheck); }); })
+      .then(function (r) { bigSent(plan); return off(r); }, function (e) { off(); throw e; }); }
+  /* TIE CHECK SEES THE NEW TOKEN (Dec 5 2026, Evan: every tokenize step 2 refused "token issuance not found" since the Dec 3 pre-sign dry run).
+   * The checks (game server, device worker, this page) judge a tie burn on sale data that only knows tokens an earlier tie named, so a brand
+   * new token was never in it. Every pet:deed burn, from any page, now reads the token's first issuance live here and carries it on the plan
+   * (V2Rules.deedIssFields); the rules' dry run checks THAT issuance (creator, locked, 1 unit, description, confirmed). Nothing is signed if
+   * the token can't be read. */
+  /* BLOCKED-ACTION WATCH (Dec 5 2026: every tokenize tie was refused before signing for 2 days and nobody knew). Every refusal by the
+   * pre-sign rules check is reported as 'presign.<action>' with numbers, tokens and addresses masked, so the same refusal from any wallet
+   * counts as one. HatchBot's worker alerts when a refusal that reads like missing data / a system fault ('not found', 'not loaded',
+   * 'could not', 'error', 'retry') is reported on two days running (hatchbot/page-alert.js stuckDue). Report only, never changes a burn. */
+  function presignMask(t) { return String(t || '').replace(/\b(bc1|tb1)[a-z0-9]{20,90}\b/gi, '<addr>').replace(/\bA\d{12,21}\b/g, '<token>').replace(/\d[\d,.]*/g, 'N').slice(0, 200); }
+  function presignNote(plan, why) { try { var R = win.V2Rules, t = R && R.parseTag && plan && typeof plan.tag === 'string' ? R.parseTag(plan.tag) : null;
+    if (typeof xcErr === 'function') xcErr('presign.' + (t && t.action ? String(t.action).replace(/[^a-z0-9]/gi, '') : 'other'), new Error(presignMask(why))); } catch (e) { } }
+  function tieIss(plan) { var R = win.V2Rules, S = win.V2Sales, t = null;
+    try { t = plan && typeof plan.tag === 'string' && R && R.parseTag ? R.parseTag(plan.tag) : null; } catch (e) { t = null; }
+    if (!t || t.action !== 'deed' || plan.issAsset === t.asset) return Promise.resolve(plan);
+    var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve(plan);
+    if (!R.deedIssFields || !S || typeof S.tokenAt !== 'function') { var el = new Error('The token check did not load on this page, so this tie can not be checked. Nothing was signed. Reload the page.'); el.retry = false; return Promise.reject(el); }
+    return Promise.resolve(S.tokenAt(t.asset)).then(function (k) {
+      if (!k || !k.iss) { var e = new Error('Token ' + t.asset + ' is not confirmed on the chain yet, or the Counterparty servers did not answer. Nothing was signed. Wait for the next block, then press Retry.'); e.retry = true; e.unverified = true; throw e; }
+      var f = R.deedIssFields(k.iss), o = {}; Object.keys(plan).forEach(function (x) { o[x] = plan[x]; }); Object.keys(f || {}).forEach(function (x) { o[x] = f[x]; }); return o; }); }
   function sendInner(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     /* phone plan mode (js/handoff.js): no wallet on this phone, so show the code to finish on the computer. Nothing is signed or sent here. */
     if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan));
@@ -437,6 +579,22 @@
       var VB0 = mockState();
       if (VB0 && !VB0.balanceAt && Number(plan && plan.amount) > 0 && window.V2Mock && window.V2Mock.readBalance) return window.V2Mock.readBalance({ force: true }).then(goBal, goBal);
       return goBal(); }, function (e) { cancelWait = []; throw e; }); }
+  /* money-path #7 (Dec 3 2026): Counterparty builds a burn against the CONFIRMED balance, so two burns sent in the same block can both be
+   * signed while only the first fits: the second is refused on chain and its BTC fee is lost. Before the wallet opens: balance (re-read
+   * when this wallet sent something since the last read) minus this wallet's burns still on their way (tracker amounts) must cover the
+   * burn. Before refusing, the waiting list is checked once more with mempool.space. No balance known = no new refusal here. */
+  function waitingAmt(addr) { var n = 0, g = goneTx(), t0 = Date.now(); try { tracker.list().forEach(function (t) { if (t && t.status !== 'confirmed' && !g[t.txid] && (!t.from || t.from === addr) && !(t.at && t0 - t.at > 24 * 3600e3) && Number(t.amount) > 0 && !t.asset) n += Number(t.amount); }); } catch (e) { } return n; }
+  function sentSince(addr, at) { try { return tracker.list().some(function (t) { return t && (!t.from || t.from === addr) && t.at > at; }); } catch (e) { return false; } }
+  function enoughLeft(addr, plan) { var amt = Number(plan && plan.amount) || 0, M = win.V2Mock || (typeof window !== 'undefined' ? window.V2Mock : null);
+    if (!(amt > 0) || plan.kind || !M || !M.state) return Promise.resolve();
+    var VS = M.state(), re = VS && VS.balanceAt && sentSince(addr, VS.balanceAt) && M.readBalance ? M.readBalance({ force: true }).catch(function () { }) : Promise.resolve();
+    return re.then(function () { var S2 = M.state(); if (!S2 || !S2.balanceAt || !(Number(S2.balance) >= 0)) return;
+      function over() { return amt + waitingAmt(addr) > Number(S2.balance) + 1e-8; }
+      if (!over()) return; pollAt = 0; return pollPending().catch(function () { }).then(function () { if (!over()) return; var wa = waitingAmt(addr);
+        var e = new Error('Not enough XCPETS left for this burn: you have ' + fmtAmt(S2.balance) + ' XCPETS, and your burns still on their way use ' + fmtAmt(wa) + '. This one needs ' + fmtAmt(amt) + '. Nothing was signed or sent. Wait for the next block, then try again.'); e.retry = true; e.waitBalance = true; throw e; }); }); }
+  function fmtAmt(n) { n = Math.round(Number(n) * 1e4) / 1e4; return n.toLocaleString ? n.toLocaleString('en-US') : String(n); }
+  /* the published view (server-built world whose rules signature matches this page) is the trusted base on view pages: one rule for burns and orders */
+  function viewOk(VS) { return !!(VS && VS.view && !VS.stale && window.V2Split); }
   function send0(plan, viewed, onTry, g0, freshSame, checked) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); if (g0 == null) g0 = cancelGen; if (g0 !== cancelGen) return Promise.reject(cancelErr());
     /* family-tree-fix (2026-10-19): no burn tag may be built from an incomplete replay. js/v2-chain.js only sets verified after every block hash
      * checked out; until then refuse before connecting/composing (nothing is signed or sent). */
@@ -446,19 +604,19 @@
     if (VS && VS.prod && upd() && !(freshSame && VS.verified && !VS.provisional)) { var eu = new Error('Still updating pets to the latest block, so pet numbers could be out of date. Nothing was burned. Try again in a moment.'); eu.unverified = true; eu.retry = true; return Promise.reject(eu); }
     /* Nov 23 2026 (server burn check): on the published view, checkPlans below is the gate. It asks the game server and, without a fresh
      * answer, runs this device's full check (which sets verified). Refusing here first sent every early burn back with "couldn't verify". */
-    var viewGate = !!(VS && VS.view && !VS.stale && window.V2Split && V2Split.checkPlans);
+    var CK = planChecker(), viewGate = !!(VS && VS.view && !VS.stale && CK);
     if (VS && VS.prod && !VS.verified && !viewGate) { var ev = new Error(VS.stale ? 'Still checking the latest chain data, so pet numbers could be out of date. Nothing was burned. Try again in a moment.' : "Couldn't verify every block yet" + (VS.missingBlocks && VS.missingBlocks.length ? ' (block ' + VS.missingBlocks[0] + ')' : '') + ', so pet numbers could be wrong. Nothing was burned. Reload the page and press Retry.'); ev.unverified = true; return Promise.reject(ev); }
     /* The published view is on screen. The full world stays in the check worker. Ask it before anything is signed. */
     /* raid-wallet-slow (Nov 25 2026, Jake: "the xcp wallet is not opening"): when the game server's quick check does not answer, this device
      * builds its own full check world first (can take a minute or more). The sheet used to sit on "building ..., then approve it" with no
      * word of that wait and no end. Now it says what it is doing (with the check's own progress), Cancel stops it, and it ends in a clear
      * Retry message after CHECK_MS. Nothing is signed or sent while it runs; the check keeps warming in the background for the Retry. */
-    if (!checked && VS && VS.view && window.V2Split && V2Split.checkPlans) { var tick = null, note = function () { if (onTry) onTry(0, 0, 'precheck', { text: V2Split.checkNote ? V2Split.checkNote() : '' }); };
+    if (!checked && VS && VS.view && CK) { var tick = null, note = function () { if (onTry) onTry(0, 0, 'precheck', { text: CK.checkNote ? CK.checkNote() : '' }); };
       note(); tick = setTimeout(function again() { note(); tick = setTimeout(again, 1000); }, 1000);
       var stopTick = function (x) { if (tick) clearTimeout(tick); tick = null; return x; };
-      return Promise.race([cancelP(), withTimeout(V2Split.checkPlans([plan]), CHECK_MS, 'The safety check on your pets is taking too long on this device (over ' + Math.round(CHECK_MS / 60000) + ' minutes). Nothing was signed or sent. Press Retry: the check keeps loading in the background, so the next try is quicker.', 'checkTimeout')]).then(stopTick, function (e) { stopTick(); if (e && e.checkTimeout) e.retry = true; throw e; }).then(function (out) {
+      return Promise.race([cancelP(), withTimeout(CK.checkPlans([plan]), CHECK_MS, 'The safety check on your pets is taking too long on this device (over ' + Math.round(CHECK_MS / 60000) + ' minutes). Nothing was signed or sent. Press Retry: the check keeps loading in the background, so the next try is quicker.', 'checkTimeout')]).then(stopTick, function (e) { stopTick(); if (e && e.checkTimeout) e.retry = true; throw e; }).then(function (out) {
       if (!out || out.ok === false) { var e = new Error((out && out.skip && out.skip[0]) || 'The check did not finish. Nothing was burned.'); e.unverified = true; e.retry = true; throw e; }
-      if (out.skip && out.skip.length) { var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
+      if (out.skip && out.skip.length) { presignNote(plan, out.skip[0]); var e2 = new Error(out.skip[0]); e2.retry = false; throw e2; }
       if (g0 !== cancelGen) throw cancelErr();
       return send0(plan, viewed, onTry, g0, freshSame, { tip: Number(out.tip || out.server) || 0, by: out.server ? 'server' : 'device' }); /* the sign gate needs the block the judge checked at */
     }); }
@@ -472,17 +630,26 @@
     return getWallet().then(function (w) {
       if (viewed && viewed !== w.address) { var e = new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + '). Reload to view the connected wallet.'); e.reload = true; throw e; }
       if (pendingChain() >= CHAIN_CAP) { var ec = new Error(CHAIN_CAP + ' of your burns are still waiting for their first confirmation (Bitcoin allows about 25 unconfirmed in a row). Wait for the next block, then press Continue.'); ec.chainCap = true; throw ec; }
+      return enoughLeft(w.address, plan).then(function () {
+      if (g0 !== cancelGen) throw cancelErr();
       if (onTry) onTry(0, 0, 'fee');
-      var fee; return feeRate().then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) { return gateCheck('burn', judge, fee).then(function () { return res; }); }).then(function (res) {
-        var fi = feeInfo(res, fee); if (onTry) onTry(0, 0, 'sign', fi); else feeToast(fi, plan && (plan.label || plan.tag));
+      var fee, bump = null; return feeRate().then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) {
+        /* stuck-burns speed-up: built on waiting burns' change -> rebuild once at the rate that pulls them through (same coins, or keep the first) */
+        return bumpFor(res, fee).then(function (b) { if (!b || g0 !== cancelGen) return res; tryOnce = true;
+          return composeAt(w.address, plan, b.rate, onTry, g0).then(function (r2) { var a = decodeTx(res.rawtransaction).ins.join(), c = decodeTx(r2.rawtransaction).ins.join();
+            if (a !== c || !r2._unconf) return res; bump = b; return r2; }, function () { return res; }); }, function () { return res; });
+      }).then(function (res) { return gateCheck('burn', judge, fee).then(function () { return res; }); /* sign gate judges the target rate; a speed-up child pays more on purpose (capped) */ }).then(function (res) {
+        var fi = feeInfo(res, bump ? bump.rate : fee); if (bump) { fi.bump = bump; fi.text += ' (includes ~' + fmtSats(bump.extra) + ' sats so your ' + bump.n + ' waiting burn' + (bump.n === 1 ? '' : 's') + ' confirm' + (bump.n === 1 ? 's' : '') + ' with this one)'; } if (onTry) onTry(0, 0, 'sign', fi); else feeToast(fi, plan && (plan.label || plan.tag));
         if (g0 !== cancelGen) throw cancelErr(); /* burn-stuck-1101: Cancel pressed while building: the wallet window never opens */
         return w.signAndBroadcast(res).catch(function (we) {
           /* burn-wait-confirm: XCP Wallet refused/failed a burn built on unconfirmed change -> same wait note (a plain user Cancel stays a cancel) */
+          if (we && we.maybeSent) { noteMaybe(we, { tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, from: w.address }); throw we; }
           if (res && res._unconf && !(we && (we.code === 4001 || we.code === -32005 || we.code === 4100))) throw confirmErr(we && (we.message || String(we)));
           throw we; }).then(function (r) {
-          noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent' });
+          noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent', from: w.address });
           return { txid: r.txid, composed: res };
         });
+      });
       });
     }).then(done, function (e) { release(); if (e && e.code === -32005) { var b = busyErr(); b.raw = e.message; throw b; } throw e; });
   }
@@ -528,15 +695,18 @@
     return { txid: txid, tag: plan.kind, kind: 'dex', act: act, amount: give && give.asset === 'XCPETS' ? give.qty : null, give: give, label: plan.label || plan.kind, at: Date.now(), status: 'sent' }; }
   /* post-buy-fixes: orders and token issues never show up in the burn rows, so their pending lines used to wait forever. Ask mempool.space
    * whether each unconfirmed tracked tx has a block (at most once a minute); confirmed lines drop off the pending list. Read only. */
-  var pollAt = 0, pollP = null, GONE_MS = 24 * 3600 * 1000, OLD_MS = 3 * 24 * 3600 * 1000;
+  var pollAt = 0, pollP = null, GONE_MS = 24 * 3600 * 1000, OLD_MS = 3 * 24 * 3600 * 1000, MAYBE_MS = 30 * 60e3; /* lost-broadcast: a 'maybe sent' tx mempool.space still doesn't know after 30 min never went out */
   /* A replaced burn is a 404 on mempool.space. Drop it once it has been gone for a day, and drop anything still pending after 3 days. Display only. */
   function sweepPending(now) { now = now || Date.now(); var l = tracker.list(), next = [], i, t, changed = false;
-    for (i = 0; i < l.length; i++) { t = l[i]; if (t.status !== 'confirmed' && ((t.at && now - t.at > OLD_MS) || (t.goneAt && now - t.goneAt > GONE_MS))) { changed = true; continue; } next.push(t); }
+    for (i = 0; i < l.length; i++) { t = l[i]; if (t.status !== 'confirmed' && ((t.at && now - t.at > OLD_MS) || (t.goneAt && now - t.goneAt > GONE_MS) || (t.maybe && t.status === 'sent' && t.goneAt && t.at && now - t.at > MAYBE_MS))) { changed = true; continue; } next.push(t); }
     if (changed) tracker.save(next); return changed; }
   function dismissPending(txid) { var l = tracker.list().filter(function (t) { return t.txid !== txid; }); tracker.save(l); return l; }
+  /* money-path #5 (Dec 3 2026): only js/v2.js pages polled the tracker, so a burn sent on the pet, cemetery or shop page stayed "on its
+   * way" after it confirmed. Every page with this wallet module now polls while the tracker holds a burn that is not confirmed. */
+  var autoT = null; function autoPoll() { try { if (autoT || !win.document || typeof win.setInterval !== 'function') return; autoT = win.setInterval(function () { try { if (tracker.list().some(function (t) { return t && t.status !== 'confirmed'; })) pollPending(); } catch (e) { } }, 65000); } catch (e) { } }
   function pollPending() { if (pollP || Date.now() - pollAt < 60000) return pollP || Promise.resolve(0); pollAt = Date.now(); sweepPending();
     var VS = window.V2Mock && window.V2Mock.state && window.V2Mock.state(), tipN = VS && (VS.chainTip || VS.tip) || 0, goneNow = {}; /* api-hardening: recheck burns < 6 deep (reorg) */
-    pollP = tracker.poll(function (txid) { return F('https://mempool.space/api/tx/' + encodeURIComponent(txid) + '/status').then(function (r) { return r.ok ? r.json() : r.status === 404 ? { gone: true } : null; })
+    pollP = tracker.poll(function (txid) { return F(CFG.mempoolApi + '/tx/' + encodeURIComponent(txid) + '/status').then(function (r) { return r.ok ? r.json() : r.status === 404 ? { gone: true } : null; })
       .then(function (j) { if (j && j.gone) goneNow[txid] = 1; return j ? (j.gone ? { confirmed: false, seen: false } : { confirmed: !!j.confirmed, block: j.block_height, seen: true }) : null; }, function () { return null; }); }, tipN)
       .then(function (n) { var now = Date.now(), l = tracker.list(), touched = false; l.forEach(function (t) { if (!t || t.status === 'confirmed') return; if (goneNow[t.txid]) { if (!t.goneAt) { t.goneAt = now; touched = true; } } else if (t.goneAt) { delete t.goneAt; touched = true; } }); if (touched) tracker.save(l); if (sweepPending(now)) touched = true; pollP = null; return n || (touched ? 1 : 0); }, function () { pollP = null; return 0; }); return pollP; }
   /* api-hardening (2026-10-27): pets held on UTXOs. A pet token attached to a Bitcoin output (Counterparty attach) still belongs to that output's
@@ -549,7 +719,7 @@
     if (!(VS && VS.prod) || !T || !T.tokenAt || !as.length) return Promise.resolve();
     return Promise.all(as.map(function (A) { return T.tokenAt(A).then(function (t) { return t && t.utxo ? utxoErr(A, t.utxo) : null; }, function () { return null; }); })).then(function (r) { r = r.filter(Boolean); if (r.length) throw r[0]; }); }
   function conflictMsg(e) { var raw = String((e && e.raw) || (e && e.message) || ''); if (e && !e.utxoHeld && !/safety check/i.test(e.message || '') && /already exists in .*mempool|pending .* already exists|mempool conflict|HTTP 409/i.test(raw)) { var x = new Error('One of your transactions for this is still pending (not in a block yet), and the node will not build another on top of it. Wait for it to confirm, then try again. Nothing was sent.'); Object.keys(e).forEach(function (k) { if (!(k in x)) x[k] = e[k]; }); x.raw = raw; x.conflict = true; return x; } return e; }
-  function sendDex(plan, viewed) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan)); /* phone plan mode: trades need a wallet on the device */ return utxoCheck(plan).then(function () { return sendDexF(plan, viewed); }).catch(function (e) { throw conflictMsg(e); }); }
+  function sendDex(plan, viewed) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); var owhy = orderWhy(plan); if (owhy) { var eo = /** @type {any} */ (new Error(owhy)); eo.gate = 'price'; eo.retry = false; return Promise.reject(eo); } if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan)); /* phone plan mode: trades need a wallet on the device */ return utxoCheck(plan).then(function () { return sendDexF(plan, viewed); }).catch(function (e) { throw conflictMsg(e); }); }
   function sendDexF(plan, viewed) { var VS = mockState();
     if (!(VS && VS.prod && ((VS.stale && !VS.verified) || upd()) && window.V2Mock.whenFresh)) return sendDex0(plan, viewed);
     /* same gate as a burn: an unanswered read is a server error; a local pet rebuild is not, and same burns + sale data may proceed while that rebuild finishes */
@@ -564,7 +734,11 @@
   function sendDex0(plan, viewed, freshSame) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
     var VS = mockState();
     if (VS && VS.prod && upd() && !(freshSame && VS.verified && !VS.provisional)) return Promise.reject(new Error('Still updating pets to the latest block. Nothing was sent. Try again in a moment.'));
-    if (VS && VS.prod && !VS.verified) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
+    /* money-path #3 (Dec 3 2026): the same view rule as a burn (viewOk). On the published view, verified is set only by this device's own
+     * check, which never starts when the game server's check is ready, so every shop buy / list / gift / mint was refused with "reload"
+     * (a reload landed in the same state). The order itself is still checked field by field (dexCheck) and Counterparty refuses a token
+     * the wallet does not hold. */
+    if (VS && VS.prod && !VS.verified && !viewOk(VS)) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now(); function release() { if (signing === mine) signing = 0; }
     return getWallet().then(function (w) {
@@ -573,7 +747,7 @@
         /* buy-fix 2026-10-24: a node says "No UTXOs found" when the wallet's only bitcoin is unconfirmed change (e.g. from a burn/order still in the
          * mempool). Like the burn flow, read the address's UTXOs from mempool.space and retry once with inputs_set + allow_unconfirmed_inputs. */
         function noUtxo() { return errs.length && errs.every(function (e) { return /no utxos/i.test(e); }); }
-        function retryUtxos() { tried = true; return F('https://mempool.space/api/address/' + encodeURIComponent(w.address) + '/utxo').then(function (r) { return r.json(); }).then(function (u) {
+        function retryUtxos() { tried = true; return F(CFG.mempoolApi + '/address/' + encodeURIComponent(w.address) + '/utxo').then(function (r) { return r.json(); }).then(function (u) {
             u = (Array.isArray(u) ? u : []).filter(function (x) { return x && /^[0-9a-f]{64}$/.test(x.txid) && x.value > 1000; });
             if (!u.length) throw new Error('This wallet has no bitcoin to pay the network fee. Add a little BTC to ' + w.address + ' and try again. Nothing was sent.');
             extra = '&inputs_set=' + encodeURIComponent(u.map(function (x) { return x.txid + ':' + x.vout; }).join(',')) + '&allow_unconfirmed_inputs=true'; errs = []; return go(0); }); }
@@ -585,7 +759,7 @@
           return dexFetch(dexUrl(urls[i], w.address, plan, fee) + extra).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.result) throw new Error((j && j.error) || 'empty response');
             var bad = dexCheck(j.result, w.address, plan, fee); if (bad.length) throw new Error('Safety check stopped this before signing (nothing was signed or sent): ' + bad.join(', ')); return j.result; })
             .catch(function (e) { errs.push(String(urls[i]).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ': ' + (e.message || e)); return go(i + 1); }); }
-        return go(0).then(function (res) { return gateCheck('dex', null, fee).then(function () { return res; }); }).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).then(function (r) { noteSent(res, r.txid); tracker.add(dexEntry(plan, r.txid)); return { txid: r.txid, composed: res }; }); });
+        return go(0).then(function (res) { return gateCheck('dex', null, fee, plan).then(function () { return res; }); }).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).catch(function (we) { if (we && we.maybeSent) { var me0 = dexEntry(plan, 'x'); me0.from = w.address; noteMaybe(we, me0); } throw we; }).then(function (r) { noteSent(res, r.txid); var de = dexEntry(plan, r.txid); de.from = w.address; tracker.add(de); return { txid: r.txid, composed: res }; }); });
     }).then(function (x) { release(); return x; }, function (e) { release(); throw e; }); }
   /* player-qol 2026-10-24 (owner relaying a player: "my page will often disconnect from wallet, I'm always checking/reconnecting").
    * Root cause: the connected wallet lived only in this page's memory (var wallet). XCPETS is a multi-page site, so every page load, reload
@@ -661,7 +835,7 @@
   /* wallet-name (Nov 1 2026): static and late-built copy (owner login, wait overlay, any sheet button) names the wallet in use.
    * Only buttons + #waitText/#gWalletNote, only when the wallet is not XCP Wallet; inscription buttons stay XCP Wallet (inscribing is XCP Wallet only). */
   var relabelObs = null, relabelQ = 0;
-  function relabel() { var doc = win.document; if (!doc || !doc.querySelectorAll) return; var L = label(); if (L === 'XCP Wallet') return;
+  function relabel() { var doc = win.document; if (!doc || !doc.querySelectorAll) return; var L = label(); if (L === 'XCP Wallet' || L === 'wallet') return; /* 'wallet' = none in this page: leave the names as written */
     try { doc.querySelectorAll('button, .btn, #waitText').forEach(function (b) { if (/^insc/.test(b.id || '') || (b.closest && b.closest('[data-wl-keep]'))) return;
         if (b.children.length === 0) { if (b.textContent.indexOf('XCP Wallet') >= 0) b.textContent = b.textContent.replace(/XCP Wallet/g, L); }
         else b.childNodes.forEach(function (n) { if (n.nodeType === 3 && n.nodeValue.indexOf('XCP Wallet') >= 0) n.nodeValue = n.nodeValue.replace(/XCP Wallet/g, L); }); });
@@ -772,6 +946,13 @@
       if (win.addEventListener) win.addEventListener('xcpets:connected', lockHatch);
     }
   } catch (e) {}
-  return { signGate: signGate, _gateCheck: gateCheck, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
+  /* ways() (Dec 3 2026): what a 'connect to burn' prompt can honestly offer on THIS device. XCP Wallet and Wonder Wallet are desktop
+   * Chrome extensions, so a phone with no wallet in the page gets Casa Tookan (its in-app browser) and plan-here-sign-on-a-computer. */
+  function ways() { var here = !!(win.xcpwallet || wonderHere() || casa()), ph = false;
+    try { ph = !!(win.matchMedia && win.matchMedia('(pointer: coarse)').matches) || (win.innerWidth || 1000) <= 600; } catch (e) { }
+    var href = ''; try { href = String(win.location.href).replace(/[?&]cc=1/, ''); } catch (e) { }
+    return { here: here, phone: !here && ph, label: label(), store: STORE, wonder: WONDER, casa: 'casatookan://browse/' + encodeURIComponent(href) }; }
+  autoPoll();
+  return { _bumpFor: bumpFor, BUMP_MAX_SATS: BUMP_MAX_SATS, _enoughLeft: enoughLeft, _waitingAmt: waitingAmt, ways: ways, askBig: bigSheet, _bigAsk: bigAsk, _bigSent: bigSent, signGate: signGate, _gateCheck: gateCheck, _orderWhy: orderWhy, _sheetPriceOk: sheetPriceOk, _pageJudge: pageJudge, GATE_MIN_TIP: GATE_MIN_TIP, GATE_LAG: GATE_LAG, cancel: cancel, allowUnconfirmedOnce: allowUnconfirmedOnce, confirmNoteHtml: noteHtml, CONFIRM_NOTE: CONFIRM_NOTE, pollPending: pollPending, sweepPending: sweepPending, dismissPending: dismissPending, _dexEntry: dexEntry, _signLock: function () { return signing; }, send: send, sendDex: sendDex, _dexUrl: dexUrl, _dexCheck: dexCheck, validAddr: validAddr, connect: connect, paint: paint, inCasa: inCasa, errHtml: errHtml, composeAt: composeAt, errText: errText, decodeTx: decodeTx, _spent: function () { return live(); }, _chainClear: chainClear, pendingChain: pendingChain, CHAIN_CAP: CHAIN_CAP, composeUrl: composeUrl, composeNodes: composeNodes, feeRate: feeRate, feeQuote: feeQuote, feeEstimate: feeEstimate, feeInfo: feeInfo, rateText: rateText, _pickFee: pickFee, _pickTier: pickTier, _parseCustom: parseCustom, feeChoice: feeChoice, setFeeChoice: setFeeChoice, feeBatchBegin: feeBatchBegin, feeBatchEnd: feeBatchEnd, feePinned: feePinned, feeUiOn: feeUiOn, mountFeePicker: mountFeePicker, mountFeeSlots: mountFeeSlots, _feeReset: function () { feeCache = null; }, BURN_VB: BURN_VB, BURN_VB_P2PKH: BURN_VB_P2PKH, label: label, hasWallet: function () { return !!find(); }, useWallet: useWallet, bothWallets: bothHere, NOT_FOUND: NOT_FOUND, FEE_FLOOR: FEE_FLOOR, FEE_CAP: FEE_CAP, tracker: tracker, getWallet: getWallet,
     reset: function () { wallet = null; locked = false; }, silent: silent, status: status, autoBoot: autoBoot, _locked: function () { return locked; }, current: function () { return wallet && wallet.address; } };
 });

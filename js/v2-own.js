@@ -4,8 +4,10 @@
  *   V2Own.living(w, me)                  this wallet's pets that are alive, not released and not the community pet
  *   V2Own.living(w, me, { zombies: false })  the same without risen zombies
  *   V2Own.isLiving(p, me[, o])           the same test for one pet
- *   V2Own.canEat(p, me)                  hungry AND the rules would feed it: living, not a risen zombie (zombies eat pets) and NOT
- *                                        discarded on chain (the rules refuse a meal for a pet:hd pet: "discarded"). Nov 25 2026, play-test
+ *   V2Own.kept(w, me)                    living() minus every kind of discard: the one pet count My Pets shows (Dec 4 2026)
+ *   V2Own.canEat(p, me[, o])             hungry AND a feed would name it: living, not a risen zombie (zombies eat pets) and NOT
+ *                                        discarded in any way (on chain, a discard burn confirming, this browser's Discard pile; Dec 4 2026).
+ *                                        o = V2Own.eatOpts(me), read once outside a loop. Nov 25 2026, play-test
  *                                        robot: Daily chores asked a 2,050-pet wallet for 294,249 XCPETS to feed 1,844 pets; 1,698 of them
  *                                        were discarded, so the rules fed 146 and the rest of the XCPETS fed nobody. */
 (function (root) {
@@ -24,7 +26,13 @@
       o = []; for (i = 0; i < P.length; i++) if (P[i] && P[i].owner === me) o.push(P[i]); c.by[me] = o; }
     o = c.by[me]; for (i = 0; i < o.length; i++) if (o[i].owner === me) out.push(o[i]); return out; }
   function living(w, me, o) { if (!w || !me) return []; return ownerPets(w, me).filter(function (p) { return isLiving(p, me, o); }); }
-  function canEat(p, me, pend) { return isLiving(p, me, { zombies: false }) && !!p.hungry && !discarded(p, me, { set: null, pend: pend || null }); }
+  /* ONE "HUNGRY" (Dec 4 2026, Jake's Today card: "Do it all in one burn: 1,007 pets · about 11,739 XCPETS" while Daily chores said "feeds 8 pets").
+   * canEat left out only on-chain discards, while Daily chores and Feed all also leave out this browser's Discard pile and discard burns still
+   * confirming (999 of Jake's 1,007 "hungry" pets). Every kind of discard counts now, the same answer as discarded() and the chores plan.
+   * o = eatOpts(me) read once outside a loop; left out, a copy kept for a moment is used (pendingHd walks the waiting burns). */
+  var EO = { k: null, at: 0, o: null };
+  function eatOpts(me) { var k = me + '|' + pileVer(me), now = Date.now(); if (EO.o && EO.k === k && now - EO.at < 1000) return EO.o; EO = { k: k, at: now, o: { set: pileSet(me), pend: pendingHd() } }; return EO.o; }
+  function canEat(p, me, o) { return isLiving(p, me, { zombies: false }) && !!p.hungry && !discarded(p, me, o || eatOpts(me)); }
   /* The Discard pile (Nov 25 2026, G Money: "I burned like 10 times to discard pets officially and it still won't let me feed them to zombies").
    * A wallet's Discard pile is BOTH lists: pets discarded ON CHAIN (pet:hd, p.hd === me, every device) and this browser's free Discard pile
    * (localStorage xcpets-hidden-NET-ME). The zombie meal picker, the cemetery sacrifice sheet and the altar each read only the browser list,
@@ -45,8 +53,16 @@
   function has(set, id) { return !!(set && (typeof set.has === 'function' ? set.has(id) || set.has(String(id)) : set[id])); }
   /* Nov 28 2026 (40,000-pet freeze): kept while the stored text is unchanged; screens ask once per pet card */
   var poC = { k: null, s: null, out: [] };
+  /* Dec 7 2026 (tap robot, 100,000-pet wallet: pressing the status chip froze breed / raid 1.1-1.3 s, 560 ms in pileOrder + 370 ms in
+   * localStorage.getItem): canEat(p, me) without o asks eatOpts per pet, and its key (pileVer) read the whole stored pile, a big string, on
+   * EVERY call. The stored text is now read once per task (the memo clears itself on the next microtask) and whenever this page writes the
+   * pile (V2Own.pileTouched, from v2.js setHidden), so a loop over every pet reads it once. */
+  var poRead = { k: null, s: null }, poFlush = false;
+  function pileTouched() { poRead = { k: null, s: null }; }
+  function storedPile(ls, k) { if (poRead.k === k) return poRead.s; var s = ls ? ls.getItem(k) || '[]' : '[]'; poRead = { k: k, s: s };
+    if (!poFlush) { poFlush = true; var f = function () { poFlush = false; poRead = { k: null, s: null }; }; try { Promise.resolve().then(f); } catch (e) { setTimeout(f, 0); } } return s; }
   function pileOrder(me) { var out = [], seen = {}; if (!me) return out; try { var net = (root.LiveEngine && root.LiveEngine.CFG && root.LiveEngine.CFG.network) || 'mainnet', ls = root.localStorage;
-      var k = 'xcpets-hidden-' + net + '-' + me, s = ls ? ls.getItem(k) || '[]' : '[]'; if (poC.k === k && poC.s === s) return poC.out.slice();
+      var k = 'xcpets-hidden-' + net + '-' + me, s = storedPile(ls, k); if (poC.k === k && poC.s === s) return poC.out.slice();
       var raw = JSON.parse(s); if (raw && raw.forEach) raw.forEach(function (id) { id = +id; if (id > 0 && !seen[id]) { seen[id] = 1; out.push(id); } }); poC = { k: k, s: s, out: out.slice(), v: (poC.v || 0) + 1 }; } catch (e) {}
     return out; }
   /* giant wallets (Dec 3 2026, gmoney: 30,000-pet Discard pile, Play "Page Unresponsive"): the { id: 1 } set was rebuilt from the whole pile on
@@ -93,13 +109,28 @@
    * (wallet-ladder, Nov 28 2026: the next-step line and the spins badge recounted 40,000 pets every 1.2-3 s, ~100 ms each at phone speed). */
   var SW = typeof WeakMap === 'function' ? new WeakMap() : null, swN = 0;
   function stamp(w, me) { if (!w || !me) return ''; var P = w.pets || [], wi = SW && SW.get(w), pi = SW && SW.get(P); if (SW && !wi) { wi = ++swN; SW.set(w, wi); } if (SW && !pi) { pi = ++swN; SW.set(P, pi); }
-    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(',')].join('|'); }
+    pileOrder(me); var pd = pendingHd(); return [wi, pi, P.length, w.tip, me, poC.k + '#' + (poC.v || 0), Object.keys(pd || {}).join(','), w._rev || 0].join('|'); }
+  /* w._rev (Dec 4 2026): bumped when the world's pets are changed in place (a block's changed pets, js/v2-split.js diffInPlace / sideOnly): same
+   * world object, same list, same count, so the stamp could not see it and every answer kept per stamp stayed old. */
+  function touch(w) { if (w) w._rev = (w._rev || 0) + 1; }
+  /* kept(w, me): THE living-pet count (Dec 4 2026, shared with the My Pets audit, PR 523: G Money's My Pets line said 30,271 pets while the
+   * All chip and the pager said 19,348, the gap was 10,923 on-chain discards). The pets a wallet still has to deal with: living, minus every
+   * kind of discard (on chain, a discard burn confirming, this browser's Discard pile), the same test as canEat. Every count next to the list
+   * asks this, so they all say one number. Kept while the wallet's answers are the same (stamp). */
+  var KEPT = { k: null, out: [] };
+  function kept(w, me) { if (!w || !me) return []; var k = stamp(w, me); if (KEPT.k === k) return KEPT.out.slice(); var eo = eatOpts(me), out = living(w, me).filter(function (p) { return !discarded(p, me, eo); }); KEPT = { k: k, out: out }; return out.slice(); }
   /* memo(w, me, key, fn) (Dec 3 2026, tap robot): a whole-wallet answer kept until the world, its pets, the block, the wallet, the pile or the
    * waiting discards change (stamp). For rules answers that walk every pet (spinsLeft walks the whole game), asked on every repaint. */
   var MM = typeof WeakMap === 'function' ? new WeakMap() : null;
   function memo(w, me, key, fn) { if (!w || !MM) return fn(); var st = stamp(w, me), c = MM.get(w); if (!c || c.st !== st) { c = { st: st, v: {} }; MM.set(w, c); }
     if (Object.prototype.hasOwnProperty.call(c.v, key)) return c.v[key]; return (c.v[key] = fn()); }
   function spinsLeft(w, me, tip, pend) { var R = root.V2Rules; pend = pend || []; return memo(w, me, 'spins|' + tip + '|' + pend.join(','), function () { return R.spinsLeft(w, me, tip, pend); }); }
-  var api = root.V2Own = { memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  /* questState(p, b): the away / Nap Time / free-first-quest part of V2Rules.questInfo, without its looks. questInfo also asks shownLooks,
+   * which sorts every look copy in the world (copyList): once per Mythic in a list, that froze Gooby's Motel "My cooldowns" and the
+   * quest board for 13 s on a big Mythic wallet (Dec 5 2026, places-perf stress world). Same answers (tools/tap-roots-test.js). */
+  function questState(p, b) { var R = root.V2Rules; if (!p || !R || !R.questAway) return {}; var q = R.questAway(p, b) ? p.quest : null, Q = q && R.QUESTS && R.QUESTS[q.code];
+    return { away: q ? { code: q.code, name: Q ? Q.name : q.code, start: q.start, end: q.end, left: q.end - b, free: !!q.free } : null, napUntil: R.questNap && R.questNap(p, b) ? p.napUntil : null,
+      freeQuest: !!(p.freeQuest && !(p.questHist && p.questHist.length) && !q) }; }
+  var api = root.V2Own = { pileTouched: pileTouched, kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);

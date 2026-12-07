@@ -172,18 +172,31 @@
         modal('<h2>🎁 Check before sending</h2>' + warn + '<div class="gf-bar"><button class="q" id="gfBack">Back</button><button class="btn" id="gfAny">' + (busy.length ? 'Send anyway' : 'Yes, send to the burn address') + '</button></div>');
         $('gfBack').onclick = function () { giftFlow(ids, to); }; $('gfAny').onclick = function () { run(job); }; }); }; }
   /** pendingMoves(assets) -> the assets with an unconfirmed debit (send, MPMA, order) in the node mempool; [] when the mempool can't be read. */
-  function pendingMoves(assets) { if (!assets.length) return Promise.resolve([]);
-    return core('/mempool/events/DEBIT?limit=1000').then(function (r) { return r.ok ? r.json() : { result: [] }; }).then(function (j) { var seen = {};
-      ((j && j.result) || []).forEach(function (e) { var x = e.params || {}; if (assets.indexOf(x.asset) >= 0) seen[x.asset] = 1; }); return Object.keys(seen); }, function () { return []; }); }
+  /* grok-audit (Dec 3 2026): the node's mempool DEBIT list holds every token's moves, newest first, 1,000 a page. Spam pushed this wallet's
+   * own waiting token send past page 1 and the '⏳ already moving' warning never showed. Up to 5 pages are read, like readMempool in js/v2-chain.js. */
+  function pendingMoves(assets) { if (!assets.length) return Promise.resolve([]); var seen = {}, cur = {}, k = 0, P = '/mempool/events/DEBIT?limit=1000';
+    function go(c) { return core(P + (c != null ? '&cursor=' + encodeURIComponent(c) : '')).then(function (r) { return r.ok ? r.json() : { result: [] }; }).then(function (j) { var res = (j && j.result) || [];
+      res.forEach(function (e) { var x = e.params || {}; if (assets.indexOf(x.asset) >= 0) seen[x.asset] = 1; });
+      k++; var nc = j && j.next_cursor; if (nc != null && res.length && !cur[nc] && k < 5) { cur[nc] = 1; return go(nc); } return Object.keys(seen); }, function () { return Object.keys(seen); }); }
+    return go(null); }
   /* run(job): resumable; job.mint[id] = asset (window sent), job.tied[id] = 1 */
   var giftFee = false;
   function endGiftFee() { if (!giftFee) return; giftFee = false; try { if (window.V2Wallet && V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } }
   function run(job) { var w = W(), Wl = window.V2Wallet; if (!w || !Wl) return; gpend(job);
     if (!giftFee && Wl.feeBatchBegin) { giftFee = true; return Wl.feeBatchBegin(true).then(function () { return run(job); }, function () { return run(job); }); }
-    var need = job.ids.filter(function (id) { var p = w.byId[id], d = V.deedOf(w, p); return p && !(d && d.ok && d.holder === ME) && !job.tied[id]; });
-    var noTok = need.filter(function (id) { return !job.mint[id]; });
     function msg(h) { modal('<h2>🎁 Gift</h2>' + h + '<div class="gf-bar"><button class="q" id="gfX">Close</button></div>'); $('gfX').onclick = close; }
     function fail(e) { msg('<p class="warn">Not sent: ' + esc(e && e.message || e) + '</p><p><button class="btn" id="gfRe">Try again</button></p>'); $('gfRe').onclick = function () { run(job); }; }
+    /* grok-audit (Dec 3 2026): Continue on an unfinished gift re-derived what was left from who holds each token now. After a first batch had
+     * confirmed, those pets' tokens sat with the recipient, so the gift stopped with 'no token yet, nothing was sent' and the rest never went;
+     * and run 4 s after load, before a big wallet's pets were in, it found nothing to send and said 'Sent!'. Now: once sending has started the
+     * token list it started with (job.assets) is the plan, and a pet not loaded yet is waited for, never counted as done. */
+    if (job.assets && job.sent) return sendTokens(job.assets);
+    var missing = job.ids.filter(function (id) { return !w.byId[id]; });
+    if (missing.length) { job.wait = (job.wait || 0) + 1; if (job.wait > 40) { job.wait = 0; return fail(new Error('#' + missing.slice(0, 5).join(', #') + (missing.length > 5 ? '…' : '') + ' did not load. Reload the page, then Continue the gift.')); }
+      msg('<p>Loading your pets before sending… (' + missing.length + ' to go)</p>'); var tw = setTimeout(function () { run(job); }, 3000); $('gfX').onclick = function () { clearTimeout(tw); close(); }; return; }
+    job.wait = 0;
+    var need = job.ids.filter(function (id) { var p = w.byId[id], d = V.deedOf(w, p); return p && !(d && d.ok && d.holder === ME) && !job.tied[id]; });
+    var noTok = need.filter(function (id) { return !job.mint[id]; });
     if (noTok.length) { gpend(null); endGiftFee(); msg('<p class="warn">#' + noTok.join(', #') + (noTok.length === 1 ? ' has' : ' have') + ' no token yet, so nothing was sent.</p><p>Gifts only send pets that already have their token. Take ' + (noTok.length === 1 ? 'it' : 'them') + ' to the <a href="shop.html#press">Token Press</a> first.</p>'); return; } /* token-press: no automatic minting (an unfinished gift that already made its tokens still continues below) */
     if (need.length) { var waitIds = need.filter(function (id) { return job.mint[id]; });
       return Promise.all(waitIds.map(function (id) { return issued(job.mint[id]); })).then(function (h) {
@@ -192,11 +205,13 @@
         var id2 = waitIds[0], plan = V.deedPlan(id2, job.mint[id2]); msg('<p>Tying the token to #' + id2 + '…</p>');
         return Wl.send(plan, ME).then(function () { job.tied[id2] = 1; run(job); }); }).catch(fail); }
     /* all tokens held: send them, BUNDLE per transaction */
-    var assets = job.ids.map(function (id) { var d = V.deedOf(w, w.byId[id]); return job.mint[id] || (d && d.asset); }).filter(Boolean), done = job.sent || 0;
+    return sendTokens(job.ids.map(function (id) { var d = V.deedOf(w, w.byId[id]); return job.mint[id] || (d && d.asset); }).filter(Boolean));
+    function sendTokens(assets) { var done = job.sent || 0; if (!job.assets) { job.assets = assets; gpend(job); }
+    if (!assets.length) { gpend(null); endGiftFee(); msg('<p class="warn">Nothing was sent: none of these pets has a token in this wallet.</p>'); return; }
     if (done >= assets.length) { gpend(null); endGiftFee(); msg('<p>🎁 Sent! The pet' + (assets.length === 1 ? '' : 's') + ' move' + (assets.length === 1 ? 's' : '') + ' to ' + esc(job.to.slice(0, 12)) + '… when the send confirms.</p>'); return; }
     var chunk = assets.slice(done, done + BUNDLE), plan = chunk.length === 1 ? { kind: 'send', asset: chunk[0], destination: job.to, label: 'Gift token ' + chunk[0] } : { kind: 'mpma', assets: chunk, destination: job.to, label: 'Gift ' + chunk.length + ' pet tokens' };
     msg('<p>Sending ' + (chunk.length === 1 ? 'the pet token' : chunk.length + ' pet tokens in one send') + (assets.length > BUNDLE ? ' (' + (done + chunk.length) + ' of ' + assets.length + ')' : '') + '…</p>');
-    return Wl.sendDex(plan, ME).then(function () { job.sent = done + chunk.length; run(job); }).catch(fail); }
+    return Wl.sendDex(plan, ME).then(function () { job.sent = done + chunk.length; gpend(job); run(job); }).catch(fail); } }
   function resume() { if (window.XCPETS_MAINTENANCE) { try { gpend(null); } catch (eM) {} return; } var j = gpend(); if (!j || !j.to || !ME) return; modal('<h2>🎁 Unfinished gift</h2><p>' + j.ids.length + ' pet' + (j.ids.length === 1 ? '' : 's') + ' to ' + esc(j.to) + '.</p><div class="gf-bar"><button class="q" id="gfDrop">Forget it</button><button class="btn" id="gfCont">Continue</button></div>');
     $('gfDrop').onclick = function () { gpend(null); close(); }; $('gfCont').onclick = function () { run(j); }; }
   function toast2(h) { var t = $('toasts'); if (!t) { alert(h.replace(/<[^>]+>/g, '')); return; } var d = document.createElement('div'); d.className = 'toast'; d.innerHTML = h; t.appendChild(d); setTimeout(function () { d.remove(); }, 6000); }
@@ -220,15 +235,18 @@
     function opts(list, cur) { return '<option value="">All</option>' + list.map(function (x) { return '<option value="' + esc(x[0]) + '"' + (String(cur) === String(x[0]) ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join(''); }
     var sps = {}; mine.forEach(function (p) { sps[p.species] = spL(p); });
     function shown() { return V.petFilter(w, mine.map(function (p) { return { p: p }; }), f, b).map(function (x) { return x.p; }); }
-    function draw() { var S = shown(), n = Object.keys(sel).length;
+    function draw() { var S = shown(), n = Object.keys(sel).length, inS = {}; S.forEach(function (p) { inS[p.id] = 1; });
+      /* sort-filter audit (Dec 6 2026): gifts can't be undone. Pets ticked before a filter change stay ticked, so say how many the filters
+       * hide; "Select all" ticks every pet that matches (more than the 300 drawn), so its label says "that match", not "shown". */
+      var hid = Object.keys(sel).filter(function (k) { return !inS[k]; }).length, nTxt = function (k, h) { return k + ' selected' + (h ? ' (' + h + ' hidden by the filters)' : ''); };
       modal('<h2>🎁 Gift several pets</h2>' + meLine(w) + (PF ? PF.html(f, GF_FIELDS, { species: PF.species(mine), count: S.length, total: mine.length }) : '') +
-        (mine.some(function (p) { return tied(w, p); }) ? '' : pressNote()) + '<p><button class="q" id="gfAll">Select all shown (' + S.length + ')</button> <button class="q" id="gfNone">Clear</button> <b id="gfN">' + n + ' selected</b></p><div class="gf-pets">' +
+        (mine.some(function (p) { return tied(w, p); }) ? '' : pressNote()) + '<p><button class="q" id="gfAll">Select all ' + S.length + ' that match</button> <button class="q" id="gfNone">Clear</button> <b id="gfN">' + nTxt(n, hid) + '</b></p><div class="gf-pets">' +
         S.slice(0, 300).map(function (p) { var why = lockOf(w, p, b); return '<label class="gf-pet' + (why ? ' gf-skip' : '') + '"><input type="checkbox" data-gfid="' + p.id + '"' + (sel[p.id] ? ' checked' : '') + (why ? ' disabled' : '') + '>' + sprite(p) +
           '<div><b>' + esc(p.name || spL(p)) + '</b> <span class="muted">#' + p.id + '</span> ' + pill(p) + '<small>' + esc(spL(p)) + (why ? ' · <span class="warn">' + esc(why) + '</span>' : '') + '</small></div></label>'; }).join('') + (S.length > 300 ? '<p class="small muted">Showing 300 of ' + S.length + ': narrow the filters.</p>' : '') + '</div>' +
         '<div class="gf-bar"><button class="q" id="gfX">Cancel</button><button class="btn" id="gfNext"' + (n ? '' : ' disabled') + '>Next: recipient →</button></div>');
       if (PF) PF.bind($('gfBox'), f, 'gift', draw);
       $('gfAll').onclick = function () { S.forEach(function (p) { if (!lockOf(w, p, b)) sel[p.id] = 1; }); draw(); }; $('gfNone').onclick = function () { sel = {}; draw(); }; $('gfX').onclick = close;
-      $('gfBox').querySelectorAll('[data-gfid]').forEach(function (c) { c.onchange = function () { if (c.checked) sel[c.getAttribute('data-gfid')] = 1; else delete sel[c.getAttribute('data-gfid')]; var k = Object.keys(sel).length; if ($('gfN') && $('gfNext')) { $('gfN').textContent = k + ' selected'; $('gfNext').disabled = !k; } else draw(); }; /* speed2-1101: a tick updates the count, no full rebuild */ });
+      $('gfBox').querySelectorAll('[data-gfid]').forEach(function (c) { c.onchange = function () { if (c.checked) sel[c.getAttribute('data-gfid')] = 1; else delete sel[c.getAttribute('data-gfid')]; var k = Object.keys(sel).length; if ($('gfN') && $('gfNext')) { $('gfN').textContent = nTxt(k, hid); $('gfNext').disabled = !k; } else draw(); }; /* speed2-1101: a tick updates the count, no full rebuild */ });
       $('gfNext').onclick = function () { giftFlow(Object.keys(sel).map(Number)); }; }
     draw(); }
   /* ---- swap offer (pet.html, someone else's pet) */
