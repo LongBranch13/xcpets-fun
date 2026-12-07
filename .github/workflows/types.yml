@@ -23,12 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # the whole tree, never a sparse one: the checked files require hatchbot/ and others, and a missing file changes the
+      # warnings (Dec 7 2026, first run: 3 'new' warnings that were only files left out of the checkout)
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: |
-            js
-            rjs
-            tools
-          sparse-checkout-cone-mode: true
       - name: Type check (only new warnings fail)
         run: node tools/types-check.js --install
