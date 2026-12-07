@@ -1272,7 +1272,10 @@
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
         liveFollow().then(function (ok) { if (!ok) followWorker(); });
-      }
+      } else if (j.tip > checkedTip) followWorker();
+      /* Dec 7 2026 (play robot, Evan's 40,000-pet wallet: his own discards took 45-90+ s to show): with the server's check behind the new
+       * block (a build, a restart) the push did nothing and the page waited for its 60 s poll before its own check worker caught up. The
+       * worker now follows at once (off the main thread; one follow at a time, followWorker's own 2-minute spacing still holds). */
       try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
     /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
@@ -1567,7 +1570,7 @@
       tier: p.tier | 0, stage: p.stage | 0, stageName: p.stageName || '', care: p.care || 0,
       wins: p.wins || 0, losses: p.losses || 0, hatchBlock: p.hatchBlock, dead: false, released: false,
       community: p.community || null, resurrected: p.resurrected || null, hybrid: p.hybrid || null,
-      parents: p.parents || null, mutation: p.mutation || null, shows: p.shows || null,
+      parents: p.parents || null, mutation: p.mutation || null, shows: p.shows || null, bg: p.bg || null,
       blackEye: p.blackEye || null, crowned: p.crowned || null, zHunts: p.zHunts || 0,
       stats: { vigor: s.vigor || 0, spark: s.spark || 0, grit: s.grit || 0, zoom: s.zoom || 0, luck: s.luck || 0 },
       _hof: { n: gn, t: gt }
@@ -1668,7 +1671,7 @@
       wins: row.w || 0, losses: row.l || 0, hatchBlock: row.hb, hatchTx: row.tx || '',
       dead: !!row.dead, released: !!row.rel, community: row.cm ? 1 : null, resurrected: row.rs || null,
       hybrid: row.hybrid || (row.hy ? 1 : null), parents: row.par ? new Array(row.par).fill(0) : null,
-      mutation: row.mu || null, shows: row.shw || null, blackEye: row.be || null, crowned: row.cr || null, zHunts: row.zh || 0,
+      mutation: row.mu || null, shows: row.shw || null, bg: row.bg || null, blackEye: row.be || null, crowned: row.cr || null, zHunts: row.zh || 0,
       deed: row.dd || '', electric: row.el ? 1 : 0, stentor: row.stn ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
       stats: { vigor: s[0] || 0, spark: s[1] || 0, grit: s[2] || 0, zoom: s[3] || 0, luck: s[4] || 0 },
       feedDays: feedDays(tip, row.sk || 0, row.td), _hof: { n: (row.hf && row.hf[0]) || 0, t: (row.hf && row.hf[1]) || 0 },

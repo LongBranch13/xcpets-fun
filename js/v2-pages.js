@@ -771,6 +771,8 @@
       /* glitch-display-1102 (display only): origin chip for non-bred pets (jackpot, grants, Electric Eggs) and a mutation chip near the sprite */ if (R.originOf) { var og0 = R.originOf(w, p); if (og0.kind !== 'bred' && og0.kind !== 'hybrid') $('chips').insertAdjacentHTML('beforeend', '<span class="chip origin" title="' + esc(og0.title) + '">' + esc(og0.chip) + '</span>'); } if (R.traitChips) $('chips').insertAdjacentHTML('afterbegin', R.traitChips(w, p)); else if (R.mutationChip) $('chips').insertAdjacentHTML('afterbegin', R.mutationChip(p)); /* trait-badges-1126: every born special trait up top (Legendary Mix, twin, throwback, mutation...) */
       /* God-born (display only, owner Oct 31 2026 7:07 AM CT): halo badge for a baby of two Gods */ if (R.godBornChip) $('chips').insertAdjacentHTML('afterbegin', R.godBornChip(w, p)); /* MYTHIC GOD LOOP chips (display only) */ if (window.V2MythicGod) $('chips').insertAdjacentHTML('afterbegin', V2MythicGod.chips(p, w));
       /* nezu-card-fix (2026-10-30): a risen zombie gets its zombie chips (risen x times, hunger), as on My Pets; display only */ if (p.zombie && !p.zombie.end && window.V2Zombies) { var zH = V2Zombies.hunger(p, w); $('chips').insertAdjacentHTML('afterbegin', '<span class="chip zb-risen" title="Raised at the seance altar at block ' + fmt(p.zombie.raisedAt) + (zH ? ': ' + zH.times + ' times its death stats' : '') + '">🧟 Zombie' + (zH ? ' · ' + (zH.milestone ? esc(zH.milestone) + ' ' : '') + Number(zH.times).toFixed(2) + ' times' : '') + '</span>' + V2Zombies.hungerChip(p, w)); }
+      /* who gave what (I084, Dec 7 2026, display only): a hybrid's parts by parent under the chips; a tap outlines the part on the drawing (js/v2-hyb-parts.js) */
+      if (window.V2HybParts) { var hpEl = $('hybParts'); if (p.art && p.art.hybrid) { if (!hpEl) { hpEl = document.createElement('div'); hpEl.id = 'hybParts'; hpEl.className = 'pc-hyb'; $('chips').parentNode.insertBefore(hpEl, $('chips').nextSibling); } try { V2HybParts.mount(hpEl, p, w, $('cv')); } catch (eHp) { hpEl.hidden = true; } } else if (hpEl) hpEl.remove(); }
       /* grok-audit (Dec 3 2026): the 'On Rug Me' marker / 'Post on Rug Me' link was removed: Rug Me is retired since block 974,163 (RETIRED_ACTIONS ad/rug). */
       if (window.V2Rivals) { var rvEl = $('rivals'); if (!rvEl) { rvEl = document.createElement('div'); rvEl.id = 'rivals'; $('chips').parentNode.insertBefore(rvEl, $('chips').nextSibling); } rvEl.innerHTML = V2Rivals.strip(w, p.id, function (fid) { return 'fight.html#replay-' + fid; }); } /* rivals strip (battle-arena DRAFT, off-chain) */
       $('facts').innerHTML = (deadShow ? '<p class="deathnote" id="deathNote"><canvas class="gstone big" id="graveStone" width="60" height="74" role="img" aria-label="the gravestone of #' + p.id + '"></canvas>🪦 Died of neglect at block ' + fmt(p.deathBlock) + ' and rests in the <a href="cemetery.html">Pet Cemetery</a>. ' + (R.graveCount(w, p) ? 'Its ' + R.graveCount(w, p) + ' gear piece' + (R.graveCount(w, p) === 1 ? '' : 's') + ' stay' + (R.graveCount(w, p) === 1 ? 's' : '') + ' on its grave (the owner chose this on chain).' : 'Its gear went back to the owner\'s stash.') + '</p>' : '') +
@@ -803,8 +805,8 @@
      * opens, and says how far back it reaches, with a link to the whole history (?split=0, the full replay: slower). Display only. */
     function histDraw() {
       w = M.world(); p = w.byId[id]; if (!p || !$('hist')) return;
-      var fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? pet.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
-      if (fast && !pet.recentAsked && window.V2Split && V2Split.recentLog) { pet.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { pet.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
+      var PB = /** @type {any} */ (pet), fast = !!(w._view && !(w.log && w.log.length)), RP = fast ? PB.recent : null, LOG = w.log && w.log.length ? w.log : RP ? RP.log : [];
+      if (fast && !PB.recentAsked && window.V2Split && V2Split.recentLog) { PB.recentAsked = 1; V2Split.recentLog().then(function (pk) { if (pk && pk.log) { PB.recent = pk; try { histDraw(); } catch (e) { } } }, function () { }); }
       var RW = M.state().rows || [], byTx = {}; RW.forEach(function (r) { byTx[r.tx_hash] = r; });
       var rx = new RegExp('#' + id + '(?![0-9])'), tagRx = new RegExp(':' + id + '(:|$)');
       function names(e) { if (e.petId === id || (e.ids && e.ids.indexOf(id) >= 0) || rx.test(e.msg || '')) return true;
@@ -861,29 +863,40 @@
      * hybrids, "Yours" (your living pets of each mix). Display only. */
     var w = M.world(), all = V.castHybrids(w), n = {}, mine = {}, newest = {}, G = window.GenPetCore || PetCore, stage = 5, grid = $('hybGrid'), tabs = $('hybStages'), sortBar = $('hybSort');
     (w.pets || []).forEach(function (p) { if (!V.isHybrid(p.species) || p.released) return; if (!(newest[p.species] > p.id)) newest[p.species] = p.id;
-      n[p.species] = (n[p.species] || 0) + 1; if (ME && p.owner === ME && !p.dead && !p.community) mine[p.species] = (mine[p.species] || 0) + 1; });
+      n[p.species] = (n[p.species] || 0) + 1; });
+    /* gallery of looks (I084, Dec 7 2026): "yours" comes from the wallet's own pets (V2Own.ownerPets), and each body look you own is marked */
+    var mineBody = {}; (window.V2Own && ME ? V2Own.ownerPets(w, ME) : []).forEach(function (p) { if (!V2Own.isLiving(p, ME) || !V.isHybrid(p.species)) return; mine[p.species] = (mine[p.species] || 0) + 1;
+      var hh = (p.art && p.art.hybrid) || p.hybrid, sh = hh && typeof hh === 'object' && hh.shape; /* a light world's pet carries the plan on p.hybrid */ if (sh) mineBody[p.species + '|' + sh] = (mineBody[p.species + '|' + sh] || 0) + 1; });
+    /* hybrids.html#mix=KEY&body=SHAPE (the pet sheet's "Every look of this mix" link): open on that mix, its body look marked */
+    var focus = null; try { var fh = new URLSearchParams(location.hash.slice(1)); if (fh.get('mix')) focus = { key: fh.get('mix'), body: fh.get('body') || '' }; } catch (e) { focus = null; }
     var mineN = all.filter(function (e) { return mine[e.key]; }).length, ORDERS = { bred: 'Most bred', newest: 'Newest' };
     if (mineN) ORDERS.mine = 'Yours (' + fmt(mineN) + ')';
     var order = 'bred'; try { var so = sessionStorage.getItem('xcpets-hyb-order'); if (so && ORDERS[so]) order = so; } catch (e) {}
+    if (focus && !all.some(function (e) { return e.key === focus.key; })) focus = null;
     function sorted() { var L = order === 'mine' ? all.filter(function (e) { return mine[e.key]; }) : all.slice(), pos = {}; all.forEach(function (e, i) { pos[e.key] = i; });
       return L.sort(function (x, y) { return order === 'newest' ? (newest[y.key] || 0) - (newest[x.key] || 0) : order === 'mine' ? (mine[y.key] - mine[x.key]) || ((n[y.key] || 0) - (n[x.key] || 0)) : ((n[y.key] || 0) - (n[x.key] || 0)) || pos[x.key] - pos[y.key]; }); }
     var list = all, three = all.filter(function (e) { return (e.roots || []).length > 2; }).length;
-    $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them.' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
+    $('hybStatus').textContent = all.length ? fmt(all.length) + ' hybrid mix' + (all.length === 1 ? '' : 'es') + ' so far' + (three ? ' (' + fmt(three) + ' three-way)' : '') + ', replayed from ' + fmt(burnsN(w)) + ' XCPETS burns' + (mineN ? '. You own ' + fmt(mineN) + ' of them (a gold frame = a look you own).' : '.') : 'No hybrids yet. Breed two different species to make the first one.';
     /* Pages of mixes (Nov 30 2026): every mix drew one canvas per body, so the grid grew with every new mix bred (403 canvases on a phone,
      * over the wallet ladder's 400 budget). It now shows HYB_STEP mixes and a Show more button adds the next HYB_STEP. Display only. */
-    var HYB_STEP = 40, upto = HYB_STEP, hybGen = 0;
-    function draw() { list = sorted(); var more = list.length - upto, mb = $('hybMore');
+    var HYB_STEP = 40, upto = HYB_STEP;
+    var drawWent = 0;
+    function draw() { list = sorted(); if (focus) { var fi = list.map(function (e) { return e.key; }).indexOf(focus.key); if (fi < 0 && order === 'mine') { order = 'bred'; list = sorted(); fi = list.map(function (e) { return e.key; }).indexOf(focus.key); } if (fi >= upto) upto = Math.ceil((fi + 1) / HYB_STEP) * HYB_STEP; }
+      var more = list.length - upto, mb = $('hybMore');
       if (!mb) { mb = document.createElement('button'); mb.type = 'button'; mb.id = 'hybMore'; mb.className = 'btn small'; mb.style.margin = '12px auto'; mb.style.display = 'block'; grid.parentNode.insertBefore(mb, grid.nextSibling); }
       mb.onclick = function () { upto += HYB_STEP; draw(); };
       mb.style.display = more > 0 ? 'block' : 'none'; mb.textContent = 'Show more (' + fmt(Math.max(0, more)) + ' left)';
       grid.innerHTML = list.slice(0, upto).map(function (e, i) { var roots = e.roots || [e.a, e.b], k = n[e.key] || 0, my = mine[e.key] || 0;
-        return '<div class="hybitem' + (my ? ' hybmine' : '') + '" data-hyb="' + esc(e.key) + '"><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
+        return '<div class="hybitem' + (my ? ' hybmine' : '') + (focus && focus.key === e.key ? ' hybfocus' : '') + '" data-hyb="' + esc(e.key) + '"' + (focus && focus.key === e.key ? ' style="border-color:#33d6ff"' : '') + '><h3 class="ch">' + esc((V.hybridLabel || V.hybridName)(e.key)) + ' <span class="chip hyb">' + (roots.length > 2 ? '3-WAY' : 'HYBRID') + '</span>' + (my ? ' <span class="chip hybyou">YOURS</span>' : '') + '</h3>' +
           '<p class="muted small">' + roots.map(function (r) { return esc(spLabel(r)); }).join(' × ') + (k ? ' · ' + fmt(k) + ' pet' + (k === 1 ? '' : 's') : '') + (my ? ' · <b>' + fmt(my) + ' yours</b>' : '') + '</p><div class="hybbodies">' +
-          (e.builds || [e.plan]).map(function (pl, j) { return '<figure><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img" aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage]) + '"></canvas><figcaption class="small muted">' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
-      /* paint in ~12 ms slices (Dec 4 2026, tap robot: a stage tab froze 0.5-9 s at 4x CPU while ~120 bodies were drawn in one task); a newer draw stops an older pass */
-      var cs = grid.querySelectorAll('canvas[data-i]'), ci = 0, gen = hybGen = hybGen + 1;
-      (function slice() { if (gen !== hybGen) return; var t0 = Date.now(); while (ci < cs.length && Date.now() - t0 < 12) { var c = cs[ci++], e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl;
-        R.paint(c, V.hybridRender(art, { stage: stage, frame: 0 })); } if (ci < cs.length) setTimeout(slice, 0); })();
+          (e.builds || [e.plan]).map(function (pl, j) { var yb = mineBody[e.key + '|' + pl.shape] || 0, fb = focus && focus.key === e.key && focus.body === pl.shape; return '<figure' + (fb ? ' id="hybFocusBody"' : '') + '><canvas width="32" height="32" data-i="' + i + '" data-j="' + j + '" role="img"' + (yb || fb ? ' style="' + (yb ? 'border:2px solid #ffc93c;' : '') + (fb ? 'outline:3px solid #33d6ff;outline-offset:2px' : '') + '"' : '') + ' aria-label="' + esc(e.name + ', ' + spLabel(pl.shape) + ' body, ' + V.STAGE_NAMES[stage] + (yb ? ', you own ' + yb : '')) + '"></canvas><figcaption class="small muted"' + (yb ? ' title="You own ' + yb + ' with this look"' : '') + '>' + esc(spLabel(pl.shape)) + ' body</figcaption></figure>'; }).join('') + '</div></div>'; }).join('');
+      /* draw only the bodies on screen (I084, Dec 7 2026): each canvas goes through V2Render.lazy + framesWith, so a hybrid (0.3-1.9 s) is drawn by the
+       * picture worker when its card scrolls near, with the same fixes the pets themselves get (was: every body of the page on the main thread in 12 ms slices) */
+      var cs = grid.querySelectorAll('canvas[data-i]');
+      Array.prototype.forEach.call(cs, function (c) { var e = list[+c.getAttribute('data-i')], pl = (e.builds || [e.plan])[+c.getAttribute('data-j')], st0 = stage;
+        var make = function () { var art = G.characterPet(pl.shape, { tier: 'legendary' }); art.hybrid = pl; return R.framesWith ? R.framesWith(art, st0, [], []) : [V.hybridRender(art, { stage: st0, frame: 0 })]; };
+        if (R.lazy && R.framesWith) R.lazy(c, make, true); else R.paint(c, make()[0]); });
+      if (focus && !drawWent) { drawWent = 1; var fe = $('hybFocusBody') || grid.querySelector('.hybfocus'); if (fe) setTimeout(function () { try { fe.scrollIntoView({ block: 'center' }); } catch (x) { } }, 0); }
       Array.prototype.forEach.call(tabs.children, function (b) { b.classList.toggle('on', +b.getAttribute('data-st') === stage); });
       if (sortBar) Array.prototype.forEach.call(sortBar.children, function (b) { b.classList.toggle('on', b.getAttribute('data-o') === order); });
     }

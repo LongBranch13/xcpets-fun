@@ -200,7 +200,16 @@
       '<div><h3>⚔️ Songs of the seat battles</h3><ol class="pn-books">' + (battles.length ? battles.map(function (B, i) { var k = B.n || (i + 1); return li('fall-' + k, '💔 ' + esc(SONGS['fall-' + k].title)) + li('usurp-' + k, '👑 ' + esc(SONGS['usurp-' + k].title)); }).join('') : '<li class="pn-none">When all 21 thrones are full, a new God can fight a seated God for its throne. Homer will sing of the God that falls and the God that takes its place.</li>') + '</ol></div>' +
       '<div><h3>🕯️ Laments</h3><ol class="pn-books">' + (laments.length ? laments.map(function (m) { return li('lament-' + m.mythic, esc(SONGS['lament-' + m.mythic].title)); }).join('') : '<li class="pn-none">' + (ready ? 'No Mythic has turned to dust at the gate.' : 'Reading the graves from the chain…') + '</li>') + '</ol></div></div>';
     root.innerHTML = h;
-    try { if (window.V2PantheonScene) V2PantheonScene.set({ w: w, seats: seats.map(function (s) { return { n: s.n, petId: s.petId, name: s.name, pet: godPet(s, w) }; }) }); } catch (e) { } /* living-scenes: the thrones at the top */
+    /* the Gods' pictures: the thrones at the top (living-scenes) and each seat card. Dec 7 2026 (Jake: "cant see any pet art in pantheon"): a fast
+     * world holds only the viewer's own pets, so other wallets' Gods were missing and every seat and throne drew empty. Load the missing Gods
+     * (V2Split.ensurePet + dress, like the Motel and the war), then draw again. */
+    function drawGods(w) {
+      try { if (window.V2PantheonScene) V2PantheonScene.set({ w: w, seats: seats.map(function (s) { return { n: s.n, petId: s.petId, name: s.name, pet: godPet(s, w) }; }) }); } catch (e) { }
+      root.querySelectorAll('canvas[data-seat]').forEach(function (c) { var s = seats[+c.dataset.seat - 1], p = s && godPet(s, w); if (!p) return; try { var fr = R.petFrames(p, w); R.animate(c, fr); } catch (e) { if (window.console) console.warn('pantheon seat', e); } }); }
+    drawGods(w);
+    var godsAway = seats.map(function (s) { return s.petId; }).filter(function (id) { var p = w.byId[id]; return !(p && p.art); }), SP = window.V2Split;
+    if (godsAway.length && SP && SP.ensurePet) Promise.all(godsAway.map(function (id) { return SP.ensurePet(id).catch(function () { return null; }); }))
+      .then(function () { return SP.dress ? SP.dress(godsAway) : 0; }).then(function () { var w2 = (ctx.M && ctx.M.world && ctx.M.world()) || w; if (root.isConnected) drawGods(w2); }, function () { });
     var rev = 0, locked = false, cur = null, stage = null;
     try { stage = window.V2HomerStage ? V2HomerStage.mount(document.getElementById('pnBard')) : null; } catch (e) { stage = null; }
     if (!stage) { var bc = document.getElementById('pnBard'); try { if (window.HomerSprite) { bc.width = 32; bc.height = 32; R.animate(bc, HomerSprite.frames(4, [27, 31, 46])); } } catch (e) {} }
@@ -252,7 +261,6 @@
         V2Wallet.send({ tag: plan.tag, amount: plan.amount, petId: gid, label: 'seat battle for Seat ' + G.ROMAN[n - 1] }, ME).then(function () { d.querySelector('.pn-dlg-in').innerHTML = '<h3>⚔️ Challenge sent!</h3><p>The battle is fought in the block your burn lands in. Check back here in a few minutes: the seat shows the winner, and if your God wins, Homer sings The Usurper.</p><p class="pn-dlg-btns"><button type="button" class="pn-x pn-no">OK</button></p>'; d.querySelector('.pn-no').onclick = function () { d.remove(); }; },
           function (e) { yes.disabled = false; yes.textContent = '⚔️ Challenge · ' + fmt(plan.amount) + ' XCPETS'; var p0 = document.createElement('p'); p0.className = 'pn-why'; p0.textContent = 'Not sent: ' + ((e && e.message) || e); yes.parentNode.parentNode.insertBefore(p0, yes.parentNode); }); };
       try { yes.focus(); } catch (e) { } }
-    root.querySelectorAll('canvas[data-seat]').forEach(function (c) { var s = seats[+c.dataset.seat - 1], p = s && godPet(s, w); if (!p) return; try { var fr = R.petFrames(p, w); R.animate(c, fr); } catch (e) { if (window.console) console.warn('pantheon seat', e); } });
     window.addEventListener('hashchange', function () { if (!locked) goHash(hashRef()); });
     if (!queue.length) { setTimeout(function () { if (!locked) goHash(hashRef()); }, 120); return; }
     if (root.getAttribute('data-pn-arm') === '1') return; root.setAttribute('data-pn-arm', '1');

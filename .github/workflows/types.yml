@@ -14,6 +14,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  issues: write   # main only: one types-red issue while main has new warnings (tools/types-check.js --issue)
 concurrency:
   group: types-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -26,5 +27,16 @@ jobs:
       # the whole tree, never a sparse one: the checked files require hatchbot/ and others, and a missing file changes the
       # warnings (Dec 7 2026, first run: 3 'new' warnings that were only files left out of the checkout)
       - uses: actions/checkout@v4
-      - name: Type check (only new warnings fail)
-        run: node tools/types-check.js --install
+        with:
+          fetch-depth: 2   # a PR's merge commit and its first parent (main): the PR's own files
+      # A PR is judged only on the files it changes (Dec 7 2026: PRs checked before this workflow existed left main with warnings,
+      # and every later PR failed on files it never touched). Main's own run keeps one types-red issue until it is fixed.
+      - name: Type check, pull request (only new warnings in its own files fail)
+        if: github.event_name == 'pull_request'
+        run: node tools/types-check.js --install --changed-from HEAD^1
+      - name: Type check, main (new warnings fail and open the types-red issue)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/types-check.js --install --issue
