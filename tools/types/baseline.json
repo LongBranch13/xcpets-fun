@@ -562,6 +562,9 @@
  "js/v2-gear-crate.js": {
   "TS2339 Property 'gid' does not exist on type 'never'.": 1
  },
+ "js/v2-gear-tidy.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2
+ },
  "js/v2-gear.js": {
   "TS2307 Cannot find module '../../../generator/pet-core.js' or its corresponding type declarations.": 1,
   "TS2339 Property 'alias' does not exist on type '{ id: string; label: string; slot: string; tier: number; origin: string; exclusive: boolean; legendary: boolean; kind: …": 1,
@@ -875,6 +878,8 @@
   "TS2339 Property 'offsetWidth' does not exist on type 'Element'.": 1,
   "TS2339 Property 'onclick' does not exist on type 'Element'.": 6,
   "TS2339 Property 'q' does not exist on type '(cb: any) => any'.": 4,
+  "TS2339 Property 'recent' does not exist on type '() => void'.": 2,
+  "TS2339 Property 'recentAsked' does not exist on type '() => void'.": 2,
   "TS2339 Property 'redraw' does not exist on type '() => void'.": 5,
   "TS2339 Property 'setAttribute' does not exist on type 'GlobalEventHandlers'.": 1,
   "TS2339 Property 'textContent' does not exist on type 'GlobalEventHandlers'.": 1,
@@ -902,6 +907,8 @@
   "TS2339 Property 'width' does not exist on type 'HTMLElement'.": 1
  },
  "js/v2-pantry.js": {
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2,
+  "TS2339 Property 'disabled' does not exist on type 'HTMLElement'.": 1,
   "TS2339 Property 'onclick' does not exist on type 'Element'.": 2
  },
  "js/v2-papers.js": {
@@ -1181,9 +1188,11 @@
   "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 2
  },
  "js/v2-shop-scene.js": {
+  "TS2322 Type 'Timeout' is not assignable to type 'number'.": 1,
   "TS2339 Property 'addEventListener' does not exist on type 'MediaQueryList | { matches: boolean; }'.": 2,
-  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 14,
+  "TS2339 Property 'closest' does not exist on type 'EventTarget'.": 16,
   "TS2339 Property 'getContext' does not exist on type 'HTMLElement'.": 2,
+  "TS2339 Property 'onclick' does not exist on type 'Element'.": 1,
   "TS2362 The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1,
   "TS2363 The right-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.": 1
  },
