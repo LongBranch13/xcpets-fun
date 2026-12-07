@@ -59,7 +59,7 @@ let wO = run([row(me, tag, nb)], nb);
 ok(last(wO).kind === 'gearoff' && last(wO).n === 1 && wO.items[off.gid].on == null && wO.items[off.gid].owner === me, 'replay: ' + last(wO).msg + ' (' + off.label + ' back in the stash)');
 ok(keep.every(g => wO.items[g.gid].on === tp.id), 'the other ' + keep.length + ' pieces stay worn');
 ok(/wears nothing/.test(V.sendBlock(wO, pl, nb, { me: me }) || ''), 'pre-sign: taking the same slot off again is refused');
-const other = w0.pets.filter(p => p.owner && p.owner !== me && !p.dead)[0];
+const other = w0.pets.filter(p => p.owner && p.owner !== me)[0]; /* any pet of another wallet: only ownership is checked */
 ok(/not your pet/.test(V.stashPreview(w0, me, 'pieceoff', { petId: other.id, slots: ['head'] }, nb).why || ''), "pre-sign: another player's pet is refused");
 /* 4 */
 const wr = V.stashPlan(wO, me, 'wear', { petId: tp.id, gids: [off.gid] }, nb + 1);
