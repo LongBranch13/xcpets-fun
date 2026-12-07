@@ -342,7 +342,7 @@
   },
   "img/places/poster-motel.png": {
    "kind": "front page",
-   "use": "front page: Goody's Motel card before its scene script loads",
+   "use": "front page: Gooby's Motel card before its scene script loads",
    "by": "css/front.css (made by tools/place-posters.js)"
   },
   "img/places/poster-spamcity.png": {
