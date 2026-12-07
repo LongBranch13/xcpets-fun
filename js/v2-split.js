@@ -1568,7 +1568,7 @@
       wins: p.wins || 0, losses: p.losses || 0, hatchBlock: p.hatchBlock, dead: false, released: false,
       community: p.community || null, resurrected: p.resurrected || null, hybrid: p.hybrid || null,
       parents: p.parents || null, mutation: p.mutation || null, shows: p.shows || null, bg: p.bg || null,
-      blackEye: p.blackEye || null, crowned: p.crowned || null,
+      blackEye: p.blackEye || null, crowned: p.crowned || null, zHunts: p.zHunts || 0,
       stats: { vigor: s.vigor || 0, spark: s.spark || 0, grit: s.grit || 0, zoom: s.zoom || 0, luck: s.luck || 0 },
       _hof: { n: gn, t: gt }
     };
@@ -1668,7 +1668,7 @@
       wins: row.w || 0, losses: row.l || 0, hatchBlock: row.hb, hatchTx: row.tx || '',
       dead: !!row.dead, released: !!row.rel, community: row.cm ? 1 : null, resurrected: row.rs || null,
       hybrid: row.hybrid || (row.hy ? 1 : null), parents: row.par ? new Array(row.par).fill(0) : null,
-      mutation: row.mu || null, shows: row.shw || null, bg: row.bg || null, blackEye: row.be || null, crowned: row.cr || null,
+      mutation: row.mu || null, shows: row.shw || null, bg: row.bg || null, blackEye: row.be || null, crowned: row.cr || null, zHunts: row.zh || 0,
       deed: row.dd || '', electric: row.el ? 1 : 0, stentor: row.stn ? 1 : 0, rareHatch: row.rareHatch || null, shards: row.shards || null,
       stats: { vigor: s[0] || 0, spark: s[1] || 0, grit: s[2] || 0, zoom: s[3] || 0, luck: s[4] || 0 },
       feedDays: feedDays(tip, row.sk || 0, row.td), _hof: { n: (row.hf && row.hf[0]) || 0, t: (row.hf && row.hf[1]) || 0 },

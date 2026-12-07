@@ -451,6 +451,7 @@ function rankPet(p, rec, tip, hof, bits, dayOf) {
   if (p.bg) row.bg = p.bg; /* EVENT BACKDROPS: the backdrop a pet shows (pet:bg) */
   if (p.blackEye) row.be = p.blackEye;
   if (p.crowned) row.cr = p.crowned;
+  if (p.zHunts) row.zh = p.zHunts; /* won zombie hunts: the 🎯 ZOMBIE HUNTER badge (Dec 6 2026) */
   if (p.electric) row.el = 1;
   if (p.stentor) row.stn = 1; /* STENTORIAN SHRIEK ARK (Dec 2 2026): fast pages tell Stentorian Shriek Ark pets from Shock Box pets */
   if (p.rareHatch) row.rareHatch = p.rareHatch;

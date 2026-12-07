@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "skipLibCheck": true,
+    "types": ["node"],
+    "maxNodeModuleJsDepth": 0
+  },
+  "include": ["./globals.d.ts", "../../js/**/*.js", "../../rjs/**/*.js", "../sync-server/**/*.js"],
+  "exclude": ["../../js/**/*.min.js", "../../**/node_modules/**"]
+}
