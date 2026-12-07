@@ -55,14 +55,14 @@ ok(!bad.length, 'every bottom-fixed piece is in the corner stack (js/v2-header.j
 ok(['#xwPill', '#xpInc', '#nfeePop'].every(k => DOCK.bl.includes(k)), 'the wallet bar, its fee pop-up and the hatching card share the bottom-left stack');
 
 /* 2. browser */
-let chromium; try { ({ chromium } = require('playwright')); } catch (e) { chromium = null; }
+let chromium = null; for (const m of [process.env.PW, 'playwright-core', 'playwright']) { if (!m || chromium) continue; try { chromium = require(m).chromium; } catch (e) { } }
 if (!chromium) { ok(false, 'playwright is available (run with NODE_PATH=/opt/node-tools/node_modules)'); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(1); }
 const AUDIT = rd('tools/layout-check/audit.js');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2' };
 const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.statusCode = 404; return r.end(); }
   r.setHeader('Content-Type', TYPES[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r); });
 srv.listen(0, '127.0.0.1', async () => {
-  const port = srv.address().port, b = await chromium.launch();
+  const port = srv.address().port, b = await chromium.launch(require('./lib/chrome').launchOpts());
   try {
     for (const [label, vp] of [['desktop', { width: 1280, height: 800 }], ['laptop', { width: 1024, height: 700 }], ['phone', { width: 390, height: 844 }]]) {
       const ctx = await b.newContext({ viewport: vp }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
