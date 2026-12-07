@@ -98,5 +98,8 @@ else ok(!wwhy2, 'the zombie still had room to grow, so 5 more pets were accepted
 /* 5. odds */
 const fake = (pts, mg) => V.cemResInfo({ byId: {}, items: {} }, { id: 1, owner: 'x', mgDead: mg ? {} : null, zombie: { halo: pts, rpl: [] } }, nb);
 ok(fake(25).chance === 0.2 && fake(100).chance === 0.65 && fake(250).chance === 0.65 && fake(250).points === 100, 'odds: 25 = 20%, 100 = 65%, the bar never passes 100');
-ok(fake(66, 1).chance === 0.1675 && fake(700, 1).chance === 0.4 && fake(2000, 1).chance === 0.4 && fake(2000, 1).points === 700 && fake(2000, 1).full === 700 && fake(66, 1).min === 66, 'Mythic zombie keeps today\'s price: 66 = 16.75% (its minimum), 700 = 40%, the bar stops at 700');
+/* the Mythic bar is 700 before the odd-rules gate and 694 (where the odds reach 40%) from it (HALO TOP, 979,185): ask the rules which one nb sees */
+const MGF = V.oneSacFull({ mgDead: {} }, nb);
+ok(MGF === (V.oddRulesOn(nb) ? 694 : 700), 'the Mythic bar at ' + nb + ' is ' + MGF);
+ok(fake(66, 1).chance === 0.1675 && fake(MGF, 1).chance === 0.4 && fake(2000, 1).chance === 0.4 && fake(2000, 1).points === MGF && fake(2000, 1).full === MGF && fake(66, 1).min === 66, 'Mythic zombie keeps today\'s price: 66 = 16.75% (its minimum), ' + MGF + ' = 40%, the bar stops at ' + MGF);
 console.log(fails ? fails + ' failed' : 'one-sacrifice: all passed'); process.exit(fails ? 1 : 0);
