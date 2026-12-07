@@ -240,7 +240,10 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
 {
   A.resetGuide();
   const g = await A.guide(local), meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {};
-  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', !/Halvings so far: 2\b/.test(g) && (!meta.current || g.includes('after ' + meta.current.the + meta.current.name) || g.includes('after ' + meta.current.name)), (g.match(/Halvings so far[^\n]*/) || [])[0]);
+  /* Dec 7 2026: compare with the pages' own builder (hatchbot/cp-text.js), not a fixed wording: once a halving is scheduled the line says
+   * 'Next halving at block N' instead of '6 blocks after <pet> goes to Cold Storage' (went red when the White Rabbit reached Cold Storage). */
+  const { cpText } = await import('../hatchbot/cp-text.js'), hc = cpText('halving-count', meta);
+  ok('Guide: data-cp lines rebuilt from the live state (no stale halving count)', !/Halvings so far: 2\b/.test(g) && (!hc || g.includes(hc)) && (!meta.current || g.includes(meta.current.the + meta.current.name)), (g.match(/Halvings so far[^\n]*/) || [])[0] + ' | want: ' + hc);
   ok('Guide: no old dead-pet rule left', !/dead for 14 game days leaves\. Legendary and Mythic pets stay/.test(g));
   ok('Guide: Discard is not "free"', !/Discard a pet \| free/.test(g) && !/Discard is free/.test(g));
 }
