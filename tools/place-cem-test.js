@@ -119,7 +119,7 @@ if (zw) {
     ok(u.ok && u.plans[0].tag === 'pet:unleash:' + fz.id && u.plans[0].amount === V.mgPlan(w, fz.id, nb).amount && u.why === null, 'unleash plan = the rules\' mgPlan, dry run ok' + (u.why ? ' (refused: ' + u.why + ')' : ''));
     ok(ask(WAL.map(x => x[1]).find(a => a !== fz.owner), { view: 'plan', kind: 'unleash', id: String(fz.id) }).ok === false, 'unleash someone else\'s zombie: plain error'); }
   else console.log('skip unleash: no feral zombie with Mythics to eat at ' + tip);
-  const mgG = w.pets.find(p => p && p.dead && p.mgDead && !p.mgDead.over && !V.isZ(p));
+  const mgG = w.pets.find(p => p && p.dead && p.mgDead && !p.mgDead.over && !V.isZ(p)); // fixture-ok: asked at the same world tip, no later block
   if (mgG) { const gg = ask(mgG.owner, { view: 'grave', id: String(mgG.id) }); ok(!gg.ok || /Road to Mythic God/.test(gg.road || ''), 'a violet (Mythic) grave carries the road panel (#' + mgG.id + ')'); }
   const plain = ask(me, { view: 'grave', id: String(G0.id) }); ok(plain.road === null, 'a plain grave carries no road panel');
 }

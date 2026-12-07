@@ -87,11 +87,11 @@ html.cl-sheet-open body{overflow:hidden}
 /* hunts + the Road to Mythic God (Dec 7 2026) */
 .cl-hunt{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
 .cl-hunt:empty{display:none}
-.cl-hunters{color:#ffd9a8}
+.cl-hunters{color:#ffc93c}
 .cl-fighters{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .cl-fighter{display:grid;grid-template-columns:40px 1fr;gap:2px 8px;align-items:center;text-align:left;background:#16201a;border:2px solid #2f4a35;border-radius:12px;padding:8px;color:var(--bone);font:inherit;cursor:pointer}
 .cl-fighter canvas{grid-row:span 4;width:40px;height:40px;image-rendering:pixelated}
-.cl-fighter.good{border-color:#5fd068}.cl-fighter.meh{border-color:#ffb02e}.cl-fighter.bad{border-color:#6a4a52;opacity:.85}
+.cl-fighter.good{border-color:#5fd068}.cl-fighter.meh{border-color:#ffb02e}.cl-fighter.bad{border-color:#2a3a2e;opacity:.85}
 .cl-fighter:hover,.cl-fighter:focus-visible{transform:translateY(-1px);border-color:var(--blood)}
 .btn.cl-red{background:var(--blood);border-color:var(--blood);color:#fff}
 .cl-road{padding:6px 8px}
