@@ -1,0 +1,30 @@
+# Type checks (Dec 7 2026, Jake chose "Burn files first, ratchet"). TypeScript's free checker reads js/, rjs/ and tools/sync-server/
+# as they are (no build, nothing shipped, rule files never edited) and fails only on NEW warnings: today's are listed in
+# tools/types/baseline.json. ~10 s of checking on one machine; light (no matrix, under 40 min), so it never waits for a CI lane.
+# Read-only: no secrets, no deploy, nothing signed.
+name: types
+on:
+  pull_request:
+    # 'closed' only so a merged PR cancels its running check (the job is skipped for it)
+    types: [opened, synchronize, reopened, closed]
+    paths: ['js/**', 'rjs/**', 'tools/sync-server/**', 'tools/types/**', 'tools/types-check.js', '.github/workflows/types.yml']
+  push:
+    branches: [main]
+    paths: ['js/**', 'rjs/**', 'tools/sync-server/**', 'tools/types/**', 'tools/types-check.js', '.github/workflows/types.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: types-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # the whole tree, never a sparse one: the checked files require hatchbot/ and others, and a missing file changes the
+      # warnings (Dec 7 2026, first run: 3 'new' warnings that were only files left out of the checkout)
+      - uses: actions/checkout@v4
+      - name: Type check (only new warnings fail)
+        run: node tools/types-check.js --install

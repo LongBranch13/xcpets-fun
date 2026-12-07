@@ -22,6 +22,8 @@
   "routines": {
     "_keeper": "Dec 3 2026 (Jake liked the audit idea): Sunday 5 PM CT, the week's biggest burner gets the crown, named by their best pet, never by wallet.",
     "keeper": true,
+    "_drip": "Dec 6 2026 (Jake tapped yes on the HatchBot moments card): Saturday 5 PM CT, the best-dressed living pet (the gear it wears) gets Drip of the Week, named by pet, never by wallet.",
+    "drip": true,
     "pet_of_day": true,
     "fight_night": true,
     "motel_alert": false,
