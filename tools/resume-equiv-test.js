@@ -65,6 +65,7 @@ function mergeHashes(ctx, hashes) { return Object.assign({}, ctx.XCPETS_BLOCK_HA
 /* The full replay of the same burns, tip and DEX data is the same every time: hash it once (each live replay is about a minute,
  * and the live cases used to redo it four times, which pushed this test past the 600 s limit). Keyed by the rows/dex objects. */
 const fullMemo = new WeakMap();
+let forkC = null; const forkCtx = () => forkC || (forkC = require('./lib/fork-replay').load());
 function fullHash(ctx, rows, hashes, tip, dex, ops) {
   if ((ops || []).length) { const w = ctx.V2Rules.replay(rows, hashes, ops, { tip: tip, live: ctx.LiveEngine.RealCore, dex: dex || undefined }); return { h: stateHash(w), n: w.pets.length }; }
   let m = fullMemo.get(rows); if (!m) fullMemo.set(rows, m = new Map());
@@ -74,7 +75,11 @@ function fullHash(ctx, rows, hashes, tip, dex, ops) {
     if (f) try { got = JSON.parse(fs.readFileSync(f, 'utf8')); if (!(got && typeof got.h === 'string' && got.n > 0)) got = null; } catch (e) { got = null; }
     if (got) console.log('reference full replay read from this run\'s disk (' + path.basename(f) + ')');
     else {
-      const w = ctx.V2Rules.replay(rows, hashes, [], { tip: tip, live: ctx.LiveEngine.RealCore, dex: dex || undefined }); got = { h: stateHash(w), n: w.pets.length };
+      /* Dec 7 2026 (resume-equiv-live killed at 600 s on CI): the plain rules' replay of the live list is the very checkpoint ~60 other test
+       * files ask tools/lib/fork-replay for (same rules text, gates, burns in block order as they pass them, hashes, tip, dex). Asking for it the same way reads it from the
+       * run's shared folder in ~1 s when another test already built it (or builds it there for them); the end-of-tip sweeps still run here.
+       * A wrong checkpoint cannot pass: the patched (resume) rules below replay everything themselves and must give the same hash. */
+      const fk = forkCtx(), w = fk.V2Rules.replay(rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), hashes, [], { tip: tip, live: fk.LiveEngine.RealCore, dex: dex || undefined, _forkSave: true }); got = { h: stateHash(w), n: w.pets.length };
       if (f) try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.' + process.pid, JSON.stringify(got)); fs.renameSync(f + '.' + process.pid, f); } catch (e) { }
     }
     m.set(k, got);
