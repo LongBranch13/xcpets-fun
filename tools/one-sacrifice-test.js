@@ -76,8 +76,11 @@ ok(!fwhy, 'one more pet (fills the bar) passes the check before signing (' + (fw
   if (gapN) { const base = [row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, meal, nb + 1, 2 * cost)];
     const wr = run(base.concat([row(me, pl(gapN).tag, nb + 1, pl(gapN).amount)]), nb + 2), rr = wr.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
     ok(rr.length === 1 && /would add nothing/.test(rr[0].msg), 'and the chain refuses it when both land in one block: ' + (rr[0] ? rr[0].msg : 'not refused'));
-    const wo = run(base.concat([row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount)]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
-    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }); ok(!w1 && !ro.length, 'one pet fewer passes the check (' + (w1 || 'ok') + ') and the chain (' + (ro[0] ? ro[0].msg : 'accepted') + ')'); } } }
+    const r1 = row(me, pl(gapN - 1).tag, nb + 1, pl(gapN - 1).amount), wo = run(base.concat([r1]), nb + 2), ro = wo.log.filter(e => e.block === nb + 1 && e.kind === 'rejected');
+    /* one pet fewer: the chain always takes a burn's first pet, even when the waiting meal already filled the bar ('halo +0'). The check
+     * refuses a pledge whose every pet adds nothing after my waiting meals (paying for nothing), and lets through one that still adds. */
+    { const w1 = V.sendBlock(wa, pl(gapN - 1), nb, { me, pending: [meal] }), e1 = wo.log.find(e => e.tx === r1.tx_hash && e.kind !== 'rejected'), none = !!(e1 && /halo \+0\b/.test(e1.msg));
+      ok(!ro.length && (none ? /would add nothing/.test(w1 || '') : !w1), 'one pet fewer: the chain takes it (' + (e1 ? e1.msg.slice(0, 80) : 'no row') + ') and the check ' + (none ? 'refuses it as adding nothing' : 'passes it') + ' (' + (w1 || 'ok') + ')'); } } }
 w = null;
 const w2 = run([row(me, feedTag('zr', 'L2'), nb, 2 * cost), row(me, feedTag('rr', 'L1'), nb + 1, cost), row(me, feedTag('zr', 'L1'), nb2, cost), row(me, feedTag('zr', 'L5'), nb2 + 1, 5 * cost)], nb2 + 2);
 const Z2 = w2.byId[zid], rj = w2.log.filter(e => e.block === nb2 + 1 && e.kind === 'rejected');
