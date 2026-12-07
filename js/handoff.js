@@ -126,6 +126,7 @@
     '#xhPill{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:2147481000;font:inherit;font-size:14px;font-weight:bold;min-height:44px;padding:8px 16px;background:#ffd166;color:#1a1200;border:3px solid #000;box-shadow:4px 4px 0 #000;border-radius:22px;cursor:pointer;max-width:calc(100vw - 32px)}#xhOv .xh-pg button{font:inherit;font-size:13px;padding:2px 8px;margin-left:4px;background:#1f2a48;color:#fff;border:2px solid #000}';
   function css() { if (d.getElementById('xhCss')) return; var st = d.createElement('style'); st.id = 'xhCss'; st.textContent = CSS; (d.head || d.body).appendChild(st); }
   function close() { var o = d.getElementById('xhOv'); if (o) o.remove(); }
+  /** @returns {any} the sheet's root (its buttons are read by data- attribute) */
   function sheet(html) { css(); close(); var o = d.createElement('div'); o.id = 'xhOv'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-label', 'Finish on your computer');
     o.innerHTML = '<div class="xh-box">' + html + '</div>'; o.addEventListener('click', function (e) { if (e.target === o || (e.target.closest && e.target.closest('[data-xh-close]'))) close(); }); d.body.appendChild(o); return o; }
   var qrLoad = null;

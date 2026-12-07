@@ -9,7 +9,7 @@
 (function (root, make) {
   if (typeof module === 'object' && module.exports) module.exports = make;
   else { root.V2Wallet = make({ Wallet: root.Wallet, BurnCore: root.BurnCore, CFG: root.XCPETS_CONFIG, win: root, fetch: root.fetch && root.fetch.bind(root), storage: root.localStorage }); try { root.V2Wallet.autoBoot(); } catch (e) { if (typeof xcErr === 'function') xcErr('wallet.autoBoot', e); } }
-})(typeof self !== 'undefined' ? self : this, function (d) {
+})(/** @type {any} */ (typeof self !== 'undefined' ? self : this), function (d) {
   'use strict';
   var Wallet = d.Wallet, BurnCore = d.BurnCore, CFG = d.CFG, win = d.win, F = d.fetch, store = d.storage;
   var NET = CFG.network, ME_KEY = 'xcpets-v2-me', ADDR_KEY = 'xcpets-xcpwallet-address', COMPOSE_MS = d.composeMs != null ? d.composeMs : 8000, BACKOFF = d.backoffMs != null ? d.backoffMs : 1500, wallet = null; /* compose-failover-1110: 8s on one public Core node, then the other. A hung node no longer burns the whole 90s budget retrying itself. */
@@ -138,7 +138,7 @@
     var iv = setInterval(function () { if (tabHeld) tabNote(tabHeld.owner); }, 5000);
     tabHeld = { owner: owner, free: function () { clearInterval(iv); var c = tabSeen(); try { if (c && c.tab === TAB_ID) store.removeItem(TAB_KEY); } catch (e) { } } };
     return Promise.resolve(mine()); }
-  function tabBusyErr() { var e = new Error('Another XCPETS tab is signing a burn right now. Finish or cancel it in that tab (its wallet window may be behind this one), then try again. Nothing was sent.'); e.busy = true; e.tabBusy = true; return e; }
+  function tabBusyErr() { return Object.assign(new Error('Another XCPETS tab is signing a burn right now. Finish or cancel it in that tab (its wallet window may be behind this one), then try again. Nothing was sent.'), { busy: true, tabBusy: true }); }
   /* wallet-unlock (2026-10-22): the wallet object used to be cached forever, so after XCP Wallet locked itself every action failed with 4100.
    * XCP Wallet's xcp_requestAccounts opens its own unlock window when locked (waits up to 5 min), so: when the wallet reported a lock
    * (accountsChanged []) re-run connect before handing the wallet out, and if a sign request still answers 4100, unlock via connect and retry once.
@@ -721,7 +721,7 @@
   var REP_KEY = 'xcpets-replaced', bumping = {}, bumpRep = null, BUMP_AFTER_MS = 20 * 60e3;
   function repList() { var o = {}; try { o = JSON.parse(get(REP_KEY) || '{}') || {}; } catch (e) { o = {}; } var t = Date.now(); Object.keys(o).forEach(function (k) { if (!(t - o[k] < 48 * 3600e3)) delete o[k]; }); return o; }
   function replacedSet() { var o = repList(); Object.keys(bumping).forEach(function (k) { o[k] = 1; }); return o; }
-  function bumpErr(t) { var e = new Error(t); e.retry = false; e.bump = true; return e; }
+  function bumpErr(t) { return Object.assign(new Error(t), { retry: false, bump: true }); }
   /* one fee-bump path (Dec 7 2026): Speed up reads mempool.space through bumpFor's getJson (same timeout) and keeps to the same caps
    * (FEE_CAP, BUMP_MAX_SATS extra); bumpFor raises a NEW burn built on waiting change, Speed up replaces one stuck burn on its own coins. */
   function bumpInfo(txid) {
