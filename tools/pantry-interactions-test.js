@@ -59,7 +59,8 @@ ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.t
 const fill = plan.plans.map(q => row(o, q.tag, q.amount, nb));
 w0 = null;
 let w1 = V.replay(rows.concat(fill), H(nb), [], fopts(nb));
-ok(w1.pantry && w1.pantry[o] && w1.pantry[o].ids.length === all.length, 'all ' + all.length + ' are on the list');
+/* the wallet may already keep pets on its list from real play (Dec 8 2026: 2 were there), so check that every pet we added is on it */
+{ const on = new Set((w1.pantry && w1.pantry[o] && w1.pantry[o].ids) || []); ok(all.every(id => on.has(id)), 'all ' + all.length + ' are on the list (' + on.size + ' with what the wallet already had)'); }
 
 /* before the serving: discard one listed living pet on chain (gifts are token sends now, so an owner change is not simulated here; pantryEats checks the owner) */
 /* fixtures age: a pet alive at the tip can starve before the discard lands (#191391 at tip 977,740, Nov 27 2026); pick one whose death clock
