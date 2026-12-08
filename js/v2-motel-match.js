@@ -85,7 +85,7 @@
     else { h += '<div class="mm-say">Gooby: “' + r.picks.length + ' good room' + (r.picks.length === 1 ? '' : 's') + ' for you tonight. No questions asked.”</div>';
       r.picks.forEach(function (x, i) { h += '<div class="mm-pick"><span class="mm-goal">' + GOAL[x.goal][0] + '</span><span class="mm-sub">' + GOAL[x.goal][1] + '</span>' +
         '<div class="mm-pair"><canvas width="32" height="32" data-mm="' + i + 'a"></canvas>+<canvas width="32" height="32" data-mm="' + i + 'b"></canvas><span><a href="pet.html?id=' + x.A.id + '">' + esc(name(x.A)) + '</a> + <a href="pet.html?id=' + x.B.id + '">' + esc(name(x.B)) + '</a></span></div>' +
-        bar(x.od) + '<div class="mm-sp">Baby: ' + spLine(x.od) + '</div><button type="button" class="mm-go" data-mm-go="' + i + '">CHECK IN THIS PAIR</button></div>'; }); }
+        bar(x.od) + '<div class="mm-sp">Egg: ' + spLine(x.od) + '</div><button type="button" class="mm-go" data-mm-go="' + i + '">CHECK IN THIS PAIR</button></div>'; }); }
     el.innerHTML = h; box.parentNode.insertBefore(el, box.nextSibling);
     el.querySelector('.mm-x').onclick = close;
     el.querySelectorAll('[data-mm-go]').forEach(function (bt) { bt.onclick = function () { use(r.picks[+bt.getAttribute('data-mm-go')]); }; });
