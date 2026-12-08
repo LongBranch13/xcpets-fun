@@ -1174,7 +1174,7 @@
    * must stay the same. */
   if (!p) return '';
   return [p.care | 0, p.owner || '', p.dead ? 1 : 0, p.released ? 1 : 0, p.stage | 0, p.deed || '', (z && !z.end) ? (z.fedAt | 0) : 0, p.feral ? 1 : 0,
-    p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || ''].join(':');
+    p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || '', p.bg || ''].join(':'); /* bg: EVENT BACKDROPS (pet:bg) */
   }
   /* Dec 4 2026 (tap robot, 100,000-pet wallet): the sigs of every shown pet were made in one go (270 ms at 4x CPU, right when the check
    * finished, so the player's next tap froze). They are made in ~10 ms slices now; a newer request (or a new world) drops the older one. */
