@@ -135,14 +135,14 @@ ok(ask('', { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '1.0.0.0' }).
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '0.0.0.0' }).ok === false, 'plan with no pets: plain error');
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '999999.0.0.0' }).ok === false, 'plan for more pets than the pile holds: plain error');
 /* a refused plan says the rules' own reason (Dec 8 2026: it said only "these pets could not be packed into a burn"): a meal of up to 30 of
- * each rarity on a living zombie is usually past its full halo bar (ONE SACRIFICE), and the answer must name the pet, as the check does */
+ * each rarity on a living zombie is usually past its full halo bar (ONE SACRIFICE): the answer says how many still count, or names the pet */
 { let seen = 0, named = 0, generic = [];
   for (const zid of (w.cem.zombies || [])) { const Z = w.byId[zid]; if (!Z || !V.isZ(Z) || !Z.zombie || Z.zombie.end || Z.zombie.mfed) continue;
     const by = V.cemCountPick(w, Z.owner, zid, nb, 'zfeed'), c = by.map(L => Math.min(L.length, 30)); if (!c.some(Boolean)) continue;
     const a = ask(Z.owner, { view: 'plan', kind: 'zfeed', id: String(zid), cnt: c.join('.') }); if (a.ok !== false) continue;
-    seen++; if (/^#\d+ would add nothing/.test(a.error)) named++; else if (/could not be|changed since/.test(a.error)) generic.push('#' + zid + ': ' + a.error);
+    seen++; if (/^#\d+ would add nothing|only \d+ of these \d+ pets would add anything/.test(a.error)) named++; else if (/could not be|changed since/.test(a.error)) generic.push('#' + zid + ': ' + a.error);
     if (seen >= 5) break; }
   if (!seen) console.log('skip: no living zombie refuses a 30-of-each meal now');
-  else ok(named > 0 && !generic.length, 'refused meals say why: ' + named + ' of ' + seen + ' name the pet that adds nothing' + (generic.length ? '; generic: ' + generic.join(' | ') : '')); }
+  else ok(named > 0 && !generic.length, 'refused meals say why: ' + named + ' of ' + seen + ' say why (how many still count, or the pet that adds nothing)' + (generic.length ? '; generic: ' + generic.join(' | ') : '')); }
 w = null;
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);
