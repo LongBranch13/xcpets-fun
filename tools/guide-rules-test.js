@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* The Guide (rules-short, how-it-works, pets, rules) must say what js/v2-rules.js does (Dec 4 2026, Jake: "Our guide is probably wrong";
+/* The Guide (guide.html + rules.html; until Dec 5 2026 rules-short, how-it-works, pets, rules) must say what js/v2-rules.js does (Dec 4 2026, Jake: "Our guide is probably wrong";
  * it was: dead pets still "14 days, Legendaries stay" after the by-tier rule, Discard "free, browser only" after it went on chain, lucky
  * drops "a saved spin" after they became Gear Dust, and no word on the Pantry, Meat Grinder, daily loot, gear forge or seat battles).
  *
@@ -16,9 +16,9 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'];
+const PAGES = ['guide.html', 'rules.html']; /* guide-redirect-1205: the old rules-short / how-it-works / pets pages only forward to guide.html */
 const FIX = path.join(ROOT, 'tools', 'guide-gates.json');
-const V = require('./lib/load-rules').load().V2Rules;
+const CTX = require('./lib/load-rules').load(), V = CTX.V2Rules, PC = CTX.PetCore; /* PC: js/pet-core.js (tier odds, stat bonus, stat roll) */
 const B = 99e6; /* "today" for the rules' price helpers: far past every gate */
 const C = V.costsAt({}, B); /* base prices (no halving, no sale) */
 const M = (k) => V.mealFor(V.THRESHOLDS[k], 'pepe', B); /* meal at stage k: 0 = the hatching meal */
@@ -31,7 +31,7 @@ const src = fs.readFileSync(path.join(ROOT, 'js', 'v2-rules.js'), 'utf8'), gates
 src.split('\n').forEach((line) => { if (!/^\s*var\s/.test(line)) return; const code = line.replace(/\/\*.*?\*\/|\/\/.*$/g, ''), re = /\b(ACTIVATE_[A-Z0-9_]+_BLOCK)\s*=\s*(\d+|null)\s*(?=[,;]|$)/g; let m;
   while ((m = re.exec(code))) if (!(m[1] in gates)) gates[m[1]] = m[2] === 'null' ? null : +m[2]; });
 const G = (k) => { if (!(k in gates)) throw new Error(k + ' is not a gate in js/v2-rules.js'); return gates[k]; };
-const SCOPE = { V, C, M, LP, BAND, NEVER, LT, G };
+const SCOPE = { V, PC, C, M, LP, BAND, NEVER, LT, G };
 const ev = (e) => Function(...Object.keys(SCOPE), '"use strict"; return (' + e + ');')(...Object.values(SCOPE));
 const num = (t) => Number(String(t).replace(/<[^>]*>/g, '').replace(/[,\s%]/g, ''));
 const close = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(b));
