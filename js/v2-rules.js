@@ -4223,7 +4223,17 @@
      * read it from the tag itself for all of them. Pre-sign only: the rules' replay is unchanged. Checked after every other reason
      * (a closed gate, a wrong owner...), which says more than 'press again'. */
     var agW = anchorAgeWhy(t, b); if (agW) return agW;
+    var hnW = homeNapWhy(w, t, o.me, b); if (hnW) return hnW;
     return starveSendWhy(w, t, o.me, (tip || w.tip || 0) + 1, (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean)) || dryRunWhy(w, plan, tip, o) || overpaySendWhy(w, t, plan && plan.amount, (tip || w.tip || 0) + 1); } /* price last: an action's own reason wins */
+  /* Dec 7 2026 (party-quest-test at 979,132): a Mythic whose quest ends at the burn's block b is no longer 'away' at b and has no Nap Time
+   * yet, so questWhy and the dry run passed a quest / party-quest burn for it. The replay's sweep brings it home at b FIRST (questSettle) and
+   * the Nap Time that starts then refuses the burn: XCPETS burned for nothing. Pre-sign only (never called by the replay): a named Mythic
+   * still out on a quest that ends by b is judged as the replay will see it, home and napping until end + half the quest. */
+  function homeNapWhy(w, t, me, b) { if (!t || (t.action !== 'quest' && t.action !== 'qparty')) return null;
+    var ids = t.action === 'quest' ? [t.petId] : (me && qpIds(w, me, t, b)) || [];
+    for (var i = 0; i < ids.length; i++) { var P = w.byId[ids[i]], q = P && P.quest, Q = q && QUESTS[q.code]; if (!q || !Q || !(q.end <= b)) continue;
+      if (span(b, q.end) < Q.len / 2) return '#' + P.id + ' comes home from ' + Q.name + ' at block ' + q.end + ' and then naps until block ' + (q.end + Q.len / 2) + ' (no quests during Nap Time). Send this quest after that'; }
+    return null; }
   function sendBlock0(w, plan, tip, o) { o = o || {}; var tag = typeof plan === 'string' ? plan : plan && plan.tag, t = parseTag(tag); if (!t || !w || !w.byId) return null;
     var b = (tip || w.tip || 0) + 1, me = o.me, P = function (id) { return w.byId[id]; }, pend = (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean), amt = plan && plan.amount;
     var rdWhy = retireDeadSendWhy(w, t, b); if (rdWhy) return rdWhy; /* UI only: block a burn at a pet that has left, before anything is signed */
