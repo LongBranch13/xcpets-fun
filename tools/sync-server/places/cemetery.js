@@ -169,6 +169,31 @@ function hunters(env, q) {
   return { zombie: card(V, Z), zpower: Math.round(V.petPower(Z) * (revised ? 0.9 : 1) * 100) / 100, revised: revised, rows: out, page: page,
     more: scanned < rows.length || ready.length > want, total: rows.length, busy: skipped, cost: V.cemCost(w, 'hunt', b) };
 }
+/* why the rules' planner gave no burn: the ONE answer for a refused plan (Dec 8 2026: the page said only "these pets could not be packed
+ * into a burn" even when the rules knew why).
+ * 1. One Sacrifice (Dec 7 2026, Evan's #12404: 3 picked, only the first filled the bar): once the halo bar is full and the zombie is at its
+ *    power ceiling more pets add nothing, so say how many still count ({ useful: m }). The rules' own planner on the first m pets of the
+ *    count pick; more pets never waste less, so the largest accepted m is found by halving.
+ * 2. Otherwise ask the rules' own check before signing about the same pets as a plain list burn (number order, waiting burns counted; the
+ *    check reads the list even when it is too long for one real tag, it is never signed): the shortest refused start names the pet. */
+function noPlanWhy(env, kind, id, ids) {
+  const V = env.V, w = env.w, b = env.b;
+  if (KINDS[kind] && V.cemCountOn && !V.cemCountOn(b)) return { error: 'burns by count are not open yet: use cemetery.html?classic=1' };
+  if ((kind === 'zfeed' || kind === 'rpl') && ids.length > 1) {
+    const okN = n => !!V.cemCountPlan(w, kind, id, ids.slice(0, n), env.me, b);
+    if (okN(1)) { let lo = 1, hi = ids.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (okN(m)) lo = m; else hi = m; }
+      return { error: 'the halo bar fills and this zombie is at its power ceiling: only ' + lo + ' of these ' + ids.length + ' pets would add anything, so pick ' + lo, useful: lo }; }
+  }
+  if (ids && ids.length) {
+    const s = ids.map(Number).sort((x, y) => x - y), pend = env.pending || [];
+    const ask = n => { try { const lp = V.cemPlan(w, kind, id, s.slice(0, n), b); return !lp || !lp.tag ? undefined : (V.sendBlock(w, { tag: lp.tag, amount: lp.amount }, w.tip, { me: env.me, pending: pend.slice() }) || null); } catch (e) { return undefined; } };
+    let why = ask(s.length);
+    if (!why) { let lo = 0, hi = s.length, best = null; while (hi - lo > 1) { const m = (lo + hi) >> 1, r = ask(m); if (r) { best = r; hi = m; } else if (r === undefined) hi = m; else lo = m; } why = best; }
+    if (why) return { error: why };
+    if (KINDS[kind]) return { error: 'your discards changed since this screen loaded: refresh and pick again' };
+  }
+  return { error: 'this burn could not be built right now: refresh and try again' };
+}
 /* the exact burns for cnt pets of each rarity (or a plain resurrect / raise), each with the rules' dry run */
 function plan(env, q) {
   const V = env.V, w = env.w, b = env.b, id = +q.id, kind = String(q.kind || '');
@@ -186,7 +211,7 @@ function plan(env, q) {
     for (let k = 0; k < 4; k++) { if (cnt[k] > by[k].length) return { error: 'only ' + by[k].length + ' ' + V.TIER_LABELS[k] + ' pets can go in' }; by[k].slice(0, cnt[k]).forEach(p => ids.push(p.id)); }
     plans = V.cemCountPlan(w, kind, id, ids, env.me, b);
   } else return { error: 'unknown burn' };
-  if (!plans || !plans.length || plans.some(p => !p || !p.tag)) return { error: 'these pets could not be packed into a burn' };
+  if (!plans || !plans.length || plans.some(p => !p || !p.tag || p.ok === false)) return noPlanWhy(env, kind, id, ids);
   const pending = (env.pending || []).slice(), out = [];
   let why = null;
   for (const p of plans) {

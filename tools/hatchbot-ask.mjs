@@ -79,12 +79,12 @@ const local = async (url, kind) => {
 };
 A.resetGuide();
 const G = await A.guide(local);
-ok('Guide: all four pages', ['rules-short.html', 'how-it-works.html', 'pets.html', 'rules.html'].every((f) => G.includes('(https://xcpets.fun/' + f + ')')));
-ok('Guide: headings link to their part of the page', /## 1\. Hatch \(https:\/\/xcpets\.fun\/rules-short\.html#g-/.test(G), (G.match(/## 1\. Hatch[^\n]*/) || [])[0]);
+ok('Guide: both pages (guide-redirect-1205: one Guide + Exact rules)', ['guide.html', 'rules.html'].every((f) => G.includes('(https://xcpets.fun/' + f + ')')));
+ok('Guide: headings link to their part of the page', /## 🥚 Hatch eggs \(https:\/\/xcpets\.fun\/guide\.html#hatch\)/.test(G), (G.match(/## 🥚 Hatch[^\n]*/) || [])[0]);
 ok('Guide: opens with the live community pet line', /^LIVE .*community pet/.test(G) && A.communityLine({ current: { name: 'White Rabbit', the: 'the ', no: 6 }, egg: { name: 'Homer Pepe', plural: 'Homer Pepes' }, cold: [] }) === 'The community pet now is the White Rabbit (#6). The 1 in 777 egg hatches Homer Pepes. ');
 /* priced at the feed's own halving count (never a number written here: a halving changes it, Dec 7 2026 at 979,106) */
 const DONE = +((JSON.parse(fs.readFileSync(path.join(ROOT, 'api/meta.json'), 'utf8')).community || {}).halvingsDone) || 0, NOW = base => A.costText(base, DONE);
-ok('Guide: amounts as they cost now (base 69 / 2^' + DONE + ' = ' + NOW(69) + ')', G.includes('pet:hatch ' + NOW(69) + ' '), (G.match(/pet:hatch [^ ]+/) || [])[0]);
+ok('Guide: amounts as they cost now (base 69 / 2^' + DONE + ' = ' + NOW(69) + ')', G.includes('Crack One Open | 1 | ' + NOW(69)), (G.match(/Crack One Open[^\n]*/) || [])[0]);
 const G5 = A.pageText('<main><h2 id="g-x">Feed</h2><p>Meal <span data-cost="4140">999</span></p><script>alert(1)</script></main>', 'rules.html', 5);
 ok('Guide: amount follows the halvings', /Meal 129\.375/.test(G5), G5);
 ok('Guide: heading carries its link, no script', /## Feed \(https:\/\/xcpets\.fun\/rules\.html#g-x\)/.test(G5) && !/alert/.test(G5));
@@ -153,7 +153,7 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   A.resetLimits(); sentTg.length = 0; const client = fakeClaude([]);
   client.beta.messages.create = async () => { const e = new Error('overloaded'); e.status = 529; throw e; };
   const r = await A.handle({}, M('hatchbot what is a seance?'), { tg, me: ME, cfg: CC, get: local, tools, client });
-  ok('Claude down, asked: short sorry with the Guide link', r.error && /rules-short/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
+  ok('Claude down, asked: short sorry with the Guide link', r.error && /guide\.html/.test(sentTg.filter((s) => s.method === 'sendMessage')[0].body.text));
   A.resetLimits(); sentTg.length = 0;
   const r2 = await A.handle({}, M('how do I feed my pets?'), { tg, me: ME, cfg: CC, get: local, tools, client });
   ok('Claude down, unasked: silent', r2.skip === 'error' && !sentTg.some((s) => s.method === 'sendMessage'));
@@ -183,11 +183,11 @@ const tools = { pet_lookup: async (i) => (toolsUsed.push(['pet_lookup', i]), { i
   x = await ask('hatchbot when do dead pets leave the game?');
   ok('free: dead pets answer is the by-tier rule', /\b7\b/.test(x.out) && !/Legendary and Mythic pets stay/.test(x.out), x.out);
   x = await ask('hatchbot how does the pantry work?');
-  ok('free: Pantry answered', /pantry/i.test(x.out) && /pet:pantry/.test(x.out), x.out);
+  ok('free: Pantry answered', /pantry/i.test(x.out) && /prepay meals|prepaid food/.test(x.out) && /guide\.html#/.test(x.out) /* guide-redirect-1205: the Guide talks buttons, burn codes live in rules.html#codes */, x.out);
   x = await ask('hatchbot what is pet 12?');
   ok('free: pet lookup uses the live tool', /Sabo/.test(x.out), x.out);
   x = await ask('hatchbot qwzx flurbo?');
-  ok('free: no match, asked: points to the Guide, never guesses', /Not in my notes/.test(x.out) && /rules-short/.test(x.out), x.out);
+  ok('free: no match, asked: points to the Guide, never guesses', /Not in my notes/.test(x.out) && /guide\.html/.test(x.out), x.out);
   /* Dec 5 2026, Jake tested it: "these answers are just ok. they are hard to read and the one I asked how many hatched it didnt have a
    * good answer"; "what is a dip?" came back inside the fight + breed lines and "can you name pet types?" got the egg-names rule.
    * Real player questions -> the answer that must come back. Every answer: a plain first line, at most 3 lines + the link, no wall. */

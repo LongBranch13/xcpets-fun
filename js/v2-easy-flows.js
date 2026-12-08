@@ -86,11 +86,11 @@
     try { if (V.specialPairOf && V.specialPairOn && V.specialPairOn(b)) look = V.specialPairOf(A, B); if (!look && V.crossOf && V.crossOn && V.crossOn(b)) { var x = V.crossOf(A, B); if (x && x.body) look = x; } } catch (e) { look = null; }
     var lk = look && V.crossLabel ? esc(V.crossLabel(look)) : '', head, body;
     if (sa && sb) {
-      if (lk) { head = '✨ SPECIAL MIX: ' + lk.toUpperCase(); body = lab(A) + ' and ' + lab(B) + ' are both special one-of-a-kind pets, so the baby is a mix of the two: a <b>' + lk + '</b>. Underneath it is a random normal species (Pepe, Snibby, Dodo ...) and it breeds like one.'; }
-      else if (A.species === B.species && V.isContestSp(A.species)) { head = '🎲 SURPRISE BABY'; body = 'Two ' + lab(A) + 's make a <b>random normal species</b> (Pepe, Snibby, Dodo ...), not another ' + lab(A) + '. Special pets never pass on their own species.'; }
-      else { head = '🎲 SURPRISE BABY'; body = lab(A) + ' and ' + lab(B) + ' are both special one-of-a-kind pets, and special pets never pass on their own species. Together they make a <b>random normal species</b> (Pepe, Snibby, Dodo ...). It is <b>not</b> a hybrid.'; }
-    } else { var S = sa ? A : B, O = sa ? B : A; head = '🧬 BABY SPECIES: ' + lab(O).toUpperCase();
-      body = lab(S) + ' is a special one-of-a-kind pet and never passes on its own species, so the baby is a <b>' + lab(O) + '</b>' + (lk ? ' with the <b>' + lk + '</b> look.' : '.'); }
+      if (lk) { head = '✨ SPECIAL MIX: ' + lk.toUpperCase(); body = lab(A) + ' and ' + lab(B) + ' are both special one-of-a-kind pets, so the egg is a mix of the two: a <b>' + lk + '</b>. Underneath it is a random normal species (Pepe, Snibby, Dodo ...) and it breeds like one.'; }
+      else if (A.species === B.species && V.isContestSp(A.species)) { head = '🎲 SURPRISE EGG'; body = 'Two ' + lab(A) + 's make a <b>random normal species</b> (Pepe, Snibby, Dodo ...), not another ' + lab(A) + '. Special pets never pass on their own species.'; }
+      else { head = '🎲 SURPRISE EGG'; body = lab(A) + ' and ' + lab(B) + ' are both special one-of-a-kind pets, and special pets never pass on their own species. Together they make a <b>random normal species</b> (Pepe, Snibby, Dodo ...). It is <b>not</b> a hybrid.'; }
+    } else { var S = sa ? A : B, O = sa ? B : A; head = '🧬 EGG SPECIES: ' + lab(O).toUpperCase();
+      body = lab(S) + ' is a special one-of-a-kind pet and never passes on its own species, so the egg is a <b>' + lab(O) + '</b>' + (lk ? ' with the <b>' + lk + '</b> look.' : '.'); }
     return '<div class="ez-roles ez-spx" role="note"><div class="ez-rh">' + head + '</div><div class="ez-spt">' + body + '</div></div>'; }
   function pairCard(P1, P2, b) { var e = eggOf(P1, P2, b); if (!e) return ''; var SL = { vigor: 'Vigor', spark: 'Spark', grit: 'Grit', zoom: 'Zoom', luck: 'Luck' };
     var rows = EggPower.KEYS.map(function (k) { var x = e.stats[k], mk = (x.keep ? ' <i title="hybrid egg keeps this best stat">kept</i>' : '') + (x.floor != null ? ' <i title="carried stat floor">≥' + x.floor + '</i>' : '');
@@ -105,7 +105,7 @@
   /* pair-pick-fast (Dec 7 2026): the species list is worked out once per world and side (it named every pet on each repaint, ~0.1 s at phone speed on 100,000 pets) */
   function fbar(w, s, pets, mk) { var o = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
     var sl = memo(w, 'fbar|' + (mk || '') + '|' + pets.length, function () { var sps = {}; pets.forEach(function (p) { sps[p.species] = spL(p); }); return { sps: sps, spk: Object.keys(sps).sort(function (a, b) { return sps[a] < sps[b] ? -1 : sps[a] > sps[b] ? 1 : 0; }) }; }), sps = sl.sps, spk = sl.spk;
-    var SN = (V().STAGE_NAMES || ['Egg', 'Baby', 'Kid', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fslot ? 1 : 0); /* '🐣 All hatched' chip removed (Dec 6 2026 audit): no list ever read it; 📋 All my pets is that list */
+    var SN = (V().STAGE_NAMES || ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic']), n = (s.fsp ? 1 : 0) + (s.fst !== '' ? 1 : 0) + (s.frar !== '' ? 1 : 0) + (s.fslot ? 1 : 0); /* '🐣 All hatched' chip removed (Dec 6 2026 audit): no list ever read it; 📋 All my pets is that list */
     return '<div class="ez-fb" role="group" aria-label="Filters"><span class="ez-fbl">🔎 Filter</span>' +
       '<label class="ez-so"><xc-select id="ezFsp" aria-label="Species">' + o('', 'All species', s.fsp) + spk.map(function (k) { return o(k, sps[k], s.fsp); }).join('') + '</xc-select></label>' +
       '<label class="ez-so"><xc-select id="ezFst" aria-label="Stage">' + o('', 'All stages', s.fst) + SN.map(function (l, i) { return i ? o(i, l, s.fst) : ''; }).join('') + '</xc-select></label>' +
