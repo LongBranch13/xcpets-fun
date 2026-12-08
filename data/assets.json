@@ -216,6 +216,11 @@
    "use": "link preview card for every page",
    "by": "every page (og:image)"
   },
+  "img/front-cast.png": {
+   "kind": "sprite sheet",
+   "use": "front page hatch conveyor: every pet species while the live hatches load",
+   "by": "js/v2-front-hero.js; remade with node tools/build-front-cast.js"
+  },
   "img/places/poster-arena.png": {
    "kind": "place poster",
    "use": "front-page place card picture until its live scene loads (cheap phones)",
