@@ -59,7 +59,10 @@ ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.t
 const fill = plan.plans.map(q => row(o, q.tag, q.amount, nb));
 w0 = null;
 let w1 = V.replay(rows.concat(fill), H(nb), [], fopts(nb));
-ok(w1.pantry && w1.pantry[o] && w1.pantry[o].ids.length === all.length, 'all ' + all.length + ' are on the list');
+/* Dec 8 2026 (979,242): the wallet's list already held 2 pets the tag list no longer names (20 on the list, 18 added), so 'exactly 18'
+ * aged out. What the rule promises is that every pet put on is on the list. */
+const onList = (w1.pantry && w1.pantry[o] && w1.pantry[o].ids) || [];
+ok(all.every(id => onList.indexOf(id) >= 0), 'all ' + all.length + ' are on the list (' + onList.length + ' on it in all)');
 
 /* before the serving: discard one listed living pet on chain (gifts are token sends now, so an owner change is not simulated here; pantryEats checks the owner) */
 /* fixtures age: a pet alive at the tip can starve before the discard lands (#191391 at tip 977,740, Nov 27 2026); pick one whose death clock
