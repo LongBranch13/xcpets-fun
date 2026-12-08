@@ -22,7 +22,8 @@ function boot(pathname, search, readyState) {
   return { cls, written, appended, look: win.XcpBootLook };
 }
 { const r = boot('/play.html');
-  ok(r.cls.has('dw') && r.look && r.look.doom === r.look.DOOM, 'Play: the Doom class follows the one switch (XcpBootLook.DOOM) before anything paints');
+  /* Dec 8 2026: Doom ends by date in boot-look.js (Date.UTC(2026, 11, 8)), so check that the class FOLLOWS the switch, on or off. */
+  ok(r.look && r.look.doom === r.look.DOOM && r.cls.has('dw') === !!r.look.DOOM, 'Play: the Doom class follows the one switch (XcpBootLook.DOOM) before anything paints');
   if (r.look.DOOM) {
     ok(r.written.some(h => /<link rel="stylesheet" id="dwCss" href="css\/doom-week\.css\?v=[\w.-]+">/.test(h)), 'the Doom stylesheet is a parser-inserted link (holds the first paint), with the page token');
     ok(r.appended.some(e => e.tag === 'script' && /js\/doom-week\.js\?v=/.test(e.src) && e.async), 'doom-week.js starts loading from <head>, not after the page');
