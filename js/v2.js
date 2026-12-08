@@ -259,7 +259,8 @@
       if (typeof fetch === 'function') {
         jobs.push(fetch('api/boot.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { if (j && j.tip) keep(j.tip, 'feedTip'); }, function () {}));
         var cfg = window.XCPETS_CONFIG || (window.LiveEngine && LiveEngine.CFG), api = (cfg && cfg.mempoolApi) || 'https://mempool.space/api';
-        jobs.push(fetch(api + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.text() : ''; }).then(function (t) { var n = parseInt(t, 10); if (n > 0) keep(n, 'chainTip'); }, function () {}));
+        var tipGet = function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.text() : ''; }); }; /* Dec 7 2026: mempool.space, then blockstream.info (V2Mock.tipFrom), never one source */
+        jobs.push((window.V2Mock && V2Mock.tipFrom ? V2Mock.tipFrom(V2Mock.tipSources(cfg), tipGet) : tipGet(api + '/blocks/tip/height')).then(function (t) { var n = parseInt(t, 10); if (n > 0) keep(n, 'chainTip'); }, function () {}));
       }
     } catch (e) {}
     if (!jobs.length) { unleashAsk.busy = false; return; }
