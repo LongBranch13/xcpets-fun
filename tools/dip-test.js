@@ -73,14 +73,16 @@ wOff = null;
 
 /* 2. gate on (ON above) */
 V._setDipActivation(ON);
-const left0 = V.dipLeft(wB.byId[PA.id], b2), leftB = V.dipLeft(wB.byId[PB.id], b2); /* the partner's own cooldown: two pets of one breed can rest for different spans (Mythic / God / special-cross cooldowns, Dec 7 2026) */
+const left0 = V.dipLeft(wB.byId[PA.id], b2);
 let wOn = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip })), a1 = wOn.byId[PA.id];
 ok(last(wOn).kind === 'dip' && a1.dipFor === nb && a1.dipCut === Math.floor(left0 / 2), 'dip lands: ' + last(wOn).msg);
 const left1 = V.dipLeft(a1, b2);
 ok(left1 === left0 - Math.floor(left0 / 2), 'cooldown left ' + left0 + ' -> ' + left1);
 const ready = nb + V.mgBreedCool(a1);
 ok(/cooldown/.test(V.breedable(a1, ready - 1) || '') && !V.breedable(a1, ready), 'breedable() agrees: on cooldown at ' + (ready - 1) + ', ready at ' + ready);
-ok(wOn.byId[PB.id].dipFor !== nb && V.dipLeft(wOn.byId[PB.id], b2) === leftB, 'the partner keeps its full cooldown (' + leftB + ' left; its dipFor ' + wOn.byId[PB.id].dipFor + ' is an old dip, not this breed at ' + nb + ')'); /* Dec 7 2026: the pair picked is now #1 x #2, and #2 was dipped for a real breed at 977,854: the record stays, so check it is not this breed's */
+/* Dec 7 2026 (CI red): pet #2 carries a real dip from 977,854 (dipFor stays on the pet), so "no dipFor" was the chain's history, not
+ * this dip: the partner's dip mark must be what it was before this burn */
+ok(wOn.byId[PB.id].dipFor === wB.byId[PB.id].dipFor && V.dipLeft(wOn.byId[PB.id], b2) === left0, 'the partner keeps its full cooldown');
 wOn = null;
 
 /* 3. rejections */

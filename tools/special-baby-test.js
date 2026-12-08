@@ -28,13 +28,13 @@ ok(!!RP && SL.length >= 2 && !!plain, 'snapshot has Rarepigeon, two Star-Lord Ke
 const b = tip + 1;
 ok(note(plain, plain, b) === '', 'two normal pets: no note');
 const one = txt(note(RP, plain, b));
-ok(/BABY SPECIES: PEPE/.test(one) && /Rarepigeon is a special/.test(one), 'Rarepigeon x Pepe: baby is a Pepe [' + one.slice(0, 90) + ']');
+ok(/EGG SPECIES: PEPE/.test(one) && /Rarepigeon is a special/.test(one), 'Rarepigeon x Pepe: baby is a Pepe [' + one.slice(0, 90) + ']');
 ok((V.crossOn(b) ? /Pepe Pigeon/ : /./).test(one), 'Rarepigeon x Pepe: names the Pepe Pigeon look when crosses are on');
 const pair = txt(note(RP, SL[0], b)), mix = V.specialPairOf && V.specialPairOn && V.specialPairOn(b);
 if (mix) ok(/SPECIAL MIX: STAR-LORD PIGEON/.test(pair) && /random normal species/.test(pair), 'Rarepigeon x Star-Lord Kek (mix live): Star-Lord Pigeon [' + pair.slice(0, 90) + ']');
-else ok(/SURPRISE BABY/.test(pair) && /random normal species/.test(pair) && /not a hybrid/.test(pair), 'Rarepigeon x Star-Lord Kek: surprise random normal species, not a hybrid [' + pair.slice(0, 90) + ']');
+else ok(/SURPRISE EGG/.test(pair) && /random normal species/.test(pair) && /not a hybrid/.test(pair), 'Rarepigeon x Star-Lord Kek: surprise random normal species, not a hybrid [' + pair.slice(0, 90) + ']');
 const twin = txt(note(SL[0], SL[1], b));
-ok(/SURPRISE BABY/.test(twin) && /not another Star-Lord Kek/.test(twin), 'Star-Lord x Star-Lord: random normal species, not another Star-Lord [' + twin.slice(0, 80) + ']');
+ok(/SURPRISE EGG/.test(twin) && /not another Star-Lord Kek/.test(twin), 'Star-Lord x Star-Lord: random normal species, not another Star-Lord [' + twin.slice(0, 80) + ']');
 
 // the rules agree: a real Rarepigeon x Star-Lord Kek breed in the replay gives a plain species (before any mix rule) and never a contest species
 const owner = RP.owner, sl = SL.find(p => p.owner === owner) || SL[0];
