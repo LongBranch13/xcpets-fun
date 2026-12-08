@@ -364,8 +364,18 @@
     if (k === 'feed' && applyStale(j, j.hashes)) return true; if (k === 'last' && applyStale(last, lastHashes(last))) return true;
     if (k === 'feed' && last && applyStale(last, lastHashes(last))) return true; if (k === 'last' && j && applyStale(j, j.hashes)) return true; return false; }); }
   /* stale-copy-fix: the chain tip from mempool.space (not a Counterparty node), so 'N blocks behind' can be shown even while the Core nodes say 429 */
-  var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now(); var base = (E.CFG && E.CFG.mempoolApi) || 'https://mempool.space/api';
-    return fetch(base + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { var n = parseInt(t, 10); if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
+  /* Dec 7 2026 (Jake's status line said 'Bitcoin not reachable' while the chain and the game server were fine): mempool.space was the ONLY
+   * source, so one busy or rate-limited answer (the page also reads fees and coins there) turned the line yellow. tipSources: mempool.space
+   * first, then blockstream.info on mainnet (the same two independent Bitcoin sources rjs/chain.js uses for block hashes; never the game
+   * server, which the line checks), each with an 8 s limit. tipFrom: the first source that answers a height wins. Pure, for tools/btc-tip-test.js. */
+  function tipSources(cfg) { var base = (cfg && cfg.mempoolApi) || 'https://mempool.space/api', out = [base + '/blocks/tip/height'];
+    if (!cfg || !cfg.network || cfg.network === 'mainnet') out.push('https://blockstream.info/api/blocks/tip/height'); return out; }
+  function tipFrom(urls, get) { var i = 0; function next() { if (i >= urls.length) return Promise.resolve(0); var u = urls[i++];
+    return Promise.resolve().then(function () { return get(u); }).then(function (t) { var n = parseInt(t, 10); return n > 0 ? n : next(); }, next); } return next(); }
+  function tipGet(u) { var ac = typeof AbortController === 'function' ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 8000) : 0;
+    return fetch(u, ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' }).then(function (r) { clearTimeout(t); return r.ok ? r.text() : null; }, function (e) { clearTimeout(t); throw e; }); }
+  var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now();
+    return tipFrom(tipSources(E.CFG), tipGet).then(function (n) { if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
   /* api-reduction: the mempool read, shared by load() and the quick poll */
   /* Dec 2 2026 audit (B2): the node's mempool list holds every token's burns, newest first, 1,000 a page. Spam could push this wallet's
    * own waiting burn past page 1, and the check before signing would then not know about it (a second feed or breed). Up to MP_PAGES
@@ -431,7 +441,7 @@
   function syncApi() { return { state: function () { return S; }, seed: function () { return window.XCPETS_BLOCK_HASHES || {}; },
     hashCache: function () { try { return JSON.parse(localStorage.getItem(HKEY)) || {}; } catch (e) { return {}; } },
     saveHashCache: function (hc) { try { localStorage.setItem(HKEY, JSON.stringify(hc)); } catch (e) {} },
-    finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, inSig: inSig, idbKey: idbKey, rulesSig: rulesSig, rsig: function () { return RSIG; },
+    finalHashes: finalHashes, tipSources: tipSources, tipFrom: tipFrom, shallowDrop: shallowDrop, reorgAt: reorgAt, inSig: inSig, idbKey: idbKey, rulesSig: rulesSig, rsig: function () { return RSIG; },
     dropShallow: function () { try { sessionStorage.removeItem(SKEY); localStorage.removeItem('xcpets-dex-last-1'); sessionStorage.removeItem('xcpets-dex-cache-2'); } catch (e) {} },
     finish: function (fullAt) { keepOrDrop(); S.fullAt = fullAt; S.verified = true; S.stale = false; S.missingBlocks = []; S.dataAt = Date.now(); toSession(); toLast(); step('Rebuilding every pet from the burns… (step 3 of 3)'); },
     step: step, chainTip: function () { return refTip().then(function () { return S.chainTip || 0; }); },
