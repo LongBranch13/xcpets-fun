@@ -163,6 +163,24 @@ function hunters(env, q) {
   return { zombie: card(V, Z), zpower: Math.round(V.petPower(Z) * (revised ? 0.9 : 1) * 100) / 100, revised: revised, rows: out, page: page,
     more: scanned < rows.length || ready.length > want, total: rows.length, busy: skipped, cost: V.cemCost(w, 'hunt', b) };
 }
+/* why the rules' planner gave no burn (Dec 8 2026: the page said only "these pets could not be packed into a burn", even when the rules knew
+ * the real reason, e.g. ONE SACRIFICE's "#123 would add nothing (the halo bar is full ...): pick fewer pets"). Ask the rules' own check
+ * before signing about the same pets as a plain list burn (the pets the count burn would take, in its order, waiting burns counted): its
+ * answer is the reason the player sees (the check reads the list even when it is too long for one real tag: it is never signed). */
+function noPlanWhy(env, kind, id, ids) {
+  const V = env.V, w = env.w, b = env.b;
+  if (KINDS[kind] && V.cemCountOn && !V.cemCountOn(b)) return 'burns by count are not open yet: use cemetery.html?classic=1';
+  if (ids && ids.length) {
+    const s = ids.map(Number).sort((x, y) => x - y), pend = env.pending || [];
+    const ask = n => { try { const lp = V.cemPlan(w, kind, id, s.slice(0, n), b); return !lp || !lp.tag ? undefined : (V.sendBlock(w, { tag: lp.tag, amount: lp.amount }, w.tip, { me: env.me, pending: pend.slice() }) || null); } catch (e) { return undefined; } };
+    /* the rules check the pets in number order and stop at the first refused one, so the shortest refused start of the list names it */
+    let why = ask(s.length);
+    if (why === undefined || why === null) { let lo = 0, hi = s.length, best = null; while (hi - lo > 1) { const m = (lo + hi) >> 1, r = ask(m); if (r) { best = r; hi = m; } else if (r === undefined) hi = m; else lo = m; } /* undefined = too long for one tag: look shorter */ why = best; }
+    if (why) return why;
+    if (KINDS[kind]) return 'your discards changed since this screen loaded: refresh and pick again';
+  }
+  return 'this burn could not be built right now: refresh and try again';
+}
 /* the exact burns for cnt pets of each rarity (or a plain resurrect / raise), each with the rules' dry run */
 function plan(env, q) {
   const V = env.V, w = env.w, b = env.b, id = +q.id, kind = String(q.kind || '');
@@ -180,7 +198,7 @@ function plan(env, q) {
     for (let k = 0; k < 4; k++) { if (cnt[k] > by[k].length) return { error: 'only ' + by[k].length + ' ' + V.TIER_LABELS[k] + ' pets can go in' }; by[k].slice(0, cnt[k]).forEach(p => ids.push(p.id)); }
     plans = V.cemCountPlan(w, kind, id, ids, env.me, b);
   } else return { error: 'unknown burn' };
-  if (!plans || !plans.length || plans.some(p => !p || !p.tag)) return { error: 'these pets could not be packed into a burn' };
+  if (!plans || !plans.length || plans.some(p => !p || !p.tag || p.ok === false)) return { error: noPlanWhy(env, kind, id, ids) };
   const pending = (env.pending || []).slice(), out = [];
   let why = null;
   for (const p of plans) {
