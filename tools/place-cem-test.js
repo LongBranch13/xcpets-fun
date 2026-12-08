@@ -73,6 +73,11 @@ if (zw) {
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
   const n = Math.min(3, z.halo.tiers.length), c = [0, 0, 0, 0]; for (let i = 0; i < n; i++) c[z.halo.tiers[i]]++;
+  /* One Sacrifice: once the halo bar fills, more pets add nothing. The plan says how many still count, and that many is accepted
+   * (Dec 7 2026: Evan's #12404 had 3 picked, only the first filled the bar, and the answer was 'could not be packed'). */
+  { const h0 = ask(zw, { view: 'plan', kind: 'rpl', id: String(zid), cnt: c.join('.') });
+    if (!h0.ok && h0.useful) { ok(/only \d+ of these \d+ pets would add anything/.test(h0.error), 'a filling halo bar: ' + n + ' pets refused in plain words (' + h0.error + ')');
+      const ids = []; for (let k = 0; k < 4; k++) for (let i = 0; i < c[k]; i++) ids.push(k); c.fill(0); ids.slice(0, h0.useful).forEach(k => c[k]++); } }
   if (n) { const hp = ask(zw, { view: 'plan', kind: 'rpl', id: String(zid), cnt: c.join('.') }); ok(hp.ok && /^pet:rr:/.test(hp.plans[0].tag) && hp.why === null, 'halo plan ' + (hp.plans && hp.plans[0] && hp.plans[0].tag) + ' accepted by the dry run' + (hp.why ? ' (refused: ' + hp.why + ')' : '')); }
 } else console.log('skip halo: no wallet with a hungry-capable zombie and discards');
 /* 6. moments (Dec 4 2026, Jake: "it was so fun. dont lose it in the re write!"): the old page's own animation code finds a wallet's
