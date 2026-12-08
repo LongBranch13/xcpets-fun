@@ -11,6 +11,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # compose-own-node (Dec 7 2026): burns are built on the public nodes first and the game's own node last; this shows each one's answer
+      - name: Compose (burn building) on every node
+        run: |
+          node -e "
+            const nodes = ['https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2', 'https://node.xcpets.fun/v2'];
+            const me = ['bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD'];
+            (async () => { for (const b of nodes) for (const a of me) {
+              const u = b + '/addresses/' + a + '/compose/destroy?asset=XCPETS&quantity=100000000&tag=pet%3Aprobe&sat_per_vbyte=2&verbose=true&validate=true';
+              const t = Date.now(); try { const r = await fetch(u, { headers: { Origin: 'https://xcpets.fun' }, signal: AbortSignal.timeout(60000) }); const x = await r.text();
+                const hd = ['age', 'x-cache', 'cache-control', 'x-cache-status', 'cf-cache-status', 'etag'].map(k => k + '=' + r.headers.get(k)).join(' ');
+                console.log(b, a.slice(0, 8), r.status, hd, (Date.now() - t) + ' ms', 'acao=' + r.headers.get('access-control-allow-origin'), x.slice(0, 220).replace(/\\s+/g, ' ')); }
+              catch (e) { console.log(b, a.slice(0, 8), 'FAILED', (Date.now() - t) + ' ms', String(e.cause && e.cause.code || e.message)); } } })();"
       - name: Health and latest world
         run: |
           for i in 1 2 3; do

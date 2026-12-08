@@ -12,6 +12,11 @@ name: api-feed
 on:
   # schedule (cron */10) REMOVED Oct 27, 2026 (cx23 step 9, owner approved): the feed now runs on Hetzner xcpets-bot-1 (xcpets-feed.timer). Start by hand with workflow_dispatch if the server is down.
   workflow_dispatch: {}
+  # loop-backstop (Dec 7 2026): the loop keeps itself going by starting its next run, but a GitHub 'startup_failure' of that next run
+  # (19:16 UTC Dec 7, zero jobs) ended the chain and the feed sat 2.5 h until a hand start (world watch, the other restarter, also waits
+  # on GitHub's cron). This cron is a second way in: when the loop is alive it finds a run going and the loop carries on as one chain.
+  schedule:
+    - cron: '11,41 * * * *'
 permissions: { contents: write, actions: write }
 concurrency: { group: api-feed, cancel-in-progress: false }
 jobs:
