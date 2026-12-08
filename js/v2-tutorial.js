@@ -174,8 +174,8 @@
         kid.innerHTML = ''; var egg = sprite('pepe', 0, null, 'tut-shake'); kid.appendChild(egg); sfx('creak');
         setTimeout(function () {
           var r = Math.random(), twins = Math.random() < 1 / 50, odd = Math.random() < 0.05;
-          kid.innerHTML = ''; if (r < 0.684773435) { kid.appendChild(el('div', 'tut-big', '🧬')); kid.appendChild(el('div', '', 'HYBRID')); out.innerHTML = '<b>A hybrid!</b> Different species make a hybrid about 68.5% of the time. On the real Play page the baby mixes both parents\' looks.'; }
-          else { var sp = Math.random() < 0.5 ? 'pepe' : 'doge'; kid.appendChild(sprite(sp, 1)); kid.appendChild(el('div', '', sp.toUpperCase())); out.innerHTML = '<b>A pure ' + sp.toUpperCase() + '.</b> The rest of the time the baby takes after one parent.'; }
+          kid.innerHTML = ''; if (r < 0.684773435) { kid.appendChild(el('div', 'tut-big', '🧬')); kid.appendChild(el('div', '', 'HYBRID')); out.innerHTML = '<b>A hybrid!</b> Different species make a hybrid about 68.5% of the time. On the real Play page the hatchling mixes both parents\' looks.'; }
+          else { var sp = Math.random() < 0.5 ? 'pepe' : 'doge'; kid.appendChild(sprite(sp, 1)); kid.appendChild(el('div', '', sp.toUpperCase())); out.innerHTML = '<b>A pure ' + sp.toUpperCase() + '.</b> The rest of the time the hatchling takes after one parent.'; }
           if (twins) out.innerHTML += ' <b>Twins!</b> (1 in 50)'; if (odd) out.innerHTML += ' Rare eyes showed up!';
           cheer(kid);
         }, 800);
@@ -219,10 +219,10 @@
       ['Gear power', 'Every worn piece adds power: Common 1, Uncommon 3, Rare 5, Legendary 7.'],
       ['Winning and losing', 'The side with more of its HP left wins. The loser gives up a worn piece and gets a black eye for ' + N.blackEye + ' blocks (about half a day).']],
       quiz: [['Which stat decides who goes first?', ['Zoom', 'Grit', 'Luck'], 0], ['What does the loser lose?', ['A worn gear piece', 'The pet', 'Nothing'], 0]] },
-    { id: 'breed', ico: '🏨', t: 'Breeding', s: 'Deep dive: babies and hybrids', deep: 1, demo: 'breed', steps: [
+    { id: 'breed', ico: '🏨', t: 'Breeding', s: 'Deep dive: eggs and hybrids', deep: 1, demo: 'breed', steps: [
       ['Who can breed', 'Two Adults or older, alive, not neglected and not away on a quest. Not with a parent, child or sibling. Community pets can\'t breed. Check in at Gooby\'s No-Tail Motel.'],
       ['Limits', 'One breed per ' + fmt(N.breedCooldown) + ' blocks (about a week) and ' + N.breedCap + ' in a lifetime. A breed is a small burn: the Play page shows the live amount. With someone else\'s pet, they accept within a day.'],
-      ['What the baby gets', 'Stats and looks come from both parents. Same species can breed true: +3 stats, a rarer pattern or rarer eyes.'],
+      ['What the egg gets', 'Stats and looks come from both parents. Same species can breed true: +3 stats, a rarer pattern or rarer eyes.'],
       ['Hybrids', 'Different species make a hybrid about 68.5% of the time. Its tier is the higher parent\'s, with a 10% chance of one tier up.', 'breed'],
       ['Rare surprises', 'Twins 1 in 50, mutations 1 in 100, and hidden traits like Odd eyes (gold, ice, toxic or magenta).']],
       quiz: [['What stage must both parents be?', ['Adult or older', 'Hatchling', 'Any'], 0], ['How often are twins?', ['1 in 50', '1 in 2', 'Never'], 0]] },
@@ -404,7 +404,7 @@
     ['fight', '⚔️', 'Fight a battle', function (s) { return s.fights >= 1; }],
     ['win', '🏆', 'Win a battle', function (s) { return s.wins >= 1; }],
     ['adult', '🦸', 'Reach Adult', function (s) { return s.stage >= 3; }],
-    ['breed', '🏨', 'Breed a baby', function (s) { return s.breeds >= 1; }],
+    ['breed', '🏨', 'Breed an egg', function (s) { return s.breeds >= 1; }],
     ['pack', '📦', 'Own 12 pets', function (s) { return s.pets >= 12; }],
     ['streak7', '🌋', 'Feed 7 days in a row', function (s) { return s.best >= 7; }],
     ['streak30', '🏅', 'Feed 30 days in a row', function (s) { return s.best >= 30; }],
