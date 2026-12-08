@@ -20,10 +20,12 @@ var job = null, stopped = false;
 function getJson(url, ms) {
   var ctl = typeof AbortController === 'function' ? new AbortController() : null;
   var t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, ms || 30000) : null;
+  /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
   return fetch(url, { cache: 'default', signal: ctl ? ctl.signal : undefined }).then(function (r) {
     if (t) clearTimeout(t);
     if (!r.ok) throw new Error('shard ' + r.status);
-    return r.json();
+    t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, Math.max(ms || 30000, 30000)) : null;
+    return r.json().then(function (v) { if (t) clearTimeout(t); return v; }, function (e) { if (t) clearTimeout(t); throw e; });
   }, function (e) { if (t) clearTimeout(t); throw e; });
 }
 /* ---- the device copy: same database, keys and record shape as js/v2-split.js keepGet / keepPut / keepFlush ---- */

@@ -30,8 +30,11 @@
   function me() { var a = q('addr'); if (a) return a; try { return localStorage.getItem('xcpets-v2-me') || ''; } catch (e) { return ''; } }
   function getJson(url, ms, init) {
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms) : null;
-    return fetch(url, Object.assign({ cache: 'no-store', signal: ctl ? ctl.signal : undefined }, init || {})).then(function (r) { if (t) clearTimeout(t); return r.ok ? r.json() : { ok: false, error: 'server ' + r.status }; },
-      function (e) { if (t) clearTimeout(t); return { ok: false, error: e && e.name === 'AbortError' ? 'slow' : 'offline' }; });
+    /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
+    var fail = function (e) { if (t) clearTimeout(t); return { ok: false, error: e && e.name === 'AbortError' ? 'slow' : 'offline' }; };
+    return fetch(url, Object.assign({ cache: 'no-store', signal: ctl ? ctl.signal : undefined }, init || {})).then(function (r) { if (t) clearTimeout(t); if (!r.ok) return { ok: false, error: 'server ' + r.status };
+      t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) { } }, Math.max(ms || 0, 30000)) : null;
+      return r.json().then(function (v) { if (t) clearTimeout(t); return v; }, fail); }, fail);
   }
   function noteTip(t, chain) { t = Number(t) || 0; chain = Number(chain) || 0; var up = t > last.tip; if (t > last.tip) last.tip = t; if (Math.max(t, chain) > last.chainTip) last.chainTip = Math.max(t, chain); return up; }
   /** place(name, query) -> Promise<{ ok, tip, ... } | { ok: false, error }>. Asks twice (a block can land mid-answer: the server says 'not ready' for a moment). */

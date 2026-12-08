@@ -33,7 +33,9 @@
      * that changed since that block. Same rows. */
     return fetch(root + '/xp/v1/sync?since=' + since + '&dt=' + since, { cache: 'no-store', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       clearTimeout(timer);
-      return r.ok ? r.json() : null;
+      if (!r.ok) return null;
+      timer = setTimeout(function () { try { if (ctl) ctl.abort(); } catch (e) {} }, 30000); /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
+      return r.json().then(function (v) { clearTimeout(timer); return v; }, function () { clearTimeout(timer); return null; });
     }, function () { clearTimeout(timer); return null; });
   }
   function fill() {
