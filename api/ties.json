@@ -1,5 +1,5 @@
 {
- "lastBlock": 979222,
+ "lastBlock": 978915,
  "count": 605,
  "url": "https://xcpets.fun/t/<id>.json",
  "ties": [
@@ -7225,7 +7225,7 @@
    "species": "dodo",
    "speciesLabel": "Dodo",
    "rarity": "Legendary",
-   "stage": "Mythic"
+   "stage": "Elder"
   },
   {
    "id": 319738,
@@ -7261,7 +7261,7 @@
    "species": "dodo",
    "speciesLabel": "Dodo",
    "rarity": "Legendary",
-   "stage": "Mythic"
+   "stage": "Elder"
   }
  ]
 }
