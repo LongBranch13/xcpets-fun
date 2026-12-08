@@ -50,6 +50,14 @@ async function freshRows() {
     log('server burn list: ' + ROWS.length + ' burns to ' + a.tip + ' (api/boot.json ' + boot.tip + ')'); boot.tip = a.tip;
   } catch (e) { log('server burn list unavailable (' + String(e.message || e).slice(0, 120) + '), keeping api/boot.json ' + boot.tip); }
 }
+/* Dec 8 2026: live pages now show the newest block (live pets), so a page loaded mid-run is often a block or two past the burn list
+ * read at the start (two runs that day died with 'page tip is newer'; once the server list also answered 503). Before replaying to a
+ * page's block, read the server's list again (a few tries) until it reaches that block; if it never does, report it for that wallet
+ * instead of ending the whole run. */
+async function reach(tip) {
+  for (let i = 0; i < 4 && tip > boot.tip; i++) { if (i) await new Promise(r => setTimeout(r, 15000)); await freshRows(); }
+  return !(tip > boot.tip);
+}
 const worlds = {};
 function fullAt(tip) { if (worlds[tip]) return worlds[tip];
   if (tip > boot.tip) throw new Error('page tip ' + tip + ' is newer than api/boot.json (' + boot.tip + ')');
@@ -257,13 +265,14 @@ function compare(fast, full, partial) {
     const r = await fastDump(browser, addr); log(addr.slice(0, 12) + '… ' + (r.error || ('tip ' + r.dump.tip + ', ' + Object.keys(r.dump.pets).length + ' pets' + (r.partial ? ' (partial load)' : ''))) + ' in ' + r.secs.toFixed(0) + ' s');
     /* a page that never loaded (tip 0: the server was restarting) is not a match: replaying "to block 0" gives 0 pets on both sides */
     if (r.dump && !(r.dump.tip > 0)) { r.diffs = [{ kind: 'page did not load', key: '-', fast: 'tip 0', full: 'tip ' + boot.tip }]; r.fullPets = '?'; }
+    else if (r.dump && !(await reach(r.dump.tip))) { r.diffs = [{ kind: 'burn list behind the page', key: '-', fast: 'tip ' + r.dump.tip, full: 'tip ' + boot.tip }]; r.fullPets = '?'; }
     else if (r.dump) { const F = fullAt(r.dump.tip), full = dump(F.w, F.V, addr, r.dump.tip, r.dump.ids); r.diffs = compare(r.dump, full, r.partial); r.fullPets = Object.keys(full.pets).length; }
     delete r.dump; results.push(r);
   }
   const CEM_N = +opt('--cem', 5), cems = [];
-  for (const addr of wallets.slice(0, CEM_N)) { const c = await cemCheck(browser, addr); if (c.cem) c.diffs = cemDiffs(c);
+  for (const addr of wallets.slice(0, CEM_N)) { const c = await cemCheck(browser, addr); if (c.cem) { await reach(Math.max(c.tip || 0, c.gtip || 0)); c.diffs = cemDiffs(c); }
     log('cemetery ' + addr.slice(0, 12) + '… ' + (c.error || (c.cem.zombies.length + ' zombies, ' + (Array.isArray(c.cem.graves) ? c.cem.graves.length : '?') + ' graves, ' + c.diffs.length + ' problems')) + ' in ' + c.secs.toFixed(0) + ' s'); cems.push(c); }
-  const rk = await rankCheck(browser); rk.diffs = rankDiffs(rk);
+  const rk = await rankCheck(browser); if (rk.tip > 0) await reach(rk.tip); rk.diffs = rankDiffs(rk);
   log('rankings: tip ' + rk.tip + ', ' + Object.keys(rk.boards).length + ' boards, ' + rk.diffs.length + ' problems in ' + rk.secs + ' s' + (rk.error ? ' (' + rk.error + ')' : ''));
   await browser.close();
   /* report */
