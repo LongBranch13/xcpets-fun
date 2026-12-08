@@ -283,6 +283,7 @@
   function keyed(pf, p, w, extra, col, keepZ) { var a = Object.assign({}, p.art || {}, { background: 'solid', bgColor: col, pattern: 'none' });
     return pf(Object.assign({}, p, keepZ ? { art: a } : { zombie: null, art: a, mutation: null, shows: null }), w, extra); }
   if (R && typeof R.petFrames === 'function') { var pf0 = R.petFrames;
+    /* myth-aura: replaces (a God / Fallen / cured look brings its own aura) */
     R.petFrames = function (p, w, extra) { var fr = pf0.apply(this, arguments), lk; try { lk = lookOf(p, w); } catch (e) { lk = null; } if (!lk || !DONE || !fr || !fr.length || !fr[0] || !fr[0].data) return fr;
       var key = JSON.stringify(lk) + (lk.z === 'fed' ? '|' + badgeMode() : ''), hit = DONE.get(fr); if (hit && hit.__k === key) return hit; var out = null;
       try { var zz = !!lk.z, KA = keyed(pf0, p, w, extra, '#ff00fe', zz), KB = keyed(pf0, p, w, extra, '#00ff01', zz);
