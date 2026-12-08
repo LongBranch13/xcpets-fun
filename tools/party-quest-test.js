@@ -83,6 +83,15 @@ ok(qs && qp && qs.end === qp.end && qs.free === qp.free && wSolo.byId[pick[0]].n
 const home = nb + V.QUESTS[CODE].len, wHome = run([rOn], home + 1), back = wHome.log.filter(x => x.kind === 'quest' && x.block === home && /came home/.test(x.msg) && pick.some(id => x.msg.indexOf('#' + id + ' ') === 0));
 ok(back.length === 12, 'all twelve come home at block ' + home + ' (' + back.length + ' homecomings)');
 ok(new Set(back.map(x => x.msg.replace(/^#\d+ /, ''))).size >= 1 && pick.every(id => !wHome.byId[id].quest || wHome.byId[id].quest.start !== nb), 'each homecoming is rolled for its own pet and the quest is over');
+/* Dec 7 2026: the block a Mythic comes home, the replay brings it home first and its Nap Time refuses a quest burn landing in that block.
+ * The check before signing must see it too (it used to pass: no longer away, no Nap Time yet), for a solo quest and for a party. */
+{ const wEve = run([rOn], home - 1), solo2 = { tag: 'pet:quest:' + pick[0] + ':' + CODE.toUpperCase(), amount: V.questPlan(pick[0], CODE, wEve, home).amount };
+  const whyS = V.sendBlock(wEve, solo2, home - 1, { me: who }) || '';
+  ok(/comes home .* naps until block/.test(whyS), 'a solo quest for a Mythic coming home at the burn\'s block is refused before signing (' + whyS.slice(0, 120) + ')');
+  const wNap = run([rOn, row(who, solo2.tag, home, solo2.amount)], home + 1), eNap = wNap.log.filter(x => x.block === home && x.kind === 'rejected' && /Nap Time/.test(x.msg)).pop();
+  ok(!!eNap, 'and the replay really refuses that burn (' + (eNap && eNap.msg.slice(0, 90)) + ')');
+  const pp = V.questPartyPlans(wEve, who, CODE, pick, home), whyP = pp && pp[0] ? V.sendBlock(wEve, pp[0], home - 1, { me: who }) || '' : 'no plan (the planner left them out)';
+  ok(!pp || !pp[0] || /comes home .* naps until block/.test(whyP), 'a party quest naming Mythics coming home at the burn\'s block is refused before signing (' + whyP.slice(0, 120) + ')'); }
 
 /* 4. refused = no pet sets off */
 const nobody = w => pick.every(id => !(w.byId[id].quest && w.byId[id].quest.start === nb));
