@@ -2,7 +2,7 @@
  * A pet with the Season 1 trait (p.season === 1: hatched from a Frozen Egg, or bred from one 1 time in 7) is drawn encased in ice: it keeps its own
  * colours under a pale ice tint, its outlines turn deep ice blue, frost caps its top edges, glint streaks sweep across, a little row of ice crystals on
  * its head and a few snowflakes drifting past. The season's own finds (Santa, Snowman, Softwar Reindeer, Mine Rat: p.kekmasFind) keep their own colours.
- * Wraps V2Render.petFrames after the Mythic signatures, so a Mythic's signature still plays around the frozen pet. Switch: ?ice=off for that page view. */
+ * Wraps V2Render.petFrames after the Mythic signatures, so a Mythic's signature still plays around the frozen pet. Dec 7 2026 (Jake: "ultra realism"): js/v2-looks.js draws a real ice block over the pet (addIce / iceFx); these pixel-ice frames are the fallback. Switch: ?ice=off for that page view. */
 (function (root) {
   'use strict';
   var N = 32, PALE = [196, 236, 255], TINT = 0.26, OUT = [24, 66, 120], FROST = [236, 250, 255], SHELL = [150, 210, 245];
@@ -42,6 +42,7 @@
           var o = new Uint8ClampedArray(src.data.length); for (var q = 0; q < o.length; q++) o[q] = src.data[q]; freeze(o, mask(a.data, b.data), i, egg);
           var g = { width: N, height: N, data: Array.prototype.slice.call(o) }; if (L && L.carry) L.carry(src, g); if (R.mythCarry) R.mythCarry(src, g); /* the ice is a skin, not an aura: a Mythic keeps its electric outline (Jake Dec 7 2026) */
           Object.keys(src).forEach(function (key) { if (key !== 'data' && key !== 'width' && key !== 'height' && !(key in g)) g[key] = src[key]; }); return g; });
+        if (L && L.addIce) try { L.addIce(out, fr, A, B, p.id); } catch (e2) {} /* ULTRA-REAL ICE (Jake Dec 7 2026): the real ice block is drawn over the pet's own pixels by js/v2-looks.js; these pixel-ice frames are what shows where no effect layer is drawn */
         cache.set(fr, out); return out; } catch (e) { return fr; } }; }
   root.SeasonIce = { iced: iced, freeze: freeze, mask: mask, hook: hook };
   if (root.V2Render && root.MythSig) hook(); else if (root.addEventListener) root.addEventListener('DOMContentLoaded', function () { setTimeout(hook, 0); });
