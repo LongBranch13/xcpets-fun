@@ -32,7 +32,7 @@ const PLAN = {
   mgsafe: Q('a Mythic marked safe from unleash'), mgcancel: Q('an unleash called off: nothing happened'), mythicKeep: Q('housekeeping'),
   war: Q('Eternal War orders: sides, enlisting, switches, pledges'), warclash: Q('the daily Eternal War Clash: one a day; the Age win posts'), warduel: Q('Champion Duels: the Swamp Report and the Age win carry them; keeps the daily post count'),
   zfeed: Q('zombie meals'), halo: Q('One Sacrifice switch-on: held halo pledges turned into halo points (one-time bookkeeping)'), zsteal: Q('zombie battle steal (fight result)'), cfeed: Q('community pet meal (its Mythic posts)'),
-  grind: Q('Meat Grinder runs: many a day'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), raidPrize: Q('the raid result post already covers it: 1 Pantry meal per hitter'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
+  grind: Q('Meat Grinder runs: many a day'), mz: Q('Meat Zombie raises: rare for now; a post waits on the quiet-limit count'), dip: Q('Pool Dip'), chores: Q('daily chores'), pantry: Q('Pantry meals'), raidPrize: Q('the raid result post already covers it: 1 Pantry meal per hitter'), quest: Q('quest steps'), wagmi: Q('WAGMI burns'),
   welcome: Q('welcome gift claims'), rumble: Q('rumble entries'), rugAd: Q('Rug Me ads'), rugUnad: Q('Rug Me ads'), kekcard: Q('Kek card'),
   raid: Q('raid hits: the raid table posts boss in / HP / kill / escape'), season: Q('season steps: the season table posts'),
   breedReq: P('motel'), rpl: Q('replay marker'), skip: Q('skipped burn'), plain: Q('plain burn'), hi: Q('hello burn'),

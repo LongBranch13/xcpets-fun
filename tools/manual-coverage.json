@@ -1,6 +1,7 @@
 {
  "_about": "Deliberate gaps in the manual (tools/manual-coverage-test.js). \"skip: <why>\" or \"later YYYY-MM-DD: <what>\" (fails after the date).",
  "codes": {
+  "mz": "later 2026-12-12: Meat Zombie raise (pet:mz, 1,000 spare grinder meat + raise fee); ACTIVATE_MEATZ_BLOCK is null until a rules bundle sets it; add the rules.html #codes row with the page PR",
   "hatchs": "later 2026-12-08: Season eggs (pet:hatchs[:N]) open with Season 1 at block 979,058; add the row to rules.html #codes once it is live",
   "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)"
  },
