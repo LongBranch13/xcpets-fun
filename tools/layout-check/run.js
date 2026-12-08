@@ -24,7 +24,7 @@ const SIZES = { phone: { width: 390, height: 844, mobile: true }, 'small-phone':
 const sizes = opt('--sizes', 'phone,tablet,laptop,desktop').split(',').filter(s => SIZES[s]);
 const GAME = /^(play|fight|breed|rare-room|raid|cemetery|shop)\.html/; /* practice pages run on a pretend world */
 const ALL = ['index.html', 'play.html', 'play.html#grinder', 'fight.html', 'breed.html', 'rare-room.html', 'raid.html', 'quests.html', 'cemetery.html', 'shop.html', 'pantheon.html',
-  'ranking.html', 'petdex.html', 'pet.html?id=42', 'pets.html', 'live.html', 'hall-of-fame.html', 'how-it-works.html', 'rules.html', 'rules-short.html', 'tokens.html',
+  'ranking.html', 'petdex.html', 'pet.html?id=42', 'live.html', 'hall-of-fame.html', 'guide.html', 'rules.html', 'tokens.html',
   'petcoin.html', 'hybrids.html', 'archive.html', 'inscriptions.html', 'watch.html', 'verify.html', 'verify-pet.html', 'tutorial.html', 'practice.html', 'tg/', '404.html'];
 const pages = opt('--pages', '') ? opt('--pages').split(',') : ALL;
 /* scenes: open a sheet the way the game does, audit it, close it. Each returns true when something opened. */

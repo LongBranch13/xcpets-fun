@@ -77,6 +77,11 @@ if (zw) {
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
   const n = Math.min(3, z.halo.tiers.length), c = [0, 0, 0, 0]; for (let i = 0; i < n; i++) c[z.halo.tiers[i]]++;
+  /* One Sacrifice: once the halo bar fills, more pets add nothing. The plan says how many still count, and that many is accepted
+   * (Dec 7 2026: Evan's #12404 had 3 picked, only the first filled the bar, and the answer was 'could not be packed'). */
+  { const h0 = ask(zw, { view: 'plan', kind: 'rpl', id: String(zid), cnt: c.join('.') });
+    if (!h0.ok && h0.useful) { ok(/only \d+ of these \d+ pets would add anything/.test(h0.error), 'a filling halo bar: ' + n + ' pets refused in plain words (' + h0.error + ')');
+      const ids = []; for (let k = 0; k < 4; k++) for (let i = 0; i < c[k]; i++) ids.push(k); c.fill(0); ids.slice(0, h0.useful).forEach(k => c[k]++); } }
   if (n) { const hp = ask(zw, { view: 'plan', kind: 'rpl', id: String(zid), cnt: c.join('.') }); ok(hp.ok && /^pet:rr:/.test(hp.plans[0].tag) && hp.why === null, 'halo plan ' + (hp.plans && hp.plans[0] && hp.plans[0].tag) + ' accepted by the dry run' + (hp.why ? ' (refused: ' + hp.why + ')' : '')); }
 } else console.log('skip halo: no wallet with a hungry-capable zombie and discards');
 /* 6. moments (Dec 4 2026, Jake: "it was so fun. dont lose it in the re write!"): the old page's own animation code finds a wallet's
@@ -133,5 +138,15 @@ ok(ask(me, { view: 'grave', id: '1' }).ok === false || ask(me, { view: 'grave', 
 ok(ask('', { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '1.0.0.0' }).error === 'connect a wallet first', 'plan with no wallet: asks to connect');
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '0.0.0.0' }).ok === false, 'plan with no pets: plain error');
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '999999.0.0.0' }).ok === false, 'plan for more pets than the pile holds: plain error');
+/* a refused plan says the rules' own reason (Dec 8 2026: it said only "these pets could not be packed into a burn"): a meal of up to 30 of
+ * each rarity on a living zombie is usually past its full halo bar (ONE SACRIFICE): the answer says how many still count, or names the pet */
+{ let seen = 0, named = 0, generic = [];
+  for (const zid of (w.cem.zombies || [])) { const Z = w.byId[zid]; if (!Z || !V.isZ(Z) || !Z.zombie || Z.zombie.end || Z.zombie.mfed) continue;
+    const by = V.cemCountPick(w, Z.owner, zid, nb, 'zfeed'), c = by.map(L => Math.min(L.length, 30)); if (!c.some(Boolean)) continue;
+    const a = ask(Z.owner, { view: 'plan', kind: 'zfeed', id: String(zid), cnt: c.join('.') }); if (a.ok !== false) continue;
+    seen++; if (/^#\d+ would add nothing|only \d+ of these \d+ pets would add anything/.test(a.error)) named++; else if (/could not be|changed since/.test(a.error)) generic.push('#' + zid + ': ' + a.error);
+    if (seen >= 5) break; }
+  if (!seen) console.log('skip: no living zombie refuses a 30-of-each meal now');
+  else ok(named > 0 && !generic.length, 'refused meals say why: ' + named + ' of ' + seen + ' say why (how many still count, or the pet that adds nothing)' + (generic.length ? '; generic: ' + generic.join(' | ') : '')); }
 w = null;
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

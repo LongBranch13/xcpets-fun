@@ -40,7 +40,7 @@
         var A = kf('#ff00fe'), B = kf('#00ff01'), egg = p.stage === 0, L = root.V2Looks;
         var out = fr.map(function (src, i) { if (!src || !src.data || (src.width || N) !== N) return src; var a = A[i % A.length], b = B[i % B.length]; if (!a || !b) return src;
           var o = new Uint8ClampedArray(src.data.length); for (var q = 0; q < o.length; q++) o[q] = src.data[q]; freeze(o, mask(a.data, b.data), i, egg);
-          var g = { width: N, height: N, data: Array.prototype.slice.call(o) }; if (L && L.carry) L.carry(src, g);
+          var g = { width: N, height: N, data: Array.prototype.slice.call(o) }; if (L && L.carry) L.carry(src, g); if (R.mythCarry) R.mythCarry(src, g); /* the ice is a skin, not an aura: a Mythic keeps its electric outline (Jake Dec 7 2026) */
           Object.keys(src).forEach(function (key) { if (key !== 'data' && key !== 'width' && key !== 'height' && !(key in g)) g[key] = src[key]; }); return g; });
         cache.set(fr, out); return out; } catch (e) { return fr; } }; }
   root.SeasonIce = { iced: iced, freeze: freeze, mask: mask, hook: hook };
