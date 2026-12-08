@@ -155,6 +155,7 @@ declare var XcpResume: any;
 declare var XcpSlots: any;
 declare var XcpSpecies: any;
 declare var XcpTopStrip: any;
+declare var XcpHeader: any;
 declare var __demo: any;
 declare var importScripts: any;
 declare var navigation: any;

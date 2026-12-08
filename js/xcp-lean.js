@@ -59,9 +59,10 @@
    * older than 2 minutes that the server's mempool no longer shows has confirmed (it is then in the server's world) or dropped, so it is
    * left out: counting a confirmed burn twice could refuse a good burn. tools/lean-wallet-test.js checks this list against myPending. */
   var FRESH_SENT_MS = 120000;
-  function pending() { var out = [], seen = {}; function add(tx, tag, from) { if (!tx || !tag || seen[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), from: from }); }
+  function pending() { var out = [], seen = {}, rp = {}; try { if (W.V2Wallet && W.V2Wallet.replacedSet) rp = W.V2Wallet.replacedSet(); } catch (e) { } /* sped-up burns (js/v2-wallet.js bump) */
+    function add(tx, tag, from) { if (!tx || !tag || seen[tx] || rp[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), from: from }); }
     (last.mempool || []).forEach(function (r) { add(r.tx, r.tag, 'mempool'); });
-    try { var T = W.V2Wallet && W.V2Wallet.tracker ? W.V2Wallet.tracker.list() : []; T.forEach(function (t) { if (t && t.status !== 'confirmed' && Date.now() - (t.at || 0) < FRESH_SENT_MS) add(t.txid, t.tag, 'tracker'); }); } catch (e) { } /* pending-list-ok: lean pages have no V2Mock; same two sources, see above */
+    try { var T = W.V2Wallet && W.V2Wallet.tracker ? W.V2Wallet.tracker.list() : []; T.forEach(function (t) { if (t && t.status !== 'confirmed' && t.status !== 'replaced' && Date.now() - (t.at || 0) < FRESH_SENT_MS) add(t.txid, t.tag, 'tracker'); }); } catch (e) { } /* pending-list-ok: lean pages have no V2Mock; same two sources, see above */
     return out; }
   /* the sign gate's judge on a lean page: the game server's check world runs the real rules (sendBlock) on this exact burn */
   function checkNote() { return 'The game server is checking this burn against the rules…'; }
