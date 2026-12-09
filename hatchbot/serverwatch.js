@@ -57,7 +57,7 @@ export function judge(h, real, feedTip, hb, now) {
 /* what happens next, per problem (Dec 3 2026 truth audit: every alert used to promise an automatic reboot, which only covers a server that
  * doesn't answer or a follower that stays stuck or behind) */
 export function nextText(code) {
-  if (code === "feed") return "World watch starts the backup feed on GitHub by itself within about 15 minutes.";
+  if (code === "feed") return "The feed loop on GitHub restarts itself, usually within about 15 minutes. If this alert stays for an hour, send it to Claude.";
   if (code === "down" || code === "stuck" || code === "behind" || code === "failing") return "The server restarts a stuck follower by itself within about 10 minutes; if it's still bad after 25 minutes, it gets rebooted automatically.";
   if (code === "crashloop") return "A reboot won't fix this (it's usually memory). If it lasts, send this to Claude to check the server's memory.";
   if (code === "nocheck") return "It usually comes back by itself within a few minutes after a restart or a world build. If it lasts 30 minutes, send this to Claude.";
