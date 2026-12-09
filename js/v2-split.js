@@ -68,13 +68,6 @@
     for (i = from; i <= last; i++) out.push(i);
     return out;
   }
-  function tagText(h) {
-    h = String(h || '');
-    if (!/^[0-9a-f]+$/i.test(h) || h.length % 2) return h;
-    var o = '', i;
-    for (i = 0; i < h.length; i += 2) o += String.fromCharCode(parseInt(h.substr(i, 2), 16));
-    return o;
-  }
   /* Display lines for a published view, whose world is built with an empty log. Not a replay input. */
   function rowsToLog(list) {
     var out = [], i, r, text;
@@ -1256,6 +1249,15 @@
     pets.forEach(function (p) { if (p && liveHeld[p.id]) { delete liveHeld[p.id]; liveHeldN--; } });
     return pets;
   }
+  /* Dec 9 2026 (play robot + soak): when this device's own check worker caught up (the server's check was off, behind or a build was
+   * running) the wallet's pets were merged at the newer block, but the page kept showing the published block ('🟢 Live · block 979,390'
+   * with the pets at 979,393) and the next live answer was asked from the old block. The merged block now counts as the live block. */
+  function liveMerged(tip) {
+    if (!(tip > liveTip)) return;
+    var S = window.V2Mock && V2Mock.state && V2Mock.state(); if (!(S && S.view && last && last.man && tip >= (last.man.tip | 0))) return;
+    liveTip = tip; S.liveTip = tip; noteHealth(tip);
+    try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
+  }
   function liveFull() { var w = window.V2Mock && V2Mock.world && V2Mock.world(); return !!(w && (w._full || !w._pages || (w._pages.got || 1) >= (w._pages.pages || 1))); }
   function liveFollow() {
     if (liveOff() || liveBusy || !last || !last.man || !(last.man.tip > 0) || !viewHold) return Promise.resolve(false);
@@ -1322,7 +1324,7 @@
         var m = ev.data || {};
         if (m.cmd === 'progress') { lastProg = m; var note = wantBar && document.getElementById('splitViewBar'); if (note) note.textContent = progressText(m); return; }
         if (m.cmd === 'check') { var fn = pending[m.id]; if (fn) { delete pending[m.id]; fn(m); } return; }
-        if (m.cmd === 'mine') { takeMine(m); return; }
+        if (m.cmd === 'mine') { takeMine(m); if (m.mode === 'diff' && m.last) liveMerged(m.tip | 0); return; }
         if (m.cmd === 'followed') { followAt = 0; return; } /* a follow that failed: keep the world we have */
         if (m.cmd === 'ready') { if (m.t) window.__xcpVerifyT = m.t; if (m.ok) { checkedTip = m.tip | 0; followAt = 0; unlock(m); requestSync(); } else { window.__xcpVerifyErr = String(m.error || ''); failed(); } res(m); }
       };

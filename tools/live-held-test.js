@@ -43,4 +43,28 @@ ok(/liveSwap\(pets\);[\s\S]*one\[who\] = aliveFirst\(pets\)/.test(pub), 'publish
 ok(/function mergePets\(extra\) \{[\s\S]{0,200}liveSwap\(extra\);/.test(sp), 'mergePets swaps held pets in');
 ok(/if \(extra\.length\) \{\s*liveSwap\(extra\);/.test(sp), 'the newest-pages read swaps held pets in before it adds them to the page list');
 ok(/pets = liveHold\(pets, since, liveFull\(\)\);/.test(sp), 'liveFollow holds pets instead of dropping them');
-console.log(fails ? 'live-held-test: FAILED ' + fails : 'live-held-test: all passed'); process.exit(fails ? 1 : 0);
+/* Dec 9 2026 (soak + play robot): the pets followed every block, but the status line kept the block the tab opened at, and a block
+ * merged by this device's own check never counted as live. The status line shows the newest block the pets are at. */
+ok(/if \(m\.cmd === 'mine'\) \{ takeMine\(m\); if \(m\.mode === 'diff' && m\.last\) liveMerged\(m\.tip \| 0\);/.test(sp), "the device check's merged block counts as the live block (liveMerged)");
+ok(/cmd: 'mine', mode: 'diff'[^\n]*tip: self\._tip/.test(rd('js/v2-verify-worker.js')), "the check worker says which block its changed pets are at");
+ok((sp.match(/function liveMerged\(/g) || []).length === 1 && (sp.match(/function liveAt\(/g) || []).length === 1, 'no second function with the same name hides it');
+for (const [S, want, why] of [[{ view: 1, verified: false, tip: 100, liveTip: 105, chainTip: 105 }, '105', 'live, not verified'], [{ view: 1, verified: true, tip: 100, liveTip: 105, chainTip: 105 }, '105', 'after the device check'], [{ view: 1, verified: false, tip: 100, liveTip: 105, chainTip: 0 }, '105', 'Bitcoin not read'], [{ view: 1, verified: false, tip: 100, liveTip: 105, chainTip: 140 }, '105', 'far behind (Catching up)']]) {
+  const el = { innerHTML: '', hidden: false, setAttribute() {} }, w2 = { location: { pathname: '/play.html' }, console, Date, JSON, Math, Object, Array, String, Number, setInterval: () => 0, fetch: () => new Promise(() => {}),
+    document: { readyState: 'complete', getElementById: k => k === 'statusLine' ? el : null, addEventListener() {}, querySelector: () => null, createElement: () => ({ setAttribute() {} }), head: { appendChild() {} } },
+    V2Mock: { state: () => S } };
+  w2.window = w2; vm.createContext(w2); vm.runInContext(rd('js/v2-status.js'), w2, { filename: 'js/v2-status.js' });
+  ok(el.innerHTML.indexOf('block ' + want) >= 0 && el.innerHTML.indexOf('block 100') < 0, 'status line shows the pets\' block (' + why + '): ' + el.innerHTML.replace(/<[^>]+>/g, '').slice(0, 60)); }
+(async () => { /* a deploy while the tab is open: a Reload button, never an automatic reload */
+  for (const [served, want, why] of [['abc123', true, 'a newer script token'], ['old111', false, 'the same tokens'], ['0000000000', false, 'an unstamped page']]) {
+    const el = { innerHTML: '', hidden: false, setAttribute() {} }, ticks = [];
+    const w3 = { location: { pathname: '/play.html', protocol: 'https:', reload() { throw new Error('reloaded by itself'); } }, console, Date, JSON, Math, Object, Array, String, Number, setInterval: f => { ticks.push(f); return 0; },
+      fetch: u => Promise.resolve(/status\.json/.test(u) ? { ok: false } : { ok: true, text: () => Promise.resolve('<script src="js/v2-split.js?v=' + served + '"></script>') }),
+      document: { hidden: false, readyState: 'complete', getElementById: k => k === 'statusLine' ? el : null, addEventListener() {}, querySelector: () => null, createElement: () => ({ setAttribute() {} }), head: { appendChild() {} },
+        querySelectorAll: () => [{ getAttribute: () => 'js/v2-split.js?v=old111' }] },
+      V2Mock: { state: () => ({ view: 1, tip: 100, liveTip: 100, chainTip: 100 }) } };
+    w3.window = w3; vm.createContext(w3); vm.runInContext(rd('js/v2-status.js'), w3, { filename: 'js/v2-status.js' });
+    ticks.forEach(f => f()); await new Promise(r => setTimeout(r, 20));
+    ok(/Update ready/.test(el.innerHTML) === want, (want ? 'shows' : 'no') + ' Reload button for ' + why);
+  }
+  console.log(fails ? 'live-held-test: FAILED ' + fails : 'live-held-test: all passed'); process.exit(fails ? 1 : 0);
+})();
