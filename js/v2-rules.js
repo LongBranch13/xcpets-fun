@@ -1025,7 +1025,7 @@
    * hatchlings that died at the next day line, so the pieces went back to the stash and a second Gear up (a second burn) was needed to dress the
    * pets that live). From the gate a whole-wallet Gear up leaves out pets that die within GEARUP_AHEAD blocks and pets in the player's on-chain
    * Discard pile (Jake Dec 4 2026: discarded pets never cost the player anything). A Gear up that names pets still dresses exactly those. */
-  var ACTIVATE_GEARUP_LIVE_BLOCK = null; /* <<< set by the daily rules bundle. null = off, replay unchanged */
+  var ACTIVATE_GEARUP_LIVE_BLOCK = 979460; /* <<< set by the daily rules bundle. null = off, replay unchanged */
   var GEARUP_AHEAD = 6;
   function gearUpLiveOn(b) { return ACTIVATE_GEARUP_LIVE_BLOCK != null && b != null && Number(b) >= ACTIVATE_GEARUP_LIVE_BLOCK; }
   function gearUpPets(w, a, ids, b) { var named = !!(ids && ids.length), L = named ? ids.map(function (id) { return w.byId[id]; }) : w.pets, lv = !named && gearUpLiveOn(b);
@@ -1093,7 +1093,7 @@
    * off only the named slots of one pet, to the stash, for the same 1 dander (H Headwear, G Grip, A Armor, D Drip, F Guise, R Ride / Footwear,
    * W the Wizard's staff; e.g. pet:gearoff:4321:HA = hat + armor off). Plain pet:gearoff[:IDs] still takes everything off. Before
    * ACTIVATE_PIECE_OFF_BLOCK the slot form stays what it always was, an unknown tag (community food): replay unchanged. */
-  var ACTIVATE_PIECE_OFF_BLOCK = null; /* <<< ONE PIECE OFF GATE: set by the daily rules bundle. null = off */
+  var ACTIVATE_PIECE_OFF_BLOCK = 979460; /* <<< ONE PIECE OFF GATE: set by the daily rules bundle. null = off */
   var OFF_CODES = { H: 'head', G: 'hand', A: 'body', D: 'back', F: 'face', R: 'feet', W: 'weapon' }, OFF_CODE_OF = {};
   Object.keys(OFF_CODES).forEach(function (k) { OFF_CODE_OF[OFF_CODES[k]] = k; });
   function pieceOffOn(b) { return ACTIVATE_PIECE_OFF_BLOCK != null && b != null && Number(b) >= ACTIVATE_PIECE_OFF_BLOCK && stashOn(b); }
@@ -5005,7 +5005,7 @@
    * opens gets its own boss HP again (raidHpV2: table HP / 20, halved per halving after the 3rd, counted at the opening block; Krampus too), and
    * one burn (an attack or a feeding chip) takes at most RAID_HIT_CAP_PCT (25%) of that HP (R.hitCap, set at the opening), so a kill needs 4+ hits.
    * Raids that opened before the gate keep their HP and have no cap. */
-  var ACTIVATE_RAID_FIXED_BLOCK = null, RAID_HIT_CAP_PCT = 25;
+  var ACTIVATE_RAID_FIXED_BLOCK = 979460, RAID_HIT_CAP_PCT = 25;
   function raidFixedOn(b) { return ACTIVATE_RAID_FIXED_BLOCK != null && b != null && b >= ACTIVATE_RAID_FIXED_BLOCK; }
   function raidRoom(R) { return R.hitCap ? Math.min(R.left, R.hitCap) : R.left; }
   function raidHpAt(w, B, open) { if (!raidV2On(open)) return B.hp; if (raidFixedOn(open)) return raidHpV2(w, B, open); if (raidSizedOn(open)) return raidHpSized(w, B, open); return raidHpV2(w, B, open); }
