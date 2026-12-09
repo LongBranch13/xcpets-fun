@@ -213,14 +213,16 @@
    * match, credit and destruction of the base copy once per pet token): the base copy is grouped by token once (per copy) and each slice
    * is read from that. Same rows, same order as the old filters. */
   var SLICES = typeof WeakMap === 'function' ? new WeakMap() : null;
-  function sliceIndex(d) { var ix = SLICES && SLICES.get(d); if (ix) return ix; ix = {};
+  var SLICE_KEYS = ['issuances', 'orders', 'matches', 'credits', 'destructions'];
+  function sliceSame(d, at) { for (var i = 0; i < SLICE_KEYS.length; i++) { var L = d[SLICE_KEYS[i]]; if (L !== at[i][0] || (L ? L.length : -1) !== at[i][1]) return false; } return true; } /* a copy whose lists were swapped or grown is indexed again */
+  function sliceIndex(d) { var got = SLICES && SLICES.get(d); if (got && sliceSame(d, got.at)) return got.ix; var ix = {};
     function add(k, A, x) { if (A == null) return; var e = ix[A] || (ix[A] = { issuances: [], orders: [], matches: [], credits: [], destructions: [] }); if (e[k][e[k].length - 1] !== x) e[k].push(x); }
     (d.issuances || []).forEach(function (x) { add('issuances', x.asset, x); });
     (d.orders || []).forEach(function (o) { add('orders', o.give_asset, o); add('orders', o.get_asset, o); });
     (d.matches || []).forEach(function (m) { add('matches', m.forward_asset, m); add('matches', m.backward_asset, m); });
     (d.credits || []).forEach(function (c) { add('credits', c.asset, c); });
     (d.destructions || []).forEach(function (x) { add('destructions', x.asset, x); });
-    if (SLICES) SLICES.set(d, ix); return ix; }
+    if (SLICES) SLICES.set(d, { ix: ix, at: SLICE_KEYS.map(function (k) { return [d[k], d[k] ? d[k].length : -1]; }) }); return ix; }
   function slice(d, A) { var e = sliceIndex(d)[A]; return { issuances: e ? e.issuances.slice() : [], orders: e ? e.orders.slice() : [], matches: e ? e.matches.slice() : [], credits: e ? e.credits.slice() : [], destructions: e ? e.destructions.slice() : [] }; }
   /* sale-cache-feed (2026-10-24): CI also publishes api/recent-events.json, the per-block event lists (last ~60 blocks) it read from a full node,
    * kept only where they can matter here (events naming a numeric pet token, plus every order / match / cancel / expiry event). A block's list
