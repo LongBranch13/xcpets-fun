@@ -1222,7 +1222,7 @@
    * world (/xp/v1/mine), the same pets in the same shape the device's check worker sends, merged the same way (takeMine 'diff').
    * Used only when the answer is for this page's rules, this page's published block and this wallet. Display only: burns keep their own
    * check before signing (checkPlans). ?live=0 turns it off. */
-  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0, liveBack = 0, liveAgain = 0;
+  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0, liveBack = 0, liveAgain = null;
   function liveOff() { return off() || q('live') === '0' || !base() || typeof fetch !== 'function'; }
   var liveHeld = {}, liveHeldN = 0, liveHeldAt = 0;
   /* a pet the live answer changed before its owner page arrived: the held (newer) copy replaces the page's published copy, keeping its look */
