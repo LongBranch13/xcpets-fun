@@ -66,5 +66,45 @@ for (const [S, want, why] of [[{ view: 1, verified: false, tip: 100, liveTip: 10
     ticks.forEach(f => f()); await new Promise(r => setTimeout(r, 20));
     ok(/Update ready/.test(el.innerHTML) === want, (want ? 'shows' : 'no') + ' Reload button for ' + why);
   }
+  { /* Dec 9 2026 (soak): after a rules update the server's live answers are for other rules; the tab looks for the update at once */
+    const el = { innerHTML: '', hidden: false, setAttribute() {} }; let asked = 0;
+    const w4 = { location: { pathname: '/play.html', protocol: 'https:', reload() { throw new Error('reloaded by itself'); } }, console, Date, JSON, Math, Object, Array, String, Number, setInterval: () => 0,
+      fetch: u => { if (!/status\.json/.test(u)) asked++; return Promise.resolve(/status\.json/.test(u) ? { ok: false } : { ok: true, text: () => Promise.resolve('<script src="js/v2-split.js?v=new222"></script>') }); },
+      document: { hidden: false, readyState: 'complete', getElementById: k => k === 'statusLine' ? el : null, addEventListener() {}, querySelector: () => null, createElement: () => ({ setAttribute() {} }), head: { appendChild() {} },
+        querySelectorAll: () => [{ getAttribute: () => 'js/v2-split.js?v=old111' }] },
+      V2Mock: { state: () => ({ view: 1, tip: 100, liveTip: 100, chainTip: 100 }) } };
+    w4.window = w4; vm.createContext(w4); vm.runInContext(rd('js/v2-status.js'), w4, { filename: 'js/v2-status.js' });
+    w4.V2Status.checkSoon(); await new Promise(r => setTimeout(r, 20));
+    ok(asked === 1 && /Update ready/.test(el.innerHTML), 'checkSoon looks for the update at once and shows Reload');
+    w4.V2Status.checkSoon(); w4.V2Status.checkSoon(); await new Promise(r => setTimeout(r, 20));
+    ok(asked === 1, 'checkSoon asks at most once a minute (and never again once Reload shows)');
+  }
+  { /* a live answer for other rules (or 'too old' after the check restarted on new rules) asks the status line to look now */
+    const lf = sp.slice(sp.indexOf('  function liveFollow() {'), sp.indexOf('  function liveStream() {'));
+    for (const [ans, want, why] of [[{ ok: false, error: 'too old', floor: 200, tip: 205 }, 1, "'too old'"], [{ ok: true, rsig: 'NEW', since: 100, tip: 105, pets: [] }, 1, 'other rules'], [{ ok: false, error: 'not ready' }, 0, "'not ready' (a restart, same rules)"]]) {
+      let soon = 0; const stat = { asked: 0, used: 0, last: '', pushes: 0 };
+      const c = { window: null, V2Status: { checkSoon() { soon++; } }, V2Mock: { state: () => ({}) }, Promise, Math, JSON, encodeURIComponent,
+        liveOff: () => false, liveBusy: false, last: { man: { tip: 100 } }, viewHold: true, pageWallet: () => 'me', healthTipN: 105, liveTip: 0, liveStat: stat, base: () => '', myRsig: () => Promise.resolve('OLD'),
+        getJson: () => Promise.resolve(ans) };
+      c.window = c; vm.createContext(c); vm.runInContext(lf + '; this.lf = liveFollow;', c);
+      const got = await c.lf();
+      ok(got === false && soon === want, (want ? 'asks' : 'does not ask') + ' for the update on ' + why + ' (' + stat.last + ')');
+    }
+  }
+  { /* the live stream that failed 6 times in a row (server restart) opens again later, never stays closed for good */
+    const ls = sp.slice(sp.indexOf('  function liveStream() {'), sp.indexOf('  function startVerify('));
+    const made = [], timers = [];
+    const c = { window: null, Math, JSON, liveSrc: null, liveRetry: 0, liveBack: 0, liveAgain: 0, liveStat: { pushes: 0 }, liveOff: () => false, base: () => '',
+      noteHealth() {}, topFresh() {}, checkedTip: 10, followWorker() {}, liveTip: 0, last: null, liveFollow: () => Promise.resolve(true), serverReady: false, checkBack() {},
+      EventSource: function () { this.closed = false; this.close = () => { this.closed = true; }; made.push(this); }, setTimeout: (f, ms) => { timers.push([f, ms]); return timers.length; }, clearTimeout() {} };
+    c.window = c; vm.createContext(c); vm.runInContext(ls + '; this.ls = liveStream; this.st = () => ({ src: liveSrc, back: liveBack });', c);
+    c.ls(); for (let i = 0; i < 6; i++) made[0].onerror();
+    ok(made[0].closed && !c.st().src && timers.length === 1 && timers[0][1] === 60000, 'a stream that failed 6 times closes and is tried again in 1 minute');
+    timers[0][0](); ok(made.length === 2 && c.st().src === made[1], 'it opens a new stream when the minute is up');
+    for (let i = 0; i < 6; i++) made[1].onerror();
+    ok(timers.length === 2 && timers[1][1] === 120000, 'the next try waits longer (2 minutes), up to 5 minutes');
+    timers[1][0](); made[2].onmessage({ data: '{"tip":5,"ck":0}' });
+    ok(c.st().back === 0, 'a block pushed on the new stream resets the wait to 1 minute');
+  }
   console.log(fails ? 'live-held-test: FAILED ' + fails : 'live-held-test: all passed'); process.exit(fails ? 1 : 0);
 })();

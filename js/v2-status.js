@@ -77,7 +77,10 @@
       }, function () { });
     } catch (e) { }
   }
+  /* a sign that an update is out (the game server's live answer is for other rules): look now, at most once a minute */
+  var soonAt = 0;
+  function checkSoon() { if (update || Date.now() - soonAt < 60000) return; soonAt = Date.now(); checkUpdate(); }
   function start() { paint(); setInterval(paint, 3000); loadIssue(); setInterval(loadIssue, 5 * 60 * 1000); setInterval(checkUpdate, UPD_MS); }
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', start); else start();
-  window.V2Status = { paint: paint };
+  window.V2Status = { paint: paint, checkSoon: checkSoon };
 })();

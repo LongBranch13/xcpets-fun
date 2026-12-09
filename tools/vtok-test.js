@@ -63,7 +63,17 @@ const arenaPage = pages.find(p => toks(A, p)['js/v2-arena.js']);
 ok(arenaPage && toks(B, arenaPage)['js/v2-arena.js'] !== toks(A, arenaPage)['js/v2-arena.js'], 'a new js/v2-clip.js gives js/v2-arena.js a new token (it loads the clip maker with its own token)');
 const splitPage = pages.find(p => toks(A, p)['js/v2-split.js']);
 ok(splitPage && toks(B, splitPage)['js/v2-split.js'] !== toks(A, splitPage)['js/v2-split.js'], 'a new js/v2-art.js reaches js/v2-split.js through the own-worker it starts');
-[A, B, C].forEach(d => fs.rmSync(d, { recursive: true, force: true }));
+/* 5. a feed publish (api/, t/ change every ~15 min) never changes a script's token: with a feed in the staged copy, the same code
+ *    gives the same tokens whatever the feed says (Dec 9 2026: v2-chain names 'api/boot.json', so every feed deploy re-sent five core
+ *    scripts to every player and told every open tab 'Update ready' with no update) */
+const feedIn = (d, extra) => { fs.mkdirSync(path.join(d, 'api'), { recursive: true }); fs.mkdirSync(path.join(d, 't'), { recursive: true });
+  for (const f of ['api/boot.json', 'api/meta.json', 'api/pets.json', 't/index.json']) fs.writeFileSync(path.join(d, f), '{"tip":979000' + extra + '}'); };
+const F1 = stage(), F2 = stage(); feedIn(F1, ''); feedIn(F2, ',"x":1'); V.stamp(F1); V.stamp(F2);
+const f1 = toks(F1, 'play.html'), f2 = toks(F2, 'play.html');
+const moved = Object.keys(f1).filter(k => f1[k] !== f2[k]);
+ok(!moved.length && JSON.stringify(f1) === JSON.stringify(play), 'a new feed (api/, t/) changes no token on play.html' + (moved.length ? ' (moved: ' + moved.slice(0, 6).join(', ') + ')' : ''));
+ok(V.FEED.test('api/boot.json') && V.FEED.test('t/x.json') && !V.FEED.test('js/api.js'), 'the feed folders are api/ and t/ only');
+[A, B, C, F1, F2].forEach(d => fs.rmSync(d, { recursive: true, force: true }));
 
 const yml = fs.readFileSync(path.join(ROOT, '.github/workflows/pages.yml'), 'utf8');
 const st = yml.indexOf('node tools/vtok.js --stamp _site'), pk = yml.indexOf('node tools/site-pack.js _site'), up = yml.indexOf('upload-pages-artifact');
