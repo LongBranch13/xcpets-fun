@@ -59,8 +59,10 @@ ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.t
 const fill = plan.plans.map(q => row(o, q.tag, q.amount, nb));
 w0 = null;
 let w1 = V.replay(rows.concat(fill), H(nb), [], fopts(nb));
-/* every picked pet is on the list; the wallet may already have had others there from its own Pantry burns (Dec 8 2026: 20 = 18 + 2 of its own) */
-ok(w1.pantry && w1.pantry[o] && all.every(id => w1.pantry[o].ids.indexOf(id) >= 0), 'all ' + all.length + ' are on the list (' + (w1.pantry && w1.pantry[o] ? w1.pantry[o].ids.length : 0) + ' with the ones already there)');
+/* Dec 8 2026 (CI red): the wallet had already put 2 pets of its own on its Pantry list on the chain, so the list holds those too:
+ * every planned pet must be on it, not "the list is exactly the plan" */
+const onList = new Set((w1.pantry && w1.pantry[o] && w1.pantry[o].ids) || []);
+ok(all.every(id => onList.has(id)), 'all ' + all.length + ' are on the list (' + onList.size + ' on it in all)');
 
 /* before the serving: discard one listed living pet on chain (gifts are token sends now, so an owner change is not simulated here; pantryEats checks the owner) */
 /* fixtures age: a pet alive at the tip can starve before the discard lands (#191391 at tip 977,740, Nov 27 2026); pick one whose death clock

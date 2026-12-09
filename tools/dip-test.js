@@ -80,8 +80,9 @@ const left1 = V.dipLeft(a1, b2);
 ok(left1 === left0 - Math.floor(left0 / 2), 'cooldown left ' + left0 + ' -> ' + left1);
 const ready = nb + V.mgBreedCool(a1);
 ok(/cooldown/.test(V.breedable(a1, ready - 1) || '') && !V.breedable(a1, ready), 'breedable() agrees: on cooldown at ' + (ready - 1) + ', ready at ' + ready);
-const leftB = V.dipLeft(wB.byId[PB.id], b2), dipB = wB.byId[PB.id].dipFor; /* the partner's own cooldown and any dip it had before (fixtures age: #PB may have dipped at an older breed) */
-ok(wOn.byId[PB.id].dipFor === dipB && V.dipLeft(wOn.byId[PB.id], b2) === leftB, 'the partner keeps its full cooldown (' + leftB + ' blocks; its dip mark stays ' + dipB + ')');
+/* the partner's own cooldown, not the dipped pet's: two parents can have different breed cooldowns (Dec 8 2026, the picked pair changed with the chain), and its dip mark is the one it already had */
+const leftB = V.dipLeft(wB.byId[PB.id], b2);
+ok(wOn.byId[PB.id].dipFor === wB.byId[PB.id].dipFor /* untouched: a partner can carry an older real dip (#2 dipped at 977,854) */ && V.dipLeft(wOn.byId[PB.id], b2) === leftB, 'the partner keeps its full cooldown (' + leftB + ' blocks)');
 wOn = null;
 
 /* 3. rejections */

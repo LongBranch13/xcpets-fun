@@ -353,7 +353,7 @@
   var BKEY = 'xcpets-boot-at', BOOT_REUSE_MS = 60e3, bootNoted = false;
   function fetchStatic() { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac && setTimeout(function () { ac.abort(); }, 4000), reuse = false;
     try { var ba = Number(sessionStorage.getItem(BKEY)) || 0; reuse = Date.now() - ba >= 0 && Date.now() - ba < BOOT_REUSE_MS; } catch (e) {}
-    return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} return r.ok ? r.json() : null; }, function () { return null; })
+    return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} if (!r.ok) return null; var tb = ac && setTimeout(function () { ac.abort(); }, 30000); /* stalled body (Dec 7 2026): the body has its own limit */ return r.json().then(function (v) { clearTimeout(tb); return v; }, function () { clearTimeout(tb); return null; }); }, function () { return null; })
       .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } } return j && j.tip ? j : null; }, function () { return null; }); }
   /* stale-copy-fix (2026-10-26): a phone showed its own 9-hour-old saved copy (block 973,246) while api/boot.json was at 973,306, because the saved
    * copy always won and boot.json was never read. pickCopy: the saved copy only when it is under 30 min old AND its tip is >= boot.json's;
@@ -387,7 +387,17 @@
         if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
         if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
       k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { out.unread = true; return out; }); }
-    return go(null); }
+    return go(null).then(function () { return mine(chain, out); }); }
+  /* Dec 6 2026 (wallet audit extra 5): this wallet's OWN waiting burns, asked by address, so even more than MP_PAGES pages of other people's
+   * burns can never hide one. Added to the list above (one row per tx); a node that can't answer this read changes nothing. */
+  function mine(chain, out) { var me = ME; if (!me || typeof me !== 'string') return out;
+    var have = {}; out.forEach(function (x) { have[x.tx_hash] = 1; });
+    return chain.getJson('/addresses/mempool?addresses=' + encodeURIComponent(me) + '&event_name=ASSET_DESTRUCTION&limit=1000').then(function (j) {
+      ((j && j.result) || []).forEach(function (e) { var x = e.params || {}, t = x.tag, h = x.tx_hash || e.tx_hash;
+        if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
+        if (!h || have[h] || x.source !== me || x.asset !== E.CFG.asset || String(x.status || 'valid') !== 'valid') return; have[h] = 1;
+        out.push({ tx_hash: h, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null, own: 1 }); });
+      return out; }, function () { return out; }); }
   /* Dec 3 2026 replay audit (truth check A3): a failed mempool read used to replace the list with [] (or a partial page), so "my burns still on
    * their way" lost a burn this wallet had already sent and the check before signing could allow a second one. A failed read keeps the rows
    * already known and adds the ones it did read; S.mempoolAt is the time of the last full read, S.mempoolUnread is set while reads fail. */
@@ -407,8 +417,9 @@
    * until then it stays on this list ('landing'). */
   function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
   function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
-    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
-    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
+    var rp = {}; try { if (window.V2Wallet && window.V2Wallet.replacedSet) rp = window.V2Wallet.replacedSet(); if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status === 'replaced') rp[t.txid] = 1; }); } catch (e0) { } /* a sped-up burn's stuck copy (or one being sped up) is not a second burn */
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || rp[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'replaced' && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
     if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }

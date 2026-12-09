@@ -2,7 +2,6 @@
  "_why": "Gates the Guide pages don't name by block number (tools/guide-rules-test.js). 'guide: <words>' = the words the pages use for it; 'skip: <reason>' = players need no Guide text; 'later YYYY-MM-DD: <what to write>' = owed, the test fails after that date (7 days, like known-failures).",
  "ACTIVATE_PIECE_OFF_BLOCK": "guide: take off just the named slots",
  "ACTIVATE_GEARUP_LIVE_BLOCK": "guide: skips pets about to die",
- "ACTIVATE_CROSSES_BLOCK": "later 2026-12-12: Breeding section: the special crosses (Nephilim = God x any Mythic, Grigori = God x Fallen God, Lazarus = God x zombie and its one rise, Ophan = Seraph x Seraph, Copium = Light-born x Demon-born) and that Gods may breed with Mythics and zombies; fix rules.html 'Gods only breed with Gods'",
  "ACTIVATE_PANTRY_BLOCK": "guide: Pantry",
  "ACTIVATE_GRIND_BLOCK": "guide: Meat Grinder",
  "ACTIVATE_GRIND2_BLOCK": "guide: Golden Sausage",
@@ -58,8 +57,5 @@
  "ACTIVATE_RAID_SIZED_BLOCK": "guide: sized to the players",
  "ACTIVATE_RAID_FIXED_BLOCK": "later 2026-12-13: raid section: from this gate (daily rules bundle) every boss opens with its own HP again (no more sizing to the last raid) and one hit or feeding chip takes at most a quarter of its HP (V.RAID_HIT_CAP_PCT), so a kill needs 4+ hits",
  "ACTIVATE_ONE_SAC_BLOCK": "guide: one Sacrifice",
- "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move",
- "ACTIVATE_GROK_FIXES_BLOCK": "later 2026-12-13: Pantry page: feed change and money paid above a price go to the Pantry; a 'pet list' burn planned 900+ blocks ago is refused (Pantry gets it); quest odds are fixed when the pet sets off",
- "ACTIVATE_HALVING_SALE_BLOCK": "later 2026-12-13: Pantry / halving lines: a halving during a Fire Sale now keeps the difference too (a burn paid at the old sale price gets the extra back in the Pantry); the Guide rewrite (PR 592) adds it",
- "ACTIVATE_ODD_RULES_BLOCK": "later 2026-12-13: Guide rewrite (PR 592): each quest homecoming rolls its own Ambush; every feed / breed / hatch burn chips the raid boss for at least 1; Mythic grave halo bar stops at 694 (V.oneSacFull({mgDead:1,zombie:{}},99e6)); a captured zombie keeps its halo bar; no 30-day hold before a Mythic can be eaten"
+ "ACTIVATE_MOVE_ORDER_FIX_BLOCK": "guide: no longer uses up its pets' one move"
 }

@@ -5,7 +5,8 @@
  * The page asks it first (POST /xp/v1/check) and falls back to its own check when the answer is missing, slow or behind.
  * It decides nothing on chain: a wrong answer can only let a player send a burn the replay then ignores, as a stale page can today.
  * Messages from the parent (process.send IPC):
- *   { cmd: 'load', codeDir, worldDir, rsig, rows, hashes, tip, dex }  drop the old world, load worldDir's checkpoint, replay to tip
+ *   { cmd: 'load', codeDir, worldDir, rsig, rows, hashes, tip, dex, notesFile }  drop the old world, load worldDir's checkpoint, replay to tip
+ *                                                                  (notesFile: the live notes kept across processes, see liveRestore)
  *   { cmd: 'advance', rows, hashes, tip, dex }                     apply only the burns after the loaded world's tip (see advance())
  *   { cmd: 'check', id, plans, me, pending }                       answer { id, ok, tip, rsig, plans, skip }
  *   { cmd: 'place', id, name, q, me, pending }                answer { id, ok, tip, ... } (places.js: one lean page screen from this world)
@@ -39,6 +40,7 @@ function load(m) {
   const w = R.wsDecode(root, parts); root = null; parts = null;
   ownerTable = w._owners || null;
   if (w._owners || w._hashes) Art.restore(w, ctx.PetCore, { ftLook: ctx.V2Rules.ftLookOfTier ? t => ctx.V2Rules.ftLookOfTier(t) : null });
+  if (m.notesFile) { liveFile = m.notesFile; try { liveRestore(liveFile, rsig); } catch (e) { LIVE.m = new Map(); } }
   liveBase(w, meta.tip, rsig);
   const seen = {}; (meta.seen || []).forEach(k => { seen[k] = 1; });
   ctx.__rows = m.rows || []; ctx.__hashes = m.hashes || {}; ctx.__tip = m.tip || meta.tip; ctx.__dex = m.dex || undefined;
@@ -49,6 +51,7 @@ function load(m) {
   world = ctx.__world; ctx.__world = null; ctx.__rows = null; ctx.__hashes = null; ctx.__dex = null; ctx.__res = null; seenKeys = seen;
   loaded = { tip: world.tip, rsig: rsig, ms: Date.now() - t0 }; placeGen++;
   liveNote(world, world.tip, rsig);
+  try { liveSave(true); } catch (e) { }
   if (global.gc) global.gc();
   return Object.assign({ tip: world.tip, from: meta.tip, pets: (world.pets || []).length, ms: loaded.ms }, mem());
 }
@@ -73,6 +76,7 @@ function advance(m) {
   orders = (m.dex && m.dex.orders) || orders;
   loaded.tip = world.tip; placeGen++;
   liveNote(world, world.tip, loaded.rsig);
+  try { liveSave(false); } catch (e) { }
   return Object.assign({ tip: world.tip, from: from, ms: Date.now() - t0 }, mem());
 }
 /* Same as resolveChecked in js/v2-verify-worker.js: fill a checkpoint owner marker before the owner checks read it. */
@@ -171,6 +175,50 @@ function liveBase(w, tip, rsig) {
   for (const [id, v] of liveHashes(w)) LIVE.m.set(id, [v[0], tip, tip, v[1], tip]);
   LIVE.floor = tip; LIVE.tip = tip;
 }
+/* Notes outlive the check process (Dec 7 2026, soak robot: every open tab stayed on the block it loaded for hours, "Catching up").
+ * A new check process (a restart, a crash, a stop for a build's memory, a service restart after a merge) used to start its notes at the
+ * world it loaded, so /xp/v1/mine told every page painted from an older published world 'too old', and a page keeps its published world
+ * until it is 48 blocks old (js/v2-split.js STALE): no live pets for hours on every open tab. The notes are now kept on disk
+ * (notesFile, one line per pet) and a new process with the same rules starts from them. That is always safe: the first liveNote after a
+ * load marks every pet whose state differs from the saved notes as changed at the new tip, so a page is sent at worst a pet more than it
+ * needs, never one less. Saved at most every LIVE_SAVE_MS after a block, written to a temp file and renamed. */
+const LIVE_SAVE_MS = Math.max(10e3, +(process.env.XP_LIVE_SAVE_MS || 300e3)), LIVE_FILE_V = 1;
+let liveFile = '', liveSavedAt = 0;
+function liveRestore(file, rsig) {
+  if (!file || LIVE.m.size) return false;
+  let text; try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return false; }
+  const lines = text.split('\n'); text = null;
+  let head; try { head = JSON.parse(lines[0]); } catch (e) { return false; }
+  if (!head || head.v !== LIVE_FILE_V || head.rsig !== rsig || !(head.floor > 0) || !(head.tip >= head.floor)) return false;
+  /* the last line marks a whole file: a cut file (a crash mid-write before the rename, a full disk) is never half read */
+  let end = lines.length - 1; while (end > 0 && !lines[end]) end--;
+  if (lines[end] !== '#end\t' + head.n) return false;
+  const m = new Map();
+  for (let i = 1; i < end; i++) {
+    const ln = lines[i]; if (!ln) continue;
+    const t = ln.split('\t'); if (t.length !== 6) return false;
+    let h = t[5]; if (h.charAt(0) === '"') { try { h = JSON.parse(h); } catch (e) { return false; } }
+    m.set(+t[0], [h, +t[1], +t[2], t[4], +t[3]]);
+  }
+  if (m.size !== head.n) return false;
+  LIVE.m = m; LIVE.rsig = rsig; LIVE.floor = head.floor; LIVE.tip = head.tip;
+  return true;
+}
+function liveSave(force) {
+  if (!liveFile || !LIVE.m.size || !LIVE.rsig) return false;
+  const now = Date.now(); if (!force && now - liveSavedAt < LIVE_SAVE_MS) return false;
+  liveSavedAt = now;
+  const tmp = liveFile + '.tmp', fd = fs.openSync(tmp, 'w');
+  try {
+    fs.writeSync(fd, JSON.stringify({ v: LIVE_FILE_V, rsig: LIVE.rsig, floor: LIVE.floor, tip: LIVE.tip, n: LIVE.m.size }) + '\n');
+    let buf = [];
+    /* id, changed at, first seen, owner changed at, owner, state text (JSON-quoted when a pet's name holds a tab, a line break or starts with a quote) */
+    for (const [id, r] of LIVE.m) { const h = /[\t\n\r]|^"/.test(r[0]) ? JSON.stringify(r[0]) : r[0]; buf.push(id + '\t' + r[1] + '\t' + r[2] + '\t' + r[4] + '\t' + r[3] + '\t' + h); if (buf.length >= 20000) { fs.writeSync(fd, buf.join('\n') + '\n'); buf = []; } }
+    buf.push('#end\t' + LIVE.m.size); fs.writeSync(fd, buf.join('\n') + '\n');
+  } finally { fs.closeSync(fd); }
+  fs.renameSync(tmp, liveFile);
+  return true;
+}
 function liveNote(w, tip, rsig) {
   if (LIVE.rsig !== rsig || !LIVE.m.size) { liveBase(w, tip, rsig); return; }
   for (const [id, v] of liveHashes(w)) {
@@ -260,4 +308,4 @@ process.on('message', m => {
   if (m.cmd === 'mem') send(Object.assign({ cmd: 'mem', tip: world ? world.tip : 0 }, mem()));
 });
 process.on('disconnect', () => process.exit(0));
-module.exports = { load, advance, check, shop, card, mine, petSig, _LIVE: LIVE };
+module.exports = { load, advance, check, shop, card, mine, petSig, _LIVE: LIVE, _liveRestore: liveRestore, _liveSave: liveSave, _liveFile: f => { liveFile = f; liveSavedAt = 0; } };

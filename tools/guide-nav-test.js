@@ -63,7 +63,6 @@ const ALLOW = [
   ['From the 3rd day', 'sulk day, internal'], ['After 7 full days', 'starve days, internal'],
   ['Legendary 8 times as often', 'Pepe Wheel tier weights, internal'],
   ['the top 3 and the killing blow', 'raid trophy places, internal'],
-  ['1 in 69 chance', 'AMBUSH_1_IN 69, internal in v2-rules.js'], /* before '1 in ': longer phrases are taken first */
   ['starved in the last 7 days', 'grind-the-graves window, internal'],
 ];
 let g = read('guide.html');

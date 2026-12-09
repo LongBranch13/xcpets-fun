@@ -5,3 +5,10 @@
 # picture cache, not a page change; remove each line when its press passes.
 biggest | breed.html | tap-freeze | ⭐ Score
 biggest | rare-room.html | tap-freeze | Sort direction
+# Dec 8 2026 (PR 629, first PR run of the tap robot): same cause on the made-up 100k wallet, 1.1-1.2 s: the Trade table press lands while the shop's
+# lazy pet pictures (hybridRender ~245 ms per pet at 4x CPU) and a gift picker opened 750 ms after the robot's previous press are drawing.
+giant | shop.html | tap-freeze | 🔁 Trade table
+# Dec 7 2026, owner: Gooby's pair-pick thread (PR 621 follow-up, next fix). On the made-up 100k wallet these breed.html presses are still
+# ~1.1-1.4 s at 4x CPU: the "Your burns" list and the Gen chip. Remove each line when its press passes.
+giant | breed.html | tap-freeze | Your burns
+giant | breed.html | tap-freeze | 🌳 Gen

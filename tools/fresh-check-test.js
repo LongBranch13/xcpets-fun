@@ -174,6 +174,15 @@ function chainHarness(o) {
     ok(x.s === 'err' && !/Still updating pets/.test(x.e.message) && !/did not answer/.test(x.e.message), 'dex same-data is not refused as a rebuild or a server timeout: ' + (x.e && x.e.message));
     ok(r.calls.includes('xcp_requestAccounts') && !r.calls.includes('xcp_signTransaction'), 'dex same-data reaches the wallet and signs nothing on a bad compose');
     ok(!r.urls.some(u => /node\.xcpets\.fun/.test(u)), 'dex compose did not call the read cache'); }
+  /* compose-own-node: shop orders too fall back to the game's own node, but only when both public nodes were down or busy */
+  { const seen = [];
+    const r = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 500, composeTotalMs: 8000, backoffMs: 1 },
+      fetch: (u) => { seen.push(String(u));
+        if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
+        if (/:4000\//.test(u)) return Promise.resolve({ status: 503, json: () => Promise.resolve({ error: 'counterparty_temporarily_unavailable' }) });
+        return Promise.resolve({ status: 404, json: () => Promise.resolve({}) }); } });
+    await settle(r.W.sendDex(dexPlan, ME), 4000);
+    ok(seen.some(u => /node\.xcpets\.fun\/v2\/addresses\/.*\/compose\/order/.test(u)), 'dex: both public nodes busy -> the own node is asked'); }
   { const t0 = Date.now(), r = rig({ freshMs: 400, state: { verified: false, stale: true }, updating: false, whenFresh: () => new Promise(() => {}) });
     const x = await settle(r.W.sendDex(dexPlan, ME), 3000);
     ok(x.s === 'err' && /did not answer/.test(x.e.message) && !r.calls.includes('xcp_requestAccounts'), 'dex silent read signs nothing: ' + (x.e && x.e.message));
@@ -196,6 +205,39 @@ function chainHarness(o) {
     ok(!seen.some(u => /node\.xcpets\.fun/.test(u)), 'compose never opened the read cache');
     ok(seen.some(u => /counterparty\.io/.test(u)) && seen.some(u => /unspendablelabs/.test(u)), 'the hung node was abandoned for the other public node');
     ok(Date.now() - t0 < 3500, 'failover did not sit on the hung node (' + (Date.now() - t0) + ' ms)'); } /* time-cap-ok: sitting on it costs the 5 s compose total; failing over takes the 200 ms node limit */
+  /* compose-own-node (Dec 7 2026, Evan: "api seems down"): both public Core nodes answer 503 'temporarily unavailable' -> the game's own
+   * node (node.xcpets.fun/v2) builds the burn, the safety check still runs on it, and the wallet is reached */
+  { const seen = [];
+    const busy = () => Promise.resolve({ status: 503, json: () => Promise.resolve({ error: 'counterparty_temporarily_unavailable', retry_after_seconds: 10 }) });
+    const r = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 500, composeTotalMs: 8000, backoffMs: 1 },
+      fetch: (u) => { seen.push(String(u));
+        if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
+        if (/:4000\//.test(u)) return busy();
+        if (/node\.xcpets\.fun\/v2\/addresses\/.*\/compose\/destroy/.test(u)) return Promise.resolve(good(new URL(u).searchParams));
+        return Promise.resolve({ status: 404, json: () => Promise.resolve({}) }); } });
+    const x = await settle(r.run(), 6000);
+    ok(x.s === 'err' && x.e && x.e.code === 4001, 'both public nodes busy (503): the game\'s own node built the burn and the wallet was reached: ' + (x.e && x.e.message));
+    const cs = seen.filter(u => /compose\//.test(u)), own = cs.findIndex(u => /node\.xcpets\.fun/.test(u));
+    ok(own > 0 && cs.slice(0, own).some(u => /counterparty\.io/.test(u)) && cs.slice(0, own).some(u => /unspendablelabs/.test(u)), 'the own node is tried only after both public nodes');
+    /* the own node's answer goes through the same safety check: a wrong tag from it stops the burn before signing */
+    const seen2 = [];
+    const r2 = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 500, composeTotalMs: 8000, backoffMs: 1 },
+      fetch: (u) => { seen2.push(String(u));
+        if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
+        if (/:4000\//.test(u)) return busy();
+        if (/compose\/destroy/.test(u)) { const q = new URL(u).searchParams; q.set('tag', 'pet:evil'); return Promise.resolve(good(q)); }
+        return Promise.resolve({ status: 404, json: () => Promise.resolve({}) }); } });
+    const x2 = await settle(r2.run(), 6000);
+    ok(x2.s === 'err' && !(x2.e && x2.e.code === 4001) && /safety check/i.test((x2.e && x2.e.message) || ''), 'a wrong burn from the own node is stopped by the safety check (never signed): ' + (x2.e && x2.e.message));
+    /* a real answer from a public node (balance insufficient) stops there: the own node is never asked */
+    const seen3 = [];
+    const r3 = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 500, composeTotalMs: 8000, backoffMs: 1 },
+      fetch: (u) => { seen3.push(String(u));
+        if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
+        if (/compose\/destroy/.test(u)) return Promise.resolve({ status: 400, json: () => Promise.resolve({ error: 'balance insufficient' }) });
+        return Promise.resolve({ status: 404, json: () => Promise.resolve({}) }); } });
+    const x3 = await settle(r3.run(), 6000);
+    ok(x3.s === 'err' && /XCPETS/.test((x3.e && x3.e.message) || '') && !seen3.some(u => /node\.xcpets\.fun.*compose/.test(u)), 'balance insufficient stops at the public node, own node not asked: ' + (x3.e && x3.e.message)); }
   { const t0 = Date.now();
     const r = rig({ state: { verified: true, stale: false }, updating: false, deps: { composeMs: 5000, composeTotalMs: 20000 },
       fetch: (u, init) => { if (/fees/.test(u)) return Promise.resolve({ status: 200, json: () => Promise.resolve({ hourFee: 1 }) });
