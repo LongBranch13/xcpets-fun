@@ -1,5 +1,7 @@
 {
  "_why": "Gates the Guide pages don't name by block number (tools/guide-rules-test.js). 'guide: <words>' = the words the pages use for it; 'skip: <reason>' = players need no Guide text; 'later YYYY-MM-DD: <what to write>' = owed, the test fails after that date (7 days, like known-failures).",
+ "ACTIVATE_PIECE_OFF_BLOCK": "guide: take off just the named slots",
+ "ACTIVATE_GEARUP_LIVE_BLOCK": "guide: skips pets about to die",
  "ACTIVATE_PANTRY_BLOCK": "guide: Pantry",
  "ACTIVATE_GRIND_BLOCK": "guide: Meat Grinder",
  "ACTIVATE_GRIND2_BLOCK": "guide: Golden Sausage",
