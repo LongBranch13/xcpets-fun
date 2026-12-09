@@ -29,7 +29,9 @@ const INIT = (me) => { try { localStorage.setItem('xcpets-v2-me', me); ['xcpets-
 const SAMPLE = () => { const S = (() => { try { return window.V2Mock && V2Mock.state ? V2Mock.state() : {}; } catch (e) { return {}; } })(), L = window.__soak.long.splice(0);
   const st = document.getElementById('statusLine'), line = (st && st.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 140);
   const loaded = {}; document.querySelectorAll('script[src]').forEach(s => { const m = /(js\/[^?]+)\?v=([^&]+)/.exec(s.getAttribute('src') || ''); if (m) loaded[m[1]] = m[2]; });
-  return { tip: S.tip || 0, chainTip: S.chainTip || 0, liveTip: S.liveTip || 0, view: !!S.view, verified: !!S.verified, line, longest: Math.max(0, ...L.map(x => x[1])), longN: L.filter(x => x[1] > 200).length,
+  /* Dec 9 2026: why a tab stays on its block (the live answer, the server's tip as the page knows it, a hidden tab) */
+  let lv = null; try { const X = window.V2Split; if (X && X.liveStat) { const q = X.liveStat(); lv = { asked: q.asked, used: q.used, last: q.last, pushes: q.pushes, stream: q.stream, health: X.healthTip ? +X.healthTip() || 0 : 0, held: X._live && X._live.held ? X._live.held() : 0 }; } } catch (e) { lv = { err: String(e.message || e).slice(0, 80) }; }
+  return { lv, hidden: document.hidden, tip: S.tip || 0, chainTip: S.chainTip || 0, liveTip: S.liveTip || 0, view: !!S.view, verified: !!S.verified, line, longest: Math.max(0, ...L.map(x => x[1])), longN: L.filter(x => x[1] > 200).length,
     heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0, dom: document.getElementsByTagName('*').length, loaded }; };
 
 (async () => {
@@ -65,7 +67,7 @@ const SAMPLE = () => { const S = (() => { try { return window.V2Mock && V2Mock.s
       t.lieSince = green && behindBtc >= 4 ? t.lieSince || now : 0; if (t.lieSince && now - t.lieSince >= LIE_MIN * 60e3 && !t.saidLie) { t.saidLie = 1; t.fail.push(row.at + ' label lies: status says "' + s.line + '" while the page is ' + behindBtc + ' blocks behind Bitcoin (' + real + ')'); }
       const dep = deployAt[t.page], tk = served[t.page];
       if (dep && tk && now - dep >= STALE_MIN * 60e3 && !t.saidStale) { const old = Object.keys(tk).filter(f => s.loaded[f] && s.loaded[f] !== tk[f]);
-        if (old.length) { t.saidStale = 1; t.fail.push(row.at + ' stale code: the site deployed ' + Math.round((now - dep) / 60e3) + ' min ago and this tab still runs old ' + old.slice(0, 5).join(', ') + (old.length > 5 ? ' +' + (old.length - 5) : '') + ' (no reload, no prompt)'); } }
+        if (old.length && !/Update ready/.test(s.line || '')) { t.saidStale = 1; t.fail.push(row.at + ' stale code: the site deployed ' + Math.round((now - dep) / 60e3) + ' min ago and this tab still runs old ' + old.slice(0, 5).join(', ') + (old.length > 5 ? ' +' + (old.length - 5) : '') + ' (no reload, no prompt)'); } }
       if (t.first && s.heap > 3 * t.first && !t.saidHeap) { t.saidHeap = 1; t.fail.push(row.at + ' memory grew ' + t.first + ' -> ' + s.heap + ' MB'); }
     }
     fs.writeFileSync(path.join(OUT, 'soak.json'), JSON.stringify(tabs.map(t => ({ me: t.me, page: t.page, fail: t.fail, errs: t.errs.slice(0, 50), rows: t.rows })), null, 1));
@@ -75,7 +77,14 @@ const SAMPLE = () => { const S = (() => { try { return window.V2Mock && V2Mock.s
   for (const t of tabs) { const errs = [...new Set(t.errs)]; if (errs.length >= 3) t.fail.push(errs.length + ' different page errors, e.g. ' + errs[0]);
     const worst = Math.max(0, ...t.rows.map(r => r.longest || 0)), last = t.rows[t.rows.length - 1] || {};
     md.push('## ' + t.me + ' ' + t.page + (t.fail.length ? ' ❌' : ' ✅'), 'worst idle freeze ' + worst + ' ms · heap ' + (t.first || 0) + ' -> ' + (last.heap || 0) + ' MB · DOM ' + (last.dom || 0) + ' · last status: ' + (last.line || '-'), '');
-    t.fail.forEach(f => md.push('- ' + f)); md.push(''); bad += t.fail.length; }
+    t.fail.forEach(f => md.push('- ' + f)); md.push(''); bad += t.fail.length;
+    /* timeline (Dec 9 2026; the report artifact can't always be read): each minute where what the tab knows changed, at most 40 lines */
+    const key = r => [r.tip, r.liveTip, r.chainTip, r.srv, r.line, r.hidden, r.lv && r.lv.last, r.lv && r.lv.stream, r.lv && r.lv.health].join('|');
+    let prev = '', tl = [];
+    t.rows.forEach(r => { const k = key(r); if (k === prev) return; prev = k; const v = r.lv || {};
+      tl.push('    ' + r.at.slice(11, 16) + ' page ' + r.tip + ' live ' + r.liveTip + ' btc ' + r.chainTip + ' srv ' + r.srv + ' health ' + (v.health || 0) + ' · asked ' + (v.asked || 0) + ' used ' + (v.used || 0) + ' last ' + (v.last || '-') + ' pushes ' + (v.pushes || 0) + (v.stream ? ' stream' : ' NO stream') + (v.held ? ' held ' + v.held : '') + (r.hidden ? ' HIDDEN' : '') + (v.err ? ' err ' + v.err : '') + ' · ' + (r.line || '').slice(0, 50)); });
+    if (tl.length > 40) tl = tl.slice(0, 20).concat(['    …'], tl.slice(-19));
+    if (tl.length) md.push('Timeline:', '', ...tl, ''); }
   fs.writeFileSync(path.join(OUT, 'summary.md'), md.join('\n'));
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md.join('\n') + '\n');
   console.log(md.join('\n'));
