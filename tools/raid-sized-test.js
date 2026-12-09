@@ -23,6 +23,9 @@ if (!last || !last.v2) { console.log('skip: no rebalanced raid on the chain yet'
 const next = last.open + 1008, at = next + 1;
 console.log('last raid ' + last.n + ' (open ' + last.open + ', chip ' + last.chipTotal + ', HP ' + last.hp + '), next opens at ' + next);
 const run = () => V.replay(rows, H(at), [], Object.assign(opts(at), { _forkUse: tip }));
+/* Dec 9 2026: from ACTIVATE_RAID_FIXED_BLOCK every boss opens with its own HP again (tools/raid-hit-cap-test.js). This test checks the
+ * sizing rule, so it runs with that gate off, then checks once that the fix wins over sizing for the next raid. */
+const fixedGate = V.raidFixedGate ? V.raidFixedGate() : null; if (V._setRaidFixedActivation) V._setRaidFixedActivation(null);
 V._setRaidSizedActivation(null);
 let w = run(), R = w.raids.find(x => x.n === last.n + 1);
 const before = R && R.hp;
@@ -36,4 +39,7 @@ const L2 = w.raids.find(x => x.n === last.n);
 ok(L2 && L2.hp === last.hp && L2.chipTotal === last.chipTotal, 'the raid before it is unchanged');
 ok(R && R.hp <= before, 'never more HP than before the gate');
 w = null;
+if (fixedGate != null && fixedGate <= next) { V._setRaidFixedActivation(fixedGate); w = run(); R = w.raids.find(x => x.n === last.n + 1);
+  ok(R && R.hp === before, 'raid fix on (block ' + fixedGate + '): raid ' + (last.n + 1) + ' opens with its own HP ' + before + ', not sized (got ' + (R && R.hp) + ')'); w = null; }
+if (V._setRaidFixedActivation) V._setRaidFixedActivation(fixedGate);
 console.log(fails ? fails + ' FAILED' : 'all ok'); V._setRaidSizedActivation(gate); process.exit(fails ? 1 : 0);
