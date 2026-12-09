@@ -1222,7 +1222,7 @@
    * world (/xp/v1/mine), the same pets in the same shape the device's check worker sends, merged the same way (takeMine 'diff').
    * Used only when the answer is for this page's rules, this page's published block and this wallet. Display only: burns keep their own
    * check before signing (checkPlans). ?live=0 turns it off. */
-  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0;
+  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0, liveBack = 0, liveAgain = 0;
   function liveOff() { return off() || q('live') === '0' || !base() || typeof fetch !== 'function'; }
   var liveHeld = {}, liveHeldN = 0, liveHeldAt = 0;
   /* a pet the live answer changed before its owner page arrived: the held (newer) copy replaces the page's published copy, keeping its look */
@@ -1270,7 +1270,11 @@
     return myRsig().then(function (rsig) {
       if (!rsig) { liveStat.last = 'no rules'; return false; }
       return getJson(base() + '/xp/v1/mine?me=' + encodeURIComponent(me) + '&since=' + since + '&t=' + (need || 0), 10000, true).then(function (j) {
-        if (!j || j.ok !== true || j.rsig !== rsig || j.since !== since || !Array.isArray(j.pets) || !(j.tip > liveTip) || !(j.tip >= since)) { liveStat.last = (j && j.error) || 'not used'; return false; }
+        /* Dec 9 2026 (soak): after a rules update reaches the game server its check runs the new rules, so a tab opened before it gets
+         * 'too old' (or another rules' answer) on every block and its pets stop at the old block. Only a reload brings the new rules:
+         * the status line checks for the update now (its Reload button) instead of at its next 10-minute look. */
+        if (j && (j.error === 'too old' || (j.ok === true && j.rsig && j.rsig !== rsig))) { try { if (window.V2Status && V2Status.checkSoon) V2Status.checkSoon(); } catch (e) {} }
+        if (!j || j.ok !== true || j.rsig !== rsig || j.since !== since || !Array.isArray(j.pets) || !(j.tip > liveTip) || !(j.tip >= since)) { liveStat.last = (j && j.error) || (j && j.ok === true && j.rsig !== rsig ? 'other rules' : 'not used'); return false; }
         if (pageWallet() !== me || !last || !last.man || (last.man.tip | 0) !== since) { liveStat.last = 'moved'; return false; }
         var pets = j.pets;
         /* owner pages still loading (a big wallet): only pets already on the page, or new to this wallet (they carry their look), like the
@@ -1296,7 +1300,7 @@
     liveSrc.onmessage = function (ev) {
       var j = null; try { j = JSON.parse(ev.data); } catch (e) { return; }
       if (!j || !(j.tip > 0)) return;
-      liveStat.pushes++; liveRetry = 0;
+      liveStat.pushes++; liveRetry = 0; liveBack = 0;
       noteHealth(j.tip); topFresh();
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
@@ -1307,8 +1311,16 @@
        * worker now follows at once (off the main thread; one follow at a time, followWorker's own 2-minute spacing still holds). */
       try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
-    /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
-    liveSrc.onerror = function () { if (++liveRetry >= 6 && liveSrc) { try { liveSrc.close(); } catch (e) {} liveSrc = null; } };
+    /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on.
+     * Dec 9 2026 (soak: after the game server restarted for new rules every open tab showed 'NO stream' for good, because the stream
+     * was opened once at load): a closed stream is tried again later, 1 minute then up to 5 minutes apart, so a restart never ends it. */
+    liveSrc.onerror = function () {
+      if (++liveRetry >= 6 && liveSrc) {
+        try { liveSrc.close(); } catch (e) {} liveSrc = null;
+        var wait = liveBack = Math.min(300000, liveBack ? liveBack * 2 : 60000);
+        clearTimeout(liveAgain); liveAgain = setTimeout(function () { liveRetry = 0; liveStream(); }, wait);
+      }
+    };
   }
   function startVerify(quiet) {
     if (window.XCPETS_MAINTENANCE) return Promise.resolve(null);

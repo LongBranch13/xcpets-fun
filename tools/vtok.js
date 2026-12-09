@@ -59,6 +59,12 @@ function zero(base, write) {
   return off;
 }
 
+/* Dec 9 2026 (soak: four open tabs said 'stale code' 30 min after a deploy that changed no script): the game feed (api/, t/) is
+ * republished every ~15 min. js/v2-chain.js names 'api/boot.json', so the feed's bytes were in the reach of v2-chain and of every script
+ * that loads it (v2-split, v2-wallet, v2-status, v2-places): each feed deploy gave them new URLs, every player downloaded them again, and
+ * an open tab's 'Update ready' check fired with no update. Feed files are data with their own freshness (fetched with no-cache, never
+ * by token), so they are never part of a script's reach. */
+const FEED = /^(api|t)\//;
 function stamp(base) {
   const files = textFiles(base), raw = {}, deps = {};
   const bytes = f => raw[f] || (raw[f] = fs.readFileSync(path.join(base, f)));
@@ -67,8 +73,8 @@ function stamp(base) {
     const s = new Set(); deps[f] = s;
     if (!/\.(html|js|mjs|css)$/.test(f)) return s;
     const h = bytes(f).toString('utf8');
-    for (const m of h.matchAll(REF)) { const t = resolve(base, f, m[2]); if (t) s.add(t); }
-    if (/\.m?js$/.test(f) && DYN.test(h)) for (const m of h.matchAll(NAME)) { const t = resolve(base, f, m[1]); if (t && t !== f) s.add(t); }
+    for (const m of h.matchAll(REF)) { const t = resolve(base, f, m[2]); if (t && !FEED.test(t)) s.add(t); }
+    if (/\.m?js$/.test(f) && DYN.test(h)) for (const m of h.matchAll(NAME)) { const t = resolve(base, f, m[1]); if (t && t !== f && !FEED.test(t)) s.add(t); }
     return s;
   };
   const tokCache = {};
@@ -99,7 +105,7 @@ function stamp(base) {
   return { links: n, files: changed.length, left, token };
 }
 
-module.exports = { PH, REF, KEEP, zero, stamp, resolve };
+module.exports = { PH, REF, KEEP, FEED, zero, stamp, resolve };
 
 if (require.main === module) {
   const a = process.argv.slice(2);
