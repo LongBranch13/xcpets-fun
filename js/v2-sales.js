@@ -164,7 +164,10 @@
     /* api-reduction (2.5 s scan-race check): the race could hand back either the node scan (which also lists mint-style tokens issued AFTER the window, which tie nothing) or this list, so the token set depended on node speed. Window closed = the list is final: use it, no race, no /issuances scan. */
     return Promise.resolve(MINT_WINDOW.slice()); }
   /** deedAssets(rows) -> the pet-token assets named by pet:deed burns (the API has no asset search, so the burn announces the token). */
-  function deedAssets(rows) { var seen = {}, out = []; (V.readBurns ? V.readBurns(rows || []) : rows || []).forEach(function (r) { var t; try { t = V.parseTag(r.tag); } catch (e) { t = null; }
+  /* same rows array, same length = same answer (Dec 9 2026: the shop asked for it on every press and it decoded every burn tag each time) */
+  var DEED_MEMO = { rows: null, n: -1, out: null };
+  function deedAssets(rows) { if (rows && rows === DEED_MEMO.rows && rows.length === DEED_MEMO.n) return DEED_MEMO.out.slice(); var out = deedAssets0(rows); if (rows) DEED_MEMO = { rows: rows, n: rows.length, out: out.slice() }; return out; }
+  function deedAssets0(rows) { var seen = {}, out = []; (V.readBurns ? V.readBurns(rows || []) : rows || []).forEach(function (r) { var t; try { t = V.parseTag(r.tag); } catch (e) { t = null; }
     if (t && t.action === 'deed' && !seen[t.asset]) { seen[t.asset] = 1; out.push(t.asset); } }); return out.sort(); }
   /** loadDex(rows) -> {issuances, orders, matches} for every pet token (token/XCPETS and token/XCP), sorted so the replay input is the same
    *  whatever page order the API used. Only the first valid issuance of each token is kept (that one decides the binding). */
@@ -206,9 +209,19 @@
    * and tokens not in the base, are re-read in full exactly as before; untouched tokens keep their base rows. Anything missing -> full read. */
   var BASES = [];
   function setBase(b) { if (b && b.dex && b.dexTip && b.dexHash && b.dexAssets) BASES.push({ tip: +b.dexTip, hash: b.dexHash, assets: b.dexAssets, d: b.dex, from: 'boot' }); }
-  function slice(d, A) { return { issuances: d.issuances.filter(function (x) { return x.asset === A; }), orders: d.orders.filter(function (o) { return o.give_asset === A || o.get_asset === A; }),
-    matches: d.matches.filter(function (m) { return m.forward_asset === A || m.backward_asset === A; }), credits: d.credits.filter(function (c) { return c.asset === A; }),
-    destructions: d.destructions.filter(function (x) { return x.asset === A; }) }; }
+  /* SLICE INDEX (Dec 9 2026, tap robot: Spam City's "List it" froze 1.1 s on gmoney's wallet at 4x CPU, most of it filtering every order,
+   * match, credit and destruction of the base copy once per pet token): the base copy is grouped by token once (per copy) and each slice
+   * is read from that. Same rows, same order as the old filters. */
+  var SLICES = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function sliceIndex(d) { var ix = SLICES && SLICES.get(d); if (ix) return ix; ix = {};
+    function add(k, A, x) { if (A == null) return; var e = ix[A] || (ix[A] = { issuances: [], orders: [], matches: [], credits: [], destructions: [] }); if (e[k][e[k].length - 1] !== x) e[k].push(x); }
+    (d.issuances || []).forEach(function (x) { add('issuances', x.asset, x); });
+    (d.orders || []).forEach(function (o) { add('orders', o.give_asset, o); add('orders', o.get_asset, o); });
+    (d.matches || []).forEach(function (m) { add('matches', m.forward_asset, m); add('matches', m.backward_asset, m); });
+    (d.credits || []).forEach(function (c) { add('credits', c.asset, c); });
+    (d.destructions || []).forEach(function (x) { add('destructions', x.asset, x); });
+    if (SLICES) SLICES.set(d, ix); return ix; }
+  function slice(d, A) { var e = sliceIndex(d)[A]; return { issuances: e ? e.issuances.slice() : [], orders: e ? e.orders.slice() : [], matches: e ? e.matches.slice() : [], credits: e ? e.credits.slice() : [], destructions: e ? e.destructions.slice() : [] }; }
   /* sale-cache-feed (2026-10-24): CI also publishes api/recent-events.json, the per-block event lists (last ~60 blocks) it read from a full node,
    * kept only where they can matter here (events naming a numeric pet token, plus every order / match / cancel / expiry event). A block's list
    * is used ONLY when its stamped block hash equals the hash from this page's fresh chain read (cx.hashes); otherwise that block falls to a
