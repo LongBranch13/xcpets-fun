@@ -91,6 +91,10 @@ const rn = n => ROMAN[n - 1] || String(n);
 function guardPost(t) { return typeof t === 'string' && t.length > 0 && t.length <= 1000 && !/(bc1|tb1|\b[13][a-km-zA-HJ-NP-Z1-9]{25,}|https?:|www\.|@\w|wallet)/i.test(t); }
 function petLabel(w, id, speciesOf) { const p = w && w.byId && w.byId[id]; const nm = noAddr(p && p.name, '') || 'Pet'; let sp = p && p.species; try { sp = speciesOf(p ? p.species : sp); } catch (e) {} return nm + ' #' + id + (sp ? ' the ' + noAddr(sp, 'pet') : ''); }
 function short(w, id) { const p = w && w.byId && w.byId[id]; return String(noAddr(p && p.name, '') || ('#' + id)).toUpperCase().slice(0, 16); }
+/** noSeatWhy(x, god, filled): why a God rose with no seat. held = the seat its wallet already holds (one seat per wallet), full = all 21
+ *  were taken. Reads the rules' record (w.cem.mg.gods[id].oneSeat) or the log line's own words; never guesses "full" from seat 0. */
+function noSeatWhy(x, god, filled) { const m = /already holds Seat (\d+)/.exec(String(x && x.msg || '')), held = (god && god.oneSeat) || (m ? +m[1] : 0);
+  return { held: held || 0, full: !held && (filled >= 21 || /all \d+ are taken/.test(String(x && x.msg || ''))) }; }
 function events(w, opts) {
   opts = opts || {};
   const c = (!opts.verse || !opts.title || !opts.species) ? engine() : null, P = c && c.V2Pantheon;
@@ -111,10 +115,16 @@ function events(w, opts) {
     out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
   });
   /* 2) a God rose into a full Pantheon: no seat, but it can challenge one */
+  /* Dec 10 2026 (Jake: "Only 3 seats in the pantheon are filled"): a God also rises with no seat when its WALLET already holds one (one seat
+   * per wallet, ACTIVATE_ONE_SEAT_BLOCK). Seat 0 alone never means "full": noSeatWhy reads why from the rules' own record. */
   (w && w.log || []).forEach(x => { if (!x || x.kind !== 'mgrise' || x.seat !== 0 || x.petId == null) return;
-    const text = '🌕⚡ A GOD HAS RISEN... AND EVERY THRONE IS TAKEN! ⚡🌕\n' + petLabel(w, x.petId, speciesOf) + ' clawed out of a Mythic grave as a Mythic God, but all 21 seats are full. ' +
-      'Now it can challenge any seated God to a SEAT BATTLE. Somebody up there is sweating. They should be. 😰⚔️\nxcpets.fun/pantheon.html';
-    out.push({ key: 'mgrise0-' + (x.tx || x.block) + '-' + x.petId, at: x.block, text, art: { kind: 'ascend', id: x.petId, num: '?', top: 'A GOD WITH NO THRONE', bottom: short(w, x.petId) } }); });
+    const why = noSeatWhy(x, M.gods && M.gods[x.petId], filled), lbl = petLabel(w, x.petId, speciesOf);
+    const text = why.held ? '🌕⚡ A GOD HAS RISEN... BUT ITS OWNER ALREADY HAS A THRONE! ⚡🌕\n' + lbl + ' clawed out of a Mythic grave as a Mythic God. Its owner already sits on SEAT ' + rn(why.held) +
+        ', and the Pantheon gives one seat per player, so this one walks the clouds with no throne. Every God power, no chair. 🗿\n' + filled + ' of 21 seats filled. ' + (21 - filled) + ' still open for a NEW player. 👀\nxcpets.fun/pantheon.html'
+      : why.full ? '🌕⚡ A GOD HAS RISEN... AND EVERY THRONE IS TAKEN! ⚡🌕\n' + lbl + ' clawed out of a Mythic grave as a Mythic God, but all 21 seats are full. ' +
+        'Now it can challenge any seated God to a SEAT BATTLE. Somebody up there is sweating. They should be. 😰⚔️\nxcpets.fun/pantheon.html'
+      : '🌕⚡ A GOD HAS RISEN WITH NO THRONE! ⚡🌕\n' + lbl + ' clawed out of a Mythic grave as a Mythic God, with no seat. ' + filled + ' of 21 seats filled.\nxcpets.fun/pantheon.html';
+    out.push({ key: 'mgrise0-' + (x.tx || x.block) + '-' + x.petId, at: x.block, text, art: { kind: 'ascend', id: x.petId, num: '?', top: why.held ? 'ONE THRONE PER WALLET' : 'A GOD WITH NO THRONE', bottom: short(w, x.petId) } }); });
   /* 3) seat battles */
   (M.battles || []).forEach(B => { if (!B || !B.seat) return; const n = B.seat, T = titleOf(n), took = B.winner === B.challenger;
     let lines = []; try { lines = (took ? (B.walkover ? [] : fall(B, w).concat(usurp(B, w))) : []) || []; } catch (e) { lines = []; }
@@ -125,7 +135,7 @@ function events(w, opts) {
     out.push({ key: 'throne-' + (B.n || 0) + '-' + (B.tx || B.block), at: B.block, text, art: { kind: 'clash', ids: [B.challenger, B.holder], num: rn(n), won: took, top: B.walkover ? 'FREE THRONE!' : took ? 'NEW GOD ON SEAT ' + rn(n) : 'THE THRONE HOLDS!', bottom: took ? short(w, B.winner) + ' RULES' : short(w, B.holder) + ' KEEPS IT' } }); });
   return out.filter(e => guardPost(e.text));
 }
-module.exports = { DEFAULT, ENV, WIRED: true, messages, guard, send, tick, textFor, envOn, stateOf, events, guardPost };
+module.exports = { DEFAULT, ENV, WIRED: true, messages, guard, send, tick, textFor, envOn, stateOf, events, guardPost, noSeatWhy };
 if (require.main === module && process.argv.includes('--print')) {
   const c = engine();
   const seat = { n: 10, petId: 8033, name: 'Nefu', species: 'dodo', block: 983199, tx: 'example', owner: 'bc1qexampleowneraddressshouldnotappear', eatenBy: 9, eatenAt: 974000 };

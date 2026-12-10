@@ -134,6 +134,7 @@
 <li><b>A Mythic God</b>: its Mythic stats plus <span data-rv="V.MG.GOD_BOOST*100-100">25</span>%, never dies, Moon Ward (the first battle loss each day keeps its gear), breed wait <span data-rv="V.MG.BREED_COOL_MULT">2</span> times as long, and one of <span data-rv="V.MG.SEATS">21</span> Pantheon seats.</li>
 <li><b>Gods only breed with Gods</b> (from block 973,982): a resurrected pet can only breed with another resurrected pet. From block <span data-rv="G('ACTIVATE_CROSSES_BLOCK')">979,185</span> a God may also breed with any Mythic or with a zombie (the special crosses, see the rule history). Gods and God-born pets shine (looks only).</li>
 <li><b>Seat battles</b> (from block <span data-rv="G('ACTIVATE_SEAT_BATTLE_BLOCK')">977,680</span>): when every seat is taken a new God still rises, without a seat, and can challenge a seated God of another wallet with <code>pet:throne:GOD:SEAT</code> (<span data-cost="690" data-ck="V.MG_COSTS.throne">86.25</span>), once a day per God. The winner takes the seat. A seat is glory only.</li>
+<li><b>One seat per wallet</b> (from block <span data-rv="G('ACTIVATE_ONE_SEAT_BLOCK')">978,985</span>): a wallet that already holds a seat (a seated God it owns now) gets its next God with no seat, with every God power, and none of its Gods can challenge for a second seat. Seats taken before that block stay where they are.</li>
 </ul>
 <h2 class="sec" data-ico="sword" id="raids">🐉 Raids</h2>
 <ul>
