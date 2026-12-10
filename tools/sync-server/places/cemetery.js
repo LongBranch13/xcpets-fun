@@ -10,10 +10,12 @@
  *                                 Zombie Hunters board and the hunt price
  *   view=hunters&id=Z&page=P      my pets that can hunt zombie Z, strongest first (grudge bonus included), 24 a page; the rules' own
  *                                 cemHuntWhy runs only for the pets on that page (the classic picker's hunt-fast rule)
+ *   view=meals&id=Z&page=P        PICK THE MEAL (Evan, Dec 9 2026): my Mythics zombie Z can be told to eat (pet:unleash:Z:M), strongest
+ *                                 first, 24 a page (safe-marked ones too: naming one is the choice)
  *   view=moments                  my confirmed Cemetery moments of the last week, to animate with the old page's own scenes (cem-anim.js)
  *   view=plan&kind=K&id=X&cnt=C.U.R.L   the exact burn(s) for that many pets of each rarity (the rules' own cemCountPlan), priced, with the
  *                                 rules' own dry run (sendBlock) and preview. Kinds: seance, zfeed, rpl, resurrect, raise, hunt (with=A:
- *                                 my pet A hunts zombie id), unleash (the Mythic God road's first burn).
+ *                                 my pet A hunts zombie id), unleash (the Mythic God road's first burn; with=M names the Mythic it eats).
  * The zombie and grave screens also carry `road`: the Road to Mythic God panel, drawn by the old page's own js/v2-mg-road.js on the
  * server's world (one copy of the road's words and maths), and `unleash` when the wallet's zombie can be unleashed now.
  * Display and planning only: it reads the world and never changes it. Every burn still passes the sign gate (js/v2-wallet.js), which asks
@@ -133,8 +135,19 @@ function road(env, p) { if (!p) return null; const R = roadApi(env.V); if (!R) r
 function unleashOf(env, Z) {
   const V = env.V; if (!env.me || !Z || Z.owner !== env.me || !V.mgView || !V.mgPlan) return null;
   let v = null; try { v = V.mgView(env.w, Z, env.b); } catch (e) { v = null; }
-  if (!v || !v.on || v.fed || v.mythicZombie || v.unleash || v.unleashWhy || !(v.edible && v.edible.length)) return null;
-  return { cost: V.mgPlan(env.w, Z.id, env.b).amount, edible: v.edible.length };
+  if (!v || !v.on || v.fed || v.mythicZombie || v.unleash || v.unleashWhy || !((v.edible && v.edible.length) || (v.pickable && v.pickable.length))) return null;
+  return { cost: V.mgPlan(env.w, Z.id, env.b).amount, edible: (v.edible || []).length, pick: !!(V.mgPickOn && V.mgPickOn(env.b)), pickable: (v.pickable || []).length };
+}
+/* PICK THE MEAL: my Mythics this zombie can be told to eat, strongest first (a God rises from the eaten Mythic's stats) */
+const MEAL_PAGE = 24;
+function meals(env, q) {
+  const V = env.V, w = env.w, b = env.b, Z = w.byId[q.id], u = unleashOf(env, Z);
+  if (!u) return { error: 'this zombie can\'t be unleashed now' };
+  if (!u.pick) return { error: 'picking the Mythic opens at a later block: for now the block hash picks' };
+  const page = Math.max(0, Math.min(400, q.page | 0)), ids = V.mgPickable(w, env.me, b);
+  const rows = ids.map(id => w.byId[id]).filter(Boolean).map(p => ({ p: p, power: V.petPower(p) })).sort((a, c) => c.power - a.power || a.p.id - c.p.id);
+  const out = rows.slice(page * MEAL_PAGE, (page + 1) * MEAL_PAGE).map(r => { const c = card(V, r.p); c.power = Math.round(r.power * 100) / 100; if (r.p.mgSafe === env.me) c.safe = 1; return c; });
+  return { zombie: card(V, Z), rows: out, page: page, more: rows.length > (page + 1) * MEAL_PAGE, total: rows.length, cost: u.cost };
 }
 /* ---------- hunts (Dec 7 2026: off the classic page) ---------- */
 const ZIDX = new WeakMap(); /* world -> { tip, ids }: every zombie, found once per block (the check world moves in place) */
@@ -202,7 +215,11 @@ function plan(env, q) {
   else if (kind === 'hunt') { const a = q.with | 0, hw = V.cemHuntWhy(w, a, id, env.me, b); if (hw) return { error: hw };
     const h = V.cemHuntPlan(w, a, id, b), A = w.byId[a], Z = w.byId[id]; h.label = 'Hunt ' + ((Z && Z.name) || 'Zombie') + ' #' + id + ' with ' + ((A && A.name) || 'Pet') + ' #' + a; plans = [h]; }
   else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } return { error: (v && v.unleashWhy) || 'this zombie can\'t be unleashed now' }; }
-    plans = [Object.assign(V.mgPlan(w, id, b), { label: 'Unleash ' + ((Z && Z.name) || 'Zombie') + ' #' + id })]; }
+    const m = q.with != null && q.with !== '' ? Number(q.with) : null; /* PICK THE MEAL */
+    if (m != null) { if (!u.pick) return { error: 'picking the Mythic opens at a later block: for now the block hash picks' }; if (!(m > 0) || m !== Math.floor(m)) return { error: 'pick a Mythic' };
+      const pw = V.mgPickWhy(w, m, env.me, b); if (pw) return { error: pw }; }
+    const M = m != null ? w.byId[m] : null;
+    plans = [Object.assign(V.mgPlan(w, id, b, m), { label: 'Unleash ' + ((Z && Z.name) || 'Zombie') + ' #' + id + (M ? ' to eat ' + (M.name || 'Mythic') + ' #' + m : '') })]; }
   else if (KINDS[kind]) {
     const cnt = String(q.cnt || '').split('.').map(x => Math.max(0, Math.min(V.CEM_COUNT_MAX * 10, x | 0)));
     if (cnt.length !== 4 || !(cnt[0] + cnt[1] + cnt[2] + cnt[3] > 0)) return { error: 'pick at least one pet' };
@@ -224,4 +241,4 @@ function plan(env, q) {
 }
 /* view=moments: my confirmed Cemetery moments (raises, rolls, meals, pledges, hunts, feral, Mythic God) for the page to animate (cem-anim.js) */
 function moments(env) { return { anim: env.me ? Anim.events(env.w, env.V, env.me, env.w.tip) : null }; }
-module.exports = { views: { home, grave, zombie, plan, moments, hunt, hunters }, LIST_MAX, _card: card };
+module.exports = { views: { home, grave, zombie, plan, moments, hunt, hunters, meals }, LIST_MAX, _card: card };

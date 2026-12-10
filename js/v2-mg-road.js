@@ -92,7 +92,7 @@
     }
     if (mv && mv.fed) return { step: at('fed'), next: esc(nameOf(p)) + ' is cured forever: it never eats, never crumbles and never resurrects. The road goes on at the violet grave of #' + mv.ate + '.', jump: mv.ate };
     if (mv && mv.unleash) return { step: at('unleash'), waiting: true,
-      next: 'Unleashed: it eats one of your ' + nf(mv.unleash.pool) + ' Mythic' + (mv.unleash.pool === 1 ? '' : 's') + ' at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go).' };
+      next: mv.unleash.target != null ? 'Unleashed: it eats your Mythic #' + mv.unleash.target + ' (your pick) at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go). Keep it home until then.' : 'Unleashed: it eats one of your ' + nf(mv.unleash.pool) + ' Mythic' + (mv.unleash.pool === 1 ? '' : 's') + ' at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go).' };
     if (mv && mv.on && p.zombie && !p.zombie.end) {
       if (p.feral) return { step: at('unleash'), next: mine ? 'It is feral: Unleash it before it crumbles, and it eats one of your Mythics.' : 'This zombie is feral.' };
       return { step: at('feral'), next: mine ? 'Stop feeding it. Three days unfed and it turns feral, and only then can it be unleashed.' : 'Not feral yet.' };
