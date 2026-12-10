@@ -1,93 +1,12 @@
-# Node probe (Nov 22 2026): is the published world keeping up? Prints only public numbers from node.xcpets.fun's health and latest.json
-# (tips, lags, build time). Runs by hand and when this file changes on a branch.
+# TEMPORARY on branch claude/tieprobe-1210 only (Dec 10 2026): tokenize step 2 probe. Read-only, never signs.
 name: nodeprobe
 on:
   workflow_dispatch:
-  # Dec 3 2026: no push trigger. A branch push that touched this file started it, and every branch that merged main after PR 459
-  # changed it started it again: 28 probe runs filled the CI lanes and PR checks waited 3+ hours. Run it by hand (workflow_dispatch).
 permissions: { contents: read }
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      # compose-own-node (Dec 7 2026): burns are built on the public nodes first and the game's own node last; this shows each one's answer
-      - name: Compose (burn building) on every node
-        run: |
-          node -e "
-            const nodes = ['https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2', 'https://node.xcpets.fun/v2'];
-            const me = ['bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD'];
-            (async () => { for (const b of nodes) for (const a of me) {
-              const u = b + '/addresses/' + a + '/compose/destroy?asset=XCPETS&quantity=100000000&tag=pet%3Aprobe&sat_per_vbyte=2&verbose=true&validate=true';
-              const t = Date.now(); try { const r = await fetch(u, { headers: { Origin: 'https://xcpets.fun' }, signal: AbortSignal.timeout(60000) }); const x = await r.text();
-                const hd = ['age', 'x-cache', 'cache-control', 'x-cache-status', 'cf-cache-status', 'etag'].map(k => k + '=' + r.headers.get(k)).join(' ');
-                console.log(b, a.slice(0, 8), r.status, hd, (Date.now() - t) + ' ms', 'acao=' + r.headers.get('access-control-allow-origin'), x.slice(0, 220).replace(/\\s+/g, ' ')); }
-              catch (e) { console.log(b, a.slice(0, 8), 'FAILED', (Date.now() - t) + ' ms', String(e.cause && e.cause.code || e.message)); } } })();"
-      - name: Health and latest world
-        run: |
-          for i in 1 2 3; do
-            node -e "
-              const get = u => fetch(u + '?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
-              Promise.all([get('https://node.xcpets.fun/xp/v1/health'), get('https://node.xcpets.fun/xp/v1/world/latest.json'), get('https://xcpets.fun/api/meta.json').catch(() => ({}))]).then(([h, l, m]) => {
-                const pick = o => Object.fromEntries(Object.entries(o).filter(([k, v]) => typeof v === 'number' || typeof v === 'boolean' || v === null || /At$|^rsig$|^v$/.test(k)));
-                console.log(new Date().toISOString(), JSON.stringify({ health: pick(h), check: h.check || null, mem: h.mem || null, builder: h.builder || null, latest: pick(l), feedTip: m.blockHeight || m.tip || null }));
-              }).catch(e => console.log('probe failed:', e.message));"
-            sleep 20
-          done
-      - name: Full health answer
-        run: node -e "fetch('https://node.xcpets.fun/xp/v1/health?cb=' + Date.now()).then(r => r.text()).then(t => console.log(t.slice(0, 6000)))"
-      - name: Counterparty nodes answering
-        run: |
-          node -e "
-            (async () => { for (const u of ['https://node.xcpets.fun/v2/', 'https://api.counterparty.io:4000/v2/', 'https://api.unspendablelabs.com:4000/v2/', 'https://api.counterparty.io:4000/v2/issuances?verbose=true&limit=100', 'https://api.unspendablelabs.com:4000/v2/issuances?verbose=true&limit=100', 'https://node.xcpets.fun/v2/issuances?verbose=true&limit=100', 'https://api.counterparty.io:4000/v2/issuances?verbose=true&limit=10']) {
-              const t = Date.now(); try { const r = await fetch(u, { signal: AbortSignal.timeout(90000) }); const x = await r.text(); console.log(u, r.status, (Date.now() - t) + ' ms', x.length + ' chars', x.slice(0, 200).replace(/\\s+/g, ' ')); }
-              catch (e) { console.log(u, 'FAILED', (Date.now() - t) + ' ms', String(e.cause && e.cause.code || e.message)); } } })();"
-      - name: Burn check and Spam City answers
-        run: |
-          node -e "
-            const B = 'https://node.xcpets.fun';
-            (async () => {
-              let t = Date.now(); const c = await fetch(B + '/xp/v1/check', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ plans: [{ tag: 'pet:feed:1' }], me: '', pending: [] }) }).then(r => r.json()).catch(e => ({ error: e.message }));
-              console.log('check', (Date.now() - t) + ' ms', JSON.stringify({ ok: c.ok, tip: c.tip, rsig: c.rsig, skip: c.skip, error: c.error }));
-              t = Date.now(); const s = await fetch(B + '/xp/v1/shop?cb=' + Date.now()).then(r => r.json()).catch(e => ({ error: e.message }));
-              console.log('shop', (Date.now() - t) + ' ms', JSON.stringify({ ok: s.ok, tip: s.tip, rsig: s.rsig, listings: (s.listings || []).length, pets: (s.pets || []).length, orders: (s.orders || []).length, open: s.open, error: s.error }));
-            })();"
-      - name: Live pets (mine answers and the live stream)
-        run: |
-          node -e "
-            const B = 'https://node.xcpets.fun';
-            (async () => {
-              const l = await fetch(B + '/xp/v1/world/latest.json?cb=' + Date.now()).then(r => r.json());
-              for (const me of ['bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD']) {
-                const t = Date.now(), j = await fetch(B + '/xp/v1/mine?me=' + me + '&since=' + (l.tip - 3)).then(r => r.json()).catch(e => ({ error: e.message }));
-                console.log('mine (test wallet)', (Date.now() - t) + ' ms', JSON.stringify({ ok: j.ok, tip: j.tip, since: j.since, floor: j.floor, rsig: j.rsig, pets: (j.pets || []).length, error: j.error }));
-              }
-              const ctl = new AbortController(), r = await fetch(B + '/xp/v1/live', { signal: ctl.signal }), rd = r.body.getReader(); let txt = '';
-              const stop = setTimeout(() => ctl.abort(), 8000);
-              try { while (!/data: /.test(txt)) { const x = await rd.read(); if (x.done) break; txt += new TextDecoder().decode(x.value); } } catch (e) {}
-              clearTimeout(stop); try { ctl.abort(); } catch (e) {}
-              console.log('live stream', r.status, r.headers.get('content-type'), (txt.match(/data: .*/) || ['no data'])[0]);
-            })().catch(e => console.log('live probe failed:', e.message));"
-      - name: Raids in the slim view
-        run: |
-          node -e "
-            const B = 'https://node.xcpets.fun', get = u => fetch(u + '?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.json());
-            get(B + '/xp/v1/world/latest.json').then(l => get(B + l.manifest.replace(/manifest\.json$/, '') + 'view/summary.json')).then(s => {
-              const R = s.raids;
-              console.log('summary tip', s.tip, 'rsig', s.rsig, Array.isArray(R) ? R.length + ' raids' : 'NO raids key');
-              (R || []).forEach(r => console.log(' raid', r.n, 'open', r.open, 'end', r.end, 'boss', r.boss, 'hp', r.left + '/' + r.hp, 'hits', (r.hits || []).length, r.settled ? 'settled ' + r.result : 'live'));
-            }).catch(e => console.log('raids probe failed:', e.message));"
-      - name: Part churn between the last builds
-        run: |
-          node -e "
-            const B = 'https://node.xcpets.fun', get = u => fetch(u + '?cb=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null);
-            (async () => {
-              const l = await get(B + '/xp/v1/world/latest.json'); const tip = l.tip, rs = l.rsig, mans = [];
-              for (let t = tip; t > tip - 40 && mans.length < 4; t--) { const m = await get(B + '/xp/v1/world/' + rs + '/' + t + '/manifest.json').catch(() => null); if (m && m.checkpoint) mans.push([t, m]); }
-              const sh = m => { const c = m.checkpoint, o = new Map(); (c.files || []).forEach(f => o.set(f.sha256, f.bytes || 0)); return o; };
-              const all = m => (m.checkpoint.files || []).reduce((s, f) => s + (f.bytes || 0), 0);
-              console.log('builds found', mans.map(x => x[0]).join(', '));
-              for (let i = 1; i < mans.length; i++) { const a = sh(mans[i][1]), b = sh(mans[0][1]); let same = 0, sameB = 0; for (const [h, n] of b) if (a.has(h)) { same++; sameB += n; }
-                console.log('tip', mans[0][0], 'vs', mans[i][0], ':', same, 'of', b.size, 'parts unchanged,', (sameB / 1e6).toFixed(1), 'of', (all(mans[0][1]) / 1e6).toFixed(1), 'MB'); }
-              const f0 = (mans[0][1].checkpoint.files || []).slice(0, 3).map(f => f.url + ' ' + f.bytes).join(' | '); console.log('sample', f0);
-            })().catch(e => console.log('churn probe failed:', e.message));"
+      - uses: actions/checkout@v4
+      - run: node tools/tieprobe.js bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd
