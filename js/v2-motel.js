@@ -132,7 +132,7 @@
     od.sp.forEach(function (q, i) { var k = i === od.sp.length - 1 ? left : Math.max(q[1] > 0 ? 1 : 0, Math.round(q[1] / 100 * n)); k = Math.min(k, left); left -= k;
       var gold = /hybrid/i.test(q[0]) || (od.hyb > 0 && i === 0 && od.sp.length === 3); for (var j = 0; j < k; j++) out.push({ c: gold ? '#ffd700' : duckCol(q[0], i), gold: gold, lab: q[0] }); }); return out; }
   function lounge(w, ME, tip) { var R = window.V2Rules, U = window.V2UI; if (!R || !ME || !U || !U.mine || !R.breedable) return [];
-    var b = (tip || w.tip || 0) + 1, out = [], eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; try { U.mine(w).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null || (eo && V2Own.discarded(p, ME, eo))) return; /* no discards in the lounge (Dec 10 2026) */ var why = R.breedable(p, b); if (!why || !/cooldown/.test(why)) return;
+    var b = (tip || w.tip || 0) + 1, out = []; try { U.mine(w).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return; var why = R.breedable(p, b); if (!why || !/cooldown/.test(why)) return;
       var cool = R.mgBreedCool ? R.mgBreedCool(p) : R.BREED_COOLDOWN, left = Math.max(0, R.span ? cool - R.span(b, p.lastBreed) : p.lastBreed + cool - b); if (left > 0) out.push({ p: p, left: left }); }); } catch (e) { return []; }
     return out.sort(function (a, c) { return a.left - c.left; }); }
   var POOL_DEMO = typeof location !== 'undefined' && /[?&]pooldemo=1\b/.test(location.search); /* previews only: fake odds + the first pets in the world as loungers */
