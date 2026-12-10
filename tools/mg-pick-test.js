@@ -96,6 +96,17 @@ const T = MENU.find(id => id !== HASHED), OTHER = MENU.find(id => id !== T);
   const v = V.mgView(g.w, g.w.byId[18846], R + 440); ok(Array.isArray(v.pickable) && v.pickable.indexOf(T) >= 0, 'mgView.pickable for the page');
   const off = W([SEANCE], R + 439, { pick: null, hashes: H() }); ok(off.V.mgView(off.w, off.w.byId[18846], R + 440).pickable === undefined, 'gate off: no pick list'); }
 
+/* 7b. naming lifts the special-pet guards (Jake Dec 10 2026), but never community / Cold Storage / someone else's */
+{ const g = W([SEANCE], R + 439, { hashes: H() }), V = g.V, p = g.w.byId[T], nb = R + 440;
+  const keep = { deed: p.deed, supreme: p.supreme, burnLord: p.burnLord, community: p.community, cold: p.cold };
+  p.deed = 'A12345678901234567'; ok(/tokenized/.test(V.mgEdibleWhy(g.w, p, SB, nb) || '') && V.mgPickWhy(g.w, T, SB, nb) == null, 'tokenized: never eaten by the hash, but can be named'); p.deed = keep.deed;
+  p.supreme = { of: 1 }; ok(/1 of 1/.test(V.mgEdibleWhy(g.w, p, SB, nb) || '') && V.mgPickWhy(g.w, T, SB, nb) == null, '1 of 1: can be named'); p.supreme = keep.supreme;
+  p.burnLord = 1; ok(V.mgPickWhy(g.w, T, SB, nb) == null, 'Burn Lord: can be named'); p.burnLord = keep.burnLord;
+  p.community = 1; ok(/community/.test(V.mgPickWhy(g.w, T, SB, nb) || ''), 'community pet: still never'); p.community = keep.community;
+  p.cold = 1; ok(/Cold Storage/.test(V.mgPickWhy(g.w, T, SB, nb) || ''), 'Cold Storage: still never'); p.cold = keep.cold;
+  /* a whole burn on a tokenized Mythic, end to end */
+  const e = W([SEANCE, PICK(T)], R + 450, { hashes: H() }); ok(e.w.byId[T].mgDead, 'named Mythic eaten end to end'); }
+
 /* 8. the lean Cemetery's game-server pack: unleash card says pick, view=meals lists Mythics, plan with=M names it (dry run ok) */
 { const Places = require('./sync-server/places'); Places.clear();
   const g = W([SEANCE], R + 439, { hashes: H() }), V = g.V, ask = q => Places.run('cem', g.w, V, { me: SB, q: q });

@@ -5915,7 +5915,9 @@
   /* PICK THE MEAL (Evan's idea, Dec 9 2026, via Jake: safe-marking every Mythic but one took ~25 burns, and the lean Cemetery had no safe marks).
    * From ACTIVATE_MG_PICK_BLOCK (before it pet:unleash:Z:M stays an unknown tag, community food, as it always was: replay SAME):
    *  PICK      pet:unleash:Z:M (decimal ids), same price as a plain unleash. M must be a Mythic the unleash could eat today (mgEdibleWhy), except
-   *            that the sender's own safe mark does not protect it: naming it is the choice. At the meal block (burn + 6) Z eats exactly M; no
+   *            that naming it lifts the guards that only protect the owner from a random pick (Jake Dec 10 2026: "remove the guardrails with that
+   *            particular option"): the owner's safe mark, 1 of 1 / edition / Burn Lord, tokenized, the owner's #1/#2/#13, the 30-day hold.
+   *            Still never: community pets, Cold Storage, listed in the shop, on a quest, in an open fight, zombies, Gods, someone else's. At the meal block (burn + 6) Z eats exactly M; no
    *            hash pick, no other Mythic. If M can't be eaten then (moved, listed, tokenized, on a quest, in a fight, dead...) the unleash is
    *            called off like any other (nothing eaten, GAP BACK). The page blocks burns that would do that while it waits.
    *  REFUND    from the same block ANY called-off unleash (picked or not) puts its XCPETS into the sender's Pantry, like the safety net does for a
@@ -5937,11 +5939,11 @@
   function mgHeldSince(p) { return p.lastGot != null ? p.lastGot : p.hatchBlock; }
   /** mgEdibleWhy(w, p, src, b): why Mythic p can NOT be eaten by src's unleash at block b (null = edible). */
   function mgEdibleWhy(w, p, src, b, named) { if (!p) return 'no such pet'; liveAt(w, p, b);
-    if (p.owner !== src) return 'not yours'; if (p.community) return 'community pet'; if (MG_NEVER_EAT[p.id]) return 'the owner\'s pet #' + p.id + ' (never eaten)'; if (p.released) return 'released'; if (p.dead) return 'dead';
+    if (p.owner !== src) return 'not yours'; if (p.community) return 'community pet'; if (MG_NEVER_EAT[p.id] && !named) return 'the owner\'s pet #' + p.id + ' (never eaten)'; if (p.released) return 'released'; if (p.dead) return 'dead';
     if (!isMythic(p)) return 'not a Mythic'; if (isZ(p)) return 'a zombie'; if (p.mgDead || p.resurrected || p.mythicGod) return 'a God';
-    if (isOneOfOne(p) || p.supreme || p.contest || p.burnLord) return '1 of 1 / edition (never eaten)'; if (p.deed) return 'tokenized (never eaten)';
+    if (!named && (isOneOfOne(p) || p.supreme || p.contest || p.burnLord)) return '1 of 1 / edition (never eaten)'; if (p.deed && !named) return 'tokenized (never eaten)'; /* PICK THE MEAL (Jake Dec 10 2026): naming a Mythic lifts the special-pet guards: 1 of 1s, editions, Burn Lords, tokenized pets, the owner's #1/#2/#13 and the 30-day hold */
     if (mgSafeOn(b) && p.mgSafe === src && !named) return 'kept safe by you'; /* PICK THE MEAL: a named Mythic is eaten even when marked safe */ if (saleListing(w, p.id, b)) return 'listed in the shop (never eaten)'; if (p.cold) return 'in Cold Storage'; if (questAway(p, b)) return 'away on a quest'; if (inOpenFight(w, p.id, b)) return 'has an open fight';
-    var h = mgHeldSince(p); if (!oddRulesOn(b) && (h == null || b - h < MG.HOLD)) /* ODD RULES: the 30-day hold is gone with the unleash wait it protected */ return 'held ' + Math.max(0, b - (h || b)) + ' of ' + MG.HOLD + ' blocks (30 days)';
+    var h = mgHeldSince(p); if (!named && !oddRulesOn(b) && (h == null || b - h < MG.HOLD)) /* ODD RULES: the 30-day hold is gone with the unleash wait it protected */ return 'held ' + Math.max(0, b - (h || b)) + ' of ' + MG.HOLD + ' blocks (30 days)';
     return null; }
   function mgEdible(w, src, b) { return w.pets.filter(function (p) { return p.owner === src && (p.stage === 5 || p.mythicCare || p.ascended) && !mgEdibleWhy(w, p, src, b); }).sort(function (a, c) { return a.id - c.id; }); }
   /** mgPickWhy(w, M, src, b): why Mythic id M can NOT be the named meal of src's unleash at block b (null = it can). */
