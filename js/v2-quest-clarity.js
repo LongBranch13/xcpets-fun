@@ -159,8 +159,8 @@
     if (!jumped && location.hash === '#myCooldowns') { jumped = true; el.scrollIntoView({ block: 'start' }); } /* from the Today card's "ready now" line on play.html */
     bind(el); }
   function bind(el) {
-    var s = $('qcSort'); if (s) s.onchange = function () { st.sort = s.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} s.blur(); paint(true); };
-    var f = $('qcShow'); if (f) f.onchange = function () { st.show = f.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-show', st.show); } catch (e) {} f.blur(); paint(true); };
+    var s = /** @type {HTMLSelectElement} */ ($('qcSort')); if (s) s.onchange = function () { st.sort = s.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} s.blur(); paint(true); };
+    var f = /** @type {HTMLSelectElement} */ ($('qcShow')); if (f) f.onchange = function () { st.show = f.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-show', st.show); } catch (e) {} f.blur(); paint(true); };
     var c = $('qcCd'); if (c) c.onclick = function () { st.sort = st.sort === 'cdHigh' ? 'cdLow' : 'cdHigh'; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} paint(true); };
     var m = $('qcAll'); if (m) m.onclick = function () { st.more = !st.more; paint(true); };
     Array.prototype.forEach.call(el.querySelectorAll('.qc-dip'), function (d) { d.onclick = function () { dipGo(+d.getAttribute('data-dip')); }; }); }
