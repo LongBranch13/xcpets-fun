@@ -1,7 +1,8 @@
 {
  "_about": "Deliberate gaps in the manual (tools/manual-coverage-test.js). \"skip: <why>\" or \"later YYYY-MM-DD: <what>\" (fails after the date).",
  "codes": {
-  "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)"
+  "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)",
+   "mz": "skip: held, ACTIVATE_MEATZ_BLOCK is null; Meat Zombies (pet:mz) launch with the Eternal War in PR 555, which adds the rules.html #codes row then"
  },
  "prices": {
   "sd": "skip: retired arena mode (V.RETIRED_ACTIONS), listed in rules.html#retired",
@@ -16,5 +17,8 @@
   "give": "skip: 1 dander, written as text; gifts by burn do nothing now",
   "hi": "skip: 1 dander, written as text",
   "froll": "skip: 1 dander, written as text (free roll with a saved spin)"
+ },
+ "places": {
+  "war": "skip: held, the Eternal War launches only after the rest of the game is finished (Jake Dec 6 2026); at launch PR 555 adds the guide.html#war chapter and GUIDE_OF war"
  }
 }
