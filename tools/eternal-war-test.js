@@ -117,9 +117,13 @@ const myth = w0.pets.find(p => p.owner && !p.community && (p.mythicCare || p.asc
 if (myth) ok(/can.t go to the death line/.test(V.sendBlock(w0, { tag: 'pet:war:LX:' + myth.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: myth.owner }) || ''), 'pre-sign: Mythic #' + myth.id + ' stays immortal (refused)');
 ok(!V.warDeathOk(w0, w0.byId[S1.id]) && !V.warDeathOk(w0, K1) && (!god || !V.warDeathOk(w0, god)) && w0.pets.filter(p => p.owner && !p.community && p.mythicCare).slice(0, 50).every(p => !V.warDeathOk(w0, p)), 'warDeathOk: Champions, Gods and Mythics never');
 const dOk = a => (owners[a] || []).filter(p => !V.warLock(w0, p) && V.warDeathOk(w0, p) && free.indexOf(p.id) < 0 && dSplit.indexOf(p.id) < 0);
-const LW = Object.keys(owners).sort().find(a => a !== DA && a !== LA && dOk(a).length >= 6);
+/* a death-line wallet must have NO pets locked to the other side: locked pets always fight once a wallet joins, so a Light wallet that owns
+   zombies can have its bigger half on the Doom, and then no winning wallet earns the kill's Gear Dust (Dec 10 2026, main red: the wallet the sort
+   picked had grown a zombie army with the chain) */
+const onlySide = (a, s) => (owners[a] || []).every(p => V.warLock(w0, p) !== (s === 'L' ? 'D' : 'L'));
+const LW = Object.keys(owners).sort().find(a => a !== DA && a !== LA && dOk(a).length >= 6 && onlySide(a, 'L'));
 /* the Doom death wallet: the Lord Kek wallet when it still has 6 free pets that can die, else another wallet (fixtures age with the chain) */
-const DW = dOk(DA).length >= 6 ? DA : Object.keys(owners).sort().find(a => a !== DA && a !== LA && a !== LW && dOk(a).length >= 6);
+const DW = dOk(DA).length >= 6 && onlySide(DA, 'D') ? DA : Object.keys(owners).sort().find(a => a !== DA && a !== LA && a !== LW && dOk(a).length >= 6 && onlySide(a, 'D'));
 const lD = dOk(LW).slice(0, 6).map(p => p.id),
   dD = dOk(DW).slice(0, 6).map(p => p.id);
 ok(lD.length === 6 && dD.length === 6 && V.warDeathOk(w0, w0.byId[lD[0]]), 'death-line fixtures: wallet ' + LW.slice(0, 10) + ' for the Light, ' + (DW === DA ? 'the Lord Kek wallet' : 'wallet ' + DW.slice(0, 10)) + ' for the Doom');
