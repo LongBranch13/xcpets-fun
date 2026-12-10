@@ -294,9 +294,12 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function view(w, p) { var v = V(); try { return v.mgView ? v.mgView(w, p) : null; } catch (e) { return null; } }
   function seatTitle(n) { return (SEATS[n - 1] || [''])[0]; }
+  /* Dec 10 2026: a God has no seat when all 21 were taken OR its wallet already held one (one seat per wallet, w.cem.mg.gods[id].oneSeat) */
+  function noSeatTip(p, w) { var g = w && w.cem && w.cem.mg && w.cem.mg.gods && w.cem.mg.gods[p.id], o = g && (g.oneSeat | 0);
+    return o ? 'rose while its wallet held Seat ' + ROMAN[o - 1] + ': one seat per wallet' : (g && g.n === 0 && (w.cem.mg.seats || []).length < 21 ? 'rose with no seat' : 'rose when all 21 seats were taken'); }
   function chips(p, w) { if (!p) return ''; var h = '';
     if (p.mythicGod) { var sn = p.mythicGod.seat | 0, fl = p.mythicGod.fallen; /* SEAT BATTLES: seat 0 = a God with no seat (risen into a full Pantheon, or Fallen) */
-      h += '<span class="chip mg-god" title="' + esc(sn ? seatTitle(sn) : (fl ? 'lost Seat ' + ROMAN[fl.seat - 1] + ' in a seat battle' : 'rose when all 21 seats were taken')) + ' · never dies, never starves · Moon Ward: the first battle it loses each chain day costs it nothing">🌕 Mythic God · ' + (sn ? 'Seat ' + ROMAN[sn - 1] + ' of 21' : fl ? '💔 Fallen (no seat)' : 'no seat yet') + '</span>'; }
+      h += '<span class="chip mg-god" title="' + esc(sn ? seatTitle(sn) : (fl ? 'lost Seat ' + ROMAN[fl.seat - 1] + ' in a seat battle' : noSeatTip(p, w))) + ' · never dies, never starves · Moon Ward: the first battle it loses each chain day costs it nothing">🌕 Mythic God · ' + (sn ? 'Seat ' + ROMAN[sn - 1] + ' of 21' : fl ? '💔 Fallen (no seat)' : 'no seat yet') + '</span>'; }
     else if (isZ(p) && p.zombie.mfed) h += '<span class="chip mg-fed" title="It ate Mythic #' + esc(p.zombie.mfed.mythic) + ': cured for good, it never goes feral, never crumbles and can\'t be hunted">🌙 Mythic-fed</span>';
     else if (isZ(p) && p.mgDead) h += '<span class="chip mg-mz" title="A Mythic raised from its violet grave. Resurrection can make it a Mythic God (needs 66+ points)">💜 Mythic zombie</span>';
     else if (p.mgDead && !p.mgDead.over) h += '<span class="chip mg-grave" title="Eaten by zombie #' + esc(p.mgDead.by) + ' at block ' + esc(p.mgDead.block) + '">💜 Mythic grave</span>';
