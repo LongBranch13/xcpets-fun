@@ -12,7 +12,7 @@
 const P = (via) => ({ post: 'announce', via: via || 'log' }), W = (why) => ({ post: 'worker', why }), Q = (why) => ({ quiet: why });
 const PLAN = {
   /* ---- history moments: announce, TOP priority */
-  mgrise: P('pantheon'), throne: P('pantheon'),
+  mgrise: P('pantheon'), mgseat: P('pantheon'), throne: P('pantheon'),
   /* ---- big moments: announce */
   raise: P(), resurrect: P(), unleash: P(), mgmeal: P(), mzfull: P(), crumble: P(), hunt: P(), loot: P(), grant: P(),
   homercold: P(), rabbitcold: P(), groypcold: P(),
