@@ -53,8 +53,7 @@ export const FAQ = [
   { id: "god", re: /\b(gods?|pantheon|seats?|throne)\b|pet:(unleash|throne)/, url: R + "#mythic-gods", a: [
     "A Mythic God is a Mythic zombie that wins its Resurrection. There are {21=V.MG.SEATS} Pantheon seats ever.",
     "The road: unleash a starving zombie on your Mythic (pet:unleash:ID), raise the Mythic grave it leaves, then resurrect that Mythic zombie.",
-    "When the seats are full, a new God can challenge a seated one: pet:throne:GOD:SEAT, {$690=V.MG_COSTS.throne} XCPETS, once a day.",
-    "One seat per wallet: a wallet that already sits on a seat gets its next God with no seat, and can't challenge for a second."] },
+    "When the seats are full, a new God can challenge a seated one: pet:throne:GOD:SEAT, {$690=V.MG_COSTS.throne} XCPETS, once a day."] },
   { id: "looks", re: /\b(halo|laurels|wings|auras?|holo|foils?|looks?|cosmetics?|flex forge|galaxy skin|neon trail)\b|pet:look/, url: "xcpets.fun/rules.html#earned-looks", def: [[/flex forge/, "The Flex Forge is where you put a pet's looks on or take them off, right on the pet's page."], [/\bhalo\b/, "A Halo is a look a pet earns by finishing {10=V.EARN.haloQuests} Mythic quests."]], a: [
     "Looks are extras a pet earns by what it does: Halo, Laurels, Wings, Flame aura and more. They change how it looks, not its stats.",
     "Turn them on or off in the Flex Forge on the pet's page (pet:look:ID:CODE:on|off, 1 dander)."] },
