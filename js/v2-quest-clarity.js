@@ -95,29 +95,74 @@
     if (!plans.length) { if (U.toast) U.toast('🛁 ' + (bad[0] || 'no pet to dip')); return; }
     var first = w.byId[plans[0].petIds[0]], n = plans.length;
     U.confirmPlans(n === 1 ? '🛁 Pool Dip #' + plans[0].petIds[0] : '🛁 Pool Dip × ' + n + ' pets', plans, function () { if (U.toast) U.toast('🛁 Splash! ' + (n === 1 ? '#' + first.id + ' dips' : n + ' pets dip') + ' when the burn confirms.'); if (window.V2Motel && V2Motel.splash) try { V2Motel.splash(first); } catch (e) { } if (done) done(); }); }
-  var SORTS = { either: 'Soonest ready (breed or quest)', breed: 'Soonest breed-ready', quest: 'Soonest quest-ready', id: 'Pet number' };
-  var st = { sort: 'either', all: false }, lastKey = '', jumped = false;
-  try { var sv = localStorage.getItem('xcpets-cooldowns-sort'); if (SORTS[sv]) st.sort = sv; } catch (e) {}
+  /* MY COOLDOWNS, Evan's list (Dec 10 2026, Evan via Jake: "not display discards ... a sort option for dip eligible only ... cant sort by cooldown
+   * time remaining highest / lowest ... if a pet has never bred it doesnt need to show up on that list at all ... the species type (or thumbnail pic)").
+   * Root causes: (1) the rows came from ownerPets + isLiving, which keeps every kind of discard; V2Own.kept is the one "pets you still deal with" list
+   * (on-chain discards, discard burns confirming, this browser's Discard pile all left out). (2) Every order was "soonest" with Ready (0) on top, so
+   * on a big wallet the 25 rows shown were all Ready pets and no order put the most (or least) cooldown left first. Breed cooldown orders now
+   * rank only pets that are resting, Ready pets after them. (3) "Dip eligible" reads the pool sheet's own list (V2Matchmaker.dipRows), so the
+   * filter, the pool's DIP ALL and the 🛁 line under Gooby's picks always name the same pets. Display only: no rule changes. */
+  var SORTS = { either: 'Soonest ready (breed or quest)', breed: 'Soonest breed-ready', cdLow: 'Breed cooldown: least time left', cdHigh: 'Breed cooldown: most time left', quest: 'Soonest quest-ready', rare: 'Rarest first', species: 'Species A-Z', id: 'Pet number' };
+  var SHOWS = { bred: 'Pets that have bred', rest: 'Resting (on breed cooldown)', dip: '🛁 Dip eligible now', quest: 'Mythics (quest timers)', all: 'Every pet' };
+  var st = { sort: 'either', show: 'bred', more: false }, lastKey = '', jumped = false;
+  try { var sv = localStorage.getItem('xcpets-cooldowns-sort'); if (SORTS[sv]) st.sort = sv; var sw = localStorage.getItem('xcpets-cooldowns-show'); if (SHOWS[sw]) st.show = sw; } catch (e) {}
   function key(t, k) { var x = k === 'either' ? [t.breed, t.quest].filter(function (v) { return v != null; }) : [t[k]]; x = x.filter(function (v) { return v != null; }); return x.length ? Math.min.apply(null, x) : Infinity; }
-  var ALL_MAX = 500;
+  /* breed cooldown orders: resting pets (time left > 0) first, by time left; then Ready; then pets that can't breed. dir 1 = least first, -1 = most first */
+  function cdCmp(x, y, dir) { var a = x.t.breed, c = y.t.breed, ga = a > 0 ? 0 : a === 0 ? 1 : 2, gc = c > 0 ? 0 : c === 0 ? 1 : 2; return ga - gc || (ga === 0 ? dir * (a - c) : 0); }
+  function spName(p) { var R = V(); try { return R.petSpeciesLabel ? R.petSpeciesLabel(p) : p.species || ''; } catch (e) { return p.species || ''; } }
+  function rareWord(p) { var F = window.XcFind; return F ? F.rankLabel(F.rank(p)) : ['Common', 'Uncommon', 'Rare', 'Legendary'][p.tier] || ''; }
+  function hasBred(p, t) { return p.lastBreed != null || !!(t.left && t.left.used > 0); }
+  /* the pool sheet's own list (js/v2-motel-match.js dipRows: memoized per wallet stamp and block); 'go' = a DIP button there */
+  function dipGoIds(w, b) { var M = window.V2Matchmaker, o = {}; if (M && M.dipRows) { var rows = M.dipRows(w); if (Array.isArray(rows)) rows.forEach(function (r) { if (r.st === 'go') o[r.p.id] = 1; }); return o; }
+    return null; }
+  function cmp(x, y) { var s = st.sort, F = window.XcFind;
+    if (s === 'id') return x.p.id - y.p.id;
+    if (s === 'cdLow' || s === 'cdHigh') return cdCmp(x, y, s === 'cdLow' ? 1 : -1) || x.p.id - y.p.id;
+    if (s === 'rare') return F ? F.rarer(x.p, y.p) : (y.p.tier || 0) - (x.p.tier || 0) || x.p.id - y.p.id;
+    if (s === 'species') return (x.sp < y.sp ? -1 : x.sp > y.sp ? 1 : 0) || cdCmp(x, y, 1) || x.p.id - y.p.id;
+    return key(x.t, s) - key(y.t, s) || x.p.id - y.p.id; }
+  var ALL_MAX = 500, PAGE = 25;
   function paint(force) { var R = V(), w = world(), host = $('breedPanel'); if (!R || !w || !w.pets || !host) return; var b = tip() + 1, a = me();
-    var k = [w.tip, b, a, window.V2Own && V2Own.stamp ? V2Own.stamp(w, a) : (w.pets || []).length, st.sort, st.all, Object.keys(dipPending()).join(',')].join('|'); /* tap-robot-1204: the list also follows a world that fills in at the same block (it stayed on the half-loaded wallet: 195 pets, Sort re-chosen showed 29,350) */ if (!force && k === lastKey && $('myCooldowns')) return; lastKey = k;
+    var k = [w.tip, b, a, window.V2Own && V2Own.stamp ? V2Own.stamp(w, a) : (w.pets || []).length, st.sort, st.show, st.more, Object.keys(dipPending()).join(',')].join('|'); /* tap-robot-1204: the list also follows a world that fills in at the same block (it stayed on the half-loaded wallet: 195 pets, Sort re-chosen showed 29,350) */ if (!force && k === lastKey && $('myCooldowns')) return;
+    var open = document.activeElement; if (!force && open && open.id && /^qc(Sort|Show)$/.test(open.id) && $('myCooldowns')) return; /* never swap a box out from under a player who is choosing (the 3 s repaint closed the list on phones) */ lastKey = k;
     var el = $('myCooldowns'); if (!el) { el = document.createElement('div'); el.id = 'myCooldowns'; el.className = 'qc-cool'; var at = $('motelBook') || $('motelDesk'); if (at && at.parentNode) at.parentNode.insertBefore(el, at.nextSibling); else host.appendChild(el); }
     var h = '<h3 class="qc-h">⏱️ My cooldowns</h3>';
     if (!a) { el.innerHTML = h + '<p class="small muted">Connect a wallet to see when each of your pets can breed or quest again.</p>'; return; }
-    var pets = V2Own.ownerPets(w, a).filter(function (p) { return V2Own.isLiving(p, a); }).map(function (p) { return { p: p, t: timers(w, p, b) }; });
-    if (!pets.length) { el.innerHTML = h + '<p class="small muted">No living pets in this wallet. <a href="play.html">🥚 Hatch a pet</a></p>'; return; }
-    pets.sort(function (x, y) { if (st.sort === 'id') return x.p.id - y.p.id; return key(x.t, st.sort) - key(y.t, st.sort) || x.p.id - y.p.id; });
-    var nB = pets.filter(function (r) { return r.t.breed === 0; }).length, nQ = pets.filter(function (r) { return r.t.quest === 0; }).length, live = pets.filter(function (r) { return key(r.t, 'either') < Infinity; }), nNo = pets.length - live.length, list = st.all ? pets : live, show = st.all ? pets.slice(0, ALL_MAX) : live.slice(0, 25); /* place audit Dec 3 2026: 'Show all' drew a row per pet (~70k rows for the biggest wallets) */
+    var kept = V2Own.kept ? V2Own.kept(w, a) : V2Own.ownerPets(w, a).filter(function (p) { return V2Own.isLiving(p, a) && !V2Own.discarded(p, a, V2Own.eatOpts(a)); });
+    var pets = kept.map(function (p) { return { p: p, t: timers(w, p, b) }; });
+    if (!pets.length) { el.innerHTML = h + '<p class="small muted">No living pets in this wallet (discarded pets are left out). <a href="play.html">🥚 Hatch a pet</a></p>'; return; }
+    var nB = pets.filter(function (r) { return r.t.breed === 0; }).length, nQ = pets.filter(function (r) { return r.t.quest === 0; }).length;
+    var dg = st.show === 'dip' ? (dipGoIds(w, b) || {}) : null, pd = dipPending();
+    var list = pets.filter(function (r) { var p = r.p, t = r.t;
+      if (st.show === 'bred') return hasBred(p, t);
+      if (st.show === 'rest') return t.breed > 0 && !t.bWhy;
+      if (st.show === 'dip') return !!dg[p.id] && !pd[p.id];
+      if (st.show === 'quest') return R.isMythic(p);
+      return true; });
+    list.forEach(function (r) { r.sp = spName(r.p).toLowerCase(); });
+    list.sort(cmp);
+    var show = list.slice(0, st.more ? ALL_MAX : PAGE), dipCost = R.DIP_COST;
+    var opt = function (O, cur) { return Object.keys(O).map(function (s) { return '<option value="' + s + '"' + (s === cur ? ' selected' : '') + '>' + O[s] + '</option>'; }).join(''); };
+    var arrow = st.sort === 'cdHigh' ? ' ▼' : st.sort === 'cdLow' ? ' ▲' : '';
     h += '<p class="small">' + fmt(pets.length) + ' pets · <b>' + fmt(nB) + '</b> can breed now · <b>' + fmt(nQ) + '</b> can quest now. Block ' + fmt(b - 1) + '; 6 blocks is about an hour.</p>' +
-      '<label class="small">Sort: <select id="qcSort">' + Object.keys(SORTS).map(function (s) { return '<option value="' + s + '"' + (s === st.sort ? ' selected' : '') + '>' + SORTS[s] + '</option>'; }).join('') + '</select></label>' +
-      '<div class="qc-wrap"><table class="qc-tab"><thead><tr><th>Pet</th><th>Breed</th><th>Breeds left</th><th>Quest</th></tr></thead><tbody>' + show.map(function (r) { var p = r.p, t = r.t;
-        return '<tr><td><a href="pet.html?id=' + p.id + '">#' + p.id + ' ' + esc(p.name || '') + '</a>' + (R.isMythic(p) ? ' <span class="qc-m">MYTHIC</span>' : '') + '</td><td>' + cell(t.breed, t.bWhy) + dipBtn(w, p, b, t) + '</td><td>' + (t.left ? t.left.left + ' of ' + t.left.cap : '—') + '</td><td>' + cell(t.quest, t.qWhy) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      (list.length > show.length || nNo ? '<p class="small muted">' + (st.all ? (pets.length > show.length ? 'Showing the first ' + fmt(show.length) + ' of ' + fmt(pets.length) + ' pets (change Sort to see others).' : 'Showing all ' + fmt(pets.length) + ' pets.') : 'Showing ' + fmt(show.length) + ' of ' + fmt(live.length) + ' pets with a timer' + (nNo ? '; ' + fmt(nNo) + ' more can\u2019t breed or quest yet (not Adult or not Mythic)' : '') + '.') + '</p><button type="button" class="q" id="qcAll">' + (st.all ? 'Show only pets with a timer' : 'Show all ' + fmt(pets.length)) + '</button>' : '');
+      '<div class="qc-bar"><label class="small">Show: <select id="qcShow">' + opt(SHOWS, st.show) + '</select></label> <label class="small">Sort: <select id="qcSort">' + opt(SORTS, st.sort) + '</select></label></div>';
+    if (!list.length) { var none = { bred: 'None of your pets has bred yet. Pets show here after their first breed.', rest: 'No pet is resting after a breed right now.', dip: 'No pet can take a dip right now: a dip needs a pet resting after a breed, one dip per cooldown.', quest: 'No Mythic pets in this wallet.', all: '' }[st.show];
+      el.innerHTML = h + '<p class="small muted">' + esc(none) + '</p>'; bind(el); return; }
+    if (st.show === 'dip' && dipCost) h += '<p class="small">🛁 ' + fmt(list.length) + ' pet' + (list.length === 1 ? '' : 's') + ' can dip, ' + dipCost + ' XCPETS each. A dip cuts the cooldown left in half.</p>';
+    h += '<div class="qc-wrap"><table class="qc-tab"><thead><tr><th>Pet</th><th><button type="button" class="qc-th" id="qcCd" title="Sort by breed cooldown left (tap again to flip)">Breed' + arrow + '</button></th><th>Breeds left</th><th>Quest</th></tr></thead><tbody>' + show.map(function (r, i) { var p = r.p, t = r.t;
+        return '<tr><td class="qc-pet"><canvas width="32" height="32" data-qc="' + i + '" aria-hidden="true"></canvas><span><a href="pet.html?id=' + p.id + '">#' + p.id + ' ' + esc(p.name || '') + '</a>' + (R.isMythic(p) ? ' <span class="qc-m">MYTHIC</span>' : '') + '<small>' + esc(spName(p)) + (R.isMythic(p) ? '' : ' · ' + esc(rareWord(p))) + '</small></span></td><td>' + cell(t.breed, t.bWhy) + dipBtn(w, p, b, t) + '</td><td>' + (t.left ? t.left.left + ' of ' + t.left.cap : '—') + '</td><td>' + cell(t.quest, t.qWhy) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    var hidN = st.show === 'all' ? 0 : pets.length - list.length;
+    h += '<p class="small muted">Showing ' + fmt(show.length) + ' of ' + fmt(list.length) + (st.show === 'all' ? ' pets' : ' (' + SHOWS[st.show].replace(/^🛁 /, '').toLowerCase() + ')') + (hidN ? '; ' + fmt(hidN) + ' other pets hidden by Show' : '') + '. Discarded pets are never listed.' + (st.more && list.length > ALL_MAX ? ' Change Sort to see others.' : '') + '</p>' +
+      (list.length > PAGE ? '<button type="button" class="q" id="qcAll">' + (st.more ? 'Show only the first ' + PAGE : 'Show ' + (list.length > ALL_MAX ? 'the first ' + fmt(ALL_MAX) : 'all ' + fmt(list.length))) + '</button>' : '');
     el.innerHTML = h;
+    var M = window.V2Matchmaker; Array.prototype.forEach.call(el.querySelectorAll('canvas[data-qc]'), function (c) { var r = show[+c.getAttribute('data-qc')]; if (r && M && M.sprite) M.sprite(c, r.p, w); });
     if (!jumped && location.hash === '#myCooldowns') { jumped = true; el.scrollIntoView({ block: 'start' }); } /* from the Today card's "ready now" line on play.html */
-    var s = $('qcSort'); if (s) s.onchange = function () { st.sort = s.value; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} paint(true); };
-    var m = $('qcAll'); if (m) m.onclick = function () { st.all = !st.all; paint(true); };
+    bind(el); }
+  function bind(el) {
+    var s = /** @type {HTMLSelectElement} */ ($('qcSort')); if (s) s.onchange = function () { st.sort = s.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} s.blur(); paint(true); };
+    var f = /** @type {HTMLSelectElement} */ ($('qcShow')); if (f) f.onchange = function () { st.show = f.value; st.more = false; try { localStorage.setItem('xcpets-cooldowns-show', st.show); } catch (e) {} f.blur(); paint(true); };
+    var c = $('qcCd'); if (c) c.onclick = function () { st.sort = st.sort === 'cdHigh' ? 'cdLow' : 'cdHigh'; try { localStorage.setItem('xcpets-cooldowns-sort', st.sort); } catch (e) {} paint(true); };
+    var m = $('qcAll'); if (m) m.onclick = function () { st.more = !st.more; paint(true); };
     Array.prototype.forEach.call(el.querySelectorAll('.qc-dip'), function (d) { d.onclick = function () { dipGo(+d.getAttribute('data-dip')); }; }); }
   function css() { if ($('qcCss') || !document.head) return; var s = document.createElement('style'); s.id = 'qcCss'; s.textContent =
     '.qc-dip{display:block;margin-top:4px;min-height:36px;padding:6px 8px;font:9px/1.3 "Press Start 2P",monospace;background:#4fe0ff;color:#06202a;border:2px solid #1a0d1f;border-radius:6px;box-shadow:2px 2px 0 #1a0d1f;cursor:pointer}.qc-dip:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #1a0d1f}.qc-dipped{display:block;color:#1e90c8;font-weight:700}' +
@@ -127,6 +172,8 @@
     '.qc-sh{background:rgba(79,157,255,.12);padding:3px 5px;border-left:3px solid #4f9dff}.qc-cool{margin:14px 0;padding:10px;border:3px solid #1a0d1f;background:#fff4d6;color:#2b1928;box-shadow:4px 4px 0 #1a0d1f}.qc-h{margin:0 0 6px;font-family:"Press Start 2P",monospace;font-size:12px}' +
     '.qc-wrap{overflow-x:auto;margin:8px 0}.qc-tab{border-collapse:collapse;width:100%;font-size:12px}.qc-tab th,.qc-tab td{border-bottom:1px solid rgba(0,0,0,.2);padding:5px 6px;text-align:left;vertical-align:top}' +
     '.qc-tab td small{display:block;font-size:10px;opacity:.75}.qc-tab a{color:inherit;font-weight:700}.qc-ok{color:#11772a;font-weight:700}.qc-no{opacity:.6}.qc-m{font-size:9px;background:#1a0d1f;color:#ffd84a;padding:1px 3px}' +
+    '.qc-bar{display:flex;flex-wrap:wrap;gap:6px 12px;margin:4px 0}.qc-bar select{min-height:32px;font-size:12px}.qc-pet{display:flex;gap:6px;align-items:flex-start}.qc-pet canvas{width:32px;height:32px;flex:none;image-rendering:pixelated}' +
+    '.qc-th{all:unset;cursor:pointer;font-weight:700;text-decoration:underline dotted}.qc-th:focus-visible{outline:2px solid #4fe0ff}' +
     '@media (max-width:480px){.qc-tab th:nth-child(3),.qc-tab td:nth-child(3){display:none}.qc-tab{font-size:11px}}';
     document.head.appendChild(s); }
   css();
