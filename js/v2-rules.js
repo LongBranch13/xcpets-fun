@@ -5922,7 +5922,7 @@
    *            called off like any other (nothing eaten, GAP BACK). The page blocks burns that would do that while it waits.
    *  REFUND    from the same block ANY called-off unleash (picked or not) puts its XCPETS into the sender's Pantry, like the safety net does for a
    *            refused burn (Jake, Dec 2 2026): an unleash is never a burn for nothing. */
-  var ACTIVATE_MG_PICK_BLOCK = null; /* <<< PICK THE MEAL GATE: set by the daily rules bundle. null = off */
+  var ACTIVATE_MG_PICK_BLOCK = 979530; /* <<< PICK THE MEAL GATE: set by the daily rules bundle (Dec 10 2026). null = off */
   function mgPickOn(b) { return ACTIVATE_MG_PICK_BLOCK != null && b != null && b >= ACTIVATE_MG_PICK_BLOCK && mgSafeOn(b); }
   function _setMgPickActivation(b) { ACTIVATE_MG_PICK_BLOCK = b == null ? null : Number(b); }
   function isMythicPet(p) { return !!(p && (p.stage === 5 || p.mythicCare || p.ascended) && isMythic(p)); }
