@@ -34,8 +34,9 @@ export function events(d) {
   seats.filter((s) => !s.won).forEach((s) => {
     const left = 21 - Math.max(s.n, filled), first = s.n === 1;
     out.push({ key: "pantheon-" + s.n + "-" + (s.tx || ""), block: s.block || 0, petId: s.petId,
-      text: (first ? "\u{1F315}⚡ THE FIRST GOD HAS RISEN!! ⚡\u{1F315}\n" : "\u{1F315}⚡ A NEW GOD HAS RISEN!! ⚡\u{1F315}\n") + label(pet(s.petId), s.petId, s.name) +
-        " was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. It now sits on SEAT " + rn(s.n) + " of XXI: " + seatTitle(s.n) + ". \u{1F451}\n" +
+      text: (s.late ? "\u{1F315}\u{1F451} A GOD TAKES ITS THRONE!! \u{1F451}\u{1F315}\n" + label(pet(s.petId), s.petId, s.name) + " rose as a Mythic God but waited with no seat. The old one-seat-per-player rule is GONE, and it now sits on SEAT " + rn(s.n) + " of XXI: " + seatTitle(s.n) + ". \u{1F451}\n"
+        : (first ? "\u{1F315}⚡ THE FIRST GOD HAS RISEN!! ⚡\u{1F315}\n" : "\u{1F315}⚡ A NEW GOD HAS RISEN!! ⚡\u{1F315}\n") + label(pet(s.petId), s.petId, s.name) +
+        " was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. It now sits on SEAT " + rn(s.n) + " of XXI: " + seatTitle(s.n) + ". \u{1F451}\n") +
         (left > 0 ? left + " throne" + (left === 1 ? "" : "s") + " left. Who is next? \u{1F440}" : "EVERY THRONE IS FULL. From now on a God must FIGHT for a seat. ⚔️") + "\n" + url(s.n) });
   });
   /* seat battles */
