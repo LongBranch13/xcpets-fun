@@ -22,7 +22,7 @@ if (typeof module === 'object' && module.exports) module.exports = { burnTotal: 
    * the candle chart is an xcp.fun feature (XCPFUN_API), not a Core endpoint. */
   var CF=window.XCPETS_CONFIG||{}, XCPFUN_API=CF.xcpfunApi||"https://api.xcp.fun/v2";
   function j(u,ms){var c=window.AbortController?new AbortController():null,t=setTimeout(function(){c&&c.abort()},ms||9000);
-    return fetch(u,c?{signal:c.signal}:{}).then(function(r){clearTimeout(t);if(!r.ok)throw r.status;return r.json()});}
+    return fetch(u,c?{signal:c.signal}:{}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(v){clearTimeout(t);return v},function(e){clearTimeout(t);throw e});} /* stalled body (Dec 7 2026): the limit runs until the body is read */
   function node(p){return CF.coreFetch(p,9000).then(function(r){if(!r.ok)throw r.status;return r.json()});}
   function fmt(q){return Math.round(q/1e8).toLocaleString("en-US");}
   function px(v){return v>=0.001?v.toFixed(6):v>=0.00001?v.toFixed(8):v.toExponential(2);}

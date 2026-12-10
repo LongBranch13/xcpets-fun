@@ -34,7 +34,8 @@
   function getJson(url, ms) {
     var ctl = W.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function () { ctl.abort(); }, ms || 12000) : 0;
     return fetch(url, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined }).then(function (r) {
-      clearTimeout(t); if (r.status === 404) return null; if (!r.ok) throw new Error(url + ' ' + r.status); return r.json();
+      if (r.status === 404) { clearTimeout(t); return null; } if (!r.ok) { clearTimeout(t); throw new Error(url + ' ' + r.status); }
+      return r.json().then(function (v) { clearTimeout(t); return v; }, function (e) { clearTimeout(t); throw e; }); /* stalled body (Dec 7 2026): the limit runs until the body is read */
     }, function (e) { clearTimeout(t); throw e; });
   }
   /* The Counterparty read API: the game's own cache first, then the public Core node. */

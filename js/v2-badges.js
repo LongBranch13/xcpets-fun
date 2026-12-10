@@ -161,7 +161,7 @@
   function readBases() { var C = root.XCPETS_CONFIG || {}, L = (C.read && C.read.length) ? C.read : ['https://node.xcpets.fun/v2', 'https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
     return L.map(function (u) { u = String(u || '').replace(/\/+$/, ''); return !u || /xcp\.fun/i.test(u) ? '' : /\/v2$/.test(u) ? u : u + '/v2'; }).filter(Boolean); }
   function getJson(url) { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 9000) : 0;
-    return fetch(url, ac ? { signal: ac.signal } : undefined).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+    return fetch(url, ac ? { signal: ac.signal } : undefined).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (v) { clearTimeout(tm); return v; }, function (e) { clearTimeout(tm); throw e; }); } /* stalled body (Dec 7 2026): the limit runs until the body is read */
   function loadBackers() { if (backers || bTried || typeof fetch !== 'function') return; bTried = true; var bs = readBases(), path = '/assets/' + encodeURIComponent(BACKER_ASSET) + '/balances?limit=1000';
     (function on(i) { if (i >= bs.length) return; getJson(bs[i] + path).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('no balance list'); var b = backersFrom(j.result);
         backers = b; memo.w = null; last = null; try { localStorage.setItem(BKEY, JSON.stringify({ at: Date.now(), b: b })); } catch (e) {} paint(); }).catch(function () { on(i + 1); }); })(0); }

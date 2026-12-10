@@ -97,8 +97,16 @@ const SEED = `() => {
       if (!document.querySelector('#dzModal [data-sl]')) return { rows: [], spare: {}, worn: [], row: '', err: 'drawer did not open (ready ' + (V2Dress.ready && V2Dress.ready()) + ', pet ' + !!V2UI.world().byId[a.id] + ')' };
       let dz = document.getElementById('dzModal'), ex = dz && dz.querySelector('[data-exp="' + a.slot + '"]');
       if (ex && ex.getAttribute('aria-expanded') !== 'true') { ex.click(); await wait(400); dz = document.getElementById('dzModal'); }
-      const rows = [].slice.call(dz.querySelectorAll('[data-try^="' + a.slot + '|"]')).map(e => { const t = e.innerText.replace(/\s+/g, ' '), m = / ×(\d+)/.exec(t); return { id: e.getAttribute('data-try').split('|')[1], text: t, n: m ? +m[1] : 1 }; });
-      const w = V2UI.world(), spare = {}; (w.itemList || []).forEach(g => { if (g.owner === V2UI.ME && g.on == null) spare[g.item] = (spare[g.item] || 0) + 1; });
+      /* Dec 9 2026 (PR 650 CI: 'Gold aviators ×2 vs 1' right after Wear): the drawer repaints a moment after the world changes, so read
+       * it again until its counts settle (5 s at most); a drawer that never repaints still fails below */
+      let rows, w, spare;
+      for (let k = 0; k < 20; k++) {
+        dz = document.getElementById('dzModal');
+        rows = [].slice.call(dz.querySelectorAll('[data-try^="' + a.slot + '|"]')).map(e => { const t = e.innerText.replace(/\s+/g, ' '), m = / ×(\d+)/.exec(t); return { id: e.getAttribute('data-try').split('|')[1], text: t, n: m ? +m[1] : 1 }; });
+        w = V2UI.world(); spare = {}; (w.itemList || []).forEach(g => { if (g.owner === V2UI.ME && g.on == null) spare[g.item] = (spare[g.item] || 0) + 1; });
+        if (rows.every(r => r.n === (spare[r.id] || 0) || (spare[r.id] == null && r.n === 1))) break;
+        await wait(250);
+      }
       const row = dz.querySelector('[data-sl="' + a.slot + '"]');
       return { rows, spare, worn: V2Rules.wornOf(w, a.id).map(x => x.slot + ':' + x.item), row: row ? row.innerText.replace(/\s+/g, ' ') : '' };
     }, { id, slot });

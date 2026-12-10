@@ -30,7 +30,11 @@ const dmgOf = (w, pid) => V.wornOf(w, pid).reduce((s, g) => s + 1 + 2 * (g.tier 
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 /* the wallet with the most spare pieces */
 const spare = {}; Object.keys(w0.items).forEach(k => { const g = w0.items[k]; if (g.owner && g.on == null && g.bag == null) spare[g.owner] = (spare[g.owner] || 0) + 1; });
-const me = Object.keys(spare).sort((a, b) => spare[b] - spare[a])[0];
+/* Dec 7 2026: whole-wallet Gear up leaves out pets that die within GEARUP_AHEAD blocks and discarded pets (ACTIVATE_GEARUP_LIVE_BLOCK; before
+ * it, at a day line, G Money's gear up dressed 7,592 starving hatchlings and a second burn was needed). The scenario runs with that rule on, and
+ * the wallet is the one (of the 8 biggest stashes) whose gear up still has the most to do. */
+const gl0 = V.gearUpLiveGate(); V._setGearUpLive(nb);
+const me = Object.keys(spare).sort((a, b) => spare[b] - spare[a]).slice(0, 8).map(a => [a, V.gearUpMoves(w0, a, null, nb).length]).sort((x, y) => y[1] - x[1])[0][0];
 ok(!!me && spare[me] > 50, 'test wallet ' + (me || '').slice(0, 10) + '… has ' + spare[me] + ' pieces in its stash');
 const gate0 = V.forgeGate(); V._setGearForge(nb);
 const gp = V.forgePreview(w0, me, 'gearup', [], nb), pets = Array.from(new Set(gp.moves.map(m => m.petId)));
@@ -40,5 +44,5 @@ ok(pets.every(id => dmgOf(wG, id) >= dmgOf(w0, id)) && pets.some(id => dmgOf(wG,
 /* a second gear up right after: tools/gear-forge-gearup-twice-test.js (one more 40 s replay of this wallet's gear up) */
 ok(/nothing|already/.test(V.sendBlock(wG, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a gear up that would do nothing is blocked');
 ok(!V.sendBlock(w0, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }), 'pre-sign: a useful gear up goes through');
-V._setGearForge(gate0);
+V._setGearForge(gate0); V._setGearUpLive(gl0);
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

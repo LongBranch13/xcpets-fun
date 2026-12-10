@@ -1,9 +1,8 @@
 {
  "_about": "Deliberate gaps in the manual (tools/manual-coverage-test.js). \"skip: <why>\" or \"later YYYY-MM-DD: <what>\" (fails after the date).",
  "codes": {
-  "hatchs": "later 2026-12-08: Season eggs (pet:hatchs[:N]) open with Season 1 at block 979,058; add the row to rules.html #codes once it is live",
   "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)",
-  "mz": "skip: held, ACTIVATE_MEATZ_BLOCK is null; Meat Zombies (pet:mz) launch with the Eternal War in PR 555, which adds the rules.html #codes row then"
+   "mz": "skip: held, ACTIVATE_MEATZ_BLOCK is null; Meat Zombies (pet:mz) launch with the Eternal War in PR 555, which adds the rules.html #codes row then"
  },
  "prices": {
   "sd": "skip: retired arena mode (V.RETIRED_ACTIONS), listed in rules.html#retired",
