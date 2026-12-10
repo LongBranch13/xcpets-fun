@@ -102,9 +102,12 @@ const SEED = `() => {
       let rows, w, spare;
       for (let k = 0; k < 20; k++) {
         dz = document.getElementById('dzModal');
+        /* Dec 10 2026 (PR 660 CI: '0 rows' right after Wear, ~1 run in 3): the repaint can land with the slot folded again or not yet filled,
+         * and an empty list passed the settle check below ([].every is true), so unfold it again and never call an empty list settled */
+        ex = dz && dz.querySelector('[data-exp="' + a.slot + '"]'); if (ex && ex.getAttribute('aria-expanded') !== 'true') { ex.click(); await wait(400); dz = document.getElementById('dzModal'); }
         rows = [].slice.call(dz.querySelectorAll('[data-try^="' + a.slot + '|"]')).map(e => { const t = e.innerText.replace(/\s+/g, ' '), m = / ×(\d+)/.exec(t); return { id: e.getAttribute('data-try').split('|')[1], text: t, n: m ? +m[1] : 1 }; });
         w = V2UI.world(); spare = {}; (w.itemList || []).forEach(g => { if (g.owner === V2UI.ME && g.on == null) spare[g.item] = (spare[g.item] || 0) + 1; });
-        if (rows.every(r => r.n === (spare[r.id] || 0) || (spare[r.id] == null && r.n === 1))) break;
+        if (rows.length && rows.every(r => r.n === (spare[r.id] || 0) || (spare[r.id] == null && r.n === 1))) break;
         await wait(250);
       }
       const row = dz.querySelector('[data-sl="' + a.slot + '"]');

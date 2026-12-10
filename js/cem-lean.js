@@ -16,7 +16,7 @@
  * here on Dec 7 2026. */
 (function () {
   'use strict';
-  var L = window.XcpLean, $ = function (id) { return document.getElementById(id); }, root = null, cur = null, home = null, req = { crypt: 0, graves: 0, screen: 0, hunt: 0, hunters: 0 };
+  var L = window.XcpLean, $ = function (id) { return document.getElementById(id); }, root = null, cur = null, home = null, req = { crypt: 0, graves: 0, screen: 0, hunt: 0, hunters: 0, meals: 0 };
   var TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'], TC = ['#b9c2b0', '#5fd068', '#4aa8ff', '#ffb02e'], TK = ['C', 'U', 'R', 'L'];
   var CLASSIC = (document.body && document.body.getAttribute('data-classic')) || 'cemetery-classic.html'; /* the old page, for what this one does not do yet */
   var BIG_BURN = 1000; /* XCPETS: a second tap, as on every page (Dec 3 2026 overspend standard) */
@@ -207,6 +207,29 @@
     }
     more(); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+  /* PICK THE MEAL (Evan's idea, Dec 9 2026): my Mythics this zombie can be told to eat, strongest first; tap one -> pet:unleash:Z:M */
+  function mealPick(Z) {
+    var z = Z.zombie, box = $('clMeals'); if (!box) return; var page = 0, rows = [], my = ++req.meals, last = null;
+    box.hidden = false; box.innerHTML = '<h2 class="meme">🍽️ Pick its Mythic meal</h2><p class="muted">Lining up your Mythics…</p>';
+    function more() { L.place('cem', { view: 'meals', id: z.id, page: page }).then(function (j) { if (my !== req.meals || !$('clMeals')) return;
+      if (!j || !j.ok) { box.innerHTML = '<h2 class="meme">🍽️ Pick its Mythic meal</h2><p>⚠️ ' + esc((j && j.error) || 'The game server did not answer.') + '</p>'; return; }
+      last = j; rows = rows.concat(j.rows || []); paint(); }); }
+    function paint() {
+      box.innerHTML = '<h2 class="meme">🍽️ Pick its Mythic meal</h2><p class="small">Tap the Mythic ' + esc(petName(z)) + ' eats. Strongest first: a Mythic God rises from the eaten Mythic\'s own stats, so a stronger meal makes a stronger God. ' + xcp(last.cost) + ' for one burn.</p>' +
+        (rows.length ? '<div class="cl-fighters">' + rows.map(function (r) {
+          return '<button type="button" class="cl-fighter" data-meal="' + r.id + '"><canvas width="32" height="32" data-mpic="' + r.id + '"></canvas><b>' + esc(petName(r)) + '</b>' + tierChip(r.tier) +
+            '<span class="small">⚡' + fmt(r.power) + (r.safe ? ' · 🛡️ marked safe' : '') + '</span></button>'; }).join('') + '</div>'
+          : '<p class="muted">None of your Mythics can be eaten right now (1 of 1s, tokenized, listed, on a quest, in a fight or in Cold Storage never are).</p>') +
+        (last.more ? '<p><button type="button" class="btn ghost" id="clMMore">More Mythics</button></p>' : '');
+      box.querySelectorAll('[data-meal]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var m = +b.getAttribute('data-meal'), r = rows.filter(function (x) { return x.id === m; })[0]; if (!r) return;
+        askPlan({ kind: 'unleash', id: z.id, 'with': m }, function (P) {
+          sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats your Mythic <b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') and is cured forever. ' + esc(petName(r)) + ' leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
+            warns: ['<b>' + esc(petName(r)) + '</b> will be eaten. Don\'t move, list, tokenize or send it on a quest for 6 blocks, or the unleash is called off: nothing is eaten and its XCPETS go back to your Pantry.', r.safe ? 'You marked it safe: naming it here wins over the mark.' : ''], done: function () { showZombie(z.id); } }); }); }; });
+      rows.forEach(function (r) { petPic(box.querySelector('[data-mpic="' + r.id + '"]'), r, false); });
+      var mm = /** @type {HTMLButtonElement} */ ($('clMMore')); if (mm) mm.onclick = function () { mm.disabled = true; page++; more(); };
+    }
+    more(); box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   /* the Road to Mythic God panel the game server drew with the old page's own js/v2-mg-road.js (its look comes from that file too) */
   function roadBox(html) { if (!html) return ''; funJs('road', function () { }); return '<section class="cl-card cl-road">' + html + '</section>'; }
   function crypt(quiet) {
@@ -364,7 +387,10 @@
       '<p>⚡<b class="cl-big">' + fmt(v.power) + '</b> power · ' + (v.times ? v.times.toFixed(2) + '× (top ' + v.cap + '×)' : '') + '</p>' +
       '<div class="cl-bar big"><i style="width:' + Math.round(h * 100) + '%"></i></div><p class="small">' + (v.mfed ? 'Mythic-fed: cured forever, never hungry.' : v.feral ? '😡 FERAL. Feed it now or it crumbles in ' + days(v.crumbleIn || 0) + '.' : 'Full for ' + days(v.hungerLeft || 0) + ' more.') + '</p></div></section>' +
       roadBox(Z.road) +
-      (Z.mine && Z.unleash ? '<section class="cl-card"><h2 class="meme">🌕 Unleash it</h2><p class="small">The first step on the Road to Mythic God. Six blocks after the burn it eats one of your ' + fmt(Z.unleash.edible) + ' Mythic' + (Z.unleash.edible === 1 ? '' : 's') + ', picked by that block\'s hash (you don\'t choose which), and is cured forever. The eaten Mythic leaves a violet grave.</p><button type="button" class="btn" id="clUnleash">🌕 Unleash · ' + xcp(Z.unleash.cost) + '</button></section>' : '') +
+      (Z.mine && Z.unleash ? (Z.unleash.pick ? /* PICK THE MEAL (Evan, Dec 9 2026): name the Mythic, one burn */
+        '<section class="cl-card"><h2 class="meme">🌕 Unleash it</h2><p class="small">The first step on the Road to Mythic God. Pick which of your ' + fmt(Z.unleash.pickable) + ' Mythic' + (Z.unleash.pickable === 1 ? '' : 's') + ' it eats: six blocks after the burn it eats exactly that one and is cured forever. The eaten Mythic leaves a violet grave, and a God can rise from it.</p><button type="button" class="btn" id="clMealPick">🍽️ Pick the Mythic it eats</button>' +
+        (Z.unleash.edible ? ' <button type="button" class="btn ghost" id="clUnleash">🎲 Let the block hash pick · ' + xcp(Z.unleash.cost) + '</button>' : '') + '</section><section class="cl-card" id="clMeals" hidden></section>'
+        : '<section class="cl-card"><h2 class="meme">🌕 Unleash it</h2><p class="small">The first step on the Road to Mythic God. Six blocks after the burn it eats one of your ' + fmt(Z.unleash.edible) + ' Mythic' + (Z.unleash.edible === 1 ? '' : 's') + ', picked by that block\'s hash (you don\'t choose which), and is cured forever. The eaten Mythic leaves a violet grave.</p><button type="button" class="btn" id="clUnleash">🌕 Unleash · ' + xcp(Z.unleash.cost) + '</button></section>') : '') +
       (!Z.mine ? '<section class="cl-card"><p>This zombie belongs to ' + esc(short(z.owner)) + '.</p>' +
         (Z.huntable === undefined ? '<p class="small muted">Hunts are on the <a href="' + CLASSIC + '">classic Cemetery</a> until the game server is updated.</p>' : /* an older game server sends no hunt fields */
         Z.huntable ? '<p class="small">It is FERAL: anyone can hunt it. If your pet wins, the zombie becomes yours.</p><button type="button" class="btn cl-red" id="clHunt1">⚔️ Hunt it · ' + xcp(Z.huntCost) + '</button>'
@@ -380,7 +406,8 @@
     petPic($('clZpic'), z, true);
     if (!Z.mine) { var hb = /** @type {HTMLButtonElement} */ ($('clHunt1')); if (hb) hb.onclick = function () { hb.disabled = true; huntPick(Z); }; return; }
     if ($('clUnleash')) $('clUnleash').onclick = function () { askPlan({ kind: 'unleash', id: z.id }, function (P) { sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats one of your ' + fmt(Z.unleash.edible) + ' Mythics, picked by the block hash, and is cured forever. The eaten Mythic leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
-      warns: ['One of your Mythics will be eaten, and you don\'t choose which. Move or use any Mythic you want to keep first.'], done: function () { showZombie(z.id); } }); }); };
+      warns: ['One of your Mythics will be eaten, and you don\'t choose which.' + (Z.unleash.pick ? ' Use "Pick the Mythic it eats" to choose.' : ' Move or use any Mythic you want to keep first.')], done: function () { showZombie(z.id); } }); }); };
+    var mp = /** @type {HTMLButtonElement} */ ($('clMealPick')); if (mp) mp.onclick = function () { mp.disabled = true; mealPick(Z); };
     root.querySelectorAll('[data-feed]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-feed'), cnt = [0, 0, 0, 0]; cnt[k] = 1;
       askPlan({ kind: 'zfeed', id: z.id, cnt: cnt.join('.') }, function (P) { sheet({ title: 'Feed ' + petName(z), what: 'Feed it <b>1 ' + TIERS[k] + '</b> from your discard pile (ripe first). Its hunger fills up again.', total: P.total, plans: P.plans, warns: [k === 3 ? 'This uses a Legendary pet. A Common fills the hunger just the same.' : ''], done: function () { showZombie(z.id); } }); }); }; });
     if (H && H.tiers.length) {
