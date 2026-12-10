@@ -589,12 +589,15 @@
   function presignMask(t) { return String(t || '').replace(/\b(bc1|tb1)[a-z0-9]{20,90}\b/gi, '<addr>').replace(/\bA\d{12,21}\b/g, '<token>').replace(/\d[\d,.]*/g, 'N').slice(0, 200); }
   function presignNote(plan, why) { try { var R = win.V2Rules, t = R && R.parseTag && plan && typeof plan.tag === 'string' ? R.parseTag(plan.tag) : null;
     if (typeof xcErr === 'function') xcErr('presign.' + (t && t.action ? String(t.action).replace(/[^a-z0-9]/gi, '') : 'other'), new Error(presignMask(why))); } catch (e) { } }
+  /* Dec 10 2026 (Evan: step 2 still refused after PR 544): V2Sales exports the token reader as V2Sales.tok.tokenAt, never V2Sales.tokenAt,
+   * so this read 'did not load' on every page and every tie stopped here. tokReader() takes the real export (the test loads js/v2-sales.js). */
+  function tokReader(S) { var f = S && S.tok && S.tok.tokenAt; if (typeof f !== 'function') f = S && S.tokenAt; return typeof f === 'function' ? f : null; }
   function tieIss(plan) { var R = win.V2Rules, S = win.V2Sales, t = null;
     try { t = plan && typeof plan.tag === 'string' && R && R.parseTag ? R.parseTag(plan.tag) : null; } catch (e) { t = null; }
     if (!t || t.action !== 'deed' || plan.issAsset === t.asset) return Promise.resolve(plan);
     var VS = mockState(); if (!(VS && VS.prod)) return Promise.resolve(plan);
-    if (!R.deedIssFields || !S || typeof S.tokenAt !== 'function') { var el = new Error('The token check did not load on this page, so this tie can not be checked. Nothing was signed. Reload the page.'); el.retry = false; return Promise.reject(el); }
-    return Promise.resolve(S.tokenAt(t.asset)).then(function (k) {
+    var tokenAt = tokReader(S); if (!R.deedIssFields || !tokenAt) { var el = new Error('The token check did not load on this page, so this tie can not be checked. Nothing was signed. Reload the page.'); el.retry = false; return Promise.reject(el); }
+    return Promise.resolve(tokenAt(t.asset)).then(function (k) {
       if (!k || !k.iss) { var e = new Error('Token ' + t.asset + ' is not confirmed on the chain yet, or the Counterparty servers did not answer. Nothing was signed. Wait for the next block, then press Retry.'); e.retry = true; e.unverified = true; throw e; }
       var f = R.deedIssFields(k.iss), o = {}; Object.keys(plan).forEach(function (x) { o[x] = plan[x]; }); Object.keys(f || {}).forEach(function (x) { o[x] = f[x]; }); return o; }); }
   function sendInner(plan, viewed, onTry, recheck) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err());
