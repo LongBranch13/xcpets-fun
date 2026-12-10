@@ -17,6 +17,7 @@ const b32 = n => n.toString(32).toUpperCase();
 const row = (b, src, amt, tag) => L.row(b, src, amt, tag);
 function W(rows, tip, o) { o = o || {}; const c = L.load(), V = c.V2Rules; V._setCemeteryActivation(GATE); V._setCemeteryPublic(GATE); V._setMythicUnleashActivation(GATE);
   V._setMgSafeActivation(GATE); V._setMgPickActivation(o.pick === undefined ? GATE : o.pick); V.MG.HOLD = 0;
+  V._setFeedRunsActivation(R + 300); V._setPantryActivation(R + 300); /* the Pantry (live since 977,265) for the called-off refund; well after the snapshot, before the scenario */
   const w = L.run(c, S, rows, tip, o.hashes); return { c, V, w }; }
 const logs = (w, b0, kind) => w.log.filter(e => e.block >= (b0 || 0) && (!kind || e.kind === kind));
 const rej = (w, b0, re) => logs(w, b0).filter(e => (e.kind === 'rejected' || e.kind === 'invalid') && (!re || re.test(e.msg)));
@@ -76,7 +77,18 @@ const T = MENU.find(id => id !== HASHED), OTHER = MENU.find(id => id !== T);
   const { w } = W([SEANCE, PICK(T), row(R + 441, SB, 1000, 'pet:quest:' + T + ':spam')], R + 450, { hashes: H() }), U = w.cem.mg.unleash[0];
   const away = w.byId[T].quest || logs(w, R + 441).some(e => e.kind !== 'rejected' && e.petId === T);
   if (away) ok(U.status === 'cancelled' && /picked Mythic/.test(U.why) && U.gapBack && MENU.every(id => !w.byId[id].mgDead), 'named Mythic away: unleash called off, nothing eaten, turn back (' + U.why + ')');
-  else ok(true, '(quest not accepted in this snapshot era; the call-off path is covered by the sendBlock checks)'); }
+  else ok(true, '(quest not accepted in this snapshot era; the call-off path is covered by the sendBlock checks)');
+  /* CALLED-OFF REFUND: never a burn for nothing (Jake's safety-net rule): the XCPETS go to the Pantry */
+  if (away) { const bal = w.pantry && w.pantry[SB] ? w.pantry[SB].bal : 0, before = W([SEANCE], R + 450, { hashes: H() }).w, b0 = before.pantry && before.pantry[SB] ? before.pantry[SB].bal : 0, ql = logs(w, R + 441).filter(e => e.kind === 'pantry' && e.src === SB && /quest/.test(e.msg || '')).length;
+    const back = logs(w, R + 446, 'pantry').filter(e => /Called-off unleash/.test(e.msg));
+    ok(V.pantryOn(R + 446) && back.length === 1 && U.refund === 100000 && back[0].rejectBack === 100000 && w.pantry[SB].bal >= 100000, 'called-off picked unleash: its XCPETS went to the Pantry (' + (back[0] && back[0].msg) + ')'); } }
+
+/* 6b. the refund also covers a plain (hash-pick) unleash called off from the gate; before the gate it stays as it always was */
+{ const all = (o) => W([SEANCE, UNL].concat(MENU.length <= 30 ? [] : []), R + 450, o); const quests = MENU.map((id, i) => row(R + 441, SB, 1000, 'pet:quest:' + id + ':spam'));
+  const on = W([SEANCE, UNL].concat(quests), R + 450, { hashes: H() }).w, off = W([SEANCE, UNL].concat(quests), R + 450, { pick: null, hashes: H() }).w, Uon = on.cem.mg.unleash[0], Uoff = off.cem.mg.unleash[0];
+  if (Uon.status === 'cancelled') { ok(Uon.refund === 100000, 'gate on: a called-off plain unleash is refunded to the Pantry (' + Uon.why + ')');
+    ok(Uoff.status === 'cancelled' && Uoff.refund === undefined && Uoff.paid === undefined, 'gate off: no refund, nothing stored (history unchanged)'); }
+  else ok(true, '(quests did not empty the menu in this snapshot era: ' + Uon.status + ')'); }
 
 /* 7. the page's list: safe-marked Mythics are still pickable */
 { const g = W([SEANCE, row(R + 430, SB, 0.00000001, 'pet:ms:' + b32(T))], R + 439, { hashes: H() }), V = g.V, L2 = V.mgPickable(g.w, SB, R + 440);

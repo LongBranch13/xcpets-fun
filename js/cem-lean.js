@@ -224,7 +224,7 @@
       box.querySelectorAll('[data-meal]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var m = +b.getAttribute('data-meal'), r = rows.filter(function (x) { return x.id === m; })[0]; if (!r) return;
         askPlan({ kind: 'unleash', id: z.id, 'with': m }, function (P) {
           sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats your Mythic <b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') and is cured forever. ' + esc(petName(r)) + ' leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
-            warns: ['<b>' + esc(petName(r)) + '</b> will be eaten. Don\'t move, list, tokenize or send it on a quest for 6 blocks, or the unleash is called off and its XCPETS are lost.', r.safe ? 'You marked it safe: naming it here wins over the mark.' : ''], done: function () { showZombie(z.id); } }); }); }; });
+            warns: ['<b>' + esc(petName(r)) + '</b> will be eaten. Don\'t move, list, tokenize or send it on a quest for 6 blocks, or the unleash is called off: nothing is eaten and its XCPETS go back to your Pantry.', r.safe ? 'You marked it safe: naming it here wins over the mark.' : ''], done: function () { showZombie(z.id); } }); }); }; });
       rows.forEach(function (r) { petPic(box.querySelector('[data-mpic="' + r.id + '"]'), r, false); });
       var mm = /** @type {HTMLButtonElement} */ ($('clMMore')); if (mm) mm.onclick = function () { mm.disabled = true; page++; more(); };
     }

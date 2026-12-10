@@ -5917,7 +5917,9 @@
    *  PICK      pet:unleash:Z:M (decimal ids), same price as a plain unleash. M must be a Mythic the unleash could eat today (mgEdibleWhy), except
    *            that the sender's own safe mark does not protect it: naming it is the choice. At the meal block (burn + 6) Z eats exactly M; no
    *            hash pick, no other Mythic. If M can't be eaten then (moved, listed, tokenized, on a quest, in a fight, dead...) the unleash is
-   *            called off like any other (nothing eaten, the burn stays burned, GAP BACK). The page blocks burns that would do that while it waits. */
+   *            called off like any other (nothing eaten, GAP BACK). The page blocks burns that would do that while it waits.
+   *  REFUND    from the same block ANY called-off unleash (picked or not) puts its XCPETS into the sender's Pantry, like the safety net does for a
+   *            refused burn (Jake, Dec 2 2026): an unleash is never a burn for nothing. */
   var ACTIVATE_MG_PICK_BLOCK = null; /* <<< PICK THE MEAL GATE: set by the daily rules bundle. null = off */
   function mgPickOn(b) { return ACTIVATE_MG_PICK_BLOCK != null && b != null && b >= ACTIVATE_MG_PICK_BLOCK && mgSafeOn(b); }
   function _setMgPickActivation(b) { ACTIVATE_MG_PICK_BLOCK = b == null ? null : Number(b); }
@@ -5957,7 +5959,7 @@
     if (below(w, amt, MG_COSTS.unleash, b)) return L(r, 'rejected', 'unleash: below cost ' + costAt(w, MG_COSTS.unleash, b));
     var pick = t.mythic != null && mgPickOn(b) ? t.mythic : null, why = mgUnleashWhy(w, Z, src, b, pick); if (why) return L(r, 'rejected', 'unleash: ' + why);
     var U = { n: M.unleash.length + 1, block: b, tx: r.tx_hash, src: src, zombie: Z.id, mealAt: b + MG.DELAY, status: 'waiting', pool: pick != null ? [pick] : mgEdible(w, src, b).map(function (p) { return p.id; }) };
-    if (pick != null) U.target = pick;
+    if (pick != null) U.target = pick; if (mgPickOn(b) && pantryOn(b)) U.paid = r8(amt); /* CALLED-OFF REFUND: kept so a call-off gives it back */
     if (mgSafeOn(b)) U.prevGap = M.byWallet[src] != null ? M.byWallet[src] : null; M.unleash.push(U); M.byWallet[src] = b; Z.zombie.unleash = U.n;
     if (pick != null) { var PM = w.byId[pick]; return L(r, 'unleash', '#' + Z.id + ' was UNLEASHED: at block ' + U.mealAt + ' it eats the Mythic #' + pick + (PM && PM.name ? ' ' + PM.name : '') + ', picked by its owner', { petId: Z.id, mythic: pick }); }
     return L(r, 'unleash', '#' + Z.id + ' was UNLEASHED: at block ' + U.mealAt + ' it eats one of ' + U.pool.length + ' Mythic' + (U.pool.length === 1 ? '' : 's') + ' of its owner, picked by that block\'s hash', { petId: Z.id }); }
@@ -5968,7 +5970,10 @@
       var pool = cz ? [] : U.target != null ? (mgEdibleWhy(w, w.byId[U.target], U.src, mb, true) ? [] : [w.byId[U.target]]) : mgEdible(w, U.src, mb); if (!cz && !pool.length) cz = U.target != null ? 'the picked Mythic #' + U.target + ' could not be eaten at the meal block' : 'no Mythic it could eat at the meal block';
       if (cz) { U.status = 'cancelled'; U.why = cz; if (Z && Z.zombie && Z.zombie.unleash === U.n) delete Z.zombie.unleash;
         if (mgSafeOn(mb) && U.prevGap !== undefined && M.byWallet[U.src] === U.block) { if (U.prevGap == null) delete M.byWallet[U.src]; else M.byWallet[U.src] = U.prevGap; U.gapBack = true; } /* GAP BACK */
-        w.log.push({ block: mb, tx: U.tx, kind: 'mgcancel', petId: U.zombie, msg: 'unleash of #' + U.zombie + ' called off (' + cz + '): nothing eaten' }); return; }
+        w.log.push({ block: mb, tx: U.tx, kind: 'mgcancel', petId: U.zombie, msg: 'unleash of #' + U.zombie + ' called off (' + cz + '): nothing eaten' });
+        if (U.paid >= 1e-8 && pantryOn(mb)) { var KP = pantryRec(w, U.src), back = r8(U.paid); if (w.pantryDay == null) w.pantryDay = day(mb); KP.bal = r8(KP.bal + back); KP.back = r8((KP.back || 0) + back); U.refund = back; /* CALLED-OFF REFUND (from ACTIVATE_MG_PICK_BLOCK, the safety net's rule): a burn for nothing goes to the Pantry */
+          w.log.push({ block: mb, tx: U.tx, kind: 'pantry', msg: 'Called-off unleash: its ' + back + ' XCPETS went into your Pantry to feed your pets (balance ' + KP.bal + ')', src: U.src, rejectBack: back, pantry: { op: 'back', n: 0, bal: KP.bal, list: KP.ids.length } }); }
+        return; }
       var k = U.target != null ? 0 : parseInt(sha(bh + ':' + Z.id + ':mg-meal').slice(0, 8), 16) % pool.length, E = pool[k], z = Z.zombie, took = {}; /* PICK THE MEAL: the named Mythic, no hash pick */
       E.mgDead = { block: mb, by: Z.id, tx: U.tx, n: U.n, owner: E.owner }; E.pledge = null; liveAt(w, E, mb);
       CEM_STATS.forEach(function (s) { var v = cemR6((E.stats[s] || 0) * MG.FED_SHARE); took[s] = v; z.bonus[s] = cemR6((z.bonus[s] || 0) + v); });
@@ -6033,9 +6038,9 @@
     if (t.action === 'mgsafe' && t.un) return null;
     var moveZ = /^(give|gives|swap|deed|ad|rug|resurrect|rpl|rplg|fight|accept|sd|tt|join)$/.test(t.action), moveM = moveZ || t.action === 'quest' || t.action === 'qparty' || t.action === 'mgsafe';
     for (var i = 0; i < W.length; i++) { var U = W[i];
-      if (moveZ && ids.indexOf(U.zombie) >= 0) return '#' + U.zombie + ' is unleashed and eats at block ' + U.mealAt + ': wait until then, or the unleash is called off and its XCPETS are lost';
+      if (moveZ && ids.indexOf(U.zombie) >= 0) return '#' + U.zombie + ' is unleashed and eats at block ' + U.mealAt + ': wait until then, or the unleash is called off' + (mgPickOn(b) ? ' (its XCPETS go back to your Pantry, nothing is eaten)' : ' and its XCPETS are lost');
       if (!moveM || (U.target != null && t.action === 'mgsafe')) continue; var pool = U.target != null ? (mgEdibleWhy(w, w.byId[U.target], me, U.mealAt, true) ? [] : [w.byId[U.target]]) : mgEdible(w, me, U.mealAt), hit = pool.filter(function (p) { return ids.indexOf(p.id) >= 0; });
-      if (hit.length && hit.length >= pool.length) return 'this would leave #' + U.zombie + ' (unleashed, eats at block ' + U.mealAt + ') no Mythic to eat, so the unleash would be called off and its XCPETS lost. Wait until block ' + U.mealAt; }
+      if (hit.length && hit.length >= pool.length) return 'this would leave #' + U.zombie + ' (unleashed, eats at block ' + U.mealAt + ') no Mythic to eat, so the unleash would be called off' + (mgPickOn(b) ? ' (its XCPETS go back to your Pantry, nothing is eaten)' : ' and its XCPETS lost') + '. Wait until block ' + U.mealAt; }
     return null; }
   function mgSendWhy(w, t, me, b, pend) { if (!mgOn(b)) return 'Mythic Gods open at block ' + (ACTIVATE_MYTHIC_UNLEASH_BLOCK == null ? '(not set yet)' : ACTIVATE_MYTHIC_UNLEASH_BLOCK);
     if ((pend || []).some(function (q) { return q !== t && q.action === 'unleash'; })) return 'an unleash burn is still waiting to confirm';
