@@ -10,3 +10,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: node tools/tieprobe.js bc1pfvkpmllr7mtn5uazqxumwp39h2ny3c8l6fmrgvjv2cqn5wlpt7hssf3gqd
+      - run: node -e "fetch('https://node.xcpets.fun/xp/v1/health?cb=' + Date.now()).then(r => r.text()).then(t => console.log(t.slice(0, 5000)))"
