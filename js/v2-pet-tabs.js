@@ -35,7 +35,7 @@
     var box = $(id.slice(1)); if (!box) return []; if (id === '@hist') box = box.closest('.scrollx') || box;
     var h = box.previousElementSibling, out = [box]; if (h && /^H2$/.test(h.tagName)) out.unshift(h); return out; }
   function shown(el) { return !el.hidden && el.style.display !== 'none' && (el.textContent || '').trim().length > 0; }
-  function select(k, focus) { cur = k; try { sessionStorage.setItem('xcpets-pettab', k); } catch (e) { }
+  function select(k, focus) { cur = k; var tg = $('ptTokGo'); if (tg && k === 'token') tg.hidden = true; try { sessionStorage.setItem('xcpets-pettab', k); } catch (e) { }
     TABS.forEach(function (t) { var b = bar.querySelector('[data-pt="' + t.k + '"]'), on = t.k === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; panes[t.k].hidden = !on; if (on && focus) b.focus(); }); }
   function gather() { var page = $('page'), wrap = page && page.querySelector('.pcard-wrap'); if (!wrap || page.style.display === 'none') return;
     css(); if (!bar) { bar = d.createElement('div'); bar.id = 'ptTabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Pet details');
@@ -50,7 +50,15 @@
       var lab = label(t, pn); if (tb.textContent !== lab) tb.textContent = lab; });
     var ok = function (k) { var b = k && bar.querySelector('[data-pt="' + k + '"]'); return b && !b.hidden; };
     if (!ok(cur)) { var first = TABS.filter(function (t) { return ok(t.k); })[0]; if (first) select(first.k); } else if (panes[cur].hidden) select(cur);
-    hashJump(); paintDock(); }
+    tokGo(); hashJump(); paintDock(); }
+  /* tok-go (Dec 11 2026, Jacob on a computer couldn't find Tokenize): the steps used to sit right on the long pet page; since the tabs they
+   * wait behind the Token tab while Quests or Gear opens first. When the owner can press step 1 or 2, one plain button above the tabs says so. */
+  function tokGo() { var live = panes.token && panes.token.querySelector('#pcTokMint:not([disabled]),#pcTokTie:not([disabled])'), g = $('ptTokGo');
+    if (!live || cur === 'token') { if (g) g.hidden = true; return; }
+    if (!g) { var nb = d.createElement('button'); nb.type = 'button'; g = nb; g.id = 'ptTokGo'; g.className = 'btn';
+      g.style.cssText = 'display:block;margin:12px 0 0;font:700 14px/1.2 inherit;font-family:inherit;min-height:40px;padding:8px 14px;border:2px solid #000;border-radius:10px;background:#ffd23f;color:#16141f;cursor:pointer';
+      g.onclick = function () { select('token'); g.hidden = true; bar.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; bar.parentNode.insertBefore(g, bar); }
+    var t = live.id === 'pcTokTie' ? '🔗 Token ready: tie it (step 2 of 2) →' : '🎟 Tokenize this pet →'; if (g.textContent !== t) g.textContent = t; g.hidden = false; }
   /* links like pet.html?id=7#pcQuests (the quick sheet's Quest tile) open the tab that holds that box */
   var jumped = false;
   function hashJump() { if (jumped || !location.hash) return; var el = null; try { el = d.querySelector(location.hash); } catch (e) { } if (!el) return;

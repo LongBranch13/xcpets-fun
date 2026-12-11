@@ -57,6 +57,13 @@ function chromium() { for (const m of [process.env.PW, 'playwright-core', 'playw
     const tabs = await pg.evaluate(() => [...document.querySelectorAll('#ptTabs button')].filter(b => !b.hidden).map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent, on: r.left >= 0 && r.right <= innerWidth + 1 && r.width > 0 }; }));
     ok(tabs.length >= 5 && tabs.every(t => t.on), 'pet page: every tab is on screen at phone width', JSON.stringify(tabs));
     ok(tabs.some(t => /Tokenize/.test(t.t)), 'pet page: the Token tab says Tokenize while a step button waits in it', tabs.map(t => t.t).join(' | '));
+    const go = await pg.evaluate(() => { const g = document.getElementById('ptTokGo'); return g && !g.hidden ? g.textContent : ''; });
+    ok(/Tokenize this pet/.test(go), 'pet page: a Tokenize button shows above the tabs while another tab is open', go);
+    await pg.click('#ptTokGo'); await pg.waitForTimeout(200);
+    const open = await pg.evaluate(() => [!document.getElementById('ptPane-token').hidden, document.getElementById('ptTokGo').hidden]);
+    ok(open[0] && open[1], 'pet page: pressing it opens the Token tab (and the button goes)', JSON.stringify(open));
+    await pg.evaluate(() => { document.getElementById('pcTokMint').disabled = true; V2PetTabs.select('quests'); }); await pg.waitForTimeout(1800);
+    ok(await pg.evaluate(() => { const g = document.getElementById('ptTokGo'); return !g || g.hidden; }), 'pet page: no Tokenize button when the step cannot be pressed (view only / not the owner)');
     await pg.evaluate(() => { document.getElementById('pcTok').innerHTML = '<div>🎟 Tied!</div>'; }); await pg.waitForTimeout(1800);
     const t2 = await pg.evaluate(() => [...document.querySelectorAll('#ptTabs button')].map(b => b.textContent));
     ok(t2.includes('🎟 Token') && !t2.some(t => /Tokenize/.test(t)), 'pet page: a tied pet\'s tab goes back to Token', t2.join(' | '));
