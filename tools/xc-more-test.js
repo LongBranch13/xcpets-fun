@@ -18,9 +18,9 @@ const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && /js\/v2-dock
 const miss = pages.filter(f => !/<script src="js\/xc-more\.js\?v=0000000000"/.test(rd(f)));
 ok(pages.length > 20 && !miss.length, 'every game page (' + pages.length + ') loads js/xc-more.js', miss.join(', '));
 
-function chromium() { try { return require('playwright').chromium; } catch (e) { return null; } }
+function chromium() { for (const m of [process.env.PW, 'playwright-core', 'playwright']) { if (!m) continue; try { return require(m).chromium; } catch (e) { } } return null; }
 (async () => {
-  const C = chromium(); if (!C) { console.log('skip browser part: playwright missing'); return done(); }
+  const C = chromium(); if (!C) { ok(false, 'playwright is available (run with NODE_PATH=/opt/node-tools/node_modules)'); return done(); }
   const PAGE = '<!doctype html><html><head><meta name="viewport" content="width=device-width">' +
     '<style>body{margin:0;font:14px sans-serif}.row{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.row button{flex:0 0 auto;width:120px;height:36px}</style>' +
     '<script src="/js/xc-more.js"></script></head><body>' +
@@ -36,7 +36,7 @@ function chromium() { try { return require('playwright').chromium; } catch (e) {
     const f = path.join(ROOT, u); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
     r.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' }); fs.createReadStream(f).pipe(r); }).listen(0, '127.0.0.1');
   await new Promise(r => srv.once('listening', r)); const base = 'http://127.0.0.1:' + srv.address().port;
-  const b = await C.launch(); let errs = [];
+  const b = await C.launch(require('./lib/chrome').launchOpts()); let errs = [];
   try {
     const cx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await cx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
