@@ -35,7 +35,7 @@
     SEL.forEach(function (s) { var L; try { L = d.querySelectorAll(s); } catch (e) { return; } for (var i = 0; i < L.length && i < 400; i++) if (seen.indexOf(L[i]) < 0) seen.push(L[i]); });
     seen.forEach(function (el) { if (!el._xcMore) { el._xcMore = 1; el.addEventListener('scroll', onScroll, { passive: true }); } paint(el); });
     rows.forEach(function (el) { if (seen.indexOf(el) < 0) { el.classList.remove('xc-more-r'); el.classList.remove('xc-more-l'); } }); rows = seen; }
-  function sched() { if (!T) T = setTimeout(scan, 120); }
+  function sched() { if (!T) { T = 1; setTimeout(scan, 120); } }
   function boot() { css(); scan(); win.addEventListener('resize', sched); win.addEventListener('load', sched); setInterval(scan, 2500); }
   win.XcMore = { scan: scan, paint: paint, selectors: function () { collect(); return SEL.slice(); } };
   if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', boot); else boot();
