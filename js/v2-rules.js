@@ -6465,9 +6465,9 @@
         t = { action: 'feedr', ids: rids, fr: true };
       } /* falls through */
       case 'feedk': case 'feedp': if (t.action === 'feedk' || t.action === 'feedp') { /* FEED BY KIND / FEED MY LIST (feed runs fall through here with t.action 'feedr' and skip this) */
-        var kall = feedKindIds(w, src, t, b), kok = kall.filter(function (id) { return kindEats(w, w.byId[id], src, b); });
-        if (!kok.length) return L(r, 'rejected', t.action === 'feedp' ? (kall.length ? 'feed my list: none of the ' + kall.length + ' pets on your Pantry list can eat now' : 'feed my list: your Pantry list is empty') : (kall.length ? 'feed by kind: none of your ' + kall.length + ' pets of that kind can eat now' : 'feed by kind: you have no pets of that kind'));
-        t = { action: 'feedr', ids: kok, fr: true };
+        var kall = feedKindIds(w, src, t, b), kEat = kall.filter(function (id) { return kindEats(w, w.byId[id], src, b); });
+        if (!kEat.length) return L(r, 'rejected', t.action === 'feedp' ? (kall.length ? 'feed my list: none of the ' + kall.length + ' pets on your Pantry list can eat now' : 'feed my list: your Pantry list is empty') : (kall.length ? 'feed by kind: none of your ' + kall.length + ' pets of that kind can eat now' : 'feed by kind: you have no pets of that kind'));
+        t = { action: 'feedr', ids: kEat, fr: true };
       } /* falls through */
       case 'feedl': if (b < FEED_LIST_BLOCK) return L(r, 'rejected', 'unknown pet: tag (community food)'); /* falls through: same valuation/validation as feedm */
       case 'feedm': {  /* pets in ascending id order, each takes its own meal from the burn; a pet that can't be fed (or that the rest of the burn can't pay for) is skipped */
