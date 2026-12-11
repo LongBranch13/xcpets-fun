@@ -289,6 +289,50 @@
   function dayStart(d) { return spanAt(0, d * BLOCKS_PER_DAY); }
   function runIds(list, runs) { var o = [], pos = 0; for (var q = 0; q < runs.length; q++) { if (q % 2 === 0) { pos += runs[q]; continue; } for (var j = 0; j < runs[q] && pos < list.length; j++) o.push(list[pos++].id); } return o; }
   function pantryRec(w, a) { w.pantry = w.pantry || {}; return w.pantry[a] || (w.pantry[a] = { bal: 0, paid: 0, spent: 0, meals: 0, ids: [], last: null }); }
+  /* FEED BY KIND + SAVED FEED LIST (Jake Dec 10 2026, thread "Feed scattered pets in one burn": "Saved list + feed by kind"). A burn's tag holds
+   * 34 letters, so a burn that names hand-picked pets by place (pet:fr) fits about 5-6 scattered pets (real chain 977,000-979,178: 37 feeds took
+   * 4+ burns, up to 30). No packing can name more than ~9-20 arbitrary pets in 34 letters, so these burns name pets by something saved on chain
+   * (the Pantry list) or by what they are (a kind). From ACTIVATE_FEED_KIND_BLOCK:
+   *   pet:pf            feed every pet on the signer's Pantry list that can eat now, paid from this burn (the list still eats from the Pantry
+   *                     balance at the start of each game day, as before).
+   *   pet:fk:KIND       feed every pet of the signer's of that kind that can eat now, paid from this burn.
+   *   pet:pp:KIND       the whole burn goes into the Pantry (like pet:pp runs) and every pet of the signer's of that kind that the Pantry can
+   *                     ever feed (alive, not discarded, not a zombie, not a Mythic) goes on the list.
+   *   pet:px:KIND       same, and every listed pet of that kind comes off the list.
+   * KIND = parts joined by '.', each at most once, in this order: R + rarities (0 Common, 1 Uncommon, 2 Rare, 3 Legendary; ascending, e.g. R23),
+   * G + stages (0 Egg ... 4 Elder, ascending, e.g. G34), S + a species id (e.g. SSNIBBY). At least one part; a pet matches every part given.
+   * Pets are named by pet number or by what they are at the block the burn lands, never by place, so a discard, a death or a first Mythic in the
+   * same block can't shift the burn onto other pets. Feeding uses the per-pet checks of feed runs: a pet that can't eat (fed this game day,
+   * Mythic, zombie, discarded, dead, away on a quest, fully fed) is passed over for free; pets eat in pet-number order; money the meals did not
+   * need goes into the Pantry (GROK FIXES 1). Below the gate (and while null) every one of these tags is an unknown tag, as before. */
+  var ACTIVATE_FEED_KIND_BLOCK = null, KIND_TIERS = 4, KIND_STAGES = 5;
+  function feedKindOn(b) { return ACTIVATE_FEED_KIND_BLOCK != null && b != null && b >= ACTIVATE_FEED_KIND_BLOCK && pantryOn(b) && feedRunsOn(b); }
+  /** kindParse(s) -> { r: [tiers] | null, g: [stages] | null, s: species | null } or null (not a kind). One spelling per kind (kindCode). */
+  function kindParse(s) { s = String(s || '').toUpperCase(); if (!s || s.length > 27) return null; var k = { r: null, g: null, s: null }, order = 'RGS', at = -1, parts = s.split('.');
+    for (var i = 0; i < parts.length; i++) { var x = parts[i], c = x.charAt(0), o = order.indexOf(c), v = x.slice(1); if (o <= at || !v) return null; at = o;
+      if (c === 'S') { if (!/^[A-Z0-9-]{1,20}$/.test(v)) return null; k.s = v.toLowerCase(); continue; }
+      var max = c === 'R' ? KIND_TIERS : KIND_STAGES, d = []; if (!/^[0-9]+$/.test(v)) return null;
+      for (var j = 0; j < v.length; j++) { var n = Number(v[j]); if (!(n < max) || (d.length && n <= d[d.length - 1])) return null; d.push(n); }
+      if (c === 'R') k.r = d; else k.g = d; }
+    return k; }
+  function kindCode(k) { if (!k) return null; var o = []; if (k.r && k.r.length) o.push('R' + k.r.slice().sort().join('')); if (k.g && k.g.length) o.push('G' + k.g.slice().sort().join('')); if (k.s) o.push('S' + String(k.s).toUpperCase());
+    return o.length ? o.join('.') : null; }
+  function kindMatch(p, k) { return !!p && !!k && (!k.r || k.r.indexOf(p.tier) >= 0) && (!k.g || k.g.indexOf(p.stage) >= 0) && (!k.s || p.species === k.s); }
+  /** kindPets(w, src, k): the signer's pets (now) of kind k, by pet number. During a replay only the owner index's pets are read. */
+  function kindPets(w, src, k) { var P = ownIxList(w, src) || w.pets, out = [];
+    for (var i = 0; i < P.length; i++) { var p = P[i]; if (p && p.owner === src && !p.community && !p.released && kindMatch(p, k)) out.push(p); }
+    return out.sort(function (x, y) { return x.id - y.id; }); }
+  /** kindEats(w, z, src, b): z eats from a feed-runs-style burn of src at block b (handle()'s per-pet checks with fr = true, money aside). */
+  function kindEats(w, z, src, b) { if (!z) return false; liveAt(w, z, b); var m = mealFor(z.care, z.species, b, petThresholds(w, z, b));
+    return !(z.released || z.owner !== src || z.dead || hdHidden(z, src, b) || isZ(z) || z.ascended || z.mythicCare || z.stage === 5 || (questOn(b) && questAway(z, b)) || (z.feedDays && z.feedDays[day(b)]) || m === 0); }
+  /** feedKindIds(w, src, t, b): the pets a pet:pf / pet:fk burn goes through at block b, by pet number (before the per-pet checks). */
+  function feedKindIds(w, src, t, b) { if (!t) return [];
+    if (t.action === 'feedp') { var P = w.pantry && w.pantry[src]; return P && P.ids ? P.ids.slice().sort(function (x, y) { return x - y; }) : []; }
+    if (t.action === 'feedk' && t.kind) return kindPets(w, src, t.kind).map(function (p) { return p.id; }); return []; }
+  /** kindListIds(w, src, k, b, del): pets a pet:pp:KIND (add: the signer's pets of kind k the Pantry can ever feed) / pet:px:KIND (del: listed
+   * pets of kind k) puts on / takes off the list at block b. */
+  function kindListIds(w, src, k, b, del) { if (del) { var P = w.pantry && w.pantry[src]; return (P ? P.ids : []).filter(function (id) { return kindMatch(w.byId[id], k); }); }
+    return kindPets(w, src, k).filter(function (z) { liveAt(w, z, b); return !(z.dead || hdHidden(z, src, b) || isZ(z) || z.ascended || z.mythicCare || z.stage === 5); }).map(function (z) { return z.id; }); }
   /** pantryEats(w, p, a, b): this listed pet would eat from a's pantry at block b (pure apart from liveAt). */
   function pantryEats(w, z, a, b) { if (!z || z.community || z.released || z.owner !== a) return false; liveAt(w, z, b);
     return !(z.dead || hdHidden(z, a, b) || isZ(z) || z.ascended || z.mythicCare || z.stage === 5 || (questOn(b) && questAway(z, b))); }
@@ -2530,7 +2574,7 @@
    *     meals later, so nothing is lost; a burn that paid the sale price is still taken as before;
    *   - Daily Loot and welcome-gift meals go into the Pantry at the full meal price (a sale no longer shrinks a prize meal to a third).
    * Below the gate nothing changes. */
-  var ACTIVATE_GRACE_KEEP_BLOCK = 978230, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1 },
+  var ACTIVATE_GRACE_KEEP_BLOCK = 978230, GRACE_KEEP_FEEDS = { feed: 1, feedm: 1, feedl: 1, feedr: 1, feeda: 1, chores: 1, feedk: 1, feedp: 1 },
     GRACE_KEEP_FIXED = { hatch: 1, hatchfed: 1, pack: 1, zap: 1, roll: 1, spin: 1, fight: 1, accept: 1, breed: 1 };
   /* SAFETY NET (Dec 2 2026, Jake: "rejected game burns become Pantry credit", on top of the check before signing; place-by-place audit).
    * From ACTIVATE_SAFETY_NET_BLOCK:
@@ -3461,6 +3505,9 @@
     if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3])) return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]] };
     if (a === 'GRIND' && p.length === 4 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && p[3] === 'RIP') return { action: 'grind', n: n(2), rip: 1 }; /* GRIND THE GRAVES: unknown tag before ACTIVATE_GRIND_RIP_BLOCK */
     if (a === 'GRIND' && p.length === 5 && /^[1-9][0-9]{0,3}$/.test(p[2]) && n(2) <= 2000 && GRIND_KEEP.hasOwnProperty(p[3]) && p[4] === 'RIP') return { action: 'grind', n: n(2), maxT: GRIND_KEEP[p[3]], rip: 1 }; /* MEAT GRINDER 2 keep choice (unknown tag before ACTIVATE_GRIND2_BLOCK) */
+    if (a === 'PF' && p.length === 2) return { action: 'feedp' }; /* FEED MY LIST (unknown tag below ACTIVATE_FEED_KIND_BLOCK) */
+    if ((a === 'FK' || a === 'PP' || a === 'PX') && p.length === 3 && t.length <= MAX_TAG_BYTES) { var knd = kindParse(p[2]); /* FEED BY KIND / PANTRY LIST BY KIND (unknown tags below ACTIVATE_FEED_KIND_BLOCK) */
+      if (knd) return a === 'FK' ? { action: 'feedk', kind: knd } : { action: 'pantry', op: a === 'PP' ? 'add' : 'del', kind: knd }; }
     if (a === 'PANTRY' && p.length === 2) return { action: 'pantry' }; /* PANTRY (inert before ACTIVATE_PANTRY_BLOCK) */
     if (a === 'PX' && p.length === 2) return { action: 'pantry', op: 'clear' };
     if ((a === 'PP' || a === 'PX') && p.length === 4 && /^[0-9A-V]{2}$/.test(p[2]) && /^[0-9A-V]{2,24}$/.test(p[3]) && t.length <= MAX_TAG_BYTES) {
@@ -4106,7 +4153,8 @@
    * (full replay to 977,522): feeds of pets already fed this chain day (the same feed sent twice, or a chores feed still waiting), feed runs
    * that named Mythics, discarded pets (Jake's own wallet, 12 burns), lists of pets that were already fully fed (92,460 XCPETS in one go). */
   function pendFeedIds(w, me, q, b) { if (!q) return []; if (q.action === 'feed') return [q.petId]; if (q.action === 'feedm') return q.ids || [];
-    if ((q.action === 'feedr' || q.action === 'chores') && q.runs && feedRunsOn(b)) return feedRunsIds(w, me, { action: 'feedr', a: q.a, runs: q.runs }, b); return []; }
+    if ((q.action === 'feedr' || q.action === 'chores') && q.runs && feedRunsOn(b)) return feedRunsIds(w, me, { action: 'feedr', a: q.a, runs: q.runs }, b);
+    if ((q.action === 'feedk' || q.action === 'feedp') && feedKindOn(b)) return feedKindIds(w, me, q, b); return []; } /* FEED BY KIND / MY LIST: every pet it could feed counts as waiting */
   /** feedPetNo(w, id, me, b, one, fr, pf) -> { z, m, no }: why the rules would NOT feed pet id at block b (no = null: it eats meal m).
    * The one copy of handle()'s per-pet feed checks for the send guards: feedSendWhy (money) and runTargets (which pets a feed run feeds). */
   function feedPetNo(w, id, me, b, one, fr, pf) { var late = false, z = w.byId[id]; if (z && z.feedDays) liveAt(w, z, b); var m = z ? mealFor(z.care, z.species, b, petThresholds(w, z, b)) : 0;
@@ -4129,12 +4177,14 @@
       if (!pf) pf = pendFeedSet(w, me || p.owner, pend, b); if (pf[p.id]) continue;
       return '#' + p.id + ' starves within ' + FEED_LAND_BLOCKS + ' blocks (its last feed day is ending), before this burn can surely confirm: the burn would be lost'; }
     return null; }
-  function feedSendWhy(w, t, me, b, amt, pend) { if (!me || !w || !w.byId) return null; var one = t.action === 'feed', fr = t.action === 'feedr' || t.action === 'chores', ids;
+  function feedSendWhy(w, t, me, b, amt, pend) { if (!me || !w || !w.byId) return null; var kd = t.action === 'feedk' || t.action === 'feedp', one = t.action === 'feed', fr = t.action === 'feedr' || t.action === 'chores' || kd, ids;
     if (one) ids = [t.petId]; else if (t.action === 'feedm') { if (b < ACTIVATE_FEEDM_BLOCK) return null; ids = t.ids || []; }
+    else if (kd) { if (!feedKindOn(b)) return null; ids = feedKindIds(w, me, t, b); if (!ids.length) return t.action === 'feedp' ? 'your Pantry list is empty: put pets on it first' : 'you have no pets of that kind'; }
     else { if (!feedRunsOn(b) || !t.runs) return null; ids = feedRunsIds(w, me, { action: 'feedr', a: t.a, runs: t.runs }, b); if (!ids.length) return 'no pets at those places in your pet list any more (press Feed again for a fresh list)'; }
     var pf = pendFeedSet(w, me, pend, b);
     var left = amt != null ? Number(amt) : Infinity, bad = [], eat = 0, eaters = [];
     ids.forEach(function (id) { var e = feedPetNo(w, id, me, b, one, fr, pf), z = e.z, m = e.m, c = z && m ? mealCost(w, z, m, b) : 0, no = e.no;
+      if (kd && e.late && c > 0) { if (short8(b, left, c, 1e-9)) { bad.push('#' + id + ' the burn is too small for its meal ' + c); return; } left = left === Infinity ? left : pay8(b, left, c); eat++; eaters.push(z); return; } /* FEED BY KIND / MY LIST: a pet about to starve is named by what it is, not picked: if the burn lands in time it eats, if not its meal goes into the Pantry (GROK FIXES 1) */
       if (fr && no && !e.late) return; /* a starving pet is not a free place: if the burn lands in time it eats (taking a later pet's meal), if not its meal is lost. A run's place that does not eat (already fed, away, Mythic, a feed still waiting...) costs nothing: the planner bridges gaps with them (during a sale a full-price meal earns a spin, so extra money is not waste then) */
       if (!no && one && amt != null && (eraAt(w, b) || saleAt(w, b) ? Number(amt) + 5e-9 < c : Number(amt) < c)) no = 'the burn is below its meal ' + c;
       else if (!no && !one && short8(b, left, c, 1e-9)) no = 'the burn is too small for its meal ' + c;
@@ -4168,11 +4218,14 @@
     if ((t.action === 'feedr' || t.action === 'chores') && t.runs) { if (!feedRunsOn(b)) return null; var pf = pendFeedSet(w, me, pend, b);
       return feedRunsIds(w, me, { action: 'feedr', a: t.a, runs: t.runs }, b).filter(function (id) { return !feedPetNo(w, id, me, b, false, true, pf).no; }); } /* a free place (already fed, away...) is not fed */
     if (t.action === 'pantry' && t.runs) return !pantryOn(b) ? null : runIds(refList(w, me, frAnchor(b, t.a), b), t.runs);
+    if (t.action === 'pantry' && t.kind) return !feedKindOn(b) ? null : kindListIds(w, me, t.kind, b, t.op === 'del');
+    if (t.action === 'feedk' || t.action === 'feedp') { if (!feedKindOn(b)) return null; var kpf = pendFeedSet(w, me, pend, b); /* the pets it feeds: the ones that eat, and the ones about to starve (they eat if it lands in time) */
+      return feedKindIds(w, me, t, b).filter(function (id) { var e = feedPetNo(w, id, me, b, false, true, kpf); return !e.no || e.late; }); }
     if (t.action === 'cemr' && t.runs) return !cemRunsOn(b) ? null : cemRunsIds(w, me, t, b);
     return null; }
   function pickSendWhy(w, t, plan, me, b, pend) { if (!me || !plan || typeof plan !== 'object') return null; var pk = pickedIds(plan), want = typeof plan.want === 'string' ? plan.want : pk ? pickWant(pk) : null; if (!want) return null;
     var got = runTargets(w, me, t, b, pend); if (!got) return null; if (pickWant(got) === want) return null;
-    if (pk && (t.action === 'feedr' || t.action === 'chores')) { var gs = {}, pf = pendFeedSet(w, me, pend, b), miss = []; got.forEach(function (id) { gs[id] = 1; }); /* same places, but a picked pet will not eat: say why */
+    if (pk && (t.action === 'feedr' || t.action === 'chores' || t.action === 'feedk' || t.action === 'feedp')) { var gs = {}, pf = pendFeedSet(w, me, pend, b), miss = []; got.forEach(function (id) { gs[id] = 1; }); /* same places, but a picked pet will not eat: say why */
       var extra = got.some(function (id) { return pk.indexOf(id) < 0; }); pk.forEach(function (id) { if (!gs[id]) miss.push('#' + id + ' ' + (feedPetNo(w, id, me, b, false, true, pf).no || 'not at its place')); });
       if (!extra && miss.length) return 'this feed would waste XCPETS: ' + miss.slice(0, 4).join(', ') + (miss.length > 4 ? ' and ' + (miss.length - 4) + ' more' : '') + ' (press Feed again for a fresh list)'; }
     return 'this burn would land on different pets than the ones you picked (this page\'s list of your pets is out of step with the game). Nothing was sent. Reload the page and pick again.'; }
@@ -4185,7 +4238,7 @@
    * confirm sheet, the server and device check workers); display badges call sendBlock without an amount and never pay for it.
    * Heavy runs burns that have their own full checks (DRY_SKIP) are left out to keep the server check fast. A crash in the dry run never
    * blocks a burn (null). Measured against every burn since block 971,501 (tools/dry-run-parity.js). */
-  var DRY_SKIP = { feedr: 1, chores: 1, pantry: 1, cemr: 1, hd: 1, hu: 1, usespint: 1, usespin: 1, rewear: 1, spin: 1, gearup: 1, smash: 1, fuse: 1, dustroll: 1, gearoff: 1, wear: 1, grind: 1, unleash: 1, look: 1, lookall: 1, hatch: 1, pack: 1, zap: 1, shatch: 1 }; /* each has its own check above; a dry run of them walks the whole wallet (0.3-2.6 s on the real world) or makes up to 1,000 eggs. look: lookWhy (place audit 6); lookall: TODO own check */
+  var DRY_SKIP = { feedk: 1, feedp: 1, feedr: 1, chores: 1, pantry: 1, cemr: 1, hd: 1, hu: 1, usespint: 1, usespin: 1, rewear: 1, spin: 1, gearup: 1, smash: 1, fuse: 1, dustroll: 1, gearoff: 1, wear: 1, grind: 1, unleash: 1, look: 1, lookall: 1, hatch: 1, pack: 1, zap: 1, shatch: 1 }; /* each has its own check above; a dry run of them walks the whole wallet (0.3-2.6 s on the real world) or makes up to 1,000 eggs. look: lookWhy (place audit 6); lookall: TODO own check */
   var DRY_ERR = null; /* the last dry run that crashed (tools/dry-run-parity.js reports them; a crash never blocks a burn) */
   function dryWorld(root, st) { /* st (optional): st.n counts real writes (a write of the value already there is not one), see sweptView */
     var PX = new WeakMap(), ISP = new WeakSet(), PT = new WeakMap(), DEL = {}, wr = function () { if (st) st.n++; };
@@ -4282,8 +4335,9 @@
     if (t.action === 'lookall') { var laW = me ? lookAllWhy(w, me, t.code, b) : (lookAllOn(b) ? null : 'not open yet'); if (laW) return 'looks: ' + laW; } /* ONE BURN, EVERY PET: nothing to take off = refused before signing */
     if (t.action === 'invalid') return 'this tag is not a game action, so the burn would only be community food (' + String(tag).slice(0, 40) + ')'; /* GEAR STASH audit: a malformed pet: tag (e.g. a wear with no gear numbers) used to pass this check */
     if (t.action === 'zap' && t.stentor && !stentorOn(b)) return ACTIVATE_STENTOR_BLOCK != null ? 'the Stentorian Shriek Ark opens at block ' + ACTIVATE_STENTOR_BLOCK : 'the Stentorian Shriek Ark is not open yet'; /* STENTORIAN SHRIEK ARK gate (its price floor is the EGG SHOP check below) */
-    if (t.runs && (t.action === 'feedr' || t.action === 'chores' || t.action === 'pantry' || t.action === 'cemr')) { var rpw = pickSendWhy(w, t, plan, me, b, pend); if (rpw) return rpw; } /* first: a shifted list is the real reason, whatever else it breaks. Every runs burn: picked pets = named pets (hd/hu, ut/rw below) */
-    if (t.action === 'feed' || t.action === 'feedm' || t.action === 'feedr' || (t.action === 'chores' && t.runs)) { var fsw = feedSendWhy(w, t, me, b, amt, pend); if (fsw) return fsw; } /* wasted-burns audit: every feed, pet by pet */
+    if ((t.action === 'feedk' || t.action === 'feedp' || (t.action === 'pantry' && t.kind)) && !feedKindOn(b)) return ACTIVATE_FEED_KIND_BLOCK != null ? 'feeding by kind and the saved feed list open at block ' + ACTIVATE_FEED_KIND_BLOCK : 'feeding by kind and the saved feed list are not open yet';
+    if ((t.runs && (t.action === 'feedr' || t.action === 'chores' || t.action === 'pantry' || t.action === 'cemr')) || t.action === 'feedk' || t.action === 'feedp' || (t.action === 'pantry' && t.kind)) { var rpw = pickSendWhy(w, t, plan, me, b, pend); if (rpw) return rpw; } /* first: a shifted list is the real reason, whatever else it breaks. Every runs burn: picked pets = named pets (hd/hu, ut/rw below) */
+    if (t.action === 'feed' || t.action === 'feedm' || t.action === 'feedr' || t.action === 'feedk' || t.action === 'feedp' || (t.action === 'chores' && t.runs)) { var fsw = feedSendWhy(w, t, me, b, amt, pend); if (fsw) return fsw; } /* wasted-burns audit: every feed, pet by pet */
     if (t.action === 'dip') { var dpp = P(t.petId); if (pend.some(function (q) { return q.action === 'dip' && q.petId === t.petId; })) return '#' + t.petId + ' already has a dip waiting to confirm'; return dipWhy(w, dpp, me || (dpp && dpp.owner), amt, b); } /* POOL DIP (UI only: the replay runs dipWhy itself) */
     if (FORGE_ACTIONS[t.action]) { if (!forgeOn(b)) return 'The Gear Forge opens at a later block'; if (amt != null && !(Number(amt) >= FORGE_COST)) return 'below the 1 dander forge cost';
       if (pend.some(function (q) { return FORGE_ACTIONS[q.action] || STASH_ACTIONS[q.action]; })) return 'a Gear Forge burn is already waiting to confirm: wait for it, then press again';
@@ -6151,6 +6205,7 @@
     if (t.action === 'loot' && !lootOn(b)) t = { action: 'invalid' }; /* DAILY LOOT OFF: same as before (unknown tag, community food) */
     if (t.action === 'welcome' && !welcomeOn(b)) t = { action: 'invalid' }; /* WELCOME GIFT OFF: same as before (unknown tag, community food) */
     if (t.action === 'pantry' && !pantryOn(b)) t = { action: 'invalid' }; /* pantry OFF: same as before (unknown tag) */
+    if ((t.action === 'feedk' || t.action === 'feedp' || (t.action === 'pantry' && t.kind)) && !feedKindOn(b)) t = { action: 'invalid' }; /* FEED BY KIND / FEED MY LIST OFF: same as before (unknown tag) */
     if (t.action === 'dip' && !dipOn(b)) t = { action: 'invalid' }; /* POOL DIP OFF: same as before (unknown tag) */
     if (t.action === 'raid' && !raidOn(b)) t = { action: 'invalid' }; /* raids OFF: same as before (unknown tag) */
     if (t.action === 'shatch' && !seasonsOn(b)) t = { action: 'invalid' }; /* SEASONS OFF: same as before (unknown tag) */
@@ -6394,7 +6449,7 @@
       case 'pantry': { /* PANTRY: the whole burn goes into the signer's pantry; pp/px also change the list (see ACTIVATE_PANTRY_BLOCK) */
         if (!(amt > 0)) return L(r, 'rejected', 'pantry: nothing burned');
         var PR = pantryRec(w, src); if (w.pantryDay == null) w.pantryDay = day(b); PR.bal = r8(PR.bal + amt); PR.paid = r8(PR.paid + amt);
-        var pids = t.runs ? runIds(refList(w, src, frAnchor(b, t.a), b), t.runs) : [], had = new Set(PR.ids), pch = 0;
+        var pids = t.runs ? runIds(refList(w, src, frAnchor(b, t.a), b), t.runs) : t.kind ? kindListIds(w, src, t.kind, b, t.op === 'del') : [], had = new Set(PR.ids), pch = 0;
         if (t.op === 'add') pids.forEach(function (id) { if (!had.has(id)) { had.add(id); pch++; } });
         else if (t.op === 'del') pids.forEach(function (id) { if (had.delete(id)) pch++; });
         else if (t.op === 'clear') { pch = had.size; had.clear(); }
@@ -6408,6 +6463,11 @@
         for (var rq = 0; rq < t.runs.length; rq++) { if (rq % 2 === 0) { rpos += t.runs[rq]; continue; } for (var rj = 0; rj < t.runs[rq] && rpos < rlist.length; rj++) rids.push(rlist[rpos++].id); }
         if (!rids.length) return L(r, 'rejected', 'feed runs: no pets at those places');
         t = { action: 'feedr', ids: rids, fr: true };
+      } /* falls through */
+      case 'feedk': case 'feedp': if (t.action === 'feedk' || t.action === 'feedp') { /* FEED BY KIND / FEED MY LIST (feed runs fall through here with t.action 'feedr' and skip this) */
+        var kall = feedKindIds(w, src, t, b), kok = kall.filter(function (id) { return kindEats(w, w.byId[id], src, b); });
+        if (!kok.length) return L(r, 'rejected', t.action === 'feedp' ? (kall.length ? 'feed my list: none of the ' + kall.length + ' pets on your Pantry list can eat now' : 'feed my list: your Pantry list is empty') : (kall.length ? 'feed by kind: none of your ' + kall.length + ' pets of that kind can eat now' : 'feed by kind: you have no pets of that kind'));
+        t = { action: 'feedr', ids: kok, fr: true };
       } /* falls through */
       case 'feedl': if (b < FEED_LIST_BLOCK) return L(r, 'rejected', 'unknown pet: tag (community food)'); /* falls through: same valuation/validation as feedm */
       case 'feedm': {  /* pets in ascending id order, each takes its own meal from the burn; a pet that can't be fed (or that the rest of the burn can't pay for) is skipped */
@@ -7933,6 +7993,7 @@
     else { var ref = refList(w, owner, A, nb), pos = {}, code = A % FR_ANCHOR_MOD, aa = (code < 32 ? '0' : '') + code.toString(32).toUpperCase(), bodyMax = MAX_TAG_BYTES - PANTRY_PREFIX.length - 3;
       ref.forEach(function (p, i) { pos[p.id] = i; });
       var runs = function (ids, pre, op) { var at = [], seen = {}; (ids || []).forEach(function (id) { id = Number(id); if (seen[id]) return; seen[id] = 1; if (pos[id] == null) skipped.push(id); else at.push(pos[id]); });
+        var kp = at.length > 1 && skipped.length === 0 ? pantryKindPlan(w, owner, at.map(function (q) { return ref[q].id; }), op === 'del', nb) : null; if (kp) { out.push(kp); return; } /* FEED BY KIND: the same pets by kind, one burn */
         at.sort(function (x, y) { return x - y; }); var blocks = []; for (var i = 0; i < at.length; i++) { var s0 = at[i], n = 1; while (i + 1 < at.length && at[i + 1] === at[i] + 1) { i++; n++; } blocks.push([s0, n]); }
         var cur = null; function close() { if (!cur) return; var pids = []; cur.bl.forEach(function (bk) { for (var q = bk[0]; q < bk[0] + bk[1]; q++) pids.push(ref[q].id); });
           out.push({ tag: pre + aa + ':' + cur.body, amount: PANTRY_DUST, petIds: pids, anchor: A, runs: true, pantry: op, label: (op === 'add' ? 'Put ' : 'Take ') + pids.length + ' pet' + (pids.length === 1 ? '' : 's') + (op === 'add' ? ' on' : ' off') + ' the pantry list' }); cur = null; }
@@ -7944,6 +8005,43 @@
     else if (amt) { out[0].amount = amt; }
     if (out.length > 1) out.forEach(function (p, k) { p.label += ' (burn ' + (k + 1) + ' of ' + out.length + ')'; });
     return { plans: out, skipped: skipped }; }
+  /** FEED BY KIND / MY LIST planners (UI only; the replay never calls them). kindFeedPets(w, owner, t, nb, pend): the pets a pet:fk / pet:pf
+   * burn landing at nb feeds (pets that eat now, and pets about to starve: they eat if it lands in time). pend = parsed tags still on their way. */
+  function kindFeedPets(w, owner, t, nb, pend) { var pf = pendFeedSet(w, owner, pend, nb);
+    return feedKindIds(w, owner, t, nb).map(function (id) { return w.byId[id]; }).filter(function (z) { if (!z) return false; var e = feedPetNo(w, z.id, owner, nb, false, true, pf); return !e.no || e.late; }); }
+  function kindFeedPlan(w, owner, t, ps) { var eat = ps.slice().sort(function (a, b) { return a.id - b.id; }), code = t.action === 'feedk' ? kindCode(t.kind) : null, tag = code ? 'pet:fk:' + code : 'pet:pf';
+    if (!eat.length || tag.length > MAX_TAG_BYTES) return null;
+    return { tag: tag, amount: mealBurn(eat), petIds: eat.map(function (p) { return p.id; }), kind: code || 'list', label: 'Feed ' + eat.length + ' pet' + (eat.length === 1 ? '' : 's') + (code ? ' (one burn, by kind)' : ' on your Pantry list (one burn)') }; }
+  /** feedKindNow(w, owner, k, nb, pend) -> one plan feeding every pet of kind k ('list' = the Pantry list) that eats now, or null. */
+  function feedKindNow(w, owner, k, nb, pend) { nb = nb != null ? nb : ((w && w.tip) || 0) + 1; if (!feedKindOn(nb) || !w || !owner) return null;
+    var t = k === 'list' ? { action: 'feedp' } : { action: 'feedk', kind: typeof k === 'string' ? kindParse(k) : k }; if (t.action === 'feedk' && !t.kind) return null;
+    var ps = kindFeedPets(w, owner, t, nb, pend); if (!ps.length || (ps.length > 1 && firstMythicPets(w, owner, ps, nb).length)) return null; return kindFeedPlan(w, owner, t, ps); }
+  /** feedOneBurn(w, owner, ps, nb, pend) -> ONE plan (pet:pf or pet:fk:KIND) that feeds exactly the pets ps, or null. Tries the Pantry list, then
+   * the kinds the picks share (their rarities, stages, species). Walks the wallet once (feedPetNo per pet), then each kind is a filter. */
+  function feedOneBurn(w, owner, ps, nb, pend) { nb = nb != null ? nb : ((w && w.tip) || 0) + 1; if (!feedKindOn(nb) || !w || !w.pets || !owner || !ps || ps.length < 2) return null;
+    if (firstMythicPets(w, owner, ps, nb).length) return null; var want = {}, n = 0; ps.forEach(function (p) { if (p && !want[p.id]) { want[p.id] = 1; n++; } });
+    var pf = pendFeedSet(w, owner, pend, nb), E = [], P = w.pets, i;
+    for (i = 0; i < P.length; i++) { var p = P[i]; if (!p || p.owner !== owner || p.community || p.released) continue; var e = feedPetNo(w, p.id, owner, nb, false, true, pf); if (!e.no || e.late) E.push(p); }
+    function same(list) { if (list.length !== n) return false; for (var j = 0; j < list.length; j++) if (!want[list[j].id]) return false; return true; }
+    var PR = w.pantry && w.pantry[owner]; if (PR && PR.ids && PR.ids.length) { var on = {}; PR.ids.forEach(function (id) { on[id] = 1; }); var Lp = E.filter(function (q) { return on[q.id]; }); if (same(Lp)) return kindFeedPlan(w, owner, { action: 'feedp' }, Lp); }
+    var uq = function (f) { var o = []; ps.forEach(function (q) { var v = f(q); if (o.indexOf(v) < 0) o.push(v); }); return o.sort(function (a, b) { return a - b; }); };
+    var T = uq(function (q) { return q.tier; }), G = uq(function (q) { return q.stage; }), S = []; ps.forEach(function (q) { if (S.indexOf(q.species) < 0) S.push(q.species); });
+    var okR = T.every(function (x) { return x >= 0 && x < KIND_TIERS; }), okG = G.every(function (x) { return x >= 0 && x < KIND_STAGES; }), okS = S.length === 1 && /^[a-z0-9-]{1,20}$/.test(String(S[0]));
+    var C = []; if (okR) C.push({ r: T, g: null, s: null }); if (okG) C.push({ r: null, g: G, s: null }); if (okS) C.push({ r: null, g: null, s: S[0] });
+    if (okR && okS) C.push({ r: T, g: null, s: S[0] }); if (okG && okS) C.push({ r: null, g: G, s: S[0] }); if (okR && okG) C.push({ r: T, g: G, s: null }); if (okR && okG && okS) C.push({ r: T, g: G, s: S[0] });
+    for (i = 0; i < C.length; i++) { var k = C[i], Lk = E.filter(function (q) { return kindMatch(q, k); }); if (same(Lk)) { var pl = kindFeedPlan(w, owner, { action: 'feedk', kind: k }, Lk); if (pl) return pl; } }
+    return null; }
+  /** pantryKindPlan(w, owner, ids, del, nb) -> pet:pp:KIND / pet:px:KIND that puts exactly ids on (or takes them off) the Pantry list, or null. */
+  function pantryKindPlan(w, owner, ids, del, nb) { if (!feedKindOn(nb) || !ids || !ids.length || !w || !w.pets) return null; var want = {}, n = 0, PR = (w.pantry && w.pantry[owner]) || { ids: [] }, on = {};
+    PR.ids.forEach(function (id) { on[id] = 1; }); ids.forEach(function (id) { id = Number(id); if (!want[id] && (del ? on[id] : !on[id])) { want[id] = 1; n++; } }); if (!n) return null;
+    var ps = ids.map(function (id) { return w.byId[id]; }).filter(Boolean); if (ps.length !== ids.length) return null;
+    var uq = function (f) { var o = []; ps.forEach(function (q) { var v = f(q); if (o.indexOf(v) < 0) o.push(v); }); return o.sort(function (a, b) { return a - b; }); };
+    var T = uq(function (q) { return q.tier; }), S = []; ps.forEach(function (q) { if (S.indexOf(q.species) < 0) S.push(q.species); });
+    var C = []; if (T.every(function (x) { return x >= 0 && x < KIND_TIERS; })) { C.push({ r: T, g: null, s: null }); if (S.length === 1 && /^[a-z0-9-]{1,20}$/.test(String(S[0]))) C.push({ r: T, g: null, s: S[0] }); }
+    for (var i = 0; i < C.length; i++) { var got = kindListIds(w, owner, C[i], nb, del).filter(function (id) { return del ? on[id] : !on[id]; }); if (got.length !== n || !got.every(function (id) { return want[id]; })) continue;
+      var tag = (del ? 'pet:px:' : 'pet:pp:') + kindCode(C[i]); if (tag.length > MAX_TAG_BYTES) continue;
+      return { tag: tag, amount: PANTRY_DUST, petIds: kindListIds(w, owner, C[i], nb, del), pantry: del ? 'del' : 'add', kind: kindCode(C[i]), label: (del ? 'Take ' : 'Put ') + n + ' pet' + (n === 1 ? '' : 's') + (del ? ' off' : ' on') + ' the pantry list (one burn)' }; }
+    return null; }
   /** pantryInfo(w, owner, nb) -> the owner's pantry for the UI: balance, list, how many listed pets will eat next feed day, their meal cost
    * at today's price and roughly how many days the balance lasts (meals grow as pets grow, so it is an estimate). null when the gate is off. */
   function pantryInfo(w, owner, nb) { if (!w || !owner) return null; nb = nb != null ? nb : (w.tip || 0) + 1; if (!pantryOn(nb) && !(w.pantry && w.pantry[owner])) return null;
@@ -8130,7 +8228,7 @@
  warGate: function () { return ACTIVATE_WAR_BLOCK; }, _setWarActivation: function (b) { ACTIVATE_WAR_BLOCK = b == null ? null : Number(b); }, warOn: warOn, warInfo: warInfo, warOddsL: warOddsL, warVet: warVet, warDeathOk: warDeathOk, warLock: warLock, warSideOf: warSideOf, warArmies: warArmies, warHalf: warHalf, warPlans: warPlans, warWhy: warWhy, warRank: warRank, warArmy: warArmy, warFallen: warFallen, warDemonBorn: warDemonBorn, warAllIds: warAllIds, warCost: warCost, warAgeName: warAgeName, warFit: warFit, _warAgeWin: warAgeWin, _warW: warW, WAR: { COST: WAR_COST, LANDS: WAR_LANDS, MID: WAR_MID, CLASH_PUSH: WAR_CLASH_PUSH, DUEL_PUSH: WAR_DUEL_PUSH, SET_HIT: WAR_SET_HIT, DUELS_PER_DAY: WAR_DUELS_PER_DAY, ODDS_CAP: WAR_ODDS_CAP, VET_WINS: WAR_VET_WINS, KILL_PCT: WAR_KILL_PCT, KILL_MAX: WAR_KILL_MAX, KILL_DUST: WAR_KILL_DUST, RANK_N: WAR_RANK_N, RANK_LABEL: WAR_RANK_LABEL, SIDE: WAR_SIDE_LABEL, AGES: WAR_AGES, SET: WAR_SET, GEAR: WAR_GEAR_LABEL },    ACTIVATE_LOOT_BLOCK: ACTIVATE_LOOT_BLOCK, lootOn: lootOn, lootInfo: lootInfo, lootPlan: lootPlan, lootRoll: lootRoll, lootChest: lootChest, lootEggArt: lootEggArt, LOOT_TABLE: LOOT_TABLE, LOOT_LABEL: LOOT_LABEL, LOOT_COST: LOOT_COST, lootGate: function () { return ACTIVATE_LOOT_BLOCK; }, _setLootActivation: function (b) { ACTIVATE_LOOT_BLOCK = b == null ? null : Number(b); },
     _setMythicFullActivation: function (b) { ACTIVATE_MYTHIC_FULL_BLOCK = b == null ? null : Number(b); },
     graceKeepGate: function () { return ACTIVATE_GRACE_KEEP_BLOCK; }, halvingSaleGate: function () { return ACTIVATE_HALVING_SALE_BLOCK; }, halvingSaleOn: halvingSaleOn, _setHalvingSale: function (b) { ACTIVATE_HALVING_SALE_BLOCK = b == null ? null : Number(b); }, safetyNetGate: function () { return ACTIVATE_SAFETY_NET_BLOCK; }, seanceNetGate: function () { return ACTIVATE_SEANCE_NET_BLOCK; }, _setSeanceNetActivation: function (b) { ACTIVATE_SEANCE_NET_BLOCK = b; }, seanceNetOn: seanceNetOn, SEANCE_REFUNDS: SEANCE_REFUNDS, breedMutantGate: function () { return ACTIVATE_BREED_MUTANT_BLOCK; }, shinyGate: function () { return ACTIVATE_SHINY_BLOCK; }, SHINY_ODDS: SHINY_ODDS, BREED_MUTANT_ODDS: BREED_MUTANT_ODDS, _setLooksBundleGate: function (g) { ACTIVATE_BREED_MUTANT_BLOCK = g; ACTIVATE_SHINY_BLOCK = g; }, breedMutantOn: breedMutantOn, shinyOn: shinyOn, mythicCreditGate: function () { return ACTIVATE_MYTHIC_CREDIT_BLOCK; }, _setMythicCreditGate: function (g) { ACTIVATE_MYTHIC_CREDIT_BLOCK = g; }, mythicCreditOn: mythicCreditOn, mythicPayback: function () { return Object.assign({}, MYTHIC_PAYBACK); }, safetyNetOn: safetyNetOn, pantryRefunds: function () { return JSON.parse(JSON.stringify(PANTRY_REFUNDS)); }, _setPantryRefunds: function (T) { PANTRY_REFUNDS = T; }, _setSafetyNet: function (b) { ACTIVATE_SAFETY_NET_BLOCK = b == null ? null : Number(b); }, graceKeepOn: graceKeepOn, halvingKeepOn: halvingKeepOn, halvingKeepAt: halvingKeepAt, overpaySendWhy: overpaySendWhy, HALVING_KEEP_BLOCKS: HALVING_KEEP_BLOCKS, _setHalvingKeep: function (b) { ACTIVATE_HALVING_KEEP_BLOCK = b; }, prizeMeal: prizeMeal, _setGraceKeep: function (b) { ACTIVATE_GRACE_KEEP_BLOCK = b; },
-    pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
+    pantryGate: function () { return ACTIVATE_PANTRY_BLOCK; }, pantryOn: pantryOn, ACTIVATE_FEED_KIND_BLOCK: ACTIVATE_FEED_KIND_BLOCK, feedKindGate: function () { return ACTIVATE_FEED_KIND_BLOCK; }, feedKindOn: feedKindOn, _setFeedKindActivation: function (b) { ACTIVATE_FEED_KIND_BLOCK = b == null ? null : Number(b); }, kindParse: kindParse, kindCode: kindCode, kindMatch: kindMatch, feedKindIds: feedKindIds, kindListIds: kindListIds, kindFeedPets: kindFeedPets, feedKindNow: feedKindNow, feedOneBurn: feedOneBurn, pantryKindPlan: pantryKindPlan, pantryPlan: pantryPlan, pantryInfo: pantryInfo, dayStart: dayStart, PANTRY_PREFIX: PANTRY_PREFIX, _pantrySweep: pantrySweep, _setPantryActivation: function (b) { ACTIVATE_PANTRY_BLOCK = b == null ? null : Number(b); },
     dailyChoresGate: function () { return ACTIVATE_DAILY_CHORES_BLOCK; }, choresOn: choresOn, dailyChoresPlan: dailyChoresPlan, DC_PREFIX: DC_PREFIX, DC_BODY: DC_BODY, _setDailyChoresActivation: function (b) { ACTIVATE_DAILY_CHORES_BLOCK = b == null ? null : Number(b); },
     seanceRaisesGate: function () { return ACTIVATE_SEANCE_RAISES_BLOCK; }, seanceOn: seanceOn, _setSeanceRaisesActivation: function (b) { ACTIVATE_SEANCE_RAISES_BLOCK = b; }, cemHeld: cemHeld,
     ACTIVATE_MYTHIC_HEADSTART_BLOCK: ACTIVATE_MYTHIC_HEADSTART_BLOCK, MYTHIC_HEADSTART_BLOCKS: MYTHIC_HEADSTART_BLOCKS, mythicHeadstartGate: function () { return ACTIVATE_MYTHIC_HEADSTART_BLOCK; }, mythicHeadstartOn: mythicHeadstartOn, mythicHeadStart: mythicHeadStart, mythicHeadStartWhy: mythicHeadStartWhy, _setMythicHeadstartActivation: function (b) { ACTIVATE_MYTHIC_HEADSTART_BLOCK = b == null ? null : Number(b); },
