@@ -43,7 +43,10 @@ const ME = Object.keys(eat).filter(o => eat[o] >= 50 && eat[o] <= 5000).map(o =>
 if (!ME) { console.log('skip: no wallet with 50-5,000 hungry pets in its feed list'); process.exit(0); }
 const me = ME[0];
 console.log('wallet ' + me.slice(0, 10) + '... at block ' + TIP + ': ' + ME[1] + ' pets in its feed list, ' + eat[me] + ' hungry');
-const zombie = w.pets.find(p => p.zombie && !p.zombie.end), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
+/* Dec 11 2026: the first living zombie in the world (#12404) became a Mythic zombie that takes no meals or re-rolls, so pet:zr / pet:rr
+ * vanished from the plans on main. Pick the first living zombie that the planner will really feed with this wallet's spread picks. */
+const spread0 = V.refList(w, me, w.tip, NB).filter((p, i) => i % 7 === 3).slice(0, 40).map(p => p.id);
+const zombie = w.pets.filter(p => p.zombie && !p.zombie.end).find(p => V.cemRunsPlan(w, 'zfeed', p.id, spread0, me, NB) && V.cemRunsPlan(w, 'rpl', p.id, spread0, me, NB)), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
 
 const same = (a, b) => V.pickWant(a) === V.pickWant(b);
 const live = x => V.refList(x, me, x.tip, NB);
