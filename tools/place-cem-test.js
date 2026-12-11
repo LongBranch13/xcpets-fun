@@ -121,9 +121,12 @@ if (zw) {
   } else console.log('skip hunters: no feral zombie at ' + tip);
 }
 /* 9. the Road to Mythic God */
-{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
+/* Dec 11 2026 (main red at 979,645): mgView sets no unleashWhy for a Mythic zombie (it never unleashes; its block is skipped), so the old pick
+ * took feral Mythic zombie #12404. Ask the same thing the place asks: no reason AND a Mythic to eat (edible, or pickable from PICK THE MEAL) */
+const unleashable = p => { const v = V.mgView(w, p, nb); return !!(v && v.on && !v.unleashWhy && !v.mythicZombie && !v.fed && !v.unleash && ((v.edible || []).length || (v.pickable || []).length)); };
+{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) && unleashable(p));
   if (fz) { const z = ask(fz.owner, { view: 'zombie', id: String(fz.id) });
-    ok(z.ok && /Road to Mythic God/.test(z.road || '') && z.unleash && z.unleash.edible > 0, 'a feral zombie with Mythics to eat (#' + fz.id + '): road panel + unleash (' + (z.unleash && z.unleash.edible) + ' Mythics)');
+    ok(z.ok && /Road to Mythic God/.test(z.road || '') && z.unleash && (z.unleash.edible > 0 || z.unleash.pickable > 0), 'a feral zombie with Mythics to eat (#' + fz.id + '): road panel + unleash (' + (z.unleash && z.unleash.edible) + ' Mythics, ' + (z.unleash && z.unleash.pickable) + ' to pick)');
     const u = ask(fz.owner, { view: 'plan', kind: 'unleash', id: String(fz.id) });
     ok(u.ok && u.plans[0].tag === 'pet:unleash:' + fz.id && u.plans[0].amount === V.mgPlan(w, fz.id, nb).amount && u.why === null, 'unleash plan = the rules\' mgPlan, dry run ok' + (u.why ? ' (refused: ' + u.why + ')' : ''));
     ok(ask(WAL.map(x => x[1]).find(a => a !== fz.owner), { view: 'plan', kind: 'unleash', id: String(fz.id) }).ok === false, 'unleash someone else\'s zombie: plain error'); }
