@@ -43,7 +43,9 @@ const ME = Object.keys(eat).filter(o => eat[o] >= 50 && eat[o] <= 5000).map(o =>
 if (!ME) { console.log('skip: no wallet with 50-5,000 hungry pets in its feed list'); process.exit(0); }
 const me = ME[0];
 console.log('wallet ' + me.slice(0, 10) + '... at block ' + TIP + ': ' + ME[1] + ' pets in its feed list, ' + eat[me] + ' hungry');
-const zombie = w.pets.find(p => p.zombie && !p.zombie.end), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
+/* Dec 11 2026: the first live zombie became Evan's Mythic zombie #12404, so pick a plain zombie that lasts past the burn and
+ * still has room on its halo bar for 3 picks (a full bar refuses more pets as waste). */
+const zombie = w.pets.find(p => p.zombie && !p.zombie.end && !p.zombie.mfed && !V.isMythicZ(p) && !p.dead && p.zombie.crumbleAt > NB + 6 && (p.zombie.halo || 0) + 3 * 33 < V.oneSacFull(p, NB)), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
 
 const same = (a, b) => V.pickWant(a) === V.pickWant(b);
 const live = x => V.refList(x, me, x.tip, NB);
@@ -56,7 +58,8 @@ function plans(x) {
   add('pet:fr (feed run)', V.feedRunsQueue(x, me, hun, NB));
   const dc = V.dailyChoresPlan ? V.dailyChoresPlan(x, me, NB, { ids: hun }) : null; add('pet:dc (daily chores)', dc && dc.plans.filter(p => /^pet:dc:/.test(p.tag)));
   const pp = V.pantryOn && V.pantryOn(NB) ? V.pantryPlan(x, me, { add: spread }) : null; add('pet:pp (pantry list)', pp && pp.plans);
-  if (zombie) { add('pet:zr (zombie meal)', V.cemRunsPlan(x, 'zfeed', zombie.id, spread, me, NB)); add('pet:rr (zombie re-roll)', V.cemRunsPlan(x, 'rpl', zombie.id, spread, me, NB)); }
+  /* a zombie meal or pledge that only fills a full halo bar is refused as waste (ONE SACRIFICE), so the zombie burns name 3 spread picks: the bar has room */
+  if (zombie) { const z3 = spread.slice(0, 3); add('pet:zr (zombie meal)', V.cemRunsPlan(x, 'zfeed', zombie.id, z3, me, NB)); add('pet:rr (zombie re-roll)', V.cemRunsPlan(x, 'rpl', zombie.id, z3, me, NB)); }
   if (grave) { add('pet:ar (altar offering)', V.cemRunsPlan(x, 'pledge', grave.id, spread, me, NB)); add('pet:sr (seance)', V.cemRunsPlan(x, 'seance', grave.id, spread, me, NB)); }
   return out; }
 const tag = p => V.parseTag(p.tag);
