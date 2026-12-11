@@ -442,7 +442,12 @@
   function feedQ(w, me, ids, nb, list) { if (!hatchListSettled(w)) return feedQold(w, me, eaters(w, me, ids, (nb != null ? nb : ((w && w.tip) || 0) + 1)), nb, true);
     var rb = runsOn(w, nb); if (rb == null) return feedQold(w, me, ids, nb, list);
     var ok = eaters(w, me, ids, rb), fr = ok.length > 1 ? V.feedRunsPlan(w, me, ok.map(function (id) { return w.byId[id]; }), rb) : null;
-    if (fr && (ok.length >= 300 || fr.length === 1)) return fr; /* big feeds: the runs plan, without the slow pet-number planner */
+    if (fr && fr.length === 1) return fr;
+    /* FEED BY KIND / MY LIST (Jake Dec 10 2026, "Saved list + feed by kind"): picks that need several burns but are exactly the Pantry list's
+     * hungry pets, or exactly every hungry pet of a kind (e.g. all your Rares and Legendaries), go in ONE burn (pet:pf / pet:fk:KIND). Only on a
+     * whole wallet: a kind is read on the game's full world, so a half-loaded list could pay for the wrong count (the check before signing compares). */
+    if (ok.length > 1 && V.feedOneBurn && !(V.placesPartial && V.placesPartial(w))) { var one = null; try { one = V.feedOneBurn(w, me, ok.map(function (id) { return w.byId[id]; }), rb, myPendingTags().map(function (g) { return V.parseTag(g); }).filter(Boolean)); } catch (e) { one = null; } if (one) return [one]; }
+    if (fr && ok.length >= 300) return fr; /* big feeds: the runs plan, without the slow pet-number planner */
     var q = feedQold(w, me, ok, nb, list); return fr && fr.length <= q.length ? fr : q; }
   function feedSelQ(w, me, ids, nb) { return feedQ(w, me, ids, nb, true); } /* Feed selected: list burns only */
   var fmt = (function () { var F2 = null, F8 = null; try { F2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }); F8 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }); } catch (e) {} /* freeze-hunt: one formatter each, not a new one per number (was the top cost of drawing big pet lists) */
@@ -2099,7 +2104,7 @@
     /* Nov 25 2026 (G Money lost 5,267 XCPETS): a discard burn still waiting to confirm counts too. o.hd = the pets it names, so the feed guard
      * (V2Habits.feedWhy) leaves them out instead of paying for meals the rules refuse once the discard lands first. */
     var hdW = null; o.hd = {}; function hdAdd(t) { if (!V.hdIdsOf) return; try { hdW = hdW || world(); if (hdW) V.hdIdsOf(hdW, ME, t, (S.tip || 0) + 1).forEach(function (id) { o.hd[id] = 1; }); } catch (e) { } }
-    function add(tag) { var t = V.parseTag(tag); if (!t) return; if (t.action === 'hd') return hdAdd(t); if (t.action === 'feed') o[t.petId] = 1; if (t.action === 'feedm' || t.action === 'feedl') t.ids.forEach(function (id) { o[id] = 1; }); if (t.action === 'feedr' && V.feedRunsIds) V.feedRunsIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); if (t.action === 'feeda') { var ex = new Set(t.ex); world().pets.forEach(function (p) { if (p.owner === ME && (t.un ? (ex.has(p.id) || p.skipBy !== ME) : (!ex.has(p.id) && p.skipBy !== ME))) o[p.id] = 1; }); } }
+    function add(tag) { var t = V.parseTag(tag); if (!t) return; if (t.action === 'hd') return hdAdd(t); if (t.action === 'feed') o[t.petId] = 1; if (t.action === 'feedm' || t.action === 'feedl') t.ids.forEach(function (id) { o[id] = 1; }); if (t.action === 'feedr' && V.feedRunsIds) V.feedRunsIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); if ((t.action === 'feedk' || t.action === 'feedp') && V.feedKindIds && V.feedKindOn && V.feedKindOn((S.tip || 0) + 1)) V.feedKindIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); /* FEED BY KIND / MY LIST */ if (t.action === 'feeda') { var ex = new Set(t.ex); world().pets.forEach(function (p) { if (p.owner === ME && (t.un ? (ex.has(p.id) || p.skipBy !== ME) : (!ex.has(p.id) && p.skipBy !== ME))) o[p.id] = 1; }); } }
     (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).forEach(function (e) { add(e.tag); }); return o; }
   /* bigfix 2026-10-20: plain-words heads-up for runs longer than the unconfirmed-burn limit */
   /* feed-burns-fix: say plainly what pet:sk / pet:su burns are, so a feed with setup burns is not a surprise. */

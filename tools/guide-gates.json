@@ -3,6 +3,7 @@
  "ACTIVATE_PIECE_OFF_BLOCK": "guide: take off just the named slots",
  "ACTIVATE_GEARUP_LIVE_BLOCK": "guide: skips pets about to die",
  "ACTIVATE_PANTRY_BLOCK": "guide: Pantry",
+ "ACTIVATE_FEED_KIND_BLOCK": "later 2026-12-18: swap \"from the next rules update\" in guide.html (Feed picked pets in one burn) for the switch-on block once the daily rules bundle sets it",
  "ACTIVATE_GRIND_BLOCK": "guide: Meat Grinder",
  "ACTIVATE_GRIND2_BLOCK": "guide: Golden Sausage",
  "ACTIVATE_ASPIE_BLOCK": "guide: Aspie",

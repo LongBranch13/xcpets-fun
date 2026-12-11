@@ -284,7 +284,7 @@
     if (a === 'zap') return 'opening an Electric Egg box (' + fmt(t.n || 0) + ' eggs)';
     if (a === 'feed' || a === 'froll') return 'feeding ' + pnum(t.petId);
     if (a === 'feedm' || a === 'feedl') return 'feeding ' + pids(t.ids);
-    if (a === 'feedr' || a === 'feeda' || a === 'chores') return a === 'chores' ? 'doing the daily chores' : 'feeding their pets';
+    if (a === 'feedr' || a === 'feeda' || a === 'chores' || a === 'feedk' || a === 'feedp') return a === 'chores' ? 'doing the daily chores' : 'feeding their pets';
     if (a === 'cfeed') return 'feeding the community pet';
     if (a === 'breed') return 'breeding ' + pnum(t.a) + ' × ' + pnum(t.b);
     if (a === 'fight') return 'challenging ' + pnum(t.b) + ' with ' + pnum(t.a);
