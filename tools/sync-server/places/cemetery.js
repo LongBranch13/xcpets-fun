@@ -214,7 +214,7 @@ function plan(env, q) {
   if (kind === 'resurrect' || kind === 'raise') plans = [V.cemPlan(w, kind, id, null, b)];
   else if (kind === 'hunt') { const a = q.with | 0, hw = V.cemHuntWhy(w, a, id, env.me, b); if (hw) return { error: hw };
     const h = V.cemHuntPlan(w, a, id, b), A = w.byId[a], Z = w.byId[id]; h.label = 'Hunt ' + ((Z && Z.name) || 'Zombie') + ' #' + id + ' with ' + ((A && A.name) || 'Pet') + ' #' + a; plans = [h]; }
-  else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } return { error: (v && v.unleashWhy) || 'this zombie can\'t be unleashed now' }; }
+  else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } let r = null; if (!(v && v.unleashWhy) && Z && Z.owner === env.me) { try { r = V.mgUnleashWhy(w, Z, Z.owner, b); } catch (e) { r = null; } } /* a Mythic zombie's view has no unleashWhy */ return { error: (v && v.unleashWhy) || r || 'this zombie can\'t be unleashed now' }; }
     const m = q.with != null && q.with !== '' ? Number(q.with) : null; /* PICK THE MEAL */
     if (m != null) { if (!u.pick) return { error: 'picking the Mythic opens at a later block: for now the block hash picks' }; if (!(m > 0) || m !== Math.floor(m)) return { error: 'pick a Mythic' };
       const pw = V.mgPickWhy(w, m, env.me, b); if (pw) return { error: pw }; }
