@@ -1,0 +1,121 @@
+{
+  "blockHeight": 979869,
+  "generatedAt": "2026-12-12T20:40:16Z",
+  "asset": "XCPETS",
+  "totalPets": 107028,
+  "alive": 27988,
+  "dead": 73321,
+  "released": 5719,
+  "burns": 8339,
+  "burnedXCPETS": 36472322.57173757,
+  "supplyXCPETS": 63527677.42826243,
+  "owners": 28,
+  "community": {
+    "tip": 979869,
+    "current": {
+      "id": "groyper",
+      "no": 7,
+      "name": "Groyper",
+      "short": "Groyper",
+      "plural": "Groypers",
+      "the": ""
+    },
+    "nextNo": 7,
+    "cold": [
+      {
+        "id": "nakamoto",
+        "no": 1,
+        "name": "Nakamoto",
+        "short": "Nakamoto",
+        "plural": "Nakamotos",
+        "the": "",
+        "block": 971632
+      },
+      {
+        "id": "wizard",
+        "no": 2,
+        "name": "Bitcoin Wizard",
+        "short": "Wizard",
+        "plural": "Bitcoin Wizards",
+        "the": "the ",
+        "block": 972325
+      },
+      {
+        "id": "kek",
+        "no": 3,
+        "name": "Lord Kek",
+        "short": "Lord Kek",
+        "plural": "Lord Keks",
+        "the": "",
+        "block": 972869
+      },
+      {
+        "id": "funtrump",
+        "no": 4,
+        "name": "FUNTRUMP",
+        "short": "FUNTRUMP",
+        "plural": "FUNTRUMPs",
+        "the": "",
+        "block": 973365
+      },
+      {
+        "id": "homer",
+        "no": 5,
+        "name": "Homer Pepe",
+        "short": "Homer Pepe",
+        "plural": "Homer Pepes",
+        "the": "",
+        "block": 974841
+      },
+      {
+        "id": "rabbit",
+        "no": 6,
+        "name": "White Rabbit",
+        "short": "White Rabbit",
+        "plural": "White Rabbits",
+        "the": "the ",
+        "block": 979100
+      }
+    ],
+    "egg": {
+      "id": "rabbit",
+      "no": 6,
+      "name": "White Rabbit",
+      "short": "White Rabbit",
+      "plural": "White Rabbits",
+      "the": "the ",
+      "block": 979100
+    },
+    "prevEgg": {
+      "id": "homer",
+      "no": 5,
+      "name": "Homer Pepe",
+      "short": "Homer Pepe",
+      "plural": "Homer Pepes",
+      "the": "",
+      "block": 974841
+    },
+    "last": {
+      "id": "rabbit",
+      "no": 6,
+      "name": "White Rabbit",
+      "short": "White Rabbit",
+      "plural": "White Rabbits",
+      "the": "the ",
+      "block": 979100
+    },
+    "halvings": [
+      972875,
+      973371,
+      974847,
+      979106
+    ],
+    "halvingsDone": 4,
+    "nextHalving": null
+  },
+  "files": {
+    "pets": "https://xcpets.fun/api/pets.json",
+    "meta": "https://xcpets.fun/api/meta.json",
+    "docs": "https://xcpets.fun/api/README.md"
+  }
+}
