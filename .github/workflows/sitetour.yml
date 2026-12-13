@@ -27,8 +27,12 @@ on:
   # Dec 3 2026: no push trigger. A branch push that touched this file started it, and every branch that merged main after PR 459
   # changed it started it again: 28 probe runs filled the CI lanes and PR checks waited 3+ hours. Run it by hand (workflow_dispatch).
 permissions: { contents: read, issues: write }
-# a newer deploy replaces a tour of the older one
-concurrency: { group: 'sitetour-${{ github.ref }}', cancel-in-progress: true }
+# One tour at a time, and a running tour always finishes (Dec 13 2026). It was 'a newer deploy replaces a tour of the older one'
+# (cancel-in-progress: true), but the 14 tour jobs share ONE CI lane (slot-24 below), so a whole tour takes ~14 h (40-90 min a job), while
+# the 6-hourly timer and every site deploy started a new run: from Dec 8 to Dec 13 every run but one was cancelled part way, the desktop
+# jobs (which run last) almost never ran, and the alert job reported half tours. Now a new run waits (GitHub keeps only the newest waiting
+# one, so later deploys and timers fold into it) and tours what is live when it starts.
+concurrency: { group: 'sitetour-${{ github.ref }}', cancel-in-progress: false }
 jobs:
   gate:
     runs-on: ubuntu-latest

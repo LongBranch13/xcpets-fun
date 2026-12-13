@@ -77,7 +77,11 @@ const NOSIGN = () => {
   /* a page change counter and DOM change counter: did a press do anything? */
   /* every DOM change, with the node it touched: a press "did something" when it changed a node the page was not already changing by
    * itself (clocks, tickers, animations) in the half second before the press */
-  const T = window.__tour = { muts: 0, recs: [] };
+  const T = window.__tour = { muts: 0, recs: [], snd: [] };
+  /* Dec 13 2026 (studio.html: 29 sound buttons "changed nothing on screen"): a press that starts a sound did something a player hears.
+   * Every WebAudio tone (oscillator / buffer start) and every <audio> play is noted with its time, like a DOM change. */
+  try { const AS = window.AudioScheduledSourceNode && AudioScheduledSourceNode.prototype; if (AS && AS.start) { const s0 = AS.start; AS.start = function () { try { T.snd.push(performance.now()); if (T.snd.length > 400) T.snd.splice(0, 200); } catch (e) {} return s0.apply(this, arguments); }; } } catch (e) {}
+  try { const MP = window.HTMLMediaElement && HTMLMediaElement.prototype; if (MP && MP.play) { const p0 = MP.play; MP.play = function () { try { T.snd.push(performance.now()); } catch (e) {} return p0.apply(this, arguments); }; } } catch (e) {}
   const start = () => { try { new MutationObserver(l => { T.muts += l.length; const t = performance.now(); for (const r of l) { T.recs.push([t, r.target]); } if (T.recs.length > 6000) T.recs.splice(0, T.recs.length - 4000); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true }); } catch (e) {} };
   if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
 };
@@ -146,9 +150,18 @@ const MODALS = (sel) => [...document.querySelectorAll(sel + (window.XcpDock && X
 /* pop-ups open right now, minus what the page shows by itself (petdex.html's whole page is a dialog) */
 async function modals(pg) { return pg.evaluate(MODALS, MODAL).catch(() => []); }
 /* close what is open, like a player: Cancel on a burn sheet, then Escape, then the box's own close words. Never Sign & burn. */
+/* Dec 13 2026 (cemetery-lean.html as Evan: "a pop-up stayed open (ca-ov) and would not close"): a wallet's first visit plays its recent
+ * moments one after another (js/cem-lean.js, js/v2-cem-anim.js watch: the next one 0.4-0.9 s after the last closes), so the robot closed one
+ * and saw "the same" pop-up again. Each round marks what is open; a round that closed one of those made progress and the robot goes on
+ * (at most 24 rounds); three rounds in a row that close nothing = really stuck. */
+const MARK = ([sel, k]) => { let n = 0; [...document.querySelectorAll(sel + (window.XcpDock && XcpDock.SHEETS ? ', ' + XcpDock.SHEETS + ', ' + XcpDock.AUTO : ''))].forEach(e => {
+  if (e.hasAttribute('data-tour-base')) return; const r = e.getBoundingClientRect(), c = getComputedStyle(e); if (r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden') { e.setAttribute('data-tour-x', k); n++; } }); return n; };
+const MARKED = (k) => [...document.querySelectorAll('[data-tour-x="' + k + '"]')].filter(e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return e.isConnected && r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; }).length;
 async function closeAll(pg) {
-  for (let i = 0; i < 6; i++) {
+  let still0 = 0;
+  for (let i = 0; i < 24 && still0 < 3; i++) {
     const open = await modals(pg); if (!open.length) return true;
+    const k = 'c' + i + '-' + Date.now(), had = await pg.evaluate(MARK, [MODAL, k]).catch(() => 0);
     const hit = await pg.evaluate(([sel]) => {
       const vis = e => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 2 && r.height > 2 && c.display !== 'none' && c.visibility !== 'hidden'; };
       const no = document.getElementById('cfNo'); const cb = document.getElementById('confirmBox');
@@ -159,8 +172,10 @@ async function closeAll(pg) {
       for (const b of boxes) { const btn = [...b.querySelectorAll('button, [role=button], a')].find(x => vis(x) && !x.disabled && x.id !== 'cfYes' && (W.test(x.textContent || '') || /close/i.test(x.getAttribute('aria-label') || ''))); if (btn) { btn.click(); return 'closed ' + (b.id || b.className); } }
       return '';
     }, [MODAL]).catch(() => '');
-    if (!hit) { await pg.keyboard.press('Escape').catch(() => {}); await sleep(400); const still = await modals(pg); if (still.length && i >= 2) return false; }
+    if (!hit) { await pg.keyboard.press('Escape').catch(() => {}); await sleep(400); }
     await sleep(500);
+    const left = await pg.evaluate(MARKED, k).catch(() => had);
+    still0 = left < had ? 0 : still0 + 1;
   }
   return !(await modals(pg)).length;
 }
@@ -195,10 +210,20 @@ async function press(pg, log, b, what, sel) {
   await loc.evaluate(n => document.querySelectorAll('header details[open]').forEach(dt => { if (!dt.contains(n)) dt.open = false; })).catch(() => {});
   await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {});
   await sleep(150);
-  const before = await pg.evaluate(() => ({ t: performance.now(), y: scrollY, burns: (window.__pt.burns || []).length })).catch(() => null);
-  await sleep(600); /* the page's own ticking (timers, animations) in this stretch is not the press's doing */
-  const tClick = await L.now(pg);
-  const url0 = pg.url(), t = await L.now(pg), mod0 = await modals(pg); pg.__dialog = '';
+  /* Dec 13 2026 (index / inscriptions / petcoin: "👀 Peek at any wallet" covered by "Groyper arrives Skip"; pantheon / cemetery-lean: the
+   * header covered by a Mythic God or cemetery moment): a scene that plays by itself (an arrival once per player when its card scrolls into
+   * view, a wallet's recent moments on a first visit) can come up while the robot scrolls to a button. The sweep closes every pop-up after each
+   * press, so on the page itself (not inside a pop-up) anything open now came up on its own: a player closes it first, and so does the robot. */
+  const selfUp = async () => { if (sel || !(await modals(pg)).length) return false; await closeAll(pg); await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {}); await sleep(150); return true; };
+  await selfUp();
+  let before = null, tClick = 0, t = 0, mod0 = [];
+  const mark = async () => { before = await pg.evaluate(() => ({ t: performance.now(), y: scrollY, burns: (window.__pt.burns || []).length })).catch(() => null);
+    await sleep(600); /* the page's own ticking (timers, animations) in this stretch is not the press's doing */
+    tClick = await L.now(pg); t = tClick; mod0 = await modals(pg); };
+  await mark();
+  const url0 = pg.url(); pg.__dialog = '';
+  /* a button that opens a new tab (window.open: the Telegram mini app's "Open the full Live Feed") changes nothing on its own page */
+  const tabs0 = pg.context().pages();
   await pg.evaluate(() => { window.__tourMark = 1; }).catch(() => {});
   if (process.env.TOUR_DEBUG) console.log('     at: ' + await loc.evaluate(n => { const r = n.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return JSON.stringify([Math.round(r.top), Math.round(r.height), scrollY]) + ' top=' + (t ? t.outerHTML.slice(0, 80) : '-'); }).catch(e => e.message));
   let e0 = null;
@@ -209,8 +234,11 @@ async function press(pg, log, b, what, sel) {
       for (const [fx, fy] of [[0.5, 0.5], [0.2, 0.3], [0.8, 0.3], [0.2, 0.75], [0.8, 0.75]]) { const t = document.elementFromPoint(r.left + r.width * fx, r.top + r.height * fy);
         if (t && (t === n || n.contains(t) || (w && (t.innerText || '').trim() === w))) return { x: r.width * fx, y: r.height * fy }; } return null; }).catch(() => null);
     if (spot) { try { await loc.click({ timeout: 3000, position: spot, force: true }); e0 = null; } catch (e3) {} }
-    /* a scene or pop-up came up on its own meanwhile (an arrival, the hatch reveal): a player closes it and taps again */
-    if (e0 && (await modals(pg)).some(x => !mod0.includes(x))) { await closeAll(pg); await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {});
+    /* a scene or pop-up came up on its own meanwhile (an arrival, the hatch reveal): a player closes it and taps again. On the page itself any
+     * open pop-up came up on its own (selfUp); inside a pop-up only one that was not there before the tap */
+    if (e0 && (!sel ? (await modals(pg)).length : (await modals(pg)).some(x => !mod0.includes(x)))) {
+      if (!(await selfUp())) { await closeAll(pg); await loc.evaluate(n => n.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' })).catch(() => {}); }
+      if (!sel) await mark(); /* closing it changed the page: start the "did it do something" window again */
       try { await loc.click({ timeout: 3000 }); e0 = null; } catch (e4) { e0 = e4; } }
   }
   if (e0) {
@@ -224,6 +252,7 @@ async function press(pg, log, b, what, sel) {
     try { await loc.dispatchEvent('click'); } catch (e2) { return 'gone'; }
   }
   await sleep(1300);
+  const tabs = pg.context().pages().filter(x => x !== pg && !tabs0.includes(x)); for (const x of tabs) await x.close().catch(() => {});
   if (pg.url().split('#')[0] !== url0.split('#')[0]) { await pg.waitForLoadState('domcontentloaded', { timeout: 30000 }).catch(() => {}); return 'left'; }
   /* the press reloaded the page (Refresh, Reload chain): its buttons are new, tag them again */
   if (!(await pg.evaluate(() => window.__tourMark === 1).catch(() => false))) { await pg.waitForLoadState('domcontentloaded', { timeout: 30000 }).catch(() => {}); return 'reloaded'; }
@@ -231,11 +260,13 @@ async function press(pg, log, b, what, sel) {
   drain(log, what + ': after "' + b.words + '"');
   const after = await pg.evaluate(([t0, t1]) => { const R = window.__tour.recs, noisy = new Set(); R.forEach(([t, n]) => { if (t >= t0 && t < t1) noisy.add(n); });
     let fresh = 0; R.forEach(([t, n]) => { if (t < t1) return; let x = n, k = 0; while (x && k < 4) { if (noisy.has(x)) return; x = x.parentNode; k++; } fresh++; });
-    return { fresh, y: scrollY, burns: (window.__pt.burns || []).slice(-3) }; }, [before ? before.t : 0, tClick]).catch(() => null);
+    /* a sound started by the press (none playing by itself in the half second before it, e.g. music) */
+    const S = window.__tour.snd || [], sound = S.some(t => t >= t1) && !S.some(t => t >= t0 && t < t1);
+    return { fresh, sound, y: scrollY, burns: (window.__pt.burns || []).slice(-3) }; }, [before ? before.t : 0, tClick]).catch(() => null);
   const mod1 = await modals(pg); if (process.env.TOUR_DEBUG) console.log('     [' + b.i + '] ' + b.words + ' ' + JSON.stringify(mod0) + ' -> ' + JSON.stringify(mod1));
   if (!before || !after || froze) return 'frozen';
   if (after.burns.length > before.burns) problem('signing-asked', what + ': "' + b.words + '" asked the wallet to sign straight away (no confirm sheet): ' + JSON.stringify(after.burns.slice(-1)));
-  const changed = after.fresh > 0 || b.on || after.y !== before.y || pg.__dialog || mod1.join() !== mod0.join() || pg.url() !== url0;
+  const changed = after.fresh > 0 || after.sound || tabs.length > 0 || b.on || after.y !== before.y || pg.__dialog || mod1.join() !== mod0.join() || pg.url() !== url0;
   return { changed, opened: mod1.filter(x => !mod0.includes(x)) };
 }
 
@@ -427,8 +458,13 @@ async function tourLinks(browser) {
 }
 
 /* ---------------------------------------------------------------- main */
+/* an allow.txt line matches when it is part of "where | kind | detail", or (Dec 13 2026) "page.html | kind | words": that page on any screen
+ * as any player, that kind of finding, its detail holding those words (optional), so a finding can be allowed on one page without allowing the same words on every page */
+const keyOf = r => [r.where, r.kind, r.detail].join(' | ');
+function allowed(r, a) { if (keyOf(r).includes(a)) return true; const m = /^([\w./-]+\.html) \| ([a-z-]+)(?: \| (.+))?$/.exec(a);
+  return !!m && r.where.startsWith(m[1] + ' (') && r.kind === m[2] && (!m[3] || r.detail.includes(m[3])); }
 /* tools/sitetour-test.js loads this file for its pure parts (no browser) */
-if (require.main !== module) module.exports = { readOnly, BUTTONS, PLAYERS, NOSIGN };
+if (require.main !== module) module.exports = { readOnly, BUTTONS, PLAYERS, NOSIGN, allowed };
 else (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const allow = (() => { try { return fs.readFileSync(path.join(__dirname, 'allow.txt'), 'utf8').split('\n').map(s => s.trim()).filter(s => s && s[0] !== '#'); } catch (e) { return []; } })();
@@ -440,8 +476,7 @@ else (async () => {
   }
   if (LINKS) await tourLinks(browser);
   await browser.close();
-  const keyOf = r => [r.where, r.kind, r.detail].join(' | ');
-  problems.forEach(r => { r.known = allow.some(a => keyOf(r).includes(a)); });
+  problems.forEach(r => { r.known = allow.some(a => allowed(r, a)); });
   const fresh = problems.filter(r => !r.known);
   fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify({ base: BASE, as: AS, wallet: ME, at: new Date().toISOString(), mins: Math.round((Date.now() - t0) / 60000), problems, notes, pages }, null, 1));
   const md = '# Site tour (' + BASE + ', as ' + AS + ' player, ' + new Date().toISOString().slice(0, 16) + ' UTC)\n\n' + pages.length + ' pages, ' + pages.reduce((a, p) => a + (p.pressed || 0), 0) + ' buttons pressed. ' +
