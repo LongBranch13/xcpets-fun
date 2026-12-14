@@ -87,7 +87,7 @@ const INIT = `(() => {
     results.desktopOpen = opened;
     console.log('MEASURE open 1280', JSON.stringify(opened));
     F = await desk.page.evaluate(WC.PAGE); console.log('MEASURE page %sx slower than quiet (time caps grow with it)', F.toFixed(1));
-    ok(opened.pets > 100000, 'big wallet loaded (' + opened.pets + ' pets)');
+    ok(opened.pets > 50000, 'big wallet loaded (' + opened.pets + ' pets)'); /* Dec 14 2026: was > 100,000; the world shrank to 99,752 as dead pets retire (14-day rule). The point is a whole-game world, not an exact size */
     ok(opened.viewOnly === false, 'same-address ?addr= can take gear off without a signature');
     ok(opened.hall === 0 || (opened.hall > 0 && opened.hall <= 16), 'hall is absent or still pages (' + opened.hall + ')');
     ok(opened.raidPets === 0, 'hidden raid list is not built (' + opened.raidPets + ')');
