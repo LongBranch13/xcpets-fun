@@ -87,7 +87,7 @@ const INIT = `(() => {
     results.desktopOpen = opened;
     console.log('MEASURE open 1280', JSON.stringify(opened));
     F = await desk.page.evaluate(WC.PAGE); console.log('MEASURE page %sx slower than quiet (time caps grow with it)', F.toFixed(1));
-    ok(opened.pets > 50000, 'big wallet loaded (' + opened.pets + ' pets)'); /* Dec 14 2026: was > 100,000; the world shrank to 99,752 as dead pets retire (14-day rule). The point is a whole-game world, not an exact size */
+    ok(opened.pets > 50000, 'big world loaded (' + opened.pets + ' pets)'); /* Dec 14 2026: was > 100000; the 14-day dead-pet rule took the whole game to 99,740, so the check aged with the chain. The point is a full game world, not a fast one */
     ok(opened.viewOnly === false, 'same-address ?addr= can take gear off without a signature');
     ok(opened.hall === 0 || (opened.hall > 0 && opened.hall <= 16), 'hall is absent or still pages (' + opened.hall + ')');
     ok(opened.raidPets === 0, 'hidden raid list is not built (' + opened.raidPets + ')');
