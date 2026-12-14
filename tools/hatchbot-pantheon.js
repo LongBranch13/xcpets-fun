@@ -108,11 +108,13 @@ function events(w, opts) {
   seats.filter(s => !s.won).forEach(seat => {
     let lines = []; try { lines = verse(seat, w) || []; } catch (e) {}
     const n = seat.n, first = n === 1, left = 21 - Math.max(n, filled);
-    const text = (first ? '🌕⚡ THE FIRST GOD HAS RISEN!! ⚡🌕\n' : '🌕⚡ A NEW GOD HAS RISEN!! ⚡🌕\n') + petLabel(w, seat.petId, speciesOf) +
-      ' was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. Death was a warm-up. It now sits on SEAT ' + rn(n) + ' of XXI: ' + titleOf(n) + '. 👑' +
+    /* ONE SEAT OFF (Dec 10 2026): a God that rose with no seat under the old one-seat rule and was seated at the rule's end (seat.late) */
+    const text = (seat.late ? '🌕👑 A GOD TAKES ITS THRONE!! 👑🌕\n' + petLabel(w, seat.petId, speciesOf) + ' rose as a Mythic God but waited with no seat. The old one-seat-per-player rule is GONE, and it now sits on SEAT ' + rn(n) + ' of XXI: ' + titleOf(n) + '. 👑'
+      : (first ? '🌕⚡ THE FIRST GOD HAS RISEN!! ⚡🌕\n' : '🌕⚡ A NEW GOD HAS RISEN!! ⚡🌕\n') + petLabel(w, seat.petId, speciesOf) +
+      ' was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. Death was a warm-up. It now sits on SEAT ' + rn(n) + ' of XXI: ' + titleOf(n) + '. 👑') +
       (first ? '\nThe Pantheon has its first God. History, on chain, forever.' : '') + '\n' + (left > 0 ? left + ' throne' + (left === 1 ? '' : 's') + ' left. Who is next? The chain already knows. 👀' : 'EVERY THRONE IS FULL. From now on a God must FIGHT for a seat. ⚔️') +
       two(lines) + '\n' + url(n);
-    out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
+    out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: seat.late ? 'A GOD TAKES ITS THRONE!' : first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
   });
   /* 2) a God rose into a full Pantheon: no seat, but it can challenge one */
   /* Dec 10 2026 (Jake: "Only 3 seats in the pantheon are filled"): a God also rises with no seat when its WALLET already holds one (one seat
