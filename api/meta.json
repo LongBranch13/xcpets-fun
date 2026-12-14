@@ -1,26 +1,26 @@
 {
-  "blockHeight": 978915,
-  "generatedAt": "2026-12-05T17:50:37Z",
+  "blockHeight": 979124,
+  "generatedAt": "2026-12-07T05:59:39Z",
   "asset": "XCPETS",
-  "totalPets": 149268,
-  "alive": 41365,
-  "dead": 93972,
-  "released": 13931,
-  "burns": 7457,
-  "burnedXCPETS": 35156489.51813632,
-  "supplyXCPETS": 64843510.48186368,
+  "totalPets": 162303,
+  "alive": 55719,
+  "dead": 93236,
+  "released": 13348,
+  "burns": 7707,
+  "burnedXCPETS": 35766011.24813666,
+  "supplyXCPETS": 64233988.75186334,
   "owners": 28,
   "community": {
-    "tip": 978915,
+    "tip": 979124,
     "current": {
-      "id": "rabbit",
-      "no": 6,
-      "name": "White Rabbit",
-      "short": "White Rabbit",
-      "plural": "White Rabbits",
-      "the": "the "
+      "id": "groyper",
+      "no": 7,
+      "name": "Groyper",
+      "short": "Groyper",
+      "plural": "Groypers",
+      "the": ""
     },
-    "nextNo": 6,
+    "nextNo": 7,
     "cold": [
       {
         "id": "nakamoto",
@@ -66,27 +66,27 @@
         "plural": "Homer Pepes",
         "the": "",
         "block": 974841
+      },
+      {
+        "id": "rabbit",
+        "no": 6,
+        "name": "White Rabbit",
+        "short": "White Rabbit",
+        "plural": "White Rabbits",
+        "the": "the ",
+        "block": 979100
       }
     ],
     "egg": {
-      "id": "homer",
-      "no": 5,
-      "name": "Homer Pepe",
-      "short": "Homer Pepe",
-      "plural": "Homer Pepes",
-      "the": "",
-      "block": 974841
+      "id": "rabbit",
+      "no": 6,
+      "name": "White Rabbit",
+      "short": "White Rabbit",
+      "plural": "White Rabbits",
+      "the": "the ",
+      "block": 979100
     },
     "prevEgg": {
-      "id": "funtrump",
-      "no": 4,
-      "name": "FUNTRUMP",
-      "short": "FUNTRUMP",
-      "plural": "FUNTRUMPs",
-      "the": "",
-      "block": 973365
-    },
-    "last": {
       "id": "homer",
       "no": 5,
       "name": "Homer Pepe",
@@ -94,13 +94,23 @@
       "plural": "Homer Pepes",
       "the": "",
       "block": 974841
+    },
+    "last": {
+      "id": "rabbit",
+      "no": 6,
+      "name": "White Rabbit",
+      "short": "White Rabbit",
+      "plural": "White Rabbits",
+      "the": "the ",
+      "block": 979100
     },
     "halvings": [
       972875,
       973371,
-      974847
+      974847,
+      979106
     ],
-    "halvingsDone": 3,
+    "halvingsDone": 4,
     "nextHalving": null
   },
   "files": {

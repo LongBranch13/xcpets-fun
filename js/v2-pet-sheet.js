@@ -139,7 +139,7 @@
       if (k === 'close') return close(); if (k === 'prev') return step(-1); if (k === 'next') return step(1);
       if (k === 'feed') { var id = p.id; close(); return u.feed(id); }
       if (k === 'keep') { u.toggleKeep(p.id); return draw(); }
-      if (k === 'discard') { var dw = root.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : ''; if (!root.confirm('Discard #' + p.id + ' ' + p.name + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + dw)) return; var did = p.id; step(1, true); __demo.discardIds([did]); if (st.id === did) close(); return; }
+      if (k === 'discard') { var dw = root.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : ''; if (!root.confirm('Discard #' + p.id + ' ' + p.name + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + dw + (root.V2SacGuard && V2SacGuard.seasonLine && u.world ? V2SacGuard.seasonLine(u.world(), [p.id]) : ''))) return; var did = p.id; step(1, true); __demo.discardIds([did]); if (st.id === did) close(); return; }
       if (k === 'page' && u.goPet && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); close(true); return u.goPet(p.id, e); } }; }
   function step(dir, quiet) { var n = st.ids.length, i = st.ids.indexOf(st.id); if (n < 2 || i < 0) return; st.id = st.ids[(i + dir + n) % n]; draw(); if (!quiet) { var s = $('psSheet'); if (s) s.focus({ preventScroll: true }); } }
   function open(id, e) { if (!on() || !U() || !U().world) return false; if (e && (e.ctrlKey || e.metaKey || e.button === 1 || e.shiftKey)) return false;
