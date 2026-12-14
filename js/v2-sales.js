@@ -789,9 +789,15 @@
     else if (t.closest('[data-buy]')) buy(Number(t.closest('[data-buy]').getAttribute('data-buy'))); else if (t.closest('[data-cancel]')) cancel(Number(t.closest('[data-cancel]').getAttribute('data-cancel')));
     else if (t.closest('[data-unsell]')) unsell(Number(t.closest('[data-unsell]').getAttribute('data-unsell'))); });
   /* card-shop-scene: read-only hooks for js/v2-shop-scene.js. The scene only opens these existing flows; it never composes or signs. */
+  /* the scene draws every animation frame and read data() each time: V2Own.living copied and filtered the whole wallet per frame (taps-giant
+   * robot, Dec 11 2026: 100,000-pet wallet, "Next: recipient" froze shop.html 1,012 ms, busiest isLiving 3.3 s). Same list while the world,
+   * wallet, block and pet count are the same (a death or a move comes with a new block or a new pet, which rebuilds it). */
+  var MINE = { k: null, w: null, v: [] };
+  function sceneMine() { var k = [ME, TIP, W && W.pets ? W.pets.length : 0].join('|'); if (MINE.w !== W || MINE.k !== k) MINE = { k: k, w: W, v: V2Own.living(W, ME) };
+    return MINE.v; }
   window.V2Sales.scene = { ready: false, data: function () { var b = TIP + 1, open = on() && W ? V.openListings(W, b) : [];
       return { W: W, ME: ME, TIP: TIP, on: on(), preview: PREVIEW, listings: open.map(function (S) { var own = !!ME && S.seller === ME; return { p: W.byId[S.petId], S: S, mine: own, buy: !own && !buyWhy(S, b) }; }).filter(function (x) { return x.p; }), /* listings-fix (owner 9:42 PM CT Oct 30): the seller's own open listings show too, marked as theirs */
-        mine: V2Own.living(W, ME), sellable: function (p) { return sellable(p); } }; },
+        mine: sceneMine(), sellable: function (p) { return sellable(p); } }; },
     card: card, paint: function () { paint(); }, buy: function (n) { buy(n); }, cancel: function (n) { cancel(n); }, sellPick: function () { sellPick(); }, pressPick: function () { pressPick(); }, press: function (id) { fresh(function () { var p = W && W.byId[id]; if (p) viaChain(p, function () { press(p); }); }); }, pressable: function (p) { return pressable(p); }, sell: function (id) { fresh(function () { var p = W && W.byId[id]; if (p) viaChain(p, function () { sellPrice(p, 'XCPETS', 100); }); }); },
     tab: function (t) { TAB = t; try { history.replaceState(null, '', '#' + t); } catch (x) { } render(); var r = $('shop'); if (r && r.scrollIntoView) r.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, toast: toast, lines: LINES };
   function start() { if (!PREVIEW && window.xcpLivingRest) window.xcpLivingRest(); var root = $('shop'); if (root && !PREVIEW) root.innerHTML = '<p class="sh-hint">Reading the order book…</p>';
