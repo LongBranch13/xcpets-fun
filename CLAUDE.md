@@ -13,7 +13,7 @@ XCPETS is an on-chain pet game on Bitcoin/Counterparty. Players burn XCPETS toke
 - Test wallets: `1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD`, `bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q`.
 
 ## Architecture in one page
-- `js/v2-rules.js`: the live rules engine (replay). Huge (~5.4k lines) with `ACTIVATE_*_BLOCK` height gates. Old eras are frozen. New rules are added behind a new activation block. Current MD5 (only the hash here; what each rules change did lives in git log, PR bodies and memory): `1d2bd21dc79fb33109951b9265663e44`. `node tools/rebuild-bench.js --compare origin/main` replays `api/boot.json` on both trees and must print SAME for any change meant to keep the replay output identical.
+- `js/v2-rules.js`: the live rules engine (replay). Huge (~5.4k lines) with `ACTIVATE_*_BLOCK` height gates. Old eras are frozen. New rules are added behind a new activation block. Current MD5 (only the hash here; what each rules change did lives in git log, PR bodies and memory): `12a010da920200699dd6c91cc89920c3`. `node tools/rebuild-bench.js --compare origin/main` replays `api/boot.json` on both trees and must print SAME for any change meant to keep the replay output identical.
 - `rjs/*`: the frozen engine for burns up to block 971,500. `rjs/chain.js` reads block hashes. It requires a trusted source or two agreeing sources plus a proof-of-work check (PR #88).
 - Rules signature (rsig): a hash of the rule files (incl. `js/v2-rules.js` and `rjs/chain.js`). Changing any of them changes the rsig.
 - World snapshot: a pre-built world served at `https://node.xcpets.fun/xp/v1/world/latest.json` (+ slim view files: `view/summary.json`, `owners.json`, `rank.json`, `p/000NN.json` shards, `own/<sha256(addr)>.json`). Browsers use it only if its rsig matches the page's rules, otherwise they replay locally (slow). It is built by the sync server itself on the VPS (`tools/sync-server`, every 6 blocks, from the rule files on the VPS disk). **After any rules or rsig change, the VPS copy of the repo must be updated too**, or players fall back to the slow load.
@@ -91,6 +91,7 @@ Audits that read code and took screenshots with small wallets missed a day of pl
 - The "Current MD5" line above holds only the hash.
 - A line in `tools/fixtures/known-failures.txt` may stay at most 7 days unless a `# why:` comment above it says why. Fix the cause instead.
 - New tags name pets only by number or by a fixed anchor block (`tools/place-tag-guard-test.js`).
+- Every rules gate still off is listed in `tools/fixtures/gate-queue.json` (approved / waiting / held). An approved gate gets its block in the daily rules bundle within a day, or `tools/gate-queue-test.js` turns main red (Dec 14 2026: approved rules sat unbundled for days). A rules PR that adds a gate-off rule adds its entry.
 
 ## Owner decisions
 - Discard is permanent (on-chain pet:hd) by default; browser-only hide is the fallback when the player cancels.
