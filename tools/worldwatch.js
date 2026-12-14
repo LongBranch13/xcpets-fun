@@ -84,6 +84,19 @@ function deployLag(o) {
   return 'The newest change on main (' + o.mainSha.slice(0, 7) + ') has waited ' + m + ' minutes to reach xcpets.fun; the site still runs ' + o.liveSha.slice(0, 7) +
     (o.liveAt ? ' (deployed ' + o.liveAt.slice(11, 16) + ' UTC)' : '') + '. Players don\'t have the newest fixes yet. World watch re-runs the deploy when none is waiting; if this stays, look at Actions > pages.';
 }
+/* Stale site copy (Dec 14 2026): main's commit did not change, but the site stopped taking the feed deploys made on it (every one "Reported
+ * success" while xcpets.fun kept the 23:11 copy at block 980,046 for 1 h+; the deploy-lag check above only compares commits, so it saw nothing).
+ * This run's checkout holds the newest feed (use-feed): when it is SITE_STALE_BLOCKS+ blocks ahead of the site's meta.json and the live deploy
+ * is SITE_STALE_MIN+ minutes old, the site is not updating. worldwatch.yml re-runs the deploy (same step as deploy lag). */
+const SITE_STALE_BLOCKS = 3, SITE_STALE_MIN = +(process.env.WW_SITE_STALE_MIN || 40);
+function siteStale(o) {
+  if (!o || !o.feedTip || !o.siteTip || !o.liveAt || o.held) return null;
+  const ahead = o.feedTip - o.siteTip, m = Math.round((o.now - Date.parse(o.liveAt)) / 60e3);
+  if (!(ahead >= SITE_STALE_BLOCKS) || !(m >= SITE_STALE_MIN)) return null;
+  return 'xcpets.fun is not taking new deploys: it still serves the deploy from ' + o.liveAt.slice(11, 16) + ' UTC (' + m + ' min ago, feed block ' + o.siteTip +
+    ') while the feed is at ' + o.feedTip + '. /burns and the site\'s first load show old numbers. World watch re-runs the deploy; if this stays, look at Actions > pages (step "Check the site really serves this deploy").';
+}
+function localFeedTip() { try { const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'meta.json'), 'utf8')); return Number(m.blockHeight || m.tip) || null; } catch (e) { return null; } }
 function mainHead() { try { const out = require('child_process').execFileSync('git', ['log', '-1', '--format=%H %ct'], { cwd: ROOT, encoding: 'utf8' }).trim().split(' '); return { sha: out[0], at: +out[1] * 1000 }; } catch (e) { return null; } }
 async function check() {
   const out = { at: new Date().toISOString(), problems: [], notes: [], phone: [] };
@@ -148,6 +161,9 @@ async function check() {
   out.deployLag = !!lag; if (lag) { out.problems.push(lag); phone(lag); }
   const feedTip = meta && !meta.__err ? (meta.blockHeight || meta.tip || null) : null;
   out.feedTip = feedTip;
+  out.feedBranchTip = localFeedTip();
+  const stale = siteStale({ feedTip: out.feedBranchTip, siteTip: feedTip, liveAt: dep && !dep.__err ? dep.at : null, held: out.held, now: Date.now() });
+  out.siteStale = !!stale; if (stale) { out.problems.push(stale); phone(stale); if (!out.deployLag) out.deployLag = true; }
   if (feedTip && out.chainTip && out.chainTip - feedTip > FEED_BEHIND_MAX) out.problems.push('The feed (api/meta.json) is ' + (out.chainTip - feedTip) + ' blocks behind the chain.');
   const tp = tokenProofProblem(tms, out.chainTip || feedTip); out.tokenProofBlock = tms && !tms.__err ? Number(tms.lastBlock) || null : null; if (tp) phone('Tokenizing pets will soon stop working: the Proof of Pet list is ' + ((out.chainTip || feedTip) - (out.tokenProofBlock || 0)) + ' blocks behind.');
   if (tp) out.problems.push(tp);
@@ -159,7 +175,7 @@ function report(r) {
     '| Chain tip (outside) / game server tip | ' + (r.realTip || '?') + ' / ' + (r.serverTip || '?') + ' |', '| World players use | ' + (r.worldTip || 'none') + (r.behind != null ? ' (' + r.behind + ' behind)' : '') + ' |',
     '| Live rules / main rules | ' + (r.liveRsig || '?') + ' / ' + (r.mainRsig || '?') + ' |', '| latest.json rules | ' + (r.latestRsig || '?') + ' |',
     '| Server follows main | ' + (r.follow ? (r.follow.follow ? 'yes, ' + (r.follow.sha || '?') + ' ' + (r.follow.rsig || '') : 'off') : 'not installed yet') + ' |',
-    '| Feed tip | ' + (r.feedTip || '?') + ' |', '| Node cache (/v2) | ' + (r.nodeCache || '?') + ' |', ''];
+    '| Feed tip (site / feed branch) | ' + (r.feedTip || '?') + ' / ' + (r.feedBranchTip || '?') + (r.siteStale ? ' ⚠️ site not updating' : '') + ' |', '| Node cache (/v2) | ' + (r.nodeCache || '?') + ' |', ''];
   r.problems.forEach(p => lines.push('- **' + p + '**')); r.notes.forEach(n => lines.push('- ' + n));
   const md = lines.join('\n') + '\n';
   if (process.env.GITHUB_STEP_SUMMARY) try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md); } catch (e) {}
@@ -199,4 +215,4 @@ if (require.main === module) (async () => {
   /* Dec 3 2026 (truth audit): a crash while waiting for the new rules' world used to exit 0, and pages.yml then deployed rules with no world.
    * Now it exits 2 (held): the site stays on the old rules and world watch re-runs the deploy once the world exists. */
   process.exit(A.includes('--wait-for-rsig') ? 2 : 1); });
-module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN, deployLag, DEPLOY_LAG_MIN };
+module.exports = { followProblems, FOLLOW_BEHIND_MAX, tokenProofProblem, TOKEN_LAG_WARN, deployLag, DEPLOY_LAG_MIN, siteStale, SITE_STALE_MIN };

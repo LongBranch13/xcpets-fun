@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 45
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url || steps.deploy1.outputs.page_url }}
+      url: ${{ steps.deploy0.outputs.page_url || steps.deployment.outputs.page_url || steps.deploy1.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/use-feed
@@ -68,23 +68,40 @@ jobs:
         timeout-minutes: 38
         run: node tools/worldwatch.js --wait-for-rsig "$(node tools/worldwatch.js --rsig-of-checkout)" --wait 35
       - uses: actions/upload-pages-artifact@v3
+        id: upload
         if: steps.src.outputs.type == 'workflow'
         with: { path: _site }
+      # Dec 14 2026: deploy-pages names every deploy after main's commit and reads its status back by that name. The feed is not on main,
+      # so main's commit stays the same for days and every feed deploy had the same name: from Dec 13 23:13 UTC GitHub put none of them
+      # live while each one "Reported success!" (the status of the old deploy with that name), and the site kept block 980,046 for 1 h+.
+      # tools/pages-deploy.js makes the deploy itself, named <commit>-<run>-<attempt>, and waits for that deploy's own status.
+      - id: deploy0
+        if: steps.src.outputs.type == 'workflow'
+        continue-on-error: true
+        timeout-minutes: 12
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+        run: node tools/pages-deploy.js --artifact "${{ steps.upload.outputs.artifact_id }}"
       # Nov 22 2026: deploy-pages sometimes answers 'No artifacts named github-pages were found' right after a
       # successful upload (4 times that day). The site then kept the previous push until the next one. Try again
-      # once after a short wait instead of leaving a fix unpublished.
+      # once after a short wait instead of leaving a fix unpublished. Used only when the deploy above failed.
       - id: deploy1
-        if: steps.src.outputs.type == 'workflow'
+        if: steps.src.outputs.type == 'workflow' && steps.deploy0.outcome == 'failure'
         continue-on-error: true
         uses: actions/deploy-pages@v5
         with: { timeout: 1800000 }
       - name: Wait before the second try
-        if: steps.src.outputs.type == 'workflow' && steps.deploy1.outcome == 'failure'
+        if: steps.src.outputs.type == 'workflow' && steps.deploy0.outcome == 'failure' && steps.deploy1.outcome == 'failure'
         run: sleep 45
       - id: deployment
-        if: steps.src.outputs.type == 'workflow' && steps.deploy1.outcome == 'failure'
+        if: steps.src.outputs.type == 'workflow' && steps.deploy0.outcome == 'failure' && steps.deploy1.outcome == 'failure'
         uses: actions/deploy-pages@v5
         with: { timeout: 1800000 }
+      # Never trust "success" alone (Dec 14 2026): the site must serve THIS run's deployed.json. If it doesn't, the run goes red and says
+      # what the site still serves (HatchBot's server watch alerts on the old feed too; the next feed deploy tries again in ~13 min).
+      - name: Check the site really serves this deploy
+        if: steps.src.outputs.type == 'workflow'
+        timeout-minutes: 8
+        run: node tools/pages-deploy.js --verify-live "https://$(cat CNAME 2>/dev/null || echo xcpets.fun)"
       - name: Branch deploy still publishes this push
         if: steps.src.outputs.type != 'workflow'
         run: echo "::notice::Pages source is '${{ steps.src.outputs.type }}', so this workflow did not upload a second copy. Set Settings → Pages → Source to GitHub Actions after this file is on main. Feed publishes then use a 30 minute sync budget, omit previews/, and ship the compact pets.json."
