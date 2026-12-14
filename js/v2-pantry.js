@@ -37,10 +37,17 @@
     if (!n && !(I.bal > 0)) return 'Prepay meals and the pantry feeds the pets you pick at the start of every game day. No more daily feeding burns.';
     return '<span>💰 <b>' + fmt(I.bal) + '</b> XCPETS</span><span>🐾 <b>' + fmt(n) + '</b> pet' + (n === 1 ? '' : 's') + ' on the list</span>' +
       (!n ? '' : I.daily > 0 ? '<span>🍽️ ~' + fmt(I.daily) + ' a day · ' + (I.days >= 1 ? 'lasts ~<b>' + I.days + '</b> day' + (I.days === 1 ? '' : 's') : '<span class="pp-warn">not enough for the next serving</span>') + '</span>' : '<span>🍽️ nobody on the list is hungry</span>') +
-      (I.nextFeed ? '<span>⏰ next serving in ' + blocksTo(I.nextFeed, c.nb) + '</span>' : '') +
+      (I.nextFeed ? '<span>⏰ next serving in ' + blocksTo(I.nextFeed, c.nb) + '</span>' : '') + nowBtn(c) +
       (I.last && I.last.short ? '<span class="pp-warn">' + I.last.short + ' pet' + (I.last.short === 1 ? '' : 's') + ' went without last time: top up</span>' : '') +
       /* stranded (Dec 6 2026, playthrough audit: 3,592 XCPETS in a pantry with nobody on its list): one line and the button that opens the picker on Hungry now */
       (!n && I.bal > 0 && !st.open ? '<span class="pp-warn">💤 Nobody is on the list, so these XCPETS feed no one.</span><button type="button" class="pp-open" data-pp="pick">🐾 Pick pets to feed</button>' : ''); }
+  /* FEED MY LIST NOW (Jake Dec 10 2026, "Saved list + feed by kind"): one burn (pet:pf) feeds every hungry pet on the list right away, paid from
+   * that burn, however scattered the pets are. The plan comes from the rules (V2Rules.feedKindNow: the same pets and meals the burn will feed). */
+  function nowPlan(c) { var v = c.v; if (!v.feedKindOn || !v.feedKindOn(c.nb) || !v.feedKindNow || (v.placesPartial && v.placesPartial(c.w))) return null;
+    var pend = (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(c.me) : []).map(function (e) { return v.parseTag(e.tag); }).filter(Boolean);
+    try { return v.feedKindNow(c.w, c.me, 'list', c.nb, pend); } catch (e) { return null; } }
+  function nowBtn(c) { var P = nowPlan(c); if (!P) return ''; var n = P.petIds.length;
+    return '<button type="button" class="pp-open" data-pp="feednow" title="Feed the hungry pets on your list now, in one burn">🍽️ Feed my list now (' + fmt(n) + ' pet' + (n === 1 ? '' : 's') + ' · ' + fmt(P.amount) + ')</button>'; }
   /* the picker's lists: my pets the pantry can feed (the eater list the tags count over), newest-hungry first */
   /* canEat(v, w, p, me, b): will the Pantry ever feed this pet? The SAME test as the rules' pantryEats/pantryInfo (js/v2-rules.js): not a zombie,
    * not dead or discarded on chain, not a Mythic (Mythics don't take normal meals), not away on a quest, and still mine. Nov 24 2026: the picker
@@ -130,7 +137,9 @@
     if (amt > 0) bits.push('add ' + fmt(amt) + ' XCPETS'); if (a) bits.push('put ' + a + ' pet' + (a === 1 ? '' : 's') + ' on'); if (r) bits.push('take ' + r + ' off');
     return bits.length ? 'Save will ' + bits.join(', ') + '.' : 'Pick an amount or some pets, then Save.'; }
   function saveHtml(c) { var any = (Number(st.amount) || 0) > 0 || st.add.size || st.del.size; return '<button type="button" class="pp-save" data-pp="save"' + (any && c.live ? '' : ' disabled') + '>🥫 Save to the pantry</button>'; }
-  function bind(box, c) { box.querySelectorAll('[data-pp="open"]').forEach(function (b) { b.onclick = function () { st.open = !st.open; st.seen = ''; paint(); }; });
+  function bind(box, c) { box.querySelectorAll('[data-pp="feednow"]').forEach(function (b) { b.onclick = function () { var c2 = ctx(); if (!c2 || !c2.live) return; var u = c2.u; if (u.viewBlock && u.viewBlock()) return;
+      var P = nowPlan(c2); if (!P) return u.toast('Nobody on your list can eat right now.'); u.confirmPlans('🍽️ Feed my list', [P], function () { u.toast('🍽️ Sent. Your listed pets eat when the burn confirms.'); st.seen = ''; paint(); }); }; });
+    box.querySelectorAll('[data-pp="open"]').forEach(function (b) { b.onclick = function () { st.open = !st.open; st.seen = ''; paint(); }; });
     box.querySelectorAll('[data-pp="pick"]').forEach(function (b) { b.onclick = function () { st.open = true; st.shelf = 'hungry'; st.seen = ''; paint(); var el = $('ppPick'); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
     box.querySelectorAll('[data-ppamt]').forEach(function (b) { b.onclick = function () { st.amount = String(st.amount) === b.dataset.ppamt ? '' : b.dataset.ppamt; st.seen = ''; paint(); }; });
     var inp = box.querySelector('[data-ppin]'); if (inp) inp.onchange = function () { st.amount = inp.value; st.seen = ''; paint(); }; }
