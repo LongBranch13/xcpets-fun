@@ -4818,7 +4818,7 @@
      * (new pets, owner changes, wallet-look holder writes, new quest / earned looks). An unmarked pet has the same owner as in w.lookOwners and the
      * same looks as last time, so the full check would do nothing for it. Pets are taken in pet-number order, which is w.pets order. */
     var M = LSM.get(w), D = LSD ? LSD.get(w) : null, P, i, p, ks;
-    if (!M || !D) { if (!M) { M = {}; LSM.set(w, M); } if (LSD) LSD.set(w, {}); P = w.pets; for (i = 0; i < P.length; i++) lookPet(C, LO, M, P[i], b); return; }
+    if (!M || !D) { if (!M) { M = {}; LSM.set(w, M); } if (LSD) LSD.set(w, {}); P = w.pets; for (i = 0; i < P.length; i++) lookPet(C, LO, M, P[i], b); foilHome(w, b); return; } /* Dec 14 2026: the first sweep of a world (a resumed checkpoint is a new world object) also runs the one-time foil move; it returned before it, so a world resumed across ACTIVATE_FOIL_HOME_BLOCK moved the foils one sweep late (resume-equiv DIFF at 980,085) */
     LSD.set(w, {}); ks = Object.keys(D);
     for (i = 0; i < ks.length; i++) { p = D[ks[i]]; if (w.byId[p.id] === p) lookPet(C, LO, M, p, b); }
     foilHome(w, b); }
