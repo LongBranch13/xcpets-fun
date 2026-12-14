@@ -27,7 +27,7 @@ ok(L.length === 97 && new Set(L).size === 97, 'the welcome list holds 97 differe
 const burnedBefore = new Set(rows.filter(r => r.block_index <= snap && r.status === 'valid').map(r => r.source));
 ok(!L.some(a => burnedBefore.has(a)), 'no listed wallet burned for the game up to the snapshot block ' + snap);
 ok(!L.some(a => /^1CounterpartyXXX/.test(a)), 'the burn address is not on the list');
-const gate0 = V.welcomeGate(); ok(gate0 > tip - 2000 && gate0 > snap, 'ACTIVATE_WELCOME_BLOCK ' + gate0 + ' is after the snapshot');
+const gate0 = V.welcomeGate(); ok(gate0 > snap, 'ACTIVATE_WELCOME_BLOCK ' + gate0 + ' is after the snapshot'); /* Dec 14 2026: was also 'gate > tip - 2000', which aged out once the chain passed 979,990 */
 V._setWelcomeActivation(null);
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 const me = L.find(a => !w0.pets.some(p => p.owner === a)) || L[0];
