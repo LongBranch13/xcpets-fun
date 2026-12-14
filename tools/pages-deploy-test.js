@@ -45,6 +45,18 @@ const res = (status, body) => ({ ok: status >= 200 && status < 300, status, json
   f = mk(['syncing_files'], { timeoutMs: 10e3 });
   err = null; try { await PD.deploy('4242', f.io); } catch (e) { err = e; }
   ok('a deploy stuck syncing throws after the time limit and is cancelled', err && /did not finish/.test(err.message) && f.calls.cancelled === true);
+  /* Dec 14 2026 first live run: GitHub answered HTTP 404 to the made-up name -> try the newest real commit next */
+  { const created = []; let i = 0; const io = Object.assign({}, mk(['succeed']).io, { names: ['abc123-777-1', 'feedsha9'] });
+    io.fetch = async (u, o) => { if (u.startsWith('https://oidc.example')) return res(200, { value: 'jwt' });
+      if (o && o.method === 'POST') { const v = JSON.parse(o.body).pages_build_version; created.push(v); return v === 'feedsha9' ? res(200, { id: v, status_url: 'https://api.example/repos/o/r/pages/deployments/feedsha9' }) : res(404, { message: 'Not Found' }); }
+      return res(200, { status: /feedsha9$/.test(u) ? 'succeed' : 'deployment_failed' }); };
+    const r2 = await PD.deploy('4242', io);
+    ok('a refused name (HTTP 404) -> the next name is tried, and its own status read', r2.version === 'feedsha9' && created.join() === 'abc123-777-1,feedsha9'); }
+  const fakeGit = (feedAt, mainAt) => a => a[a.length - 1] === 'refs/remotes/origin/feed' ? 'feedsha9 ' + feedAt : 'abc123 ' + mainAt;
+  ok('newest commit: a feed deploy (feed newer than main) is named after the feed commit', PD.newestCommit(fakeGit(2000, 1000)) === 'feedsha9');
+  ok('newest commit: a code deploy (main newer than the feed) is named after main\'s commit', PD.newestCommit(fakeGit(1000, 2000)) === 'abc123');
+  ok('newest commit: no feed branch -> main\'s commit', PD.newestCommit(() => { throw new Error('no ref'); }) === 'abc123');
+  ok('names: own name first, then the newest commit', PD.versions(fakeGit(2000, 1000)).join() === 'abc123-777-1,feedsha9');
   f = mk(['succeed'], { createFail: true });
   err = null; try { await PD.deploy('4242', f.io); } catch (e) { err = e; }
   ok('a refused create throws', err && /HTTP 400/.test(err.message));

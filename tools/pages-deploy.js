@@ -6,7 +6,8 @@
  * one of those deploys had the SAME name. On Dec 13 at 23:13 UTC GitHub stopped putting the new ones live, yet each run printed "Reported
  * success!" within 5 s, because the status it read was the old, finished deploy with that name. The site kept the 23:11 copy for 1 h+
  * while 5 deploys "succeeded". A step's env cannot replace GITHUB_SHA for the action (checked Dec 14), so this script makes the deploy
- * itself with the same API the action uses, named `<sha>-<run>-<attempt>`, and waits for THAT deploy's own status.
+ * itself with the same API the action uses, named `<sha>-<run>-<attempt>` (or, if GitHub refuses that, the newest commit the deploy
+ * carries: a feed commit or main's), and waits for THAT deploy's own status.
  *
  *   node tools/pages-deploy.js --artifact <id>          deploy the uploaded github-pages artifact; prints page_url / version to GITHUB_OUTPUT
  *   node tools/pages-deploy.js --verify-live <url>      wait until <url>/deployed.json names this run (the site really serves it)
@@ -23,6 +24,17 @@ function buildVersion(env) {
   env = env || process.env;
   return [env.GITHUB_SHA, env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT || '1'].filter(Boolean).join('-');
 }
+/* Names to try, best first (Dec 14 2026: GitHub answered HTTP 404 to `<sha>-<run>-<attempt>`, so Pages may want a real commit). Every deploy is
+ * started by a new main commit OR a new feed commit (the feed branch is one fresh commit per feed), so the NEWER of the two is new for this
+ * deploy; only a plain re-run repeats a name. use-feed leaves the feed commit at refs/remotes/origin/feed. */
+function newestCommit(git) {
+  git = git || (a => require('child_process').execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+  const main = process.env.GITHUB_SHA; let feed = null;
+  try { const [sha, at] = git(['log', '-1', '--format=%H %ct', 'refs/remotes/origin/feed']).split(' '); const [, mainAt] = git(['log', '-1', '--format=%H %ct', main || 'HEAD']).split(' ');
+    if (sha && +at > +mainAt) feed = sha; } catch (e) { }
+  return feed || main;
+}
+function versions(git) { return Array.from(new Set([buildVersion(), newestCommit(git)].filter(Boolean))); }
 const DONE = 'succeed';
 const FINAL_FAIL = { deployment_failed: 1, deployment_content_failed: 1, deployment_cancelled: 1, deployment_lost: 1 };
 
@@ -43,11 +55,18 @@ function gh(io, path, opts) {
 async function deploy(artifactId, io) {
   io = Object.assign({ fetch: globalThis.fetch, sleep, now: Date.now, log: console.log, timeoutMs: 10 * 60e3, everyMs: 5000 }, io || {});
   if (!artifactId) throw new Error('no artifact id (actions/upload-pages-artifact output artifact_id)');
-  const repo = process.env.GITHUB_REPOSITORY, version = buildVersion();
+  const repo = process.env.GITHUB_REPOSITORY, names = io.names || versions();
   const oidc = await idToken(io);
-  const r = await gh(io, '/repos/' + repo + '/pages/deployments', { method: 'POST', body: JSON.stringify({ artifact_id: Number(artifactId), pages_build_version: version, oidc_token: oidc }) });
-  const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error('create deployment: HTTP ' + r.status + ' ' + (body.message || ''));
+  /* Pages may want a real commit as the deploy's name: try our own name first, then the newest commit this deploy carries (see versions) */
+  let version = null, body = null, lastErr = '';
+  for (const v of names) {
+    const r = await gh(io, '/repos/' + repo + '/pages/deployments', { method: 'POST', body: JSON.stringify({ artifact_id: Number(artifactId), pages_build_version: v, oidc_token: oidc }) });
+    const b = await r.json().catch(() => ({}));
+    if (r.ok) { version = v; body = b; break; }
+    lastErr = 'HTTP ' + r.status + ' ' + (b.message || ''); io.log('create deployment as ' + v + ': ' + lastErr + ' ' + JSON.stringify(b).slice(0, 300));
+    if (r.status !== 404 && r.status !== 422 && r.status !== 400) throw new Error('create deployment: HTTP ' + r.status + ' ' + (b.message || ''));
+  }
+  if (!version) throw new Error('create deployment: refused under every name (' + names.join(', ') + '), last ' + lastErr);
   const id = body.id || (body.status_url || '').split('/').pop();
   /* the status of THIS deploy: never fall back to the commit's name (that is what reported someone else's "success") */
   const statusUrl = body.status_url || (id && id !== version ? API() + '/repos/' + repo + '/pages/deployments/' + id : API() + '/repos/' + repo + '/pages/deployments/' + version);
@@ -99,4 +118,4 @@ async function main(argv) {
   console.log('usage: --artifact <id> | --verify-live <site url>'); return 2;
 }
 if (require.main === module) main(process.argv.slice(2)).then(c => process.exit(c), e => { console.log('::error::' + (e && e.message || e)); process.exit(1); });
-module.exports = { buildVersion, deploy, verifyLive };
+module.exports = { buildVersion, versions, newestCommit, deploy, verifyLive };
