@@ -52,6 +52,7 @@
  "ACTIVATE_FIRE_GRACE_BLOCK": "guide: blocks after the sale still gets the sale price",
  "ACTIVATE_GRACE_KEEP_BLOCK": "guide: the grace never blocks feeding",
  "ACTIVATE_FOIL_CLOSET_BLOCK": "guide: holo foil goes to the closet",
+ "ACTIVATE_FOIL_HOME_BLOCK": "guide: the old Holo foils still on the pets",
  "ACTIVATE_GRIND_RIP_BLOCK": "guide: starved in the last 7 game days",
  "ACTIVATE_PARTY_QUEST_BLOCK": "guide: one burn for many",
  "ACTIVATE_LOOK_ALL_BLOCK": "guide: pet:look:ALL:CODE:off",

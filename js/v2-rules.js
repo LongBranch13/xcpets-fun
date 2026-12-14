@@ -4848,7 +4848,7 @@
    * earned it (the automatic placement) goes to the wallet's Flex closet (at 0), the same place a new tie's foil goes. Nothing is lost: the copy, its
    * holder and its source stay; pet:look:ID:EF:on puts it on any pet. A foil a player moved onto another pet stays where they put it. Runs at the end
    * of lookSweep, so the copies of looks earned up to this block exist first. null = off. */
-  var ACTIVATE_FOIL_HOME_BLOCK = null; /* READY, OFF: waits for Jake (Dec 3 2026). A dry run at the tip 978,556 moved 889 foils in 17 wallets (Arvik's 9) */
+  var ACTIVATE_FOIL_HOME_BLOCK = 980085; /* Jake chose "Move them all to the closet" Dec 14 2026 (card); the Dec 14 daily rules bundle. At the tip 980,057: 889 foils in 17 wallets */
   function foilHomeOn(b) { return ACTIVATE_FOIL_HOME_BLOCK != null && b != null && b >= ACTIVATE_FOIL_HOME_BLOCK; }
   function foilHome(w, b) { if (!foilHomeOn(b) || w.foilHome || !w.lookCopies) return; w.foilHome = ACTIVATE_FOIL_HOME_BLOCK; var C = w.lookCopies, n = 0;
     Object.keys(C).forEach(function (k) { var c = C[k]; if (c.kind === 'earn' && c.id === 'holo-foil' && c.at === c.src) { c.at = 0; c.home = ACTIVATE_FOIL_HOME_BLOCK; n++; } }); w.foilHomeN = n; }

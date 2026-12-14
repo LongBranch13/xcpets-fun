@@ -1,6 +1,5 @@
 {
   "_why": "Every rules gate that is still off (ACTIVATE_*_BLOCK = null in js/v2-rules.js) and why (tools/gate-queue-test.js). 'approved': Jake said yes, the daily rules bundle must set its block within a day of 'since' or the test fails (Dec 14 2026: approved gate-off PRs sat unbundled for days). 'waiting': waits on a decision named in 'on'; the test fails after 'until' (at most 14 days after 'since') so the ask is made again or the gate goes. 'held': off on purpose, with the reason. Remove an entry when its gate gets a block.",
   "ACTIVATE_WAR_BLOCK": { "status": "held", "since": "2026-12-05", "why": "Jake Dec 6 2026: the Eternal War launches only after everything else is completely finished (PR 555)" },
-  "ACTIVATE_KEK_CARD_BLOCK": { "status": "held", "since": "2026-12-01", "why": "old Kek card rule left switched off on purpose; no plan to turn it on" },
-  "ACTIVATE_FOIL_HOME_BLOCK": { "status": "waiting", "since": "2026-12-03", "until": "2026-12-17", "on": "Jake's yes: moves 889 foils in 17 wallets (Arvik) home; ask again or remove the gate" }
+  "ACTIVATE_KEK_CARD_BLOCK": { "status": "held", "since": "2026-12-01", "why": "old Kek card rule left switched off on purpose; no plan to turn it on" }
 }
