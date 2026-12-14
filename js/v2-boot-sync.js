@@ -212,7 +212,8 @@
       var sh = !full ? shOf(api) : '';
       var url = base() + '/xp/v1/sync?since=' + (since || 0) + (sh ? '&sh=' + sh : '') + '&dt=' + (since || 0);
       if (ac) timer = setTimeout(function () { try { ac.abort(); } catch (e) {} }, full ? FULL_MS : DELTA_MS);
-      return fetch(url, ac ? { cache: 'no-cache', signal: ac.signal } : { cache: 'no-cache' }).then(function (r) { if (timer) clearTimeout(timer); if (!r.ok) throw new Error('sync ' + r.status); return r.json(); }).then(function (answer) {
+      /* stalled body (Dec 7 2026): the limit now runs until the body is read, not only until the headers */
+      return fetch(url, ac ? { cache: 'no-cache', signal: ac.signal } : { cache: 'no-cache' }).then(function (r) { if (!r.ok) { if (timer) clearTimeout(timer); throw new Error('sync ' + r.status); } return r.json().then(function (v) { if (timer) clearTimeout(timer); return v; }); }).then(function (answer) {
         return lagOk(answer, api).then(function (ok) { if (!ok) throw new Error('lag');
           var merged = mergeSync(api.state(), answer, { seed: api.seed(), gates: gatesOf(), normalize: normalize });
           if (!merged.ok) { var err = new Error(merged.reason || 'merge'); err.missingBlocks = merged.missing; err.retryFull = !full; throw err; }

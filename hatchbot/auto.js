@@ -222,7 +222,7 @@ export function batch(events, st) {
   }
   const hy = by("hybrid");
   if (hy.length) {
-    const bred = by("bred").length, more = bred ? ` (Plus ${bred} more bred ${bred === 1 ? "baby" : "babies"}.)` : "";
+    const bred = by("bred").length, more = bred ? ` (Plus ${bred} more bred ${bred === 1 ? "egg" : "eggs"}.)` : "";
     posts.push({ type: "hybrids", prio: 1, keys: hy.concat(by("bred")).map((e) => e.key), block: Math.max(...hy.map((e) => e.block)), photoId: hy[0].pet.id, photoWait: true, text: choose(T.hybrid, seedOf(hy), st, "hy")(list(hy.map((e) => nmHy(e.pet)), 4), hy.length, more) + (hy.length === 1 ? (hy[0].par || "") + plink(hy[0].pet) : "") });
   }
   const nk = by("nakamoto"), lg = by("legendary");

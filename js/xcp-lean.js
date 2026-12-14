@@ -30,8 +30,11 @@
   function me() { var a = q('addr'); if (a) return a; try { return localStorage.getItem('xcpets-v2-me') || ''; } catch (e) { return ''; } }
   function getJson(url, ms, init) {
     var ctl = typeof AbortController === 'function' ? new AbortController() : null, t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) { } }, ms) : null;
-    return fetch(url, Object.assign({ cache: 'no-store', signal: ctl ? ctl.signal : undefined }, init || {})).then(function (r) { if (t) clearTimeout(t); return r.ok ? r.json() : { ok: false, error: 'server ' + r.status }; },
-      function (e) { if (t) clearTimeout(t); return { ok: false, error: e && e.name === 'AbortError' ? 'slow' : 'offline' }; });
+    /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
+    var fail = function (e) { if (t) clearTimeout(t); return { ok: false, error: e && e.name === 'AbortError' ? 'slow' : 'offline' }; };
+    return fetch(url, Object.assign({ cache: 'no-store', signal: ctl ? ctl.signal : undefined }, init || {})).then(function (r) { if (t) clearTimeout(t); if (!r.ok) return { ok: false, error: 'server ' + r.status };
+      t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) { } }, Math.max(ms || 0, 30000)) : null;
+      return r.json().then(function (v) { if (t) clearTimeout(t); return v; }, fail); }, fail);
   }
   function noteTip(t, chain) { t = Number(t) || 0; chain = Number(chain) || 0; var up = t > last.tip; if (t > last.tip) last.tip = t; if (Math.max(t, chain) > last.chainTip) last.chainTip = Math.max(t, chain); return up; }
   /** place(name, query) -> Promise<{ ok, tip, ... } | { ok: false, error }>. Asks twice (a block can land mid-answer: the server says 'not ready' for a moment). */
@@ -59,9 +62,10 @@
    * older than 2 minutes that the server's mempool no longer shows has confirmed (it is then in the server's world) or dropped, so it is
    * left out: counting a confirmed burn twice could refuse a good burn. tools/lean-wallet-test.js checks this list against myPending. */
   var FRESH_SENT_MS = 120000;
-  function pending() { var out = [], seen = {}; function add(tx, tag, from) { if (!tx || !tag || seen[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), from: from }); }
+  function pending() { var out = [], seen = {}, rp = {}; try { if (W.V2Wallet && W.V2Wallet.replacedSet) rp = W.V2Wallet.replacedSet(); } catch (e) { } /* sped-up burns (js/v2-wallet.js bump) */
+    function add(tx, tag, from) { if (!tx || !tag || seen[tx] || rp[tx]) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), from: from }); }
     (last.mempool || []).forEach(function (r) { add(r.tx, r.tag, 'mempool'); });
-    try { var T = W.V2Wallet && W.V2Wallet.tracker ? W.V2Wallet.tracker.list() : []; T.forEach(function (t) { if (t && t.status !== 'confirmed' && Date.now() - (t.at || 0) < FRESH_SENT_MS) add(t.txid, t.tag, 'tracker'); }); } catch (e) { } /* pending-list-ok: lean pages have no V2Mock; same two sources, see above */
+    try { var T = W.V2Wallet && W.V2Wallet.tracker ? W.V2Wallet.tracker.list() : []; T.forEach(function (t) { if (t && t.status !== 'confirmed' && t.status !== 'replaced' && Date.now() - (t.at || 0) < FRESH_SENT_MS) add(t.txid, t.tag, 'tracker'); }); } catch (e) { } /* pending-list-ok: lean pages have no V2Mock; same two sources, see above */
     return out; }
   /* the sign gate's judge on a lean page: the game server's check world runs the real rules (sendBlock) on this exact burn */
   function checkNote() { return 'The game server is checking this burn against the rules…'; }

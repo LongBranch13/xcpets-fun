@@ -2,7 +2,7 @@
  * to the questions like an AI"). No new /command (Jake, Dec 3): players mention HatchBot, reply to one of its messages, write to it
  * in a private chat, or ask a clear game question in the group.
  *
- * Where answers come from: the game's own Guide pages (rules-short, how-it-works, pets, rules), fetched live from xcpets.fun with
+ * Where answers come from: the game's own Guide pages (guide.html + rules.html Exact rules), fetched live from xcpets.fun with
  * every [data-cost] amount turned into what a burn costs NOW (same rule as js/v2-community.js), plus read-only live lookups
  * (a pet, a wallet's pets, the raid / community pet / server, burn totals, the season). Claude (Anthropic API) writes the reply.
  * Never price or financial talk, never wallet keys, never signs anything.
@@ -18,8 +18,8 @@ export const DEFAULTS = {
   user_gap_s: 20, user_per_hour: 12, chat_per_hour: 30, unasked_gap_s: 300, unasked_per_hour: 4, per_day: 100, max_age_s: 300
 };
 const SITE = "https://xcpets.fun";
-const GUIDE_PAGES = [["rules-short.html", "Quick start"], ["how-it-works.html", "How it works"], ["pets.html", "Pets"], ["rules.html", "Full rules"]];
-export const NO_PRICE = "\u{1F5FF} I don't do price talk. I do pets. Burns are gone for good, so only burn what you're happy to play with. How to play: xcpets.fun/rules-short.html";
+const GUIDE_PAGES = [["guide.html", "Guide"], ["rules.html", "Exact rules"]]; /* guide-redirect-1205: one Guide + Exact rules */
+export const NO_PRICE = "\u{1F5FF} I don't do price talk. I do pets. Burns are gone for good, so only burn what you're happy to play with. How to play: xcpets.fun/guide.html";
 
 /* ------------------------------------------------------------------ when to answer */
 const QWORD = /^(how|what|why|when|where|which|who|whats|what's|hows|can|could|does|do|did|is|are|was|were|should|will|would|any ?one|any1|anybody|wen|pls|please|help)\b/i;
@@ -99,6 +99,7 @@ export function costText(base, done) { const v = Math.round(base / Math.pow(2, d
  *  and every [data-cp] line rebuilt from api/meta.json "community" with the pages' own builders (cp-text.js). */
 export function pageText(html, file, done, cp) {
   let m = (/<main[\s\S]*?<\/main>/.exec(html) || [html])[0];
+  m = m.replace(/\sdata-(?:rv|ck)="[^"]*"/g, ""); /* guide-redirect-1205: guide.html checks its numbers with data-rv / data-ck expressions that can hold ">" (arrow functions); drop them before any tag regex */
   if (cp) m = m.replace(/<span([^>]*)\sdata-cp="([^"]+)"([^>]*)>([^<]*)<\/span>/gi, (s, a, k, b, txt) => { const t = cpText(k, cp); return t == null ? txt : t; });
   m = m.replace(/<!--guide-->[\s\S]*?<!--\/guide-->/g, " ").replace(/<(script|style|template|svg|canvas|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
   m = m.replace(/<span([^>]*)\sdata-cost="(\d+(?:\.\d+)?)"([^>]*)>[^<]*<\/span>/gi, (s, a, b) => costText(+b, done || 0));
@@ -256,7 +257,7 @@ export function terms(s) {
 }
 /** sections(guideText): [{ head, url, lines, words }] one per "#"/"##"/"###" heading. */
 export function sections(text) {
-  const out = []; let cur = null, page = SITE + "/rules-short.html";
+  const out = []; let cur = null, page = SITE + "/guide.html";
   for (const line of String(text || "").split("\n")) {
     const h = /^(#{1,3}) (.*)$/.exec(line);
     if (h) {
@@ -287,7 +288,7 @@ export function bestAnswer(text, q) {
     for (const w of qs) { const inH = x.hw.includes(w), c = x.bw.filter((b) => b === w).length; if (inH || c) { hit++; sc += idf(w) * ((inH ? 3 : 0) + Math.min(3, 1 + Math.log(1 + c))); } }
     sc *= hit / qs.length; /* every question word that the section misses costs it */
     sc /= Math.pow(Math.max(1, x.bw.length / 150), 0.3); /* long pages mention everything once */
-    if (/rules-short|how-it-works/.test(x.url)) sc *= 1.25; /* the short pages say it plainest */
+    if (/guide\.html/.test(x.url)) sc *= 1.25; /* the Guide says it plainest; rules.html is the fine print */
     if (!best || sc > best.sc) best = { x, sc, hit };
   }
   if (!best || best.sc < 2.2 || best.hit < Math.min(2, qs.length)) return null;
@@ -421,7 +422,7 @@ export async function freeAnswer(msg, reason, deps) {
   const a = g ? bestAnswer(g, q) : null;
   if (a && (a.sure || reason !== "listen")) return say(a.lines, a.url, bug); /* unasked: only a confident match */
   if (reason === "listen") return "";
-  return say(["Not in my notes, fren.", "The Guide has every rule: xcpets.fun/rules-short.html (search box at the top)."], "", bug || "\nStill stuck? Ask the team here.");
+  return say(["Not in my notes, fren.", "The Guide has every rule: xcpets.fun/guide.html (search box at the top)."], "", bug || "\nStill stuck? Ask the team here.");
 }
 /** handle(env, msg, deps): answers when it should. deps = { tg, me, cfg, get, tools, client, tip, now }. Returns what it did (for tests/logs). */
 export async function handle(env, msg, deps) {
@@ -458,7 +459,7 @@ export async function handle(env, msg, deps) {
   } catch (e) {
     console.log("ask failed", e && (e.status || ""), e && e.message);
     if (reason === "listen") return { skip: "error" };
-    const t = "\u{1F5FF} My brain is off the chain for a minute. The Guide has it all: xcpets.fun/rules-short.html";
+    const t = "\u{1F5FF} My brain is off the chain for a minute. The Guide has it all: xcpets.fun/guide.html";
     await send(t); return { sent: t, error: true, reason };
   }
   const t = clean(out);

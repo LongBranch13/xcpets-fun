@@ -49,9 +49,14 @@ export function events(d) {
   /* log lines: a God with no seat, and Cold Storage (keys = announce.js collect / tools/hatchbot-pantheon.js) */
   (d.log || []).forEach((x) => {
     if (!x) return; const m = String(x.msg || "");
-    if (x.kind === "mgrise" && x.seat === 0 && x.petId != null)
+    if (x.kind === "mgrise" && x.seat === 0 && x.petId != null) {
+      /* Dec 10 2026: seat 0 is also "its wallet already holds a seat" (one seat per wallet), not only "all 21 taken" (tools/hatchbot-pantheon.js noSeatWhy) */
+      const hm = /already holds Seat (\d+)/.exec(m), g = (M.gods || {})[x.petId], held = (g && g.oneSeat) || (hm ? +hm[1] : 0), full = !held && (filled >= 21 || /all \d+ are taken/.test(m)), lb = label(pet(x.petId), x.petId, x.name);
       out.push({ key: "mgrise0-" + (x.tx || x.block) + "-" + x.petId, block: x.block, petId: x.petId,
-        text: "\u{1F315}⚡ A GOD HAS RISEN... AND EVERY THRONE IS TAKEN! ⚡\u{1F315}\n" + label(pet(x.petId), x.petId, x.name) + " clawed out of a Mythic grave as a Mythic God, but all 21 seats are full. Now it can challenge any seated God to a SEAT BATTLE. Somebody up there is sweating. \u{1F630}⚔️\nxcpets.fun/pantheon.html" });
+        text: held ? "\u{1F315}⚡ A GOD HAS RISEN... BUT ITS OWNER ALREADY HAS A THRONE! ⚡\u{1F315}\n" + lb + " clawed out of a Mythic grave as a Mythic God. Its owner already sits on SEAT " + rn(held) + ", and the Pantheon gives one seat per player, so this one walks the clouds with no throne. Every God power, no chair. \u{1F5FF}\n" + filled + " of 21 seats filled. " + (21 - filled) + " still open for a NEW player. \u{1F440}\nxcpets.fun/pantheon.html"
+          : full ? "\u{1F315}⚡ A GOD HAS RISEN... AND EVERY THRONE IS TAKEN! ⚡\u{1F315}\n" + lb + " clawed out of a Mythic grave as a Mythic God, but all 21 seats are full. Now it can challenge any seated God to a SEAT BATTLE. Somebody up there is sweating. \u{1F630}⚔️\nxcpets.fun/pantheon.html"
+          : "\u{1F315}⚡ A GOD HAS RISEN WITH NO THRONE! ⚡\u{1F315}\n" + lb + " clawed out of a Mythic grave as a Mythic God, with no seat. " + filled + " of 21 seats filled.\nxcpets.fun/pantheon.html" });
+    }
     else if (COLD[x.kind]) {
       const P = COLD[x.kind], id = (m.match(/#(\d+)/) || [])[1], tot = (m.match(/\((\d+) burned\)/) || [])[1];
       out.push({ key: x.kind + "-" + (x.tx || "") + "-" + x.block + "-" + (id || ""), block: x.block,

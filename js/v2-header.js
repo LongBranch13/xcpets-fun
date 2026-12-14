@@ -19,6 +19,8 @@
     if (!chip) return; var a = me(), vo = viewOnly() || /[?&]addr=/.test(location.search), txt, cls, tip;
     if (a && vo) { txt = '👀 ' + short(a); cls = 'hd-view'; tip = 'Viewing ' + a + ' (view only). Tap for My Pets.'; }
     else if (a && w.XcpHandoff && XcpHandoff.on()) { txt = '📲 ' + short(a); cls = 'hd-view'; tip = 'Picking burns for ' + a + ' on this phone. You sign them on your computer. Tap for My Pets.'; } /* phone plan mode (js/handoff.js) */
+    else if (a && need() === 'locked') { txt = '🔒 ' + short(a); cls = 'hd-re'; tip = 'Your wallet is locked. Tap to unlock it.'; }
+    else if (a && need() === 'off') { txt = '↻ ' + short(a); cls = 'hd-re'; tip = 'Your wallet is not connected to this page. Tap to reconnect it.'; }
     else if (a) { txt = '🟢 ' + short(a); cls = 'hd-on'; tip = 'Connected: ' + a + '. Tap for My Pets.'; }
     else { txt = '🔌 Connect'; cls = 'hd-off'; tip = 'Connect your wallet (XCP Wallet on a computer, Casa Tookan on a phone)'; }
     if (chip.textContent !== txt) chip.textContent = txt; chip.className = 'hd-wallet ' + cls; chip.title = tip; chip.setAttribute('aria-label', tip);
@@ -29,13 +31,18 @@
     if (w.V2Wallet && V2Wallet.connect) { V2Wallet.connect().then(function (a) { paintChip(); if (d.getElementById('hatchPanel') && a) location.reload(); }, function () { location.href = 'play.html?cc=1'; }); return; }
     location.href = 'play.html?cc=1';
   }
-  function chipTap() { if (!me()) return connect(); if (page() === 'play.html' && d.getElementById('petsPanel')) { location.hash = 'petsPanel'; return; } location.href = 'play.html#petsPanel'; }
+  /* one Wallet button (Dec 6 2026, wallet audit extra 3): the chip is the page's only Connect / Reconnect / Unlock button. need() says when the
+   * remembered address is not actually connected here: 'locked' (wallet window locked) or 'off' (this browser connected it before, the wallet
+   * did not answer this time). 'checking' (the quiet reconnect right after load) and pages with no wallet code keep the 🟢 address. */
+  function need() { try { var V = w.V2Wallet, st = V && V.status && V.status(); if (st !== 'locked' && st !== 'off') return ''; if (st === 'off' && V.current && V.current()) return ''; /* a locked wallet still has its address */
+      return ls('xcpets-xcpwallet-address') === me() ? st : ''; } catch (e) { return ''; } }
+  function chipTap() { if (!me() || need()) return connect(); if (page() === 'play.html' && d.getElementById('petsPanel')) { location.hash = 'petsPanel'; return; } location.href = 'play.html#petsPanel'; }
 
   function add(group, node, label) { if (!node) return; if (label) { var s = d.createElement('span'); s.className = 'hd-lbl'; s.textContent = label; group.appendChild(s); } group.appendChild(node); }
   function group(title) { var g = d.createElement('div'); g.className = 'hd-grp'; if (title) { var h = d.createElement('div'); h.className = 'hd-gt'; h.textContent = title; g.appendChild(h); } panel.appendChild(g); return g; }
   function build() {
     hdr = d.querySelector('header.nav'); var nav = hdr && hdr.querySelector('nav'); if (!nav || d.getElementById('hdRight')) return;
-    html.classList.add('hd3');
+    html.classList.add('hd3'); if (!w.XcpPractice) html.classList.add('hd-one'); /* practice pages keep their '✓ Practice wallet' button */
     right = d.createElement('div'); right.id = 'hdRight'; right.className = 'hd-right';
     chip = d.createElement('button'); chip.type = 'button'; chip.id = 'hdWallet'; chip.onclick = chipTap; right.appendChild(chip);
     menu = d.createElement('details'); menu.className = 'hd-menu'; menu.id = 'hdMenu';
@@ -53,7 +60,11 @@
     var learn = nav.querySelector('details.navlearn'); if (learn) { var lg = group('📚 Learn');
       Array.prototype.slice.call(learn.querySelectorAll('a')).forEach(function (a) { a.classList.add('hd-item'); lg.appendChild(a); }); learn.remove(); }
     var snd = d.createElement('button'); snd.type = 'button'; snd.className = 'hd-item hd-sound'; snd.textContent = '🔊 Sound and music';
-    snd.onclick = function () { var m = d.getElementById('xc-music-btn'); menu.open = false; if (m) m.click(); }; group('').appendChild(snd);
+    snd.onclick = function () { var m = d.getElementById('xc-music-btn'); menu.open = false; if (m) m.click(); }; var sg = group(''); sg.appendChild(snd);
+    /* Pair my phone (Dec 6 2026): a computer shows the code that fills in its wallet's address on a phone (js/handoff.js pairSheet) */
+    var touch = false; try { touch = !!(w.matchMedia && w.matchMedia('(pointer: coarse)').matches); } catch (e) { }
+    if (!touch) { var pp = d.createElement('button'); pp.type = 'button'; pp.className = 'hd-item hd-pair'; pp.textContent = '📲 Pair my phone';
+      pp.onclick = function () { menu.open = false; if (w.XcpHandoff && XcpHandoff.pairSheet) XcpHandoff.pairSheet(); else location.href = 'play.html#pairme'; }; sg.appendChild(pp); }
     var so = group('Say hi'); Array.prototype.slice.call(nav.querySelectorAll('a.navico')).forEach(function (a) { a.classList.add('hd-item');
       var lab = /t\.me/.test(a.href) ? ' Telegram chat' : ' @XCPets on X'; if (!a.querySelector('.hd-t')) a.insertAdjacentHTML('beforeend', '<span class="hd-t">' + lab + '</span>'); so.appendChild(a); });
     adopt(); paintChip();
@@ -153,6 +164,8 @@
     d.addEventListener('visibilitychange', function () { if (d.hidden) save(); }); w.addEventListener('pagehide', save); }
   var kGo = function () { try { kWatch(); } catch (e) { } }; if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', kGo); else kGo();
   w.XcpTopStrip = { mount: mount, mountMain: mountMain, chipParts: chipParts, FOLD: FOLD };
+  /* other scripts' "Connect to burn" buttons go through the chip, so every page has one way in */
+  w.XcpHeader = { connect: function () { if (chip) { try { chip.scrollIntoView({ block: 'nearest' }); } catch (e) { } } connect(); }, paint: function () { paintChip(); }, need: need };
 
   /* late arrivals: the Simple-menu switch (js/v2-simple.js), the glossary / receipt icons (#ipTools) and the sound button (#xc-music) */
   var busy = false;

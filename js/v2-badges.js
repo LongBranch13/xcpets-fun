@@ -30,7 +30,7 @@
     ['top-feeder-week', 'SPOON KING (WEEKLY)', 'Fed the most mouths this week.', '#1 feeder of a weekly board (every 1,008 blocks)', 'rare'],
     ['top-feeder-all', 'HAND OF THE FEEDER', 'Feeds the whole server.', 'Top 3 feeder of all time (gold #1, silver #2, bronze #3)', 'top3'],
     ['first-hybrid', 'MAD SCIENTIST', 'Pepe + Dodo? Sure, why not.', 'Own a bred hybrid', 'uncommon', 1],
-    ['bred-true', 'PURE BLOOD', 'Like parent, like pet.', 'Own a baby the same species as both parents', 'uncommon', 1],
+    ['bred-true', 'PURE BLOOD', 'Like parent, like pet.', 'Own a bred pet the same species as both parents', 'uncommon', 1],
     ['breeder', 'BREEDER', 'Gooby keeps your room key on a hook.', '{N} breeds with your pets', [1, 10, 50]],
     ['single-mother', 'SINGLE MOTHER', 'The other wallet went out for sats. Never came back.', 'Own an egg from a two-wallet breed', 'uncommon', 1],
     ['dex', 'GOTTA BURN EM ALL', 'Pok\u00e9dex, but on Bitcoin.', 'Own {N} different species (hybrids don\u2019t count)', [5, 9, 13]],
@@ -161,7 +161,7 @@
   function readBases() { var C = root.XCPETS_CONFIG || {}, L = (C.read && C.read.length) ? C.read : ['https://node.xcpets.fun/v2', 'https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
     return L.map(function (u) { u = String(u || '').replace(/\/+$/, ''); return !u || /xcp\.fun/i.test(u) ? '' : /\/v2$/.test(u) ? u : u + '/v2'; }).filter(Boolean); }
   function getJson(url) { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 9000) : 0;
-    return fetch(url, ac ? { signal: ac.signal } : undefined).then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+    return fetch(url, ac ? { signal: ac.signal } : undefined).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(function (v) { clearTimeout(tm); return v; }, function (e) { clearTimeout(tm); throw e; }); } /* stalled body (Dec 7 2026): the limit runs until the body is read */
   function loadBackers() { if (backers || bTried || typeof fetch !== 'function') return; bTried = true; var bs = readBases(), path = '/assets/' + encodeURIComponent(BACKER_ASSET) + '/balances?limit=1000';
     (function on(i) { if (i >= bs.length) return; getJson(bs[i] + path).then(function (j) { if (!j || !Array.isArray(j.result)) throw new Error('no balance list'); var b = backersFrom(j.result);
         backers = b; memo.w = null; last = null; try { localStorage.setItem(BKEY, JSON.stringify({ at: Date.now(), b: b })); } catch (e) {} paint(); }).catch(function () { on(i + 1); }); })(0); }

@@ -32,11 +32,25 @@ const dmgOf = (w, pid) => V.wornOf(w, pid).reduce((s, g) => s + 1 + 2 * (g.tier 
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
 /* the wallet with the most spare pieces */
 const spare = {}; Object.keys(w0.items).forEach(k => { const g = w0.items[k]; if (g.owner && g.on == null && g.bag == null) spare[g.owner] = (spare[g.owner] || 0) + 1; });
-const me = Object.keys(spare).sort((a, b) => spare[b] - spare[a])[0];
+/* Dec 7 2026: whole-wallet Gear up leaves out pets that die within GEARUP_AHEAD blocks and discarded pets (ACTIVATE_GEARUP_LIVE_BLOCK; before
+ * it, at a day line, G Money's gear up dressed 7,592 starving hatchlings and a second burn was needed). The scenario runs with that rule on, and
+ * the wallet is the one (of the 8 biggest stashes) whose gear up still has the most to do. */
+const gl0 = V.gearUpLiveGate(); V._setGearUpLive(nb);
+const me = Object.keys(spare).sort((a, b) => spare[b] - spare[a]).slice(0, 8).map(a => [a, V.gearUpMoves(w0, a, null, nb).length]).sort((x, y) => y[1] - x[1])[0][0];
 ok(!!me && spare[me] > 50, 'test wallet ' + (me || '').slice(0, 10) + '… has ' + spare[me] + ' pieces in its stash');
 const gate0 = V.forgeGate(); V._setGearForge(nb);
+const mv = V.gearUpMoves(w0, me, null, nb), doomed = mv.filter(m => { const p = w0.byId[m.petId]; return p.deathBlock != null && V.clock(nb + V.GEARUP_AHEAD) >= p.deathBlock; }), hidden = mv.filter(m => w0.byId[m.petId].hd === me);
+ok(mv.length > 0 && !doomed.length && !hidden.length, 'whole-wallet gear up: ' + mv.length + ' pieces, none on a pet that dies within ' + V.GEARUP_AHEAD + ' blocks (' + doomed.length + ') or a discarded pet (' + hidden.length + ')');
 let wG2 = run([row(me, 'pet:gearup', nb), row(me, 'pet:gearup', nb + 1)], nb + 1);
 ok(last(wG2).kind === 'rejected', 'a second gear up right after has nothing left to do: ' + last(wG2).msg);
 wG2 = null;
-V._setGearForge(gate0);
+/* the day line: the block before a day starts, when starving hatchlings die at the next block. The biggest stash's gear up then left them out
+ * (rule on) or dressed them (rule off: what made the second burn necessary at 979,180) */
+const G = 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', bL = V.dayStart(V.day(nb) + 1) - 1; /* fixture-ok: G Money, the stash-heaviest wallet (CLAUDE.md test wallet) */
+let wL = bL > tip ? run([], bL) : w0; const doomAt = (mvs, w) => mvs.filter(m => { const p = w.byId[m.petId]; return p.deathBlock != null && V.clock(bL + V.GEARUP_AHEAD) >= p.deathBlock; }).length;
+V._setGearUpLive(null); const offMv = V.gearUpMoves(wL, G, null, bL), offDoom = doomAt(offMv, wL);
+V._setGearUpLive(bL); const onMv = V.gearUpMoves(wL, G, null, bL), onDoom = doomAt(onMv, wL); V._setGearUpLive(nb);
+ok(onDoom === 0 && onMv.every(m => wL.byId[m.petId].hd !== G), 'at the day line ' + bL + ': rule on, ' + onMv.length + ' pieces and none on a pet that dies next (rule off: ' + offMv.length + ' pieces, ' + offDoom + ' on dying pets)');
+wL = null;
+V._setGearForge(gate0); V._setGearUpLive(gl0);
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

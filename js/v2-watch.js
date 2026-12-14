@@ -23,7 +23,7 @@
   /* ---- block times (CT), the Live Feed's cache ---- */
   var BT_KEY = 'xcpets-live-bt', BT = (function () { try { return JSON.parse(localStorage.getItem(BT_KEY)) || {}; } catch (e) { return {}; } })(), btAsk = {};
   function getJson(path) { var i = 0; return new Promise(function (res, rej) { (function next() { if (i >= CORE.length) return rej(new Error('core')); var u = CORE[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
-      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(res, function () { clearTimeout(t); next(); }); })(); }); }
+      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); next(); }); /* stalled body (Dec 7 2026): the limit runs until the body is read */ })(); }); }
   function needTime(b) { if (BT[b] || btAsk[b]) return; btAsk[b] = 1; getJson('/blocks/' + b).then(function (j) { var t = j && j.result && j.result.block_time; if (!t) return; BT[b] = t;
       try { var o = JSON.parse(localStorage.getItem(BT_KEY)) || {}; o[b] = t; localStorage.setItem(BT_KEY, JSON.stringify(o)); } catch (e) {} paintTimes(); }, function () {}); }
   function nearest(b) { var best = null, bd = 1e9; for (var k in BT) { var x = Math.abs(k - b); if (x < bd) { bd = x; best = +k; } } return best; }

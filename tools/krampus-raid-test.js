@@ -28,6 +28,7 @@ ok(ctx.V2Gear.KX_GEAR.every(x => ctx.BonusGear && true) && ctx.V2Gear.KX_GEAR.le
 const S = 990000, BIG = 9e6, A = 'bc1qkrampusaaaa' + 'x'.repeat(26), B = 'bc1qkrampusbbbb' + 'x'.repeat(26), C = 'bc1qkrampuscccc' + 'x'.repeat(26);
 const keep = { raid: V.raidGate(), seasons: V.seasonsGate(), table: V.SEASON.TABLE.slice(), kx: V.kekmasGate(), sized: V.raidSizedGate ? V.raidSizedGate() : null };
 V._setRaidSizedActivation && V._setRaidSizedActivation(null); /* boss HP sized to the last raid (ACTIVATE_RAID_SIZED_BLOCK, tools/raid-sized-test.js): this synthetic season feeds no earlier raid, so a sized Krampus sits at the floor HP and the scripted hits (killing blow, escape) no longer line up. This test is about Krampus's rewards, sizing has its own test. */
+const keepFixed = V.raidFixedGate ? V.raidFixedGate() : null; if (V._setRaidFixedActivation) V._setRaidFixedActivation(null); /* Dec 9 2026: the 25% hit cap (ACTIVATE_RAID_FIXED_BLOCK, tools/raid-hit-cap-test.js) would stop this synthetic season's one big killing hit: this test is about Krampus's loot, so it runs with that gate off */
 V._setRaidActivation(S); V._setSeasonsActivation(S); V._setSeasonTable([{ n: 1, id: 'kekmas', start: S }]);
 const KO = [1, 2, 3, 4].map(V.raidOpenOf).filter(o => V.krampusAt(o));
 ok(KO.length === 1 && KO[0] === S + 3024, 'test season: Krampus opens at ' + KO[0]);
@@ -68,5 +69,5 @@ V._setKekmasActivation(null);
 ({ w } = world(true)); R = w.raids.filter(x => x.open === K)[0];
 ok(R && R.boss !== 'krampus' && !Object.values(w.items).some(g => g.src === 'krampus'), 'gate off: a normal random boss (' + (R && R.boss) + ')');
 w = null;
-V._setRaidActivation(keep.raid); V._setSeasonsActivation(keep.seasons); V._setSeasonTable(keep.table); V._setKekmasActivation(keep.kx); V._setRaidSizedActivation && V._setRaidSizedActivation(keep.sized);
+V._setRaidActivation(keep.raid); V._setSeasonsActivation(keep.seasons); V._setSeasonTable(keep.table); V._setKekmasActivation(keep.kx); V._setRaidSizedActivation && V._setRaidSizedActivation(keep.sized); if (V._setRaidFixedActivation) V._setRaidFixedActivation(keepFixed);
 console.log(fails ? fails + ' failed' : 'krampus-raid: all passed'); if (fails) process.exit(1);

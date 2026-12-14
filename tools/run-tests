@@ -80,7 +80,15 @@ let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catc
 const MEMF = path.join(CACHE, 'run-mem.json'); let mem = {}; try { mem = JSON.parse(fs.readFileSync(MEMF, 'utf8')); } catch (e) {}
 const MB = 1 << 20, RESERVE = (+process.env.XCPETS_TEST_RESERVE_MB || 1500) * MB, PEAK_DEFAULT = 2500 * MB;
 function availMem() { try { const m = /MemAvailable:\s+(\d+) kB/.exec(fs.readFileSync('/proc/meminfo', 'utf8')); if (m) return +m[1] * 1024; } catch (e) {} return os.freemem(); }
-function rssOf(pid) { try { const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync('/proc/' + pid + '/status', 'utf8')); return m ? +m[1] * 1024 : 0; } catch (e) { return 0; } }
+function rss1(pid) { try { const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync('/proc/' + pid + '/status', 'utf8')); return m ? +m[1] * 1024 : 0; } catch (e) { return 0; } }
+/* Dec 8 2026: a test's memory is its whole process group (each test is spawned detached, so its pid is the group id). Tests that run their
+ * work in a child (the four resume-equiv parts, places-perf-*, ...) used to count as the ~50 MB wrapper only, so the memory gate started
+ * more full replays beside a 3+ GB one: resume-equiv-live reached 555-600 s on CI against ~120 s alone. */
+function rssOf(pid) { let sum = rss1(pid), L = [];
+  try { L = fs.readdirSync('/proc'); } catch (e) { return sum; }
+  for (const d of L) { if (!/^\d+$/.test(d) || +d === pid) continue;
+    try { const st = fs.readFileSync('/proc/' + d + '/stat', 'utf8'), f = st.slice(st.lastIndexOf(')') + 2).split(' '); if (+f[2] === pid) sum += rss1(+d); } catch (e) { } }
+  return sum; }
 const running = new Map(); /* pid -> { f, peak (bytes, observed this run) } */
 setInterval(() => running.forEach((r, pid) => { r.peak = Math.max(r.peak, rssOf(pid)); }), 500).unref();
 const HEAP_MB = { 'seance-raises-test.js': 8192 };

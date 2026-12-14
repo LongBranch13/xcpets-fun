@@ -17,11 +17,11 @@ for (const f of fs.readdirSync(path.join(ROOT, 'js'))) { if (!/\.js$/.test(f) ||
 ok(!bad.length, 'no page builds its own pending-burn list' + (bad.length ? ': ' + bad.join(', ') : ''));
 
 /* 2 + 3. the real v2-chain.js in a sandbox */
-function load(me, tracker) {
+function load(me, tracker, replaced) {
   const store = { 'xcpets-v2-me': me };
   const ls = { getItem: k => (k in store ? store[k] : null), setItem() {}, removeItem() {} };
   const win = { V2Rules: { replay() { return { pets: [] }; } }, LiveEngine: { RealCore: {}, CFG: { isMainnet: true, asset: 'XCPETS', mempoolApi: 'https://mempool.space/api' } },
-    V2Wallet: { tracker: { list: () => tracker } }, addEventListener() {}, location: { search: '' } };
+    V2Wallet: Object.assign({ tracker: { list: () => tracker } }, replaced ? { replacedSet: () => Object.assign({}, replaced) } : {}), addEventListener() {}, location: { search: '' } };
   const ctx = { window: win, document: { getElementById() { return null; }, currentScript: null, hidden: true, addEventListener() {}, querySelector() { return null; }, createElement() { return {}; }, scripts: [] },
     location: { search: '' }, localStorage: ls, sessionStorage: ls, setInterval() { return 0; }, setTimeout() { return 0; }, clearTimeout() {}, URLSearchParams, console };
   win.window = win; win.localStorage = ls; vm.createContext(ctx);
@@ -36,6 +36,16 @@ S.mempool = [{ tx_hash: 'a', source: ME, tag: 'pet:feed:1' }, { tx_hash: 'd', so
 const L = M.myPending();
 ok(JSON.stringify(L.map(e => e.tx)) === '["a","d"]', 'myPending: tracker + own mempool, no confirmed, no other wallets, no doubles -> ' + L.map(e => e.tx).join(','));
 ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from another device (mempool only) is on the list');
+/* Dec 6 2026 (wallet audit extra 5, speed up): a sped-up burn's stuck copy is not a second burn: the tracker marks it replaced and the node's
+ * mempool may still list it for a while (V2Wallet.replacedSet) */
+{ const M3 = load(ME, [{ txid: 'old', tag: 'pet:feed:7', status: 'replaced', at: 1, from: ME }, { txid: 'new', tag: 'pet:feed:7', status: 'sent', at: 2, from: ME }]);
+  const S3 = M3.state(); S3.mempool = [{ tx_hash: 'old', source: ME, tag: 'pet:feed:7' }, { tx_hash: 'bmp', source: ME, tag: 'pet:feed:8' }];
+  ok(JSON.stringify(M3.myPending().map(e => e.tx)) === '["new","bmp"]', 'myPending: a replaced copy in the tracker is left out -> ' + M3.myPending().map(e => e.tx).join(','));
+}
+{ const tr = [{ txid: 'new', tag: 'pet:feed:7', status: 'sent', at: 2, from: ME }]; const M4 = load(ME, tr, { old: 1, bmp: 1 });
+  const S4 = M4.state(); S4.mempool = [{ tx_hash: 'old', source: ME, tag: 'pet:feed:7' }, { tx_hash: 'bmp', source: ME, tag: 'pet:feed:8' }, { tx_hash: 'z', source: ME, tag: 'pet:feed:9' }];
+  ok(JSON.stringify(M4.myPending().map(e => e.tx)) === '["new","z"]', 'myPending: burns the wallet says were replaced (or are being sped up) are left out of the mempool rows too -> ' + M4.myPending().map(e => e.tx).join(','));
+}
 
 /* Dec 3 2026: a burn that confirmed in a block the shown (published) world has not reached yet is still on its way: the robot's challenge
  * confirmed and the same FIGHT button stayed live, because the burn was neither pending nor in the world. */
@@ -59,13 +69,20 @@ ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from an
   const chain = { getJson: p => { reads.push(p); return Promise.resolve(/cursor=2/.test(p) ? { result: [mine], next_cursor: null } : { result: spam, next_cursor: 2 }); } };
   const mp = await M.readMempool(chain);
   ok(mp.length === 1 && mp[0].tx_hash === 'm1' && mp[0].tag === 'pet:feed:7', 'readMempool: an own burn behind 1,000 spam rows is found (hex tag decoded)');
-  ok(reads.length === 2, 'readMempool: stops at the last page (' + reads.length + ' reads)');
+  const pg = a => a.filter(x => /^\/mempool\/events\//.test(x)); /* Dec 6 2026: plus one read of this wallet's own rows by address */
+  ok(pg(reads).length === 2, 'readMempool: stops at the last page (' + pg(reads).length + ' reads)');
   const loop = { getJson: () => Promise.resolve({ result: spam, next_cursor: 7 }) };
   const n = []; await M.readMempool({ getJson: p => { n.push(p); return loop.getJson(p); } });
-  ok(n.length === 2, 'readMempool: a repeated cursor stops the read');
+  ok(pg(n).length === 2, 'readMempool: a repeated cursor stops the read');
   const cap = { getJson: p => { const c = /cursor=(\d+)/.exec(p); return Promise.resolve({ result: spam, next_cursor: (c ? +c[1] : 0) + 1 }); } }; const n2 = [];
   await M.readMempool({ getJson: p => { n2.push(p); return cap.getJson(p); } });
-  ok(n2.length === 5, 'readMempool: at most 5 pages');
+  ok(pg(n2).length === 5, 'readMempool: at most 5 pages');
+  /* Dec 6 2026 (wallet audit extra 5): this wallet's own waiting burns are also asked by address, so more than 5 pages of spam can't hide one */
+  const meNow = M.ME, own = { event: 'ASSET_DESTRUCTION', tx_hash: 'own1', params: { asset: 'XCPETS', source: meNow, tag: 'pet:feed:9', quantity: 1e8, status: 'valid', tx_hash: 'own1' } };
+  const n3 = []; const deep = await M.readMempool({ getJson: p => { n3.push(p); if (/^\/addresses\/mempool\?/.test(p)) return Promise.resolve({ result: [own, own, { tx_hash: 'x', params: { asset: 'XCPETS', source: 'someoneElse', tag: 'pet:feed:1', quantity: 1e8, tx_hash: 'x' } }] }); return cap.getJson(p); } });
+  ok(!!meNow && (n3.some(p => /^\/addresses\/mempool\?addresses=/.test(p) && /event_name=ASSET_DESTRUCTION/.test(p)) && deep.filter(x => x.tx_hash === 'own1').length === 1 && !deep.some(x => x.tx_hash === 'x')), 'readMempool: own burns past page 5 are read by address (once each, only this wallet\'s)');
+  const n4 = []; const okDown = await M.readMempool({ getJson: p => { n4.push(p); return /^\/addresses/.test(p) ? Promise.reject(new Error('old node')) : Promise.resolve({ result: [mine], next_cursor: null }); } });
+  ok(!okDown.unread && okDown.length === 1, 'readMempool: a node that can\'t answer the by-address read changes nothing');
   /* Dec 3 2026 replay audit (truth check A3): a failed mempool read is not "nothing waiting" */
   const down = await M.readMempool({ getJson: () => Promise.reject(new Error('node down')) });
   ok(down.unread === true && down.length === 0, 'readMempool: a failed read is marked unread, not an empty mempool');

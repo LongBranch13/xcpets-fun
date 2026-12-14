@@ -56,6 +56,14 @@
     return nf(c.more) + ' more point' + (c.more === 1 ? '' : 's') + ' reaches the best odds (' + pct(c.top) + '). Pledges past ' + nf(c.capPts) + ' points add nothing.';
   }
   /* The honest warning. One try, and a failed roll is the end of that Mythic. */
+  /* Evan, Dec 11 2026: his raised Mythic zombie turned feral and he looked for Unleash. A Mythic zombie never unleashes (it is
+   * already the eaten Mythic): its only road is the Resurrection roll. Feral still matters: other players can hunt it, and unfed it crumbles. */
+  function feralLine(Z, mine) {
+    if (!Z || !Z.feral || !Z.zombie) return '';
+    var ca = Z.zombie.crumbleAt;
+    return (mine ? 'Feral, but a Mythic zombie never unleashes: its road is the Resurrection roll. ' : 'Feral: it can be hunted. ') +
+      (mine ? 'While feral, other players can hunt it' + (ca ? ', and unfed it crumbles to dust at block ' + nf(ca) : '') + '. Feed it to calm it, or roll before then.' : (ca ? 'Unfed, it crumbles to dust at block ' + nf(ca) + '.' : ''));
+  }
   function riskLine(Z, plain) {
     var n = Z ? (plain ? nameOf(Z) : esc(nameOf(Z))) : 'the Mythic';
     return 'One try only. If the roll fails, ' + n + ' turns to dust and is gone forever: no grave, no second raise, no seat.';
@@ -83,7 +91,7 @@
       return { step: ready ? at('roll') : at('pledge'), res: I, cap: c,
         next: ready ? 'It can try the Resurrection now: ' + pct(I.chance) + ' chance. ' + capLine(w, p, b)
           : 'It needs ' + nf(min - ((I && I.points) || 0)) + ' more halo point' + (min - ((I && I.points) || 0) === 1 ? '' : 's') + ' before it can try (' + nf((I && I.points) || 0) + ' of ' + nf(min) + ').',
-        risk: riskLine(p) };
+        risk: riskLine(p), feral: feralLine(p, mine) };
     }
     if (isMythicGrave(p)) {
       var gw = null; try { gw = V.cemGraveWhy ? V.cemGraveWhy(w, p, p.owner, b) : null; } catch (e) { gw = null; }
@@ -92,7 +100,7 @@
     }
     if (mv && mv.fed) return { step: at('fed'), next: esc(nameOf(p)) + ' is cured forever: it never eats, never crumbles and never resurrects. The road goes on at the violet grave of #' + mv.ate + '.', jump: mv.ate };
     if (mv && mv.unleash) return { step: at('unleash'), waiting: true,
-      next: 'Unleashed: it eats one of your ' + nf(mv.unleash.pool) + ' Mythic' + (mv.unleash.pool === 1 ? '' : 's') + ' at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go).' };
+      next: mv.unleash.target != null ? 'Unleashed: it eats your Mythic #' + mv.unleash.target + ' (your pick) at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go). Keep it home until then.' : 'Unleashed: it eats one of your ' + nf(mv.unleash.pool) + ' Mythic' + (mv.unleash.pool === 1 ? '' : 's') + ' at block ' + nf(mv.unleash.mealAt) + ' (' + nf(mv.unleash.left) + ' block' + (mv.unleash.left === 1 ? '' : 's') + ' to go).' };
     if (mv && mv.on && p.zombie && !p.zombie.end) {
       if (p.feral) return { step: at('unleash'), next: mine ? 'It is feral: Unleash it before it crumbles, and it eats one of your Mythics.' : 'This zombie is feral.' };
       return { step: at('feral'), next: mine ? 'Stop feeding it. Three days unfed and it turns feral, and only then can it be unleashed.' : 'Not feral yet.' };
@@ -114,6 +122,7 @@
     var head = S.done ? '🌕 <b>Mythic God</b>' : '🌕 <b>Road to Mythic God</b> · step ' + (S.step + 1) + ' of ' + STEPS.length;
     var h = '<div class="mgod" data-mgod="' + p.id + '"><p class="mgod-h">' + head + '</p><div class="mgod-steps">' + chips + '</div>' +
       '<p class="mgod-next">' + S.next + '</p>';
+    if (S.feral) h += '<p class="mgod-risk">🧟 ' + S.feral + '</p>';
     if (S.risk) h += '<p class="mgod-risk">⚠️ ' + S.risk + '</p>';
     if (S.jump) h += '<p class="small"><a href="pet.html?id=' + S.jump + '">Open the violet grave of #' + S.jump + ' ▸</a></p>';
     if (!S.done && !mgReady(w)) h += '<p class="small mgod-wait">Reading the Pantheon from the chain… seats and unleash clocks are not loaded on this page yet.</p>';

@@ -205,6 +205,7 @@
     return out; }
   var OFF = (function () { try { return /[?&]sig=off/.test(root.location.search || ''); } catch (e) { return false; } })();
   /* hook (preview): wrap V2Render.petFrames for Mythic signature pets; the keyed renders come from petFramesRaw like mythFx's */
+  /* myth-aura: replaces (a signature IS the pet's Mythic aura; one aura per pet) */
   function hook() { var R = root.V2Render; if (!R || R._sig || OFF) return; R._sig = true; var base = R.petFrames, raw = R.petFramesRaw, cache = typeof WeakMap !== "undefined" ? new WeakMap() : new Map();
     R.petFrames = function (p, w, extra) { var fr = base(p, w, extra), k = kind(p); if (!k) return fr; var key = p.id + '|' + k + '|' + (fr && fr.length) + '|' + (p.art && p.art.bgColor);
       var hit = cache.get(fr); if (hit) return hit;

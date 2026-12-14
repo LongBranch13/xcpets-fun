@@ -124,10 +124,13 @@ if (FULL) { const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot
   function play(hs) { const c = L.load(), V = c.V2Rules; if (hs !== undefined) V._setMythicHeadstartActivation(hs);
     const Hsh = Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
     return V.replay(boot.rows, Hsh, [], { tip: boot.tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex || undefined }); }
-  const on = play(), off = play(null), pOn = on.byId[1765], pOff = off.byId[1765]; /* fixture-ok: Sabo #1765 is history at block 975,499 and the dead-pet rule spares it */
   const line = w => saboTx ? w.log.find(e => e.tx === saboTx.tx_hash) : null;
-  ok(sig(on) === sig(off), 'full history to tip ' + boot.tip + ' (' + boot.rows.length + ' burns) is byte-identical with the placeholder gate and with the rule off');
-  ok(line(on) && line(on).kind === 'raise' && line(on).block === 975499 && JSON.stringify(line(on)) === JSON.stringify(line(off)), 'Sabo #1765 seance at 975499 still raises, same log line (' + (line(on) && line(on).msg) + ')');
+  /* one world at a time (Dec 6 2026): each is ~570 MB, and holding both while the second replayed slowed this file to 561 s on CI */
+  const take = w => ({ sig: sig(w), line: line(w), p: w.byId[1765] }); /* fixture-ok: Sabo #1765 is history at block 975,499 and the dead-pet rule spares it */
+  let wOn = play(); const ON = take(wOn); wOn = null; let wOff = play(null); const OFF = take(wOff); wOff = null;
+  const pOn = ON.p, pOff = OFF.p;
+  ok(ON.sig === OFF.sig, 'full history to tip ' + boot.tip + ' (' + boot.rows.length + ' burns) is byte-identical with the placeholder gate and with the rule off');
+  ok(ON.line && ON.line.kind === 'raise' && ON.line.block === 975499 && JSON.stringify(ON.line) === JSON.stringify(OFF.line), 'Sabo #1765 seance at 975499 still raises, same log line (' + (ON.line && ON.line.msg) + ')');
   const pub = feed.pets.find(p => p.id === 1765);
   ok(pub && pOn.owner === pub.owner && (pOn.dead ? 'dead' : 'alive') === pub.status && pOn.deathBlock === pub.deathBlock && pOn.stage === pub.stage, 'replayed Sabo #1765 matches the published feed (owner, ' + (pub && pub.status) + ', death ' + (pub && pub.deathBlock) + ', stage ' + (pub && pub.stage) + ')');
   ok(!!pOn && pOn.owner === pOff.owner && pOn.dead === pOff.dead && pOn.deathBlock === pOff.deathBlock && JSON.stringify(pOn.zombie) === JSON.stringify(pOff.zombie), 'pet #1765 matches with the rule on and off (owner ' + (pOn && pOn.owner) + ', dead ' + (pOn && pOn.dead) + ', death ' + (pOn && pOn.deathBlock) + ', zombie ' + (pOn && pOn.zombie ? pOn.zombie.raisedAt : 'none') + ')'); }

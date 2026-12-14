@@ -45,7 +45,10 @@ const T0 = LP.calm(V, wTip, tip, 8), nb = T0 + 1;
 const w0 = T0 > tip ? run([], T0) : wTip; wTip = null; if (T0 > tip) console.log('a Fire Sale / halving is near the tip ' + tip + ': the scenario starts at ' + T0);
 if (!V.questOn(nb)) { console.log('skip real chain: quests not open at ' + nb); process.exit(fails ? 1 : 0); }
 const CODE = 'spam', can = {};
-w0.pets.forEach(p => { if (p.owner && V.isMythic(p) && !V.isZ(p) && !p.dead && !V.questWhy(w0, p, p.owner, CODE, 1e12, nb)) (can[p.owner] = can[p.owner] || []).push(p.id); });
+/* Dec 7 2026 (went red on PR 604 at feed tip ~979,131): a Mythic whose quest ends at nb passes questWhy at nb (no longer away, Nap Time
+ * not set yet), but the replay's sweep brings it home at nb first and its Nap Time refuses the whole party burn ('#2486: Nap Time until
+ * block 979276'). Pick only Mythics home before T0, whose Nap Time (if any) w0 already knows. */
+w0.pets.forEach(p => { if (p.owner && V.isMythic(p) && !V.isZ(p) && !p.dead && !(p.quest && p.quest.end > T0) && !V.questWhy(w0, p, p.owner, CODE, 1e12, nb)) (can[p.owner] = can[p.owner] || []).push(p.id); });
 const who = Object.keys(can).sort((x, y) => can[y].length - can[x].length)[0], free = (can[who] || []).sort((a, b) => a - b);
 console.log('wallet ' + (who || '-').slice(0, 10) + '... ' + free.length + ' Mythics free to quest at ' + nb);
 if (free.length < 13) { console.log('skip real chain: no wallet with 13+ Mythics free to quest'); process.exit(fails ? 1 : 0); }

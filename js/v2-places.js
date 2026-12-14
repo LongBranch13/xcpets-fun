@@ -27,12 +27,16 @@
   ];
   /* tutorial-banner (owner playtest note 1, Oct 27 2026): The Big Beautiful Tutorial is NOT a place. It sits in the top banner by itself
    * (its own link after Ranking on every page with the banner), never in the Places menu, the My Pets 'Places' card or the front-page place cards. */
+  /* guide-redirect-1205: each place links to its own Guide chapter (❓ How it works in the Town bar). tools/guide-nav-test.js checks every target. */
+  var GUIDE_OF = { circus: 'fight', rare: 'gear', motel: 'breed', spam: 'trade', raid: 'raid', quests: 'quests', cemetery: 'cemetery', grinder: 'cleanup', pantheon: 'gods', live: 'community' };
   var TUTORIAL = { ico: '🎓', name: 'Tutorial', title: 'The Big Beautiful Tutorial', url: 'tutorial.html' };
   /* fewer-pages (owner Nov 22 2026): the how-to pages, under the header "Learn" menu next to the tutorial (old URLs unchanged) */
   /* merge-pages-1123: ONE searchable Guide. The four how-to pages share one Guide strip with a search box over all of them (written between
    * <!--guide--> and <!--/guide--> by tools/build-places.js; the search index is data/guide-index.json from tools/build-guide.js). */
-  var GUIDE_PAGES = [['⚡', 'Quick start', 'rules-short.html'], ['⚙️', 'How it works', 'how-it-works.html'], ['📖', 'Pets', 'pets.html'], ['📜', 'Full rules', 'rules.html']];
-  var LEARN = [['📚', 'Guide', 'rules-short.html']];
+  /* guide-redirect-1205 (Jake Dec 5 2026, "the rules section is confusing and hard to navigate"): ONE Guide page with chapters + the Exact rules page.
+   * rules-short.html, how-it-works.html and pets.html forward old links to the matching chapter (tools/build-guide-redirects.js). */
+  var GUIDE_PAGES = [['📚', 'Guide', 'guide.html'], ['📜', 'Exact rules', 'rules.html']];
+  var LEARN = [['📚', 'Guide', 'guide.html'], ['📜', 'Exact rules', 'rules.html']];
   /* merge-pages-1123 (Jake Nov 23 2026, "merge the duplicates"): ONE Leaderboards place. The list pages share one tab strip (written between
    * <!--boards--> and <!--/boards--> by tools/build-places.js) and the header has one "🏆 Leaderboards" link. Hall of Fame is the Rankings
    * 'hof' board (hall-of-fame.html forwards there). Old URLs keep working. Display only. */
@@ -105,7 +109,7 @@
     var href = pass !== false && id >= 1 ? 'rare-room.html#rare-room-' + id : 'rare-room.html';
     document.querySelectorAll('a.np-rare').forEach(function (a) { if (a.getAttribute('href') !== href) a.setAttribute('href', href); });
   }
-  var api = { PLACES: PLACES, TUTORIAL: TUTORIAL, LEARN: LEARN, BOARD_PAGES: BOARD_PAGES, boardsBar: boardsBar, GUIDE_PAGES: GUIDE_PAGES, guideBar: guideBar, PRACTICE_TWINS: PRACTICE_TWINS, practiceTwin: practiceTwin, menu: menu, petPageId: petPageId, stampRare: stampRare };
+  var api = { PLACES: PLACES, TUTORIAL: TUTORIAL, LEARN: LEARN, BOARD_PAGES: BOARD_PAGES, boardsBar: boardsBar, GUIDE_PAGES: GUIDE_PAGES, GUIDE_OF: GUIDE_OF, guideBar: guideBar, PRACTICE_TWINS: PRACTICE_TWINS, practiceTwin: practiceTwin, menu: menu, petPageId: petPageId, stampRare: stampRare };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document === 'undefined') return;
   root.V2Places = api;
@@ -126,6 +130,7 @@
     if (here && !document.getElementById('townBar')) { var m = document.querySelector('main') || document.body, bar = document.createElement('nav');
       bar.id = 'townBar'; bar.className = 'townbar'; bar.setAttribute('aria-label', 'Where you are');
       bar.innerHTML = '<a class="tb-town" href="index.html#places">🏘️ Town</a><span aria-hidden="true">›</span><b>' + here.ico + ' ' + esc(here.name) + '</b>' +
+        (GUIDE_OF[here.id] ? '<a class="tb-help" style="padding:4px 8px;border:2px solid #000;background:#24402f;box-shadow:2px 2px 0 #000" href="guide.html#' + GUIDE_OF[here.id] + '" title="How this place works, in the Guide">❓ How it works</a>' : '') +
         (here.stations ? '<span class="tb-st">' + here.stations.map(function (s) { var on = s[2].indexOf('#') < 0 && s[2] === file; return '<a href="' + s[2] + '"' + (on ? ' aria-current="page"' : '') + '>' + s[0] + ' ' + esc(s[1]) + '</a>'; }).join('') + '</span>' : '');
       if (!(window.XcpTopStrip && XcpTopStrip.mountMain(bar, 1))) m.insertBefore(bar, m.firstChild); } /* smooth: first in the reserved top box (js/v2-header.js) */
     /* merge-pages-1123: the one Practice switch (Town bar on a place, the Hatch panel on Play, the PRACTICE bar on practice pages) */

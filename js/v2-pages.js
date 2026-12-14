@@ -76,6 +76,32 @@
   // live all-crowns legendary kit. The live promo.js grid is replaced by a fresh node so its timer paints nothing visible.
   // Elder or Mythic only: Wojak shows at Elder, where pet-core gives him the classic open sad eyes (his Mythic arc closes them into a ^^ smile)
   var HERO_STAGE = { wojak: 4 };
+  /* EVERY PET (Dec 7 2026, Jake: "I want these 2 gifs from the front page to have versions of every current pet"). The front page grid, the
+   * cast parade and the conveyor's warm-up (tools/build-front-cast.js) used to list pets of their own: pet-core's 14 egg pets, or 8 picked by
+   * hand, so Aspie, the Kekmas pets, the 1 of 1s, DJ Pepe and the community pets after Nakamoto never showed. Now all three read the ONE species
+   * list (js/species-registry.js, XcpSpecies): a pet added there shows up here with no edit. On top: a few hybrids (two real species bred, a new
+   * random pair every visit) and a few egg pets in the Season 1 Ice look (js/season-ice.js). Display only; frames are drawn on demand and kept.
+   * lineup(bg): [{ id, label, fr() }] in a fresh random order; bg = a solid backdrop colour (the parade keys it out), or none for the pet's own. */
+  function lineup(bg) {
+    var X = window.XcpSpecies, G = window.GenPetCore || PetCore, live = window.PetCore, core = {}, NONE = { band: 'none', crown: 'none', armor: 'none', cape: 'none', weapon: 'none' };
+    live.SPECIES.forEach(function (sp) { core[sp.id] = 1; });
+    var ids = X && X.ids ? X.ids() : live.SPECIES.map(function (sp) { return sp.id; }), out = [];
+    function shuf(a) { for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function art(id, back) { return Object.assign(G.characterPet(core[id] ? id : 'pepe', { tier: 'legendary' }), NONE, { species: id }, back ? { background: 'solid', bgColor: back, pattern: 'none' } : {}); }
+    function kit(id) { return ((V2Gear.CAST_KITS || {})[id] || []).filter(function (g) { var it = V.GEAR_BY_ID[g]; return it && V.eligible(it, id); }); }
+    function draw(a, id, back, plain) { var fr = null; window.PetCore = G; try { fr = R.framesWith(Object.assign(a, back ? { background: 'solid', bgColor: back, pattern: 'none' } : {}), HERO_STAGE[id] || 5, plain ? [] : kit(id), !plain && id === 'peepo' ? ['v2-honk'] : [], 5); } catch (e) { fr = null; } finally { window.PetCore = live; } return fr && fr.length ? fr : null; }
+    function once(f) { var done = false, v = null; return function () { if (!done) { done = true; try { v = f(); } catch (e) { v = null; } } return v; }; }
+    ids.forEach(function (id) { out.push({ id: id, label: (X && X.name ? X.name(id) : V.speciesLabel(id)), fr: once(function () { return draw(art(id, bg), id, null); }) }); });
+    /* hybrids: parents are the egg pets and the hatchable sprite pets (Aspie, Kekmas); never 1 of 1s (their babies are 1 of 1 crosses) */
+    var par = ids.filter(function (id) { var s = X && X.get ? X.get(id) : null; return core[id] && id !== 'nakamoto' || (s && s.kind === 'contest' && s.sprite && s.sprite.draw); });
+    if (V.hybridKey && V.hybridPlan && V.sha && par.length > 1) for (var n = 0; n < 6; n++) { (function () { var a = par[(Math.random() * par.length) | 0], b = par[(Math.random() * par.length) | 0]; if (a === b) return;
+      var key = V.hybridKey(a, b); out.push({ id: key, label: (V.hybridName ? V.hybridName(key) : key) + ' (hybrid)', fr: once(function () { var plan = V.hybridPlan(V.sha('front:' + key), key), h = art(plan.shape, bg); h.hybrid = plan; return draw(h, plan.shape, null, true); }) }); })(); }
+    /* the Season 1 Ice look on a few egg pets (the Kekmas finds keep their own colours, like in the game) */
+    var IC = window.SeasonIce; if (IC && IC.freeze && IC.mask) shuf(Object.keys(core).filter(function (id) { return id !== 'nakamoto'; })).slice(0, 4).forEach(function (id) {
+      out.push({ id: 'ice:' + id, label: V.speciesLabel(id) + ' (Ice)', fr: once(function () { var f = draw(art(id, bg), id), A = draw(art(id, '#ff00fe'), id), B = draw(art(id, '#00ff01'), id); if (!f || !A || !B) return null;
+        return f.map(function (x, i) { var o = new Uint8ClampedArray(x.data); IC.freeze(o, IC.mask(A[i % A.length].data, B[i % B.length].data), i, false); return { width: 32, height: 32, data: o }; }); }) }); });
+    return shuf(out);
+  }
   /* Cast parade (P15, owner 2026-10-21 chose the parade): the cast section's GIF (img/xcpets-cast.gif, drawn with old sprites) is replaced by a live
    * canvas where every species marches across in its front-page kit at Mythic (Wojak Elder), drawn by the CURRENT renderer (V2Render.framesWith +
    * V2Gear.CAST_KITS), plus the Bitcoin Wizard in his Cold Storage loadout. 320x56 logical px, pixelated; ~8 fps; pauses off screen and when the tab is
@@ -91,27 +117,30 @@
       live.SPECIES.forEach(function (sp) { var fr = null; window.PetCore = G; try { fr = DoomGear.frames(G.characterPet(sp.id, { tier: 'legendary' }), HERO_STAGE[sp.id] || 5); } catch (e) { fr = null; } finally { window.PetCore = live; }
         if (fr && fr.length) out.push({ id: sp.id, fr: fr, c: fr.map(doomCut) }); });
       return out; }
-    live.SPECIES.forEach(function (sp) { var id = sp.id, kit = (V2Gear.CAST_KITS[id] || []).filter(function (g) { var it = V.GEAR_BY_ID[g]; return it && V.eligible(it, id); }), fr;
-      window.PetCore = G; try { fr = R.framesWith(Object.assign(G.characterPet(id, { tier: 'legendary' }), NONE, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }), HERO_STAGE[id] || 5, kit, id === 'peepo' ? ['v2-honk'] : [], 5); } catch (e) { fr = null; } finally { window.PetCore = live; }
-      if (fr && fr.length) list.push({ id: id, fr: fr }); });
-    /* cast-cold-storage: every pet in Cold Storage (from the replay) marches too, not just the Wizard */
+    /* EVERY PET (Dec 7 2026): the whole lineup (every species, a few hybrids, a few Ice pets; lineup() above), each pet in Cold Storage in
+     * its Cold Storage loadout (from the replay). Frames are drawn a few at a time while the parade runs (each joins the line when ready),
+     * so ~50 pets never cost one long freeze at load. */
     var CC = window.V2Community, cst = null; try { cst = CC && CC.state(M.world()); } catch (e) { cst = null; }
-    var coldIds = cst ? cst.cold.filter(function (x) { return x.no >= 2; }).map(function (x) { return x.id; }) : ['wizard'];
-    coldIds.forEach(function (cid) { var a = ARCHIVE.filter(function (e) { return e.id === cid; })[0], p = CC && CC.byId(cid), sp = (a && a.sp) || (p && p.sp), lo = (a && a.loadout) || (p && p.loadout) || [], wf = null;
-      try { wf = sp && R.coldFrames ? R.coldFrames(sp, lo, COLD_STAGE) : null; } catch (e) { wf = null; } if (wf && wf.length) list.push({ id: cid, fr: wf }); });
-    if (!list.length) return;
+    var cold = {}; (cst ? cst.cold.filter(function (x) { return x.no >= 2; }).map(function (x) { return x.id; }) : ['wizard']).forEach(function (cid) { cold[cid] = 1; });
+    function coldOf(cid) { var a = ARCHIVE.filter(function (e) { return e.id === cid; })[0], p = CC && CC.byId(cid), sp = (a && a.sp) || (p && p.sp), lo = (a && a.loadout) || (p && p.loadout) || [], wf = null;
+      try { wf = sp && R.coldFrames ? R.coldFrames(sp, lo, COLD_STAGE) : null; } catch (e) { wf = null; } return wf && wf.length ? wf : null; }
+    var todo = lineup('#ff00fe').map(function (q) { return cold[q.id] ? { id: q.id, label: q.label, fr: function () { return coldOf(q.id) || q.fr(); } } : q; });
+    normal = list;
+    function take(n) { while (n-- > 0 && todo.length) { var q = todo.shift(), fr = q.fr(); if (fr) normal.push({ id: q.id, label: q.label, fr: fr, c: fr.map(cut) }); }
+      if (list === normal) LOOP = list.length * GAP; if (cv) cv.setAttribute('aria-label', 'The XCPETS cast marching by: ' + normal.map(function (q) { return q.label; }).join(', ')); }
+    var cv = null, GAP = 40, LOOP = 0; take(10); if (!list.length) return;
+    (function more() { if (!todo.length) return; setTimeout(function () { take(3); more(); }, 60); })();
     /* key out the backdrop (the render's own background colour, read from the top-left pixel of each frame) so pets walk on the scene */
     function cut(f) { var c = document.createElement('canvas'); c.width = c.height = 32; var x = c.getContext('2d'), d = new Uint8ClampedArray(f.data), r = d[0], g = d[1], b = d[2];
       for (var i = 0; i < d.length; i += 4) if (Math.abs(d[i] - r) + Math.abs(d[i + 1] - g) + Math.abs(d[i + 2] - b) < 24) d[i + 3] = 0; x.putImageData(new ImageData(d, 32, 32), 0, 0); return c; }
-    list.forEach(function (q) { q.c = q.fr.map(cut); }); normal = list;
     function syncDoom() { var d = doomOn(); if (d === doomNow) return; doomNow = d;
       if (d) { if (!doomList) doomList = buildDoom(); if (doomList.length) list = doomList; } else list = normal;
       LOOP = list.length * GAP; }
-    var cv = document.createElement('canvas'); cv.width = LW; cv.height = LH; cv.className = 'cast-parade'; cv.setAttribute('role', 'img');
-    cv.setAttribute('aria-label', 'The XCPETS cast marching by in signature gear: ' + list.map(function (q) { return q.id === 'wizard' ? 'Bitcoin Wizard' : V.speciesLabel(q.id); }).join(', '));
+    cv = document.createElement('canvas'); cv.width = LW; cv.height = LH; cv.className = 'cast-parade'; cv.setAttribute('role', 'img');
+    cv.setAttribute('aria-label', 'The XCPETS cast marching by: ' + list.map(function (q) { return q.label; }).join(', '));
     cv.style.cssText = 'display:block;width:100%;max-width:600px;height:auto;margin:6px auto 14px;image-rendering:pixelated;border:3px solid #000;box-shadow:4px 4px 0 #000;background:#0e0b16';
     pic.parentNode.replaceChild(cv, pic); var x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
-    var GAP = 40, LOOP = list.length * GAP, t = 0, vis = true, raf = 0, last = 0, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    LOOP = list.length * GAP; var t = 0, vis = true, raf = 0, last = 0, still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     function scene() { x.fillStyle = doomNow ? '#14060c' : '#0e0b16'; x.fillRect(0, 0, LW, LH); x.fillStyle = doomNow ? '#5c0814' : '#2b1d3f'; for (var s2 = 0; s2 < 26; s2++) x.fillRect((s2 * 53 + 7) % LW, (s2 * 17 + 3) % 30, 1, 1);
       x.fillStyle = doomNow ? '#3a0a12' : '#2b1d3f'; x.fillRect(0, 46, LW, 10); x.fillStyle = doomNow ? '#c8102e' : '#ff7a1a'; x.fillRect(0, 45, LW, 1); x.fillStyle = '#161122'; for (var k = 0; k < LW; k += 8) x.fillRect((k - Math.floor(t / 2)) % LW < 0 ? (k - Math.floor(t / 2)) % LW + LW : (k - Math.floor(t / 2)) % LW, 50, 4, 1); }
     function frame() { scene(); list.forEach(function (q, i) { var px = still ? 4 + i * Math.floor((LW - 36) / Math.max(1, list.length - 1)) : ((i * GAP - t * 2) % LOOP + LOOP) % LOOP - 32, f = still ? 0 : (Math.floor(t / 3) + i) % q.c.length, hop = still ? 0 : ((Math.floor(t / 3) + i) % 2);
@@ -122,9 +151,8 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden && vis && !raf) raf = requestAnimationFrame(loop); });
     raf = requestAnimationFrame(loop); }
   function heroGrid() { var old = $('heroPets'); if (!old || !V2Gear.CAST_KITS) return; var box = old.cloneNode(false); old.parentNode.replaceChild(box, old);
-    var G = window.GenPetCore || PetCore, live = window.PetCore, ids = live.SPECIES.map(function (s) { return s.id; }), cache = {}, k = 0, NONE = { band: 'none', crown: 'none', armor: 'none', cape: 'none', weapon: 'none' };
-    function frames(id) { if (cache[id]) return cache[id]; var kit = (V2Gear.CAST_KITS[id] || []).filter(function (g) { var it = V.GEAR_BY_ID[g]; return it && V.eligible(it, id); });
-      window.PetCore = G; try { cache[id] = R.framesWith(Object.assign(G.characterPet(id, { tier: 'legendary' }), NONE), HERO_STAGE[id] || 5, kit, id === 'peepo' ? ['v2-honk'] : [], 5); } finally { window.PetCore = live; } return cache[id]; }
+    var G = window.GenPetCore || PetCore, live = window.PetCore, ids = live.SPECIES.map(function (s) { return s.id; }), k = 0;
+    var list = lineup(); /* EVERY PET (Dec 7 2026): every species + hybrids + Ice pets, a new order each visit */
     var slots = []; for (var i = 0; i < 9; i++) { var c = document.createElement('canvas'); c.width = c.height = 32; box.appendChild(c); slots.push(c); }
     /* Doom (owner Nov 23 2026: "needs doom flags and more variety of pets"): while the Doom look is on, each refill rolls 9 fresh
      * random-looking pets (any species, any tier, own colours, pattern and eyes) and dresses them in Doom gear with the DOOM flag.
@@ -143,14 +171,15 @@
       return fr && fr.length ? fr : null;
     }
     function shuffled() { var a = ids.slice(), i, j, t; for (i = a.length - 1; i > 0; i--) { j = (Math.random() * (i + 1)) | 0; t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function next() { for (var n = 0; n < list.length; n++) { var q = list[k % list.length]; k = (k + 1) % list.length; var fr = q.fr(); if (fr) return { q: q, fr: fr }; } return null; }
     function fill() {
       var doom = doomOn(), pick = doom ? shuffled() : null;
       slots.forEach(function (c, i) {
-        var id = doom ? pick[i % pick.length] : ids[(k + i) % ids.length], fr = doom ? doomFrames(id) : null;
-        c.setAttribute('role', 'img'); c.setAttribute('aria-label', V.speciesLabel(id) + (fr ? ' in the Doom look' : ' at ' + (HERO_STAGE[id] === 4 ? 'Elder' : 'Mythic'))); c.setAttribute('data-sp', id);
-        R.animate(c, fr || frames(id));
+        var id = doom ? pick[i % pick.length] : null, fr = doom ? doomFrames(id) : null, n = fr ? null : next(); if (!fr && !n) return;
+        var sp = fr ? id : n.q.id, lab = fr ? V.speciesLabel(id) + ' in the Doom look' : n.q.label + (/^(hyb|ice:)/.test(sp) ? '' : ' at ' + (HERO_STAGE[sp] === 4 ? 'Elder' : 'Mythic'));
+        c.setAttribute('role', 'img'); c.setAttribute('aria-label', lab); c.setAttribute('data-sp', sp);
+        R.animate(c, fr || n.fr);
       });
-      k = (k + 9) % ids.length;
     }
     fill(); setInterval(fill, 4200); }
   /* THE gravestone (option C): the dead pet's own stone, drawn at the top of its death note and in the old grave list */

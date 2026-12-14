@@ -114,6 +114,20 @@ ok(MR && typeof MR.html === 'function', 'js/v2-mg-road.js loads with no DOM and 
   ok(/^[0-9a-f]{32}$/.test(before), 'js/v2-rules.js md5 ' + before);
 }
 
+/* ---------- 5b. a feral Mythic zombie (Evan, Dec 11 2026: #12404 turned feral and he looked for Unleash) ---------- */
+{
+  const fb = MZ.zombie.fedAt + B.V.CEM.FERAL + 5;
+  B.V._liveAt(B.w, MZ, fb);
+  ok(MZ.feral === true && !MZ.dead, 'set-up: the Mythic zombie turns feral ' + B.V.CEM.FERAL + ' blocks after its last meal');
+  const uw = B.V.mgUnleashWhy(B.w, MZ, MZ.owner, fb) || '';
+  ok(/^a Mythic zombie never (unleashes|eats)$/.test(uw), 'the rules: a feral Mythic zombie still can\'t unleash (' + uw + ')');
+  const h = MR.html(B.w, MZ, MZ.owner, fb);
+  ok(/never unleashes/.test(h) && /Resurrection roll/.test(h), 'the owner\'s panel says why there is no Unleash and names its road');
+  ok(/can hunt it/.test(h) && /crumbles to dust at block/.test(h), 'the owner\'s panel warns that feral means huntable and when it crumbles');
+  ok(!/never unleashes/.test(MR.html(B.w, MZ, SB === MZ.owner ? 'bc1qother' : SB, fb)), 'another player sees no unleash line');
+  B.V._liveAt(B.w, MZ, R + 470);
+}
+
 /* ---------- 6. every page that loads the Mythic God looks also loads the road ---------- */
 {
   const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f));

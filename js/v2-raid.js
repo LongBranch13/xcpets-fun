@@ -88,7 +88,8 @@
   /* place audit (Dec 3 2026): between raids the page said only "next raid at block N". Now: when, how strong the next boss is (sized to the
    * players once the rules gate is on: V2Rules.raidSizedOn), and when Krampus comes. During a raid: how much is left in plain attacks. */
   function nextCard(w, b, I, R) { var V = window.V2Rules, nx = I.nextOpen; if (!nx || nx < b) return ''; var h = '<div class="rd-next"><p class="rd-next-h">⏳ Next raid in <b>' + hrs(nx - b) + '</b> <span class="muted">(block ' + fmt(nx) + ')</span></p>';
-    if (V.raidSizedOn && V.raidSizedOn(nx) && R && R.v2) { var est = Math.max((V.RAID && V.RAID.V2_MIN_HP) || 1000, Math.floor((R.chipTotal || 0) * (V.RAID_SIZED_MULT || 1.5)));
+    if (V.raidFixedOn && V.raidFixedOn(nx)) h += '<p class="small">💪 The next boss comes at full strength, and one hit takes at most a quarter of its HP: it takes at least 4 hits to win.</p>';
+    else if (V.raidSizedOn && V.raidSizedOn(nx) && R && R.v2) { var est = Math.max((V.RAID && V.RAID.V2_MIN_HP) || 1000, Math.floor((R.chipTotal || 0) * (V.RAID_SIZED_MULT || 1.5)));
       h += '<p class="small">💪 The next boss is sized to us: about <b>' + fmt(est) + ' HP</b> (' + (V.RAID_SIZED_MULT || 1.5) + '× what feeding did this raid). Feeding takes about two thirds, your hits finish it.</p>'; }
     if (V.krampusAt && V.raidOpenOf && V.raidNoAt) { var n0 = V.raidNoAt(nx); for (var k = n0; k < n0 + 6; k++) { var o = V.raidOpenOf(k); if (V.krampusAt(o)) { h += '<p class="small">🎅 <b>Krampus</b> comes at raid ' + k + ' (block ' + fmt(o) + ', ' + hrs(o - b) + '). Beat him for a Santa hat; the top 10 get a Lump of Coal.</p>'; break; } } }
     return h + '</div>'; }
@@ -136,11 +137,12 @@
   /* raid-overkill (Dec 3 2026 flow audit): the rules count a hit only up to the HP the boss has left (raidAttack: hit = min(dmg, R.left)), so XCPETS above
    * what a plain hit needs to finish the boss buy nothing. need() is that amount (never below the raid minimum); the field is trimmed to it and says why. */
   function need(w, b, R, p) { var V = window.V2Rules; if (!p || !R || !(R.left > 0)) return null; var m = V.raidMult(p); if (!(m > 0)) return null;
-    return Math.max(V.raidPlan(0, w, b, 0).amount, Math.ceil(R.left * 100 / m)); }
+    /* hit cap (Jake Dec 7 2026, ACTIVATE_RAID_FIXED_BLOCK): one burn takes at most R.hitCap (a quarter of the boss's HP), so XCPETS past the cap buy nothing either */
+    var room = R.hitCap ? Math.min(R.left, R.hitCap) : R.left; return Math.max(V.raidPlan(0, w, b, 0).amount, Math.ceil(room * 100 / m)); }
   function bind(el, w, b, R) { var V = window.V2Rules, go = $('rdGo'), amt = $('rdAmt'), est = $('rdEst'); if (!go) return; pick(w, b, me(), R);
     function upd() { var p = selPet && w.byId[selPet], a = Number(amt.value) || 0; PS.amt = amt.value; if (said && Date.now() - said.at < 10000) { est.textContent = said.msg; est.classList.add('rd-say'); } else est.textContent = p ? 'Hit for about ' + fmt(Math.floor(a * V.raidMult(p) / 100)) + ' damage, ' + fmt(Math.floor(a * V.raidMult(p) / 100) * 2) + ' on a crit, ' + fmt(Math.floor(a * V.raidMult(p) / 100) * 3) + ' on a mega crit.' : 'Pick a pet.';
       var vb = el.querySelector('#rdPick .pk2-v b'), vs = el.querySelector('#rdPick .pk2-v span'); if (p && vb) { vb.textContent = 'HITS FOR ABOUT ' + fmt(dmg(p, a)); if (vs) vs.textContent = fmt(dmg(p, a) * 2) + ' on a crit, ' + fmt(dmg(p, a) * 3) + ' on a mega crit. Older and rarer pets hit harder.'; } }
-    function over() { var nd = selPet && need(w, b, R, w.byId[selPet]); if (nd && (Number(amt.value) || 0) > nd && est && !(said && Date.now() - said.at < 10000)) est.textContent += ' Only ' + fmt(nd) + ' XCPETS can still hit: ' + R.boss.name + ' has ' + fmt(R.left) + ' HP left, so Attack burns ' + fmt(nd) + ', not ' + fmt(Number(amt.value)) + '.'; }
+    function over() { var nd = selPet && need(w, b, R, w.byId[selPet]); if (nd && (Number(amt.value) || 0) > nd && est && !(said && Date.now() - said.at < 10000)) est.textContent += ' Only ' + fmt(nd) + ' XCPETS can still hit: ' + (R.hitCap && R.hitCap < R.left ? 'one hit takes at most ' + fmt(R.hitCap) + ' HP (a quarter of ' + R.boss.name + '\'s HP)' : R.boss.name + ' has ' + fmt(R.left) + ' HP left') + ', so Attack burns ' + fmt(nd) + ', not ' + fmt(Number(amt.value)) + '.'; }
     amt.oninput = function () { upd(); over(); }; upd(); over();
     go.onclick = function () { var p = selPet && w.byId[selPet]; if (!p) { say('First tap the pet that should hit the boss, then press Attack.'); return; } var nd = need(w, b, R, p), a = Number(amt.value) || 0; if (nd && a > nd) { a = nd; amt.value = nd; PS.amt = String(nd); } var pl = V.raidPlan(p.id, w, b, a), why = V.raidWhy(w, p, me(), pl.amount, b);
       if (!why) why = closeWhy(R, b);

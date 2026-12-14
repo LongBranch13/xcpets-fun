@@ -61,6 +61,7 @@ function splitsOf(rows, tip, fracs) {
   }
   return out;
 }
+const bootCtx = patch => boot(patch); /* the live part below names its burn list 'boot' */
 function mergeHashes(ctx, hashes) { return Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, hashes || {}); }
 /* The full replay of the same burns, tip and DEX data is the same every time: hash it once (each live replay is about a minute,
  * and the live cases used to redo it four times, which pushed this test past the 600 s limit). Keyed by the rows/dex objects. */
@@ -114,13 +115,27 @@ function capture(ctx, w, seen, tip) {
   const out = { w: wsDecode(enc.root, enc.parts), seen: keys, dexPos: w._dexPos || 0, grand: w._grand ? 1 : 0, tip: tip };
   enc.root = null; enc.parts = null; return out;
 }
+/* Dec 10 2026 (PR 665: resume-equiv-live 433 s on main, killed at 600 s twice on a slower PR runner): the plain reference replay and
+ * the patched replay don't depend on each other, so for the live list ('a') the plain one runs in a child process (XP_LIVE_ONLY=a-ref)
+ * at the same time, as snapshot-resume-test does. The child writes the reference to the run's shared folder (refFile) as before, so
+ * -half / -back / -tip still read it. Run by hand with no shared folder, the child answers on its last stdout line. */
+function refChild() {
+  return new Promise(res => {
+    let out = '';
+    const c = require('child_process').spawn(process.execPath, process.execArgv.concat([__filename]), { env: Object.assign({}, process.env, { XP_LIVE_ONLY: 'a-ref' }), stdio: ['ignore', 'pipe', 'inherit'] });
+    c.stdout.on('data', d => { out += d; process.stdout.write(d); }); c.on('error', () => res(null));
+    c.on('exit', code => { const m = /REF (\{.*\})\s*$/.exec(out); let got = null; try { got = m && JSON.parse(m[1]); } catch (e) { } res(code === 0 && got && typeof got.h === 'string' ? got : null); });
+  });
+}
 async function samePair(label, rows, hashes, tip, dex, ops) {
   const plain = boot(false), patched = boot(true);
   hashes = mergeHashes(plain, hashes);
-  const a = fullHash(plain, rows, hashes, tip, dex, ops);
+  const kid = process.env.XP_LIVE_ONLY === 'a' && !(ops || []).length ? refChild() : null;
+  const a0 = kid ? null : fullHash(plain, rows, hashes, tip, dex, ops);
   let cp = null;
   const b = patched.V2Rules.replay(rows, hashes, ops || [], { tip: tip, live: patched.LiveEngine.RealCore, dex: dex || undefined, _beforeTail: function (w, seen) { cp = capture(patched, w, seen, tip); } });
   if (cp && !(ops || []).length) { cpMemo.set(rows, Object.assign(cpMemo.get(rows) || {}, { [tip]: { dex: dex, cp: cp } })); if (process.env.XP_LIVE_ONLY === 'a') cpPut(rows, tip, dex, cp); }
+  const a = a0 || await kid || fullHash(plain, rows, hashes, tip, dex, ops);
   const da = a.h, db = stateHash(b);
   ok(da === db && a.n === b.pets.length, label + ' patched full replay matches the unpatched rules');
   return da;
@@ -193,6 +208,7 @@ function predicateChecks(rows, hashes, tip) {
    * Nov 27 2026: 'a' still held the full list and the half split (364 s, 506 s, then killed at 600 s on a busy runner, with the other three parts
    * replaying beside it), so the half split is its own file. */
   const part = process.env.XP_LIVE_ONLY || '1', want = k => part === '1' || part === k;
+  if (part === 'a-ref') { const plain = bootCtx(false), r = fullHash(plain, boot.rows, mergeHashes(plain, boot.hashes || {}), boot.tip, dex, []); console.log('REF ' + JSON.stringify({ h: r.h, n: r.n })); process.exit(0); }
   if (want('a')) await samePair('live list', boot.rows, boot.hashes || {}, boot.tip, dex, []);
   /* 0.5 and three-blocks-back: a checkpoint far back and one just behind the tip. 0.9 sits between them and costs a
    * near-full replay of the live list, so it is covered on the snap fixtures instead. */
