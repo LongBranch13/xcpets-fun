@@ -54,7 +54,7 @@ function fixtureState() {
   ok(!/method:\s*'POST'|method:\s*"POST"/.test(fs.readFileSync(path.join(ROOT, 'tools/sync-server/index.js'), 'utf8') + fs.readFileSync(path.join(ROOT, 'tools/sync-server/server.js'), 'utf8')), 'the sync service does not POST');
 
   const wallet = fs.readFileSync(path.join(ROOT, 'js/v2-wallet.js'), 'utf8');
-  ok(/function composeNodes\(\)[\s\S]{0,400}node\\.xcpets\\.fun/.test(wallet), 'composeNodes still drops node.xcpets.fun');
+  ok(/function composeNodes\(\)[\s\S]{0,400}node\\.xcpets\\.fun/.test(wallet), 'the public compose list still drops node.xcpets.fun (the own node is only the last resort)');
   const cfg = fs.readFileSync(path.join(ROOT, 'rjs/config.js'), 'utf8');
   ok(/composeList: \[COUNTERPARTY_CORE, CORE_BACKUP\]/.test(cfg) && cfg === gitBuf('rjs/config.js').toString('utf8'), 'compose list unchanged and config.js is byte-identical');
   const RULES_MD5 = require('./lib/rules-pin').pin('js/v2-rules.js');

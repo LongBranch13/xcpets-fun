@@ -29,7 +29,7 @@ const DBG = (w, b0, b1) => console.log(w.log.filter(e => e.block >= b0 && e.bloc
   ok(!a.w.cem.mg && logs(a.w, R, 'unleash').length === 0 && logs(a.w, R, 'mgmeal').length === 0, 'gate off: no Mythic God state, no unleash or meal');
   ok(JSON.stringify(logs(a.w, R + 440).map(e => e.kind)) === JSON.stringify(logs(z.w, R + 440).map(e => e.kind)), 'gate off: the same log kinds as unknown tags');
   const late = W([SEANCE, UNL], R + 500, { gate: R + 441, hashes: H() }); ok(!late.w.cem.mg && logs(late.w, R + 440, 'unleash').length === 0, 'a burn one block before the gate stays inert');
-  const P = t => a.V.parseTag ? a.V.parseTag(t) : null; if (a.V.parseTag) { ok(P('pet:unleash:18846').action === 'unleash' && P('pet:unleash:18846').zombie === 18846, 'tag pet:unleash:Z (decimal id)'); ok(P('pet:unleash:x').action === 'invalid' && P('pet:unleash:1:2').action === 'invalid', 'bad unleash tags are invalid'); } }
+  const P = t => a.V.parseTag ? a.V.parseTag(t) : null; if (a.V.parseTag) { ok(P('pet:unleash:18846').action === 'unleash' && P('pet:unleash:18846').zombie === 18846, 'tag pet:unleash:Z (decimal id)'); ok(P('pet:unleash:x').action === 'invalid' && P('pet:unleash:1:2:3').action === 'invalid' && P('pet:unleash:1:x').action === 'invalid', 'bad unleash tags are invalid'); ok(P('pet:unleash:1:2').mythic === 2, 'pet:unleash:Z:M is the pick-the-meal form (an unknown tag before ACTIVATE_MG_PICK_BLOCK: tools/mg-pick-test.js)'); } }
 
 /* ---------- 1b. the price: base 690 = 172.5 XCPETS in the Halving 2 era (owner Oct 31 2026 9:01 PM CT [pt2525u]) ---------- */
 { const { V, w } = W([], R + 10), b = R + 20, amt = V.mgPlan(w, 18846, b).amount, pl = V.costAt(w, 69, b);

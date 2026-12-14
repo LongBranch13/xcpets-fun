@@ -68,13 +68,6 @@
     for (i = from; i <= last; i++) out.push(i);
     return out;
   }
-  function tagText(h) {
-    h = String(h || '');
-    if (!/^[0-9a-f]+$/i.test(h) || h.length % 2) return h;
-    var o = '', i;
-    for (i = 0; i < h.length; i += 2) o += String.fromCharCode(parseInt(h.substr(i, 2), 16));
-    return o;
-  }
   /* Display lines for a published view, whose world is built with an empty log. Not a replay input. */
   function rowsToLog(list) {
     var out = [], i, r, text;
@@ -95,10 +88,12 @@
   function getJson(url, ms, fresh) {
     var ctl = typeof AbortController === 'function' ? new AbortController() : null;
     var t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, ms || 12000) : null;
+    /* stalled body (Dec 7 2026, soak robot): the limit used to end when the headers arrived, so a reply whose body stopped mid-way never ended; the body now has its own limit */
     return fetch(url, { cache: fresh ? 'no-store' : 'default', signal: ctl ? ctl.signal : undefined }).then(function (r) {
       if (t) clearTimeout(t);
       if (!r.ok) throw new Error('split ' + r.status);
-      return r.json();
+      t = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, Math.max(ms || 12000, 30000)) : null;
+      return r.json().then(function (v) { if (t) clearTimeout(t); return v; }, function (e) { if (t) clearTimeout(t); throw e; });
     }, function (e) { if (t) clearTimeout(t); throw e; });
   }
   function dirOf(manifestUrl) { return String(manifestUrl || '').replace(/[^/]+$/, ''); }
@@ -852,6 +847,7 @@
   function publishOwner(pets, pages, fights, done) {
     if (!lastSummary || !window.V2Mock || !V2Mock.setViewWorld) return;
     var who = me(), one = {};
+    liveSwap(pets);
     one[who] = aliveFirst(pets); /* pets from other sources are added back by V2Merge.carry in setViewWorld */
     var v = assemble(lastSummary, { owners: one, deeds: viewHold.deeds, mythicOwners: viewHold.mythicOwners, roster: done ? null : viewHold.roster, cem: viewHold.cem, keepArt: keepArt(), stash: viewHold.stash, held: viewHold.held || null, owner: viewHold.owner, breedReqs: viewHold.breedReqs || null });
     v._pages = pages || null;
@@ -1018,6 +1014,7 @@
           for (j = 0; j < list.length; j++) if (list[j] && list[j].id != null && !list[j].dead && !list[j].released) extra.push(list[j]);
         }
         if (extra.length) {
+          liveSwap(extra); /* before both copies below: the newer live copy goes into the page's list and the shown world alike */
           if (pageJob && pageJob.pets) {
             var have = {}, n;
             for (n = 0; n < pageJob.pets.length; n++) if (pageJob.pets[n]) have[pageJob.pets[n].id] = 1;
@@ -1225,8 +1222,42 @@
    * world (/xp/v1/mine), the same pets in the same shape the device's check worker sends, merged the same way (takeMine 'diff').
    * Used only when the answer is for this page's rules, this page's published block and this wallet. Display only: burns keep their own
    * check before signing (checkPlans). ?live=0 turns it off. */
-  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0;
+  var liveTip = 0, liveBusy = false, liveSrc = null, liveStat = { asked: 0, used: 0, last: '', pushes: 0 }, liveRetry = 0, liveBack = 0, liveAgain = null;
   function liveOff() { return off() || q('live') === '0' || !base() || typeof fetch !== 'function'; }
+  var liveHeld = {}, liveHeldN = 0, liveHeldAt = 0;
+  /* a pet the live answer changed before its owner page arrived: the held (newer) copy replaces the page's published copy, keeping its look */
+  function liveSwap(list) {
+    if (!liveHeldN || !list) return list;
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i], h = p && liveHeld[p.id]; if (!h) continue;
+      delete liveHeld[p.id]; liveHeldN--;
+      if (p.art && !h.art) h.art = p.art;
+      if (p.worn && p.worn.length && !(h.worn && h.worn.length)) h.worn = p.worn;
+      list[i] = h;
+    }
+    return list;
+  }
+  /* the pets of a live answer the page can show now; the rest (owner page not here yet, no look) wait in liveHeld */
+  function liveHold(pets, since, full) {
+    if (liveHeldAt !== since) { liveHeld = {}; liveHeldN = 0; liveHeldAt = since; }
+    if (!full) {
+      var w = window.V2Mock && V2Mock.world && V2Mock.world(), have = {};
+      ((w && w.pets) || []).forEach(function (p) { if (p) have[p.id] = 1; });
+      if (pageJob && pageJob.pets) pageJob.pets.forEach(function (p) { if (p) have[p.id] = 1; });
+      pets = pets.filter(function (p) { if (!p) return false; if (have[p.id] || p.art) return true; if (!liveHeld[p.id]) liveHeldN++; liveHeld[p.id] = p; return false; });
+    }
+    pets.forEach(function (p) { if (p && liveHeld[p.id]) { delete liveHeld[p.id]; liveHeldN--; } });
+    return pets;
+  }
+  /* Dec 9 2026 (play robot + soak): when this device's own check worker caught up (the server's check was off, behind or a build was
+   * running) the wallet's pets were merged at the newer block, but the page kept showing the published block ('🟢 Live · block 979,390'
+   * with the pets at 979,393) and the next live answer was asked from the old block. The merged block now counts as the live block. */
+  function liveMerged(tip) {
+    if (!(tip > liveTip)) return;
+    var S = window.V2Mock && V2Mock.state && V2Mock.state(); if (!(S && S.view && last && last.man && tip >= (last.man.tip | 0))) return;
+    liveTip = tip; S.liveTip = tip; noteHealth(tip);
+    try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
+  }
   function liveFull() { var w = window.V2Mock && V2Mock.world && V2Mock.world(); return !!(w && (w._full || !w._pages || (w._pages.got || 1) >= (w._pages.pages || 1))); }
   function liveFollow() {
     if (liveOff() || liveBusy || !last || !last.man || !(last.man.tip > 0) || !viewHold) return Promise.resolve(false);
@@ -1239,17 +1270,19 @@
     return myRsig().then(function (rsig) {
       if (!rsig) { liveStat.last = 'no rules'; return false; }
       return getJson(base() + '/xp/v1/mine?me=' + encodeURIComponent(me) + '&since=' + since + '&t=' + (need || 0), 10000, true).then(function (j) {
-        if (!j || j.ok !== true || j.rsig !== rsig || j.since !== since || !Array.isArray(j.pets) || !(j.tip > liveTip) || !(j.tip >= since)) { liveStat.last = (j && j.error) || 'not used'; return false; }
+        /* Dec 9 2026 (soak): after a rules update reaches the game server its check runs the new rules, so a tab opened before it gets
+         * 'too old' (or another rules' answer) on every block and its pets stop at the old block. Only a reload brings the new rules:
+         * the status line checks for the update now (its Reload button) instead of at its next 10-minute look. */
+        if (j && (j.error === 'too old' || (j.ok === true && j.rsig && j.rsig !== rsig))) { try { if (window.V2Status && V2Status.checkSoon) V2Status.checkSoon(); } catch (e) {} }
+        if (!j || j.ok !== true || j.rsig !== rsig || j.since !== since || !Array.isArray(j.pets) || !(j.tip > liveTip) || !(j.tip >= since)) { liveStat.last = (j && j.error) || (j && j.ok === true && j.rsig !== rsig ? 'other rules' : 'not used'); return false; }
         if (pageWallet() !== me || !last || !last.man || (last.man.tip | 0) !== since) { liveStat.last = 'moved'; return false; }
         var pets = j.pets;
         /* owner pages still loading (a big wallet): only pets already on the page, or new to this wallet (they carry their look), like the
          * worker's onlyChanged sync. A later owner page brings the rest. */
-        if (!liveFull()) {
-          var w = window.V2Mock && V2Mock.world && V2Mock.world(), have = {}, i;
-          ((w && w.pets) || []).forEach(function (p) { if (p) have[p.id] = 1; });
-          pets = pets.filter(function (p) { return p && (have[p.id] || p.art); });
-          for (i = 0; i < pets.length; i++) if (!pets[i]) pets.splice(i--, 1);
-        }
+        /* Dec 7 2026 (fastcheck: a big wallet showed 135 pets unfed that the server had fed a block ago): a changed pet whose owner page
+         * has not arrived yet used to be dropped, and its page then brought it at the published block. It is now held (liveHeld) and put
+         * in place of the published copy when its page arrives (liveSwap, in publishOwner and mergePets). */
+        pets = liveHold(pets, since, liveFull());
         if (j.wal && typeof j.wal === 'object') { walHold = { tip: j.tip, me: me, wal: j.wal, community: j.community || null }; var cw = window.V2Mock && V2Mock.world && V2Mock.world(); if (cw && cw._view) walInto(cw, { tip: Math.min(cw.tip || 0, j.tip - 1) }); }
         takeMine({ mode: 'diff', pets: pets, total: pets.length || 1, last: true, fights: j.fights || [], deeds: j.deeds || {}, mythicOwners: j.mythicOwners || {}, breedReqs: j.breedReqs || null });
         liveTip = j.tip; liveStat.used++; liveStat.last = 'ok';
@@ -1267,7 +1300,7 @@
     liveSrc.onmessage = function (ev) {
       var j = null; try { j = JSON.parse(ev.data); } catch (e) { return; }
       if (!j || !(j.tip > 0)) return;
-      liveStat.pushes++; liveRetry = 0;
+      liveStat.pushes++; liveRetry = 0; liveBack = 0;
       noteHealth(j.tip); topFresh();
       if (j.ck >= j.tip) { serverReady = true; checkBack(); }
       if (j.ck >= j.tip && j.tip > Math.max(liveTip, (last && last.man && last.man.tip) || 0)) {
@@ -1278,8 +1311,16 @@
        * worker now follows at once (off the main thread; one follow at a time, followWorker's own 2-minute spacing still holds). */
       try { if (window.V2Status && V2Status.paint) V2Status.paint(); } catch (e) { if (typeof xcErr === 'function') xcErr('split.status', e); }
     };
-    /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on */
-    liveSrc.onerror = function () { if (++liveRetry >= 6 && liveSrc) { try { liveSrc.close(); } catch (e) {} liveSrc = null; } };
+    /* the browser reconnects by itself; after many failures in a row (no stream on this server) it stops and the poll carries on.
+     * Dec 9 2026 (soak: after the game server restarted for new rules every open tab showed 'NO stream' for good, because the stream
+     * was opened once at load): a closed stream is tried again later, 1 minute then up to 5 minutes apart, so a restart never ends it. */
+    liveSrc.onerror = function () {
+      if (++liveRetry >= 6 && liveSrc) {
+        try { liveSrc.close(); } catch (e) {} liveSrc = null;
+        var wait = liveBack = Math.min(300000, liveBack ? liveBack * 2 : 60000);
+        clearTimeout(liveAgain); liveAgain = setTimeout(function () { liveRetry = 0; liveStream(); }, wait);
+      }
+    };
   }
   function startVerify(quiet) {
     if (window.XCPETS_MAINTENANCE) return Promise.resolve(null);
@@ -1295,7 +1336,7 @@
         var m = ev.data || {};
         if (m.cmd === 'progress') { lastProg = m; var note = wantBar && document.getElementById('splitViewBar'); if (note) note.textContent = progressText(m); return; }
         if (m.cmd === 'check') { var fn = pending[m.id]; if (fn) { delete pending[m.id]; fn(m); } return; }
-        if (m.cmd === 'mine') { takeMine(m); return; }
+        if (m.cmd === 'mine') { takeMine(m); if (m.mode === 'diff' && m.last) liveMerged(m.tip | 0); return; }
         if (m.cmd === 'followed') { followAt = 0; return; } /* a follow that failed: keep the world we have */
         if (m.cmd === 'ready') { if (m.t) window.__xcpVerifyT = m.t; if (m.ok) { checkedTip = m.tip | 0; followAt = 0; unlock(m); requestSync(); } else { window.__xcpVerifyErr = String(m.error || ''); failed(); } res(m); }
       };
@@ -1516,6 +1557,7 @@
   }
   function mergePets(extra) {
     if (!extra || !extra.length || !window.V2Mock || !V2Mock.world || !V2Mock.setViewWorld) return;
+    liveSwap(extra);
     if (addInPlace(V2Mock.world(), extra)) return;
     var cur = V2Mock.world(), have = {}, pets = (cur.pets || []).slice(), i, p;
     for (i = 0; i < pets.length; i++) have[pets[i].id] = 1;
@@ -1977,5 +2019,5 @@
         (pend || []).forEach(function (g) { var t = V.parseTag(g); if (t.action === 'usespin' || t.action === 'usespint') pn += t.all ? Infinity : t.n; });
         return Math.max(0, R.earned + ((w.fireSpins && w.fireSpins[a]) || 0) + V.overflowSpins(w, a, b) + x - R.used - pn); } catch (e) { return n; } }; /* same sum as the rules' spinsLeft, plus x, then the clamp */
     V.spinsLeft.__ovf = f; }
-  window.V2Split = { ovfAdd: ovfAdd, ovfNote: ovfNote, fightsById: fightsById, _takeMine: takeMine, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { ovfAdd: ovfAdd, ovfNote: ovfNote, fightsById: fightsById, _takeMine: takeMine, _live: { hold: liveHold, swap: liveSwap, held: function () { return liveHeldN; } }, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();

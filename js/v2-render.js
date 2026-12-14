@@ -2704,7 +2704,7 @@
     var own = function () { var q = (w && w.byId && w.byId[p.id]) || p; return !!owner && q.owner === owner && !q.released; };
     root.querySelectorAll('[data-starve="' + p.id + '"] button[data-sfeed]').forEach(function (b) { b.onclick = function () { if (!own()) return; if (o.feed) o.feed(); }; });
     root.querySelectorAll('[data-starve="' + p.id + '"] button[data-sgrave]').forEach(function (b) { b.onclick = function () { if (window.V2View && V2View.viewOnly()) return; if (!own()) return; if (o.grave) o.grave(b.getAttribute('data-sgrave') === 'on'); }; });
-    root.querySelectorAll('[data-starve="' + p.id + '"] [data-sconn]').forEach(function (b) { b.onclick = function () { var c = document.getElementById('wconnect'); if (c) { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } c.click(); } else location.href = 'play.html'; }; }); }
+    root.querySelectorAll('[data-starve="' + p.id + '"] [data-sconn]').forEach(function (b) { b.onclick = function () { if (window.XcpHeader) return XcpHeader.connect(); var c = document.getElementById('wconnect'); if (c) { try { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { } c.click(); } else location.href = 'play.html'; }; }); }
   /** starveChip(w, p): small My Pets card badge. */
   function starveChip(w, p) { var b = starveInfo(w, p); if (!b) return '';
     return '<span class="chip warn schip" title="Neglected: dies of hunger in ~' + b.left + ' unless fed. Its ' + b.gear.length + ' gear piece' + (b.gear.length === 1 ? '' : 's') + ' would come back to your stash.">🪦 starves in ' + b.short + (b.grave ? ' · grave gear' : '') + '</span>'; }

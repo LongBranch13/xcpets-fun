@@ -15,13 +15,14 @@
   function roots(V, s) { return V.isHybrid(s) ? s.replace(/^hyb3?:/, '').split(':').sort().join(':') : s; }
   /* the pets I could check in right now, one per (species, tier), best tier first */
   function ready(w, V, ME, tip) { var L = V.breedPicker(w, ME, tip, null, window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null), seen = {}, out = [];
-    L.mine.forEach(function (x) { var p = x.p; if (x.why || p.stage < 3) return; var k = p.species + '|' + p.tier; if (seen[k]) { seen[k].n++; return; } seen[k] = { p: p, n: 1 }; out.push(seen[k]); });
+    var eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; /* Dec 10 2026: Gooby never suggests a pet the player discarded (any kind: V2Own.discarded) */
+    L.mine.forEach(function (x) { var p = x.p; if (x.why || p.stage < 3 || (eo && V2Own.discarded(p, ME, eo))) return; var k = p.species + '|' + p.tier; if (seen[k]) { seen[k].n++; return; } seen[k] = { p: p, n: 1 }; out.push(seen[k]); });
     out.sort(function (a, b) { return (b.p.tier - a.p.tier) || (a.p.id - b.p.id); }); return out.slice(0, 80); }
   function okPair(V, A, B, b) { if (A.id === B.id) return false; try { if (V.breedV2On && V.breedV2On(b) && V.kinWhy && V.kinWhy(A, B)) return false; if (V.resPairWhy && V.resPairWhy(A, B, b)) return false; } catch (e) { return false; } return true; }
   /* another ready pet of the same species and tier (the list keeps one per kind) */
   /* giant wallets (Dec 3 2026, tap robot: every Breed repaint walked the wallet once per suggested kind, 2 s at phone speed on 100,000 pets):
    * twins come from one index per suggest (species|tier -> ready pets), and suggest is kept while the world, tip, wallet and pile are the same */
-  function twins(w, ME, b) { var V = window.V2Rules, P = V2Own.ownerPets(w, ME), T = {}, i, q, k; for (i = 0; i < P.length; i++) { q = P[i]; if (q.owner !== ME || q.stage < 3 || V.breedable(q, b)) continue; k = q.species + '|' + q.tier; (T[k] || (T[k] = [])).push(q); } return T; }
+  function twins(w, ME, b) { var V = window.V2Rules, P = V2Own.ownerPets(w, ME), T = {}, i, q, k, eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; for (i = 0; i < P.length; i++) { q = P[i]; if (q.owner !== ME || q.stage < 3 || V.breedable(q, b) || (eo && V2Own.discarded(q, ME, eo))) continue; k = q.species + '|' + q.tier; (T[k] || (T[k] = [])).push(q); } return T; }
   function twin(T, A) { var L = T[A.species + '|' + A.tier] || []; for (var i = 0; i < L.length; i++) if (L[i].id !== A.id) return L[i]; return null; }
   var SUG = null;
   function suggest(w, ME, tip) { var key = null; try { var pb = window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null; key = (V2Own.stamp ? V2Own.stamp(w, ME) : '') + '|' + tip + '|' + (pb ? Object.keys(pb).join(',') : ''); } catch (e) { key = null; } if (key && SUG && SUG.w === w && SUG.k === key) return SUG.out;
@@ -106,8 +107,10 @@
      * kept per V2Own.stamp (owner, discards, pets changed in place), block and waiting dips. Callers get their own copy of the list. */
     if (window.V2Own && V2Own.memo) return V2Own.memo(w, ME, 'dipRows|' + b + '|' + Object.keys(pd || {}).sort().join(','), function () { return dipRows0(w, U, V, ME, b, pd); }).slice();
     return dipRows0(w, U, V, ME, b, pd); }
-  function dipRows0(w, U, V, ME, b, pd) { var rows = [];
-    (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return;
+  function dipRows0(w, U, V, ME, b, pd) { var rows = [], eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null;
+    /* Dec 10 2026 (Evan: discards in My cooldowns): U.mine leaves out the Discard pile but not a discard burn still confirming, so DIP ALL could
+     * pay to dip a pet the player just threw away. Every kind of discard is left out (V2Own.discarded, the same test as V2Own.kept). */
+    (U.mine ? U.mine(w) : V2Own.ownerPets(w, ME)).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null || (eo && V2Own.discarded(p, ME, eo))) return;
       var I; try { I = V.dipInfo(w, p, b); } catch (e) { return; } if (!I || !(I.left > 0)) return; if (!I.why && !I.dipped && V.breedsLeft) { var BL = V.breedsLeft(p, b); if (BL && BL.on && !(BL.left > 0)) I = Object.assign({}, I, { why: 'breeding cap reached, a dip can\u2019t help' }); } /* dip-cap (Dec 3 2026 flow audit): a dip only shortens the breed cooldown, so DIP ALL paid for pets that can never breed again */
       rows.push({ p: p, I: I, st: pd[p.id] ? 'wait' : I.dipped ? 'dipped' : I.why ? 'no' : 'go' }); });
     var O = { go: 0, wait: 1, dipped: 2, no: 3 }; rows.sort(function (x, y) { return O[x.st] - O[y.st] || y.I.cut - x.I.cut || x.p.id - y.p.id; });

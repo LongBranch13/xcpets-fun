@@ -66,9 +66,13 @@ const MG = V.cemGraves(w, nb, { sort: 'rarest' }).find(x => x.mythic && x.raisab
 if (MG) { const m = ask(me, { view: 'grave', id: String(MG.id) }); ok(m.ok && m.need === 3 && m.needLabel === 'Legendary', 'a Mythic grave (#' + MG.id + ') asks for 1 Legendary+ on the screen (rules\' cemView said ' + (V.cemView(w, w.byId[MG.id], nb) || {}).need + ')'); }
 else console.log('skip Mythic grave: none raisable at ' + tip);
 /* 5. halo points */
-const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */) && offer[a]);
+/* Dec 7 2026: a zombie whose halo bar is full and that sits at its power ceiling is rightly offered no pledge (ONE SACRIFICE: the planner
+ * never offers a burn that adds nothing). Evan's #12404 got there at 979,208 and the halo plan failed; pick a zombie the rules would
+ * really plan a small pledge for (the same picks the server takes: rarest first, up to 3). */
+const zPlan = (a, p) => { const pk = V.cemCountPick(w, a, p.id, nb, 'rpl'), ids = [].concat(pk[0], pk[1], pk[2], pk[3]).slice(0, 3).map(x => x.id); return ids.length > 0 && !!V.cemCountPlan(w, 'rpl', p.id, ids, a, nb); };
+const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(a, p)) && offer[a]);
 if (zw) {
-  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */).id, z = ask(zw, { view: 'zombie', id: String(zid) });
+  const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(zw, p)).id, z = ask(zw, { view: 'zombie', id: String(zid) });
   ok(z.ok && z.mine && z.halo && z.halo.curve.length === z.halo.tiers.length + 1, 'zombie #' + zid + ': halo curve for ' + z.halo.tiers.length + ' pets, ' + z._ms + ' ms');
   ok(z.halo.tiers.every((t, i) => i === 0 || t <= z.halo.tiers[i - 1]), 'halo: rarest first (most points for the same price)');
   ok(z.halo.curve.every((c, i) => i === 0 || c >= z.halo.curve[i - 1] - 1e-9), 'halo: the chance only climbs');
@@ -117,13 +121,19 @@ if (zw) {
   } else console.log('skip hunters: no feral zombie at ' + tip);
 }
 /* 9. the Road to Mythic God */
-{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
+{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.isMythicZ(p) /* a Mythic zombie never unleashes (#12404, Dec 11 2026) */ && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
   if (fz) { const z = ask(fz.owner, { view: 'zombie', id: String(fz.id) });
     ok(z.ok && /Road to Mythic God/.test(z.road || '') && z.unleash && z.unleash.edible > 0, 'a feral zombie with Mythics to eat (#' + fz.id + '): road panel + unleash (' + (z.unleash && z.unleash.edible) + ' Mythics)');
     const u = ask(fz.owner, { view: 'plan', kind: 'unleash', id: String(fz.id) });
     ok(u.ok && u.plans[0].tag === 'pet:unleash:' + fz.id && u.plans[0].amount === V.mgPlan(w, fz.id, nb).amount && u.why === null, 'unleash plan = the rules\' mgPlan, dry run ok' + (u.why ? ' (refused: ' + u.why + ')' : ''));
     ok(ask(WAL.map(x => x[1]).find(a => a !== fz.owner), { view: 'plan', kind: 'unleash', id: String(fz.id) }).ok === false, 'unleash someone else\'s zombie: plain error'); }
   else console.log('skip unleash: no feral zombie with Mythics to eat at ' + tip);
+  /* a feral MYTHIC zombie (Evan's #12404, Dec 11 2026): the road panel says why, and no Unleash is offered or planned */
+  const mz = w.pets.find(p => p && V.isZ(p) && p.feral && V.isMythicZ(p)); // fixture-ok: asked at the same world tip, no later block
+  if (mz) { const z = ask(mz.owner, { view: 'zombie', id: String(mz.id) }), u = ask(mz.owner, { view: 'plan', kind: 'unleash', id: String(mz.id) });
+    ok(z.ok && !z.unleash && /never unleashes/.test(z.road || '') && /can hunt it/.test(z.road || ''), 'a feral Mythic zombie (#' + mz.id + '): no Unleash, the road says why and warns it can be hunted');
+    ok((u.ok === false || !(u.plans && u.plans.length)) && /never unleashes|never eats/.test(u.error || ''), 'a feral Mythic zombie: no unleash plan, the rules say why (' + (u.error || u.why || '') + ')'); }
+  else console.log('skip Mythic zombie: no feral Mythic zombie at ' + tip);
   const mgG = w.pets.find(p => p && p.dead && p.mgDead && !p.mgDead.over && !V.isZ(p)); // fixture-ok: asked at the same world tip, no later block
   if (mgG) { const gg = ask(mgG.owner, { view: 'grave', id: String(mgG.id) }); ok(!gg.ok || /Road to Mythic God/.test(gg.road || ''), 'a violet (Mythic) grave carries the road panel (#' + mgG.id + ')'); }
   const plain = ask(me, { view: 'grave', id: String(G0.id) }); ok(plain.road === null, 'a plain grave carries no road panel');
@@ -134,5 +144,15 @@ ok(ask(me, { view: 'grave', id: '1' }).ok === false || ask(me, { view: 'grave', 
 ok(ask('', { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '1.0.0.0' }).error === 'connect a wallet first', 'plan with no wallet: asks to connect');
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '0.0.0.0' }).ok === false, 'plan with no pets: plain error');
 ok(ask(me, { view: 'plan', kind: 'seance', id: String(G0.id), cnt: '999999.0.0.0' }).ok === false, 'plan for more pets than the pile holds: plain error');
+/* a refused plan says the rules' own reason (Dec 8 2026: it said only "these pets could not be packed into a burn"): a meal of up to 30 of
+ * each rarity on a living zombie is usually past its full halo bar (ONE SACRIFICE): the answer says how many still count, or names the pet */
+{ let seen = 0, named = 0, generic = [];
+  for (const zid of (w.cem.zombies || [])) { const Z = w.byId[zid]; if (!Z || !V.isZ(Z) || !Z.zombie || Z.zombie.end || Z.zombie.mfed) continue;
+    const by = V.cemCountPick(w, Z.owner, zid, nb, 'zfeed'), c = by.map(L => Math.min(L.length, 30)); if (!c.some(Boolean)) continue;
+    const a = ask(Z.owner, { view: 'plan', kind: 'zfeed', id: String(zid), cnt: c.join('.') }); if (a.ok !== false) continue;
+    seen++; if (/^#\d+ would add nothing|only \d+ of these \d+ pets would add anything/.test(a.error)) named++; else if (/could not be|changed since/.test(a.error)) generic.push('#' + zid + ': ' + a.error);
+    if (seen >= 5) break; }
+  if (!seen) console.log('skip: no living zombie refuses a 30-of-each meal now');
+  else ok(named > 0 && !generic.length, 'refused meals say why: ' + named + ' of ' + seen + ' say why (how many still count, or the pet that adds nothing)' + (generic.length ? '; generic: ' + generic.join(' | ') : '')); }
 w = null;
 console.log(fails ? fails + ' failed' : 'all passed'); process.exit(fails ? 1 : 0);

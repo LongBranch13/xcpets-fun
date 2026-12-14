@@ -55,7 +55,7 @@
     for (var by = 0; by < GY; by++) for (var bx = -12; bx < 12; bx++) if (((bx + by + (f >> 1)) & 1) === 0 || Math.abs(bx) < 4) px(g, CX + bx, by, Math.abs(bx) < 4 ? C.gold2 : C.gold);
     for (var r = 0; r < 8; r++) { var a = r / 8 * Math.PI * 2 + k * 0.08; for (var d = 18; d < 30; d += 3) px(g, CX + Math.cos(a) * d, y0 + 16 + Math.sin(a) * d * 0.7, (d + k) % 6 < 3 ? C.gold2 : C.gold); }
     wings(g, CX, y0 + 8, f); K.drawSpr(g, ls, x0, y0 + ((f >> 1) % 2)); rim(g, ls, x0, y0 + ((f >> 1) % 2), C.gold2, f, 5); K.halo(g, CX, y0 + ty - 3, f); K.sparkle(g, f, 7, CX, y0 + 14, 60);
-    text(g, 'MYTHIC GOD', CX, 4, (f >> 1) % 2 ? C.gold : C.gold2, 8); if (k >= 6) text(g, 'SEAT ' + (ROMAN[(ev.seat || 1) - 1] || ev.seat) + ' OF XXI', CX, GY + 6, '#ffffff', 6); }
+    text(g, 'MYTHIC GOD', CX, 4, (f >> 1) % 2 ? C.gold : C.gold2, 8); if (k >= 6) text(g, ev.seat ? 'SEAT ' + (ROMAN[ev.seat - 1] || ev.seat) + ' OF XXI' : 'NO SEAT (YET)', CX, GY + 6, '#ffffff', 6); } /* Dec 10 2026: seat 0 = a God with no seat, never Seat I */
   function riseFailF(g, ev, f, P) { K.resF(g, Object.assign({}, ev, { kind: 'resurrect-fail' }), f, P); vtint(g, 0.1); if (f >= 62) text(g, 'IT CAN RISE AGAIN', CX, GY + 14 > H - 8 ? 34 : GY + 14, VI2, 5); }
   function cap(icon, s) { return function (ev, P, n, b) { return icon + ' ' + s(ev, P, n) + b; }; }
   CA.extend({ logKinds: ['unleash', 'mgmeal', 'mgcancel', 'mgrise'],
@@ -64,13 +64,13 @@
       mgmeal: { len: 60, key: 52, paint: mealF, caption: cap('🌙', function (ev, P, n) { var M = P.victims[0]; return n + ' ate the Mythic ' + K.nm(M, ev.victims && ev.victims[0]) + '. It is Mythic-fed and never hungers again; the Mythic rests in a violet grave'; }) },
       mgcancel: { len: 34, key: 28, paint: cancelF, caption: cap('🛡️', function (ev, P, n) { return 'The unleash of ' + n + ' was called off. Nothing was eaten'; }) },
       mgraise: { len: 46, key: 40, paint: raiseF, caption: cap('💜', function (ev, P, n) { return n + ' rose from its violet grave as a Mythic zombie'; }) },
-      'mgrise-win': { len: 90, key: 82, paint: riseWinF, caption: cap('🌕', function (ev, P, n) { return n + ' rose as a MYTHIC GOD: seat ' + (ROMAN[(ev.seat || 1) - 1] || ev.seat) + ' of 21 in the Pantheon. Rolled ' + ev.roll + ', needed under ' + ev.need; }) },
+      'mgrise-win': { len: 90, key: 82, paint: riseWinF, caption: cap('🌕', function (ev, P, n) { return n + ' rose as a MYTHIC GOD' + (ev.seat ? ': seat ' + (ROMAN[ev.seat - 1] || ev.seat) + ' of 21 in the Pantheon' : ' with no seat') + '. Rolled ' + ev.roll + ', needed under ' + ev.need; }) },
       'mgrise-fail': { len: 72, key: 66, paint: riseFailF, caption: cap('🪦', function (ev, P, n) { return n + ': the Mythic Resurrection failed. Rolled ' + ev.roll + ', needed under ' + ev.need + '. It turned to dust: that Mythic is gone forever'; }) } },
     from: function (w, l, ME, kit) { var p = w.byId[l.petId], m, z;
       if (l.kind === 'unleash') { m = /at block (\d+)/.exec(l.msg || ''); return p && p.owner === ME ? { kind: 'unleash', id: l.petId, mealAt: m ? +m[1] : null, block: l.block, tx: l.tx, key: 'unleash:' + l.tx } : null; }
       if (l.kind === 'mgmeal') { var Mp = w.byId[l.mythic]; return (p && (p.owner === ME || (p.zombie && p.zombie.prevOwner === ME))) || (Mp && ((Mp.mgDead && Mp.mgDead.owner === ME) || Mp.owner === ME)) ? { kind: 'mgmeal', id: l.petId, victims: [l.mythic], block: l.block, tx: l.tx, key: 'mgmeal:' + l.tx + ':' + l.mythic } : null; }
       if (l.kind === 'mgcancel') { var U = w.cem && w.cem.mg && (w.cem.mg.unleash || []).filter(function (u) { return u.tx === l.tx; })[0]; return (U && U.src === ME) || (p && p.owner === ME) ? { kind: 'mgcancel', id: l.petId, victims: ((U && U.pool) || []).slice(0, 3), block: l.block, tx: l.tx, key: 'mgcancel:' + l.tx } : null; }
-      if (l.kind === 'mgrise') { m = /roll (\d+), needed under (\d+)/.exec(l.msg || ''); return p && p.owner === ME ? { kind: 'mgrise-win', id: l.petId, seat: l.seat || (p.mythicGod && p.mythicGod.seat) || 1, roll: m ? +m[1] : 0, need: m ? +m[2] : 0, block: l.block, tx: l.tx, key: 'mgrise:' + l.tx } : null; }
+      if (l.kind === 'mgrise') { m = /roll (\d+), needed under (\d+)/.exec(l.msg || ''); return p && p.owner === ME ? { kind: 'mgrise-win', id: l.petId, seat: l.seat != null ? l.seat : ((p.mythicGod && p.mythicGod.seat) || 0), roll: m ? +m[1] : 0, need: m ? +m[2] : 0, block: l.block, tx: l.tx, key: 'mgrise:' + l.tx } : null; }
       if (!p || !p.mgDead) return undefined; /* not a Mythic grave or zombie: the cemetery's own animations */
       if (l.kind === 'raise') { z = kit.zrec(p, l.tx); return kit.mine(p, z, ME) ? { kind: 'mgraise', id: l.petId, block: l.block, tx: l.tx, key: 'raise:' + l.tx } : null; }
       if (l.kind === 'resurrect' && !/ALIVE again/.test(l.msg || '')) { z = kit.zrec(p); m = /roll (\d+), needed under (\d+)/.exec(l.msg || ''); if (!m) return null;

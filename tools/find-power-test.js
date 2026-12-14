@@ -47,7 +47,12 @@ const bad = [], moved = [];
 finds.forEach(p => { const q = w1.byId[p.id], o = wOff.byId[p.id]; if (!q) return; const later = k => o ? Math.max(0, (o.stats[k] || 0) - (JSON.parse(before[p.id])[k] || 0)) : 0; const band = V.findPowerBand(q) || (q.findPower && q.findPower.band), Fb = F[band], was = JSON.parse(before[p.id]);
   if (pow(q) < Fb.lo) bad.push('#' + p.id + ' ' + pow(q) + ' < ' + Fb.lo);
   if (Object.keys(was).some(k => q.stats[k] < was[k])) bad.push('#' + p.id + ' a stat went down');
-  if (q.findPower && Object.keys(q.stats).some(k => q.stats[k] > Math.max(Fb.cap, was[k]) + later(k))) bad.push('#' + p.id + ' a stat passed the cap ' + Fb.cap);
+  /* Dec 9 2026 (PR 650 CI at tip 979,403: Lord Kek #115534 raised 94 -> 125 with spark and luck at the cap 30, then +1 spark +1 luck in the
+   * same block's later sweeps, so 31 / 31): gains that land AFTER the raise in the same block are not the raise's. They show in both worlds
+   * only net of whatever the block took away first (from = 94 vs 96 at the tip), so later() saw none. The record check below ties
+   * pow(q) - to to the gate-off world; what passes the cap may not be more than those later gains. */
+  const over = q.findPower ? Object.keys(q.stats).reduce((a, k) => a + Math.max(0, q.stats[k] - (Math.max(Fb.cap, was[k]) + later(k))), 0) : 0;
+  if (q.findPower && over > Math.max(0, pow(q) - q.findPower.to)) bad.push('#' + p.id + ' a stat passed the cap ' + Fb.cap + ' (' + over + ' over, ' + (pow(q) - q.findPower.to) + ' gained after the raise)');
   if (q.findPower && (!o || pow(q) - q.findPower.to !== pow(o) - q.findPower.from || q.findPower.from > pow(o) || q.findPower.block !== nb)) bad.push('#' + p.id + ' findPower record ' + JSON.stringify(q.findPower)); });
 ok(!bad.length, 'gate on: every rare find is in its band, no stat went down, cap kept, record right' + (bad.length ? ' (' + bad.slice(0, 6).join('; ') + ')' : ''));
 /* no other pet's stats move: compared with wOff (the same block, gate off) */
