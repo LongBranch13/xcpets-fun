@@ -6079,7 +6079,7 @@
    * ACTIVATE_ONE_SEAT_OFF_BLOCK the one-seat rule above is gone. At that block, before its burns, every God the rule left with no seat
    * (M.gods[id].oneSeat) takes the next open seat, in the order the Gods rose (rise block, then pet number), while seats are open. A God released,
    * no longer a God, already seated or Fallen is skipped. Each seating is logged as 'mgseat'. Before the gate (and while null) nothing changes. */
-  var ACTIVATE_ONE_SEAT_OFF_BLOCK = 980080;
+  var ACTIVATE_ONE_SEAT_OFF_BLOCK = 980096;
   function oneSeatOffOn(b) { return ACTIVATE_ONE_SEAT_OFF_BLOCK != null && b != null && b >= ACTIVATE_ONE_SEAT_OFF_BLOCK; }
   function _setOneSeatOffActivation(b) { ACTIVATE_ONE_SEAT_OFF_BLOCK = b == null ? null : Number(b); }
   function oneSeatOffSweep(w, b) { if (!oneSeatOffOn(b) || !w.cem || !w.cem.mg) return; var M = w.cem.mg; if (M.oneSeatOff != null) return; var at = ACTIVATE_ONE_SEAT_OFF_BLOCK; M.oneSeatOff = at; /* the gate block, not the sweep's: the same history at any tip */
