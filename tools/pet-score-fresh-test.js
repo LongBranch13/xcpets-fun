@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Rarity of pets newer than the published base (Dec 14 2026, a player: egg #357031 Chezumi showed "Rarity 35.3 · 1 in 42.8B" on its card
+/* Rarity of pets newer than the published base (Dec 14 2026, a player: egg 357031 Chezumi showed "Rarity 35.3 · 1 in 42.8B" on its card
  * and "34.3 · 1 in 20.6B" on its pet page once it had hatched). Fast pages grade trait rarity against the whole game's counts (summary.psBase),
  * which the server makes at its own block every 6 blocks. A pet bred after that block was not in the counts: its Frosted tips throwback
  * counted the 2 older pets with it, not the 4 there really were (it and its twin), so it read twice as rare until the next base.
@@ -22,7 +22,7 @@ for (let id = 1; id <= 300; id++) {
   pets.push({ id, name: 'P' + id, species: pick(['pepe', 'kek', 'bobo']), owner: id > 290 ? 'bc1qme' : pick(['bc1qa', 'bc1qb', 'bc1qme']), tier: 1, care: Math.floor(r() * 9000), stats: st,
     hatchBlock: id > 290 ? T0 + 1 + (id % 5) : 979000 + id, art: { eyes: pick(['big', 'small']), pattern: pick(['plain', 'stripes']), background: pick(['blue', 'xcp']), cheeks: pick([true, false, 'freckles']) } });
 }
-/* the throwback: 2 old pets have it, then two twins are bred after the base (like #357031 and #357032) */
+/* the throwback: 2 old pets have it, then two twins are bred after the base (like pets 357031 and 357032) */
 pets[10].shows = 'frost'; pets[20].shows = 'frost'; pets[294].shows = 'frost'; pets[295].shows = 'frost';
 const by = l => { const m = {}; l.forEach(p => { m[p.id] = p; }); return m; };
 const FULL = { tip: T1, pets, byId: by(pets), items: {}, itemList: [], mythicOwners: {} };

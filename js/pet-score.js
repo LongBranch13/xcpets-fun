@@ -81,7 +81,7 @@
     var below = 0; for (var i = 0; i < s.a.length && s.a[i] < t; i += 2) below += s.a[i + 1]; return midPc(below, 0, s.n); }
   function looksPc(x, c, n) { var e = x.looks[c]; if (e) return midPc(e[0], e[1], n); var less = 0; x.looksCs.forEach(function (k) { if (k > c) less += x.looks[k][1]; }); return midPc(less, 0, n); }
   function aboveOf(x, s) { if (x.above[s] != null) return x.above[s]; var a = 0, h = x.hist; for (var i = 0; i < h.length; i += 2) if (h[i] > s) a += h[i + 1]; return a; }
-  /* NEWER THAN THE BASE (Dec 14 2026, a player: egg #357031 showed "Rarity 35.3 · 1 in 42.8B" on its card, "34.3 · 1 in 20.6B" on its pet
+  /* NEWER THAN THE BASE (Dec 14 2026, a player: egg 357031 showed "Rarity 35.3 · 1 in 42.8B" on its card, "34.3 · 1 in 20.6B" on its pet
    * page after it hatched). The base is the whole game counted at its own block (the server rebuilds it every 6 blocks). A pet bred or
    * hatched after that block is not in its counts, so its traits looked rarer than they are: its Frosted tips throwback counted 2 pets
    * (two older ones) while 4 had it (it and its twin), one bit too many, until the next base counted them. Loaded pets newer than the
