@@ -26,4 +26,19 @@ t('chips are tappable and carry the explainer (data-trait-tip + title), card mod
   const c = R.traitChips(w, all, "card"); assert(/🧬 Glitch</.test(c), c); assert(/♊ Twin</.test(c)); assert(/Frosted tips</.test(c)); });
 t('the explainer text is escaped (no HTML from a pet field)', () => { const h = R.traitChips(w, Object.assign({}, plain, { twinOf: '<b>x</b>' })); assert(!/<b>x<\/b>/.test(h)); });
 t('mutation chip keeps the wording players know (Glitch mutation)', () => { assert(/🧬 Glitch mutation/.test(R.traitChips(w, all))); });
+/* ENDANGERED (Jake Dec 15 2026, "make common pets and common ice pets more desirable"): a living Common is one of fewer pets than the
+ * living Legendaries; counts come from PetScore.liveCounts (published base on fast pages, counted once per full world). */
+const mkp = (id, tier, x) => Object.assign({ id, species: 'pepe', tier, parents: [], owner: 'a' }, x || {});
+const ew = { byId: {}, pets: [mkp(101, 0), mkp(102, 0, { season: 1 }), mkp(103, 3), mkp(104, 3), mkp(105, 3), mkp(106, 0, { dead: true }), mkp(107, 0, { hd: 'a' }), mkp(108, 3, { season: 1 })] };
+ew.pets.forEach(p => { ew.byId[p.id] = p; });
+t('liveCounts: living, kept pets by tier, Ice apart (dead and discarded left out)', () => { const c = S.liveCounts(ew); assert.deepStrictEqual(Array.from(c.t), [1, 0, 0, 3]); assert.deepStrictEqual(Array.from(c.ice), [1, 0, 0, 1]); });
+t('Endangered chip: a living Common with fewer living Commons than Legendaries, with both numbers', () => { const e = R.traitsOf(ew, ew.byId[101]).filter(x => x.id === 'endangered')[0]; assert(e, 'no chip');
+  assert(/one of only 2 living Commons/.test(e.tip) && /4 living Legendaries/.test(e.tip), e.tip); assert(/Endangered</.test(R.traitChips(ew, ew.byId[101], 'card'))); });
+t('Endangered Ice: an Ice Common counts among the Ice Commons only', () => { const e = R.traitsOf(ew, ew.byId[102]).filter(x => x.id === 'endangered')[0]; assert(e && e.name === 'Endangered Ice' && /one of only 1 living Ice Commons/.test(e.tip), e && e.tip); });
+t('no Endangered chip on a Legendary, a dead Common, or when Commons outnumber Legendaries', () => { assert(!R.traitsOf(ew, ew.byId[103]).some(x => x.id === 'endangered')); assert(!R.traitsOf(ew, ew.byId[106]).some(x => x.id === 'endangered'));
+  const lots = { byId: {}, pets: [mkp(1, 0), mkp(2, 0), mkp(3, 3)] }; assert(!R.traitsOf(lots, lots.pets[0]).some(x => x.id === 'endangered')); });
+t('Endangered tip names the glow-up and Ice chill only once their rules switch is set', () => { assert(!/glows up/.test(R.traitsOf(ew, ew.byId[102]).filter(x => x.id === 'endangered')[0].tip));
+  const g = V.glowIceGate(); V._setGlowIceActivation(990000); const L = { byId: {}, pets: [mkp(201, 0, { season: 1 }), mkp(202, 3), mkp(203, 3)] }; const tip = R.traitsOf(L, L.pets[0]).filter(x => x.id === 'endangered')[0].tip; V._setGlowIceActivation(g);
+  assert(/glows up: \+10 on every stat/.test(tip) && /14 days without food/.test(tip), tip); });
+t('the server publishes the counts in the score base (basis().live)', () => { const b = S.basis(ew); assert.deepStrictEqual(Array.from(b.live.t), [1, 0, 0, 3]); assert.deepStrictEqual(Array.from(b.live.ice), [1, 0, 0, 1]); });
 console.log('trait-badges: ' + pass + ' passed, 0 failed');
