@@ -79,6 +79,6 @@
   /* seasonLine(w, ids): one warning line for a plain discard confirm when the pick holds season pets ('' when none). Season pets: V2Render.seasonInfo. */
   function seasonLine(w, ids) { var R = window.V2Render, s = []; if (!R || !R.seasonInfo || !w || !w.byId) return '';
     (ids || []).forEach(function (id) { var p = w.byId[id], i = p ? R.seasonInfo(p) : null; if (i) s.push({ p: p, i: i }); }); if (!s.length) return '';
-    var a = s[0].i; return '\n\n' + a.icon + ' ' + (s.length === 1 ? '#' + s[0].p.id + ' is a ' + a.label + ' pet' : s.length.toLocaleString('en-US') + ' of them are season pets (' + a.label + ')') + '. Season pets are limited and never sold again once the season ends. Press Cancel to keep ' + (s.length === 1 ? 'it' : 'them') + '.'; }
+    var a = s[0].i; return '\n\n' + a.icon + ' ' + (s.length === 1 ? '#' + s[0].p.id + ' is a season pet (' + a.label + ')' : s.length.toLocaleString('en-US') + ' are season pets (' + a.label + ')') + ': limited, never sold again. Cancel to keep ' + (s.length === 1 ? 'it' : 'them') + '.'; }
   window.V2SacGuard = { check: check, flags: flags, never: never, split: split, seasonLine: seasonLine, FED_RECENT: FED_RECENT };
 })();
