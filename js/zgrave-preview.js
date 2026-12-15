@@ -96,12 +96,12 @@
    * scan() used to paint EVERY zombie card at once, each paint reading the card's size right after the previous card's canvas write (a layout per
    * card) and drawing its pixel art. Now a card is painted only once it is on screen (IntersectionObserver, 300 px ahead), and paints run in
    * ~8 ms slices, so a list of thousands costs only the cards the player can see. Without IntersectionObserver every card is queued, still sliced. */
-  var queue = [], queued = typeof Set === 'function' ? new Set() : null, slicing = false;
-  function want(c) { if (queued ? queued.has(c) : c._zgQ) return; if (queued) queued.add(c); else c._zgQ = 1; queue.push(c); if (!slicing) { slicing = true; (window.requestAnimationFrame || setTimeout)(run); } }
-  function run() { var t0 = Date.now(); while (queue.length && Date.now() - t0 < 8) { var c = queue.shift(); if (queued) queued.delete(c); else c._zgQ = 0; if (c.isConnected !== false) paint(c); }
+  var queue = [], queued = new Set(), seen = new WeakSet(), slicing = false;
+  function want(c) { if (queued.has(c)) return; queued.add(c); queue.push(c); if (!slicing) { slicing = true; (window.requestAnimationFrame || setTimeout)(run); } }
+  function run() { var t0 = Date.now(); while (queue.length && Date.now() - t0 < 8) { var c = queue.shift(); queued.delete(c); if (c.isConnected !== false) paint(c); }
     if (queue.length) setTimeout(run, 0); else slicing = false; }
-  var io = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { var c = e.target; c._zgSeen = e.isIntersecting || c._zgSeen; if (e.isIntersecting) want(c); }); }, { rootMargin: '300px 0px' }) : null;
-  var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { if (!io || e.target._zgSeen) want(e.target); }); }) : null;
+  var io = window.IntersectionObserver ? new IntersectionObserver(function (es) { es.forEach(function (e) { var c = e.target; if (e.isIntersecting) { seen.add(c); want(c); } }); }, { rootMargin: '300px 0px' }) : null;
+  var ro = window.ResizeObserver ? new ResizeObserver(function (es) { es.forEach(function (e) { if (!io || seen.has(e.target)) want(e.target); }); }) : null;
   function scan() { document.querySelectorAll('.ztomb:not(.zg)').forEach(function (c) { c.classList.add('zg', 'zg' + look); if (!c._zgObs) { c._zgObs = 1; if (io) io.observe(c); else want(c); ro && ro.observe(c); } }); }
   var t; function soon() { if (busy) return; clearTimeout(t); t = setTimeout(scan, 60); }
   new MutationObserver(function (ms) { if (ms.some(function (m) { return [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && !/zgbg|zgflame/.test(n.className || ''); }); })) soon(); }).observe(document.body, { childList: true, subtree: true });
