@@ -865,15 +865,18 @@
      * without a repaint here (the 'New chain activity' bar only), so the Family tree (Breedings line), facts and history kept the old counts until
      * Refresh. Now the card + family tree redraw once when M.world() hands out a new finished world (same world object = nothing redrawn), never
      * while the visitor is typing or in a dialog, and only via peek() (never a main-thread replay). Replay, rules and data are unchanged. */
-    (function () { var shown = M.world();
+    (function () { var shown = M.world(), rev = shown && shown._rev | 0;
       function typing() { try { var a = document.activeElement; if (a && /^(INPUT|TEXTAREA|SELECT|XC-SELECT)$/.test(a.tagName) && a.type !== 'button' && a.type !== 'checkbox') return true; return !!document.querySelector('dialog[open], [aria-modal="true"]:not([hidden])'); } catch (e) { return false; } }
-      function redraw() { if (document.hidden || typing()) return; var nw = M.peek ? M.peek() : null; if (!nw || nw === shown || nw.pending || !nw.byId || !nw.byId[id]) return;
-        shown = nw; try { draw(); fam(); document.body.setAttribute('data-pet-redrawn', String(nw.tip || '')); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }
+      /* live-in-place (Dec 14 2026, a player's pet page said 'Juvenile' in the card's banner but 'Hatchling' in the chips): a live block's changed
+       * pets go into the SAME world object (js/v2-split.js diffInPlace bumps w._rev), so 'same world = nothing new' left the chips, stats and
+       * rarity at the page's first block while the card banner (js/v2-pet-card.js, keyed on the pet's stage) moved on. _rev counts too. */
+      function redraw() { if (document.hidden || typing()) return; var nw = M.peek ? M.peek() : null; if (!nw || (nw === shown && (nw._rev | 0) === rev) || nw.pending || !nw.byId || !nw.byId[id]) return;
+        shown = nw; rev = nw._rev | 0; try { draw(); fam(); document.body.setAttribute('data-pet-redrawn', String(nw.tip || '')); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }
       /* redraw-once (Dec 3 2026, pet card audit): pet() runs again when missing parents arrive (fast worlds), and each run added one more listener +
        * 2.5 s timer, so every new world drew the card and family tree twice or more. One listener and one timer per page call the latest redraw. */
       pet.redraw = redraw; if (!pet.loop) { pet.loop = 1; window.addEventListener('xcpets-world-fresh', function () { setTimeout(function () { if (pet.redraw) pet.redraw(); }, 0); }); setInterval(function () { if (pet.redraw) pet.redraw(); }, 2500); }
       /* card-tidy: the Dress drawer (js/v2-dress.js) changes gear in place on this page's world, so it asks for a repaint (same draw, no replay) */
-      window.__xcPetRedraw = function () { try { var nw = M.peek ? M.peek() : null; if (nw && nw.byId && nw.byId[id]) shown = nw; draw(); fam(); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }; })();
+      window.__xcPetRedraw = function () { try { var nw = M.peek ? M.peek() : null; if (nw && nw.byId && nw.byId[id]) { shown = nw; rev = nw._rev | 0; } draw(); fam(); } catch (e) { try { console.warn('[v2] pet redraw', e); } catch (x) {} } }; })();
     if (window.V2InscribeEnv && window.V2InscribeUI) { var gs1 = $('gear').closest('section') || $('gear').parentNode, h1 = document.createElement('section'); h1.className = 'panel'; h1.id = 'inscPanel'; gs1.parentNode.insertBefore(h1, gs1.nextSibling); V2InscribeUI.petSection(h1, p, w, p.owner === ME); return; } // TEST LINK only (?inscribe=test)
   }
   /* Hybrids browser (hybrids.html, homepage-cast 2026-10-19): every hybrid mix that exists on chain (V.castHybrids, the same list the
