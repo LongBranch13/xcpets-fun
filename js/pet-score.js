@@ -61,7 +61,9 @@
   /* ENDANGERED (Jake Dec 15 2026, "make common pets and common ice pets more desirable"): how many pets of each tier are alive and kept
    * (not dead, not a zombie, not discarded by their owner), plain and Ice (Season 1) apart: { t: [Common, Uncommon, Rare, Legendary], ice: [...] }.
    * The server publishes it in summary.psBase.live; a full world counts its own once (liveCounts caches it per world). */
-  function liveOne(p) { return !!p && !isComm(p) && !p.released && !p.dead && !(p.zombie && !p.zombie.end) && !(p.hd && p.hd === p.owner); }
+  var OWN = null; function own() { if (root.V2Own) return root.V2Own; if (!OWN && typeof require === 'function' && typeof module !== 'undefined') { try { OWN = require('./v2-own.js'); } catch (e) { OWN = null; } } return OWN; } /* read V2Own each time: a page may load it after this file */
+  /* discarded = V2Own's one answer (on chain only: the server has no browser pile) */
+  function liveOne(p) { var O = own(); return !!p && !isComm(p) && !p.released && !p.dead && !(p.zombie && !p.zombie.end) && !(O && O.onChain(p, p.owner)); }
   function liveTiers(w) { var o = { t: [0, 0, 0, 0], ice: [0, 0, 0, 0] }; (w.pets || []).forEach(function (p) { var t = p && p.tier; if (!(t >= 0 && t <= 3) || !liveOne(p)) return; (p.season === 1 ? o.ice : o.t)[t]++; }); return o; }
   var lcache = typeof WeakMap === 'function' ? new WeakMap() : null;
   /** liveCounts(w): the living-pet counts above for this world: the published base for a fast world, else counted once per world (and again
