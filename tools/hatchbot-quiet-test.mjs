@@ -60,16 +60,50 @@ const breed = (k, at, ids, egg) => ({ key: k, at, prio: 2, text: '', motel: { id
   Z.zombie.end = { kind: 'crumble' };
   ok('a crumbled zombie is not feral news', fer(149, 160).length === 0);
 }
-{ /* caps */
+{ /* caps (from auto-config.json "announcer"; Dec 16 2026 Lean: 4 a day, 2 an hour) */
   const S = {}, seen = new Set(), H = 36e5, small = (k) => ({ key: k, at: 1, prio: 3, text: k }), big = (k) => ({ key: k, at: 1, prio: 5, text: k });
-  let out = A.capSmall([small('a'), small('b'), small('c'), small('d'), big('M1')], S, seen, 0);
-  ok('at most 3 small posts an hour', out.filter(e => e.prio < 4).length === 3 && seen.has('d'));
-  ok('big moments always post', out.some(e => e.key === 'M1'));
+  ok('announcer limits come from auto-config.json', A.CAP_DAY === 4 && A.CAP_HOUR === 2 && A.GRAVE_BLOCKS === 36 && A.KIND_DAY === 3);
+  const many = []; for (let i = 0; i <= A.CAP_HOUR; i++) many.push(small('s' + i));
+  let out = A.capSmall(many.concat([big('M1')]), S, seen, 0);
+  ok('at most CAP_HOUR small posts an hour', out.filter(e => e.prio < 4).length === A.CAP_HOUR && seen.has('s' + A.CAP_HOUR));
+  ok('big moments post', out.some(e => e.key === 'M1'));
   for (let h = 1; h < 6; h++) A.capSmall([small('x' + h), small('y' + h)], S, seen, h * H);
   out = A.capSmall([small('late'), big('M2')], S, seen, 6 * H);
-  ok('at most 8 small posts a day', S.cap.length === 8 && !out.some(e => e.key === 'late') && out.some(e => e.key === 'M2'));
+  ok('at most CAP_DAY small posts a day', S.cap.length === A.CAP_DAY && !out.some(e => e.key === 'late') && out.some(e => e.key === 'M2'));
   out = A.capSmall([small('tomorrow')], S, seen, 30 * H);
   ok('the day cap resets after 24 hours', out.length === 1);
+}
+{ /* root fix: a moment that turns routine (one player farming it) can't flood the chat, but history always posts */
+  const S = {}, seen = new Set(), H = 36e5, ev = (k, prio) => ({ key: k, at: 1, prio, text: k });
+  let sent = 0; for (let i = 0; i < 10; i++) sent += A.capSmall([ev('bmut-' + i, 4)], S, seen, i * H).length;
+  ok('a big kind posts alone at most KIND_DAY times a day', sent === A.KIND_DAY && seen.has('bmut-9'));
+  ok('the kind cap resets after 24 hours', A.capSmall([ev('bmut-x', 4)], S, seen, 40 * H).length === 1);
+  let hist = 0; for (let i = 0; i < 10; i++) hist += A.capSmall([ev('HB-HALVING5-' + i + '-SET', 5), ev('raid-kill-' + i, 5), ev('pantheon-' + i, A.TOP), ev('season-legend-' + i, 5)], S, seen, i * 60e3).length;
+  ok('history never folds (halvings, raids, Gods, seasons)', hist === 40);
+}
+{ /* graveyard roundup: every zombie / grave moment rides in one post every GRAVE_BLOCKS blocks */
+  const S = {}, seen = new Set();
+  const g = (k, at, kind, extra) => Object.assign({ key: k, at, prio: kind === 'devour' ? 5 : 4, text: k + ' line\nlink', art: { kind, id: 1 } }, extra || {});
+  let out = A.graveRoundup([g('unleash-a-100-1', 100, 'rage'), g('mgmeal-a-106-1', 106, 'devour', { art: { kind: 'devour', ids: [1, 3] } }), { key: 'other-1', at: 100, prio: 2, text: 'x' }], S, w, V, 100, seen);
+  ok('zombie moments wait, other news goes on', out.length === 1 && out[0].key === 'other-1' && seen.has('unleash-a-100-1') && S.grave.length === 2);
+  out = A.graveRoundup([g('raise-b-120-2', 120, 'rise'), g('resurrect-c-121-3', 121, 'dust'), g('feral-4-122', 122, 'rage')], S, w, V, 120, seen);
+  ok('nothing posts before GRAVE_BLOCKS', out.length === 0 && S.grave.length === 5);
+  out = A.graveRoundup([], S, w, V, 100 + A.GRAVE_BLOCKS, seen);
+  const r = out[0] || {};
+  ok('one GRAVEYARD REPORT with every count', out.length === 1 && /GRAVEYARD REPORT/.test(r.text) && /1 zombie went off the leash/.test(r.text) && /1 Mythic got eaten \(latest: P1/.test(r.text) && /1 zombie clawed/.test(r.text) && /1 resurrection failed/.test(r.text) && /1 zombie went FERAL/.test(r.text));
+  ok('its picture is the biggest moment (a Mythic eaten)', r.art && r.art.kind === 'devour' && r.capFree === true && r.prio < 4);
+  ok('the list is emptied', S.grave.length === 0);
+  out = A.graveRoundup([g('unleash-z-200-9', 200, 'rage')], S, w, V, 200 + A.GRAVE_BLOCKS, seen);
+  ok('a lone moment posts as itself, not as a report', out.length === 1 && out[0].text === 'unleash-z-200-9 line\nlink' && !/GRAVEYARD/.test(out[0].text));
+  ok('passes the kind cap (roundups never fold)', A.capSmall(out, { kc: { grave: [1, 2, 3, 4] } }, seen, 5).length === 1);
+}
+{ /* Worker: Swamp Report slots */
+  ok('Swamp Report every 3 hours, 8 AM to 11 PM CT', JSON.stringify(W.swampSlots([8, 11, 14, 17, 20, 23])) === '[8,11,14,17,20,23]');
+  const due = (iso) => W.swampDue({}, Date.parse(iso), [8, 11, 14, 17, 20, 23]);
+  ok('a slot hour is due and adds up 3 hours', (due('2026-12-16T17:05:00Z') || {}).gapH === 3); /* 11 AM CT */
+  ok('an hour between slots is not due', due('2026-12-16T18:05:00Z') === null); /* noon CT */
+  ok('no list = every hour 8 AM-11 PM (old behaviour)', W.swampSlots(null).length === 16);
+  ok('8 AM adds up the night', (due('2026-12-16T14:05:00Z') || {}).gapH === 9);
 }
 { /* Legendary posts are gone */
   const src = fs.readFileSync(new URL('../hatchbot/announce.js', import.meta.url), 'utf8');
@@ -86,7 +120,7 @@ const breed = (k, at, ids, egg) => ({ key: k, at, prio: 2, text: '', motel: { id
   r = W.tiePosts({ ties: [T(1), T(2), T(3), T(4), T(5)] }, st, false, 6 * H, 6);
   ok('roundup after 6 hours', r.posts.length === 1 && r.posts[0].keys.length === 2 && !W.violations(r.posts[0].text).length);
   const C = JSON.parse(fs.readFileSync(new URL('../hatchbot/auto-config.json', import.meta.url), 'utf8'));
-  ok('Worker posts at most 8 a day, 3 an hour, 10 min apart', C.limits.max_per_day <= 8 && C.limits.max_per_hour <= 3 && C.limits.min_gap_s >= 600);
+  ok('Worker posts at most 4 a day, 2 an hour, 10 min apart', C.limits.max_per_day <= 4 && C.limits.max_per_hour <= 2 && C.limits.min_gap_s >= 600);
   ok('breeding news only from the Motel roundup', C.chain.hybrids === false && C.routines.motel_alert === false);
   ok('slash commands untouched (/rate stays off)', C.commands.rate === false);
 }

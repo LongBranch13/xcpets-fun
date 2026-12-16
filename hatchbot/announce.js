@@ -359,7 +359,14 @@ function drawPics(w, ctx, tip, dir) {
  *  - small news (prio below BIG): at most CAP_DAY a day and CAP_HOUR an hour; the rest is skipped (never posted later);
  *  - big moments (prio BIG and up: Mythics, Cold Storage, halvings, Fire Sales, raid boss in/killed, season legends, Pantheon,
  *    miracles, unleashed zombies, Mythics devoured) always post right away. */
-const MOTEL_BLOCKS = 36, CAP_DAY = 8, CAP_HOUR = 3, BIG = 4, TOP = 6; /* TOP: history moments (Pantheon) always get their own post, never the roundup */
+/* Trim the fat (Dec 16 2026, Jake: "HatchBot is posting too much"): one player's zombie loop (raise, unleash, eat a Mythic, again) made
+ * ~40 posts a day, because unleashes (prio 4) and Mythics devoured (prio 5) counted as big moments and skipped every cap. The caps and the
+ * graveyard roundup now come from auto-config.json "announcer" (cap_day, cap_hour, grave_blocks, kind_day), so Jake's quiet level is one
+ * switch. Root fix (kindCap): no kind of post, big or small, posts alone more than kind_day times a day unless it is history (QUIET_NEVER):
+ * a moment that turns routine because someone farms it can never flood the chat again. */
+const QUIET = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'auto-config.json'), 'utf8')).announcer || {}; } catch (e) { return {}; } })();
+const MOTEL_BLOCKS = 36, CAP_DAY = QUIET.cap_day != null ? +QUIET.cap_day : 4, CAP_HOUR = QUIET.cap_hour != null ? +QUIET.cap_hour : 2, BIG = 4, TOP = 6;
+const GRAVE_BLOCKS = QUIET.grave_blocks != null ? +QUIET.grave_blocks : 36, KIND_DAY = QUIET.kind_day != null ? +QUIET.kind_day : 3; /* TOP: history moments (Pantheon) always get their own post, never the roundup */
 const isHybrid = p => !!p && /^hyb/.test(String(p.species || ''));
 function motelRoundup(ev, S, w, V, tip, seen) {
   const mo = ev.filter(e => e.motel), rest = ev.filter(e => !e.motel);
@@ -387,10 +394,50 @@ function motelRoundup(ev, S, w, V, tip, seen) {
   rest.push({ key: 'motel-' + tip, at: tip, prio: 2, text, art, capFree: true });
   return rest;
 }
+/* ---------------------------------------------------------------- graveyard roundup (Dec 16 2026)
+ * Every zombie / grave moment (rises, unleashes, Mythics devoured, resurrections, feral turns, crumbles, maxed zombies, hunts) rides in one
+ * GRAVEYARD REPORT every GRAVE_BLOCKS blocks (~6 h), like the Motel roundup. Its picture is the biggest moment in it. */
+const GRAVE_KEY = /^(raise|lazarus|resurrect|unleash|mgmeal|feral|crumble|mzfull|hunt)-/;
+const GRAVE_RANK = { devour: 6, miracle: 5, rise: 4, rage: 3, dust: 2, banner: 1 };
+function graveKind(e) { const k = String(e.key).split('-')[0], a = e.art || {};
+  if (k === 'resurrect') return a.kind === 'miracle' ? 'miracle' : 'dust';
+  return k === 'mgmeal' ? 'devour' : k === 'raise' || k === 'lazarus' ? 'rise' : k; }
+function graveRoundup(ev, S, w, V, tip, seen) {
+  const gr = ev.filter(e => GRAVE_KEY.test(e.key)), rest = ev.filter(e => !GRAVE_KEY.test(e.key));
+  S.grave = S.grave || [];
+  gr.forEach(e => { seen.add(e.key); (e.keys || []).forEach(k => seen.add(k)); if (!S.grave.some(x => x.key === e.key)) S.grave.push({ key: e.key, at: e.at, g: graveKind(e), art: e.art || null, text: String(e.text || '') }); });
+  if (S.grave.length > 400) S.grave = S.grave.slice(-400);
+  if (S.graveAt == null) S.graveAt = tip;
+  if (!S.grave.length || tip - S.graveAt < GRAVE_BLOCKS) return rest;
+  const all = S.grave, lo = S.graveAt; S.grave = []; S.graveAt = tip;
+  const c = {}; all.forEach(x => { c[x.g] = (c[x.g] || 0) + 1; });
+  const pl = (k, one, many) => n(k) + ' ' + (k === 1 ? one : many);
+  const nm = id => petName(w, id, V), L = ['🪦 GRAVEYARD REPORT (blocks ' + n(lo + 1) + '-' + n(tip) + ')'];
+  if (c.rise) L.push('🧟 ' + pl(c.rise, 'zombie clawed its way out of the grave', 'zombies clawed their way out of the grave'));
+  if (c.unleash) L.push('🩸 ' + pl(c.unleash, 'zombie went off the leash', 'zombies went off the leash'));
+  if (c.devour) { const d = all.filter(x => x.g === 'devour' && x.art && x.art.ids), one = d[d.length - 1];
+    L.push('💜 ' + pl(c.devour, 'Mythic got eaten', 'Mythics got eaten') + (one ? ' (latest: ' + nm(one.art.ids[0]) + ' ate ' + nm(one.art.ids[1]) + ')' : '')); }
+  if (c.miracle) L.push('😇 ' + pl(c.miracle, 'resurrection worked. Death lost', 'resurrections worked. Death lost'));
+  if (c.dust) L.push('💨 ' + pl(c.dust, 'resurrection failed. Dust forever', 'resurrections failed. Dust forever'));
+  if (c.feral) L.push('🔪 ' + pl(c.feral, 'zombie went FERAL. Open season for hunters', 'zombies went FERAL. Open season for hunters'));
+  if (c.crumble) L.push('⚰️ ' + pl(c.crumble, 'unfed zombie crumbled to nothing', 'unfed zombies crumbled to nothing'));
+  if (c.mzfull) L.push('💪 ' + pl(c.mzfull, 'zombie hit full power', 'zombies hit full power'));
+  if (c.hunt) L.push('🎯 ' + pl(c.hunt, 'zombie hunt won', 'zombie hunts won'));
+  L.push('The graves remember. Some come back wrong. 👻', 'xcpets.fun/cemetery.html');
+  const star = all.slice().sort((a, b) => (GRAVE_RANK[(b.art || {}).kind] || 0) - (GRAVE_RANK[(a.art || {}).kind] || 0) || b.at - a.at)[0];
+  rest.push({ key: 'grave-' + tip, at: tip, prio: 2, text: all.length === 1 ? star.text : L.join('\n'), art: star.art, capFree: true });
+  return rest;
+}
+/* history never folds: Pantheon (TOP), fast-lane moments, halvings / Fire Sales (HB-), raids, seasons and Kekmas finds, Cold Storage */
+const QUIET_NEVER = /^(HB-|raid-|season-|kekmas-find-|homercold-|rabbitcold-|groypcold-|cold-|grave-|motel-|roundup-)/;
 function capSmall(ev, S, seen, nowMs) {
   S.cap = (S.cap || []).filter(t => nowMs - t < 864e5);
+  S.kc = S.kc || {}; Object.keys(S.kc).forEach(k => { S.kc[k] = S.kc[k].filter(t => nowMs - t < 864e5); if (!S.kc[k].length) delete S.kc[k]; });
   const out = [], skipped = [];
   for (const e of ev) {
+    const kind = String(e.key).split('-')[0], free = e.prio >= TOP || FAST_KEY.test(e.key) || QUIET_NEVER.test(e.key);
+    if (!free && (S.kc[kind] || []).length >= KIND_DAY) { seen.add(e.key); (e.keys || []).forEach(k => seen.add(k)); skipped.push(e.key); continue; }
+    if (!free) (S.kc[kind] = S.kc[kind] || []).push(nowMs);
     if (e.prio >= BIG) { out.push(e); continue; }
     const hour = S.cap.filter(t => nowMs - t < 36e5).length;
     if (e.capFree || (S.cap.length < CAP_DAY && hour < CAP_HOUR)) { out.push(e); S.cap.push(nowMs); }
@@ -495,7 +542,7 @@ async function main() {
   }
   ev.sort((a, b) => a.at - b.at || b.prio - a.prio);
   ev = mergeMoments(foldSeries(ev)); /* one moment, one post (Dec 7 2026) */
-  if (!first) ev = capSmall(motelRoundup(ev, S, w, V, tip, seen), S, seen, Date.now());
+  if (!first) ev = capSmall(graveRoundup(motelRoundup(ev, S, w, V, tip, seen), S, w, V, tip, seen), S, seen, Date.now());
   const posts = pickPosts(ev, tip);
   unplanned(w, from, tip);
   if (!first) try { const lost = lostBurns(V, w, from, tip); if (lost.length) { const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')).rows;
@@ -568,4 +615,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { foldSeries, mergeMoments, seriesOf, dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { foldSeries, mergeMoments, seriesOf, dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, graveRoundup, GRAVE_BLOCKS, KIND_DAY, CAP_DAY, CAP_HOUR, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
