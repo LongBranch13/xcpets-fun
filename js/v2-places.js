@@ -19,6 +19,9 @@
     /* grinder-place (Jake Nov 25 2026, "It needs its own spot in places"): The Meat Grinder opens on My Pets (play.html#grinder opens the
      * Grinder screen from js/v2-grinder.js), so it has no page of its own to light up (pages: []) */
     { id: 'grinder', ico: '🥩', name: 'The Meat Grinder', url: 'play.html#grinder', line: 'junk in, sausage out', pages: [] },
+    /* fab-place (Jake Dec 16 2026, "a place like elons terafab with a particle accelerator"): Fusion + Fission open on My Pets (play.html#kekafab opens the
+     * Kekafab screen from js/v2-fab.js), like the Grinder (pages: []) */
+    { id: 'fab', ico: '⚛️', name: 'The Kekafab', url: 'play.html#kekafab', line: 'fuse 3, split 1', pages: [] },
     /* pantheon-nav: The Pantheon is a place, same header menu and home card as the cemetery (display only) */
     { id: 'pantheon', ico: '🌕', name: 'The Pantheon', url: 'pantheon.html', line: '21 seats, 21 gods', pages: ['pantheon.html'] },
     /* merge-pages-1123: Proof Parade now sits under 🏆 Leaderboards (BOARD_PAGES below), not in the Places menu */

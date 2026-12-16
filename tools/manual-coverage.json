@@ -1,7 +1,9 @@
 {
  "_about": "Deliberate gaps in the manual (tools/manual-coverage-test.js). \"skip: <why>\" or \"later YYYY-MM-DD: <what>\" (fails after the date).",
  "codes": {
-  "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)"
+  "war": "skip: held, ACTIVATE_WAR_BLOCK is null until Jake launches the Eternal War (PR 555 adds the rules.html #codes rows and removes this line)",
+  "fusion": "later 2026-12-23: The Kekafab (ACTIVATE_FAB_BLOCK null until Jake's switch-on tap): add pet:fusion and pet:fission rows to rules.html #codes with the Guide chapter",
+  "fission": "later 2026-12-23: The Kekafab (ACTIVATE_FAB_BLOCK null until Jake's switch-on tap): add pet:fusion and pet:fission rows to rules.html #codes with the Guide chapter"
  },
  "prices": {
   "sd": "skip: retired arena mode (V.RETIRED_ACTIONS), listed in rules.html#retired",
@@ -16,5 +18,8 @@
   "give": "skip: 1 dander, written as text; gifts by burn do nothing now",
   "hi": "skip: 1 dander, written as text",
   "froll": "skip: 1 dander, written as text (free roll with a saved spin)"
+ },
+ "places": {
+  "fab": "later 2026-12-23: The Kekafab Guide chapter (GUIDE_OF fab) once Jake's switch-on tap sets ACTIVATE_FAB_BLOCK"
  }
 }

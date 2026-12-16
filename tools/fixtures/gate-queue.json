@@ -10,10 +10,16 @@
     "since": "2026-12-01",
     "why": "old Kek card rule left switched off on purpose; no plan to turn it on"
   },
-  "ACTIVATE_GLOW_ICE_BLOCK": {
+  "ACTIVATE_ICE_CHILL_BLOCK": {
     "status": "waiting",
     "since": "2026-12-15",
-    "until": "2026-12-22",
-    "on": "Jake's tap on the glow-up numbers (Common +10 / Uncommon +7, existing Mythics too) in thread 'Make common and Ice pets desirable'"
+    "until": "2026-12-23",
+    "on": "Jake's switch-on tap in thread 'Make common and Ice pets desirable' (he chose Ice chill Dec 15; it ships with the Kekafab)"
+  },
+  "ACTIVATE_FAB_BLOCK": {
+    "status": "waiting",
+    "since": "2026-12-16",
+    "until": "2026-12-23",
+    "on": "Jake's look at the Kekafab screen and his switch-on tap in thread 'Make common and Ice pets desirable' (he chose Fusion + Fission, full ladder, Dec 16 and said build it)"
   }
 }
