@@ -57,7 +57,19 @@
     r.ranked.forEach(function (s) { hist[s.score] = (hist[s.score] || 0) + 1; if (s.breakdown.gear.won) gv[s.id] = s.breakdown.gear.won; });
     Object.keys(hist).map(Number).sort(function (x, y) { return x - y; }).forEach(function (s) { out.hist.push(s, hist[s]); });
     var d = [], di = {}, k = []; Object.keys(combo).forEach(function (key) { key.split('|').forEach(function (part) { if (di[part] == null) { di[part] = d.length; d.push(part); } k.push(di[part]); }); k.push(combo[key]); });
-    out.combo = { d: d, k: k }; return out; }
+    out.combo = { d: d, k: k }; out.live = liveTiers(w); return out; }
+  /* ENDANGERED (Jake Dec 15 2026, "make common pets and common ice pets more desirable"): how many pets of each tier are alive and kept
+   * (not dead, not a zombie, not discarded by their owner), plain and Ice (Season 1) apart: { t: [Common, Uncommon, Rare, Legendary], ice: [...] }.
+   * The server publishes it in summary.psBase.live; a full world counts its own once (liveCounts caches it per world). */
+  var OWN = null; function own() { if (root.V2Own) return root.V2Own; if (!OWN && typeof require === 'function' && typeof module !== 'undefined') { try { OWN = require('./v2-own.js'); } catch (e) { OWN = null; } } return OWN; } /* read V2Own each time: a page may load it after this file */
+  /* discarded = V2Own's one answer (on chain only: the server has no browser pile) */
+  function liveOne(p) { var O = own(); return !!p && !isComm(p) && !p.released && !p.dead && !(p.zombie && !p.zombie.end) && !(O && O.onChain(p, p.owner)); }
+  function liveTiers(w) { var o = { t: [0, 0, 0, 0], ice: [0, 0, 0, 0] }; (w.pets || []).forEach(function (p) { var t = p && p.tier; if (!(t >= 0 && t <= 3) || !liveOne(p)) return; (p.season === 1 ? o.ice : o.t)[t]++; }); return o; }
+  var lcache = typeof WeakMap === 'function' ? new WeakMap() : null;
+  /** liveCounts(w): the living-pet counts above for this world: the published base for a fast world, else counted once per world (and again
+   * only when its pet list grows). null when neither is there. */
+  function liveCounts(w) { if (!w) return null; var b = baseOf(w); if (b) return b.live || null; if (!lcache) return liveTiers(w);
+    var n = (w.pets || []).length, c = lcache.get(w); if (c && c.n === n) return c.v; c = { n: n, v: liveTiers(w) }; lcache.set(w, c); return c.v; }
   function comboMap(c) { if (!c || !Array.isArray(c.d) || !Array.isArray(c.k)) return c || {}; var m = {}, d = c.d, k = c.k;
     for (var i = 0; i + 5 < k.length; i += 6) m[d[k[i]] + '|' + d[k[i + 1]] + '|' + d[k[i + 2]] + '|' + d[k[i + 3]] + '|' + d[k[i + 4]]] = k[i + 5]; return m; }
   function okBase(b) { return b && b.v === 1 && b.n > 0 && b.stat && b.combo && b.rf && b.hist ? b : null; }
@@ -320,7 +332,7 @@
     doc.addEventListener('scroll', repos, true);
     if (view) { view.addEventListener('resize', repos); if (view.visualViewport) { view.visualViewport.addEventListener('resize', repos); view.visualViewport.addEventListener('scroll', repos); } }
   }
-  var api = { basis: basis, baseOf: baseOf, moved: moved, whyHtml: whyHtml, discardInfo: discardInfo, rarityChip: rarityChip, rarityAll: rarityAll, rarity: rarity, bitsOf: bitsOf, rarityLine: rarityLine, fmtN: fmtN, compute: compute, computeAsync: computeAsync, get: get, of: of, peek: peek, badge: badge, label: label, WEIGHTS: W, LABELS: LABEL, install: install };
+  var api = { liveCounts: liveCounts, liveTiers: liveTiers, basis: basis, baseOf: baseOf, moved: moved, whyHtml: whyHtml, discardInfo: discardInfo, rarityChip: rarityChip, rarityAll: rarityAll, rarity: rarity, bitsOf: bitsOf, rarityLine: rarityLine, fmtN: fmtN, compute: compute, computeAsync: computeAsync, get: get, of: of, peek: peek, badge: badge, label: label, WEIGHTS: W, LABELS: LABEL, install: install };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof window !== 'undefined') { window.PetScore = api; if (window.document && document.createElement && document.head) try { install(document); } catch (e) {} }
 })(typeof window !== 'undefined' ? window : globalThis);

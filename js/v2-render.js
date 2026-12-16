@@ -1973,7 +1973,10 @@
    * (deathBlock = (day(lastFed)+NEGLECT_DAYS+1)*BLOCKS_PER_DAY, so day(lastFed) = deathBlock/BPD - NEGLECT_DAYS - 1). Days unfed = day(tip) - day(lastFed),
    * capped at 7. Mythic (deathBlock null), dead and released pets are never touched; a meal moves lastFed, so the look resets. No rule changes. */
   function hungerDays(p, w) { if (!p || p.dead || p.released || p.mythicCare || p.deathBlock == null || !w || w.tip == null) return 0;
-    var B = V.BLOCKS_PER_DAY || 144, N = V.NEGLECT_DAYS || 7, d = V.day(w.tip) - (Math.round(p.deathBlock / B) - N - 1); return d > 0 ? Math.min(7, d) : 0; }
+    var B = V.BLOCKS_PER_DAY || 144, N = V.NEGLECT_DAYS || 7, G = V.iceChillGate ? V.iceChillGate() : null;
+    /* ICE CHILL (rules ACTIVATE_ICE_CHILL_BLOCK): a chilled Ice pet's line is 14 days, and only such a line can sit past the gate + 7 days */
+    if (p.season === 1 && G != null && V.clock && p.deathBlock > V.clock(G) + N * B) N = V.ICE_CHILL_DAYS || 14;
+    var d = V.day(w.tip) - (Math.round(p.deathBlock / B) - N - 1); return d > 0 ? Math.min(7, Math.ceil(d * 7 / N)) : 0; }
   /* hunger palette (2026-10-16 sprite cleanup): faded colours snap to these; blotches use HP entries too */
   var HP = [[38, 40, 44], [70, 74, 66], [96, 104, 84], [118, 130, 96], [96, 168, 56], [70, 130, 40], [150, 190, 70], [146, 152, 128], [178, 182, 160], [210, 212, 192], [236, 236, 222], [150, 96, 80], [196, 140, 120]];
   function snapHP(r, g, b) { var best = HP[0], bd = 1e9; for (var i = 0; i < HP.length; i++) { var c = HP[i], dd = (c[0] - r) * (c[0] - r) + (c[1] - g) * (c[1] - g) + (c[2] - b) * (c[2] - b); if (dd < bd) { bd = dd; best = c; } } return best; }
@@ -2538,7 +2541,18 @@
         tip: 'Throwback: ' + hl + oc + '. A hidden trait that skipped a generation in its family and shows on this pet. Looks only.' }); }
     if (p.art && p.art.cross) out.push({ id: 'cross', kind: 'cross', icon: '✨', name: '1 of 1 Cross', short: '1 of 1 Cross', tip: '1 of 1 Cross: ' + (V2.crossLabel ? V2.crossLabel(p.art.cross) : 'a one-of-a-kind') + ' body. No other pet has this look.' });
     if (p.art && p.art.rareTier && V2.RARE_TIER_LABEL && V2.RARE_TIER_LABEL[p.art.rareTier]) { var rl = V2.RARE_TIER_LABEL[p.art.rareTier]; out.push({ id: 'rare-' + p.art.rareTier, kind: 'raretier', icon: '✨', name: rl, short: rl, tip: rl + ': a rare hybrid tier.' }); }
+    var en = endangered(w, p); if (en) out.push(en);
     return out; }
+  /** endangered(w, p): the Endangered chip (Jake Dec 15 2026, "make common pets and common ice pets more desirable"): a living Common is one of
+   * fewer pets than the living Legendaries. Counts come from PetScore.liveCounts (the server's published count on fast pages, counted once per
+   * full world), so no tap ever walks the pets. Ice (Season 1) Commons count among themselves. Display only. */
+  function endangered(w, p) { var PS = window.PetScore, V2 = window.V2Rules || {}; if (!p || p.tier !== 0 || p.dead || p.released || p.community || (p.zombie && !p.zombie.end) || !PS || !PS.liveCounts) return null;
+    var c = null; try { c = PS.liveCounts(w); } catch (e) { c = null; } if (!c || !c.t || !c.ice) return null;
+    var ice = p.season === 1, n = ice ? c.ice[0] : c.t[0] + c.ice[0], L = c.t[3] + c.ice[3]; if (!(n > 0) || !(n < L)) return null;
+    var G = V2.fabGate ? V2.fabGate() : null, IC = V2.iceChillGate ? V2.iceChillGate() : null, f = function (x) { return Number(x).toLocaleString('en-US'); };
+    return { id: 'endangered', kind: 'endangered', icon: ice ? '\u2744\ufe0f' : '\ud83d\udc3c', name: ice ? 'Endangered Ice' : 'Endangered', short: 'Endangered',
+      tip: 'Endangered: one of only ' + f(n) + ' living ' + (ice ? 'Ice ' : '') + 'Commons in the whole game, fewer than the ' + f(L) + ' living Legendaries.' +
+        (G != null ? ' Fuse 3 of the same species in the Kekafab for 1 Uncommon with the best stats of all three.' : '') + (ice && IC != null ? ' Ice pets go ' + (V2.ICE_CHILL_DAYS || 14) + ' days without food before they starve.' : '') }; }
   /** traitChips(w, p, mode): the chips for traitsOf. mode 'card' = short names (My Pets cards, pet card pop-up). Tap or click one for its explainer. */
   function traitChips(w, p, mode, only) { var L = traitsOf(w, p); if (only) L = L.filter(function (t) { return t.id === only; }); return L.map(function (t) {
     return '<span class="chip trait trait-' + t.kind + '" role="button" tabindex="0" data-trait-tip="' + esc(t.tip) + '" title="' + esc(t.tip) + '" aria-label="' + esc(t.tip) + '">' + t.icon + ' ' + esc(mode === 'card' ? t.short : t.name) + '</span>'; }).join(''); }
