@@ -53,5 +53,13 @@ Options: `--as <player | address>`, `--sizes`, `--pages`, `--shard k/n`, `--max-
 `.github/workflows/sitetour.yml`: after every deploy that changed pages, scripts or styles (it first waits until the live site serves
 the new files, `wait-live.js`), every 6 hours, and by hand (Actions > sitetour > Run workflow, optional players / pages). Problems open
 one GitHub issue labelled `site-alert` (a comment when they change, at most every 6 hours otherwise) and a Telegram message to the
-`TELEGRAM_ALERT_CHAT_ID` chat; a clean tour closes the issue with an all clear (`alert.js`). Known, accepted findings go in `allow.txt`.
+`TELEGRAM_ALERT_CHAT_ID` chat; a clean tour closes the issue with an all clear (`alert.js`). Known, accepted findings go in `allow.txt`
+(a line is part of `where | kind | detail`, or `page.html | kind | words` for one page on every screen and player; say who owns the fix).
 A push to a branch that changes the robot runs a short tour (6 kinds of player, 7 pages, no alerts) to test the robot itself.
+
+The 14 jobs (2 screens x 7 players) share one CI lane, so a whole tour takes about 14 hours. A running tour is never cancelled (Dec 13
+2026: the timer and each deploy used to cancel it, and from Dec 8 to Dec 13 only one tour finished); a newer start waits its turn.
+
+What counts as "did something" after a press: a change on the page the page was not already making, a pop-up, a scroll, a new address, a
+new tab (`window.open`), or a sound the press started. A scene that came up on its own (an arrival, a wallet's moments on a first
+visit) is closed like a player would before the robot presses the button under it.
