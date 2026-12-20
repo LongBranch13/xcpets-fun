@@ -1,21 +1,55 @@
-# TEMPORARY probe (thread "Propose Counterparty changes"): removed before any PR. Read-only.
+# TEMPORARY (thread "Update the Start9 Counterparty node"): builds Counterparty Core 11.6.0:0 for Jake's Start9 from tmp-startos/.
+# Never merged. Output: a DRAFT release (visible to repo owners only) holding the .s9pk. Nothing is signed with any wallet key.
 name: cpprobe-tmp
 on:
   push:
     branches: [claude/project-thread-22m100]
-    paths: ['.github/workflows/cpprobe-tmp.yml']
-permissions: { contents: read }
+    paths: ['.github/workflows/cpprobe-tmp.yml', 'tmp-startos/**']
+permissions: { contents: write }
 jobs:
-  probe:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 40
     steps:
-      - run: |
-          node -e "
-          (async()=>{
-            for(const b of ['https://node.xcpets.fun/v2','https://api.counterparty.io:4000/v2','https://api.unspendablelabs.com:4000/v2']){
-              try{const j=await (await fetch(b+'/')).json();const r=j.result||{};console.log(b,'version',r.version,'height',r.counterparty_height,'backend',r.backend_height,'state',r.ledger_state,'protocol',JSON.stringify(r.protocol_status||null));}catch(e){console.log(b,'ERR',e.message)}
-              try{const j=await (await fetch(b+'/mempool/events/ASSET_DESTRUCTION?limit=1000')).json();console.log('  mempool destroys',(j.result||[]).length);}catch(e){console.log('  mempool ERR',e.message)}
-            }
-            try{const h=await (await fetch('https://node.xcpets.fun/xp/v1/health')).json();console.log('health', JSON.stringify(h).slice(0,1500));}catch(e){console.log('health ERR',e.message)}
-          })();"
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tmp-startos }
+      - name: Find start-cli
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          gh api "repos/Start9Labs/start-os/releases?per_page=30" --jq '.[] | "\(.tag_name) \(.published_at) \(.prerelease)"' | head -30
+          for t in v0.4.1 v0.4.1.0 0.4.1; do gh api "repos/Start9Labs/start-os/releases/tags/$t" --jq '.assets[].name' 2>/dev/null && echo "TAG=$t" >> $GITHUB_ENV && break; done
+      - name: Get start-cli
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          echo "tag $TAG"
+          gh api "repos/Start9Labs/start-os/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.browser_download_url)"' > assets.txt
+          cat assets.txt
+          url=$(grep -iE 'start-cli' assets.txt | grep -iE 'x86_64|amd64' | grep -iE 'linux|gnu|musl' | grep -viE 'sha|sig|\.asc' | head -1 | awk '{print $2}')
+          test -n "$url"
+          echo "$url"; curl -sSL -o cli.dl "$url"; file cli.dl
+          case "$url" in *.tar.gz|*.tgz) tar xzf cli.dl; f=$(find . -name 'start-cli' -type f | head -1);; *.deb) sudo dpkg -i cli.dl; f=$(command -v start-cli);; *) f=cli.dl;; esac
+          sudo install -m 755 "$f" /usr/local/bin/start-cli; start-cli --version || true
+      - name: Build the image
+        run: |
+          set -e
+          docker pull counterparty/counterparty:v11.6.0
+          docker image inspect counterparty/counterparty:v11.6.0 --format '{{index .RepoDigests 0}} {{.Config.Entrypoint}}'
+          docker build -t counterparty-modern-local:11.6.0-0 tmp-startos
+          docker run --rm --entrypoint sh counterparty-modern-local:11.6.0-0 -c 'cat /commit_env.sh; grep -n "issubset" $(python -c "import counterpartycore,os;print(os.path.dirname(counterpartycore.__file__))")/lib/parser/follow.py'
+      - name: Pack
+        run: |
+          set -e
+          cd tmp-startos
+          start-cli init-key || true
+          start-cli s9pk pack --arch x86_64 -o ../counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk . 2>&1 | tail -30
+          cd ..; ls -la *.s9pk; sha256sum *.s9pk
+          start-cli s9pk inspect counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk manifest 2>&1 | head -60 || true
+      - name: Draft release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          gh release create start9-counterparty-11.6.0-0 counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk --draft --target "$GITHUB_SHA" -R "$GITHUB_REPOSITORY" \
+            --title "Start9 package: Counterparty Core 11.6.0:0 (private draft)" --notes "Sideload as an Update of Counterparty Core on the Start9. Built from the official counterparty/counterparty:v11.6.0 image + the ZeroMQ check patch the 11.5.0:3 package carried."
+          gh release view start9-counterparty-11.6.0-0 -R "$GITHUB_REPOSITORY" --json url,assets --jq '.url, .assets[].name'
