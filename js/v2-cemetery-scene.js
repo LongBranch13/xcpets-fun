@@ -323,6 +323,22 @@
   function resTitle(w, V, z, b) { var Z = w.byId[z], r = Z && V.cemResInfo ? V.cemResInfo(w, Z, b) : null, n = r ? r.pets.length + r.gear.length : 0, nm = Z && Z.name ? Z.name + ' #' + z : '#' + z;
     if (!r) return '😇 Resurrection of ' + nm; if (V.oneSacOn && V.oneSacOn(b)) return '😇 Resurrection of ' + nm + ' · ' + (r.points | 0) + ' halo points · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever'; return '😇 Resurrection of ' + nm + ' · ' + Math.round((r.chance || 0) * 100) + '% chance · win: a God for good · miss: it turns to dust forever · its ' + n.toLocaleString('en-US') + ' halo piece' + (n === 1 ? ' is' : 's are') + ' used up either way'; }
   function zstate(v) { return v.mfed ? ['cured', 'CURED'] : v.feral ? ['feral', 'FERAL'] : v.hungerLeft <= 144 ? ['hungry', 'HUNGRY'] : ['fed', 'FED']; }
+  /* keptSafeAny(w, me, b, V): does this wallet keep a Mythic safe from unleashes? Asked once per world, wallet and block (Dec 15 2026): every feral
+   * zombie card asked it again over the whole wallet, so 'My zombies' for a 100,000-pet wallet walked it once per card. */
+  var ksMemo = { w: null, me: null, b: null, v: false };
+  function keptSafeAny(w, me, b, V) { if (ksMemo.w === w && ksMemo.me === me && ksMemo.b === b && ksMemo.st === V2Own.stamp(w, me)) return ksMemo.v;
+    var v = V2Own.ownerPets(w, me).some(function (q) { return q.owner === me && q.mgSafe === me && V.mgEdibleWhy(w, q, me, b) === 'kept safe by you'; });
+    ksMemo = { w: w, me: me, b: b, st: V2Own.stamp(w, me), v: v }; return v; }
+  /* mg-view-once (Dec 13 2026, wallet ladder giant: cemetery load blocked 2,016 -> 3,378 / 4,840 / 4,916 ms with no page change, as more of
+   * the 100,000-pet wallet's zombies turned FERAL). V.mgView on a feral zombie walks every pet twice (mgEdible + mgPickable, a liveAt per
+   * Mythic), and the My zombies door built every card again on each repaint while the page loads (index, zombies, living pets, art, guide,
+   * new block). One answer per zombie is kept for the same world, block, pet count and wallet; a new block or new pets ask again. */
+  var MGV = /** @type {{ w: any, b: number, n: number, me: any, m: Object<string, any> }} */ ({ w: null, b: 0, n: -1, me: null, m: {} });
+  /** @param {any} V @param {any} w @param {any} p @param {number} b @param {any} ME */
+  function mgViewOnce(V, w, p, b, ME) { var n = w && w.pets ? w.pets.length : -1;
+    if (MGV.w !== w || MGV.b !== b || MGV.n !== n || MGV.me !== ME) MGV = { w: w, b: b, n: n, me: ME, m: {} };
+    if (!Object.prototype.hasOwnProperty.call(MGV.m, p.id)) { var mv = null; try { mv = V.mgView(w, p, b); } catch (e) { mv = null; } MGV.m[p.id] = mv; }
+    return MGV.m[p.id]; }
   function zcardHtml(o, p) { var w = o.w, b = o.b, V = o.V, R = o.R, ME = o.ME, on = o.on, fmt = o.fmt, sa = o.sa, CE = V.CEM || {};
     var v = V.cemView(w, p, b), mine = ME && p.owner === ME, res = v.res || { points: 0, chance: 0 }, PTS = CE.POINTS || [1, 3, 10, 33], st0 = zstate(v), min = res.min || CE.RES_MIN || 25, per = V.cemRunsOn && V.cemRunsOn(b) ? 'pet' : 'burn';
     var FER = CE.FERAL || 432, CRU = CE.CRUMBLE || 432, food = v.mfed ? 100 : v.feral ? Math.round(100 * Math.max(0, v.crumbleIn) / CRU) : Math.round(100 * Math.max(0, v.hungerLeft) / FER);
@@ -348,14 +364,14 @@
         why = '<b>' + Math.round(res.chance * 100) + '% chance.</b> Win: it lives again as a God, for good. Miss: it turns to dust. ' + (cl || 'More halo points, better odds.') + (p.mgDead && window.V2MgRoad ? '<br>⚠️ ' + V2MgRoad.riskLine(p) : ''); }
       else { acts = one ? (v.mfed ? '' : feed(true)) : halo(true) + (v.mfed ? '' : feed(false)); why = (min - res.points) + ' more halo point' + (min - res.points === 1 ? '' : 's') + ' to try a Resurrection: a Rare gives ' + PTS[2] + ', a Legendary ' + PTS[3] + '.'; } }
     /* cem-unleash: the Mythic God path on the card. The burn itself stays on the zombie's My Pets card, which holds the live-tip safety checks. */
-    if (on && mine && V.mgView && !v.mfed) { var mv = null; try { mv = V.mgView(w, p, b); } catch (e) { mv = null; }
+    if (on && mine && V.mgView && !v.mfed) { var mv = mgViewOnce(V, w, p, b, ME);
       if (mv && mv.unleash) why += '<br>💜 <b>Unleashed:</b> it eats one of your Mythics in ' + tm(mv.unleash.left) + '.';
       /* mg-fast-world: without w.cem.mg this page cannot see a pending unleash or the 30-day wallet gap, so it must not
        * offer the burn (the rules would reject it and the XCPETS would be spent for nothing). */
       /* Evan, Dec 11 2026: mgView gives a Mythic zombie no unleashWhy (it is never on the unleash road), so '!unleashWhy' alone
        * offered Unleash on his feral Mythic zombie #12404; the rules refuse it ('a Mythic zombie never unleashes'). */
       else if (mv && mv.mythicZombie && v.feral) why += '<br>🧟 <b>Feral:</b> a Mythic zombie never unleashes, and other players can hunt it now. Feed it, or try the Resurrection before it crumbles.';
-      else if (mv && !mv.mythicZombie && !mv.fed && v.feral && (!mv.unleashWhy || (/no Mythic it could eat/.test(mv.unleashWhy) && V.mgSafeOn && V.mgSafeOn(b) && V2Own.ownerPets(w, ME).some(function (q) { return q.owner === ME && q.mgSafe === ME && V.mgEdibleWhy(w, q, ME, b) === 'kept safe by you'; }))) && !(window.V2MgRoad && !V2MgRoad.mgReady(w))) { acts += '<a class="btn ghost cv2-small cv2-violet" href="play.html#act-unleash-' + p.id + '" title="It eats one of your Mythics held 30 days, is cured for good, and the Mythic leaves a violet grave you can raise into a Mythic God. ' + (V.mgSafeOn && V.mgSafeOn(b) ? 'Tick 🛡️ Safe on the Mythics you want to keep.' : 'Once every 30 days.') + ' Opens the Unleash check on Play.">💜 Unleash on a Mythic</a>'; } }
+      else if (mv && !mv.mythicZombie && !mv.fed && v.feral && (!mv.unleashWhy || (/no Mythic it could eat/.test(mv.unleashWhy) && V.mgSafeOn && V.mgSafeOn(b) && keptSafeAny(w, ME, b, V))) && !(window.V2MgRoad && !V2MgRoad.mgReady(w))) { acts += '<a class="btn ghost cv2-small cv2-violet" href="play.html#act-unleash-' + p.id + '" title="It eats one of your Mythics held 30 days, is cured for good, and the Mythic leaves a violet grave you can raise into a Mythic God. ' + (V.mgSafeOn && V.mgSafeOn(b) ? 'Tick 🛡️ Safe on the Mythics you want to keep.' : 'Once every 30 days.') + ' Opens the Unleash check on Play.">💜 Unleash on a Mythic</a>'; } }
     else if (on && !mine) {
       if (ME && v.feral && !v.mfed) { acts = '<button type="button" class="btn cv2-red" data-hunt="' + p.id + '">⚔️ Hunt it <small>' + fmt(V.cemCost(w, 'hunt', b)) + '</small></button>'; why = '<b>Feral:</b> win the fight and this zombie is yours.'; }
       else why = v.mfed ? 'Cured by a Mythic meal: it can never be hunted.' : v.feral ? 'Feral: connect a wallet to hunt it.' : 'Fed, so it can’t be hunted. It goes feral in ' + tm(v.hungerLeft) + ' unless its owner feeds it.'; }
@@ -452,6 +468,13 @@
     function syncWorld() { var nw = ctx.M && ctx.M.world ? ctx.M.world() : null; if (nw) { w = nw; ctx.w = nw; } return w; }
     function myLiving() { return ME ? V2Own.living(w, ME, { zombies: false }) : []; }
     function huntWait() { syncWorld(); if (!(window.xcpLivingFill && window.xcpRestDone)) return false; return !xcpRestDone(w) || !!(window.xcpDiscardMiss && xcpDiscardMiss(ME).length); }
+    /* zombie-pages (Dec 13 2026, wallet ladder giant: My zombies drew all ~50 of a 100,000-pet wallet's zombies at once, 3,054 elements,
+     * 130 canvases and 177 running animations against a budget of 150; each card also gets a pixel gravestone painted behind it by
+     * js/zgrave-preview.js). A door now draws ZPER cards (the most urgent first: feral, then the nearest to crumbling) and a
+     * "Show more" button adds the next ZPER. A repaint that would draw the same cards leaves them in place (no new canvases). */
+    var ZPER = 12, zShow = /** @type {Object<string, number>} */ ({ mine: ZPER, hunt: ZPER }), zHtml = /** @type {string | null} */ (null);
+    /** @param {string} k @param {number} shown @param {number} all */
+    function zMore(k, shown, all) { var left = all - shown; return left > 0 ? '<p class="cv2-zmore"><button type="button" class="btn ghost cv2-small" data-zmore="' + k + '">Show ' + fmt(Math.min(ZPER, left)) + ' more <small>(' + fmt(left) + ' not shown)</small></button></p>' : ''; }
     function zcard(p) { return zcardHtml({ w: w, b: b, V: V, R: R, ME: ME, on: on, fmt: fmt, sa: sa }, p); } /* pet-page-zombies: the card is module level (zcardHtml) so pet.html shows the same one */
     /* cem-doors (Nov 22 2026, Jake: "all the workings there need to be more intuitive"): four doors, one job each. Raise = the grave finder,
      * My zombies = yours (most urgent first), Hunt = other players' FERAL zombies (the only ones a hunt can take), Gods = brought back.
@@ -507,20 +530,21 @@
       nextCard(mine);
       ['cemFinder', 'cemPagerTop', 'cemPager', 'tombs', 'cemDetail', 'cemResume'].forEach(function (id) { var el = $(id); if (el) el.classList.toggle('cv2-off', door !== 'raise'); }); zs.classList.toggle('cv2-off', door === 'raise'); /* a class, not [hidden]: .tombs and the finder set display */
       var rule = '<p class="small muted">A zombie needs a meal every ' + tm(CE.FERAL || 432) + '. Without one it goes FERAL: anyone can hunt it, and ' + tm(CE.CRUMBLE || 432) + ' later it crumbles back into a grave.</p>', list = [], html = '';
-      if (door === 'mine') { list = mine; html = '<h3>🧟 My zombies <span class="small muted">(' + fmt(mine.length) + ')</span></h3>' + rule + (mine.length ? '<div class="tombs">' + mine.map(zcard).join('') + '</div>' : '<p class="cv2-empty">' + (ME ? 'No zombies yet. Open <button type="button" class="linkish" data-door="raise">🕯️ Raise</button>, pick a grave and sacrifice a pet from your Discard pile.' : 'Connect XCP Wallet to see your zombies.') + '</p>'); }
+      if (door === 'mine') { list = mine.slice(0, zShow.mine); html = '<h3>🧟 My zombies <span class="small muted">(' + fmt(mine.length) + ')</span></h3>' + rule + (mine.length ? '<div class="tombs">' + list.map(zcard).join('') + '</div>' + zMore('mine', list.length, mine.length) : '<p class="cv2-empty">' + (ME ? 'No zombies yet. Open <button type="button" class="linkish" data-door="raise">🕯️ Raise</button>, pick a grave and sacrifice a pet from your Discard pile.' : 'Connect XCP Wallet to see your zombies.') + '</p>'); }
       else if (door === 'hunt') { list = prey.concat(calm); html = '<h3>⚔️ Hunt <span class="small muted">(' + fmt(prey.length) + ' feral)</span></h3><p class="small">Only a FERAL (starving) zombie can be hunted. Pick your fighter: win and the zombie is yours' + (V.huntRulesOn && V.huntRulesOn(b) ? '' : '') + ', plus a saved Pepe Wheel spin once a day. Lose and your pet gets a black eye.</p>' +
           (top.length ? '<p class="small cv2-hunters">' + art('hunter', 16) + ' <b>Zombie Hunters:</b> ' + top.map(function (a) { return esc(sa(a)) + (a === ME ? ' (you)' : '') + ' · ' + HB[a]; }).join(' · ') + '</p>' : '') +
-          (prey.length ? '<div class="tombs">' + prey.map(zcard).join('') + '</div>' : '<p class="cv2-empty">No feral zombies right now. Check back: any zombie that misses its meal for ' + tm(CE.FERAL || 432) + ' turns feral.</p>') +
-          (calm.length ? '<details class="cv2-calm" id="cemCalm"><summary>Other players’ zombies that are fed (' + fmt(calm.length) + '): can’t be hunted yet</summary><div class="tombs"></div></details>' : ''); list = prey; }
+          (prey.length ? '<div class="tombs">' + prey.slice(0, zShow.hunt).map(zcard).join('') + '</div>' + zMore('hunt', Math.min(prey.length, zShow.hunt), prey.length) : '<p class="cv2-empty">No feral zombies right now. Check back: any zombie that misses its meal for ' + tm(CE.FERAL || 432) + ' turns feral.</p>') +
+          (calm.length ? '<details class="cv2-calm" id="cemCalm"><summary>Other players’ zombies that are fed (' + fmt(calm.length) + '): can’t be hunted yet</summary><div class="tombs"></div></details>' : ''); list = prey.slice(0, zShow.hunt); }
       else if (door === 'gods') { html = '<h3>' + art('halo', 16) + ' Gods: brought back <span class="small muted">(' + fmt(H.length) + ')</span></h3><p class="small muted">A zombie that wins its Resurrection lives again with a halo, for good (power ceiling ' + CE.CAP_RES + ' times). Gods only breed with other Gods. A miss turns the zombie to dust.</p>' +
           (H.length ? '<div class="cv2-halos">' + H.slice(0, 60).map(function (p) { return '<a class="cv2-halo" href="pet.html?id=' + p.id + '">' + art('halo', 12) + ' ' + esc(p.name || '#' + p.id) + ' <span class="muted">#' + p.id + ' · block ' + fmt(p.resurrected.block) + (ME && p.owner === ME ? ' · yours' : '') + '</span></a>'; }).join('') + '</div>' : '<p class="cv2-empty">No Gods yet. Be the first.</p>') +
           '<p><a class="btn ghost cem-pantheon" href="pantheon.html">🌕 The Pantheon: 21 seats for 21 Mythic Gods</a></p>'; }
-      zs.innerHTML = html;
+      if (html === zHtml) return; zHtml = html; zs.innerHTML = html;
       /* hunt-fast (Nov 24 2026): the fed zombies other players own are drawn only when that fold is opened (each card is a full zombie check) */
       var cd = $('cemCalm'); if (cd) cd.addEventListener('toggle', function () { if (!cd.open || cd._done) return; cd._done = 1; var box = cd.querySelector('.tombs'); box.innerHTML = calm.map(zcard).join('');
         calm.forEach(function (p) { var c = box.querySelector('canvas[data-z="' + p.id + '"]'); if (c && p.art && R.lazy) R.lazy(c, function () { return R.framesWith(p.art, Math.max(5, p.stage), []); }, true); }); });
       list.forEach(function (p) { var c = zs.querySelector('canvas[data-z="' + p.id + '"]'); if (c && p.art && R.lazy) R.lazy(c, function () { return R.framesWith(p.art, Math.max(5, p.stage), []); }, true); }); }
     zs.addEventListener('click', function (e) { var t = e.target.closest('[data-door]'); if (t) setDoor(t.getAttribute('data-door'), true);
+      var zm = /** @type {any} */ (e.target).closest('[data-zmore]'); if (zm) { var zk = zm.getAttribute('data-zmore'); zShow[zk] = (zShow[zk] || ZPER) + ZPER; zombies(); }
       var sc = e.target.closest('[data-zsac]'); if (sc) { var zid = +sc.getAttribute('data-z'), kind = sc.getAttribute('data-zsac'); sacJs(function () { syncWorld(); if (window.V2CemSacrifice) V2CemSacrifice.open({ kind: kind, z: zid, w: w, V: V, R: R, ME: ME, b: b, send: function (L, title) { go(L, title); } }); }); } });
     /* cemetery-handoff (Nov 1 2026): zombie meal / Resurrection pledge / Resurrection / hunt are signed right here (V2CemeteryAltar.sendPlans, same
      * send guard as play.html) instead of a redirect to play.html#cem-...; the old link stays only as a fallback if the altar file fails to load */

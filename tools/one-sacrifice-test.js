@@ -18,14 +18,19 @@ const hex = s => Buffer.from(s, 'utf8').toString('hex');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot.json'), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
-const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
+const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round((amt || 0) * 1e8) || 1, tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const b32 = n => n.toString(32).toUpperCase();
 V._setOneSacActivation(null);
-let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* Dec 13 2026 (red once on Dec 12 under the saleend price weather at 979,747): every meal here is priced once (cost at nb) and the burns land at
+ * nb .. nb + 4, so a Fire Sale ending (or its grace, or a halving) inside them left the 5-pet meal "below cost" at the check before signing.
+ * T0 = LP.calm: no sale, grace or halving from T0 to T0 + 6; the world is replayed to T0 and the scenario burns from T0 + 1. */
+const T0 = LP.calm(V, wTip, tip, 6), nb = T0 + 1;
+let w0 = T0 > tip ? run([], T0) : wTip; wTip = null;
 const live = p => p && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb + 1));
 const zs = w0.pets.filter(p => live(p) && !p.zombie.mfed && !V.isMythicZ(p) && !V.mgPending(w0, p.id)); /* Dec 5 2026: Evan's #156431 was unleashed and ate a Mythic at 978,897 (cured) */
 const held = zs.filter(p => p.zombie.rpl && p.zombie.rpl.length).sort((a, b) => b.zombie.rpl.length - a.zombie.rpl.length)[0];
@@ -40,9 +45,9 @@ const feedTag = (k, c) => 'pet:' + k + ':' + b32(zid) + ':' + c;
 /* UNLEASHED (Dec 5 2026, the real case: #156431's meal passed the check at the tip, then the Mythic meal sweep cured it before the meal
  * landed): while an unleash waits, the check before signing refuses meals, pledges and the Resurrection. A real waiting unleash if the chain
  * has one, else one added to this world for the check. */
-{ V._setOneSacActivation(nb); const real = w0.pets.find(p => live(p) && V.mgPending(w0, p.id)), uz = real || fresh, M = w0.cem.mg, fake = !real && M ? { n: M.unleash.length + 1, block: tip, src: uz.owner, zombie: uz.id, mealAt: nb + 5, status: 'waiting', pool: [] } : null;
+{ V._setOneSacActivation(nb); const real = w0.pets.find(p => live(p) && V.mgPending(w0, p.id)), uz = real || fresh, M = w0.cem.mg, fake = !real && M ? { n: M.unleash.length + 1, block: T0, src: uz.owner, zombie: uz.id, mealAt: nb + 5, status: 'waiting', pool: [] } : null;
   if (fake) M.unleash.push(fake);
-  const y = V.sendBlock(w0, { tag: 'pet:zr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '', yr = V.sendBlock(w0, { tag: 'pet:rr:' + b32(uz.id) + ':L1', amount: cost }, tip, { me: uz.owner }) || '';
+  const y = V.sendBlock(w0, { tag: 'pet:zr:' + b32(uz.id) + ':L1', amount: cost }, T0, { me: uz.owner }) || '', yr = V.sendBlock(w0, { tag: 'pet:rr:' + b32(uz.id) + ':L1', amount: cost }, T0, { me: uz.owner }) || '';
   ok(/is unleashed/.test(y) && /is unleashed/.test(yr), 'an unleashed zombie' + (real ? ' (#' + uz.id + ', on the chain)' : ' (#' + uz.id + ', unleash added here)') + ': meals and pledges are refused before signing (' + y + ')');
   if (fake) M.unleash.pop(); V._setOneSacActivation(null); }
 w0 = null;
@@ -62,7 +67,7 @@ ok(Z.zombie.halo === 99, 'halo bar = 3 Legendaries = 99 points (' + Z.zombie.hal
 ok(Z.zombie.fedAt === nb + 1, 'the halo sacrifice refilled hunger too');
 ok(V.cemResInfo(w, Z, nb + 2).points === 99 && Math.abs(V.cemResInfo(w, Z, nb + 2).chance - (0.05 + 0.6 * 0.99)) < 1e-4, 'odds in a straight line: 99 points = ' + V.cemResInfo(w, Z, nb + 2).chance);
 if (held) { const h = w.byId[held.id]; const hl = w.log.filter(e => e.kind === 'halo' && e.petId === held.id).map(e => e.msg).join(' | '); console.log('     ' + hl);
-  ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts + (h.zombie.haloLost || 0)) && (h.zombie.haloLost || 0) > 0, 'pets lost while held (starved, taken by another Resurrection) count: ' + (h.zombie.haloLost || 0) + ' points; ' + 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
+  ok(h.zombie.rpl.length === 0 && h.zombie.halo === Math.min(100, heldPts + (h.zombie.haloLost || 0)) && (heldOk < held.zombie.rpl.length ? (h.zombie.haloLost || 0) > 0 : !(h.zombie.haloLost > 0)), /* Dec 20 2026 (aged: #218469's 4 pledges are all still valid): lost points only when a held pledge was really lost */ 'pets lost while held (starved, taken by another Resurrection) count: ' + (h.zombie.haloLost || 0) + ' points; ' + 'gate: #' + held.id + ' pledges (' + heldOk + ' of ' + heldIds.length + ' still valid, ' + heldPts + ' points) became ' + h.zombie.halo + ' halo points');
   const used = heldIds.filter(id => w.byId[id] && w.byId[id].usedUp === 'halo of #' + held.id).length; ok(used <= heldOk, 'gate: ' + used + ' still-valid pledged pets used up (rarest first, only up to the bar)'); }
 if (cured) { const c = w.byId[cured.id]; ok(c.zombie.rpl.length === 0 && curedIds.every(id => w.byId[id] && !w.byId[id].released), 'gate: cured #' + cured.id + ' handed all ' + curedIds.length + ' pledges back' + (function () { const bad = curedIds.filter(id => !(w.byId[id] && !w.byId[id].released)); return bad.length ? ' (not back: ' + bad.map(id => '#' + id + (w.byId[id] ? ' released ' + w.byId[id].released + ' used ' + w.byId[id].usedUp + ' dead ' + w.byId[id].dead : ' gone')).join(', ') + ')' : ''; })()); }
 const nb2 = nb + 2, fill = { tag: feedTag('zr', 'L1'), amount: cost }, waste = { tag: feedTag('zr', 'L5'), amount: 5 * cost };

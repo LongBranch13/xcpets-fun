@@ -79,7 +79,10 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: stuck.get });
   chk('second sighting: one alert to the alert chat', r.alert && sent.length === 1 && /XCPETS burns/.test(sent[0]), sent);
   const w0 = writes.length; t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: stuck.get });
-  chk('still stuck: no repeat alert and no KV write', !r.alert && sent.length === 1 && writes.length === w0, { r, writes: writes.length - w0 });
+  chk('still stuck: no repeat alert, no false all clear', !r.alert && !r.clear && sent.length === 1, { r, sent });
+  chk('the alert says it is told once', /Told once/.test(sent[0]), sent[0]);
+  { const w2 = writes.length; for (let i = 0; i < 5; i++) { t += EVERY_MS; await burnWatch(env, tg, t, { store, get: stuck.get }); }
+    chk('told burns still waiting: no KV write after going quiet', writes.length === w2, writes.length - w2); }
   /* Dec 3 2026 replay audit (B4): a failed read is never an all clear */
   const dark = { get: async () => { throw new Error('down'); } };
   t += EVERY_MS; r = await burnWatch(env, tg, t, { store, get: dark.get });
@@ -93,6 +96,32 @@ const busyRows = (tip, gapTo) => { const r = []; for (let b = tip - 144; b <= (g
   chk('burns confirm again: an all clear', r.clear && /normally again/.test(sent[sent.length - 1]), sent);
   const w1 = writes.length; for (let i = 0; i < 20; i++) { t += EVERY_MS; await burnWatch(env, tg, t, { store, get: fine.get }); }
   chk('a quiet healthy day writes KV 0 times', writes.length === w1, writes.length - w1);
+
+  /* Dec 16 2026 (Jake: "Can we forget about this 1 low fee transaction"): one burn at 0.11 sat/vB waited 290 h and the watch repeated it
+   * every 3 hours for 61 hours. Told once, then never again; it must not hide a new problem. */
+  { _resetMemory(); const kv2 = {}, sent2 = [], st2 = { get: async k => kv2[k] || null, put: async (k, v) => { kv2[k] = v; } };
+    const tg2 = async (e, m, b) => { sent2.push(b.text); return { ok: true }; };
+    const OLD = 'f'.repeat(64);
+    const one = (extra, rows) => chain({ waiting: [{ tx: OLD, age: 266 * 60, rate: 0.11 }].concat(extra || []), rows: rows || busyRows(TIP) });
+    let t2 = NOW; for (let i = 0; i < 2; i++, t2 += EVERY_MS) await burnWatch(env, tg2, t2, { store: st2, get: one().get, force: true });
+    chk('one burn stuck 266 h: one alert', sent2.length === 1 && /1 player burn/.test(sent2[0]), sent2);
+    for (let i = 0; i < 6 * 61; i++, t2 += EVERY_MS) await burnWatch(env, tg2, t2, { store: st2, get: one().get, force: true });
+    chk('61 more hours of the same burn: no reminder, no all clear', sent2.length === 1, sent2.slice(1));
+    let r2 = await burnWatch(env, tg2, t2, { store: st2, get: one([], busyRows(TIP, TIP - 9)).get, force: true }); t2 += EVERY_MS;
+    r2 = await burnWatch(env, tg2, t2, { store: st2, get: one([], busyRows(TIP, TIP - 9)).get, force: true }); t2 += EVERY_MS;
+    chk('a told burn never hides burns stopping ("quiet" still alerts)', r2.alert && /No XCPETS burn has confirmed/.test(sent2[sent2.length - 1]), { r2, sent2 });
+    await burnWatch(env, tg2, t2, { store: st2, get: one().get, force: true }); t2 += EVERY_MS;
+    const fresh = [{ tx: 'a'.repeat(64), age: 95, rate: 0.2 }, { tx: 'b'.repeat(64), age: 100, rate: 0.2 }], n0 = sent2.length;
+    for (let i = 0; i < 2; i++, t2 += EVERY_MS) await burnWatch(env, tg2, t2, { store: st2, get: one(fresh).get, force: true });
+    chk('two NEW stuck burns alert, counted without the told one', sent2.length === n0 + 1 && /2 player burns/.test(sent2[sent2.length - 1]), sent2.slice(n0));
+    await burnWatch(env, tg2, t2, { store: st2, get: chain({ waiting: [], rows: busyRows(TIP) }).get, force: true }); t2 += EVERY_MS;
+    chk('told burns leave the list once they leave the mempool', Object.keys(JSON.parse(kv2['bw:state']).known || {}).length === 0, kv2['bw:state']); }
+  /* the alert already out when this shipped (state written by the old code, no 'known' list) goes quiet at once */
+  { _resetMemory(); const OLD = 'e'.repeat(64), sent3 = [];
+    const kv3 = { 'bw:state': JSON.stringify({ at: 0, bad: 'stuck', seen: 2, since: NOW - 61 * 3600000, alertedAt: NOW - 3600000, alerted: true }) };
+    const st3 = { get: async k => kv3[k] || null, put: async (k, v) => { kv3[k] = v; } }, tg3 = async (e, m, b) => { sent3.push(b.text); return { ok: true }; };
+    let t3 = NOW; for (let i = 0; i < 40; i++, t3 += EVERY_MS) await burnWatch(env, tg3, t3, { store: st3, get: chain({ waiting: [{ tx: OLD, age: 290 * 60, rate: 0.11 }], rows: busyRows(TIP) }).get, force: true });
+    chk('the stuck alert already out when this shipped stops repeating, with no false all clear', sent3.length === 0, sent3); }
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL ' + (e && e.stack || e)); process.exit(1); });

@@ -54,7 +54,8 @@ ok(V.warOn(nb) && !V.warOn(nb - 1), 'gate on at ' + nb);
 ok(V.warLock(w0, S1) === 'L' && V.warRank(w0, S1).k === 'champion' && V.warRank(w0, S1).n === 25, 'Star-Lord Kek is locked to the Light: Champion x25');
 const K1 = keks.find(p => p.owner === DA);
 ok(V.warLock(w0, K1) === 'D' && V.warRank(w0, K1).champ, 'Lord Kek is locked to the Doom: Champion x25');
-const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community);
+/* a plain zombie: a zombie Lord Kek or a Fallen God is a Doom Champion instead (main red Dec 16: #31256 ranked Champion) */
+const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community && p.species !== 'kek' && !V.warFallen(w0, p));
 if (zomb) ok(V.warLock(w0, zomb) === 'D' && V.warRank(w0, zomb).n === (zomb.mgDead ? 10 : 5), 'zombie #' + zomb.id + ': locked to the Doom, ' + V.warRank(w0, zomb).label);
 const god = w0.pets.find(p => p.mythicGod && !p.community && V.warFit(w0, p, p.owner, last) && !V.warFallen(w0, p));
 if (god) ok(V.warLock(w0, god) === 'L' && V.warRank(w0, god).k === 'hero', 'Mythic God #' + god.id + ' is locked to the Light: Hero x5');

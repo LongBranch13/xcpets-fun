@@ -400,7 +400,7 @@ export function dripText(d) {
    so the group never saw the game breathe. One post an hour adds them up instead. Its own lane (not the 8-a-day small-news cap), one per
    CT hour, skipped when the hour had no burns at all. Never a wallet address; Mythics are a COUNT, never "a new Mythic" post. */
 export const SWAMP_HOURS = [8, 23]; /* first and last CT hour */
-const SWAMP_CLOSERS = ["The swamp never sleeps. \u{1F438}", "Other games are coping. \u{1F5FF}", "The chain remembers who showed up. \u{1F440}", "Built different, every block. \u{1F4AA}", "Some of what happened this hour nobody has noticed yet. \u{1F92B}", "Feed your pets. Or don't, and meet them again later. \u{1F47B}"];
+const SWAMP_CLOSERS = ["The swamp never sleeps. \u{1F438}", "Other games are coping. \u{1F5FF}", "The chain remembers who showed up. \u{1F440}", "Built different, every block. \u{1F4AA}", "Some of what happened out there nobody has noticed yet. \u{1F92B}", "Feed your pets. Or don't, and meet them again later. \u{1F47B}"];
 /** swampReport(d): d = { lo, hi (blocks), rows (boot.json rows), P (pets.json), W (loadWorld), log (99903 log), raids (summary.raids), bosses, label }.
     Returns { text, photoId } or null for a dead hour. */
 export function swampReport(d) {
@@ -419,7 +419,7 @@ export function swampReport(d) {
   const t = logTally(d.log || [], lo, hi), fights = W ? (W.fights || []).filter((f) => inR(f.block)) : [];
   if (fights.length) { const f = fights[fights.length - 1], nm = (id) => { const r = P && rowById(P, id); return (r ? r[1] + " " : "") + "#" + id; }; L.push("\u{1F94A} " + pl(fights.length, "fight") + (fights.length > 1 ? ". Last one: " : ": ") + nm(f.winner) + " beat " + nm(f.loser)); }
   const R = (d.raids || []).filter((r) => r && r.killBlock == null && !r.settled && r.result !== "escaped" && hi >= r.open && hi <= r.end).pop();
-  if (R && R.hp) L.push("\u2694\uFE0F " + ((d.bosses || {})[R.boss] || "The raid boss") + ": " + Math.max(1, Math.ceil(R.left / R.hp * 100)) + "% HP left" + (t.raids ? " after " + pl(t.raids, "hit") + " this hour" : "") + ", " + fmt(R.end - hi + 1) + " blocks to kill it");
+  if (R && R.hp) L.push("\u2694\uFE0F " + ((d.bosses || {})[R.boss] || "The raid boss") + ": " + Math.max(1, Math.ceil(R.left / R.hp * 100)) + "% HP left" + (t.raids ? " after " + pl(t.raids, "hit") + (d.since || " this hour") : "") + ", " + fmt(R.end - hi + 1) + " blocks to kill it");
   const grave = [[t.raised, "rose as a zombie", "rose as zombies"], [t.eaten, "got eaten", "got eaten"], [t.back, "came back to life", "came back to life"], [t.gods, "rose as a GOD", "rose as GODS"]].filter((x) => x[0]).map((x) => fmt(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]));
   if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const busy = [[t.grind, "pet ground", "pets ground"], [t.spins, "gear spin"], [t.quests, "quest"], [t.dips, "pool dip"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
@@ -449,7 +449,13 @@ export function withMeme(it, M, mood, st) {
   if (st) st.mm = (st.mm || []).concat([m.file]).slice(-40);
   return Object.assign(it, { photo: m.url, meme: m.file });
 }
-function swampDue(st, nowMs) { const p = ctParts(nowMs); if (p.h < SWAMP_HOURS[0] || p.h > SWAMP_HOURS[1]) return null; const key = "swamp:" + p.date + ":" + p.h; return (st.swamp || {}).last === key ? null : { key, label: (p.h % 12 || 12) + " " + (p.h < 12 ? "AM" : "PM") + " CT" }; }
+/* Which CT hours get a Swamp Report: auto-config.json "swamp_hours_ct" (Dec 16 2026, Jake: "HatchBot is posting too much"), else every
+   hour from SWAMP_HOURS[0] to SWAMP_HOURS[1]. gapH = hours since the slot before, so a 3-hourly report adds up 3 hours of blocks. */
+export function swampSlots(hours) { const ok = Array.isArray(hours) ? hours.map(Number).filter((h) => h >= 0 && h <= 23).sort((a, b) => a - b) : [];
+  if (ok.length) return ok; const all = []; for (let h = SWAMP_HOURS[0]; h <= SWAMP_HOURS[1]; h++) all.push(h); return all; }
+export function swampDue(st, nowMs, hours) { const p = ctParts(nowMs), S = swampSlots(hours), i = S.indexOf(p.h); if (i < 0) return null;
+  const key = "swamp:" + p.date + ":" + p.h, gapH = S.length === 1 ? 24 : i > 0 ? S[i] - S[i - 1] : S[0] + 24 - S[S.length - 1];
+  return (st.swamp || {}).last === key ? null : { key, gapH, label: (p.h % 12 || 12) + " " + (p.h < 12 ? "AM" : "PM") + " CT" }; }
 export function routinePosts(P, W, st, C, nowMs, force, boot) {
   const R = C.routines || {}, t = ctParts(nowMs), out = [];
   st.rt = st.rt || { sent: {}, perDay: {}, last: {} };
@@ -781,12 +787,12 @@ export async function watch(st, C, nowMs, opt) {
   }
   /* Swamp Report: its own lane (out.swamp), sent by autoTick right away, never through the small-news queue */
   if (C.swamp === true && P && W) {
-    const due = swampDue(st, nowMs);
+    const due = swampDue(st, nowMs, C.swamp_hours_ct);
     if (due) try {
-      const boot = await getJson(SITE + "/api/boot.json", 60), tip = Math.min(P.tip, +boot.tip || P.tip), lo = Math.max((st.swamp || {}).tip || 0, tip - 12);
+      const boot = await getJson(SITE + "/api/boot.json", 60), tip = Math.min(P.tip, +boot.tip || P.tip), lo = Math.max((st.swamp || {}).tip || 0, tip - 12 * Math.min(due.gapH || 1, 12));
       st.swamp = { last: due.key, tip: Math.max(tip, (st.swamp || {}).tip || 0) };
       if (tip > lo) { const rlog = await loadRecentLog(W); let raids = []; try { raids = (await getJson(W.folder + "view/summary.json", 60)).raids || []; } catch (e) { }
-        const r = swampReport({ lo, hi: tip, rows: boot.rows, P, W, log: rlog ? rlog.log : [], raids, bosses: (opt.fastNames || {}).bosses, label: due.label, cmName: cmName(meta, W) });
+        const r = swampReport({ lo, hi: tip, rows: boot.rows, P, W, log: rlog ? rlog.log : [], raids, bosses: (opt.fastNames || {}).bosses, label: due.label, since: (due.gapH || 1) > 1 ? " since the last report" : " this hour", cmName: cmName(meta, W) });
         if (r) out.swamp = withMeme(Object.assign({ type: "swamp", keys: [due.key] }, r), opt.memes, r.mood, st); else out.swampQuiet = due.key; }
     } catch (e) { out.swampError = String(e && e.message || e); }
   }
