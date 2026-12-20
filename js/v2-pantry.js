@@ -47,7 +47,11 @@
    * starved, and nothing said so. offList(c, I): this wallet's pets that starve unless fed (V2Own.riskList: never a discarded pet), the Pantry
    * could feed (canEat), and that are not on the list or marked to go on. One line + the button that opens the picker on them. */
   function offList(c, I) { var O = window.V2Own; if (!O || !O.riskList || !(I.bal > 0)) return []; var on = new Set(I.ids), out = [];
-    O.riskList(c.w, c.me).forEach(function (p) { if (!on.has(p.id) && !st.add.has(p.id) && canEat(c.v, c.w, p, c.me, c.nb)) out.push(p.id); }); return out; }
+    var sv = saves(c); O.riskList(c.w, c.me).forEach(function (p) { if (!on.has(p.id) && !st.add.has(p.id) && canEat(c.v, c.w, p, c.me, c.nb) && !(sv && paid(p))) out.push(p.id); }); return out; }
+  /* PANTRY SAVES (rules, Jake Dec 20 2026, ACTIVATE_PANTRY_SAVE_BLOCK): from the gate the Pantry also feeds a starving unlisted pet that has had a
+   * paid meal, so only the others (e.g. egg-box hatchlings with just the free hatch meal) are "won't feed" here. */
+  function saves(c) { return !!(c.v.pantrySaveOn && c.v.pantrySaveOn(c.nb)); }
+  function paid(p) { for (var k in (p.feedDays || {})) return true; return false; }
   function starveLine(c, I) { var ids = offList(c, I), k = ids.length; if (!k) return '';
     return '<span class="pp-warn" data-pp-starve="' + k + '">⚠️ ' + fmt(k) + ' of your pets ' + (k === 1 ? 'is' : 'are') + ' starving and the Pantry won\'t feed ' + (k === 1 ? 'it' : 'them') + ': ' + (k === 1 ? 'it isn\'t' : 'they aren\'t') + ' on the list.</span>' +
       '<button type="button" class="pp-open" data-pp="starve">🐾 Put ' + (k === 1 ? 'it' : 'them') + ' on the list</button>'; }
@@ -123,7 +127,8 @@
     var h = '<h3>🥫 Pantry: prepaid meals</h3><div class="pp-line">' + line(c, I) + (c.live || PREVIEW ? '<button type="button" class="pp-open" data-pp="open">' + (st.open ? 'Close' : 'Open the pantry') + '</button>' : '') + '</div>';
     if (st.open) {
       h += '<p class="pp-help">Put XCPETS in, then pick which pets eat from it. At the start of every game day the pantry feeds your listed pets that are hungry, hungriest first, at that day\'s meal price. ' +
-        'XCPETS in the pantry stay there until pets eat them (they can\'t be taken back out). Mythics, zombies, pets on a quest and discarded pets never eat from it.</p>' +
+        'XCPETS in the pantry stay there until pets eat them (they can\'t be taken back out). Mythics, zombies, pets on a quest and discarded pets never eat from it.' +
+        (saves(c) ? ' While it has XCPETS it also saves your other pets about to starve, if you\'ve paid to feed them before.' : '') + '</p>' +
         '<div class="pp-fill"><b>Add XCPETS:</b>' + CHIPS.map(function (a) { return '<button type="button" class="pp-chip' + (String(st.amount) === String(a) ? ' on' : '') + '" data-ppamt="' + a + '">' + fmt(a) + '</button>'; }).join('') +
         '<input type="number" min="0" step="any" inputmode="decimal" placeholder="other amount" aria-label="XCPETS to add" data-ppin value="' + esc(st.amount) + '">' +
         (I.daily > 0 && Number(st.amount) > 0 ? '<span>≈ ' + Math.floor((I.bal + Number(st.amount)) / I.daily) + ' days for the list</span>' : '') + '</div>' + roomNote(c, I) + '<div id="ppPick"></div>';

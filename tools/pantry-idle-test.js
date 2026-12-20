@@ -49,6 +49,12 @@ ok(/data-pp-starve="1"/.test(line) && /won't feed it/.test(line) && /data-pp="st
 ok(P.needs(c) === 1, 'the Today tab badge counts it (needs = 1)');
 w.pantry[ME].bal = 0; ok(P.offList(c, V.pantryInfo(w, ME)).length === 0, 'no Pantry XCPETS: no "won\'t feed" line (the usual feed prompts own that)'); w.pantry[ME].bal = 5000;
 
+/* 1b. from the Pantry-saves gate (rules): a starving pet that had a paid meal is saved by the rule, so it is not "won't feed" */
+pets[0].feedDays = { 6800: 1 }; V.pantrySaveOn = () => true;
+ok(P.offList(c, I).length === 0, 'Pantry saves on: a starving pet you fed before is not counted as "won\'t feed"');
+pets[0].feedDays = {}; ok(JSON.stringify(P.offList(c, I)) === '[1]', 'Pantry saves on: a starving pet with no paid meal (box hatchling) still is');
+delete V.pantrySaveOn;
+
 /* 2. unsaved picks */
 st.add.add(1); line = P._line(c, I);
 ok(/data-pp-unsaved/.test(line) && /not saved yet/.test(line), 'a marked pet shows "not saved yet" on the line');
