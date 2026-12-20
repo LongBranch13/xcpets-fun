@@ -13,23 +13,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tmp-startos }
-      - name: Find start-cli
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          set -e
-          gh api "repos/Start9Labs/start-os/releases?per_page=30" --jq '.[] | "\(.tag_name) \(.published_at) \(.prerelease)"' | head -30
-          for t in v0.4.1 v0.4.1.0 0.4.1; do gh api "repos/Start9Labs/start-os/releases/tags/$t" --jq '.assets[].name' 2>/dev/null && echo "TAG=$t" >> $GITHUB_ENV && break; done
       - name: Get start-cli
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           set -e
-          echo "tag $TAG"
+          gh api "repos/Start9Labs/start-os/releases?per_page=100" --jq '.[] | select(.tag_name|startswith("start-cli/")) | "\(.tag_name) \(.published_at)"' | head -20
+          # the start-cli that shipped with SDK 4.0.0 / StartOS 0.4.1 (what the 11.5.0:3 package was built with): newest start-cli release up to Nov 6 2026
+          TAG=$(gh api "repos/Start9Labs/start-os/releases?per_page=100" --jq '[.[] | select((.tag_name|startswith("start-cli/")) and .prerelease==false and .published_at <= "2026-11-06T23:59:59Z")][0].tag_name')
+          echo "using $TAG"
           gh api "repos/Start9Labs/start-os/releases/tags/$TAG" --jq '.assets[] | "\(.name) \(.browser_download_url)"' > assets.txt
           cat assets.txt
-          url=$(grep -iE 'start-cli' assets.txt | grep -iE 'x86_64|amd64' | grep -iE 'linux|gnu|musl' | grep -viE 'sha|sig|\.asc' | head -1 | awk '{print $2}')
+          url=$(grep -iE 'x86_64|amd64' assets.txt | grep -iE 'linux|gnu|musl|deb' | grep -viE 'sha|sig|\.asc|minisig' | head -1 | awk '{print $2}')
           test -n "$url"
           echo "$url"; curl -sSL -o cli.dl "$url"; file cli.dl
-          case "$url" in *.tar.gz|*.tgz) tar xzf cli.dl; f=$(find . -name 'start-cli' -type f | head -1);; *.deb) sudo dpkg -i cli.dl; f=$(command -v start-cli);; *) f=cli.dl;; esac
+          case "$url" in *.tar.gz|*.tgz) tar xzf cli.dl; f=$(find . -name 'start-cli*' -type f -perm -u+x | head -1);; *.deb) sudo dpkg -i cli.dl; f=$(command -v start-cli);; *) f=cli.dl;; esac
           sudo install -m 755 "$f" /usr/local/bin/start-cli; start-cli --version || true
       - name: Build the image
         run: |
