@@ -123,7 +123,28 @@ function diskStore(rulesText) {
   const GN = Array.from(new Set((rulesText.match(/\bvar ACTIVATE_[A-Z0-9_]+|, ACTIVATE_[A-Z0-9_]+ =/g) || []).map(m => m.match(/ACTIVATE_[A-Z0-9_]+/)[0])));
   const nullSafe = GN.map(g => { const re = new RegExp('[<>]=?\\s*' + g + '\\b|\\b' + g + '\\s*[<>]', 'g'), guard = new RegExp(g + '\\s*(!=|!==|==|===)\\s*null|Number\\.isFinite\\(' + g + '\\)'); let m;
     while ((m = re.exec(rulesText))) if (!guard.test(rulesText.slice(Math.max(0, m.index - 200), m.index))) return false; return true; });
-  const norm1 = (v, i, at) => v === undefined || v === '-' || v === Infinity ? '-' : v === null ? (nullSafe[i] ? '-' : 'null') : typeof v !== 'number' ? JSON.stringify(v) : v > at ? '-' : v;
+  /* Dec 20 2026 (PR 718's CI: eternal-war-test read a checkpoint built with the war gate set ahead while its own was null, and failed): some rules
+   * act whenever a gate is SET, before its block: `if (ACTIVATE_WAR_BLOCK != null) warSweep(...)`, warBred records War-borns, raisersOn() is
+   * `G != null`. Such a gate is 'impure': its exact value stays in the key (null and every block apart), and changing it starts from the
+   * first burn. A gate is pure when every use outside its declaration, setter, getter, export key and refusal messages compares it with a
+   * block (b >= G, G <= b, G + N > b), alone or right after a null check. Anything else (a gate in a world record, day(G), Math.max(G, ...)) is
+   * impure, which costs only sharing, never a wrong world. */
+  const strip = t => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"\\])\/\/[^\n]*/g, (m, a) => a + ' '.repeat(m.length - a.length));
+  const codeText = strip(rulesText).replace(/function __forkGates\(\)[^\n]*?function replay\(/, 'function replay('); /* our own gate list and setter (patchRules) */
+  const pure = GN.map(g => { const re = new RegExp('\\b' + g + '\\b', 'g'), T = codeText; let m;
+    const cmp = new RegExp('(>=|<=|[<>])\\s*(Number\\()?' + g + '\\b|\\b' + g + '\\s*(\\+\\s*[A-Za-z0-9_]+\\s*)?(>=|<=|[<>])(?!=)');
+    while ((m = re.exec(T))) { const pre = T.slice(Math.max(0, m.index - 160), m.index), post = T.slice(m.index + g.length, m.index + g.length + 160), near = post.slice(0, 140);
+      if (/^\s*=[^=]/.test(post) || /^\s*:[^:]/.test(post)) continue; /* declaration, setter, export key */
+      if (/function \(\) \{ return\s*$/.test(pre) && /^\s*;\s*\}/.test(post)) continue; /* getter */
+      if (new RegExp('(' + g + '|\\bgate)\\s*:\\s*$').test(pre)) continue; /* export NAME: NAME, an info answer's gate: NAME */
+      if (/(>=|<=|>|<)\s*(Number\()?$/.test(pre)) { if (/^\s*-/.test(post)) return false; continue; } /* b >= G (G - N would act before G) */
+      if (/^\s*(\+\s*[A-Za-z0-9_]+\s*)?(>=|<=|>|<)(?!=)/.test(post)) continue; /* G <= b, G + N > b */
+      if (/^\s*(!=|!==|==|===)\s*null/.test(post) && (cmp.test(near) || /^\s*(!=|!==|==|===)\s*null\s*\?\s*'/.test(post))) continue; /* null check, then a comparison or a message */
+      if (/Number\.isFinite\($/.test(pre) && cmp.test(near)) continue;
+      if (/'\s*\+\s*\(?\s*$/.test(pre) || (/:\s*$/.test(pre) && /null\s*\?\s*'[^']*'\s*:\s*$/.test(pre)) || /^\s*\.toLocaleString/.test(post)) continue; /* in a refusal message */
+      return false; }
+    return true; });
+  const norm1 = (v, i, at) => v === undefined || v === '-' || v === Infinity ? '-' : v === null ? (nullSafe[i] && pure[i] ? '-' : 'null') : typeof v !== 'number' ? JSON.stringify(v) : v > at && pure[i] ? '-' : v;
   const norm = (gates, at) => gates == null ? null : gates.map((v, i) => norm1(v, i, at));
   /* rows in the order the rules read them (readBurns sorts by block, then tx_index): sorted and unsorted copies of the same burns share a key */
   const canonRows = rows => (rows || []).every(r => r && r.tx_index != null) ? rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index) : rows || [];
@@ -151,9 +172,9 @@ function diskStore(rulesText) {
     eraOk(opts) { return Object.keys(opts).every(k => ERA_KEYS.indexOf(k) >= 0 || opts[k] === undefined); },
     /* firstDiff(gates, defaults, tip): the first block at which this replay's gates act differently from the rules file's own (Infinity: none) */
     firstDiff(G, D, tip) { const a = norm(G, tip), b = norm(D, tip); let E = Infinity;
-      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) [a[i], b[i]].forEach(v => { if (v === '-') return; E = Math.min(E, typeof v === 'number' ? v : -Infinity); });
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) [a[i], b[i]].forEach(v => { if (v === '-') return; E = Math.min(E, typeof v === 'number' && pure[i] ? v : -Infinity); }); /* an impure gate may act before its block: from the first burn */
       return E; },
-    nullSafe,
+    nullSafe, pure, gateNames: GN,
     grid(below) { const out = []; for (let x = Math.floor((below - ERA_FROM) / STEP) * STEP + ERA_FROM; x >= ERA_FROM; x -= STEP) if (x <= below) out.push(x); return out; }, /* newest first */
     /* eraFind: the newest era below E that is saved, or that a live test is building right now (wait for it); null = start from the first burn */
     eraFind(rows, hashes, opts, gates, E) {

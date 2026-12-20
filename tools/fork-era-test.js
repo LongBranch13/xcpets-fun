@@ -21,7 +21,7 @@ const names = (() => { const src = fs.readFileSync(path.join(__dirname, '..', 'j
 /* switch off every gate that opens between the era and the tip: null where the rules check for null (the usual test pattern), and moved
  * past the tip where they don't (`b >= null` is true: such a gate set to null acts from the first burn) */
 function offAbove(c) { const D = c.__forkDefault, done = [];
-  D.forEach((v, i) => { if (typeof v === 'number' && v > X && v <= TIP) { c.__forkSetGate(i, c.__forkDisk.nullSafe[i] ? null : TIP + 1); done.push(names[i].replace(/^ACTIVATE_|_BLOCK$/g, '') + (c.__forkDisk.nullSafe[i] ? '' : ' (moved)')); } });
+  D.forEach((v, i) => { if (typeof v === 'number' && v > X && v <= TIP && c.__forkDisk.pure[i]) { /* an impure gate (acts while set, before its block) always replays from the first burn */ c.__forkSetGate(i, c.__forkDisk.nullSafe[i] ? null : TIP + 1); done.push(names[i].replace(/^ACTIVATE_|_BLOCK$/g, '') + (c.__forkDisk.nullSafe[i] ? '' : ' (moved)')); } });
   return done; }
 function run(o, gates) { const c = FR.load(), V = c.V2Rules; const off = gates ? offAbove(c) : [];
   const H = Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), t = Date.now();
@@ -47,6 +47,13 @@ ok(R.st.eraFrom === X && R.sig === F.sig, 'those gates off, plain replay: starts
 { const c = FR.load(), D = c.__forkDisk, G = c.__forkGates(), i = names.indexOf('ACTIVATE_WAGMI_DAYS_FIX_BLOCK'), j = names.indexOf('ACTIVATE_PANTRY_BLOCK');
   const g1 = G.slice(); g1[i] = null; const g2 = G.slice(); g2[j] = null;
   ok(i >= 0 && !D.nullSafe[i] && D.firstDiff(g1, G, TIP) === -Infinity, 'WAGMI_DAYS_FIX has no null check (b >= null is true): switched to null it may act from the first burn, so no era is used');
-  ok(j >= 0 && D.nullSafe[j] && D.firstDiff(g2, G, TIP) === G[j], 'PANTRY checks for null: switched to null it differs only from its own block ' + G[j]); }
+  ok(j >= 0 && D.nullSafe[j] && D.firstDiff(g2, G, TIP) === G[j], 'PANTRY checks for null: switched to null it differs only from its own block ' + G[j]);
+  /* Dec 20 2026 (PR 718's CI): `if (ACTIVATE_WAR_BLOCK != null) warSweep(...)` and warBred act while the gate is set, before its block, so a
+   * checkpoint built with the war gate ahead is not one built with it off (eternal-war-test read the wrong one and failed) */
+  const k = names.indexOf('ACTIVATE_WAR_BLOCK'), g3 = G.slice(); g3[k] = TIP + 5; const g4 = G.slice(); g4[k] = null;
+  ok(k >= 0 && !D.pure[k] && D.firstDiff(g3, g4, TIP) === -Infinity && D.key(rows, {}, { tip: TIP, _forkSave: true }, g3) !== D.key(rows, {}, { tip: TIP, _forkSave: true }, g4), 'the war gate acts while set (impure): set ahead of the tip it gets its own key and replays from the first burn');
+  const P = names.indexOf('ACTIVATE_POOL_DIP_BLOCK');
+  ok(P >= 0 && D.pure[P], 'the Pool Dip gate is only compared with blocks (pure): moved above a checkpoint it shares it');
+  ok(D.pure.filter(x => !x).length < D.pure.length / 3, D.pure.filter(x => !x).length + ' of ' + D.pure.length + ' gates are impure'); }
 if (/xcp-era-test-/.test(process.env.XP_FORK_DISK)) fs.rmSync(process.env.XP_FORK_DISK, { recursive: true, force: true });
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);
