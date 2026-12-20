@@ -95,11 +95,14 @@ button.q { background: #22332a; color: var(--ink); padding: 6px 10px; }
 .bal { font-family: var(--pixel) !important; font-size: 24px !important; color: var(--acc2) !important; text-shadow: 3px 3px 0 #000; }
 .pet.card, .card, .invcard { box-shadow: 4px 4px 0 #000; } .pet.card:hover, .card:hover, .invcard:hover { animation: wobble .45s ease-in-out; }
 /* landing: shared pet */
-.sharedwrap { display:grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center; }
+.sharedwrap { display:grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: center; }
 .sharedart { position: relative; } .sharedart canvas { width: 220px; height: 220px; image-rendering: pixelated; border-radius: 16px; border: 3px solid #000; box-shadow: 6px 6px 0 #000; display:block; }
 .sharedart .qmark { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family: var(--meme); font-size: 64px; color: var(--acc2); -webkit-text-stroke: 2px #000; text-shadow: 4px 4px 0 #000; animation: wobble 2.4s infinite; pointer-events:none; }
-.sharedwrap .stats { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
-.sharedwrap .stats div { background: var(--bg2); border: 3px solid #000; border-radius: 12px; padding: 8px; }
+.sharedwrap .stats { display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 10px 0; }
+.sharedwrap .stats div { background: var(--bg2); border: 3px solid #000; border-radius: 12px; padding: 8px; min-width: 0; overflow-wrap: anywhere; }
+/* Dec 15 2026: the community pet's numbers passed 1,000,000 and the stats grid's text could not shrink, so its column pushed the home page 15 px wider than a tablet.
+ * Grid tracks and their items may shrink below their text (min-width 0, minmax(0, 1fr)); long numbers wrap inside their box instead. */
+.sharedwrap > *, .sharedwrap .stats > * { min-width: 0; }
 .sharedwrap .stats span { display:block; color: var(--dim); font-size: 12px; } .sharedwrap .stats b { font-family: var(--pixel); font-size: 16px; }
 .sharedwrap .progress { height: 16px; background: #0a0f0b; border: 3px solid #000; border-radius: 99px; overflow: hidden; } .sharedwrap .progress div { height:100%; width:0; background: linear-gradient(90deg, var(--green), var(--acc2)); transition: width .8s; }
 .live { margin-top: 10px; background: #0f2a1d; border: 3px solid #000; border-radius: 12px; padding: 8px 12px; }
