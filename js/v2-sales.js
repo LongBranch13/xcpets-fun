@@ -321,10 +321,50 @@
     if (PREVIEW) return Promise.resolve(A);
     return coreJ('/assets/' + A).then(function () { if (n >= 5) throw new Error('could not find a free token name'); return freeDeed(n + 1); }, function (e) { if (e && e.status === 404) return A; throw e; }); }
   /** tokenAt(A) -> {issued, block, holder, utxo} from the API (live); utxo = 'txid:vout' when the token is attached to a Bitcoin output */
-  function tokenAt(A) { return Promise.all([coreJ('/assets/' + A + '/issuances?verbose=true').then(function (j) { return j.result || []; }, function () { return []; }),
-      coreJ('/assets/' + A + '/balances').then(function (j) { return j.result || []; }, function () { return []; })]).then(function (r) {
-      var i = r[0].filter(function (x) { return x.status == null || x.status === 'valid'; }).sort(function (a, b) { return Number(a.tx_index) - Number(b.tx_index); })[0], h = r[1].filter(function (x) { return Number(x.quantity) > 0; })[0];
-      return { issued: !!i, block: i ? i.block_index : null, holder: h ? h.address || h.utxo_address || null : null, utxo: h && h.utxo || null, iss: i || null }; }); } /* api-hardening: a token attached to a UTXO is held by utxo_address (was: holder null) */
+  /* tie-stuck (Dec 20 2026, Evan: step 2 said 'not confirmed yet, give it one more block' for 1-2 days on several pets): a failed read was
+   * answered as [] (= 'not issued'), and a token Counterparty refused (status 'invalid: ...') looked the same, so nothing ever told the two
+   * apart from a token still on its way. tokenAt now also says readErr (the issuance list could not be read) and invalid (only refused rows).
+   * o.noCache reads the public nodes only (a cached empty answer from node.xcpets.fun can not hide a confirmed token). */
+  function tokenAt(A, o) { var bad = false, get = o && o.noCache ? coreJnc : coreJ;
+    return Promise.all([get('/assets/' + A + '/issuances?verbose=true').then(function (j) { return j.result || []; }, function (e) { if (!(e && e.status === 404)) bad = true; return []; }),
+      get('/assets/' + A + '/balances').then(function (j) { return j.result || []; }, function () { return []; })]).then(function (r) {
+      var i = r[0].filter(function (x) { return x.status == null || x.status === 'valid'; }).sort(function (a, b) { return Number(a.tx_index) - Number(b.tx_index); })[0], h = r[1].filter(function (x) { return Number(x.quantity) > 0; })[0], inv = !i && r[0][0];
+      return { issued: !!i, block: i ? i.block_index : null, holder: h ? h.address || h.utxo_address || null : null, utxo: h && h.utxo || null, iss: i || null, readErr: bad && !i, invalid: inv ? String(inv.status || 'invalid') : null }; }); } /* api-hardening: a token attached to a UTXO is held by utxo_address (was: holder null) */
+  function coreJnc(path) { var bs = coreBases().filter(function (u) { return !cacheHost(u) && !netDead(u); }); if (!bs.length) return coreJ(path);
+    function on(i) { if (i >= bs.length) return coreJ(path); return getJ(bs[i] + path).catch(function (e) { if (e && e.status === 404) throw e; noteNet(bs[i], e); return on(i + 1); }); }
+    return on(0); }
+  /* mintTxState(txid) -> 'mempool' | {block} (confirmed) | 'gone' (Bitcoin does not know it) | null (could not read) */
+  function mintTxState(tx) { var B = (window.XCPETS_CONFIG || window.CFG || {}).mempoolApi || 'https://mempool.space/api';
+    if (!/^[0-9a-f]{64}$/i.test(String(tx || ''))) return Promise.resolve(null);
+    var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ac ? setTimeout(function () { ac.abort(); }, 10000) : 0;
+    return fetch(B + '/tx/' + tx + '/status', ac ? { signal: ac.signal, cache: 'no-store' } : { cache: 'no-store' }).then(function (r) { clearTimeout(tm);
+      return r.status === 404 ? { gone: 1 } : r.ok ? r.json() : null; }).then(function (s) { return !s ? null : s.gone ? 'gone' : s.confirmed ? { block: Number(s.block_height) || 0 } : 'mempool'; }, function () { clearTimeout(tm); return null; }); }
+  /** tieReady(id, me, w, tip) -> Promise<{ok, pd, t} | {ok: false, msg, cleared}>: THE step-2 check for every tie button (pet card, Spam City Sell,
+   *  Token Press). Before Dec 20 2026 each said 'not confirmed yet, try next block' whenever the token read came back empty, forever: a step-1
+   *  token whose Bitcoin transaction dropped out of the mempool, that Counterparty refused, or a read that failed all kept the pet stuck on
+   *  step 2 for days. Now: confirmed token = go; still in the mempool = say so (with the tx); refused / dropped / confirmed 2+ blocks ago with
+   *  no token = the pending record is cleared after one fresh chain look (chainPend finds a good token for this pet made anywhere), so the
+   *  page goes back to step 1 (step 1 itself looks for an existing token first, so no second token by mistake); read failed = say so. */
+  function tieReady(id, me, w, tip, again) { var pd = pend(id);
+    if (!pd) return Promise.resolve({ ok: false, cleared: true, msg: 'No token from step 1 was found for #' + id + '. Start again at step 1.' });
+    var short = function (A) { A = String(A || ''); return A.length > 12 ? A.slice(0, 6) + '…' + A.slice(-4) : A; }, tx = pd.mintTx && /^[0-9a-f]{64}$/i.test(pd.mintTx) ? pd.mintTx : null;
+    function redo(why) { pend(id, null); delete cpMemo[id + '|' + me];
+      return chainPend(id, me, w, { fresh: true }).then(function (x) { if (x && !again && x.asset !== pd.asset) return tieReady(id, me, w, tip, true);
+        return { ok: false, cleared: true, msg: why + ' Nothing was burned for it. Make a fresh token with step 1 (free, only the Bitcoin fee).' }; },
+        function () { pend(id, pd); return { ok: false, msg: why + ' The chain could not be checked for another token right now. Try again in a minute.' }; }); }
+    return tokenAt(pd.asset).then(function (t) {
+      if (t.issued) { if (t.holder && t.holder !== me) { pend(id, null); return { ok: false, cleared: true, msg: 'That token sits in another wallet. Make a fresh one.' }; } return { ok: true, pd: pd, t: t }; }
+      if (t.invalid) return redo('Counterparty refused token ' + short(pd.asset) + ' (' + t.invalid + ').');
+      return (tx ? mintTxState(tx) : Promise.resolve(null)).then(function (s) {
+        if (s === 'mempool') return { ok: false, msg: 'Token ' + short(pd.asset) + ' is still waiting in the Bitcoin mempool (step 1 was sent at block ' + Number(pd.at || 0).toLocaleString('en-US') + '). It confirms when a block takes it; nothing else to send. Its transaction: https://mempool.space/tx/' + tx };
+        if (s && s.block && tip && tip - s.block >= 2) return tokenAt(pd.asset, { noCache: true }).then(function (t2) {
+          if (t2.issued) { if (t2.holder && t2.holder !== me) { pend(id, null); return { ok: false, cleared: true, msg: 'That token sits in another wallet. Make a fresh one.' }; } return { ok: true, pd: pd, t: t2 }; }
+          if (t2.readErr) return { ok: false, msg: 'Could not read token ' + short(pd.asset) + ' from the Counterparty servers. Try again in a minute.' };
+          return redo('The step 1 transaction confirmed in block ' + s.block.toLocaleString('en-US') + ' but Counterparty made no token ' + short(pd.asset) + ' from it' + (t2.invalid ? ' (' + t2.invalid + ')' : '') + '.'); });
+        if (s === 'gone' && tip && tip - (Number(pd.at) || 0) >= 2) return redo('The step 1 transaction for token ' + short(pd.asset) + ' is no longer in the Bitcoin mempool (it dropped out and never confirmed).');
+        if (!tx && tip && tip - (Number(pd.at) || 0) >= 6) return redo('Token ' + short(pd.asset) + ' never showed up on the chain.');
+        if (t.readErr) return { ok: false, msg: 'Could not read token ' + short(pd.asset) + ' from the Counterparty servers. Try again in a minute.' };
+        return { ok: false, msg: 'The token has not confirmed yet. Give it one more block and try again.' }; }); }); }
   /* a token made in window 1 waits here (per pet) until it confirms; shared with the pet card's Tokenize button (js/v2-pet-card.js) */
   var PK = 'xcpets-deed-pending'; function pendAll() { try { return JSON.parse(localStorage.getItem(PK) || '{}') || {}; } catch (e) { return {}; } }
   function pend(id, v) { var a = pendAll(); if (v === undefined) return a[id] || null; if (v) a[id] = v; else delete a[id]; try { localStorage.setItem(PK, JSON.stringify(a)); } catch (e) { } return null; }
@@ -368,7 +408,7 @@
     if (PREVIEW) return Promise.resolve(plan);
     return fetch('api/token-meta-state.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; })
       .then(function (st) { var w = TP.serviceWhy(st, tip); if (w) throw new Error(w); return plan; }); }
-  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _mintScan: nodeMintAssets, mintScanState: mintScanState, _pages: pages, _memClear: function () { mem = {}; }, _blockEvents0: blockEvents0, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
+  window.V2Sales = { feed: FEED, loadDex: loadDex, normalizeDex: normalizeDex, setBase: setBase, _slice: slice, deedAssets: deedAssets, _bases: readBases, _mintScan: nodeMintAssets, mintScanState: mintScanState, _pages: pages, _memClear: function () { mem = {}; }, _blockEvents0: blockEvents0, _getJ: getJ, _xcpCredits: xcpCredits, _slimC: slimC, tok: { freeDeed: freeDeed, tokenAt: tokenAt, tieReady: tieReady, pend: pend, mintCheck: mintCheck, chainPend: chainPend, chainTie: chainTie } };
   if (!$('shop')) return;
   /* Spam City is one package: Buy / Sell (pet tokens) / Trade (swaps) / Gift (one or many), one launch gate (V.spamCityGate).
    * Trade + Gift reuse js/v2-gift.js flows; they confirm on play.html exactly like the pet.html / play.html entry points. */
@@ -705,8 +745,7 @@
         modal('<h3>Window 3 of 3</h3><p>The tie burn was sent. Last step: the DEX order that gives the token ' + esc(short(pd.asset)) + ' and gets exactly <b>' + esc(V.saleAmountText(asset, ask)) + '</b>.</p><p class="sh-hint">Send it now or within ' + V.SALE_ORDER_LAG + ' blocks. The pet is listed once both confirm.</p><button class="sh-btn" id="shGo3">Open window 3 of 3</button> <button class="sh-btn sh-ghost" data-close>Later</button>');
         $('shGo3').onclick = function () { confirmList(p, asset, ask, function () { walletDex(V.listPlan(p.id, pd.asset, asset, ask), function () { pend(p.id, null); close(); }); }); }; }); }; };
     if (PREVIEW) return go();
-    tokenAt(pd.asset).then(function (t) { if (!t.issued) { $('shMsg').textContent = 'The token is not confirmed yet. Wait for the next block and try again.'; return; }
-      if (t.holder && t.holder !== ME) { $('shMsg').textContent = 'The token is held by another address. Make a new one.'; pend(p.id, null); return; } go(); }); }
+    tieReady(p.id, ME, W, TIP).then(function (R) { if (!R.ok) { $('shMsg').textContent = R.msg; return; } pd = R.pd; go(); }); } /* tie-stuck (Dec 20 2026): the shared step-2 check */
   /* ---- Token Press (owner Oct 24 2026, 5:30 AM CT): make + tie a pet token, no listing. Step 1 = the free token (only the Bitcoin fee),
    * wait 1 block, Step 2 = the 1-dander pet:deed tie burn. Reuses freeDeed / V.mintPlan / V.deedPlan / tokenAt / pend (same pending key as Sell). */
   function pressable(p) { return V2Own.isLiving(p, ME) && V.sellStep(W, p, ME) !== 'list' && !V.deedWhy(W, { petId: p.id }, ME, TIP + 1) && !(V.giveLocks && V.giveLocks(W, p, TIP + 1)); }
@@ -745,8 +784,7 @@
       freeDeed().then(function (A) { return mintCheck(p.id, A, TIP).then(function (plan) { walletDex(plan, function (r) { pend(p.id, { petId: p.id, asset: A, mintTx: r.txid, at: TIP }); press(p); }); }); }).catch(function (e) { $('shMsg').textContent = 'Not sent: ' + (e.message || e); }); };
     if ($('tpTie')) $('tpTie').onclick = function () { var go = function () { walletBurn(V.deedPlan(p.id, pd.asset), function (r) { pd.tieTx = (r && r.txid) || 'sent'; pend(p.id, pd); pressDone(p, pd.asset); }); };
       if (PREVIEW) return go();
-      tokenAt(pd.asset).then(function (t) { if (!t.issued) { $('shMsg').textContent = 'The token is not confirmed yet. Wait for the next block and try again.'; return; }
-        if (t.holder && t.holder !== ME) { $('shMsg').textContent = 'The token is held by another address. Make a new one.'; pend(p.id, null); return; } go(); }); }; }
+      tieReady(p.id, ME, W, TIP).then(function (R) { if (!R.ok) { if (R.cleared) { press(p); } $('shMsg').textContent = R.msg; return; } pd = R.pd; go(); }); }; } /* tie-stuck (Dec 20 2026): the shared step-2 check */
   function pressDone(p, A) { modal('<h3>🏭 Pressed!</h3><canvas class="tp-anim tp-big" id="tpAnim" width="160" height="112" aria-label="The Token Press pressing #' + p.id + ' into a token card"></canvas><p class="sh-ok">The tie burn for #' + p.id + ' was sent. Token ' + esc(A) + ' is tied once the burn confirms.</p><p class="sh-hint">Then gift it at the 🎁 Gift Wrap counter or list it at the register in one wallet window.</p><button class="sh-btn" data-close>Done</button>');
     if (window.V2PressAnim) V2PressAnim.play($('tpAnim'), p, { asset: A }); }
   function buy(n) { fresh(buyNow, [n]); }

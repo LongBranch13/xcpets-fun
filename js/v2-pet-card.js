@@ -135,10 +135,10 @@
         .catch(function (e) { a.disabled = false; tokSay('Not sent: ' + (e && e.message || e)); }); };
     if (b) b.onclick = function () { if (b.disabled) return; if (tpv) { tpv = 'tied'; tokSay('Preview: no wallet window, nothing was sent.'); tokPaint(true); return; }
       var pd = T.pend(p.id); if (!pd) return tokPaint(true); b.disabled = true; tokSay('Checking the token…');
-      T.tokenAt(pd.asset).then(function (t) {
-        if (!t.issued) { b.disabled = false; tokSay('The token has not confirmed yet. Give it one more block and try again.'); return; }
-        if (t.holder && t.holder !== me()) { T.pend(p.id, null); tokSay('That token sits in another wallet. Make a fresh one.'); tokPaint(true); return; }
-        return window.V2Wallet.send(V.deedPlan(p.id, pd.asset), me()).then(function (r) { pd.tieTx = (r && r.txid) || 'sent'; T.pend(p.id, pd); tokSay('Step 2 sent! Almost there.'); tokPaint(true); });
+      /* tie-stuck (Dec 20 2026): one shared step-2 check (V2Sales.tok.tieReady) tells 'still in the mempool' from 'dropped / refused' (back to step 1) */
+      T.tieReady(p.id, me(), w, tip()).then(function (R) {
+        if (!R.ok) { b.disabled = false; if (R.cleared) chk[p.id] = null; tokPaint(true); tokSay(R.msg); return; }
+        pd = R.pd; return window.V2Wallet.send(V.deedPlan(p.id, pd.asset), me()).then(function (r) { pd.tieTx = (r && r.txid) || 'sent'; T.pend(p.id, pd); tokSay('Step 2 sent! Almost there.'); tokPaint(true); });
       }).catch(function (e) { b.disabled = false; tokSay('Not sent: ' + (e && e.message || e)); }); }; }
   function tokPaint(force) { var w = world(), id = routeId(), box = $('pcTok'); if (!w || !w.byId || !box) return;
     var p = w.byId[id]; if (!p) return; var ME = me(), h = tokHtml(w, p, !!ME && p.owner === ME); if (!force && h === tokLast) return; tokLast = h; box.innerHTML = h; box.hidden = !h; tokBind(w, p); }
