@@ -300,7 +300,7 @@ async function digests() {
     await page.evaluate(() => new Promise(res => { const r = indexedDB.deleteDatabase('xcpets-world'); r.onsuccess = r.onerror = r.onblocked = () => res(); }));
     return page.evaluate(async ({ origin, scripts, rows, hashes, tip, dex }) => {
       const w = new Worker(origin + '/js/v2-replay-worker.js');
-      await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('worker timeout')), 180000);
+      await new Promise((res, rej) => { const t = setTimeout(() => rej(new Error('worker timeout')), 420000); /* a hang guard: the live chain's replay runs next to node's own (Dec 20 2026) */
         w.onmessage = ev => { const m = ev.data || {}; if (m.ok && m.idb) { clearTimeout(t); res(); } else if (m.ok === false) { clearTimeout(t); rej(new Error(m.error || 'worker')); } };
         w.onerror = () => { clearTimeout(t); rej(new Error('worker error')); };
         w.postMessage({ id: 1, scripts: scripts.map(f => origin + '/' + f), rows, hashes, ops: [], tip, dex: dex || undefined, idbKey: 'digest|' + tip }); });
@@ -311,8 +311,13 @@ async function digests() {
     }, { origin, scripts, rows, hashes, tip, dex: dex || null });
   }
   async function one(label, rows, hashes, tip, dex) {
+    /* Dec 20 2026: the two replays of the current tip (node, then Chrome's worker) took 600+ s one after the other on CI; Chrome's runs in
+     * its own process, so it starts first and node builds meanwhile (the pause lets the page receive the burns before node's replay holds
+     * this process) */
+    const liveP = chromeDigest(rows, hashes, tip, dex); liveP.catch(() => {});
+    await new Promise(r => setTimeout(r, rows.length > 1000 ? 8000 : 200));
     const built = await buildSnapshot({ rows, hashes, tip, dex, compress: false, inSigOf: o => chainInSig(o.rows, o.hashes, o.tip, o.dex) });
-    const live = await chromeDigest(rows, hashes, tip, dex);
+    const live = await liveP;
     ok(built.manifest.digest === live, label + ' snapshot digest matches the replay worker');
     if (built.manifest.digest !== live) console.log('  node', built.manifest.digest, 'chrome', live);
   }

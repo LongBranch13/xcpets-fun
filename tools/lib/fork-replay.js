@@ -61,7 +61,7 @@ function patchRules(name, text) {
         else if (__dk) opts = Object.assign({}, opts, { __forkKey: __dk });
       }
       if (!opts._forkUse && __D.eraOk(opts)) { /* ERA CHECKPOINTS: start from the newest era below the first block this replay's gates change, save the eras it passes */
-        var __def = typeof __forkDefault !== 'undefined' && __forkDefault ? __forkDefault : __G, __E = __D.firstDiff(__G, __def, opts.tip);
+        var __def = typeof __forkDefault !== 'undefined' && __forkDefault ? __forkDefault : __G, __E = Math.min(__D.firstDiff(__G, __def, opts.tip), opts._forkEraBelow || Infinity); /* _forkEraBelow: N = start from an era below N (a test that checks the replay itself over the last blocks) */
         var __era = null, __plan = [];
         for (var __k = 0; __k < 4; __k++) { /* another test already replaying the same past (its era locks): wait for its eras instead of replaying it twice */
           __era = opts._forkFull ? null : __D.eraFind(rows, blockHashes, opts, __G, __E);
@@ -106,7 +106,7 @@ function diskStore(rulesText) {
   const crypto = require('crypto'), os = require('os'), v8 = require('v8');
   const dir = process.env.XP_FORK_DISK || path.join(os.tmpdir(), 'xcp-fork-cache');
   const base = crypto.createHash('sha256').update(rulesText).update('\0').update(SCRIPTS.filter(f => f !== '@LIVE' && f !== 'js/v2-rules.js').map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
-  const KEYS = ['tip', 'live', 'dex', '_forkSave'], ERA_KEYS = KEYS.concat(['_forkFull', '_forkEra', '__forkKey']);
+  const KEYS = ['tip', 'live', 'dex', '_forkSave'], ERA_KEYS = KEYS.concat(['_forkFull', '_forkEra', '_forkEraBelow', '__forkKey']);
   const STEP = +process.env.XP_FORK_ERA_STEP || ERA_STEP, ERA_FROM = +process.env.XP_FORK_ERA_FROM || ERA_FIRST;
   const WAIT_MS = (+process.env.XP_FORK_WAIT_S || 300) * 1000, held = new Set(), stats = { hits: 0, builds: 0, waits: 0, waitMs: 0, eraHits: 0, eraSaves: 0, eraFrom: null };
   const sleep0 = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -141,6 +141,13 @@ function diskStore(rulesText) {
       if (/^\s*(\+\s*[A-Za-z0-9_]+\s*)?(>=|<=|>|<)(?!=)/.test(post)) continue; /* G <= b, G + N > b */
       if (/^\s*(!=|!==|==|===)\s*null/.test(post) && (cmp.test(near) || /^\s*(!=|!==|==|===)\s*null\s*\?\s*'/.test(post))) continue; /* null check, then a comparison or a message */
       if (/Number\.isFinite\($/.test(pre) && cmp.test(near)) continue;
+      /* inside a function that returns first unless the rule is on (if (!xOn(b) ...) return / b < G ... return), or right after xOn(b) && / ? */
+      { const f0 = T.lastIndexOf('function ', m.index), body = f0 >= 0 && m.index - f0 < 1500 ? T.slice(f0, m.index) : '', pf = body.indexOf('{') >= 0 ? body.slice(body.indexOf('{')) : '';
+        if (/^\{\s*(var [^;]*;\s*)?if \([^;{]*(!\w+On\([^)]*\)|\bb\s*<\s*[A-Za-z_]\w*)[^;{]*\)\s*return\b/.test(pf)) continue; }
+      if (/\b\w+On\([^()]*\)\s*(&&|\?)[^;{}]*$/.test(pre) || /\bon\s*\?[^;{}]*$/.test(pre)) continue;
+      { const v = /\bvar (\w+) = $/.exec(pre); /* var G = GATE; if (G == null || ... b < G) return / if (!xOn(b) ...) return */
+        if (v && (new RegExp('^\\s*[;,][^;]*;?\\s*if \\((' + v[1] + ' == null|!\\w+On\\([^)]*\\))[^;{]*\\bb\\s*<\\s*' + v[1] + '\\b[^;{]*\\)\\s*return\\b').test(post) ||
+          /^\s*[;,][^;]*;?\s*if \(!\w+On\([^)]*\)[^;{]*\)\s*return\b/.test(post))) continue; }
       if (/'\s*\+\s*\(?\s*$/.test(pre) || (/:\s*$/.test(pre) && /null\s*\?\s*'[^']*'\s*:\s*$/.test(pre)) || /^\s*\.toLocaleString/.test(post)) continue; /* in a refusal message */
       return false; }
     return true; });
@@ -242,6 +249,7 @@ function load(o) {
   const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, URLSearchParams, URL, TextEncoder, TextDecoder, structuredClone, fetch: () => Promise.reject(new Error('offline')) };
   win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, documentElement: { style: {} } };
   win.addEventListener = () => {}; win.window = win; win.self = win; win.__forkV8 = require('v8');
+  if (o && o.globals) Object.assign(win, o.globals); /* e.g. XP_OWN_IX_CHECK, read once when the rules load */
   const rulesText = patchRules('js/v2-rules.js', edit(fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8')));
   win.__forkDisk = (o && o.disk === false) ? null : diskStore(rulesText);
   const c = vm.createContext(win);
