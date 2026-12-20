@@ -86,7 +86,7 @@ if (FULL) {
   /* the shortcut must not change the answer: the serving at fb, forked vs a full replay */
   const j = w => JSON.stringify([w.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), w.pantry, (w.pantryLog || []).slice(-5)]);
   const f2 = j(w2); w2 = null;
-  ok(f2 === j(V.replay(rows.concat(fill, later), H(fb), [], Object.assign(opts(fb), { _forkFull: true }))), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')');
+  ok(f2 === j(V.replay(rows.concat(fill, later), H(fb), [], Object.assign(opts(fb), { _forkEra: true }))), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')');
   console.log(`pantry-interactions --full: ${n - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);
 }
 const lg = (w2.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0], fed = new Set(lg ? lg.petIds : []);

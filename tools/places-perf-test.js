@@ -151,7 +151,7 @@ async function renderMeasure(page, label) {
     return page;
   }
   /* Suite files share this one (PLACES_PART): 'desk' = the 1280 desktop pages (this file), 'more' = phone (places-perf-more-test.js),
-   * 'view' = view-only (places-perf-view-test.js), 'calm' = reduced motion and the origin/main baseline (places-perf-calm-test.js), 'shop' =
+   * 'view' = view-only (places-perf-view-test.js), 'calm' = reduced motion (places-perf-calm-test.js), 'base' = the origin/main baseline (places-perf-base-test.js), 'shop' =
    * Spam City (places-perf-shop-test.js). Every context replays the whole feed cold (~50 s in Nov 2026, minutes by Dec 20 as the chain grew),
    * and the six of them in one file passed 600 s on CI under --jobs 4; 'more' and 'calm' reached 586 / 564 s on Dec 19. PLACES_PART=all runs every part. */
   const PART = process.env.PLACES_PART || 'desk';
@@ -427,6 +427,8 @@ async function renderMeasure(page, label) {
     ok(reduced.reduce && reduced.motel === 0, 'reduced motion does not keep the motel frame loop (' + reduced.motel + ' motel frames / 600ms)');
     ok(reduced.frames < 20, 'reduced motion: no frame loop anywhere on the page (' + reduced.frames + ' frames / 600ms)');
     console.log('MEASURE reduced motion', JSON.stringify(reduced));
+    }
+    if (PART === 'all' || PART === 'base') { /* Dec 20 2026: its own file (places-perf-base-test.js): 'calm' still reached 512 s on CI */
     basePage = await context(1280, 800, { old: true });
     let baseline;
     try {

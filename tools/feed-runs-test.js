@@ -60,7 +60,7 @@ if (target && Array.isArray(target.fr)) { let tx = rows[rows.length - 1].tx_inde
   const w2 = V.replay(rows.concat(extra), h2, [], fopts(nb)), want = new Set(target.fr.reduce((a, q) => a.concat(q.petIds), []));
   if (FULL) { /* the shortcut must not change the answer: the one-burn tags at tip+1, forked vs a full replay */
     const j = x => JSON.stringify([x.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), x.log.filter(e => e.block === nb)]);
-    const f2 = j(w2); ok(f2 === j(V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkFull: true }))), 'forked replay = full replay (pets and the log at block ' + nb + ')');
+    const f2 = j(w2); ok(f2 === j(V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkEra: true }))), 'forked replay = full replay (pets and the log at block ' + nb + ')');
     V._setFeedRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok')); process.exit(fails ? 1 : 0); }
   const fed = w2.pets.filter(p => p.lastFed === nb).map(p => p.id);
   { const extraF = fed.filter(id => !want.has(id)), miss = [...want].filter(id => fed.indexOf(id) < 0);

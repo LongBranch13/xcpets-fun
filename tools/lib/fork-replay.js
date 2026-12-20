@@ -21,7 +21,11 @@
  *   - any replay that runs from the first burn (a builder) also saves the world at each ERA_STEP block (era-<key>.v8, keyed by the burns,
  *     hashes and gates at or below that block), and a replay whose gates differ from the rules file's own from block E on starts from the
  *     newest era below E and replays only the blocks after it (_forkUse from that era). Only the burns after the era are replayed again.
- *   A replay with _forkFull: true never starts from a checkpoint (the "forked = full" proofs) but still saves eras for the others.
+ *   A replay with _forkFull: true never starts from a checkpoint but still saves eras for the others: only tools/fork-era-test.js uses it.
+ *   A test's own "forked = full" proof uses _forkEra: true instead (the same burns replayed from the newest era below the tip checkpoint, so
+ *   from a different point, never from the tip checkpoint itself). A whole replay from the first burn took 500+ s on a busy CI machine on
+ *   Dec 20 2026 (dip-full timed out at 600 s with only that and the shared checkpoint), so no test can afford one each; fork-era-test proves
+ *   once that an era start equals a replay from the first burn.
  *   tools/fork-era-test.js proves an era start equals a full replay with gates moved above the era.
  */
 'use strict';
@@ -102,7 +106,7 @@ function diskStore(rulesText) {
   const crypto = require('crypto'), os = require('os'), v8 = require('v8');
   const dir = process.env.XP_FORK_DISK || path.join(os.tmpdir(), 'xcp-fork-cache');
   const base = crypto.createHash('sha256').update(rulesText).update('\0').update(SCRIPTS.filter(f => f !== '@LIVE' && f !== 'js/v2-rules.js').map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
-  const KEYS = ['tip', 'live', 'dex', '_forkSave'], ERA_KEYS = KEYS.concat(['_forkFull', '__forkKey']);
+  const KEYS = ['tip', 'live', 'dex', '_forkSave'], ERA_KEYS = KEYS.concat(['_forkFull', '_forkEra', '__forkKey']);
   const STEP = +process.env.XP_FORK_ERA_STEP || ERA_STEP, ERA_FROM = +process.env.XP_FORK_ERA_FROM || ERA_FIRST;
   const WAIT_MS = (+process.env.XP_FORK_WAIT_S || 300) * 1000, held = new Set(), stats = { hits: 0, builds: 0, waits: 0, waitMs: 0, eraHits: 0, eraSaves: 0, eraFrom: null };
   const sleep0 = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
