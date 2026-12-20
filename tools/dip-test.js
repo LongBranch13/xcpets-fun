@@ -56,7 +56,7 @@ if (FULL) {
   /* the shortcut must not change the answer: the gate-on dip scenario, forked vs a full replay */
   V._setDipActivation(ON); const ex = rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]);
   let f = V.replay(ex, H(b2), [], Object.assign(opts(b2), { _forkUse: tip })); const fs0 = sig(f), fp = JSON.stringify(f.byId[PA.id]); f = null;
-  const full = V.replay(ex, H(b2), [], opts(b2));
+  const full = V.replay(ex, H(b2), [], Object.assign(opts(b2), { _forkFull: true })); /* from the first burn: never an era start (Dec 20 2026) */
   ok(last(full).kind === 'dip', 'the full replay dipped too (' + last(full).msg + ')');
   ok(fs0 === sig(full) && fp === JSON.stringify(full.byId[PA.id]), 'forked replay = full replay (pets and the dipped pet)');
   V._setDipActivation(gOff);

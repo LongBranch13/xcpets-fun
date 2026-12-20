@@ -55,10 +55,12 @@ ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the correc
 
 /* 2b) real chain: with the gate on from the shop's first block, the orders a fresh replay dropped as already expired come back */
 if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
-  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
+  /* Dec 20 2026 (600 s on CI Dec 18-19): 'before' is the real gate (978,830), read from the run's shared default checkpoint, not a second
+   * whole replay with the gate off: from the shop's first block the fix keeps the orders placed before 978,830 that the old date dropped */
+  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], Object.assign({ tip, live: E && E.RealCore, dex: boot.dex }, gate === G0 ? { _forkSave: true } : {})); V._setMoveOrderFixActivation(G0);
     const n = { listings: (W.listings || []).length, expired: W.log.filter(x => x.kind === 'rejected' && /already expired/.test(x.msg || '')).length + (W.shopSkips || []).filter(s => /already expired/.test(s.why || '')).length }; return n; };
-  const before = count(null), after = count(V.salesGate());
-  console.log('     gate off:', before, ' gate on from the shop start:', after);
+  const before = count(G0), after = count(V.salesGate());
+  console.log('     real gate ' + G0 + ':', before, ' gate on from the shop start:', after);
   ok(after.listings > before.listings, 'more real shop orders are kept as listings (' + before.listings + ' -> ' + after.listings + ')');
   ok(after.expired < before.expired || before.expired === 0, 'fewer orders dropped as "already expired" (' + before.expired + ' -> ' + after.expired + ')');
 }

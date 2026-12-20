@@ -19,8 +19,8 @@ const HEAD = WX ? 'Tests break in price weather "' + WX + '" (as if it happened 
 
 /** read(file): the run-tests report, or a report that says the suite itself did not finish (no file = it crashed or timed out). */
 function read(file) {
-  try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); return { bad: r.bad | 0, failing: r.failing || [], tests: r.tests | 0, known: r.known | 0, skips: r.skips | 0 }; }
-  catch (e) { return { bad: 1, failing: [{ test: 'run-tests', lines: ['the suite did not finish (no report): see the run'] }], tests: 0 }; }
+  try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); return { bad: r.bad | 0, failing: r.failing || [], slow: r.slow || [], tests: r.tests | 0, known: r.known | 0, skips: r.skips | 0 }; }
+  catch (e) { return { bad: 1, failing: [{ test: 'run-tests', lines: ['the suite did not finish (no report): see the run'] }], slow: [], tests: 0, broken: true }; }
 }
 /** list(r): the failing tests as a Markdown list; the first line of it is compared to tell a changed list from the same one. */
 function list(r) { return r.failing.map(f => '- `' + f.test + '`' + (f.lines.length ? ': ' + f.lines.slice(0, 3).join(' / ') : '')).join('\n'); }
@@ -40,6 +40,22 @@ function plan(r, open, lastBody) {
   }
   return open ? { act: 'close', body: (WX ? 'Green in price weather "' + WX + '" again: ' : 'Main is green again: ') + greenLine(r) + (SHA ? ' at ' + SHA : '') + '.\n\nRun: ' + RUN + FOOT } : { act: 'none', why: 'green, no open alert' };
 }
+/** slowPlan(r, open, lastBody) (Dec 20 2026): one issue labelled slow-tests lists the tests over 420 s of their own time on main (run-tests
+ * --report 'slow'). Five tests crept past the 600 s limit on Dec 18-19 and failed every pull request; this says so while they still pass.
+ * No phone alert: it is work for the threads, not an outage. A run whose parts did not all finish changes nothing. */
+function slowPlan(r, open, lastBody) {
+  if (WX || r.broken || r.failing.some(f => /^run-tests( part|$)/.test(f.test))) return { act: 'none', why: 'not a whole main run' };
+  const slow = r.slow || [], names = slow.map(x => x.test).sort().join(',');
+  if (slow.length) {
+    const body = slow.length + ' test file(s) use more than 420 of their 600 s on main' + (SHA ? ' at ' + SHA : '') + ' (their own time; waiting for a shared checkpoint is left out):\n\n' +
+      slow.map(x => '- `' + x.test + '`: ' + x.s + ' s').join('\n') + '\n\nRun: ' + RUN + '\n\nWhat to do: before the chain grows them past 600 s (then they fail every pull request), start them from the shared ' +
+      'checkpoints in `tools/lib/fork-replay.js` (`_forkSave` / `_forkUse`; a test that switches an old rule off starts from the era before it by itself), ' +
+      'or move a second heavy check to its own `*-full-test.js`. <!-- slow:' + names + ' -->';
+    if (!open) return { act: 'open', title: 'Tests close to the 600 s limit: ' + slow.map(x => x.test.replace(/-test\.js$/, '')).slice(0, 4).join(', ') + (slow.length > 4 ? ' +' + (slow.length - 4) : ''), body: body + FOOT };
+    return (lastBody || '').indexOf('<!-- slow:' + names + ' -->') >= 0 ? { act: 'none', why: 'same slow tests, still open as #' + open.number } : { act: 'comment', body: 'Changed.\n\n' + body + FOOT };
+  }
+  return open ? { act: 'close', body: 'No test is over 420 s on main any more' + (SHA ? ' at ' + SHA : '') + '.\n\nRun: ' + RUN + FOOT } : { act: 'none', why: 'no slow tests, no open issue' };
+}
 async function gh(p, o) {
   const res = await fetch('https://api.github.com/repos/' + REPO + p, Object.assign({ headers: { Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'xcpets-main-red' } }, o || {}));
   if (!res.ok) throw new Error(p.split('?')[0] + ' ' + res.status);
@@ -55,7 +71,7 @@ async function telegram(text) {
 }
 if (require.main === module) (async () => {
   const r = read(FILE);
-  if (DRY || !REPO || !TOKEN) { console.log(JSON.stringify(plan(r, null, ''), null, 1)); return; }
+  if (DRY || !REPO || !TOKEN) { console.log(JSON.stringify(plan(r, null, ''), null, 1)); console.log(JSON.stringify(slowPlan(r, null, ''), null, 1)); return; }
   const open = (await gh('/issues?state=open&labels=' + LABEL + '&per_page=5')).filter(i => !i.pull_request)[0] || null;
   let lastBody = open ? open.body : '';
   if (open) { const cs = await gh('/issues/' + open.number + '/comments?per_page=100'); if (cs.length) lastBody = cs[cs.length - 1].body; }
@@ -75,5 +91,15 @@ if (require.main === module) (async () => {
     await telegram('✅ XCPETS: main\'s tests are green again.');
     console.log('closed #' + open.number);
   } else console.log(p.why);
+  /* slow-tests issue (no Telegram) */
+  const so = (await gh('/issues?state=open&labels=slow-tests&per_page=5')).filter(i => !i.pull_request)[0] || null;
+  let sl = so ? so.body : ''; if (so) { const cs = await gh('/issues/' + so.number + '/comments?per_page=100'); if (cs.length) sl = cs[cs.length - 1].body; }
+  const q = slowPlan(r, so, sl);
+  if (q.act === 'open') { try { await gh('/labels', { method: 'POST', body: JSON.stringify({ name: 'slow-tests', color: 'fbca04', description: 'Tests over 420 s of the 600 s limit on main' }) }); } catch (e) {}
+    await gh('/issues', { method: 'POST', body: JSON.stringify({ title: q.title, body: q.body, labels: ['slow-tests'] }) }); console.log('opened a slow-tests issue'); }
+  else if (q.act === 'comment') { await gh('/issues/' + so.number + '/comments', { method: 'POST', body: JSON.stringify({ body: q.body }) }); console.log('slow-tests: commented on #' + so.number); }
+  else if (q.act === 'close') { await gh('/issues/' + so.number + '/comments', { method: 'POST', body: JSON.stringify({ body: q.body }) });
+    await gh('/issues/' + so.number, { method: 'PATCH', body: JSON.stringify({ state: 'closed', state_reason: 'completed' }) }); console.log('slow-tests: closed #' + so.number); }
+  else console.log('slow-tests: ' + q.why);
 })().catch(e => { console.log('alert step failed: ' + e.message); process.exit(1); });
-module.exports = { plan, read };
+module.exports = { plan, slowPlan, read };

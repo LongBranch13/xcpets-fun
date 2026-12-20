@@ -34,7 +34,11 @@ ok(wb === full && files().length === 1, 'second process: same key, reads the che
 const k = (ctx, o) => ctx.__forkDisk.key(rows, Object.assign({}, boot.hashes), Object.assign({ tip, live: 1, dex: boot.dex, _forkSave: true }, o || {}), ctx.__forkGates ? ctx.__forkGates() : null);
 const c = FR.load(); const k0 = k(c);
 ok(Array.isArray(c.__forkGates()) && c.__forkGates().length > 100, 'the key reads every ACTIVATE_* gate (' + c.__forkGates().length + ')');
-c.V2Rules._setWelcomeActivation(tip + 5); ok(k(c) !== k0, 'moving a gate changes the key');
+c.V2Rules._setWelcomeActivation(tip - 5); ok(k(c) !== k0, 'moving a gate to a block at or below the tip changes the key');
+c.V2Rules._setWelcomeActivation(tip + 5); const kUp = k(c); c.V2Rules._setWelcomeActivation(null);
+const c0 = FR.load(); c0.V2Rules._setWelcomeActivation(null); ok(kUp === k(c) && kUp === k(c0), 'a gate above the tip, or off, reads as off: the key stays (Dec 20 2026, era checkpoints)');
+const sorted = c.__forkDisk.key(rows, boot.hashes, { tip, live: 1, dex: boot.dex, _forkSave: true }, c.__forkGates()), shuffled = c.__forkDisk.key(rows.slice().reverse(), boot.hashes, { tip, live: 1, dex: boot.dex, _forkSave: true }, c.__forkGates());
+ok(sorted === shuffled, 'the same burns in another order give the same key (the rules sort them by block and tx_index)');
 ok(k(c, { tip: tip + 1 }) !== k0, 'another tip changes the key');
 ok(k(c, { _beforeTail: function () {} }) === null && k(c, { _forkUse: 1 }) === null, 'other replay options never use the disk');
 fs.rmSync(dir, { recursive: true, force: true });
