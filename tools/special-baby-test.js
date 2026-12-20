@@ -1,17 +1,21 @@
 // Special-baby note at Gooby's check-in (js/v2-easy-flows.js specialNote). Offline: a real snapshot plus fake future burns; nothing is signed.
 // A player bred Rarepigeon x Star-Lord Kek and got a Snibby (Nov 23 2026). The note must say before the burn what the rules will do:
 // one special parent -> the partner's species; two special parents -> a random normal species (or the special mix look once that rule is live).
-// Replays api/boot.json the way the server's world builder does (tools/sync-server/snapshot.js, with the dex), so the pets are the live ones.
-// node tools/special-baby-test.js [--boot api/boot.json]   (two full replays, ~2 GB memory each)
+// Replays api/boot.json once (the run's shared checkpoint, tools/lib/fork-replay.js) and continues the test breed from it, so the pets are the
+// live ones. Dec 20 2026: it used to replay the whole chain twice (the server's snapshot builder) and hit the 600 s limit on CI on Dec 19.
+// node tools/special-baby-test.js [--boot api/boot.json]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { row } = require('./lib/load-rules.js'), S = require('./sync-server/snapshot');
+const { row } = require('./lib/load-rules.js'), FR = require('./lib/fork-replay');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), bootF = A.indexOf('--boot') >= 0 ? A[A.indexOf('--boot') + 1] : path.join(ROOT, 'api/boot.json');
 const boot = JSON.parse(fs.readFileSync(bootF, 'utf8'));
 function knownHashes() { const x = { window: {} }; x.window.window = x.window; x.self = x.window; vm.createContext(x); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/block-hashes.js'), 'utf8'), x); return x.window.XCPETS_BLOCK_HASHES || x.XCPETS_BLOCK_HASHES || {}; }
 const fakeHash = b => require('crypto').createHash('sha256').update('fake-block-' + b).digest('hex');
-function world(extra, tip) { const ctx = S.workerFns(), H = Object.assign({}, knownHashes(), boot.hashes); (extra || []).forEach(r => { if (!H[r.block_index]) H[r.block_index] = fakeHash(r.block_index); });
-  return { c: ctx, w: S.replayWorld(ctx, boot.rows.concat(extra || []), H, tip, boot.dex || null) }; }
+/* one rules context: the first call replays to the feed tip (_forkSave: the shared checkpoint), later ones continue from it (_forkUse) */
+let CTX = null;
+function world(extra, tip) { const ctx = CTX || (CTX = FR.load()), H = Object.assign({}, knownHashes(), boot.hashes); (extra || []).forEach(r => { if (!H[r.block_index]) H[r.block_index] = fakeHash(r.block_index); });
+  const o = { tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore, dex: boot.dex || undefined }; Object.assign(o, extra && extra.length ? { _forkUse: boot.tip } : { _forkSave: true });
+  return { c: ctx, w: ctx.V2Rules.replay(boot.rows.concat(extra || []), H, [], o) }; }
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 const src = fs.readFileSync(path.join(ROOT, 'js/v2-easy-flows.js'), 'utf8');

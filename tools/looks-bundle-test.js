@@ -11,7 +11,7 @@ const fs = require('fs'), path = require('path');
 const { load } = require('./lib/fork-replay');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const ctx = load({ disk: false }), V = ctx.V2Rules;
+const ctx = load(), V = ctx.V2Rules; /* Dec 20 2026: on-disk eras: each world starts from the newest era before the block its gates change (was two replays from the first burn) */
 const G0 = V.shinyGate();
 ok(Number.isInteger(G0) && G0 > 978637 && V.breedMutantGate() === G0, 'both gates in the code at ' + G0 + ' (after the tip when written)');
 ok(V.SHINY_ODDS === 200 && V.BREED_MUTANT_ODDS === 25, 'odds: Shiny 1 in 200 Legendaries, mutant 1 in 25 breeds');

@@ -10,7 +10,7 @@
  *   node --max-old-space-size=9000 tools/hd-anchor-test.js [--boot FILE] */
 'use strict';
 const fs = require('fs'), path = require('path');
-const { load, ROOT } = require('./lib/load-rules');
+const { ROOT } = require('./lib/load-rules'), { load } = require('./lib/fork-replay'); /* Dec 20 2026: both worlds start from the run's era checkpoint at 977,000 (were two replays from the first burn) */
 const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
