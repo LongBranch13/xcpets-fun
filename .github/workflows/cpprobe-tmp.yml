@@ -1,4 +1,4 @@
-# TEMPORARY probe (Dec 5 2026, thread "Propose Counterparty changes"): removed before the PR. Read-only: lists and compose answers, nothing is signed.
+# TEMPORARY probe (thread "Propose Counterparty changes"): removed before any PR. Read-only.
 name: cpprobe-tmp
 on:
   push:
@@ -12,21 +12,10 @@ jobs:
     steps:
       - run: |
           node -e "
-          const OWN='bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4';
-          const bases=['https://node.xcpets.fun/v2','https://api.counterparty.io:4000/v2','https://api.unspendablelabs.com:4000/v2','https://api.xcp.fun/node/v2'];
-          const show=async(u)=>{try{const r=await fetch(u);const t=await r.text();console.log(r.status,u.replace(OWN,'OWN'),'->',t.slice(0,700).replace(/\s+/g,' '));}catch(e){console.log('ERR',u,e.message)}};
           (async()=>{
-            for(const b of bases){
-              await show(b+'/');
-              await show(b+'/mempool/events/ASSET_DESTRUCTION?limit=3');
-              const m=await fetch(b+'/mempool/events/ASSET_DESTRUCTION?limit=50').then(r=>r.json()).catch(()=>null);
-              const src=m&&m.result&&m.result.map(e=>e.params&&e.params.source).filter(Boolean)[0];
-              console.log('a mempool source:', src||'(none)');
-              await show(b+'/addresses/mempool?addresses='+(src||OWN)+'&event_name=ASSET_DESTRUCTION&limit=5');
-              await show(b+'/addresses/mempool?addresses=bc1qnotanaddressxxxxxxxxxxxxxxxxxxxxxxxx&event_name=ASSET_DESTRUCTION&limit=5');
+            for(const b of ['https://node.xcpets.fun/v2','https://api.counterparty.io:4000/v2','https://api.unspendablelabs.com:4000/v2']){
+              try{const j=await (await fetch(b+'/')).json();const r=j.result||{};console.log(b,'version',r.version,'height',r.counterparty_height,'backend',r.backend_height,'state',r.ledger_state,'protocol',JSON.stringify(r.protocol_status||null));}catch(e){console.log(b,'ERR',e.message)}
+              try{const j=await (await fetch(b+'/mempool/events/ASSET_DESTRUCTION?limit=1000')).json();console.log('  mempool destroys',(j.result||[]).length);}catch(e){console.log('  mempool ERR',e.message)}
             }
-            for(const b of bases.slice(1,3)){
-              await show(b+'/addresses/'+OWN+'/compose/destroy?asset=XCPETS&quantity=0&tag=xcpets%3Abump&sat_per_vbyte=1&validate=true&verbose=true&encoding=opreturn&exclude_utxos_with_balances=true');
-              await show(b+'/addresses/'+OWN+'/compose/destroy?asset=XCPETS&quantity=0&tag=pet%3Abump&sat_per_vbyte=1&validate=true&encoding=opreturn&exclude_utxos_with_balances=true');
-            }
+            try{const h=await (await fetch('https://node.xcpets.fun/xp/v1/health')).json();console.log('health', JSON.stringify(h).slice(0,1500));}catch(e){console.log('health ERR',e.message)}
           })();"
