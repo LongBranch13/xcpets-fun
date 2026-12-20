@@ -5273,7 +5273,7 @@
    *   - a God-born pet breeds only with a God or another God-born pet (GOD_SEAL_WHY);
    *   - a Mythic God (p.mythicGod, seated, seatless or fallen: its stats are its death stats x1.25, about +8 a stat) breeds with any never-died pet, and that
    *     egg is a normal pet. Ordinary Gods still breed only with Gods, any Mythic (Nephilim, now God-born) or a zombie (Lazarus). */
-  var ACTIVATE_GOD_SEAL_BLOCK = 980952; /* daily rules bundle Dec 20 2026: feed tip 980,928 at 13:03 UTC + ~3.5 h */
+  var ACTIVATE_GOD_SEAL_BLOCK = 980972; /* daily rules bundle Dec 20 2026: feed tip 980,941 at 15:23 UTC + ~5 h (CI re-run) */
   function godSealOn(b) { return ACTIVATE_GOD_SEAL_BLOCK != null && b != null && Number(b) >= ACTIVATE_GOD_SEAL_BLOCK; }
   var GOD_SEAL_WHY = 'a God-born pet breeds only with a God or another God-born pet';
   function godSealed(p) { return !!(p && p.godBlood && !isRes(p)); }
