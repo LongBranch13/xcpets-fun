@@ -46,7 +46,11 @@ function fixtureState() {
   return state;
 }
 
+/* Dec 20 2026: the current tip's digest check (one node replay + one Chrome replay of the live chain) has its own file,
+ * tools/sync-phase1-tip-test.js (XP_PHASE1_PART=tip): next to everything else here it passed 600 s on CI. */
+const PART_TIP = process.env.XP_PHASE1_PART === 'tip';
 (async () => {
+  if (PART_TIP) { await digests(); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }
   const C = bootSync();
   ok(PUBLIC.join(' ') === 'https://api.counterparty.io:4000/v2 https://api.unspendablelabs.com:4000/v2', 'default upstreams are the two public Core nodes');
   const tree = fs.readdirSync(path.join(ROOT, 'tools/sync-server')).filter(f => f.endsWith('.js') || f.endsWith('.md')).map(f => fs.readFileSync(path.join(ROOT, 'tools/sync-server', f), 'utf8')).concat(['js/v2-boot-sync.js', 'js/v2-seed-worker.js', 'js/v2-catchup-worker.js', 'js/v2-resume.js', 'js/v2-chain.js', 'js/v2-sales.js'].map(f => fs.readFileSync(path.join(ROOT, f), 'utf8'))).join('\n');
@@ -322,13 +326,15 @@ async function digests() {
     if (built.manifest.digest !== live) console.log('  node', built.manifest.digest, 'chrome', live);
   }
   try {
+    if (!PART_TIP) {
     await one('empty world', [], {}, 1, null);
     require('./lib/fixtures').ensure();
     for (const name of ['snap-971786.json', 'snap-972883.json', 'snap-972901.json']) {
       const snap = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/snapshots', name), 'utf8'));
       await one(name, snap.rows, snap.hashes, snap.tip, null);
     }
-    let boot = null; try { boot = JSON.parse(fs.readFileSync('/tmp/boot.json', 'utf8')); } catch (e) {
+    return; }
+    let boot = null; try { boot = JSON.parse(fs.readFileSync(fs.existsSync('/tmp/boot.json') ? '/tmp/boot.json' : path.join(ROOT, 'api', 'boot.json'), 'utf8')); } catch (e) {
       try { const r = await fetch('https://xcpets.fun/api/boot.json'); if (r.ok) boot = await r.json(); } catch (e2) {} }
     if (!boot || !boot.tip) ok(false, 'current tip boot.json unavailable');
     else {

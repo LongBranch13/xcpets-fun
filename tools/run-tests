@@ -139,8 +139,12 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   const SOLO = new Set(['rare-unequip-perf-test.js', 'places-perf-test.js']);
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
   const waitsOn = new Set(q.map(t => t.f)); /* AFTER: a follower waits until its leader (if in this run) has finished */
-  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f]));
-  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); waitsOn.delete(t.f); } }));
+  /* PAGE_REPLAY (Dec 20 2026): tests whose browser pages replay the whole live chain themselves (no shared checkpoint reaches a page).
+   * Two of them side by side on CI's 4 cores both missed their 300 s page boot (places-perf-more + -view); one at a time, next to the pool. */
+  const PAGE_REPLAY = f => /^places-perf-(more|view|calm|base)-test\.js$/.test(f) || f === 'sync-phase1-tip-test.js' || f === 'feed-pages-smoke-test.js';
+  let pageBusy = 0;
+  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f])) && !(PAGE_REPLAY(t.f) && pageBusy);
+  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); if (PAGE_REPLAY(t.f)) pageBusy++; try { done.push(Object.assign(t, await child(t.args, t.f))); } finally { if (PAGE_REPLAY(t.f)) pageBusy--; } waitsOn.delete(t.f); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
   const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0; const heldFails = [];
   for (const r of results) {
