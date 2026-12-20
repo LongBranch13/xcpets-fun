@@ -3909,10 +3909,9 @@
       if (ACTIVATE_WAR_BLOCK != null) warSweep(w, e.b, blockHashes); /* ETERNAL WAR: the daily Clash, right after the Pantry's day-start feeds; no-op while the gate is null */
       cemFlush(w, e.b); /* SEANCE ALWAYS RAISES: finish earlier blocks' seances first */
       if (saleIx) settleSales(w, e.b, saleIx);
-      spinsGate(w, e.b); mgSweep(w, e.b, blockHashes); cemSweep(w, e.b); wizHatClear(w, e.b); jackpotChildSweep(w, e.b); jackpotNobreedSweep(w, e.b); mythicKeepSweep(w, e.b); grantFounders(w, e.b); spPairRetro(w, e.b); ragnarGift(w, e.b); refundGrant(w, e.b); seanceRefundGrant(w, e.b); mythicPaybackGrant(w, e.b); grantWizPriority(w, e.b); grantTop3Wiz(w, e.b); grantBurnLords(w, e.b, blockHashes); grantContestEggs(w, e.b, blockHashes); grantBo(w, e.b, blockHashes); grantRp(w, e.b, blockHashes); grantRaisers(w, e.b); grantJp(w, e.b, blockHashes); grantViking(w, e.b, blockHashes); grantDragon(w, e.b, blockHashes); grantJx(w, e.b, blockHashes); grantPowerSweep(w, e.b); findPowerSweep(w, e.b); breedAskSweep(w, e.b); grantMythicZFull(w, e.b); grantKekFlags(w, e.b); relabelTiers(w, e.b); wizTierRelabel(w, e.b); wizTier2Relabel(w, e.b); repairGear(w, e.b); allSlotsSweep(w, e.b); maybeRumbles(e.b); questLaunch(w, e.b); questSettle(w, e.b, blockHashes, L); earnSweep(w, e.b); lookSweep(w, e.b);       raidSweep(w, e.b, blockHashes); raidSettle(w, e.b, blockHashes, L);
+      spinsGate(w, e.b); mgSweep(w, e.b, blockHashes); godSealSweep(w, e.b); /* GOD SEAL: once at the gate */ cemSweep(w, e.b); wizHatClear(w, e.b); jackpotChildSweep(w, e.b); jackpotNobreedSweep(w, e.b); mythicKeepSweep(w, e.b); grantFounders(w, e.b); spPairRetro(w, e.b); ragnarGift(w, e.b); refundGrant(w, e.b); seanceRefundGrant(w, e.b); mythicPaybackGrant(w, e.b); grantWizPriority(w, e.b); grantTop3Wiz(w, e.b); grantBurnLords(w, e.b, blockHashes); grantContestEggs(w, e.b, blockHashes); grantBo(w, e.b, blockHashes); grantRp(w, e.b, blockHashes); grantRaisers(w, e.b); grantJp(w, e.b, blockHashes); grantViking(w, e.b, blockHashes); grantDragon(w, e.b, blockHashes); grantJx(w, e.b, blockHashes); grantPowerSweep(w, e.b); findPowerSweep(w, e.b); breedAskSweep(w, e.b); grantMythicZFull(w, e.b); grantKekFlags(w, e.b); relabelTiers(w, e.b); wizTierRelabel(w, e.b); wizTier2Relabel(w, e.b); repairGear(w, e.b); allSlotsSweep(w, e.b); maybeRumbles(e.b); questLaunch(w, e.b); questSettle(w, e.b, blockHashes, L); earnSweep(w, e.b); lookSweep(w, e.b);       raidSweep(w, e.b, blockHashes); raidSettle(w, e.b, blockHashes, L);
       if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, e.b, blockHashes); /* SEASONS (gated): rewards at end + 6 */
       crossSweep(w, e.b); /* SPECIAL CROSSES: a dead Lazarus rises (no-op below ACTIVATE_CROSSES_BLOCK) */
-      godSealSweep(w, e.b); /* GOD SEAL: mark the God-born pets once at the gate (no-op below ACTIVATE_GOD_SEAL_BLOCK) */
       retireDeadSweep(w, e.b); /* dead pets past 14 game days leave before this block's burns; no-op below ACTIVATE_RETIRE_DEAD_BLOCK */
       if (e.op) { applyOp(w, e.op); return; }
       var r = e.r; if (seen[r.tx_hash]) return; seen[r.tx_hash] = 1; playerSeen(w, r.source);
@@ -3930,10 +3929,10 @@
     if (ACTIVATE_WAR_BLOCK != null) warSweep(w, tip, blockHashes); /* ETERNAL WAR */
     if (opts._beforeTail) opts._beforeTail(w, seen);
     cemFlush(w, tip, true); if (saleIx) settleSales(w, tip, saleIx, true);
-    ROLL_BH = null; lookSweep(w, tip); if (fireOn(tip)) fireExtend(w, tip); spinsGate(w, tip); mgSweep(w, tip, blockHashes); cemSweep(w, tip); wizHatClear(w, tip); jackpotChildSweep(w, tip); jackpotNobreedSweep(w, tip); mythicKeepSweep(w, tip); grantFounders(w, tip); spPairRetro(w, tip); ragnarGift(w, tip); refundGrant(w, tip); seanceRefundGrant(w, tip); mythicPaybackGrant(w, tip); grantWizPriority(w, tip); grantTop3Wiz(w, tip); grantBurnLords(w, tip, blockHashes); grantContestEggs(w, tip, blockHashes); grantBo(w, tip, blockHashes); grantRp(w, tip, blockHashes); grantRaisers(w, tip); grantJp(w, tip, blockHashes); grantViking(w, tip, blockHashes); grantDragon(w, tip, blockHashes); grantJx(w, tip, blockHashes); grantPowerSweep(w, tip); findPowerSweep(w, tip); breedAskSweep(w, tip); grantMythicZFull(w, tip); grantKekFlags(w, tip); relabelTiers(w, tip); wizTierRelabel(w, tip); wizTier2Relabel(w, tip); repairGear(w, tip); allSlotsSweep(w, tip); maybeRumbles(tip); questLaunch(w, tip); questSettle(w, tip, blockHashes, L); earnSweep(w, tip); raidSweep(w, tip, blockHashes); raidSettle(w, tip, blockHashes, L);
+    ROLL_BH = null; lookSweep(w, tip); if (fireOn(tip)) fireExtend(w, tip); spinsGate(w, tip); mgSweep(w, tip, blockHashes); godSealSweep(w, tip); /* GOD SEAL */ cemSweep(w, tip); wizHatClear(w, tip); jackpotChildSweep(w, tip); jackpotNobreedSweep(w, tip); mythicKeepSweep(w, tip); grantFounders(w, tip); spPairRetro(w, tip); ragnarGift(w, tip); refundGrant(w, tip); seanceRefundGrant(w, tip); mythicPaybackGrant(w, tip); grantWizPriority(w, tip); grantTop3Wiz(w, tip); grantBurnLords(w, tip, blockHashes); grantContestEggs(w, tip, blockHashes); grantBo(w, tip, blockHashes); grantRp(w, tip, blockHashes); grantRaisers(w, tip); grantJp(w, tip, blockHashes); grantViking(w, tip, blockHashes); grantDragon(w, tip, blockHashes); grantJx(w, tip, blockHashes); grantPowerSweep(w, tip); findPowerSweep(w, tip); breedAskSweep(w, tip); grantMythicZFull(w, tip); grantKekFlags(w, tip); relabelTiers(w, tip); wizTierRelabel(w, tip); wizTier2Relabel(w, tip); repairGear(w, tip); allSlotsSweep(w, tip); maybeRumbles(tip); questLaunch(w, tip); questSettle(w, tip, blockHashes, L); earnSweep(w, tip); raidSweep(w, tip, blockHashes); raidSettle(w, tip, blockHashes, L);
     if (ACTIVATE_SEASONS_BLOCK != null) seasonSweep(w, tip, blockHashes);
     w.pets.forEach(function (p) { finish(w, p, tip); });
-    crossSweep(w, tip); /* SPECIAL CROSSES */ godSealSweep(w, tip); /* GOD SEAL */
+    crossSweep(w, tip); /* SPECIAL CROSSES */
     retireDeadSweep(w, tip, true); /* finish() refreshed every pet; drop anyone now past 14 game days. No-op below the gate. */
     var rp = returnProgress(w.community.burned), cm = w.community;
     if (rp.done && cm.returnBlock == null) cm.returnBlock = w.cutoff ? w.cutoff.lastLiveBlock : tip; // already past it in the imported live total
@@ -5269,17 +5268,17 @@
    * God x God eggs (God-born) and God x Mythic eggs (Nephilim) bred on with anyone: 31 pets at 980,926 (stat total ~385 vs ~107 for a normal Mythic).
    * From ACTIVATE_GOD_SEAL_BLOCK (null = OFF, replay SAME):
    *   - an egg with an ordinary God (not a Mythic God), a zombie or a God-born pet as a parent is God-born (p.godBlood = 1, set at breed);
-   *   - at the gate block every pet already bred that way is marked once, in id order (godSealSweep, w.godSeal = the block), parents counted only if they were
+   *   - at the gate block every pet already bred that way is marked once, in id order (godSealSweep, w.godSeal = the gate block), parents counted only if they were
    *     already Gods when the egg was bred (resurrected.block <= hatchBlock); stats are never changed;
    *   - a God-born pet breeds only with a God or another God-born pet (GOD_SEAL_WHY);
    *   - a Mythic God (p.mythicGod, seated, seatless or fallen: its stats are its death stats x1.25, about +8 a stat) breeds with any never-died pet, and that
    *     egg is a normal pet. Ordinary Gods still breed only with Gods, any Mythic (Nephilim, now God-born) or a zombie (Lazarus). */
-  var ACTIVATE_GOD_SEAL_BLOCK = null;
+  var ACTIVATE_GOD_SEAL_BLOCK = 980952; /* daily rules bundle Dec 20 2026: feed tip 980,928 at 13:03 UTC + ~3.5 h */
   function godSealOn(b) { return ACTIVATE_GOD_SEAL_BLOCK != null && b != null && Number(b) >= ACTIVATE_GOD_SEAL_BLOCK; }
   var GOD_SEAL_WHY = 'a God-born pet breeds only with a God or another God-born pet';
   function godSealed(p) { return !!(p && p.godBlood && !isRes(p)); }
   function godBloodFrom(P) { return !!(P && ((isRes(P) && !P.mythicGod) || isZ(P) || P.godBlood)); }
-  function godSealSweep(w, b) { if (!godSealOn(b) || w.godSeal) return; w.godSeal = Number(b); var n = 0;
+  function godSealSweep(w, b) { if (!godSealOn(b) || w.godSeal) return; w.godSeal = ACTIVATE_GOD_SEAL_BLOCK; var n = 0; /* the done flag (tools/resume-once-test.js finds it by this form) */
     w.pets.slice().sort(function (x, y) { return x.id - y.id; }).forEach(function (p) { if (p.godBlood || isRes(p) || !p.parents || p.parents.length !== 2) return;
       if (p.parents.some(function (id) { var q = w.byId[id]; return !!q && (q.godBlood || (q.resurrected && !q.mythicGod && q.resurrected.block != null && q.resurrected.block <= p.hatchBlock)); })) { p.godBlood = 1; n++; } });
     w.log.push({ block: Number(b), tx: 'godseal:' + b, kind: 'godseal', msg: 'GOD SEAL: ' + n + ' God-born pet' + (n === 1 ? '' : 's') + ' now breed only with Gods' }); }

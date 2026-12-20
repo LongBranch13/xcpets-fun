@@ -49,7 +49,7 @@ const mkRow = (o, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('gs' + tx).padSta
 const hi = mkRow(oS, 'pet:hi', nb, 0.00000001), R = Object.fromEntries(Object.keys(T).map(k => [k, mkRow(T[k].o, T[k].tag, nb1, cost)]));
 { const W = V.replay(rows.concat([hi]), H, [], { tip: nb, live: E && E.RealCore, dex: boot.dex, _forkUse: tip });
   const got = W.pets.filter(p => p.godBlood).map(p => p.id).sort((a, b) => a - b);
-  ok(W.godSeal === nb && JSON.stringify(got) === JSON.stringify(want), 'the gate sweep marks exactly the God line (' + got.length + ' pets, want ' + want.length + ')');
+  ok(W.godSeal === V.godSealGate() && JSON.stringify(got) === JSON.stringify(want), 'the gate sweep marks exactly the God line (' + got.length + ' pets, want ' + want.length + ')');
   ok(got.every(id => JSON.stringify(W.byId[id].stats) === JSON.stringify(w.byId[id].stats)), 'no marked pet\'s stats change');
   ok(!got.some(id => W.byId[id].mythicGod || V.isRes(W.byId[id])), 'no God is marked');
   const pre = k => V.sendBlock(W, { tag: T[k].tag, amount: cost }, nb, { me: T[k].o });
