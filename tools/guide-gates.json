@@ -1,6 +1,7 @@
 {
  "_why": "Gates the Guide pages don't name by block number (tools/guide-rules-test.js). 'guide: <words>' = the words the pages use for it; 'skip: <reason>' = players need no Guide text; 'later YYYY-MM-DD: <what to write>' = owed, the test fails after that date (7 days, like known-failures).",
  "ACTIVATE_PIECE_OFF_BLOCK": "guide: take off just the named slots",
+ "ACTIVATE_GOD_SEAL_BLOCK": "later 2026-12-27: God seal: eggs of ordinary Gods, zombies and God-born pets are God-born and breed only with Gods; Mythic Gods breed with any never-died pet (guide.html special crosses + God line, rules.html Gods only breed with Gods)",
  "ACTIVATE_GEARUP_LIVE_BLOCK": "guide: skips pets about to die",
  "ACTIVATE_PANTRY_BLOCK": "guide: Pantry",
  "ACTIVATE_FEED_KIND_BLOCK": "guide: Feed picked pets in one burn",
