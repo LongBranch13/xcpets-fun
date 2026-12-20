@@ -827,7 +827,7 @@
       if (viewed && viewed !== w.address) throw new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + ').');
       /* tie-stuck (Dec 20 2026, Evan: step-1 tokens that never arrived): the compose node does not see this wallet's own just-sent transactions,
        * so a token / order / gift sent right after another burn or token could be built on a coin the earlier one already spent. The second
-       * then REPLACED the first in the mempool (or was refused): Fekap's step-1 token (#357019) vanished while its three neighbours, sent
+       * then REPLACED the first in the mempool (or was refused): Fekap's step-1 token (pet 357019) vanished while its three neighbours, sent
        * minutes apart, landed. Burns have excluded this session's spent coins since hotfix-chain; every DEX-path send now does the same
        * (exclude_utxos), and the 'no coins left' retry below never offers one of them either. */
       var exNow = live();
