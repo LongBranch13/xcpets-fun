@@ -38,10 +38,12 @@ jobs:
       - name: Pack
         run: |
           set -e
-          cd tmp-startos
-          start-cli init-key || true
-          start-cli s9pk pack --arch x86_64 -o ../counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk . 2>&1 | tail -30
-          cd ..; ls -la *.s9pk; sha256sum *.s9pk
+          OUT="$GITHUB_WORKSPACE/counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk"
+          WS="$RUNNER_TEMP/ws"; mkdir -p "$WS"
+          start-cli s9pk init-workspace "$WS" 2>&1 | tail -5
+          cp -r tmp-startos "$WS/counterparty-startos"; cd "$WS/counterparty-startos"
+          start-cli s9pk pack --arch x86_64 -o "$OUT" . 2>&1 | tail -30
+          cd "$GITHUB_WORKSPACE"; ls -la *.s9pk; sha256sum *.s9pk
           start-cli s9pk inspect counterparty-11.6.0_0-modern-29.5.2-x86_64.s9pk manifest 2>&1 | head -60 || true
       - name: Draft release
         env: { GH_TOKEN: '${{ github.token }}' }
