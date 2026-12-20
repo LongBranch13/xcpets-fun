@@ -150,9 +150,10 @@ async function renderMeasure(page, label) {
     page.__errors = errors; page.__ctx = ctx;
     return page;
   }
-  /* Two suite files share this one (PLACES_PART): 'desk' = the 1280 desktop pages (this file), 'more' = phone and view-only
-   * (places-perf-more-test.js), 'calm' = reduced motion, the origin/main baseline and Spam City (places-perf-calm-test.js). Every context replays the whole feed
-   * cold (~50 s), and the six of them in one file passed 600 s on CI under --jobs 4. PLACES_PART=all runs every part. */
+  /* Suite files share this one (PLACES_PART): 'desk' = the 1280 desktop pages (this file), 'more' = phone (places-perf-more-test.js),
+   * 'view' = view-only (places-perf-view-test.js), 'calm' = reduced motion and the origin/main baseline (places-perf-calm-test.js), 'shop' =
+   * Spam City (places-perf-shop-test.js). Every context replays the whole feed cold (~50 s in Nov 2026, minutes by Dec 20 as the chain grew),
+   * and the six of them in one file passed 600 s on CI under --jobs 4; 'more' and 'calm' reached 586 / 564 s on Dec 19. PLACES_PART=all runs every part. */
   const PART = process.env.PLACES_PART || 'desk';
   let desk, phone, view, rm, basePage, shopPage, stressM = { gridB: 0 };
   try {
@@ -396,6 +397,8 @@ async function renderMeasure(page, label) {
     const hall390 = await phone.evaluate(() => document.querySelectorAll('#rhGrid .rh-card').length);
     ok(hall390 === 0 || (hall390 > 0 && hall390 <= 8), 'rare hall is absent or pages at most 8 cards at 390 (' + hall390 + ')');
     await phone.screenshot({ path: path.join(ART, 'rare-hall-390.png') });
+    }
+    if (PART === 'all' || PART === 'view') { /* Dec 20 2026: its own file (places-perf-view-test.js): 'more' reached 586 s on CI */
     view = await context(1280, 800, { view: true });
     await boot(view, origin, 'breed.html?addr=' + encodeURIComponent(OTHER));
     const vo = await view.evaluate(() => {
@@ -439,6 +442,8 @@ async function renderMeasure(page, label) {
     console.log('MEASURE baseline origin/main scripts', JSON.stringify(baseline));
     if (baseline.timedOut || baseline.error) console.log('BASELINE FAIL previous scripts did not finish a stress render: ' + (baseline.error || 'still running at 20s'));
     else if (baseline.gridB != null) ok(baseline.gridB >= stressM.gridB && stressM.gridB === 0, 'hidden partner cards stay at none (previous scripts ' + baseline.gridB + ', this branch ' + stressM.gridB + ')');
+    }
+    if (PART === 'all' || PART === 'shop') { /* Dec 20 2026: its own file (places-perf-shop-test.js): 'calm' reached 564 s on CI */
     shopPage = await context(1280, 800);
     let shop;
     try {

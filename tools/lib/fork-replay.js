@@ -58,8 +58,12 @@ function patchRules(name, text) {
       }
       if (!opts._forkUse && __D.eraOk(opts)) { /* ERA CHECKPOINTS: start from the newest era below the first block this replay's gates change, save the eras it passes */
         var __def = typeof __forkDefault !== 'undefined' && __forkDefault ? __forkDefault : __G, __E = __D.firstDiff(__G, __def, opts.tip);
-        var __era = opts._forkFull ? null : __D.eraFind(rows, blockHashes, opts, __G, __E);
-        opts = Object.assign({}, opts, { __eraState: __era, __forkEras: __D.eraPlan(rows, blockHashes, opts, __G, __era ? __era.tip : -1, Math.min(__E - 1, opts.tip - 1)) });
+        var __era = null, __plan = [];
+        for (var __k = 0; __k < 4; __k++) { /* another test already replaying the same past (its era locks): wait for its eras instead of replaying it twice */
+          __era = opts._forkFull ? null : __D.eraFind(rows, blockHashes, opts, __G, __E);
+          __plan = __D.eraPlan(rows, blockHashes, opts, __G, __era ? __era.tip : -1, Math.min(__E - 1, opts.tip - 1));
+          if (!__plan.busy || opts._forkFull) break; __D.eraDrop(__plan); }
+        opts = Object.assign({}, opts, { __eraState: __era, __forkEras: __plan });
       }
     }`);
   next = swap(next, '    ev.forEach(function (e) {\n',
@@ -163,7 +167,9 @@ function diskStore(rulesText) {
       try { fs.mkdirSync(dir, { recursive: true }); const f = fs.statfsSync(dir); if (f.bavail * f.bsize < ERA_DISK_MIN) return out; } catch (e) { } /* a full disk fails other tests: no new eras under ~4 GB free */
       for (const at of S.grid(upTo).reverse()) { if (at <= from) continue;
         const k = S.eraKey(rows, hashes, opts, gates, at), f = path.join(dir, k + '.v8'), lf = path.join(dir, k + '.lock');
-        if (fs.existsSync(f) || lockOf(lf) || !take(lf)) continue; out.push({ at, k }); }
+        if (fs.existsSync(f)) continue;
+        if (lockOf(lf) || !take(lf)) { if (!out.length) { out.busy = true; return out; } continue; } /* someone else replays this stretch first: wait for them (busy) */
+        out.push({ at, k }); }
       return out;
     },
     eraPut(list, o) {
