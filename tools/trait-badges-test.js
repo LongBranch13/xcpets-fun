@@ -37,8 +37,9 @@ t('Endangered chip: a living Common with fewer living Commons than Legendaries, 
 t('Endangered Ice: an Ice Common counts among the Ice Commons only', () => { const e = R.traitsOf(ew, ew.byId[102]).filter(x => x.id === 'endangered')[0]; assert(e && e.name === 'Endangered Ice' && /one of only 1 living Ice Commons/.test(e.tip), e && e.tip); });
 t('no Endangered chip on a Legendary, a dead Common, or when Commons outnumber Legendaries', () => { assert(!R.traitsOf(ew, ew.byId[103]).some(x => x.id === 'endangered')); assert(!R.traitsOf(ew, ew.byId[106]).some(x => x.id === 'endangered'));
   const lots = { byId: {}, pets: [mkp(1, 0), mkp(2, 0), mkp(3, 3)] }; assert(!R.traitsOf(lots, lots.pets[0]).some(x => x.id === 'endangered')); });
-t('Endangered tip names the Kekafab and Ice chill only once their rules switch is set', () => { assert(!/Kekafab/.test(R.traitsOf(ew, ew.byId[102]).filter(x => x.id === 'endangered')[0].tip));
-  const g = V.fabGate(), gi = V.iceChillGate(); V._setFabActivation(990000); V._setIceChillActivation(990000); const L = { byId: {}, pets: [mkp(201, 0, { season: 1 }), mkp(202, 3), mkp(203, 3)] }; const tip = R.traitsOf(L, L.pets[0]).filter(x => x.id === 'endangered')[0].tip; V._setFabActivation(g); V._setIceChillActivation(gi);
+t('Endangered tip names the Kekafab and Ice chill only once their rules switch is set', () => { const g = V.fabGate(), gi = V.iceChillGate(); V._setFabActivation(null); V._setIceChillActivation(null);
+  const off = R.traitsOf(ew, ew.byId[102]).filter(x => x.id === 'endangered')[0].tip; V._setFabActivation(990000); V._setIceChillActivation(990000); const L = { byId: {}, pets: [mkp(201, 0, { season: 1 }), mkp(202, 3), mkp(203, 3)] }; const tip = R.traitsOf(L, L.pets[0]).filter(x => x.id === 'endangered')[0].tip; V._setFabActivation(g); V._setIceChillActivation(gi);
+  assert(!/Kekafab/.test(off), off);
   assert(/Fuse 3 of the same species in the Kekafab/.test(tip) && /14 days without food/.test(tip), tip); });
 t('the server publishes the counts in the score base (basis().live)', () => { const b = S.basis(ew); assert.deepStrictEqual(Array.from(b.live.t), [1, 0, 0, 3]); assert.deepStrictEqual(Array.from(b.live.ice), [1, 0, 0, 1]); });
 console.log('trait-badges: ' + pass + ' passed, 0 failed');

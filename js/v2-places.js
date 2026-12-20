@@ -31,7 +31,7 @@
   /* tutorial-banner (owner playtest note 1, Oct 27 2026): The Big Beautiful Tutorial is NOT a place. It sits in the top banner by itself
    * (its own link after Ranking on every page with the banner), never in the Places menu, the My Pets 'Places' card or the front-page place cards. */
   /* guide-redirect-1205: each place links to its own Guide chapter (❓ How it works in the Town bar). tools/guide-nav-test.js checks every target. */
-  var GUIDE_OF = { circus: 'fight', rare: 'gear', motel: 'breed', spam: 'trade', raid: 'raid', quests: 'quests', cemetery: 'cemetery', grinder: 'cleanup', pantheon: 'gods', live: 'community' };
+  var GUIDE_OF = { circus: 'fight', rare: 'gear', motel: 'breed', spam: 'trade', raid: 'raid', quests: 'quests', cemetery: 'cemetery', grinder: 'cleanup', pantheon: 'gods', live: 'community', fab: 'kekafab' };
   var TUTORIAL = { ico: '🎓', name: 'Tutorial', title: 'The Big Beautiful Tutorial', url: 'tutorial.html' };
   /* fewer-pages (owner Nov 22 2026): the how-to pages, under the header "Learn" menu next to the tutorial (old URLs unchanged) */
   /* merge-pages-1123: ONE searchable Guide. The four how-to pages share one Guide strip with a search box over all of them (written between
