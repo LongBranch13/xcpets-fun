@@ -36,7 +36,12 @@ const KNOWN = new Set(fs.readFileSync(path.join(T, 'fixtures', 'known-failures.t
 /* --only a,b or --only-file FILE (one name per line; smart checks, tools/ci-scope.js: a pull request runs only the tests its files can affect) */
 const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean)
   : opt('--only-file') ? fs.readFileSync(opt('--only-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : null;
-const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
+/* held tests (tools/fixtures/held-tests.json, Dec 20 2026, Jake: the Eternal War "isn't ready for a while"): a feature still being built.
+ * --skip-file FILE leaves them out (a pull request that doesn't touch them, tools/ci-scope.js); where they run, a failure shows as HELD
+ * and never counts (no red run, no main-red issue) until the entry is removed at launch. */
+const HELD = (() => { try { const h = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'held-tests.json'), 'utf8')); delete h._doc; return h; } catch (e) { return {}; } })();
+const skipList = opt('--skip-file') ? fs.readFileSync(opt('--skip-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : [];
+const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f)) && !skipList.includes(f)).sort();
 /* --shard K/N (Dec 2 2026: the whole suite took ~90 min on one machine, near its 2 h limit, and every rules PR waited behind it): run only
  * this machine's part. Parts are balanced by each test's time on CI (tools/fixtures/test-times.json, refresh with --times-from LOG);
  * a test not in that file counts as the median. Same split for any K, so the N parts together run every test exactly once. */
@@ -137,7 +142,7 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f]));
   await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); waitsOn.delete(t.f); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
-  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0;
+  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0; const heldFails = [];
   for (const r of results) {
     /* Dec 6 2026: the "NNN ms" numbers are left out only to MATCH known-failures.txt; the line shown and reported keeps them, so a time
      * failure on CI says how slow it was (places-perf's mate search showed "()" in issue 572) */
@@ -147,7 +152,9 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
     const fresh = fails.filter(l => !KNOWN.has(l)).map(l => shown[l]); fails.filter(l => KNOWN.has(l)).forEach(l => seenKnown.add(l));
     skips += r.out.split('\n').filter(l => /^\s*SKIP\b/.test(l)).length; /* Dec 3 2026: counted so 'all pass' can say what was skipped */
     const exitBad = r.code !== 0 && !fails.length;
-    const ok = !fresh.length && !exitBad; if (!ok) bad++;
+    const ok = !fresh.length && !exitBad;
+    if (!ok && HELD[r.f]) { console.log('HELD ' + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s): failed, not counted: ' + HELD[r.f].why); heldFails.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) }); fresh.forEach(l => console.log('       held: ' + l)); continue; }
+    if (!ok) bad++;
     console.log((ok ? 'ok   ' : 'FAIL ') + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s' + (r.waitMs > 1500 ? ', ' + (r.waitMs / 1000).toFixed(0) + ' s of it waiting for a shared checkpoint' : '') + (fails.length ? ', ' + (fails.length - fresh.length) + ' known failure line(s)' : '') + ')');
     if (!ok) failing.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code + (/timeout after/.test(r.out) ? ' (timeout)' : '')] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) });
     fresh.forEach(l => console.log('       new: ' + l)); if (exitBad) console.log('       exit code ' + r.code + '\n' + r.out.split('\n').slice(-15).join('\n'));
@@ -164,7 +171,7 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
    * while it still passes, not after it starts failing every pull request. */
   const SLOW_S = 420, slow = results.filter(r => (r.ms - (r.waitMs || 0)) / 1000 > SLOW_S && !/timeout after/.test(r.out)).map(r => ({ test: r.f, s: Math.round((r.ms - (r.waitMs || 0)) / 1000) })).sort((a, b) => b.s - a.s);
   if (slow.length) console.log('\nclose to the 600 s limit (over ' + SLOW_S + ' s of their own time; split them or start from the shared checkpoints in tools/lib/fork-replay.js):\n  ' + slow.map(x => x.test + ' ' + x.s + ' s').join('\n  '));
-  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, slow, tests: results.length, known: seenKnown.size, skips, at: new Date().toISOString(), times: Object.fromEntries(results.filter(r => !/timeout after/.test(r.out)).map(r => [r.f, Math.round(r.ms / 1000)])) }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
+  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, held: heldFails, slow, tests: results.length, known: seenKnown.size, skips, at: new Date().toISOString(), times: Object.fromEntries(results.filter(r => !/timeout after/.test(r.out)).map(r => [r.f, Math.round(r.ms / 1000)])) }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
   if (keepTmp) console.log('\ntemp dirs kept in ' + RUN_TMP); else rmTmp(RUN_TMP);
   console.log('\n' + (bad ? bad + ' problem(s)' : 'all ' + results.length + ' test files pass' + (base ? ', replay SAME' : '')) + '  [--jobs ' + jobs + ', wall ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s]');
   process.exit(bad ? 1 : 0);
