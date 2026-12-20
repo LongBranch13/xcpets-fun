@@ -825,15 +825,22 @@
     var mine = signing = Date.now(), tabRel = null; function release() { if (signing === mine) signing = 0; if (tabRel) { var r = tabRel; tabRel = null; r(); } }
     return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
       if (viewed && viewed !== w.address) throw new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + ').');
-      return feeRate().then(function (fee) { var urls = composeNodes(), errs = [], extra = '', tried = false;
+      /* tie-stuck (Dec 20 2026, Evan: step-1 tokens that never arrived): the compose node does not see this wallet's own just-sent transactions,
+       * so a token / order / gift sent right after another burn or token could be built on a coin the earlier one already spent. The second
+       * then REPLACED the first in the mempool (or was refused): Fekap's step-1 token (#357019) vanished while its three neighbours, sent
+       * minutes apart, landed. Burns have excluded this session's spent coins since hotfix-chain; every DEX-path send now does the same
+       * (exclude_utxos), and the 'no coins left' retry below never offers one of them either. */
+      var exNow = live();
+      return feeRate().then(function (fee) { var urls = composeNodes(), errs = [], extra = exNow.length ? '&exclude_utxos=' + encodeURIComponent(exNow.join(',')) : '', tried = false;
         /* buy-fix 2026-10-24: a node says "No UTXOs found" when the wallet's only bitcoin is unconfirmed change (e.g. from a burn/order still in the
          * mempool). Like the burn flow, read the address's UTXOs from mempool.space and retry once with inputs_set + allow_unconfirmed_inputs. */
-        function noUtxo() { return errs.length && errs.every(function (e) { return /no utxos/i.test(e); }); }
+        function noUtxo() { return errs.length && errs.every(function (e) { return /no utxos/i.test(e) || (exNow.length && /utxo|insufficient.*btc|not enough|no .*inputs/i.test(e)); }); }
         function retryUtxos() { tried = true; return F(CFG.mempoolApi + '/address/' + encodeURIComponent(w.address) + '/utxo').then(function (r) { return r.json(); }).then(function (u) {
             /* wallet extras (Dec 6 2026): never offer a coin that may hold an inscription (ordinals sit on small coins, by custom 10,000 sats or
              * less) or a Counterparty asset (exclude_utxos_with_balances). Change from this browser's own burns and orders is always safe. */
             var own = {}; try { tracker.list().forEach(function (t) { if (t && t.txid) own[t.txid] = 1; }); } catch (e) { } if (lastChange && lastChange.u) own[String(lastChange.u).split(':')[0]] = 1;
-            u = (Array.isArray(u) ? u : []).filter(function (x) { return x && /^[0-9a-f]{64}$/.test(x.txid) && x.value > 1000 && (own[x.txid] || x.value > INSCR_MAX); });
+            var usedC = {}; exNow.forEach(function (k) { usedC[k] = 1; }); /* tie-stuck: never a coin this wallet's own waiting sends already spent */
+            u = (Array.isArray(u) ? u : []).filter(function (x) { return x && /^[0-9a-f]{64}$/.test(x.txid) && x.value > 1000 && !usedC[x.txid + ':' + x.vout] && (own[x.txid] || x.value > INSCR_MAX); });
             if (!u.length) throw new Error('This wallet has no bitcoin it can safely use for the network fee (small coins that may hold inscriptions are never spent). Add a little BTC to ' + w.address + ' and try again. Nothing was sent.');
             extra = '&inputs_set=' + encodeURIComponent(u.map(function (x) { return x.txid + ':' + x.vout; }).join(',')) + '&allow_unconfirmed_inputs=true'; errs = []; return go(0); }); } /* dexUrl already asks exclude_utxos_with_balances */
         function dexFetch(url) { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac && setTimeout(function () { try { ac.abort(); } catch (e) {} }, COMPOSE_MS);
