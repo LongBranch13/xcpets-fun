@@ -14,6 +14,14 @@
   var SC = function () { return window.V2Sales && V2Sales.scene; };
   function ready() { var s = SC(); return !!(s && s.ready); }
   function D() { var s = SC(); try { return s && s.ready ? s.data() : null; } catch (e) { return null; } }
+  /* frame-data (Dec 13 2026, wallet ladder taps-giant: "Next: recipient →" froze Spam City 1.1 s at 4x CPU for a 100,000-pet wallet; ~5 s
+   * of the press window was V2Own.living / ownerPets / isLiving under data() <- D() <- draw() <- frame()). data() re-filters the whole wallet
+   * and the order book, and draw() asked for it on EVERY animation frame (60 a second) just to show 4 cages and 5 cards. The canvas now
+   * reads the last answer for up to FD_MS; a new order book (v2sales:ready / v2sales:fresh) drops it at once, and every tap, overlay and
+   * label still asks D() fresh. Display only. */
+  var FD = { at: 0, d: null }, FD_MS = 2000;
+  function Dframe() { var now = Date.now(); if (FD.d && now - FD.at < FD_MS && now >= FD.at) return FD.d; var d = D(); FD = { at: d ? now : 0, d: d }; return d; }
+  function Dfresh() { FD = { at: 0, d: null }; }
   function myth(p) { return !!p && (p.stage >= 5 || !!p.mythicCare); }
   function toast(h) { var s = SC(); if (s && s.toast) return s.toast(h); var t = $('toasts'); if (!t) return; var d = document.createElement('div'); d.className = 'toast'; d.innerHTML = h; t.appendChild(d); setTimeout(function () { d.remove(); }, 5000); }
   /* binder-sprites (owner bug Oct 27 2026): cards from V2Sales.scene.card carry an empty <span data-shsp> that only V2Sales paint() fills; the overlays
@@ -86,7 +94,7 @@
     px(x, '#ffffff', 234, 57, 1, 5); px(x, '#ffffff', 232, 61, 5, 1); px(x, '#ffffff', 233, 62, 3, 1); px(x, '#ffffff', 234, 63, 1, 1);
   }
 
-  function draw() { var x = cv.getContext('2d'), t = reduced() ? 0 : ST.t, d = D(); PF.cw = d && d.W;
+  function draw() { var x = cv.getContext('2d'), t = reduced() ? 0 : ST.t, d = Dframe(); PF.cw = d && d.W;
     ST.k = window.V2Sharp ? V2Sharp.fit(cv, W, H) : 1; if (window.V2Sharp) V2Sharp.begin(x, ST.k); else x.imageSmoothingEnabled = false;
     /* wall + floor */
     px(x, '#3D3640', 0, 0, W, 112); for (var i = 0; i < W; i += 40) px(x, '#2B2730', i, 0, 2, 112); px(x, '#D62028', 0, 108, W, 4);
@@ -225,8 +233,8 @@
     if ((m = /^cage(\d)$/.exec(id))) { var p = cages(d)[+m[1]]; sfx('blip'); if (!p) { toast(d.ME ? 'An empty cage. Hatch or adopt more pets on Play.' : 'Your own pets nap here. Connect your wallet on Play, or open the shop with ?addr=your address.'); return; } return cagePick(p); } }
   root.addEventListener('click', function (e) { var b = e.target.closest('[data-cs]'); if (b) act(b.getAttribute('data-cs')); });
 
-  document.addEventListener('v2sales:ready', function () { label(); draw(); kick(); if (location.hash === '#press') setTimeout(function () { act('press'); }, 300); });
-  document.addEventListener('v2sales:fresh', function () { label(); draw(); }); /* spam-city-shelves: the newest book replaced the published one */
+  document.addEventListener('v2sales:ready', function () { Dfresh(); label(); draw(); kick(); if (location.hash === '#press') setTimeout(function () { act('press'); }, 300); });
+  document.addEventListener('v2sales:fresh', function () { Dfresh(); label(); draw(); }); /* spam-city-shelves: the newest book replaced the published one */
   /* late-hook (Dec 5 2026, cheap-phone audit): Spam City reloaded the whole page 1-4 s after opening on a first visit, because no in-page
    * repaint was registered for the fresh world (js/v2-chain.js onFresh; it now waits a while for a late one). The shop draws its current tab
    * again here instead. This lives here, not in js/v2-sales.js, because that file is part of the rules signature: a change there makes every

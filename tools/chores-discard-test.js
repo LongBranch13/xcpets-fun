@@ -9,7 +9,7 @@
  * node tools/chores-discard-test.js [--boot FILE] */
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
-const { load, ROOT } = require('./lib/load-rules');
+const { load } = require('./lib/fork-replay'), ROOT = path.resolve(__dirname, '..'); /* Dec 13 2026: two full replays took ~260 s alone and 362-600 s under 4 CI jobs (killed at 600 s on Dec 12): replay once (_forkSave, or the run's shared checkpoint), then continue the planned burns from that copy */
 const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const hex = s => Buffer.from(s, 'utf8').toString('hex');
@@ -23,7 +23,7 @@ const opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex }); let txi = 
 const mk = (b, src, amt, tag) => ({ tx_index: txi++, tx_hash: crypto.createHash('sha256').update('dcd-test:' + tag + ':' + b + ':' + txi).digest('hex'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amt * 1e8), tag: hex(tag), status: 'valid' });
 /* eaters: hungry pets the engine can feed (a pet discarded on chain, p.hd === owner, never eats) */
 const G = V.dailyChoresGate(); if (G == null || G > nb) V._setDailyChoresActivation(nb); /* a live gate stays put: moving it to nb drops every real pet:dc burn since go-live, so pets those burns kept fed look alive at the tip and starve at nb (fed 4 of 51, Nov 27 2026) */
-const w = V.replay(rows, hashes, [], opts(tip)), eaters = {};
+const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), eaters = {};
 const alive2 = V.clock(nb + 1); /* fixtures age: skip a pet whose death clock runs out before the test burns land */
 w.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner && p.hd !== p.owner && V.frEats(p, nb) && (p.deathBlock == null || p.deathBlock > alive2)) (eaters[p.owner] = eaters[p.owner] || []).push(p); });
 /* Nov 28 2026: a wallet whose chores would make its first Mythic gets a one-pet plan (tools/feed-landing-test.js covers it); this test wants
@@ -45,7 +45,7 @@ ok(P && !ids(P).some(id => H.has(id)), 'plan: no discarded pet in any burn\u2019
 ok(P && !runsIds(P).some(id => H.has(id)), 'plan: no discarded pet at the places the runs point at (' + (P ? runsIds(P).length : 0) + ' places decoded)');
 ok(P && P.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: every tag fits 34 bytes');
 /* 3. replay the burns */
-if (P) { const all = P.plans.map(q => mk(nb, who, q.amount, q.tag)), w2 = V.replay(rows.concat(all), hashes, [], opts(nb + 1));
+if (P) { const all = P.plans.map(q => mk(nb, who, q.amount, q.tag)), w2 = V.replay(rows.concat(all), hashes, [], Object.assign(opts(nb + 1), { _forkUse: tip }));
   const fed = w2.pets.filter(p => p.lastFed === nb && p.owner === who).map(p => p.id), want = mine.filter(p => !H.has(p.id)).map(p => p.id);
   ok(!fed.some(id => H.has(id)), 'engine: none of the ' + hidden.length + ' discarded pets ate');
   ok(fed.length === want.length && want.every(id => fed.indexOf(id) >= 0), 'engine: fed exactly the ' + want.length + ' not-discarded hungry eaters (fed ' + fed.length + ')');

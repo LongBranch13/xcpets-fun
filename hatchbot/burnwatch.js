@@ -9,6 +9,10 @@
  * Runs inside HatchBot's Cloudflare cron (which really runs on time), every 10 minutes, ~5-10 reads of public URLs. Same alert
  * rules as the server watch: seen on 2 checks in a row -> one Telegram alert, a reminder every 3 hours while it lasts, an all clear.
  * KV is written only when something changes (free plan: 1,000 writes a day). Messages carry counts and block numbers, never addresses.
+ * Dec 16 2026 (Jake: "Can we forget about this 1 low fee transaction"): one burn sent at 0.11 sat/vB sat in the mempool for 12+ days and
+ * the watch repeated it every 3 hours for 61 hours. A stuck burn is now told ONCE: after its alert its tx goes on a 'known' list (kept in
+ * bw:state while it is still in the mempool) and is left out of every later check, so it never repeats, never holds the watch in alarm
+ * and never hides a new problem (a 'quiet' gap or new stuck burns still alert). New stuck burns alert at most once every 3 hours.
  * Test: node tools/burnwatch-test.js */
 import { storeOf, recipients } from "./serverwatch.js";
 
@@ -44,8 +48,8 @@ async function mempoolPages(get) { const lists = (await Promise.all(CP.map(b => 
 function hexTag(t) { if (typeof t === "string" && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, "%$1")); } catch (e) { } } return t; }
 
 /* everything the judge needs, from public URLs. Any part that fails is null (the judge then skips that check). */
-export async function readBurns(get, now) {
-  now = now || Date.now(); get = get || timed;
+export async function readBurns(get, now, known) {
+  now = now || Date.now(); get = get || timed; known = known || {};
   const [mp, ds, fees, tipT] = await Promise.all([
     mempoolPages(get),
     cp("/assets/XCPETS/destructions?limit=1000", get),
@@ -56,9 +60,10 @@ export async function readBurns(get, now) {
   if (mp) { const seen = {}; waiting = [];
     for (const e of mp.result) { const x = e.params || {}, tx = x.tx_hash || e.tx_hash; if (x.asset !== "XCPETS" || String(x.status || "valid") !== "valid" || !tx || seen[tx]) continue; seen[tx] = 1;
       waiting.push({ tx, src: x.source || "", tag: hexTag(x.tag), at: e.timestamp ? e.timestamp * 1000 : null }); }
+    if (mp.result.partial) waiting.partial = true;
     waiting.sort((a, b) => (a.at || now) - (b.at || now));
     /* the oldest few: is mempool.space still waiting on them too (the node can lag), and at what fee rate? */
-    for (const w of waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000).slice(0, TX_LOOKS)) {
+    for (const w of waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000 && !known[w.tx]).slice(0, TX_LOOKS)) {
       try { const t = await get(MEMPOOL + "/tx/" + w.tx, 10000);
         if (t && t.__404) w.gone = true; else if (t) { w.confirmed = !!(t.status && t.status.confirmed); if (t.fee > 0 && t.weight > 0) w.rate = Math.round(t.fee / (t.weight / 4) * 100) / 100; }
       } catch (e) { } } }
@@ -69,17 +74,17 @@ export async function readBurns(get, now) {
 function ago(ms) { const m = Math.round(ms / 60000); return m < 90 ? m + " min" : (Math.round(m / 6) / 10) + " h"; }
 function rate(r) { r = Number(r); return (r >= 10 ? String(Math.round(r)) : String(Math.round(r * 100) / 100)) + " sat/vB"; }
 
-/* what is wrong right now: { code, text } or null. Pure. */
-export function judgeBurns(d, now) {
-  now = now || Date.now(); d = d || {};
+/* what is wrong right now: { code, text, txs } or null. Pure. known = { tx: true } burns already told once (left out). */
+export function judgeBurns(d, now, known) {
+  now = now || Date.now(); d = d || {}; known = known || {};
   const hour = d.fees && Number(d.fees.hourFee) > 0 ? Number(d.fees.hourFee) : null;
   if (Array.isArray(d.waiting)) {
-    const old = d.waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000 && !w.confirmed);
+    const old = d.waiting.filter(w => w.at && now - w.at >= STUCK_MIN * 60000 && !w.confirmed && !known[w.tx]);
     const oldest = old.length ? now - old[0].at : 0;
     if (old.length >= STUCK_N || oldest >= STUCK_ALONE_MIN * 60000) {
       const wallets = new Set(old.map(w => w.src)).size, rates = old.map(w => w.rate).filter(r => r > 0), low = rates.length ? Math.min(...rates) : null, gone = old.filter(w => w.gone).length;
       const cheap = low != null && hour != null && low < hour * 0.8;
-      return { code: "stuck", n: old.length, text: old.length + " player burn" + (old.length === 1 ? " has" : "s from " + wallets + " wallet" + (wallets === 1 ? "" : "s") + " have") + " waited over 90 minutes to confirm (oldest " + ago(oldest) + ")."
+      return { code: "stuck", n: old.length, txs: old.map(w => w.tx), text: old.length + " player burn" + (old.length === 1 ? " has" : "s from " + wallets + " wallet" + (wallets === 1 ? "" : "s") + " have") + " waited over 90 minutes to confirm (oldest " + ago(oldest) + ")."
         + (low != null ? " Lowest fee " + rate(low) + (hour != null ? "; Bitcoin needs about " + rate(hour) + " to confirm within an hour." : ".") : "")
         + (gone ? " " + gone + " of them dropped out of mempool.space (fee too low to keep)." : "")
         + (cheap ? " Their fee is too low: check the game's fee picker." : low != null && hour != null ? " Their fee looks fine, so Bitcoin itself is slow right now." : "")
@@ -107,7 +112,14 @@ export async function burnWatch(env, tg, now, opts) {
   if (!opts.force && now - Math.max(st.at || 0, LAST.at) < EVERY_MS - 20000) return { skip: true };
   const before = JSON.stringify(Object.assign({}, st, { at: 0 }));
   LAST.at = now; st.at = now;
-  const d = await readBurns(opts.get, now), bad0 = judgeBurns(d, now), out = { bad: bad0 && bad0.code, sent: 0 };
+  /* stuck burns already told once (Dec 16 2026). The first run after this change counts a stuck alert that is already out as told. */
+  const known = st.known || (st.known = {});
+  const d = await readBurns(opts.get, now, known);
+  if (st.alerted && st.bad === "stuck" && !st.told) { const raw = judgeBurns(d, now); if (raw && raw.txs) for (const tx of raw.txs) known[tx] = 1; }
+  st.told = 1;
+  /* forget a told burn once it has left the mempool (confirmed or dropped); only on a full read */
+  if (Array.isArray(d.waiting) && !d.waiting.partial) { const still = new Set(d.waiting.map(w => w.tx)); for (const tx of Object.keys(known)) if (!still.has(tx)) delete known[tx]; }
+  const bad0 = judgeBurns(d, now, known), out = { bad: bad0 && bad0.code, sent: 0 };
   /* Dec 3 2026 replay audit (B4): a check that could not read the chain is not an all clear. With either check unread, nothing is
    * cleared; with both unread for BLIND_N checks in a row (30 min) the watch says it is blind instead of staying quiet. */
   const stuckRead = Array.isArray(d.waiting), quietRead = Array.isArray(d.rows) && !!d.real;
@@ -118,11 +130,18 @@ export async function burnWatch(env, tg, now, opts) {
   if (!bad && (!stuckRead || !quietRead)) { out.unread = true; if (JSON.stringify(Object.assign({}, st, { at: 0 })) !== before) { try { await store.put("bw:state", JSON.stringify(st)); out.saved = true; } catch (e) { } } return out; }
   out.bad = bad && bad.code;
   const send = async (text) => { for (const chat of await recipients(env, store)) { try { const r = await tg(env, "sendMessage", { chat_id: chat, text, disable_web_page_preview: true }); if (!r || r.ok !== false) out.sent++; } catch (e) { } } };
+  const tell = (b) => { if (b.code === "stuck") { for (const tx of b.txs || []) known[tx] = 1; st.stuckAt = now; } };
+  const once = (b) => b.code === "stuck" ? " (Told once: these burns won't be repeated; only new stuck burns will alert.)" : "";
   if (bad) {
     if (st.bad) st.seen = Math.min(CONFIRM, (st.seen || 0) + 1); else { st.seen = 1; st.since = now; }
     const changed = st.bad && st.bad !== bad.code; st.bad = bad.code;
-    if (st.seen >= CONFIRM && (!st.alerted || changed)) { await send("🚨 XCPETS burns: " + bad.text); st.alerted = true; st.alertedAt = now; out.alert = true; }
-    else if (st.alerted && now - st.alertedAt >= REMIND_MS) { await send("⏳ XCPETS burns, still happening (" + ago(now - st.since) + "): " + bad.text); st.alertedAt = now; out.remind = true; }
+    /* new stuck burns: at most one alert every 3 hours (a fee bug keeps making new ones) */
+    const held = bad.code === "stuck" && st.stuckAt && now - st.stuckAt < REMIND_MS;
+    if (st.seen >= CONFIRM && (!st.alerted || changed) && !held) { await send("🚨 XCPETS burns: " + bad.text + once(bad)); tell(bad); st.alerted = true; st.alertedAt = now; out.alert = true; }
+    else if (st.alerted && now - st.alertedAt >= REMIND_MS && !held) { await send((bad.code === "stuck" ? "🚨 XCPETS burns, more stuck: " : "⏳ XCPETS burns, still happening (" + ago(now - st.since) + "): ") + bad.text + once(bad)); tell(bad); st.alertedAt = now; out.remind = true; }
+  } else if (st.alerted && st.bad === "stuck" && Array.isArray(d.waiting) && (judgeBurns(d, now) || {}).code === "stuck") {
+    /* the only stuck burns left were already told: go quiet without a false "confirming normally again" */
+    st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0; out.quietKnown = true;
   } else {
     if (st.alerted) { await send("✅ XCPETS burns are confirming normally again. The problem lasted about " + ago(now - st.since) + "."); out.clear = true; }
     st.bad = null; st.seen = 0; st.since = 0; st.alerted = false; st.alertedAt = 0;
