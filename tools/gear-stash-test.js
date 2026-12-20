@@ -88,7 +88,9 @@ const plan = V.stashPlan(wT, me, 'wear', { petId: tp.id, gids: pick.map(g => g.g
 ok(plan.ok && Buffer.byteLength(plan.tag) <= 34 && !V.sendBlock(wT, plan, nb, { me: me }), 'plan: ' + plan.tag + ' [' + pick.map(g => g.gid).join() + '] (' + Buffer.byteLength(plan.tag) + ' bytes) passes the pre-sign check');
 let wW = run([row(me, 'pet:gearoff', nb), row(me, plan.tag, nb + 1)], nb + 1);
 ok(last(wW).kind === 'wear' && pick.every(g => wW.items[g.gid].on === tp.id), 'wear: ' + last(wW).msg);
-const worn1 = V.wornOf(w0, one)[0];
+/* Dec 20 2026 (980,931): #891's first worn piece was a first-game copy (L3196246). Those have no code (gidCode -> null), and the tag
+ * 'pet:wear:1900:null' named g785077 ('NULL' read as a number), so the check said 'you do not own gear' instead. Use a piece a tag can name. */
+const worn1 = V.wornOf(w0, one).filter(g => V.gidCode(g.gid) != null)[0];
 ok(/already wears/.test(V.sendBlock(wW, plan, nb + 1, { me: me }) || ''), 'pre-sign: wearing the same pieces again is refused');
 const other = Object.keys(cnt).filter(a => a !== me)[0], og = other && items(w0).filter(g => g.owner === other)[0];
 if (og) ok(/do not own/.test(V.sendBlock(wT, { tag: 'pet:wear:' + tp.id + ':' + V.gidCode(og.gid), amount: 0.00000001 }, nb, { me: me }) || ''), "pre-sign: another player's piece is refused");
