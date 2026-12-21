@@ -36,7 +36,7 @@ for (let k = tip + 1; k <= b; k++) if (!H[k]) H[k] = '0'.repeat(56) + k.toString
 if (T0 > tip) { console.log('     a Fire Sale / halving is near the tip ' + tip + ': the breeds land at ' + b); w = V.replay(rows, H, [], { tip: T0, live: E && E.RealCore, dex: boot.dex, _forkUse: tip }); }
 for (const p of w.pets) if (!p.dead && !p.released && !V.breedable(p, b)) (owners[p.owner] = owners[p.owner] || []).push(p);
 let src = null, A = null, C = null;
-for (const o of Object.keys(owners)) { const R = owners[o]; if (R.length < 2) continue; const a = R[0], c = R.find(q => q.id !== a.id && !V.kinWhy(a, q) && !(V.resPairWhy && V.resPairWhy(a, q, b))); if (c) { src = o; A = a; C = c; break; } }
+for (const o of Object.keys(owners)) { const R = owners[o]; if (R.length < 2) continue; const a = R[0], c = R.find(q => q.id !== a.id && !V.kinWhy(a, q) && !(V.resPairWhy && V.resPairWhy(a, q, b)) && LP.canBreed(V, w, a, q, b)); if (c) { src = o; A = a; C = c; break; } }
 const cost = V.costsAt(w, b).breed; w = null;
 ok(!!src, 'found a wallet with two pets that can breed (#' + (A && A.id) + ' x #' + (C && C.id) + ', cost ' + cost + ')');
 const hex = s => Buffer.from(s).toString('hex'); let tx = rows[rows.length - 1].tx_index + 1;

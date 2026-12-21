@@ -51,4 +51,8 @@ function calm(V, w, from, span, max) {
   }
   throw new Error('live-pick calm: no ' + span + '-block stretch without a Fire Sale, its grace or a halving within ' + max + ' blocks of ' + from);
 }
-module.exports = { lasts, graveLasts, until, dayTip, calm, MARGIN };
+/* canBreed(V, w, A, B, b): the rules' own pre-sign check (V.sendBlock, the same one the sign gate runs) lets A's owner breed A x B at block b.
+ * Every lock counts (a pet listed in the shop, an open fight, a quest, the God seal ...), not only the cooldown / kin / pair checks a test
+ * copied: Dec 21 2026 dip-test and move-order-fix-test went red when pet #1, the pair they picked, was listed in Spam City. */
+function canBreed(V, w, A, B, b) { return !!(A && B && A.owner === B.owner) && !V.sendBlock(w, { tag: 'pet:breed:' + A.id + ':' + B.id }, b - 1, { me: A.owner }); }
+module.exports = { lasts, graveLasts, until, dayTip, calm, canBreed, MARGIN };

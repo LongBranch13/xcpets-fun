@@ -4351,6 +4351,7 @@
   function sendBlock0(w, plan, tip, o) { o = o || {}; var tag = typeof plan === 'string' ? plan : plan && plan.tag, t = parseTag(tag); if (!t || !w || !w.byId) return null;
     var b = (tip || w.tip || 0) + 1, me = o.me, P = function (id) { return w.byId[id]; }, pend = (o.pending || []).map(function (g) { return parseTag(g); }).filter(Boolean), amt = plan && plan.amount;
     var rdWhy = retireDeadSendWhy(w, t, b); if (rdWhy) return rdWhy; /* UI only: block a burn at a pet that has left, before anything is signed */
+    if (me && salesOn(b)) { var sbW = saleBusy(w, t, me, b); if (sbW) return sbW; } /* LISTED PET LOCK (Dec 21 2026): the replay refuses a fight / breed / join / rumble / Rug Me / release burn that uses a pet listed in Spam City (saleBusy); the check before signing never asked, so it signed burns the chain then refused. Same check, same words. UI only, replay unchanged */
     if (retiredAt(t, b)) return RETIRED_ACTIONS[t.action] + ' was retired at block ' + ACTIVATE_RETIRE_TAGS_BLOCK + ': this burn would only be community food';
     if (t.slot && (t.action === 'spin' || t.action === 'dustroll') && !dropsOn(b)) return 'picking the roll slot opens at a later block'; /* GEAR DROPS gate */
     if (t.action === 'lookall') { var laW = me ? lookAllWhy(w, me, t.code, b) : (lookAllOn(b) ? null : 'not open yet'); if (laW) return 'looks: ' + laW; } /* ONE BURN, EVERY PET: nothing to take off = refused before signing */
