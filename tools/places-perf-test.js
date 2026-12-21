@@ -54,7 +54,7 @@ function arm(page) {
 async function boot(page, origin, file) {
   const t0 = Date.now();
   await page.goto(origin + '/' + file, { waitUntil: 'domcontentloaded', timeout: 300000 });
-  await page.waitForFunction(() => window.V2UI && window.V2Mock && V2Mock.world && V2Mock.world().pets && V2Mock.world().pets.length > 20, null, { timeout: 300000 });
+  await page.waitForFunction(() => window.V2UI && window.V2Mock && V2Mock.world && V2Mock.world().pets && V2Mock.world().pets.length > 20, null, { timeout: 540000 }); /* a cold replay of the whole chain: 150-235 s, 300+ on a busy CI machine (Dec 21 2026). run-tests' 600 s per file is the limit, and the slow-tests issue warns from 420 s */
   await page.waitForTimeout(400);
   return Date.now() - t0;
 }
