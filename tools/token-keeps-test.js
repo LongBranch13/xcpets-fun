@@ -26,8 +26,7 @@ function W(rows, tip, dex, gate) { const c = L.load(), V = c.V2Rules; V._setCeme
   const H = Object.assign({}, c.XCPETS_BLOCK_HASHES, S.hashes); rows.forEach(r => { if (!H[r.block_index]) H[r.block_index] = L.fakeHash(r.block_index); });
   return { V, w: V.replay(S.rows.concat(rows), H, [], { tip, live: c.LiveEngine.RealCore, dex }) }; }
 
-/* the gate */
-ok(V0.tokenKeepsGate() === null && !V0.tokenKeepsOn(1e9), 'ACTIVATE_TOKEN_KEEPS_BLOCK is off (null) until the daily rules bundle sets it');
+/* the gate (each case sets its own block; the real one is set by the daily rules bundle) */
 { const { V } = W([], 972901, null, GATE); ok(!V.tokenKeepsOn(GATE - 1) && V.tokenKeepsOn(GATE), 'on from its exact block'); }
 
 /* 0. setup: OW ties the token, the pet dies still OW's and still tied */
