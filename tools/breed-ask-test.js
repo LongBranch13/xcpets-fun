@@ -23,7 +23,7 @@ let w = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex, 
 const nb = tip + 1, ACC = nb + 300, END = nb + V.BREED_ASK_WINDOW + 2;
 /* two wallets, each with a pet that can breed now and still at the accept block, not kin */
 const byOwner = {};
-for (const p of w.pets) if (p.owner && LP.lasts(V, p, LP.until(ACC)) && !V.breedable(p, nb) && !V.breedable(p, ACC) && !V.giveLocks(w, p, nb)) (byOwner[p.owner] = byOwner[p.owner] || []).push(p);
+for (const p of w.pets) if (p.owner && LP.lasts(V, p, LP.until(ACC)) && !V.breedable(p, nb) && !V.breedable(p, ACC) && !V.giveLocks(w, p, nb) && !V.saleListing(w, p.id, nb)) (byOwner[p.owner] = byOwner[p.owner] || []).push(p);
 let A = null, B = null;
 const owners = Object.keys(byOwner).sort();
 outer: for (const oa of owners) for (const ob of owners) { if (oa === ob) continue; const a = byOwner[oa][0], b = byOwner[ob][0];

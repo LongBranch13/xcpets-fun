@@ -41,7 +41,7 @@ ok(Number.isFinite(V.dipGate()), 'ACTIVATE_POOL_DIP_BLOCK is set (' + V.dipGate(
 ok(V.parseTag('pet:dip:12').action === 'dip' && V.parseTag('pet:dip:12').petId === 12 && V.parseTag('pet:dip').action !== 'dip', 'parseTag reads pet:dip:ID only');
 const by = {}; w0.pets.forEach(p => { if (p.owner && !V.breedable(p, nb)) (by[p.owner] = by[p.owner] || []).push(p); });
 let pair = null;
-for (const o of Object.keys(by)) { const L = by[o].slice(0, 40); for (let i = 0; i < L.length && !pair; i++) for (let j = i + 1; j < L.length && !pair; j++) if (!(V.kinWhy && V.breedV2On(nb) && V.kinWhy(L[i], L[j])) && !V.resPairWhy(L[i], L[j], nb)) pair = [L[i], L[j]]; if (pair) break; }
+for (const o of Object.keys(by)) { const L = by[o].slice(0, 40); for (let i = 0; i < L.length && !pair; i++) for (let j = i + 1; j < L.length && !pair; j++) if (require('./lib/live-pick').pairOk(V, w0, L[i], L[j], nb)) pair = [L[i], L[j]]; if (pair) break; }
 ok(!!pair, 'found a pair that can breed (' + (pair && pair.map(p => '#' + p.id).join(' x ')) + ')');
 const PA = pair[0], PB = pair[1], o = PA.owner, b2 = nb + 100;
 w0 = null;
@@ -68,7 +68,7 @@ V._setDipActivation(b2 + 1);
 let wB = V.replay(rows.concat([brd]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip })), a0 = wB.byId[PA.id];
 ok(a0.lastBreed === nb, 'the breed landed (#' + PA.id + ' lastBreed ' + a0.lastBreed + ')');
 let wOff = V.replay(rows.concat([brd, row(o, 'pet:dip:' + PA.id, 345, b2)]), H(b2), [], Object.assign(opts(b2), { _forkUse: tip }));
-ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && wOff.byId[PA.id].dipFor == null, 'gate off: pet:dip is an unknown tag (' + last(wOff).msg + ')');
+ok(last(wOff).kind === 'rejected' && /unknown pet: tag/.test(last(wOff).msg) && wOff.byId[PA.id].dipFor === a0.dipFor /* a real dip on an earlier cooldown may be there: this burn wrote nothing */, 'gate off: pet:dip is an unknown tag (' + last(wOff).msg + ')');
 wOff = null;
 
 /* 2. gate on (ON above) */
