@@ -85,11 +85,12 @@
     if (!shown(el) || el.disabled || deco(el)) return;
     var r = el.getBoundingClientRect(), fx = fixedRoot(el), sy = scrollerY(el);
     /* clipped by an ancestor's overflow (not a scroller) */
+    var cr = r; /* the box that must fit inside each clipping ancestor */
     for (var e = el.parentElement; e && e !== document.body; e = e.parentElement) {
       var cs = getComputedStyle(e); if (!/(hidden|clip)/.test(cs.overflow + cs.overflowX + cs.overflowY)) continue;
-      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue;
+      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) { cr = e.getBoundingClientRect(); continue; } /* a scroller brings its own controls into view: from here on only the scroller's own box must fit (Dec 21 2026: Spam City Wire items past the rail's right edge were flagged against the outer box once a long listing line arrived) */
       var pr = e.getBoundingClientRect();
-      if (r.bottom > pr.bottom + 4 && r.top > pr.bottom - 4 || r.right > pr.right + 4 && r.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
+      if (cr.bottom > pr.bottom + 4 && cr.top > pr.bottom - 4 || cr.right > pr.right + 4 && cr.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
       break;
     }
     if (fx && !sy) {
