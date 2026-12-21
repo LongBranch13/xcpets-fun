@@ -84,7 +84,14 @@ if (godOwner) R.push(row(godOwner, 'pet:war:IN', nb), row(godOwner, 'pet:war:PL:
 const duels = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'a'), row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'b')];
 let w1 = run(R, b1 + 1), W = w1.war, L1 = warLogs(w1);
 ok(W && W.joined[LA] && W.joined[DA], 'both wallets joined by enlisting');
-ok(free.every(id => W.ps[id] === 'L') && dSplit.every(id => W.ps[id] === 'L') && W.ens[DA].length === all.n && W.ens[DA].filter(id => W.ps[id] === 'D').length === all.n - dSplit.length, 'Soldiers on their picked sides: the Doom wallet fields ' + dSplit.length + ' for the Light and ' + (all.n - dSplit.length) + ' for the Doom');
+/* Dec 20 2026 (red on PRs at 19:18 and 19:29 UTC, green again an hour later): the ALL order is planned on the tip's world but the war counts
+ * the wallet's pets up to b1 + 1, and a pet that can't fight by then (a hatchling dying at the day line, a pet that died meanwhile) leaves
+ * the count, so the exact total moved with where the chain tip sat. Checked instead: every planned Soldier that can still fight at the
+ * last block the test needs is on its side, and nothing outside the plan was enlisted. */
+const allIds = V.warAllIds(w0, DA, 'D', nb), inAll = new Set(allIds.concat(dSplit)), stay = allIds.filter(id => dSplit.indexOf(id) < 0 && V.warFit(w0, w0.byId[id], DA, last));
+const dN = W.ens[DA].filter(id => W.ps[id] === 'D').length;
+ok(free.every(id => W.ps[id] === 'L') && dSplit.every(id => W.ps[id] === 'L') && stay.every(id => W.ps[id] === 'D') && W.ens[DA].every(id => inAll.has(id)) && dN >= stay.length && dN <= all.n - dSplit.length,
+  'Soldiers on their picked sides: the Doom wallet fields ' + dSplit.length + ' for the Light and ' + dN + ' for the Doom (' + stay.length + ' of the ' + (all.n - dSplit.length) + ' planned still fit to fight at ' + last + ')');
 ok(V.warSideOf(w1, w1.byId[S1.id], b1) === 'L' && V.warSideOf(w1, w1.byId[K1.id], b1) === 'D', 'locked Champions fight without an order: Star-Lord for the Light, Lord Kek for the Doom');
 ok(L1.some(l => l.kind === 'rejected' && /always fights for the Light/.test(l.msg)), 'a locked pet sent to the other side is refused on chain');
 ok(W.next[mover] === 'D' && W.ps[mover] === 'L', 'an enlisted Soldier\'s move waits for the next Age');

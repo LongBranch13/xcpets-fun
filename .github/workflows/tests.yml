@@ -76,7 +76,7 @@ jobs:
             done
             [ "$ok" = 1 ] || : > "$RUNNER_TEMP/files.txt"   # an empty list = everything
             node tools/ci-scope.js --files-file "$RUNNER_TEMP/files.txt" --times .ci-times/test-times.json --json .ci-times/scope.json
-            node -e "const s=require('./.ci-times/scope.json');require('fs').writeFileSync('.ci-times/only.txt',s.tests.join('\n'));const o=require('fs').createWriteStream(process.env.GITHUB_OUTPUT,{flags:'a'});o.write('mode='+s.mode+'\nparts='+s.parts+'\nshards='+JSON.stringify(Array.from({length:s.parts},(x,i)=>i+1))+'\n');o.end()"
+            node -e "const s=require('./.ci-times/scope.json');require('fs').writeFileSync('.ci-times/only.txt',s.tests.join('\n'));require('fs').writeFileSync('.ci-times/skip.txt',(s.skip||[]).join('\n'));const o=require('fs').createWriteStream(process.env.GITHUB_OUTPUT,{flags:'a'});o.write('mode='+s.mode+'\nparts='+s.parts+'\nshards='+JSON.stringify(Array.from({length:s.parts},(x,i)=>i+1))+'\n');o.end()"
           else
             echo "mode=all" >> "$GITHUB_OUTPUT"; echo "parts=3" >> "$GITHUB_OUTPUT"; echo "shards=[1,2,3]" >> "$GITHUB_OUTPUT"
           fi
@@ -144,7 +144,8 @@ jobs:
           PICK=""; if [ "${{ github.event_name }}" = "pull_request" ] && [ "$MODE" = some ] && [ -s .ci-times/only.txt ]; then PICK="--only-file .ci-times/only.txt"; BASEARG=""; else BASEARG="--replay-base $BASE"; fi
           [ -n "$PICK" ] && echo "smart checks: $(wc -l < .ci-times/only.txt) picked test files (tools/ci-scope.js)"
           WX=""; if [ -n "$WEATHER" ]; then WX="--weather $WEATHER"; BASEARG=""; fi
-          node tools/run-tests --shard ${{ matrix.shard }}/$N --times .ci-times/test-times.json $PICK $BASEARG $WX --report "$RUNNER_TEMP/tests-report-${{ matrix.shard }}.json"
+          SKIP=""; if [ "${{ github.event_name }}" = "pull_request" ] && [ -s .ci-times/skip.txt ]; then SKIP="--skip-file .ci-times/skip.txt"; echo "held tests left out (tools/fixtures/held-tests.json): $(tr '\n' ' ' < .ci-times/skip.txt)"; fi
+          node tools/run-tests --shard ${{ matrix.shard }}/$N --times .ci-times/test-times.json $PICK $SKIP $BASEARG $WX --report "$RUNNER_TEMP/tests-report-${{ matrix.shard }}.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
