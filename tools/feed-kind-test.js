@@ -44,7 +44,11 @@ ok(plan && plan.tag === 'pet:fk:R23' && plan.petIds.length >= 2, 'feedKindNow pl
 const disc = owners[me].filter(p => p.hd === me && V.kindMatch(p, K)).length;
 ok(plan && plan.petIds.every(id => w.byId[id].hd !== me), 'no discarded pet is in the plan (' + disc + ' discarded Rare / Legendary pets in this wallet left out)');
 ok(plan && V.sendBlock(w, plan, tip, { me, pending: [] }) === null, 'the check before signing passes the plan');
-ok(plan && /more than the meals/.test(V.sendBlock(w, Object.assign({}, plan, { amount: plan.amount + 1000 }), tip, { me, pending: [] }) || ''), 'an overpaid copy is refused before signing');
+/* the overpay check is off during a Fire Sale (extra money then earns spins, not waste): during a live sale an overpaid copy may be sent
+ * (Dec 22 2026: a sale at 981,145-981,181 made the refusal line fail on CI). The refusal itself is still checked daily by the nosale price weather. */
+{ const hot = !!V.saleAt(w, nb), why = plan && V.sendBlock(w, Object.assign({}, plan, { amount: plan.amount + 1000 }), tip, { me, pending: [] });
+  if (!hot) ok(/more than the meals/.test(why || ''), 'an overpaid copy is refused before signing (' + why + ')');
+  else ok(plan && why === null, 'during a Fire Sale an overpaid copy may be sent (' + why + ')'); }
 /* 4. Feed selected: those exact picks -> one burn; a scattered half -> no one-burn kind */
 if (plan) { t0 = Date.now(); const one = V.feedOneBurn(w, me, plan.petIds.map(id => w.byId[id]), nb); const tOne = Date.now() - t0;
   ok(one && one.tag.indexOf('pet:fk:') === 0 && one.petIds.length === plan.petIds.length, 'feedOneBurn turns exactly those picks into one burn (' + (one && one.tag) + ', ' + tOne + ' ms)');

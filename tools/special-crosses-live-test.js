@@ -26,7 +26,7 @@ ok(zs.length > 0, 'risen zombies pass the breed checks from the gate (' + zs.len
 const by = {}; const add = (k, p) => { const o = by[p.owner] = by[p.owner] || { g: [], z: [], m: [], n: [] }; o[k].push(p); };
 gods.forEach(p => add('g', p)); zs.forEach(p => add('z', p));
 for (const p of w.pets) if (by[p.owner] && !V.isRes(p) && !V.isZ(p) && okPet(p)) add(V.isMythic(p) ? 'm' : 'n', p);
-const own = Object.keys(by).sort().find(a => { const o = by[a]; return o.g.length >= 3 && o.z.length >= 2 && o.m.length && o.n.length; });
+const own = Object.keys(by).sort().find(a => { const o = by[a]; return o.g.length >= 3 && o.g.some(p => !p.mythicGod) && o.z.length >= 2 && o.m.length && o.n.length; }); /* a Mythic God breeds with any never-died pet from the God seal (#715), so the 'God x plain pet' refusal needs a God that is not one */
 ok(!!own, 'a wallet holds Gods, zombies, a Mythic and a plain pet (' + (own || '').slice(0, 10) + '...)');
 if (!own) { console.log(pass + ' passed, ' + fail + ' failed'); process.exit(1); }
 const O = by[own], cost = V.costsAt(w, nb).breed;
@@ -37,7 +37,7 @@ ok(g1 && g2 && g3, 'three Gods to breed (#' + (g1 && g1.id) + ', #' + (g2 && g2.
 const plan = tag => ({ tag, amount: cost });
 const pre = (W, tag) => V.sendBlock(W, plan(tag), tip, { me: own });
 const T = { laz: 'pet:breed:' + g1.id + ':' + zz.id, laz2: 'pet:breed:' + z2.id + ':' + g2.id, neph: 'pet:breed:' + g3.id + ':' + my.id,
-  plainGod: 'pet:breed:' + O.g[0].id + ':' + pl.id, plainZ: 'pet:breed:' + zz.id + ':' + pl.id };
+  plainGod: 'pet:breed:' + (O.g.find(p => !p.mythicGod) || O.g[0]).id + ':' + pl.id, plainZ: 'pet:breed:' + zz.id + ':' + pl.id };
 ok(!pre(w, T.laz), 'before signing: God #' + g1.id + ' x zombie #' + zz.id + ' may be sent (' + pre(w, T.laz) + ')');
 ok(!pre(w, T.laz2), 'before signing: zombie first, #' + z2.id + ' x God #' + g2.id + ' may be sent (' + pre(w, T.laz2) + ')');
 ok(!pre(w, T.neph), 'before signing: God #' + g3.id + ' x Mythic #' + my.id + ' may be sent (' + pre(w, T.neph) + ')');
