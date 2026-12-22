@@ -53,6 +53,8 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('page error: 24 -> 25 reports today -> one alert', PA.due({ k: 'error', n: 24 }, { k: 'error', n: 25 }) === true);
   ok('page error: already alerted today -> quiet', PA.due({ k: 'error', n: 25, alerted: true }, { k: 'error', n: 26, alerted: true }) === false);
   ok('page error: a few reports -> quiet (daily issue only)', PA.due({ k: 'error', n: 3 }, { k: 'error', n: 4 }) === false);
+  const WAITM = 'world-wait: summary timeout, copy: latest network';
+  ok('pets did not load: the 5th report of a day -> one alert, in plain words', PA.due({ k: 'caught', m: WAITM, n: 4 }, { k: 'caught', m: WAITM, n: 5 }) === true && PA.due({ k: 'caught', m: WAITM, n: 3 }, { k: 'caught', m: WAITM, n: 4 }) === false && /pets did not load 5 times today on play\.html/.test(PA.text({ k: 'caught', m: WAITM, n: 5, p: '/play.html' })));
   ok('freezes: 10 a day on one page -> alert', PA.due(null, { k: 'freeze', n: 10 }) === true);
   /* blocked-action watch (Dec 5 2026: every tokenize tie refused for 2 days, nobody knew) */
   const TIE = 'presign.deed: shop token: token issuance not found (not confirmed yet, or data not loaded: retry)';
