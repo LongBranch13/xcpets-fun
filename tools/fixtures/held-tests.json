@@ -1,0 +1,8 @@
+{
+  "_doc": "Tests of a feature still being built and not launched (its gate is off). On a pull request they run only when it changes one of their files; anywhere else a failure is shown as HELD and never fails the run or opens main-red. Remove the entry when the feature launches. Read by tools/run-tests and tools/ci-scope.js; test tools/held-tests-test.js.",
+  "eternal-war-test.js": {
+    "why": "The Eternal War is still being built and won't launch for a while (Jake, Dec 20 2026: \"Eternal war isn't ready for a while we aren't done building it\"); its tests must not block other work.",
+    "files": ["js/v2-war.js", "war.html", "tools/eternal-war-test.js"],
+    "gate": "ACTIVATE_WAR_BLOCK"
+  }
+}

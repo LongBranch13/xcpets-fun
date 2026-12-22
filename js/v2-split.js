@@ -348,7 +348,7 @@
         if (!path) return null;
         var folder = dirOf(/^https?:/.test(path) ? path : root + path);
         return { folder: folder, summaryP: quiet(getJson(folder + 'view/summary.json', 12000, false)),
-          pageP: who ? quiet(sha2(who).then(function (hex) { return getJson(folder + 'view/own/' + hex + '.json', 12000, false).then(function (page) { return { hex: hex, page: page }; }, function () { return { hex: hex, page: null }; }); })) : null };
+          pageP: who ? quiet(sha2(who).then(function (hex) { return getJson(folder + 'view/own/' + hex + '.json', 12000, false).then(null, function (e) { if (e && e.message === 'split 404') return null; throw e; }); })) : null };
       }));
       early = { root: root, who: who, latestP: latestP, healthP: healthP, viewP: viewP };
     } catch (e) { early = null; }
@@ -358,12 +358,37 @@
     return (first || ask()).then(null, function () { return new Promise(function (r) { setTimeout(r, 1200); }).then(ask); });
   }
   function takeEarly(root) { var e = early; early = null; return e && e.root === root && e.who === me() ? e : null; }
+  /* World copy for the whole load (Dec 21 2026, Jake: "The game server isn't answering" all day while the server was fine). sw.js swaps in the
+   * copy only when latest.json itself fails, so a page whose latest.json arrived but whose summary or pet file did not (slow or filtered
+   * connection, a cut download) never tried the copy and blamed the server. Now any failed step loads the same kind of world from the copy
+   * (tools/world-copy.js), all files from the copy, never mixed. COPY is sw.js's address (tools/world-files-fallback-test.js compares them). */
+  var COPY = 'https://xcpets-world.jakewinburn.workers.dev', COPY_FOR = 'https://node.xcpets.fun';
+  var loadWhy = null; /* why the last prepare() gave no world: { step, why, copy } */
+  function step(name, p) { return p.then(null, function (e) { if (e && typeof e === 'object' && !e.xcStep) { try { e.xcStep = name; } catch (x) {} } throw e; }); }
+  function whyOf(e) {
+    var m = String(e && e.message || e || ''), http = /^split (\d+)$/.exec(m), w;
+    if (http) w = 'http ' + http[1];
+    else if (e && e.name === 'AbortError') w = 'timeout';
+    else if (e && e.name === 'SyntaxError') w = 'cut';
+    else if (e && e.name === 'TypeError' && e.xcStep) w = 'network';
+    else w = m.slice(0, 60) || 'error';
+    return { step: (e && e.xcStep) || 'page', why: w };
+  }
+  /* this wallet's first page: a 404 is a wallet with no pets; any other failure is a failed load, never an empty wallet */
+  function ownPage(folder, who, first) {
+    return sha2(who).then(function (hex) {
+      return again(first, function () { return getJson(folder + 'view/own/' + hex + '.json', 12000, false).then(null, function (e) { if (e && e.message === 'split 404') return null; throw e; }); })
+        .then(function (page) { return { hex: hex, page: page }; });
+    });
+  }
   function prepare(cb) {
-    if (off() || !base()) { cb(null); return; }
+    loadWhy = null;
+    if (off() || !base()) { loadWhy = { step: 'off', why: 'off', copy: '' }; cb(null); return; }
     var root = base();
     var pre = takeEarly(root);
     var chainTip = 0, manUrl = '';
     var sigP = pageRsig();
+    sigP = step('rules', sigP); sigP.then(null, function () {});
     /* Nov 24 2026: health and latest.json are asked together (they were one after the other: one more round trip before
      * any pet, ~0.3 s on a phone network). health only feeds the staleness check below; a failed health read failed the
      * whole fast path before and still does. */
@@ -371,7 +396,7 @@
      * answer and rebuild the game in the browser instead (40-53 s, ~55 MB, 350 MB of memory). latest.json is asked once
      * more after a short pause. health only feeds the staleness check: without it the page still paints the published
      * world, and the next refresh (recheck) runs the staleness check and the full check when it is too old. */
-    var latestP = again(pre ? pre.latestP : null, function () { return getJson(root + '/xp/v1/world/latest.json', 8000, true); });
+    var latestP = step('latest', again(pre ? pre.latestP : null, function () { return getJson(root + '/xp/v1/world/latest.json', 8000, true); }));
     latestP.then(null, function () {});
     again(pre ? pre.healthP : null, function () { return getJson(root + '/xp/v1/health', 8000, true); }).then(null, function () { return null; }).then(function (h) {
       chainTip = h && h.tip || 0;
@@ -386,7 +411,18 @@
           return own && own.rsig === rsig && (own.manifest || own.url) ? own : latest;
         }, function () { return latest; });
       });
-    }).then(function (latest) {
+    }).then(function (latest) { return worldFrom(latest, pre); }).then(null, function (err) {
+      var first = whyOf(err);
+      if (root !== COPY_FOR || !COPY) { loadWhy = { step: first.step, why: first.why, copy: '' }; throw err; }
+      return fromCopy().then(null, function (e2) { var c = whyOf(e2); loadWhy = { step: first.step, why: first.why, copy: c.step + ' ' + c.why }; throw e2; });
+    }).then(function (view) { if (view && view._pages && view._pages.pages > 1) restView = view; cb(view); if (view && view.breedReqs && view.breedReqs.length) reqPetsSoon(); }, function () { cb(null); });
+    function fromCopy() {
+      return sigP.then(function (rsig) {
+        var newest = function () { return getJson(COPY + '/xp/v1/world/latest.json', 8000, true); };
+        return step('latest', (rsig ? getJson(COPY + '/xp/v1/world/' + rsig + '/latest.json', 8000, true).then(null, newest) : newest()));
+      }).then(function (latest) { return worldFrom(latest, null); });
+    }
+    function worldFrom(latest, pre) {
       var path = latest && (latest.manifest || latest.url);
       if (!path || !latest.rsig) throw new Error('latest');
       manUrl = /^https?:/.test(path) ? path : root + path;
@@ -397,12 +433,8 @@
       var who = me();
       var preView = pre ? pre.viewP.then(function (v) { return v && v.folder === folder ? v : null; }, function () { return null; }) : Promise.resolve(null);
       return preView.then(function (v) {
-      var summaryP = again(v ? v.summaryP : null, function () { return getJson(folder + 'view/summary.json', 12000, false); });
-      var pageP = v && v.pageP ? v.pageP : who ? sha2(who).then(function (hex) {
-        return getJson(folder + 'view/own/' + hex + '.json', 12000, false).then(function (page) {
-          return { hex: hex, page: page };
-        }, function () { return { hex: hex, page: null }; });
-      }) : Promise.resolve(null);
+      var summaryP = step('summary', again(v ? v.summaryP : null, function () { return getJson(folder + 'view/summary.json', 12000, false); }));
+      var pageP = who ? step('pets', ownPage(folder, who, v && v.pageP || null)) : Promise.resolve(null);
       return Promise.all([sigP, summaryP, pageP]).then(function (got) {
         var rsig = got[0], summary = got[1], own = got[2];
         /* never-slow (Nov 22 2026): a rules update can go live before the server has built a world for it (Seasons, PR 129: the
@@ -455,7 +487,7 @@
         return view;
       });
       });
-    }).then(function (view) { if (view && view._pages && view._pages.pages > 1) restView = view; cb(view); if (view && view.breedReqs && view.breedReqs.length) reqPetsSoon(); }, function () { cb(null); });
+    }
   }
   function recheck() {
     if (!last || !last.man) return Promise.resolve(false);
@@ -2019,5 +2051,5 @@
         (pend || []).forEach(function (g) { var t = V.parseTag(g); if (t.action === 'usespin' || t.action === 'usespint') pn += t.all ? Infinity : t.n; });
         return Math.max(0, R.earned + ((w.fireSpins && w.fireSpins[a]) || 0) + V.overflowSpins(w, a, b) + x - R.used - pn); } catch (e) { return n; } }; /* same sum as the rules' spinsLeft, plus x, then the clamp */
     V.spinsLeft.__ovf = f; }
-  window.V2Split = { ovfAdd: ovfAdd, ovfNote: ovfNote, fightsById: fightsById, _takeMine: takeMine, _live: { hold: liveHold, swap: liveSwap, held: function () { return liveHeldN; } }, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
+  window.V2Split = { why: function () { return loadWhy; }, COPY: COPY, ovfAdd: ovfAdd, ovfNote: ovfNote, fightsById: fightsById, _takeMine: takeMine, _live: { hold: liveHold, swap: liveSwap, held: function () { return liveHeldN; } }, _inPlaceN: function () { return inPlaceN; }, topFresh: topFresh, topHeld: function () { return topHold; }, scoreBase: function () { return (lastSummary && lastSummary.psBase) || null; }, _keep: { put: keepPut, flush: keepFlush, start: keepStart, q: function () { return keepQ; }, busy: function () { return keepBusy; } }, follow: follow, liveFollow: liveFollow, liveStat: function () { return { tip: liveTip, asked: liveStat.asked, used: liveStat.used, last: liveStat.last, pushes: liveStat.pushes, stream: !!liveSrc }; }, checkedTip: function () { return checkedTip; }, loadLead: loadLead, remergeLead: remergeLead, STALE: STALE, SCREEN_PAGES: SCREEN_PAGES, AUTO_CAP: AUTO_CAP, prepare: prepare, recheck: recheck, install: install, assemble: assemble, startVerify: startVerify, checkPlans: checkPlans, checkNote: checkNote, serverCheck: serverCheck, serverShop: serverShop, publishedShop: publishedShop, serverStat: function () { return serverStat; }, rest: rest, more: more, loadBoard: loadBoard, loadZombies: loadZombies, dress: dress, boardBytes: function () { return { bytes: boardBytes, files: boardFiles }; }, ensureDead: ensureDead, ensurePet: ensurePet, guestBook: guestBook, liveKey: liveKey, liveFeed: liveFeed, recentLog: recentLog, ownerShard: function (addr, cb) { sha2(addr).then(function (h) { cb(h.slice(0, 2)); }); }, petSig: petSig, healthTip: function () { return healthTipN; }, noteHealth: noteHealth, pingHealth: pingHealth, ownersReady: ownersReady, ownersKnown: ownersKnown, adoptOwners: adoptOwners, openOwnerPets: openOwnerPets, openList: openList, notePets: notePets, ownerTable: ownerTable, pageWallet: pageWallet, resolveWorld: resolveWorld, newestPages: newestPages, rowsToLog: rowsToLog, loadNewest: loadNewest, keepStat: function () { return keepStat; }, _order: { idOrder: idOrder, pageFromOrder: pageFromOrder } };
 })();

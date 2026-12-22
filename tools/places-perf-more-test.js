@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* Part of places-perf-test.js: phone (390) and view-only.
+/* Part of places-perf-test.js: phone (390); view-only is places-perf-view-test.js.
  * Split out because each browser context replays the whole feed cold, and all of them in one file passed 600 s on CI.
  *   node tools/places-perf-more-test.js      (PLACES_PART=all node tools/places-perf-test.js runs every part) */
 'use strict';

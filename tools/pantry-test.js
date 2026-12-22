@@ -40,8 +40,13 @@ wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its ch
 /* 2. gate on */
 V._setPantryActivation(nb);
 const owners = {}; w0.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
-const o = Object.keys(owners).filter(a => !(w0.pantry && w0.pantry[a]) && V.refList(w0, a, tip, nb).length >= 8) /* a wallet with no Pantry yet: the checks count the balance from 0 (Dec 6 2026: the seance payback put 370.125 in the picked wallet's Pantry) */.sort((a, b) => owners[a].length - owners[b].length)[0];
-const ref = V.refList(w0, o, tip, nb), pick = ref.filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
+/* Dec 20 2026 (aged: the smallest such wallet's listed pets were all Mythics / eggs, so the day start fed 0 and the test went red with no code
+ * change): pick pets the Pantry really feeds at the next day start: alive through it (LP.lasts), hatched past the free hatch meal, not a Mythic,
+ * zombie or discarded pet. */
+const LP = require('./lib/live-pick'), fb0 = V.dayStart(V.day(nb) + 1);
+const eats = (a, p) => LP.lasts(V, p, fb0) && p.stage >= 1 && p.stage < 5 && !p.mythicCare && !p.ascended && !(V.isZ && V.isZ(p)) && p.hd !== a;
+const o = Object.keys(owners).filter(a => !(w0.pantry && w0.pantry[a]) && V.refList(w0, a, tip, nb).filter(p => eats(a, p)).length >= 8) /* a wallet with no Pantry yet: the checks count the balance from 0 (Dec 6 2026: the seance payback put 370.125 in the picked wallet's Pantry) */.sort((a, b) => owners[a].length - owners[b].length)[0];
+const ref = V.refList(w0, o, tip, nb), pick = ref.filter(p => eats(o, p)).filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
 const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick });
 ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: ' + (plan && plan.plans.length) + ' burn(s), every tag fits 34 bytes');
 const extra = plan.plans.map(q => row(o, q.tag, q.amount, nb));
@@ -59,7 +64,7 @@ if (FULL) {
   /* the shortcut must not change the answer: day start fb, forked vs a full replay */
   const j = w => JSON.stringify([w.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), w.pantry, (w.pantryLog || []).slice(-5)]);
   const f2 = j(w2); w1 = w2 = null;
-  ok(f2 === j(V.replay(rows.concat(extra), H(fb), [], opts(fb))), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')');
+  ok(f2 === j(V.replay(rows.concat(extra), H(fb), [], Object.assign(opts(fb), { _forkEra: true }))), 'forked replay = full replay (pets, pantry and its log at block ' + fb + ')');
   V._setPantryActivation(null);
   console.log(fails ? '\n' + fails + ' failed' : '\nall passed'); process.exit(fails ? 1 : 0);
 }
