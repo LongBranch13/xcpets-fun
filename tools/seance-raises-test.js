@@ -40,7 +40,8 @@ let AW, BW, aC, bC, Gc, Gr, B;
   aC = com(AW); bC = com(BW);
   /* graves the 14-day dead-pet rule will not retire inside the scenarios (they run to about nb + 300) */
   const stays = p => !V.retireDeadDue || !V.retireDeadDue(w, p, nb + 400);
-  const graves = w.pets.filter(p => !V.cemView(w, p, nb).zombie && V.cemView(w, p, nb).grave && !V.cemView(w, p, nb).why && !V.cemView(w, p, nb).altar && !p.mgDead && stays(p));
+  const graves = w.pets.filter(p => !V.cemView(w, p, nb).zombie && V.cemView(w, p, nb).grave && !V.cemView(w, p, nb).why && !V.cemView(w, p, nb).altar && !p.mgDead && stays(p) && !(V.tokenKeeper && V.tokenKeeper(w, p, nb + 400)));
+  /* untied graves only: the scenarios run past the Token keeps its pet gate, where only a tied grave's token holder may raise it (token-keeps-test covers that) */
   Gc = graves.filter(p => (p.tier | 0) === 0).map(p => p.id); Gr = graves.filter(p => (p.tier | 0) === 2).map(p => p.id)[0];
   ok(Gc.length >= 8 && Gr != null, 'raisable graves found (' + Gc.length + ' Common, Rare #' + Gr + ')');
   const plan = (kind, g, ids, b) => { const q = V.cemPlan(w, kind, g, ids, b); return V.cemPetAmount ? V.cemPetAmount(w, q, b) : q; };
