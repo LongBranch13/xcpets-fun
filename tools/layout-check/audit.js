@@ -85,12 +85,13 @@
     if (!shown(el) || el.disabled || deco(el)) return;
     var r = el.getBoundingClientRect(), fx = fixedRoot(el), sy = scrollerY(el);
     /* clipped by an ancestor's overflow (not a scroller) */
-    var cr = r; /* the box that must fit inside each clipping ancestor */
-    for (var e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+    for (var e = el.parentElement, rr = r; e && e !== document.body; e = e.parentElement) {
       var cs = getComputedStyle(e); if (!/(hidden|clip)/.test(cs.overflow + cs.overflowX + cs.overflowY)) continue;
-      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) { cr = e.getBoundingClientRect(); continue; } /* a scroller brings its own controls into view: from here on only the scroller's own box must fit (Dec 21 2026: Spam City Wire items past the rail's right edge were flagged against the outer box once a long listing line arrived) */
+      /* a scroller: the player scrolls the control into its box, so from here up only the scroller's own box must stay visible
+       * (Dec 22 2026: Spam City's sales ticker, a scrolling rail inside an overflow:hidden strip, was flagged for its far-right items) */
+      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) { rr = e.getBoundingClientRect(); continue; }
       var pr = e.getBoundingClientRect();
-      if (cr.bottom > pr.bottom + 4 && cr.top > pr.bottom - 4 || cr.right > pr.right + 4 && cr.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
+      if (rr.bottom > pr.bottom + 4 && rr.top > pr.bottom - 4 || rr.right > pr.right + 4 && rr.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
       break;
     }
     if (fx && !sy) {

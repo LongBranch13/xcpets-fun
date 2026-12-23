@@ -41,7 +41,7 @@ ok(R.st.eraFrom === X && R.sig === F.sig, 'those gates off, plain replay: starts
 { const c = FR.load(), H = Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), k = g => c.__forkDisk.eraKey(rows, H, { live: 1, dex: boot.dex }, g, X), G = c.__forkGates().slice(), i = G.findIndex(v => typeof v === 'number' && v > 976000 && v <= X);
   const up = G.slice(), down = G.slice(); up[i] = X + 1; down[i] = X - 1 === G[i] ? X - 2 : X - 1;
   ok(i >= 0 && k(up) !== k(G) && k(down) !== k(G), 'a gate at or below the era block (' + names[i] + ' ' + G[i] + ') moved anywhere gives another era key');
-  const j = G.findIndex(v => typeof v === 'number' && v > X); const hi = G.slice(); hi[j] = null;
+  const j = G.findIndex((v, q) => typeof v === 'number' && v > X && c.__forkDisk.pure[q]); /* a pure gate: an impure one (e.g. ICE_CHILL reads clock(G)) keeps its value in the key on purpose */ const hi = G.slice(); hi[j] = null;
   ok(j >= 0 && k(hi) === k(G), 'a gate above the era block (' + names[j] + ') moved or off keeps the era key');
   ok(k(G) === c.__forkDisk.eraKey(rows.slice().reverse().concat([{ tx_index: 1, tx_hash: 'x', block_index: X + 5 }]), H, { live: 1, dex: boot.dex }, G, X), 'burns after the era block, and their order, do not change its key'); }
 { const c = FR.load(), D = c.__forkDisk, G = c.__forkGates(), i = names.indexOf('ACTIVATE_WAGMI_DAYS_FIX_BLOCK'), j = names.indexOf('ACTIVATE_PANTRY_BLOCK');

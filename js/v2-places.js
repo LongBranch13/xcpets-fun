@@ -19,6 +19,9 @@
     /* grinder-place (Jake Nov 25 2026, "It needs its own spot in places"): The Meat Grinder opens on My Pets (play.html#grinder opens the
      * Grinder screen from js/v2-grinder.js), so it has no page of its own to light up (pages: []) */
     { id: 'grinder', ico: '🥩', name: 'The Meat Grinder', url: 'play.html#grinder', line: 'junk in, sausage out', pages: [] },
+    /* fab-place (Jake Dec 16 2026, "a place like elons terafab with a particle accelerator"): Fusion + Fission open on My Pets (play.html#kekafab opens the
+     * Kekafab screen from js/v2-fab.js), like the Grinder (pages: []) */
+    { id: 'fab', ico: '⚛️', name: 'The Kekafab', url: 'play.html#kekafab', line: 'fuse 3, split 1', pages: [] },
     /* pantheon-nav: The Pantheon is a place, same header menu and home card as the cemetery (display only) */
     { id: 'pantheon', ico: '🌕', name: 'The Pantheon', url: 'pantheon.html', line: '21 seats, 21 gods', pages: ['pantheon.html'] },
     /* merge-pages-1123: Proof Parade now sits under 🏆 Leaderboards (BOARD_PAGES below), not in the Places menu */
@@ -28,7 +31,7 @@
   /* tutorial-banner (owner playtest note 1, Oct 27 2026): The Big Beautiful Tutorial is NOT a place. It sits in the top banner by itself
    * (its own link after Ranking on every page with the banner), never in the Places menu, the My Pets 'Places' card or the front-page place cards. */
   /* guide-redirect-1205: each place links to its own Guide chapter (❓ How it works in the Town bar). tools/guide-nav-test.js checks every target. */
-  var GUIDE_OF = { circus: 'fight', rare: 'gear', motel: 'breed', spam: 'trade', raid: 'raid', quests: 'quests', cemetery: 'cemetery', grinder: 'cleanup', pantheon: 'gods', live: 'community' };
+  var GUIDE_OF = { circus: 'fight', rare: 'gear', motel: 'breed', spam: 'trade', raid: 'raid', quests: 'quests', cemetery: 'cemetery', grinder: 'cleanup', pantheon: 'gods', live: 'community', fab: 'kekafab' };
   var TUTORIAL = { ico: '🎓', name: 'Tutorial', title: 'The Big Beautiful Tutorial', url: 'tutorial.html' };
   /* fewer-pages (owner Nov 22 2026): the how-to pages, under the header "Learn" menu next to the tutorial (old URLs unchanged) */
   /* merge-pages-1123: ONE searchable Guide. The four how-to pages share one Guide strip with a search box over all of them (written between

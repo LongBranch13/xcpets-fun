@@ -784,18 +784,28 @@
         if (done) return;
         if (view) { done = true; hideWait(); noteBig(view); return bootFromView(view, then); }
         tries++;
-        if (tries <= 2) { if (st0) st0.textContent = 'The game server is slow, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
+        if (tries === 3) noteMissed();
+        if (tries <= 2) { if (st0) st0.textContent = 'Still loading your pets, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
         if (!isBig(ME)) { done = true; return bootChain(then); }
         showWait(); setTimeout(go, 30000);
       });
     }
     function slow() { if (done) return; done = true; hideWait(); bootChain(then); }
+    function why() { try { return (V2Split.why && V2Split.why()) || null; } catch (e) { return null; } }
+    /* Dec 21 2026: this bar blamed the server on every failure and told nobody. It now says what this device could not load, and the page
+     * reports it (page-error list + phone alert, hatchbot/page-alert.js 'world-wait'). */
+    function noteMissed() { var w = why(); try { if (typeof xcErr === 'function') xcErr('world-wait', new Error(w ? w.step + ' ' + w.why + (w.copy ? ', copy: ' + w.copy : '') : 'unknown')); } catch (e) {} }
+    function waitText() {
+      var w = why(), net = !w || /^(network|timeout|cut)$/.test(w.why);
+      return (net ? 'This device can\'t reach the game server right now. If other sites work, a VPN, antivirus, ad blocker or your network may be blocking it. ' : 'Your pets didn\'t load right now. Nothing is lost. ') +
+        'Your wallet is big, so this page tries again every 30 seconds instead of rebuilding the whole game here, which can freeze the page. ' + (w ? '(Code: ' + w.step + ' ' + w.why + (w.copy ? ' / copy ' + w.copy : '') + ') ' : '');
+    }
     function showWait() {
-      if (st0) st0.textContent = 'Waiting for the game server…';
-      var b = document.getElementById('v2bigwait'); if (b) return;
+      if (st0) st0.textContent = 'Waiting for your pets…';
+      var b = document.getElementById('v2bigwait'); if (b) { if (b.firstChild) b.firstChild.nodeValue = waitText(); return; }
       b = document.createElement('div'); b.id = 'v2bigwait';
       b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffc93c;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
-      b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
+      b.textContent = waitText();
       var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
       a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffc93c;color:#ffc93c;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
       a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);

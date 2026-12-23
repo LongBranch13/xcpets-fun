@@ -373,7 +373,7 @@
       case 'swap': return '🔁 Swap done: you gave ' + n + ' and got ' + nm(P.list[1], ev.ids[1]) + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more swaps' : '') + b;
       case 'rare': { var ri = rInfo(p); return (ri.icon || '✨') + ' ' + n + ' hatched from ' + (ri.legend ? 'a Legend egg: ' + ri.name + '!' : 'a weird egg: ' + (ri.name || '').toLowerCase() + '!') + b; }
       case 'god': return '👼 ' + n + ' became a God: risen from the Pet Cemetery and Mythic' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more new Gods' : '');
-      case 'starve': return '🪦 ' + n + ' starved (7 days unfed) and went to the Pet Cemetery' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more pets starved' : '') + b; }
+      case 'starve': return '🪦 ' + n + ' starved and went to the Pet Cemetery' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more pets starved' : '') + b; }
     return ''; }
   function css() { if (document.getElementById('laCss')) return; var s = document.createElement('style'); s.id = 'laCss';
     s.textContent = '.la-ov{position:fixed;inset:0;z-index:100010;background:rgba(10,8,22,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;padding:12px;box-sizing:border-box;overflow:hidden}' +

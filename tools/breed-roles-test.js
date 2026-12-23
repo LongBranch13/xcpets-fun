@@ -16,7 +16,7 @@ const R = c.__roles;
 ok(typeof R.carryOf === 'function' && typeof R.rolesBox === 'function', 'carryOf and rolesBox load from js/v2-easy-flows.js');
 
 const B0 = tip + 1;
-const good = base.pets.filter(p => !p.community && !p.dead && !p.released && p.stage >= 3 && !p.neglected && V.breedable(p, B0 + 5) == null && !V.isRes(p));
+const good = base.pets.filter(p => !p.community && !p.dead && !p.released && p.stage >= 3 && !p.neglected && V.breedable(p, B0 + 5) == null && !V.isRes(p) && !V.saleListing(base, p.id, B0));
 const by = {}; good.forEach(p => (by[p.owner] = by[p.owner] || []).push(p));
 const own = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
 let A = null, Bp = null, O1 = null, O2 = null;
