@@ -108,7 +108,7 @@ function diskStore(rulesText) {
   const base = crypto.createHash('sha256').update(rulesText).update('\0').update(SCRIPTS.filter(f => f !== '@LIVE' && f !== 'js/v2-rules.js').map(f => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\0')).digest('hex');
   const KEYS = ['tip', 'live', 'dex', '_forkSave'], ERA_KEYS = KEYS.concat(['_forkFull', '_forkEra', '_forkEraBelow', '__forkKey']);
   const STEP = +process.env.XP_FORK_ERA_STEP || ERA_STEP, ERA_FROM = +process.env.XP_FORK_ERA_FROM || ERA_FIRST;
-  const WAIT_MS = (+process.env.XP_FORK_WAIT_S || 300) * 1000, held = new Set(), stats = { hits: 0, builds: 0, waits: 0, waitMs: 0, eraHits: 0, eraSaves: 0, eraFrom: null };
+  const WAIT_MS = (+process.env.XP_FORK_WAIT_S || 600) * 1000 /* Dec 25 2026: 300 s ran out before a CI builder's replay (now 300-470 s) was done, so every waiter replayed the chain itself and hit the limit; a dead builder's lock still ends the wait at once */, held = new Set(), stats = { hits: 0, builds: 0, waits: 0, waitMs: 0, eraHits: 0, eraSaves: 0, eraFrom: null };
   const sleep0 = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   /* time spent waiting for another test's checkpoint is that test's work, not this one's: tools/run-tests reads it from this file and leaves it
    * out of the 600 s limit (Dec 20 2026: a test that waited ~4 min for the builder then replayed its own part was killed at 600 s) */

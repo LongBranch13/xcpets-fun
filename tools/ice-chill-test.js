@@ -35,10 +35,12 @@ ok(iceL.length > 0, 'live world has ' + iceL.length + ' living Ice pets on a hun
 w0 = null;
 const run = () => V.replay(rows, H(end), [], Object.assign(opts(end), { _forkUse: tip }));
 let w = run();
-ok(myth.every(m => pow(w.byId[m.id]) === m.pw), 'gate off: every Mythic keeps its power');
+/* play itself moves a Mythic's power at the next block now and then (a finished quest, Dec 25 2026: red at one tip, green at the next), so on is compared with off at the same block */
+const pwOff = {}; myth.forEach(m => { pwOff[m.id] = w.byId[m.id] ? pow(w.byId[m.id]) : null; });
+ok(myth.length > 0 && Object.keys(pwOff).some(k => pwOff[k] != null), 'gate off: ' + myth.length + ' living Mythics to compare');
 V._setIceChillActivation(nb);
 w = run();
-ok(myth.every(m => pow(w.byId[m.id]) === m.pw), 'gate on: no stat moves (Ice chill is only a longer hunger line)');
+ok(myth.every(m => (w.byId[m.id] ? pow(w.byId[m.id]) : null) === pwOff[m.id]), 'gate on: no stat moves (Ice chill is only a longer hunger line)');
 const iceOk = iceL.filter(x => w.byId[x.id] && !w.byId[x.id].dead && w.byId[x.id].deathBlock != null);
 ok(iceOk.every(x => w.byId[x.id].deathBlock - x.db === 7 * BPD), iceOk.length + ' living Ice pets: death line moved 7 game days later');
 V._setIceChillActivation(G0);

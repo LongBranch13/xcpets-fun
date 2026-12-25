@@ -12,13 +12,15 @@ const { ROOT } = require('./lib/load-rules');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, LP = require('./lib/live-pick'); /* the shared checkpoint on disk: one replay for every test asking for this tip */
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')), H = Object.assign({}, ctx.XCPETS_BLOCK_HASHES, boot.hashes);
-let w = V.replay(boot.rows, H, [], { tip: boot.tip, live: ctx.LiveEngine.RealCore, _forkSave: true }); const tip = w.tip || boot.tip, b = tip + 1;
+let w = V.replay(boot.rows, H, [], { tip: boot.tip, live: ctx.LiveEngine.RealCore, dex: boot.dex, _forkSave: true }); const tip = w.tip || boot.tip, b = tip + 1;
 ok(V.lookPickOn(b), 'look picker is on at ' + b);
 function lookFp(w) { const h = crypto.createHash('sha256'), C = w.lookCopies || {}; Object.keys(C).sort().forEach(k => h.update(k + '=' + C[k].at + '|' + C[k].holder + ';'));
   w.pets.forEach(p => { if (p.flameLooks && p.flameLooks.length) h.update(p.id + ':' + p.flameLooks.join(',') + ';'); }); return h.digest('hex'); }
 const fp0 = lookFp(w), amt = V.lookPlan(1, []).amount;
 const send = (me, tag, pending) => V.sendBlock(w, { tag, amount: amt }, tip, { me, pending: pending || [] });
-const rules = (me, id, ops) => { const W = V.dryWorld(w), P = W.byId[id]; const fw = V.petFree(W, P, me, b); if (fw) return 'looks: ' + fw; const r = V._lookPick(W, P, ops, b); return r.done.length ? null : 'looks: ' + r.refused.join('; '); };
+/* one copy-on-write world is kept for as long as no try wrote to it (st.n): a fresh one per try wrapped every pet on the chain again, ~70 s of this test (Dec 25 2026) */
+let dry = null; const dryW = () => { if (!dry || dry.st.n) { const st = { n: 0 }; dry = { st, W: V.dryWorld(w, st) }; } return dry.W; };
+const rules = (me, id, ops) => { const W = dryW(), P = W.byId[id]; const fw = V.petFree(W, P, me, b); if (fw) return 'looks: ' + fw; const r = V._lookPick(W, P, ops, b); return r.done.length ? null : 'looks: ' + r.refused.join('; '); };
 /* wallets holding a quest / earned copy */
 const holders = {}; Object.values(w.lookCopies || {}).forEach(c => { if (c.kind !== 'flame') (holders[c.holder] = holders[c.holder] || []).push(c); });
 const addrs = Object.keys(holders).filter(a => w.pets.some(p => p.owner === a && !p.dead && !p.released && !p.community && LP.lasts(V, p, LP.until(b)) && !p.cold)).slice(0, 10);
@@ -54,5 +56,5 @@ if (empty) { console.log('     #' + empty.p.id + ' ' + empty.p.species + ' has n
   ok(/another slot/.test(String(why)), 'dust roll in a slot no piece fits is refused before signing: ' + why);
   ok(!any, 'the same dust roll in any slot passes'); }
 else console.log('     (no pet with an empty slot on the chain today: refusal case skipped)');
-w = null;
+dry = w = null;
 console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);

@@ -5,6 +5,7 @@
  *  2. The real chain replayed twice to the same block: gates off, and gates moved back to 977,990. LOOKS ONLY: every pet has the same id, owner,
  *     species, tier, stats, care, stage and life in both worlds, and the log has the same rows. The only differences are art.shiny on Legendaries
  *     born from the gate (about 1 in 200 of them) and rareHatch { origin: 'mutation' } on babies bred from the gate (about 1 in 25).
+ *  replay-budget: 2 (gates off builds the shared eras when this file runs first; gates on starts from the 977,500 era, ~1,100 blocks)
  *  node tools/feed-pull.js && node --max-old-space-size=9000 tools/looks-bundle-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
