@@ -417,7 +417,7 @@
         tip = Math.max(tip, +live || 0); return Promise.resolve(hashesOf(0)).then(withDex); }, withDex); }, withDex); }); }
   function replayBook(inp) { var scripts = ruleScripts(); if (!scripts || typeof Worker === 'undefined') return Promise.reject(new Error('the order book could not be rebuilt in this browser'));
     return new Promise(function (ok, no) { var worker, done = false, t; try { worker = new Worker(new URL('js/v2-orderbook-worker.js?v=a5f208f817', location.href).href); } catch (e) { no(e); return; }
-      t = setTimeout(function () { if (done) return; done = true; try { worker.terminate(); } catch (x) {} no(new Error('the order book read took too long')); }, 240000);
+      t = setTimeout(function () { if (done) return; done = true; try { worker.terminate(); } catch (x) {} no(new Error('the order book read took too long')); }, 600000); /* a whole replay: ~3 min on a fast machine (Dec 2026) and growing; 4 min gave up on slower laptops right after a rules update */
       worker.onmessage = function (ev) { if (done) return; done = true; clearTimeout(t); try { worker.terminate(); } catch (x) {} var m = ev.data || {}; if (!m.ok) no(new Error(m.error || 'replay failed')); else ok(m); };
       worker.onerror = function () { if (done) return; done = true; clearTimeout(t); no(new Error('the order book could not be rebuilt')); };
       worker.postMessage({ scripts: scripts, rows: inp.rows, hashes: inp.hashes, tip: inp.tip, dex: inp.dex }); }); }
