@@ -6,7 +6,7 @@
  *   node tools/orderbook-cache-test.js
  */
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), os = require('os'), { spawn, execFileSync } = require('child_process');
 const { load } = require('./lib/load-rules');
 const ROOT = path.resolve(__dirname, '..');
 const ASSET = 'A9059073792275355799';
@@ -101,14 +101,25 @@ function getJson(url) {
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL', e && e.stack || e); process.exit(1); });
 
-/* One of main's files. GitHub's file host answers 503 now and then (a red run on Dec 25 2026), so a busy answer is asked again, up to 5 times. */
-async function mainFile(f) {
-  for (let i = 1; ; i++) {
-    const r = await fetch('https://raw.githubusercontent.com/LongBranch13/xcpets-fun/main/' + f).catch(e => ({ ok: false, status: String(e && e.message || e) }));
-    if (r.ok) { const t = await r.text().catch(() => null); if (t != null) return t; }
-    if (i >= 5 || r.status === 404) throw new Error('main ' + f + ' ' + r.status);
-    await new Promise(res => setTimeout(res, 2000 * i));
-  }
+/* The rule files the published world was built from: the newest of main's last 20 commits whose signature is its rsig (null = none).
+ * Main itself is not enough: for ~15 min after a rules merge the server still builds main's world (a red run on Dec 25 2026).
+ * Read from a bare copy of main's commits in a temp folder, so this checkout's git is not touched. A busy GitHub is asked again. */
+async function publishedRules(rsig, RULES, rulesSig) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xcp-main-')), git = (...a) => execFileSync('git', ['-C', dir, ...a], { maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'pipe'], timeout: 120000 });
+  try {
+    for (let i = 1; ; i++) {
+      try {
+        git('init', '-q', '--bare');
+        git('fetch', '-q', '--no-tags', '--depth=20', '--filter=blob:none', 'https://github.com/LongBranch13/xcpets-fun', '+main:refs/remotes/origin/main');
+        git('config', 'remote.origin.url', 'https://github.com/LongBranch13/xcpets-fun'); git('config', 'remote.origin.promisor', 'true');
+        for (const c of String(git('rev-list', 'refs/remotes/origin/main')).trim().split('\n')) {
+          const files = RULES.map(f => git('show', c + ':' + f));
+          if (rulesSig(files) === rsig) { const by = {}; RULES.forEach((f, k) => { by[f] = files[k]; }); return { commit: c.slice(0, 8), by }; }
+        }
+        return null;
+      } catch (e) { if (i >= 4) throw e; await new Promise(res => setTimeout(res, 3000 * i)); }
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
 
 async function browser() {
@@ -122,10 +133,13 @@ async function browser() {
   try { fs.mkdirSync(shotDir, { recursive: true }); } catch (e) {}
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
   /* A PR that touches a rules file has no published world yet: its page would replay the whole chain instead of showing the order book (601 s and 284 s fails, Dec 25 2026).
-   * This flow is about the order book, so the rule files come from main, whose world is published. The PR's own rules are replayed by the rules tests. */
+   * This flow is about the order book, so the page runs the rule files the published world was built from. The PR's own rules are replayed by the rules tests. */
   const { RULES, rulesSig, loadBytes } = require('./sync-server/snapshot'), pub = await fetch('https://node.xcpets.fun/xp/v1/world/latest.json').then(r => r.json()).catch(() => null);
-  if (pub && pub.rsig !== rulesSig(loadBytes())) { const main = {}; for (const f of RULES) main[f] = await mainFile(f);
-    await ctx.route(u => RULES.indexOf(u.pathname.slice(1)) >= 0, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: main[new URL(route.request().url()).pathname.slice(1)] })); console.log('     this checkout\'s rules have no published world: the page runs main\'s rule files'); }
+  if (pub && pub.rsig !== rulesSig(loadBytes())) {
+    const pr = await publishedRules(pub.rsig, RULES, rulesSig);
+    if (pr) await ctx.route(u => RULES.indexOf(u.pathname.slice(1)) >= 0, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: pr.by[new URL(route.request().url()).pathname.slice(1)] }));
+    console.log('     this checkout\'s rules have no published world: ' + (pr ? 'the page runs the rule files of main ' + pr.commit + ', which has one' : 'and none of main\'s last 20 commits has one either'));
+  }
   const blocked = [];
   await ctx.route(/:4000\//, route => { blocked.push(route.request().url()); return route.abort('timedout'); });
   const page = await ctx.newPage();
