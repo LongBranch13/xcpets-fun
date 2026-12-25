@@ -28,5 +28,5 @@ t('MUTANT badge tip uses the right odds', () => { const B = R.badgesOf(w, j).fil
 t('born traits rows include Mutation', () => assert(R.bornExtraRows(j).some(r => /Mutation/.test(JSON.stringify(r)))));
 t('pet-score: a mutation is a rarer trait', () => { const pets = []; for (let i = 0; i < 50; i++) pets.push({ id: 100 + i, species: 'cat', parents: [], art: { eyes: 'e', pattern: 'p', background: 'b', cheeks: 'c' }, stats: {} }); pets[0].mutation = { kind: 'glitch' };
   const r = S.rarityAll({ pets, tip: 1 }); assert(r[0].bits > r[1].bits, 'mutant ' + r[0].bits + ' vs ' + r[1].bits); assert.strictEqual(r[1].bits, r[2].bits); });
-for (const f of ['js/v2-render.js', 'js/v2-pages.js', 'js/v2-easy-flows.js', 'js/ux-batch.js', 'pets.html']) t('wording: no "×" counts / no series or discount in new text ' + f, () => { const s = rd(f); assert(!/glitch-display-1102[^\n]*\b(series|discount)\b/i.test(s)); assert(!/bred ' \+ [^\n]{0,40}'×'/.test(s)); });
+for (const f of ['js/v2-render.js', 'js/v2-pages.js', 'js/v2-easy-flows.js', 'js/ux-batch.js', 'guide.html']) t('wording: no "×" counts / no series or discount in new text ' + f, () => { const s = rd(f); assert(!/glitch-display-1102[^\n]*\b(series|discount)\b/i.test(s)); assert(!/bred ' \+ [^\n]{0,40}'×'/.test(s)); });
 console.log('ALL PASS (' + pass + ')');

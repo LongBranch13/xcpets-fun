@@ -353,7 +353,7 @@
   var BKEY = 'xcpets-boot-at', BOOT_REUSE_MS = 60e3, bootNoted = false;
   function fetchStatic() { var ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = ac && setTimeout(function () { ac.abort(); }, 4000), reuse = false;
     try { var ba = Number(sessionStorage.getItem(BKEY)) || 0; reuse = Date.now() - ba >= 0 && Date.now() - ba < BOOT_REUSE_MS; } catch (e) {}
-    return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} return r.ok ? r.json() : null; }, function () { return null; })
+    return fetch('api/boot.json', ac ? { signal: ac.signal, cache: reuse ? 'default' : 'no-cache' } : undefined).then(function (r) { clearTimeout(t); if (r.ok && !reuse) try { sessionStorage.setItem(BKEY, String(Date.now())); } catch (e) {} if (!r.ok) return null; var tb = ac && setTimeout(function () { ac.abort(); }, 30000); /* stalled body (Dec 7 2026): the body has its own limit */ return r.json().then(function (v) { clearTimeout(tb); return v; }, function () { clearTimeout(tb); return null; }); }, function () { return null; })
       .then(function (j) { if (j && j.hashes) { try { if (E.Chain && E.Chain.noteTrusted) E.Chain.noteTrusted(j.hashes); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } bootNoted = true; } if (j && j.tip) { S.feedTip = Math.max(S.feedTip || 0, j.tip); try { if (window.V2Sales && window.V2Sales.setBase) window.V2Sales.setBase(j); } catch (e) { if (typeof xcErr === 'function') xcErr('chain.base', e); } } return j && j.tip ? j : null; }, function () { return null; }); }
   /* stale-copy-fix (2026-10-26): a phone showed its own 9-hour-old saved copy (block 973,246) while api/boot.json was at 973,306, because the saved
    * copy always won and boot.json was never read. pickCopy: the saved copy only when it is under 30 min old AND its tip is >= boot.json's;
@@ -364,8 +364,18 @@
     if (k === 'feed' && applyStale(j, j.hashes)) return true; if (k === 'last' && applyStale(last, lastHashes(last))) return true;
     if (k === 'feed' && last && applyStale(last, lastHashes(last))) return true; if (k === 'last' && j && applyStale(j, j.hashes)) return true; return false; }); }
   /* stale-copy-fix: the chain tip from mempool.space (not a Counterparty node), so 'N blocks behind' can be shown even while the Core nodes say 429 */
-  var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now(); var base = (E.CFG && E.CFG.mempoolApi) || 'https://mempool.space/api';
-    return fetch(base + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; }).then(function (t) { var n = parseInt(t, 10); if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
+  /* Dec 7 2026 (Jake's status line said 'Bitcoin not reachable' while the chain and the game server were fine): mempool.space was the ONLY
+   * source, so one busy or rate-limited answer (the page also reads fees and coins there) turned the line yellow. tipSources: mempool.space
+   * first, then blockstream.info on mainnet (the same two independent Bitcoin sources rjs/chain.js uses for block hashes; never the game
+   * server, which the line checks), each with an 8 s limit. tipFrom: the first source that answers a height wins. Pure, for tools/btc-tip-test.js. */
+  function tipSources(cfg) { var base = (cfg && cfg.mempoolApi) || 'https://mempool.space/api', out = [base + '/blocks/tip/height'];
+    if (!cfg || !cfg.network || cfg.network === 'mainnet') out.push('https://blockstream.info/api/blocks/tip/height'); return out; }
+  function tipFrom(urls, get) { var i = 0; function next() { if (i >= urls.length) return Promise.resolve(0); var u = urls[i++];
+    return Promise.resolve().then(function () { return get(u); }).then(function (t) { var n = parseInt(t, 10); return n > 0 ? n : next(); }, next); } return next(); }
+  function tipGet(u) { var ac = typeof AbortController === 'function' ? new AbortController() : null, t = ac ? setTimeout(function () { ac.abort(); }, 8000) : 0;
+    return fetch(u, ac ? { cache: 'no-store', signal: ac.signal } : { cache: 'no-store' }).then(function (r) { clearTimeout(t); return r.ok ? r.text() : null; }, function (e) { clearTimeout(t); throw e; }); }
+  var tipAt = 0; function refTip() { if (Date.now() - tipAt < 60e3 || typeof fetch !== 'function') return Promise.resolve(); tipAt = Date.now();
+    return tipFrom(tipSources(E.CFG), tipGet).then(function (n) { if (n > (S.chainTip || 0)) S.chainTip = n; }, function () {}); }
   /* api-reduction: the mempool read, shared by load() and the quick poll */
   /* Dec 2 2026 audit (B2): the node's mempool list holds every token's burns, newest first, 1,000 a page. Spam could push this wallet's
    * own waiting burn past page 1, and the check before signing would then not know about it (a second feed or breed). Up to MP_PAGES
@@ -377,7 +387,17 @@
         if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
         if (x.asset === E.CFG.asset && String(x.status || 'valid') === 'valid') out.push({ tx_hash: x.tx_hash || e.tx_hash, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null }); });
       k++; var nc = j && j.next_cursor; if (nc != null && res.length && !seen[nc] && k < MP_PAGES) { seen[nc] = 1; return go(nc); } return out; }, function () { out.unread = true; return out; }); }
-    return go(null); }
+    return go(null).then(function () { return mine(chain, out); }); }
+  /* Dec 6 2026 (wallet audit extra 5): this wallet's OWN waiting burns, asked by address, so even more than MP_PAGES pages of other people's
+   * burns can never hide one. Added to the list above (one row per tx); a node that can't answer this read changes nothing. */
+  function mine(chain, out) { var me = ME; if (!me || typeof me !== 'string') return out;
+    var have = {}; out.forEach(function (x) { have[x.tx_hash] = 1; });
+    return chain.getJson('/addresses/mempool?addresses=' + encodeURIComponent(me) + '&event_name=ASSET_DESTRUCTION&limit=1000').then(function (j) {
+      ((j && j.result) || []).forEach(function (e) { var x = e.params || {}, t = x.tag, h = x.tx_hash || e.tx_hash;
+        if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { t = decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } }
+        if (!h || have[h] || x.source !== me || x.asset !== E.CFG.asset || String(x.status || 'valid') !== 'valid') return; have[h] = 1;
+        out.push({ tx_hash: h, source: x.source, tag: t, amount: Number(x.quantity) / 1e8, at: e.timestamp ? e.timestamp * 1000 : null, own: 1 }); });
+      return out; }, function () { return out; }); }
   /* Dec 3 2026 replay audit (truth check A3): a failed mempool read used to replace the list with [] (or a partial page), so "my burns still on
    * their way" lost a burn this wallet had already sent and the check before signing could allow a second one. A failed read keeps the rows
    * already known and adds the ones it did read; S.mempoolAt is the time of the last full read, S.mempoolUnread is set while reads fail. */
@@ -397,8 +417,9 @@
    * until then it stays on this list ('landing'). */
   function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
   function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
-    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
-    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
+    var rp = {}; try { if (window.V2Wallet && window.V2Wallet.replacedSet) rp = window.V2Wallet.replacedSet(); if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status === 'replaced') rp[t.txid] = 1; }); } catch (e0) { } /* a sped-up burn's stuck copy (or one being sped up) is not a second burn */
+    function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || rp[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
+    try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'replaced' && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
     if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }
@@ -431,7 +452,7 @@
   function syncApi() { return { state: function () { return S; }, seed: function () { return window.XCPETS_BLOCK_HASHES || {}; },
     hashCache: function () { try { return JSON.parse(localStorage.getItem(HKEY)) || {}; } catch (e) { return {}; } },
     saveHashCache: function (hc) { try { localStorage.setItem(HKEY, JSON.stringify(hc)); } catch (e) {} },
-    finalHashes: finalHashes, shallowDrop: shallowDrop, reorgAt: reorgAt, inSig: inSig, idbKey: idbKey, rulesSig: rulesSig, rsig: function () { return RSIG; },
+    finalHashes: finalHashes, tipSources: tipSources, tipFrom: tipFrom, shallowDrop: shallowDrop, reorgAt: reorgAt, inSig: inSig, idbKey: idbKey, rulesSig: rulesSig, rsig: function () { return RSIG; },
     dropShallow: function () { try { sessionStorage.removeItem(SKEY); localStorage.removeItem('xcpets-dex-last-1'); sessionStorage.removeItem('xcpets-dex-cache-2'); } catch (e) {} },
     finish: function (fullAt) { keepOrDrop(); S.fullAt = fullAt; S.verified = true; S.stale = false; S.missingBlocks = []; S.dataAt = Date.now(); toSession(); toLast(); step('Rebuilding every pet from the burns… (step 3 of 3)'); },
     step: step, chainTip: function () { return refTip().then(function () { return S.chainTip || 0; }); },
@@ -763,18 +784,28 @@
         if (done) return;
         if (view) { done = true; hideWait(); noteBig(view); return bootFromView(view, then); }
         tries++;
-        if (tries <= 2) { if (st0) st0.textContent = 'The game server is slow, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
+        if (tries === 3) noteMissed();
+        if (tries <= 2) { if (st0) st0.textContent = 'Still loading your pets, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
         if (!isBig(ME)) { done = true; return bootChain(then); }
         showWait(); setTimeout(go, 30000);
       });
     }
     function slow() { if (done) return; done = true; hideWait(); bootChain(then); }
+    function why() { try { return (V2Split.why && V2Split.why()) || null; } catch (e) { return null; } }
+    /* Dec 21 2026: this bar blamed the server on every failure and told nobody. It now says what this device could not load, and the page
+     * reports it (page-error list + phone alert, hatchbot/page-alert.js 'world-wait'). */
+    function noteMissed() { var w = why(); try { if (typeof xcErr === 'function') xcErr('world-wait', new Error(w ? w.step + ' ' + w.why + (w.copy ? ', copy: ' + w.copy : '') : 'unknown')); } catch (e) {} }
+    function waitText() {
+      var w = why(), net = !w || /^(network|timeout|cut)$/.test(w.why);
+      return (net ? 'This device can\'t reach the game server right now. If other sites work, a VPN, antivirus, ad blocker or your network may be blocking it. ' : 'Your pets didn\'t load right now. Nothing is lost. ') +
+        'Your wallet is big, so this page tries again every 30 seconds instead of rebuilding the whole game here, which can freeze the page. ' + (w ? '(Code: ' + w.step + ' ' + w.why + (w.copy ? ' / copy ' + w.copy : '') + ') ' : '');
+    }
     function showWait() {
-      if (st0) st0.textContent = 'Waiting for the game server…';
-      var b = document.getElementById('v2bigwait'); if (b) return;
+      if (st0) st0.textContent = 'Waiting for your pets…';
+      var b = document.getElementById('v2bigwait'); if (b) { if (b.firstChild) b.firstChild.nodeValue = waitText(); return; }
       b = document.createElement('div'); b.id = 'v2bigwait';
       b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffc93c;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
-      b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
+      b.textContent = waitText();
       var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
       a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffc93c;color:#ffc93c;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
       a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);

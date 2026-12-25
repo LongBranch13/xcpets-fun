@@ -36,7 +36,7 @@ for (let k = tip + 1; k <= b; k++) if (!H[k]) H[k] = '0'.repeat(56) + k.toString
 if (T0 > tip) { console.log('     a Fire Sale / halving is near the tip ' + tip + ': the breeds land at ' + b); w = V.replay(rows, H, [], { tip: T0, live: E && E.RealCore, dex: boot.dex, _forkUse: tip }); }
 for (const p of w.pets) if (!p.dead && !p.released && !V.breedable(p, b)) (owners[p.owner] = owners[p.owner] || []).push(p);
 let src = null, A = null, C = null;
-for (const o of Object.keys(owners)) { const R = owners[o]; if (R.length < 2) continue; const a = R[0], c = R.find(q => q.id !== a.id && !V.kinWhy(a, q) && !(V.resPairWhy && V.resPairWhy(a, q, b))); if (c) { src = o; A = a; C = c; break; } }
+for (const o of Object.keys(owners)) { const R = owners[o]; if (R.length < 2) continue; const a = R.find(p => !V.saleListing(w, p.id, b)), c = a && R.find(q => LP.pairOk(V, w, a, q, b)); if (c) { src = o; A = a; C = c; break; } }
 const cost = V.costsAt(w, b).breed; w = null;
 ok(!!src, 'found a wallet with two pets that can breed (#' + (A && A.id) + ' x #' + (C && C.id) + ', cost ' + cost + ')');
 const hex = s => Buffer.from(s).toString('hex'); let tx = rows[rows.length - 1].tx_index + 1;
@@ -55,10 +55,15 @@ ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the correc
 
 /* 2b) real chain: with the gate on from the shop's first block, the orders a fresh replay dropped as already expired come back */
 if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
-  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
+  /* Dec 20 2026 (600 s on CI Dec 18-19): 'before' is the real gate (978,830), read from the run's shared default checkpoint, not a second
+   * whole replay with the gate off: from the shop's first block the fix keeps the orders placed before 978,830 that the old date dropped */
+  /* Dec 25 2026 (601 s on CI): both worlds stop at a fixed past block just before the real gate. The orders it checks were placed before that, that history
+   * never changes, and the test no longer grows with the chain. 'Before' starts from the run's shared era when there is one. */
+  const CUT = Math.min(978830, tip), old = rows.filter(r => r.block_index <= CUT); /* fixture-ok: fixed past block */
+  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(old, hashes, [], { tip: CUT, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
     const n = { listings: (W.listings || []).length, expired: W.log.filter(x => x.kind === 'rejected' && /already expired/.test(x.msg || '')).length + (W.shopSkips || []).filter(s => /already expired/.test(s.why || '')).length }; return n; };
-  const before = count(null), after = count(V.salesGate());
-  console.log('     gate off:', before, ' gate on from the shop start:', after);
+  const before = count(G0), after = count(V.salesGate());
+  console.log('     real gate ' + G0 + ':', before, ' gate on from the shop start:', after);
   ok(after.listings > before.listings, 'more real shop orders are kept as listings (' + before.listings + ' -> ' + after.listings + ')');
   ok(after.expired < before.expired || before.expired === 0, 'fewer orders dropped as "already expired" (' + before.expired + ' -> ' + after.expired + ')');
 }

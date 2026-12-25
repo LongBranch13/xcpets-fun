@@ -373,7 +373,7 @@
       case 'swap': return '🔁 Swap done: you gave ' + n + ' and got ' + nm(P.list[1], ev.ids[1]) + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more swaps' : '') + b;
       case 'rare': { var ri = rInfo(p); return (ri.icon || '✨') + ' ' + n + ' hatched from ' + (ri.legend ? 'a Legend egg: ' + ri.name + '!' : 'a weird egg: ' + (ri.name || '').toLowerCase() + '!') + b; }
       case 'god': return '👼 ' + n + ' became a God: risen from the Pet Cemetery and Mythic' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more new Gods' : '');
-      case 'starve': return '🪦 ' + n + ' starved (7 days unfed) and went to the Pet Cemetery' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more pets starved' : '') + b; }
+      case 'starve': return '🪦 ' + n + ' starved and went to the Pet Cemetery' + (ev.n > 1 ? '. ' + (ev.n - 1) + ' more pets starved' : '') + b; }
     return ''; }
   function css() { if (document.getElementById('laCss')) return; var s = document.createElement('style'); s.id = 'laCss';
     s.textContent = '.la-ov{position:fixed;inset:0;z-index:100010;background:rgba(10,8,22,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;padding:12px;box-sizing:border-box;overflow:hidden}' +
@@ -518,7 +518,7 @@
     if (!R) return null; var cp = function (o) { return JSON.parse(JSON.stringify(o)); };
     if (t === 'cross') { var body = q.body === 'rp' ? 'rarepigeon' : 'bojackson', O = alive.filter(function (p) { return p.species === body; })[0] || { id: -9, species: body, art: { species: body, tierIndex: 3, bgColor: '#14101e' } };
       var Q = (ids.length && by[ids[0]]) || alive.filter(function (p) { return p.species === 'pepe' && stageOf(p) >= 3; })[0] || alive.filter(function (p) { return p.species !== body; })[0]; if (!Q) return null;
-      var x = R.crossOf ? R.crossOf(O, Q) : null; if (!x || !x.body) return null; var k = { id: -1, name: 'Baby', parents: [O.id, Q.id], stage: 1, tier: 3, species: Q.species, art: Object.assign(cp(Q.art), { cross: x, tierIndex: 3 }) };
+      var x = R.crossOf ? R.crossOf(O, Q) : null; if (!x || !x.body) return null; var k = { id: -1, name: 'Hatchling', parents: [O.id, Q.id], stage: 1, tier: 3, species: Q.species, art: Object.assign(cp(Q.art), { cross: x, tierIndex: 3 }) };
       DEMO[-1] = k; if (O.id === -9) DEMO[-9] = O; return { kind: 'birth', tier: 'cross', ids: [-1], n: 1, sub: (R.crossLabel(x) + ' CROSS').toUpperCase() }; }
     var A = (ids.length && by[ids[0]]) || alive.filter(function (p) { return stageOf(p) >= 3 && p.parents && p.parents.length === 2; }).sort(function (a, b) { return tierOf(b) - tierOf(a) || b.id - a.id; })[0]; if (!A || !R.twinAlike) return null;
     var B = alive.filter(function (p) { return p.id !== A.id && p.species === A.species; })[0] || alive.filter(function (p) { return p.id !== A.id; })[0], a = Object.assign(cp(A), { id: -2, twinOf: -3, stage: 1 }), tw = Object.assign(cp(B), { id: -3, twinOf: -2, stage: 1, parents: A.parents });

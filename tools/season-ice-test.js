@@ -58,4 +58,13 @@ for (const [name, fn] of [['rug', (o, m, st) => I.rug(o, m, 1, st === 0)], ['las
   ok(changed > px * (name === 'laser' ? 0.02 : 0.4), name + ' look changes the pet (' + changed + ' of ' + px + ')');
   ok(far === 0, name + ' never paints the badge corner');
 }
+/* RUG PULL (Jake Dec 25 2026): 16 frames, the rug is yanked, the pet flips and lands on its back, then gets back up */
+{ const art = PC.generate({ blockHash: hash('rugpull'), petId: 'r1', blockHeight: 979100 }), base = [], masks = [];
+  for (let f = 0; f < 4; f++) { const pl = PC.render(art, { stage: 3, frame: f }), A = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }), { stage: 3, frame: f }),
+      B = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#00ff01', pattern: 'none' }), { stage: 3, frame: f }); base.push(new Uint8ClampedArray(pl.data)); masks.push(I.mask(A.data, B.data)); }
+  const seq = I.rugSeq(base, masks), same = (a, b) => a.every((v, i) => v === b[i]);
+  ok(seq.length === 16 && seq.length === I.RUG_SEQ.length, 'rug pull: 16 frames (' + seq.length + ')');
+  const on = I.RUG_SEQ.map(s => s[1]); ok(on.indexOf(180) > 0 && on.lastIndexOf(180) > on.indexOf(180) + 3 && on[on.length - 1] === 0 && on[0] === 0, 'the pet flips upside down, lies on its back a while, and ends standing');
+  ok(!same(seq[9], seq[0]) && !same(seq[7], seq[0]), 'the flip and the landing are drawn (frames differ from standing)');
+  let rugOff = 0; for (let x = 0; x < 32; x++) { const j = (30 * 32 + x) * 4; if (seq[10][j] === 0xb3 && seq[10][j + 1] === 0x20) rugOff++; } ok(rugOff === 0, 'the rug is gone while the pet lies on its back'); }
 console.log('season-ice: ' + pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);

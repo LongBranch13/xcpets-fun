@@ -5,12 +5,17 @@
  *    scale); new events from a fresh block go to the front of the queue. Reduced motion shows each event's key frame, no movement.
  *  - the ticker: the latest events with the pet's sprite (crowns, frames, fire, flames and auras filtered out, as on the Live Feed).
  *  - ?addr=<bitcoin address>: that player's pets, and only the events about them. A copy-link button shares the exact view.
- * Block times come from Counterparty Core (api.counterparty.io:4000, then api.unspendablelabs.com:4000), shared with the Live Feed's cache. */
+ * Block times come from the game's Counterparty read cache (node.xcpets.fun/v2), then the public Core nodes, shared with the Live Feed's cache. */
 (function (root) {
   'use strict';
   var M = root.V2Mock, R = root.V2Render, V = root.V2Rules, L = root.V2Live, d = document, $ = function (id) { return d.getElementById(id); };
   if (!M || !R || !V || !L || !$('wtStage')) return;
-  var NOPE = /crown|frame|fire|flame|aura/i, QMAX = 14, TICK = 30, HOLD = 14, CORE = ['https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
+  var NOPE = /crown|frame|fire|flame|aura/i, QMAX = 14, TICK = 30, HOLD = 14, CORE = ['https://node.xcpets.fun/v2', 'https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
+  /* Dec 13 2026: block times from the read list every page uses (rjs/config.js read: the game's HTTPS read cache first, then the public Core
+   * nodes), not the public nodes straight away (their refusals carry no CORS header: the site tour saw them on live.html). Same as js/v2-live.js. */
+  function readBases() { var C = root.XCPETS_CONFIG || {}, list = C.read && C.read.length ? C.read : CORE, seen = {};
+    return list.map(function (u) { u = String(u || '').replace(/\/+$/, ''); if (!u || /xcp\.fun/i.test(u)) return ''; return /\/v2$/.test(u) ? u : u + '/v2'; }).filter(function (u) { if (!u || seen[u]) return false; seen[u] = 1; return true; }); }
+  var BASES = null;
   var BUILD = (function () { try { var m = /[?&]v=([0-9a-f]{6,})/.exec((d.currentScript && d.currentScript.src) || ''); return m ? m[1] : ''; } catch (e) { return ''; } })();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
@@ -22,8 +27,8 @@
   function short(a) { return a.length > 16 ? a.slice(0, 8) + '…' + a.slice(-6) : a; }
   /* ---- block times (CT), the Live Feed's cache ---- */
   var BT_KEY = 'xcpets-live-bt', BT = (function () { try { return JSON.parse(localStorage.getItem(BT_KEY)) || {}; } catch (e) { return {}; } })(), btAsk = {};
-  function getJson(path) { var i = 0; return new Promise(function (res, rej) { (function next() { if (i >= CORE.length) return rej(new Error('core')); var u = CORE[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
-      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(res, function () { clearTimeout(t); next(); }); })(); }); }
+  function getJson(path) { var i = 0, B = BASES || (BASES = readBases()); return new Promise(function (res, rej) { (function next() { if (i >= B.length) return rej(new Error('core')); var u = B[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
+      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); next(); }); /* stalled body (Dec 7 2026): the limit runs until the body is read */ })(); }); }
   function needTime(b) { if (BT[b] || btAsk[b]) return; btAsk[b] = 1; getJson('/blocks/' + b).then(function (j) { var t = j && j.result && j.result.block_time; if (!t) return; BT[b] = t;
       try { var o = JSON.parse(localStorage.getItem(BT_KEY)) || {}; o[b] = t; localStorage.setItem(BT_KEY, JSON.stringify(o)); } catch (e) {} paintTimes(); }, function () {}); }
   function nearest(b) { var best = null, bd = 1e9; for (var k in BT) { var x = Math.abs(k - b); if (x < bd) { bd = x; best = +k; } } return best; }

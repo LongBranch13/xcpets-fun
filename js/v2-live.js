@@ -4,13 +4,20 @@
  * gear rolls, gifts and swaps, grants and 1-of-1 arrivals. Each row: time (CT), block, the pet's sprite, one plain line, a link to its pet page.
  * Stage-ups and starvation have no log line of their own: stage-ups are worked out by walking each fed pet's care back meal by meal
  * (V2Rules.mealFor / petThresholds, the same numbers the replay used), starvation from each dead pet's death block.
- * Block times: Counterparty Core (api.counterparty.io:4000, then api.unspendablelabs.com:4000), cached per browser; until a block's time is
- * read it shows an estimate (~, 10 minutes a block). Never api.xcp.fun.
+ * Block times: the game's Counterparty read cache first (node.xcpets.fun/v2, the config's read list), then the public Core nodes
+ * (api.counterparty.io:4000, api.unspendablelabs.com:4000), cached per browser; until a block's time is read it shows an estimate (~, 10 minutes
+ * a block). Never api.xcp.fun.
  * Tap a row to replay its pixel animation (js/v2-life-anim.js, js/v2-cem-anim.js, js/v2-mg-anim.js, loaded on the first tap). */
 (function (root) {
   'use strict';
   var WINDOW = 2016, PAGE = 60, NOPE = /crown|frame|fire|flame|aura/i;
-  var CORE = ['https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
+  var CORE = ['https://node.xcpets.fun/v2', 'https://api.counterparty.io:4000/v2', 'https://api.unspendablelabs.com:4000/v2'];
+  /* Dec 13 2026 (site tour: every Live filter that showed older rows logged "blocked by CORS policy" for api.counterparty.io:4000/v2/blocks/N,
+   * then api.unspendablelabs.com): the page asked the public Core nodes straight away, up to 80 block reads at once, and their refusals carry
+   * no CORS header. Block times now come from the read list every other page uses (rjs/config.js read: the game's HTTPS read cache first,
+   * then the two public nodes), and at most about three reads a second, well under the cache's ~80 per 10 s for one visitor. */
+  function readBases() { var C = (typeof window !== 'undefined' && window.XCPETS_CONFIG) || {}, list = C.read && C.read.length ? C.read : CORE, seen = {};
+    return list.map(function (u) { u = String(u || '').replace(/\/+$/, ''); if (!u || /xcp\.fun/i.test(u)) return ''; return /\/v2$/.test(u) ? u : u + '/v2'; }).filter(function (u) { if (!u || seen[u]) return false; seen[u] = 1; return true; }); }
 
   /* ---------------- events (pure: also run by tools/live-activity-test.js in node) ---------------- */
   function nums(s) { return (String(s || '').match(/#(\d+)/g) || []).map(function (x) { return +x.slice(1); }); }
@@ -102,8 +109,9 @@
         if (k === 'mgmeal') { if (!p) continue;
           add({ block: b, tx: l.tx, cat: 'god', icon: '🌙', pet: p.id, hot: true, t: ['Zombie ', { pet: p.id }, ' ate the Mythic ', { pet: l.mythic }, ' and is Mythic-fed now'], anim: { lib: 'cem', ev: { kind: 'mgmeal', id: p.id, victims: [l.mythic], block: b } } }); continue; }
         if (k === 'mgcancel') { if (!p) continue; add({ block: b, tx: l.tx, cat: 'god', icon: '🛡️', pet: p.id, t: ['The unleash of ', { pet: p.id }, ' was called off. Nothing was eaten'], anim: { lib: 'cem', ev: { kind: 'mgcancel', id: p.id, victims: [], block: b } } }); continue; }
+        if (k === 'mgseat') { if (!p) continue; add({ block: b, tx: l.tx, cat: 'god', icon: '👑', pet: p.id, hot: true, t: [{ pet: p.id }, ' took Seat ' + (l.seat || '?') + ' of 21 in the Pantheon (the one-seat-per-wallet rule is gone)'] }); continue; }
         if (k === 'mgrise') { if (!p) continue; m = /roll (\d+), needed under (\d+)/.exec(l.msg || '');
-          add({ block: b, tx: l.tx, cat: 'god', icon: '🌕', pet: p.id, hot: true, t: [{ pet: p.id }, ' rose as a MYTHIC GOD: seat ' + (l.seat || '?') + ' of 21 in the Pantheon'], anim: { lib: 'cem', ev: { kind: 'mgrise-win', id: p.id, seat: l.seat || 1, roll: m ? +m[1] : 0, need: m ? +m[2] : 0, block: b } } }); continue; }
+          add({ block: b, tx: l.tx, cat: 'god', icon: '🌕', pet: p.id, hot: true, t: [{ pet: p.id }, l.seat ? ' rose as a MYTHIC GOD: seat ' + l.seat + ' of 21 in the Pantheon' : ' rose as a MYTHIC GOD with no seat' + (/one seat per wallet/.test(l.msg || '') ? ' (its wallet already holds one)' : /are taken/.test(l.msg || '') ? ' (all 21 are taken)' : '')], anim: { lib: 'cem', ev: { kind: 'mgrise-win', id: p.id, seat: l.seat || 0, roll: m ? +m[1] : 0, need: m ? +m[2] : 0, block: b } } }); continue; }
         if (k === 'roll' || (k === 'token' && l.gid)) { if (l.spins && l.spins.length) { var sp = l.spins.length;
             add({ block: b, tx: l.tx, cat: 'gear', icon: '🎡', pet: l.petId, t: [sp + ' saved Pepe Wheel spin' + (sp === 1 ? ' was' : 's were') + ' used: ' + sp + ' new gear piece' + (sp === 1 ? '' : 's') + ', the first on ', { pet: l.petId }] }); continue; }
           if (!p) continue; var it = itemOf(l.msg), G = l.gid && w.items && w.items[l.gid], wheel = /^Pepe Wheel/.test(l.msg || ''), tok = k === 'token';
@@ -210,8 +218,10 @@
   /* ---- block times (CT) ---- */
   var BT_KEY = 'xcpets-live-bt', BT = (function () { try { return JSON.parse(localStorage.getItem(BT_KEY)) || {}; } catch (e) { return {}; } })(), btBusy = {}, btQ = [], btRun = 0, btDirty = false;
   function btSave() { if (!btDirty) return; btDirty = false; try { var ks = Object.keys(BT).map(Number).sort(function (a, b) { return b - a; }).slice(0, 3000), o = {}; ks.forEach(function (k) { o[k] = BT[k]; }); BT = o; localStorage.setItem(BT_KEY, JSON.stringify(o)); } catch (e) {} }
-  function getJson(path) { var i = 0; return new Promise(function (res, rej) { (function next() { if (i >= CORE.length) return rej(new Error('core')); var u = CORE[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
-      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(res, function () { clearTimeout(t); next(); }); })(); }); }
+  var BASES = null, paceAt = 0;
+  function pace() { var now = Date.now(), at = Math.max(now, paceAt); paceAt = at + 300; return new Promise(function (r) { setTimeout(r, at - now); }); }
+  function getJson(path) { var i = 0, B = BASES || (BASES = readBases()); return pace().then(function () { return new Promise(function (res, rej) { (function next() { if (i >= B.length) return rej(new Error('core')); var u = B[i++] + path, ac = typeof AbortController !== 'undefined' ? new AbortController() : null, t = setTimeout(function () { if (ac) ac.abort(); }, 8000);
+      fetch(u, ac ? { signal: ac.signal } : {}).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); next(); }); /* stalled body (Dec 7 2026): the limit runs until the body is read */ })(); }); }); }
   function btPump() { while (btRun < 4 && btQ.length) { var b = btQ.shift(); btRun++; getJson('/blocks/' + b).then(function (b) { return function (j) { var t = j && j.result && j.result.block_time; if (t) { BT[b] = t; btDirty = true; } }; }(b), function () {}).then(function (b) { return function () { btRun--; delete btBusy[b]; if (!btQ.length && !btRun) { btSave(); paintTimes(); } btPump(); }; }(b)); } }
   function needTime(b) { if (BT[b] || btBusy[b] || b > Math.max(W && W.tip || 0, PUB && PUB.tip || 0)) return; btBusy[b] = 1; btQ.push(b); }
   function nearest(b) { var best = null, bd = 1e9; for (var k in BT) { var d = Math.abs(k - b); if (d < bd) { bd = d; best = +k; } } return best; }
@@ -284,7 +294,7 @@
     if (a === 'zap') return 'opening an Electric Egg box (' + fmt(t.n || 0) + ' eggs)';
     if (a === 'feed' || a === 'froll') return 'feeding ' + pnum(t.petId);
     if (a === 'feedm' || a === 'feedl') return 'feeding ' + pids(t.ids);
-    if (a === 'feedr' || a === 'feeda' || a === 'chores') return a === 'chores' ? 'doing the daily chores' : 'feeding their pets';
+    if (a === 'feedr' || a === 'feeda' || a === 'chores' || a === 'feedk' || a === 'feedp') return a === 'chores' ? 'doing the daily chores' : 'feeding their pets';
     if (a === 'cfeed') return 'feeding the community pet';
     if (a === 'breed') return 'breeding ' + pnum(t.a) + ' × ' + pnum(t.b);
     if (a === 'fight') return 'challenging ' + pnum(t.b) + ' with ' + pnum(t.a);

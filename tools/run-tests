@@ -25,6 +25,10 @@
  * Long tests start first (durations from the last run, kept outside the repo in $XCPETS_CACHE or ~/.cache/xcpets). */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), net = require('net'), { spawn } = require('child_process');
+/* Removing a test's temp folder must never stop the run (Dec 20 2026, PR 715: tests (3) crashed with ENOTEMPTY after special-baby and
+ * sync-phase1 were killed at 600 s: their Chromium, left running, was still writing its profile into the folder, and the shard lost
+ * its whole report). Retry a few times, then leave the folder for the runner to clean up and say so. */
+function rmTmp(dir) { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch (e) { console.log('note: temp folder left behind (' + (e.code || e.message) + '): ' + dir); } }
 const T = __dirname, ROOT = path.resolve(T, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 const T0 = Date.now();
 const made = require('./lib/fixtures').ensure(); if (made.length) console.log('fixtures: built ' + made.join(', '));
@@ -32,7 +36,12 @@ const KNOWN = new Set(fs.readFileSync(path.join(T, 'fixtures', 'known-failures.t
 /* --only a,b or --only-file FILE (one name per line; smart checks, tools/ci-scope.js: a pull request runs only the tests its files can affect) */
 const only = opt('--only') ? opt('--only').split(',').map(s => s.trim()).filter(Boolean)
   : opt('--only-file') ? fs.readFileSync(opt('--only-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : null;
-const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f))).sort();
+/* held tests (tools/fixtures/held-tests.json, Dec 20 2026, Jake: the Eternal War "isn't ready for a while"): a feature still being built.
+ * --skip-file FILE leaves them out (a pull request that doesn't touch them, tools/ci-scope.js); where they run, a failure shows as HELD
+ * and never counts (no red run, no main-red issue) until the entry is removed at launch. */
+const HELD = (() => { try { const h = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'held-tests.json'), 'utf8')); delete h._doc; return h; } catch (e) { return {}; } })();
+const skipList = opt('--skip-file') ? fs.readFileSync(opt('--skip-file'), 'utf8').split(/[\s,]+/).map(s => s.trim()).filter(Boolean) : [];
+const allTests = fs.readdirSync(T).filter(f => /-test\.js$/.test(f) && (!only || only.includes(f)) && !skipList.includes(f)).sort();
 /* --shard K/N (Dec 2 2026: the whole suite took ~90 min on one machine, near its 2 h limit, and every rules PR waited behind it): run only
  * this machine's part. Parts are balanced by each test's time on CI (tools/fixtures/test-times.json, refresh with --times-from LOG);
  * a test not in that file counts as the median. Same split for any K, so the N parts together run every test exactly once. */
@@ -70,6 +79,10 @@ const RUN_TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'xt-'));
  * never shared: every forked test file replayed the whole chain itself (~90 s, 20 files took 88% of a CI part). One folder for the
  * run lets the first test build each checkpoint and the rest read it. XP_FORK_DISK=0 still turns it off. */
 if (!process.env.XP_FORK_DISK) process.env.XP_FORK_DISK = path.join(RUN_TMP, 'xcp-fork-cache');
+/* Dec 20 2026: every test process counts its own heavy replays of the live chain (tools/lib/replay-budget.js; one per file unless it says
+ * `replay-budget: N (why)`), so a test can't creep back toward the 600 s limit one replay at a time as the chain grows */
+process.env.XP_REPLAY_BUDGET = process.env.XP_REPLAY_BUDGET || '1'; process.env.XP_RUN_TESTS_PID = String(process.pid);
+process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--require ' + JSON.stringify(path.join(T, 'lib', 'replay-budget.js'))].filter(Boolean).join(' ');
 if (opt('--weather')) { /* price weather: every test process loads the rules through tools/lib/price-weather.js (resolve @BLOCK once here) */
   const wx = require('./lib/price-weather').parse(opt('--weather'), ROOT); process.env.XP_WEATHER = opt('--weather').replace(/@\d+$/, '') + '@' + wx.from;
   process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, '--require ' + JSON.stringify(path.join(T, 'lib', 'price-weather.js'))].filter(Boolean).join(' ');
@@ -78,9 +91,17 @@ if (opt('--weather')) { /* price weather: every test process loads the rules thr
 const CACHE = process.env.XCPETS_CACHE || path.join(os.homedir(), '.cache', 'xcpets'), TIMES = path.join(CACHE, 'run-times.json');
 let times = {}; try { times = JSON.parse(fs.readFileSync(TIMES, 'utf8')); } catch (e) {}
 const MEMF = path.join(CACHE, 'run-mem.json'); let mem = {}; try { mem = JSON.parse(fs.readFileSync(MEMF, 'utf8')); } catch (e) {}
-const MB = 1 << 20, RESERVE = (+process.env.XCPETS_TEST_RESERVE_MB || 1500) * MB, PEAK_DEFAULT = 2500 * MB;
+const WAIT_CAP = 600000, MB = 1 << 20, RESERVE = (+process.env.XCPETS_TEST_RESERVE_MB || 1500) * MB, PEAK_DEFAULT = 2500 * MB;
 function availMem() { try { const m = /MemAvailable:\s+(\d+) kB/.exec(fs.readFileSync('/proc/meminfo', 'utf8')); if (m) return +m[1] * 1024; } catch (e) {} return os.freemem(); }
-function rssOf(pid) { try { const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync('/proc/' + pid + '/status', 'utf8')); return m ? +m[1] * 1024 : 0; } catch (e) { return 0; } }
+function rss1(pid) { try { const m = /VmRSS:\s+(\d+) kB/.exec(fs.readFileSync('/proc/' + pid + '/status', 'utf8')); return m ? +m[1] * 1024 : 0; } catch (e) { return 0; } }
+/* Dec 8 2026: a test's memory is its whole process group (each test is spawned detached, so its pid is the group id). Tests that run their
+ * work in a child (the four resume-equiv parts, places-perf-*, ...) used to count as the ~50 MB wrapper only, so the memory gate started
+ * more full replays beside a 3+ GB one: resume-equiv-live reached 555-600 s on CI against ~120 s alone. */
+function rssOf(pid) { let sum = rss1(pid), L = [];
+  try { L = fs.readdirSync('/proc'); } catch (e) { return sum; }
+  for (const d of L) { if (!/^\d+$/.test(d) || +d === pid) continue;
+    try { const st = fs.readFileSync('/proc/' + d + '/stat', 'utf8'), f = st.slice(st.lastIndexOf(')') + 2).split(' '); if (+f[2] === pid) sum += rss1(+d); } catch (e) { } }
+  return sum; }
 const running = new Map(); /* pid -> { f, peak (bytes, observed this run) } */
 setInterval(() => running.forEach((r, pid) => { r.peak = Math.max(r.peak, rssOf(pid)); }), 500).unref();
 const HEAP_MB = { 'seance-raises-test.js': 8192 };
@@ -100,8 +121,13 @@ function child(args, tag) { return new Promise(async res => { const port = await
   note('start ' + tag);
   let out = ''; p.stdout.on('data', d => { out += d; }); p.stderr.on('data', d => { out += d; });
 const killMs = 600000; /* one limit for every test: a slow test is a bug to fix (seance-raises had 35 min until its replay shortcut was fixed, Nov 25 2026) */
-  const kill = setTimeout(() => { out += '\nFAIL timeout after ' + (killMs / 1000) + ' s'; note('timeout ' + tag + ' after ' + (killMs / 1000) + ' s'); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) { try { p.kill('SIGKILL'); } catch (e2) {} } }, killMs);
-  p.on('close', (code, sig) => { clearTimeout(kill); running.delete(p.pid); if (me.peak) mem[tag] = me.peak; if (sig) out += '\nkilled by ' + sig + (sig === 'SIGKILL' ? ' (out of memory? see dmesg)' : ''); note('done ' + tag + ' exit ' + code + (sig ? ' ' + sig : '') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); if (!keepTmp) fs.rmSync(tmp, { recursive: true, force: true }); res({ code, out, ms: Date.now() - t0, port, tmp }); }); }); }
+  /* Dec 20 2026: time a test spends asleep waiting for another test's shared replay checkpoint (tools/lib/fork-replay.js writes it to
+   * <its tmp>/.fork-wait-ms) is the builder's work, so it is left out of this test's 600 s (at most WAIT_CAP more). A test that waited ~4 min
+   * for the builder and then replayed its own part was killed at 600 s on CI while it needed ~250 s of its own. */
+  const waited = () => { try { return Math.min(WAIT_CAP, +fs.readFileSync(path.join(tmp, '.fork-wait-ms'), 'utf8') || 0); } catch (e) { return 0; } };
+  const kill = setInterval(() => { const all = Date.now() - t0; if (all - waited() < killMs) return; clearInterval(kill);
+    out += '\nFAIL timeout after ' + (killMs / 1000) + ' s'; note('timeout ' + tag + ' after ' + (killMs / 1000) + ' s' + (all - killMs > 1500 ? ' of its own (+' + ((all - killMs) / 1000).toFixed(0) + ' s waiting for a shared checkpoint)' : '')); try { process.kill(-p.pid, 'SIGKILL'); } catch (e) { try { p.kill('SIGKILL'); } catch (e2) {} } }, 1000);
+  p.on('close', (code, sig) => { clearInterval(kill); const waitMs = waited(); running.delete(p.pid); if (me.peak) mem[tag] = me.peak; if (sig) out += '\nkilled by ' + sig + (sig === 'SIGKILL' ? ' (out of memory? see dmesg)' : ''); note('done ' + tag + ' exit ' + code + (sig ? ' ' + sig : '') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); if (!keepTmp) rmTmp(tmp); res({ code, out, ms: Date.now() - t0, waitMs, port, tmp }); }); }); }
 const base = shard && shard[0] !== 1 ? null : opt('--replay-base'), SNAPS = ['snap-971786.json', 'snap-972883.json', 'snap-972901.json'];
 const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   .concat(base ? SNAPS.map(s => ({ kind: 'replay', f: 'replay ' + s, s, args: [path.join(T, 'replay-check.js'), '--compare', base, '--snap', path.join(T, 'snapshots', s)] })) : []);
@@ -113,10 +139,14 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
   const SOLO = new Set(['rare-unequip-perf-test.js', 'places-perf-test.js']);
   const q = tasks.filter(t => !SOLO.has(t.f)).sort((a, b) => (times[b.f] || 0) - (times[a.f] || 0) || (a.f < b.f ? -1 : 1)), done = [];
   const waitsOn = new Set(q.map(t => t.f)); /* AFTER: a follower waits until its leader (if in this run) has finished */
-  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f]));
-  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); waitsOn.delete(t.f); } }));
+  /* PAGE_REPLAY (Dec 20 2026): tests whose browser pages replay the whole live chain themselves (no shared checkpoint reaches a page).
+   * Two of them side by side on CI's 4 cores both missed their 300 s page boot (places-perf-more + -view); one at a time, next to the pool. */
+  const PAGE_REPLAY = f => /^places-perf-(more|view|calm|base)-test\.js$/.test(f) || f === 'sync-phase1-tip-test.js' || f === 'feed-pages-smoke-test.js';
+  let pageBusy = 0;
+  const ready = t => !(AFTER[t.f] && waitsOn.has(AFTER[t.f])) && !(PAGE_REPLAY(t.f) && pageBusy);
+  await Promise.all(Array.from({ length: Math.min(jobs, q.length) }, async () => { while (q.length) { const i = q.findIndex(t => ready(t) && roomFor(t.f)); if (i < 0) { await new Promise(r => setTimeout(r, 1000)); continue; } const t = q.splice(i, 1)[0]; pend += want(t.f); if (PAGE_REPLAY(t.f)) pageBusy++; try { done.push(Object.assign(t, await child(t.args, t.f))); } finally { if (PAGE_REPLAY(t.f)) pageBusy--; } waitsOn.delete(t.f); } }));
   for (const t of tasks.filter(t => SOLO.has(t.f))) { pend += want(t.f); done.push(Object.assign(t, await child(t.args, t.f))); }
-  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0;
+  const results = done.filter(r => r.kind === 'test').sort((a, b) => a.f < b.f ? -1 : 1); let bad = 0; const seenKnown = new Set(); const failing = []; let skips = 0; const heldFails = [];
   for (const r of results) {
     /* Dec 6 2026: the "NNN ms" numbers are left out only to MATCH known-failures.txt; the line shown and reported keeps them, so a time
      * failure on CI says how slow it was (places-perf's mate search showed "()" in issue 572) */
@@ -126,8 +156,10 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
     const fresh = fails.filter(l => !KNOWN.has(l)).map(l => shown[l]); fails.filter(l => KNOWN.has(l)).forEach(l => seenKnown.add(l));
     skips += r.out.split('\n').filter(l => /^\s*SKIP\b/.test(l)).length; /* Dec 3 2026: counted so 'all pass' can say what was skipped */
     const exitBad = r.code !== 0 && !fails.length;
-    const ok = !fresh.length && !exitBad; if (!ok) bad++;
-    console.log((ok ? 'ok   ' : 'FAIL ') + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s' + (fails.length ? ', ' + (fails.length - fresh.length) + ' known failure line(s)' : '') + ')');
+    const ok = !fresh.length && !exitBad;
+    if (!ok && HELD[r.f]) { console.log('HELD ' + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s): failed, not counted: ' + HELD[r.f].why); heldFails.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) }); fresh.forEach(l => console.log('       held: ' + l)); continue; }
+    if (!ok) bad++;
+    console.log((ok ? 'ok   ' : 'FAIL ') + r.f + ' (' + (r.ms / 1000).toFixed(1) + ' s' + (r.waitMs > 1500 ? ', ' + (r.waitMs / 1000).toFixed(0) + ' s of it waiting for a shared checkpoint' : '') + (fails.length ? ', ' + (fails.length - fresh.length) + ' known failure line(s)' : '') + ')');
     if (!ok) failing.push({ test: r.f, lines: exitBad ? ['exit code ' + r.code + (/timeout after/.test(r.out) ? ' (timeout)' : '')] : fresh.map(l => l.split(' | ').slice(1).join(' | ')).slice(0, 8) });
     fresh.forEach(l => console.log('       new: ' + l)); if (exitBad) console.log('       exit code ' + r.code + '\n' + r.out.split('\n').slice(-15).join('\n'));
   }
@@ -138,8 +170,13 @@ const tasks = tests.map(f => ({ kind: 'test', f, args: [path.join(T, f)] }))
     console.log((same ? 'ok   ' : 'FAIL ') + 'replay ' + s + ' vs ' + base + ': ' + (same ? 'SAME' : 'DIFFERENT (exit ' + r.code + ')\n' + o.split('\n').slice(-20).join('\n')));
   }
   try { fs.mkdirSync(CACHE, { recursive: true }); done.forEach(r => { times[r.f] = r.ms; }); [[TIMES, times], [MEMF, mem]].forEach(([F, o]) => { const tf = F + '.' + process.pid; fs.writeFileSync(tf, JSON.stringify(o)); fs.renameSync(tf, F); }); } catch (e) {}
-  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, tests: results.length, known: seenKnown.size, skips, at: new Date().toISOString(), times: Object.fromEntries(results.filter(r => !/timeout after/.test(r.out)).map(r => [r.f, Math.round(r.ms / 1000)])) }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
-  if (keepTmp) console.log('\ntemp dirs kept in ' + RUN_TMP); else fs.rmSync(RUN_TMP, { recursive: true, force: true });
+  /* Dec 20 2026: close to the limit = SLOW_S of a test's own time (waiting for a shared checkpoint left out). Not a failure (a busy machine
+   * can do that), but main's runs keep one GitHub issue labelled slow-tests with this list (tools/main-red-alert.js), so a test is fixed
+   * while it still passes, not after it starts failing every pull request. */
+  const SLOW_S = 420, slow = results.filter(r => (r.ms - (r.waitMs || 0)) / 1000 > SLOW_S && !/timeout after/.test(r.out)).map(r => ({ test: r.f, s: Math.round((r.ms - (r.waitMs || 0)) / 1000) })).sort((a, b) => b.s - a.s);
+  if (slow.length) console.log('\nclose to the 600 s limit (over ' + SLOW_S + ' s of their own time; split them or start from the shared checkpoints in tools/lib/fork-replay.js):\n  ' + slow.map(x => x.test + ' ' + x.s + ' s').join('\n  '));
+  if (opt('--report')) try { fs.writeFileSync(opt('--report'), JSON.stringify({ bad, failing, held: heldFails, slow, tests: results.length, known: seenKnown.size, skips, at: new Date().toISOString(), times: Object.fromEntries(results.filter(r => !/timeout after/.test(r.out)).map(r => [r.f, Math.round(r.ms / 1000)])) }, null, 1)); } catch (e) { console.log('report not written: ' + e.message); }
+  if (keepTmp) console.log('\ntemp dirs kept in ' + RUN_TMP); else rmTmp(RUN_TMP);
   console.log('\n' + (bad ? bad + ' problem(s)' : 'all ' + results.length + ' test files pass' + (base ? ', replay SAME' : '')) + '  [--jobs ' + jobs + ', wall ' + ((Date.now() - T0) / 1000).toFixed(1) + ' s]');
   process.exit(bad ? 1 : 0);
 })();

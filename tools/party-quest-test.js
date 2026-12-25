@@ -45,7 +45,10 @@ const T0 = LP.calm(V, wTip, tip, 8), nb = T0 + 1;
 const w0 = T0 > tip ? run([], T0) : wTip; wTip = null; if (T0 > tip) console.log('a Fire Sale / halving is near the tip ' + tip + ': the scenario starts at ' + T0);
 if (!V.questOn(nb)) { console.log('skip real chain: quests not open at ' + nb); process.exit(fails ? 1 : 0); }
 const CODE = 'spam', can = {};
-w0.pets.forEach(p => { if (p.owner && V.isMythic(p) && !V.isZ(p) && !p.dead && !V.questWhy(w0, p, p.owner, CODE, 1e12, nb)) (can[p.owner] = can[p.owner] || []).push(p.id); });
+/* Dec 7 2026 (went red on PR 604 at feed tip ~979,131): a Mythic whose quest ends at nb passes questWhy at nb (no longer away, Nap Time
+ * not set yet), but the replay's sweep brings it home at nb first and its Nap Time refuses the whole party burn ('#2486: Nap Time until
+ * block 979276'). Pick only Mythics home before T0, whose Nap Time (if any) w0 already knows. */
+w0.pets.forEach(p => { if (p.owner && V.isMythic(p) && !V.isZ(p) && !p.dead && !(p.quest && p.quest.end > T0) && !V.questWhy(w0, p, p.owner, CODE, 1e12, nb)) (can[p.owner] = can[p.owner] || []).push(p.id); });
 const who = Object.keys(can).sort((x, y) => can[y].length - can[x].length)[0], free = (can[who] || []).sort((a, b) => a - b);
 console.log('wallet ' + (who || '-').slice(0, 10) + '... ' + free.length + ' Mythics free to quest at ' + nb);
 if (free.length < 13) { console.log('skip real chain: no wallet with 13+ Mythics free to quest'); process.exit(fails ? 1 : 0); }
@@ -80,6 +83,15 @@ ok(qs && qp && qs.end === qp.end && qs.free === qp.free && wSolo.byId[pick[0]].n
 const home = nb + V.QUESTS[CODE].len, wHome = run([rOn], home + 1), back = wHome.log.filter(x => x.kind === 'quest' && x.block === home && /came home/.test(x.msg) && pick.some(id => x.msg.indexOf('#' + id + ' ') === 0));
 ok(back.length === 12, 'all twelve come home at block ' + home + ' (' + back.length + ' homecomings)');
 ok(new Set(back.map(x => x.msg.replace(/^#\d+ /, ''))).size >= 1 && pick.every(id => !wHome.byId[id].quest || wHome.byId[id].quest.start !== nb), 'each homecoming is rolled for its own pet and the quest is over');
+/* Dec 7 2026: the block a Mythic comes home, the replay brings it home first and its Nap Time refuses a quest burn landing in that block.
+ * The check before signing must see it too (it used to pass: no longer away, no Nap Time yet; questNap counts a due homecoming since PR 617), for a solo quest and for a party. */
+{ const wEve = run([rOn], home - 1), solo2 = { tag: 'pet:quest:' + pick[0] + ':' + CODE.toUpperCase(), amount: V.questPlan(pick[0], CODE, wEve, home).amount };
+  const whyS = V.sendBlock(wEve, solo2, home - 1, { me: who }) || '';
+  ok(/Nap Time until block|naps until block/.test(whyS), 'a solo quest for a Mythic coming home at the burn\'s block is refused before signing (' + whyS.slice(0, 120) + ')');
+  const wNap = run([rOn, row(who, solo2.tag, home, solo2.amount)], home + 1), eNap = wNap.log.filter(x => x.block === home && x.kind === 'rejected' && /Nap Time/.test(x.msg)).pop();
+  ok(!!eNap, 'and the replay really refuses that burn (' + (eNap && eNap.msg.slice(0, 90)) + ')');
+  const pp = V.questPartyPlans(wEve, who, CODE, pick, home), whyP = pp && pp[0] ? V.sendBlock(wEve, pp[0], home - 1, { me: who }) || '' : 'no plan (the planner left them out)';
+  ok(!pp || !pp[0] || /Nap Time until block|naps until block/.test(whyP), 'a party quest naming Mythics coming home at the burn\'s block is refused before signing (' + whyP.slice(0, 120) + ')'); }
 
 /* 4. refused = no pet sets off */
 const nobody = w => pick.every(id => !(w.byId[id].quest && w.byId[id].quest.start === nb));

@@ -1,17 +1,21 @@
 // Special-baby note at Gooby's check-in (js/v2-easy-flows.js specialNote). Offline: a real snapshot plus fake future burns; nothing is signed.
 // A player bred Rarepigeon x Star-Lord Kek and got a Snibby (Nov 23 2026). The note must say before the burn what the rules will do:
 // one special parent -> the partner's species; two special parents -> a random normal species (or the special mix look once that rule is live).
-// Replays api/boot.json the way the server's world builder does (tools/sync-server/snapshot.js, with the dex), so the pets are the live ones.
-// node tools/special-baby-test.js [--boot api/boot.json]   (two full replays, ~2 GB memory each)
+// Replays api/boot.json once (the run's shared checkpoint, tools/lib/fork-replay.js) and continues the test breed from it, so the pets are the
+// live ones. Dec 20 2026: it used to replay the whole chain twice (the server's snapshot builder) and hit the 600 s limit on CI on Dec 19.
+// node tools/special-baby-test.js [--boot api/boot.json]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const { row } = require('./lib/load-rules.js'), S = require('./sync-server/snapshot');
+const { row } = require('./lib/load-rules.js'), FR = require('./lib/fork-replay');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), bootF = A.indexOf('--boot') >= 0 ? A[A.indexOf('--boot') + 1] : path.join(ROOT, 'api/boot.json');
 const boot = JSON.parse(fs.readFileSync(bootF, 'utf8'));
 function knownHashes() { const x = { window: {} }; x.window.window = x.window; x.self = x.window; vm.createContext(x); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/block-hashes.js'), 'utf8'), x); return x.window.XCPETS_BLOCK_HASHES || x.XCPETS_BLOCK_HASHES || {}; }
 const fakeHash = b => require('crypto').createHash('sha256').update('fake-block-' + b).digest('hex');
-function world(extra, tip) { const ctx = S.workerFns(), H = Object.assign({}, knownHashes(), boot.hashes); (extra || []).forEach(r => { if (!H[r.block_index]) H[r.block_index] = fakeHash(r.block_index); });
-  return { c: ctx, w: S.replayWorld(ctx, boot.rows.concat(extra || []), H, tip, boot.dex || null) }; }
+/* one rules context: the first call replays to the feed tip (_forkSave: the shared checkpoint), later ones continue from it (_forkUse) */
+let CTX = null;
+function world(extra, tip) { const ctx = CTX || (CTX = FR.load()), H = Object.assign({}, knownHashes(), boot.hashes); (extra || []).forEach(r => { if (!H[r.block_index]) H[r.block_index] = fakeHash(r.block_index); });
+  const o = { tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore, dex: boot.dex || undefined }; Object.assign(o, extra && extra.length ? { _forkUse: boot.tip } : { _forkSave: true });
+  return { c: ctx, w: ctx.V2Rules.replay(boot.rows.concat(extra || []), H, [], o) }; }
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 
 const src = fs.readFileSync(path.join(ROOT, 'js/v2-easy-flows.js'), 'utf8');
@@ -28,13 +32,13 @@ ok(!!RP && SL.length >= 2 && !!plain, 'snapshot has Rarepigeon, two Star-Lord Ke
 const b = tip + 1;
 ok(note(plain, plain, b) === '', 'two normal pets: no note');
 const one = txt(note(RP, plain, b));
-ok(/BABY SPECIES: PEPE/.test(one) && /Rarepigeon is a special/.test(one), 'Rarepigeon x Pepe: baby is a Pepe [' + one.slice(0, 90) + ']');
+ok(/EGG SPECIES: PEPE/.test(one) && /Rarepigeon is a special/.test(one), 'Rarepigeon x Pepe: baby is a Pepe [' + one.slice(0, 90) + ']');
 ok((V.crossOn(b) ? /Pepe Pigeon/ : /./).test(one), 'Rarepigeon x Pepe: names the Pepe Pigeon look when crosses are on');
 const pair = txt(note(RP, SL[0], b)), mix = V.specialPairOf && V.specialPairOn && V.specialPairOn(b);
 if (mix) ok(/SPECIAL MIX: STAR-LORD PIGEON/.test(pair) && /random normal species/.test(pair), 'Rarepigeon x Star-Lord Kek (mix live): Star-Lord Pigeon [' + pair.slice(0, 90) + ']');
-else ok(/SURPRISE BABY/.test(pair) && /random normal species/.test(pair) && /not a hybrid/.test(pair), 'Rarepigeon x Star-Lord Kek: surprise random normal species, not a hybrid [' + pair.slice(0, 90) + ']');
+else ok(/SURPRISE EGG/.test(pair) && /random normal species/.test(pair) && /not a hybrid/.test(pair), 'Rarepigeon x Star-Lord Kek: surprise random normal species, not a hybrid [' + pair.slice(0, 90) + ']');
 const twin = txt(note(SL[0], SL[1], b));
-ok(/SURPRISE BABY/.test(twin) && /not another Star-Lord Kek/.test(twin), 'Star-Lord x Star-Lord: random normal species, not another Star-Lord [' + twin.slice(0, 80) + ']');
+ok(/SURPRISE EGG/.test(twin) && /not another Star-Lord Kek/.test(twin), 'Star-Lord x Star-Lord: random normal species, not another Star-Lord [' + twin.slice(0, 80) + ']');
 
 // the rules agree: a real Rarepigeon x Star-Lord Kek breed in the replay gives a plain species (before any mix rule) and never a contest species
 const owner = RP.owner, sl = SL.find(p => p.owner === owner) || SL[0];

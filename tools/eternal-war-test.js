@@ -54,7 +54,8 @@ ok(V.warOn(nb) && !V.warOn(nb - 1), 'gate on at ' + nb);
 ok(V.warLock(w0, S1) === 'L' && V.warRank(w0, S1).k === 'champion' && V.warRank(w0, S1).n === 25, 'Star-Lord Kek is locked to the Light: Champion x25');
 const K1 = keks.find(p => p.owner === DA);
 ok(V.warLock(w0, K1) === 'D' && V.warRank(w0, K1).champ, 'Lord Kek is locked to the Doom: Champion x25');
-const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community);
+/* a plain zombie: a zombie Lord Kek or a Fallen God is a Doom Champion instead (main red Dec 16: #31256 ranked Champion) */
+const zomb = w0.pets.find(p => p.zombie && !p.zombie.end && !p.community && p.species !== 'kek' && !V.warFallen(w0, p));
 if (zomb) ok(V.warLock(w0, zomb) === 'D' && V.warRank(w0, zomb).n === (zomb.mgDead ? 10 : 5), 'zombie #' + zomb.id + ': locked to the Doom, ' + V.warRank(w0, zomb).label);
 const god = w0.pets.find(p => p.mythicGod && !p.community && V.warFit(w0, p, p.owner, last) && !V.warFallen(w0, p));
 if (god) ok(V.warLock(w0, god) === 'L' && V.warRank(w0, god).k === 'hero', 'Mythic God #' + god.id + ' is locked to the Light: Hero x5');
@@ -83,7 +84,14 @@ if (godOwner) R.push(row(godOwner, 'pet:war:IN', nb), row(godOwner, 'pet:war:PL:
 const duels = [row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'a'), row(LA, 'pet:war:DU:' + S1.id + ':' + K1.id, b1 + 1, 1e-8, 'b')];
 let w1 = run(R, b1 + 1), W = w1.war, L1 = warLogs(w1);
 ok(W && W.joined[LA] && W.joined[DA], 'both wallets joined by enlisting');
-ok(free.every(id => W.ps[id] === 'L') && dSplit.every(id => W.ps[id] === 'L') && W.ens[DA].length === all.n && W.ens[DA].filter(id => W.ps[id] === 'D').length === all.n - dSplit.length, 'Soldiers on their picked sides: the Doom wallet fields ' + dSplit.length + ' for the Light and ' + (all.n - dSplit.length) + ' for the Doom');
+/* Dec 20 2026 (red on PRs at 19:18 and 19:29 UTC, green again an hour later): the ALL order is planned on the tip's world but the war counts
+ * the wallet's pets up to b1 + 1, and a pet that can't fight by then (a hatchling dying at the day line, a pet that died meanwhile) leaves
+ * the count, so the exact total moved with where the chain tip sat. Checked instead: every planned Soldier that can still fight at the
+ * last block the test needs is on its side, and nothing outside the plan was enlisted. */
+const allIds = V.warAllIds(w0, DA, 'D', nb), inAll = new Set(allIds.concat(dSplit)), stay = allIds.filter(id => dSplit.indexOf(id) < 0 && V.warFit(w0, w0.byId[id], DA, last));
+const dN = W.ens[DA].filter(id => W.ps[id] === 'D').length;
+ok(free.every(id => W.ps[id] === 'L') && dSplit.every(id => W.ps[id] === 'L') && stay.every(id => W.ps[id] === 'D') && W.ens[DA].every(id => inAll.has(id)) && dN >= stay.length && dN <= all.n - dSplit.length,
+  'Soldiers on their picked sides: the Doom wallet fields ' + dSplit.length + ' for the Light and ' + dN + ' for the Doom (' + stay.length + ' of the ' + (all.n - dSplit.length) + ' planned still fit to fight at ' + last + ')');
 ok(V.warSideOf(w1, w1.byId[S1.id], b1) === 'L' && V.warSideOf(w1, w1.byId[K1.id], b1) === 'D', 'locked Champions fight without an order: Star-Lord for the Light, Lord Kek for the Doom');
 ok(L1.some(l => l.kind === 'rejected' && /always fights for the Light/.test(l.msg)), 'a locked pet sent to the other side is refused on chain');
 ok(W.next[mover] === 'D' && W.ps[mover] === 'L', 'an enlisted Soldier\'s move waits for the next Age');
@@ -117,9 +125,13 @@ const myth = w0.pets.find(p => p.owner && !p.community && (p.mythicCare || p.asc
 if (myth) ok(/can.t go to the death line/.test(V.sendBlock(w0, { tag: 'pet:war:LX:' + myth.id.toString(32).toUpperCase(), amount: 1e-8 }, tip, { me: myth.owner }) || ''), 'pre-sign: Mythic #' + myth.id + ' stays immortal (refused)');
 ok(!V.warDeathOk(w0, w0.byId[S1.id]) && !V.warDeathOk(w0, K1) && (!god || !V.warDeathOk(w0, god)) && w0.pets.filter(p => p.owner && !p.community && p.mythicCare).slice(0, 50).every(p => !V.warDeathOk(w0, p)), 'warDeathOk: Champions, Gods and Mythics never');
 const dOk = a => (owners[a] || []).filter(p => !V.warLock(w0, p) && V.warDeathOk(w0, p) && free.indexOf(p.id) < 0 && dSplit.indexOf(p.id) < 0);
-const LW = Object.keys(owners).sort().find(a => a !== DA && a !== LA && dOk(a).length >= 6);
+/* a death-line wallet must have NO pets locked to the other side: locked pets always fight once a wallet joins, so a Light wallet that owns
+   zombies can have its bigger half on the Doom, and then no winning wallet earns the kill's Gear Dust (Dec 10 2026, main red: the wallet the sort
+   picked had grown a zombie army with the chain) */
+const onlySide = (a, s) => (owners[a] || []).every(p => V.warLock(w0, p) !== (s === 'L' ? 'D' : 'L'));
+const LW = Object.keys(owners).sort().find(a => a !== DA && a !== LA && dOk(a).length >= 6 && onlySide(a, 'L'));
 /* the Doom death wallet: the Lord Kek wallet when it still has 6 free pets that can die, else another wallet (fixtures age with the chain) */
-const DW = dOk(DA).length >= 6 ? DA : Object.keys(owners).sort().find(a => a !== DA && a !== LA && a !== LW && dOk(a).length >= 6);
+const DW = dOk(DA).length >= 6 && onlySide(DA, 'D') ? DA : Object.keys(owners).sort().find(a => a !== DA && a !== LA && a !== LW && dOk(a).length >= 6 && onlySide(a, 'D'));
 const lD = dOk(LW).slice(0, 6).map(p => p.id),
   dD = dOk(DW).slice(0, 6).map(p => p.id);
 ok(lD.length === 6 && dD.length === 6 && V.warDeathOk(w0, w0.byId[lD[0]]), 'death-line fixtures: wallet ' + LW.slice(0, 10) + ' for the Light, ' + (DW === DA ? 'the Lord Kek wallet' : 'wallet ' + DW.slice(0, 10)) + ' for the Doom');

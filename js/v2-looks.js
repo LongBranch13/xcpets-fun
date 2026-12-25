@@ -75,7 +75,7 @@
   var tmp = [0, 0, 0], tmp2 = [0, 0, 0];
   /** render(img32, info, S, t, ptr, out): full composite (pixel sprite, nearest, + effects) into out (S*S*4). ptr = [x,y] 0..1 or null. */
   function render(img, info, S, t, ptr, out) {
-    var native=img.rareScene||img,srcN=native.width||32,src=native.data, by = info.by, g = info.g, seed = info.seed, k = 32 / S, still = ptr === false;
+    var native=info.plain?img:(img.rareScene||img),srcN=info.plain?32:(native.width||32),src=info.plain||native.data, by = info.by, g = info.g, seed = info.seed, k = 32 / S, still = ptr === false;
     var shine = ptr ? ptr[0] * 1.3 - 0.15 + ptr[1] * 0.25 : fract(t * 0.07 + seed * 0.013) * 1.8 - 0.4; /* foil light position */
     var back = by.back, gal = by.galaxy, foil = by.foil, aura = by.aura, top = by.top, B = g.body, gb = g.b || g, ownB = aura === 'spell-sparkles' || aura === 'neon-trail', SG = ownB && g.sdb ? { sd: g.sdb } : g; /* body-only aura distance (badge left out) */
     for (var py = 0; py < S; py++) { var Y = (py + 0.5) * k, iy = Y | 0, v = py / S;
@@ -122,6 +122,7 @@
           else if (aura === 'spell-sparkles') { var sg = Math.exp(-d / 1.4) * 0.35; r += sg * 0.75; gg += sg * 0.45; b += sg * 1.0; } }
         if(src[si+3]<255){var alpha=src[si+3]/255;r=r*alpha+src[0]/255*(1-alpha);gg=gg*alpha+src[1]/255*(1-alpha);b=b*alpha+src[2]/255*(1-alpha);}
         out[o] = clamp(r, 0, 1) * 255; out[o + 1] = clamp(gg, 0, 1) * 255; out[o + 2] = clamp(b, 0, 1) * 255; out[o + 3] = 255; } }
+    if (info.ice) iceFx(out, S, info, t, still); /* SEASON 1 ICE (real): a clear ice block over the pet, under the aura sparks and crowns */
     /* particles (capped at 24) splatted with a soft glow */
     var parts = [];
     if (aura === 'spell-sparkles') for (var i = 0; i < 18; i++) { var hh = hash(i, seed + 3), a0 = hh * 6.283 + t * (0.4 + hh * 0.5), rr = gb.hw * 0.55 + 5 + 3 * hash(i, 9), life = fract(t * 0.5 + hh * 7);
@@ -133,6 +134,59 @@
     parts.slice(0, 24).forEach(function (P) { splat(out, S, P[0], P[1], P[2], P[3], P[4], P[5]); });
     if (top) drawTop(out, S, gb, top, t, shine, still); /* body-only anchors (badge left out) */
     return out; }
+  /* ULTRA-REAL ICE (Jake Dec 7 2026: "Can we use ultra realism on the ice pet?", then "Make it icier", then "Yes, build this one"). Display only.
+   * A Season 1 Ice pet (js/season-ice.js) is drawn inside a clear block of ice at device resolution: the pixel pet stays crisp under it, the block is
+   * rounded around the silhouette (blurred mask), thicker and brighter at its edges (fresnel), lit from the top left with a shadow side, glass-like
+   * refraction of the pet's colours near the surface, a cyan / white prism line on the surface, crystal facets, frost, cracks, air bubbles, a snow
+   * crust on top, icicles under the block (they always end inside the picture, so they fit small cards) and a cold glow. Moving parts: a light streak
+   * sweeping across, water drips falling off the icicles, star glints. The still part is worked out once per frame shape and size (ICE_CACHE), so a
+   * shimmer frame only adds the moving parts. Reduced motion: one still frame. */
+  var ICE_CACHE = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function vor(x, y) { var xi = Math.floor(x), yi = Math.floor(y), d1 = 9, d2 = 9; for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) { var cx = xi + i + hash(xi + i, yi + j), cy = yi + j + hash(yi + j + 91, xi + i + 17), dx = cx - x, dy = cy - y, d = Math.sqrt(dx * dx + dy * dy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } return d2 - d1; }
+  function iceShape(g) { var N = 32, m = new Float32Array(N * N), p, x, y, k; for (p = 0; p < N * N; p++) m[p] = g.m[p] ? 1 : 0;
+    var bl = function (src) { var d = new Float32Array(N * N); for (y = 0; y < N; y++) for (x = 0; x < N; x++) { var s0 = 0; for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < N && Y < N) s0 += src[Y * N + X]; } d[y * N + x] = s0 / 9; } return d; };
+    var bm = bl(bl(bl(bl(m)))), y1 = g.y1, top = g.y0; for (y = 0; y < N; y++) for (x = 0; x < N; x++) { var cut = y - (y1 + 0.1); if (cut > 0) bm[y * N + x] *= Math.max(0, 1 - cut / 1.0); } /* the block sits on the pet's feet: room for icicles below */
+    var bot = []; for (x = 0; x < N; x++) { bot[x] = -1; for (y = N - 1; y >= 0; y--) if (bm[y * N + x] >= ICE_TH + 0.05) { bot[x] = y + 0.5; break; } }
+    return { bm: bm, bot: bot, top: top, y1: y1 }; }
+  var ICE_TH = 0.1;
+  function iceIcicle(X, sd) { return X % 2 === 0 && hash(X + sd, 77) > 0.25; } /* every other column, a few left out: spikes, not a comb */
+  function iceStatic(g, S, seed) { var c = ICE_CACHE && ICE_CACHE.get(g); if (c && c[S]) return c[S]; var sh = (c && c.sh) || iceShape(g), bm = sh.bm, N = 32, k = N / S;
+    var samp = function (x, y) { x -= 0.5; y -= 0.5; var x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0, G = function (X, Y) { return X < 0 || Y < 0 || X >= N || Y >= N ? 0 : bm[Y * N + X]; }; return G(x0, y0) * (1 - fx) * (1 - fy) + G(x0 + 1, y0) * fx * (1 - fy) + G(x0, y0 + 1) * (1 - fx) * fy + G(x0 + 1, y0 + 1) * fx * fy; };
+    var col = new Float32Array(S * S * 4), edgeA = new Float32Array(S * S), nrm = new Float32Array(S * S * 2), idx = [], top = sh.top, sd = seed || 0;
+    for (var py = 0; py < S; py++) for (var px = 0; px < S; px++) { var u = (px + 0.5) * k, v = (py + 0.5) * k, q = py * S + px, b = samp(u, v), a = 0, R = 0, G2 = 0, B2 = 0;
+      if (b >= ICE_TH) { var edge = Math.max(0, 1 - (b - ICE_TH) / 0.3), gx = samp(u + 0.4, v) - samp(u - 0.4, v), gy = samp(u, v + 0.4) - samp(u, v - 0.4), gl = Math.sqrt(gx * gx + gy * gy) + 1e-6, nx = -gx / gl, ny = -gy / gl;
+        var fr = fbm(u * 0.55 + sd, v * 0.55), frost = Math.max(0, fbm(u * 1.6 + 3, v * 1.6 + sd) * 1.4 - 0.55), cr = vor(u * 0.32 + fbm(u * 0.3, v * 0.3) * 0.8 + sd * 0.1, v * 0.32), crack = cr < 0.045 ? 1 - cr / 0.045 : 0;
+        a = 0.10 + 0.50 * edge * edge + 0.30 * frost * edge + 0.06 * fr; R = 170 + 40 * fr; G2 = 215 + 25 * fr; B2 = 248;
+        var lit = Math.max(0, -nx * 0.6 - ny * 0.8), rim = edge * edge * lit; R += 70 * rim; G2 += 40 * rim; a += 0.35 * rim;
+        var shd = Math.max(0, nx * 0.6 + ny * 0.8) * edge; R -= 60 * shd; G2 -= 35 * shd; B2 -= 10 * shd; a += 0.15 * shd;
+        var fu = u * 0.22, fv = v * 0.22, fxi = Math.floor(fu), fyi = Math.floor(fv), best = 9, cid = 0; for (var j2 = -1; j2 <= 1; j2++) for (var i2 = -1; i2 <= 1; i2++) { var ccx = fxi + i2 + hash(fxi + i2, fyi + j2), ccy = fyi + j2 + hash(fyi + j2 + 91, fxi + i2 + 17), ddx = ccx - fu, ddy = ccy - fv, dd2 = ddx * ddx + ddy * ddy; if (dd2 < best) { best = dd2; cid = hash(fxi + i2 + 3, fyi + j2 + 5); } }
+        var fac = (cid - 0.5) * 0.5; R += fac * 60; G2 += fac * 50; B2 += fac * 20; a += Math.abs(fac) * 0.18; /* crystal facets */
+        var hb = (u + v * 0.7) - (top + 12), band = Math.exp(-hb * hb / 6) * (v < top + 14 ? 1 : 0.35); R += band * 80; G2 += band * 60; B2 += band * 20; a += band * 0.28; /* glossy highlight */
+        var deep = Math.max(0, (v - top) / Math.max(1, N - top)) * 0.5; R -= deep * 60; G2 -= deep * 25; a += deep * 0.12;
+        R += frost * 80; G2 += frost * 60; B2 += frost * 20;
+        if (crack) { R = R * (1 - crack * 0.5) + 255 * crack * 0.5; G2 = G2 * (1 - crack * 0.5) + 255 * crack * 0.5; B2 = 255; a += crack * 0.35 * (0.4 + edge); }
+        if (edge > 0.82) { var pr = (edge - 0.82) / 0.18; R = R * (1 - pr) + (lit > 0.2 ? 255 : 150) * pr; G2 = G2 * (1 - pr) + 250 * pr; B2 = 255; a = Math.max(a, 0.55 + 0.4 * pr); } /* prism line */
+        var cap = Math.max(0, -ny - 0.1) * Math.min(1, edge * 1.6); if (cap > 0.15) { var cc = Math.min(1, (cap - 0.15) * 2.6 * (0.55 + 0.7 * fbm(u * 2.5, v * 2.5))); R = R * (1 - cc) + 252 * cc; G2 = G2 * (1 - cc) + 254 * cc; B2 = 255; a = Math.max(a, 0.4 + 0.55 * cc); } /* snow crust */
+        var bx = u * 2.2, by = v * 2.2, hb2 = hash(Math.floor(bx) + sd, Math.floor(by)); if (hb2 > 0.985 && edge < 0.6) { var dx2 = bx - Math.floor(bx) - 0.5, dy2 = by - Math.floor(by) - 0.5, d3 = dx2 * dx2 + dy2 * dy2; if (d3 < 0.06) { var ring = d3 > 0.035 ? 1 : 0.3; R += 90 * ring; G2 += 90 * ring; B2 += 60 * ring; a += 0.3 * ring; } } /* air bubbles */
+        edgeA[q] = edge > 0.15 ? edge : 0; nrm[q * 2] = nx; nrm[q * 2 + 1] = ny; idx.push(q); }
+      else { /* icicles under the block: a tapering spike per column, ending inside the picture */ var X = Math.floor(u), bt = X >= 0 && X < N ? sh.bot[X] : -1;
+        if (bt > 0 && iceIcicle(X, sd)) { var L = Math.min(2.6 + hash(X, 5) * 4.6, 31.9 - bt), w0 = 0.55 + hash(X, 9) * 0.3, dyc = v - bt; if (L > 0.6 && dyc > -0.3 && dyc < L) { var half = w0 * (1 - dyc / L); if (Math.abs(u - (X + 0.5)) < half) { var lx = (u - (X + 0.5)) / Math.max(0.05, half); a = 0.85 - 0.6 * dyc / L; R = 200 + 55 * Math.max(0, -lx); G2 = 238; B2 = 255; if (lx < -0.35 && lx > -0.75) { R = 255; G2 = 255; a = Math.max(a, 0.8); } idx.push(q); } } } }
+      col[q * 4] = R; col[q * 4 + 1] = G2; col[q * 4 + 2] = B2; col[q * 4 + 3] = a; }
+    var out = { col: col, edge: edgeA, nrm: nrm, idx: idx, sh: sh }; c = c || { sh: sh }; c[S] = out; if (ICE_CACHE) ICE_CACHE.set(g, c); return out; }
+  function iceFx(out, S, info, t, still) { var st = iceStatic(info.g, S, info.seed), col = st.col, ed = st.edge, idx = st.idx, k = 32 / S, src = info.plain, sh = st.sh, top = sh.top, tt = still ? 1.3 : t;
+    var sweep = (tt * 14) % 60 - 20;
+    for (var n = 0; n < idx.length; n++) { var q = idx[n], o = q * 4, a = col[o + 3], R = col[o], G = col[o + 1], B = col[o + 2], px = q % S, py = (q / S) | 0, u = (px + 0.5) * k, v = (py + 0.5) * k, e = ed[q];
+      if (e && src) { /* refraction: near the surface the pet's colours bend in, like through glass */ var nx = st.nrm[q * 2], ny = st.nrm[q * 2 + 1], off = e * e * 2.4, su = Math.floor(u - nx * off), sv = Math.floor(v - ny * off);
+        if (su >= 0 && sv >= 0 && su < 32 && sv < 32 && info.g.m[sv * 32 + su]) { var fi = (sv * 32 + su) * 4, mx = 0.55 * e; R = R * (1 - mx) + (src[fi] * 0.7 + 36) * mx; G = G * (1 - mx) + (src[fi + 1] * 0.7 + 57) * mx; B = B * (1 - mx) + (src[fi + 2] * 0.6 + 102) * mx; a = Math.max(a, 0.55 * e + 0.2); } }
+      var sw = (u + v) * 0.5 - sweep, stk = Math.exp(-sw * sw / 1.2) * 0.8 + Math.exp(-(sw + 3) * (sw + 3) / 0.15) * 0.6; if (e || a > 0.3) { R += stk * 120; G += stk * 90; B += stk * 40; a += stk * 0.35; } /* light streak */
+      a = a < 0 ? 0 : a > 1 ? 1 : a; out[o] = out[o] * (1 - a) + (R > 255 ? 255 : R) * a; out[o + 1] = out[o + 1] * (1 - a) + (G > 255 ? 255 : G) * a; out[o + 2] = out[o + 2] * (1 - a) + (B > 255 ? 255 : B) * a; }
+    for (var d = 0; d < 32; d++) { var bt = sh.bot[d]; if (bt < 0 || !iceIcicle(d, info.seed || 0) || hash(d, 31) <= 0.5) continue; var L = Math.min(2.6 + hash(d, 5) * 4.6, 31.9 - bt); if (L <= 0.6) continue; /* water drips falling off the icicles */
+      var ph = still ? 0.4 : (tt * 0.7 + hash(d, 3)) % 1, dy = bt + L + 0.4 + ph * 3; if (dy < 31.6) splat(out, S, d + 0.5, dy, 0.28, 0.8 * (1 - ph * 0.6), [0.78, 0.94, 1], 0); }
+    for (var s2 = 0; s2 < 5; s2++) { var p2 = (tt * 1.3 + s2 * 0.37) % 1, al = Math.sin(p2 * Math.PI); if (al < 0.25) continue; var gx = 4 + hash(s2, 1 + (info.seed || 0)) * 24, gy = top + hash(s2, 2) * Math.max(2, sh.y1 - top); if (sh.bm[(gy | 0) * 32 + (gx | 0)] < ICE_TH) continue; splat(out, S, gx, gy, 0.7 + al * 0.6, al * 0.9, [1, 1, 1], 1); } } /* star glints */
+  /** addIce(frames, plainFrames, A, B, seed): mark frames as Season 1 Ice (real ice); a frame that already has looks keeps them (same key + ice). */
+  function addIce(fr, plain, A, B, seed) { if (!INFO || !fr) return fr; fr.forEach(function (f, i) { if (!f || typeof f !== 'object') return; var base = infoOf(f), pl = plain && (plain[i] || plain[0]), g = base ? base.g : null;
+      if (!g) { var a = A && (A[i % A.length]), b = B && (B[i % B.length]); if (!a || !b) return; g = geom(a.data, b.data); if (!g) return; }
+      INFO.set(f, { by: base ? base.by : {}, key: (base ? base.key : '') + '|ice', g: g, seed: base ? base.seed : (seed | 0) % 997, ice: 1, plain: pl && pl.data && pl.data.length === 4096 ? pl.data : null }); }); return fr; }
   function add(out, o, c, a) { out[o] = Math.min(255, out[o] + c[0] * a * 255); out[o + 1] = Math.min(255, out[o + 1] + c[1] * a * 255); out[o + 2] = Math.min(255, out[o + 2] + c[2] * a * 255); }
   function splat(out, S, X, Y, R, A, col, starry) { if (A <= 0.01) return; var k = S / 32, cx = X * k, cy = Y * k, rr = R * k * 2.2, x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(S - 1, Math.ceil(cx + rr)), y0 = Math.max(0, Math.floor(cy - rr)), y1 = Math.min(S - 1, Math.ceil(cy + rr));
     for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) { var dx = (x - cx) / (R * k), dy = (y - cy) / (R * k), d2 = dx * dx + dy * dy, a = Math.exp(-d2 * 2.2) * 0.9;
@@ -253,5 +307,5 @@
     if (my) electric(out, S, my.rim, t, my.seed || 0, my.sick); return out; }
   function hasFx(img) { return !!(infoOf(img) || (API.myth && API.myth(img))); }
   function bakeAll(img, size, t) { if (!hasFx(img)) return null; return compose(img, size || 128, t == null ? 1.3 : t, t == null ? [0.42, 0.35] : null); }
-  var API = root.V2Looks = { attachInfo: attachInfo, info: infoOf, carry: carry, attach: attach, detach: detach, render: render, bake: bake, STILL: STILL, electric: electric, compose: compose, hasFx: hasFx, bakeAll: bakeAll, myth: null };
+  var API = root.V2Looks = { addIce: addIce, attachInfo: attachInfo, info: infoOf, carry: carry, attach: attach, detach: detach, render: render, bake: bake, STILL: STILL, electric: electric, compose: compose, hasFx: hasFx, bakeAll: bakeAll, myth: null };
 })(typeof window !== 'undefined' ? window : this);

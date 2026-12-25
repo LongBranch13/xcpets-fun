@@ -259,7 +259,8 @@
       if (typeof fetch === 'function') {
         jobs.push(fetch('api/boot.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.json() : null; }).then(function (j) { if (j && j.tip) keep(j.tip, 'feedTip'); }, function () {}));
         var cfg = window.XCPETS_CONFIG || (window.LiveEngine && LiveEngine.CFG), api = (cfg && cfg.mempoolApi) || 'https://mempool.space/api';
-        jobs.push(fetch(api + '/blocks/tip/height', { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.text() : ''; }).then(function (t) { var n = parseInt(t, 10); if (n > 0) keep(n, 'chainTip'); }, function () {}));
+        var tipGet = function (u) { return fetch(u, { cache: 'no-store' }).then(function (r) { return r && r.ok ? r.text() : ''; }); }; /* Dec 7 2026: mempool.space, then blockstream.info (V2Mock.tipFrom), never one source */
+        jobs.push((window.V2Mock && V2Mock.tipFrom ? V2Mock.tipFrom(V2Mock.tipSources(cfg), tipGet) : tipGet(api + '/blocks/tip/height')).then(function (t) { var n = parseInt(t, 10); if (n > 0) keep(n, 'chainTip'); }, function () {}));
       }
     } catch (e) {}
     if (!jobs.length) { unleashAsk.busy = false; return; }
@@ -441,7 +442,12 @@
   function feedQ(w, me, ids, nb, list) { if (!hatchListSettled(w)) return feedQold(w, me, eaters(w, me, ids, (nb != null ? nb : ((w && w.tip) || 0) + 1)), nb, true);
     var rb = runsOn(w, nb); if (rb == null) return feedQold(w, me, ids, nb, list);
     var ok = eaters(w, me, ids, rb), fr = ok.length > 1 ? V.feedRunsPlan(w, me, ok.map(function (id) { return w.byId[id]; }), rb) : null;
-    if (fr && (ok.length >= 300 || fr.length === 1)) return fr; /* big feeds: the runs plan, without the slow pet-number planner */
+    if (fr && fr.length === 1) return fr;
+    /* FEED BY KIND / MY LIST (Jake Dec 10 2026, "Saved list + feed by kind"): picks that need several burns but are exactly the Pantry list's
+     * hungry pets, or exactly every hungry pet of a kind (e.g. all your Rares and Legendaries), go in ONE burn (pet:pf / pet:fk:KIND). Only on a
+     * whole wallet: a kind is read on the game's full world, so a half-loaded list could pay for the wrong count (the check before signing compares). */
+    if (ok.length > 1 && V.feedOneBurn && !(V.placesPartial && V.placesPartial(w))) { var one = null; try { one = V.feedOneBurn(w, me, ok.map(function (id) { return w.byId[id]; }), rb, myPendingTags().map(function (g) { return V.parseTag(g); }).filter(Boolean)); } catch (e) { one = null; } if (one) return [one]; }
+    if (fr && ok.length >= 300) return fr; /* big feeds: the runs plan, without the slow pet-number planner */
     var q = feedQold(w, me, ok, nb, list); return fr && fr.length <= q.length ? fr : q; }
   function feedSelQ(w, me, ids, nb) { return feedQ(w, me, ids, nb, true); } /* Feed selected: list burns only */
   var fmt = (function () { var F2 = null, F8 = null; try { F2 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }); F8 = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }); } catch (e) {} /* freeze-hunt: one formatter each, not a new one per number (was the top cost of drawing big pet lists) */
@@ -877,7 +883,10 @@
    * Discard pile). No burn, no wallet, no chain rule touched, replay unchanged. Protected pets (Legendary, Mythic, wearing gear, starred) are never
    * picked by Keep Rare and up or Select all, and need an extra confirm to select by hand; starred pets can't be hidden at all (restored Oct 29 2026). */
   function dudGuard(w, p) { var r = []; if (p.art && p.art.tierIndex >= 3) r.push(TIERS[p.art.tierIndex].label); if (p.stage === 5) r.push('Mythic');
-    var n = R.worn ? R.worn(w, p.id).length : 0; if (n) r.push('wearing ' + n + ' gear piece' + (n > 1 ? 's' : '')); if (isKept(p.id)) r.push('starred'); return r; }
+    var n = R.worn ? R.worn(w, p.id).length : 0; if (n) r.push('wearing ' + n + ' gear piece' + (n > 1 ? 's' : '')); if (revSeason(p)) r.push('a Season ' + p.season + ' pet'); if (isKept(p.id)) r.push('starred'); return r; }
+  /* SEASON PETS (Dec 7 2026, Jake: "I discarded mine i didnt know they were made of ice"): a season pet (V2Render.seasonInfo, the one answer) is
+   * limited, so bulk picks (Keep Rare & Legendary, Select all, Clear the pile) leave it alone like a Legendary, and every discard confirm names it. */
+  function revSeason(x) { return !!(R.seasonInfo && R.seasonInfo(x)); }
   var REV_SHOW = [['all', 'All'], ['wx', '🌀 Weird &amp; special'], ['my', 'Mythic'], ['3', 'Legendary'], ['2', 'Rare'], ['1', 'Uncommon'], ['0', 'Common']];
   function revShows(f, x) { return f === 'all' || !f || (f === 'wx' ? !!revStar(x) : f === 'my' ? x.stage === 5 : f === 'sel' ? !!revPick()[x.id] : String(x.art.tierIndex) === f); }
   /* hatch-tray-1124 (owner: 'Id like to see if I hatched any weird pets'). DISPLAY ONLY. 'weird' = a weird hatch (tiny, giant, two-headed, ghost...),
@@ -936,9 +945,9 @@
   function revGuard(w, x, top) { return top >= 3 ? isKept(x.id) : dudGuard(w, x).length > 0 || !!revStar(x); }
   /* what is worth a warning before it goes (not a block): Legendary, Mythic, wearing gear, weird or special */
   function revWarn(w, x) { var r = []; if (x.art && x.art.tierIndex >= 3) r.push('Legendary'); if (x.stage === 5) r.push('Mythic'); if (R.worn && R.worn(w, x.id).length) r.push('wearing gear');
-    var st = revStar(x); if (st) r.push(st === 'weird' ? 'weird' : 'special'); return r; }
+    var st = revStar(x); if (st) r.push(st === 'weird' ? 'weird' : 'special'); if (revSeason(x)) r.push('season'); return r; }
   function revWarnOf(w, ids) { var c = {}, n = 0; ids.forEach(function (id) { var x = w.byId[id]; if (!x) return; var g = revWarn(w, x); if (g.length) n++; g.forEach(function (q) { c[q] = (c[q] || 0) + 1; }); });
-    var t = ['Legendary', 'Mythic', 'wearing gear', 'weird', 'special'].filter(function (q) { return c[q]; }).map(function (q) { return c[q].toLocaleString('en-US') + ' ' + (q === 'wearing gear' ? 'wearing gear' : q === 'weird' ? 'weird find' + (c[q] > 1 ? 's' : '') : q === 'special' ? 'special find' + (c[q] > 1 ? 's' : '') : q); });
+    var t = ['season', 'Legendary', 'Mythic', 'wearing gear', 'weird', 'special'].filter(function (q) { return c[q]; }).map(function (q) { return c[q].toLocaleString('en-US') + ' ' + (q === 'season' ? '\u2744\ufe0f season pet' + (c[q] > 1 ? 's' : '') + ' (limited, never sold again)' : q === 'wearing gear' ? 'wearing gear' : q === 'weird' ? 'weird find' + (c[q] > 1 ? 's' : '') : q === 'special' ? 'special find' + (c[q] > 1 ? 's' : '') : q); });
     return { n: n, text: t.join(', ') }; }
   function revWarnLine(wo) { return wo.n ? '\n\n⚠️ THIS INCLUDES ' + wo.text + '. They go to the Discard pile too. Press Cancel if you meant to keep any of them, then tap them to keep.' : ''; }
   function revKeepTier(w, all, top) { /* top 1 = Keep Rare & Legendary (hides Common + Uncommon), top 2 = Keep Legendary only (also hides Rare), top 3 = Hide all */
@@ -952,8 +961,8 @@
    * 'Mythic, starred and gear-wearing pets always stay.' described pets a hatch never makes. dudGuard still protects them (a late review can
    * hold fed, starred or geared pets); the note now names only the protected pets that are really in the tiers the buttons would hide. */
   function revSafeNote(w, all, top) { var my = 0, sk = 0, gr = 0, wx = 0;
-    all.forEach(function (x) { if (x.art.tierIndex > top) return; if (isKept(x.id)) sk++; else if (top >= 3) return; else if (x.stage === 5) my++; else if (R.worn && R.worn(w, x.id).length) gr++; else if (revStar(x)) wx++; });
-    var bits = []; if (sk) bits.push(plural(sk, 'starred pet')); if (wx) bits.push(plural(wx, 'weird or special find')); if (gr) bits.push(plural(gr, 'pet') + ' wearing gear'); if (my) bits.push(plural(my, 'Mythic'));
+    var se = 0; all.forEach(function (x) { if (x.art.tierIndex > top) return; if (isKept(x.id)) sk++; else if (top >= 3) return; else if (x.stage === 5) my++; else if (R.worn && R.worn(w, x.id).length) gr++; else if (revSeason(x)) se++; else if (revStar(x)) wx++; });
+    var bits = []; if (sk) bits.push(plural(sk, 'starred pet')); if (se) bits.push(plural(se, '\u2744\ufe0f season pet')); if (wx) bits.push(plural(wx, 'weird or special find')); if (gr) bits.push(plural(gr, 'pet') + ' wearing gear'); if (my) bits.push(plural(my, 'Mythic'));
     return bits.length ? 'These stay too: ' + bits.join(', ') : ''; }
   /* keep-pick (Jake Nov 26 2026: 'it would be easier to select what to keep instead of discard'). DISPLAY ONLY until Done, same as before.
    * Two tap modes in the hatch review, the player's choice remembered in this browser (default Keep):
@@ -1956,7 +1965,7 @@
     $('nwRow').innerHTML = h + '<button type="button" class="btn ghost" id="nwView">👀 View by address</button><button type="button" class="q" id="nwCancel">Cancel</button>';
     $('nwNote').innerHTML = note; $('nwNote').hidden = !note;
     $('nwCancel').onclick = function () { close('nwBox'); };
-    if ($('nwConnect')) $('nwConnect').onclick = function () { close('nwBox'); var wc = $('wconnect'); if (wc) wc.click(); };
+    if ($('nwConnect')) $('nwConnect').onclick = function () { close('nwBox'); if (window.XcpHeader) return XcpHeader.connect(); var wc = $('wconnect'); if (wc) wc.click(); };
     if ($('nwPlan')) $('nwPlan').onclick = function () { close('nwBox'); if (XcpHandoff.startSheet) XcpHandoff.startSheet(ME || ''); else if (!ME || XcpHandoff.start(ME)) $('nwView').onclick(); };
     $('nwView').onclick = function () { close('nwBox'); var av = $('addrView'), inp = $('avAddr'); if (av) { av.hidden = false; try { av.scrollIntoView({ block: 'center', behavior: 'instant' }); } catch (e) { } } if (inp) try { inp.focus({ preventScroll: true }); } catch (e) { } };
     var SR = window.XcpStartReal; $('nwMsg').innerHTML = msg + (SR && !ME && !SR.walletIn() ? SR.html() : ''); /* new-player audit (Dec 3 2026): no wallet in this browser yet = the three steps to play for real */ open('nwBox'); }
@@ -2098,7 +2107,7 @@
     /* Nov 25 2026 (G Money lost 5,267 XCPETS): a discard burn still waiting to confirm counts too. o.hd = the pets it names, so the feed guard
      * (V2Habits.feedWhy) leaves them out instead of paying for meals the rules refuse once the discard lands first. */
     var hdW = null; o.hd = {}; function hdAdd(t) { if (!V.hdIdsOf) return; try { hdW = hdW || world(); if (hdW) V.hdIdsOf(hdW, ME, t, (S.tip || 0) + 1).forEach(function (id) { o.hd[id] = 1; }); } catch (e) { } }
-    function add(tag) { var t = V.parseTag(tag); if (!t) return; if (t.action === 'hd') return hdAdd(t); if (t.action === 'feed') o[t.petId] = 1; if (t.action === 'feedm' || t.action === 'feedl') t.ids.forEach(function (id) { o[id] = 1; }); if (t.action === 'feedr' && V.feedRunsIds) V.feedRunsIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); if (t.action === 'feeda') { var ex = new Set(t.ex); world().pets.forEach(function (p) { if (p.owner === ME && (t.un ? (ex.has(p.id) || p.skipBy !== ME) : (!ex.has(p.id) && p.skipBy !== ME))) o[p.id] = 1; }); } }
+    function add(tag) { var t = V.parseTag(tag); if (!t) return; if (t.action === 'hd') return hdAdd(t); if (t.action === 'feed') o[t.petId] = 1; if (t.action === 'feedm' || t.action === 'feedl') t.ids.forEach(function (id) { o[id] = 1; }); if (t.action === 'feedr' && V.feedRunsIds) V.feedRunsIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); if ((t.action === 'feedk' || t.action === 'feedp') && V.feedKindIds && V.feedKindOn && V.feedKindOn((S.tip || 0) + 1)) V.feedKindIds(world(), ME, t, (S.tip || 0) + 1).forEach(function (id) { o[id] = 1; }); /* FEED BY KIND / MY LIST */ if (t.action === 'feeda') { var ex = new Set(t.ex); world().pets.forEach(function (p) { if (p.owner === ME && (t.un ? (ex.has(p.id) || p.skipBy !== ME) : (!ex.has(p.id) && p.skipBy !== ME))) o[p.id] = 1; }); } }
     (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(ME) : []).forEach(function (e) { add(e.tag); }); return o; }
   /* bigfix 2026-10-20: plain-words heads-up for runs longer than the unconfirmed-burn limit */
   /* feed-burns-fix: say plainly what pet:sk / pet:su burns are, so a feed with setup burns is not a surprise. */
@@ -2661,7 +2670,7 @@
       out += '<p class="small"><b>Edge:</b> ' + e.join(' · ') + '. Fights last up to ' + 12 + ' turns; no win odds are shown.</p>'; }
     else { var tip = S.tip || w.tip || 0, hyb = V.isHybrid && (V.isHybrid(A.species) || V.isHybrid(B.species));
       var sp = A.species === B.species && !hyb ? 'Same species: the egg is ' + esc(spLabel(A.species)) + ' with a bred-true bonus (+3 to one stat 50%, pattern 30% or eyes 20%).' : (hyb && V.hybrid3On && V.hybrid3On(tip + 1) ? 'Hybrid parent: the egg is always a hybrid (the same mix, another mix of these species, or a three-way mix when three or more species are involved); a hybrid keeps each parent\'s best stat.' : 'Different species' + (hyb ? ' (hybrid parent)' : '') + ': a hybrid ' + (tip >= 971674 ? '68.4773435%' : '') + ' of the time (a hybrid keeps each parent\'s best stat); otherwise one parent\'s species.');
-      out += '<p class="small">' + sp + '</p><p class="small"><b>Baby stats</b> (parent average ±2, min 1): ' + K.map(function (k) { var m = Math.round((A.stats[k] + B.stats[k]) / 2); return k + ' ' + Math.max(1, m - 2) + '–' + (m + 2); }).join(' · ') + '. Carried stats can raise the floor.</p>'; }
+      out += '<p class="small">' + sp + '</p><p class="small"><b>Egg stats</b> (parent average ±2, min 1): ' + K.map(function (k) { var m = Math.round((A.stats[k] + B.stats[k]) / 2); return k + ' ' + Math.max(1, m - 2) + '–' + (m + 2); }).join(' · ') + '. Carried stats can raise the floor.</p>'; }
     return out; }
   function irqNext() { if (irqCur || !IRQ.length) return; if (($('confirmBox') && $('confirmBox').classList.contains('on')) || animM.el || (window.XcpDock && XcpDock.sceneUp && XcpDock.sceneUp('#inReqBox'))) return setTimeout(irqNext, 1500); /* Dec 6 2026: a request waits for any other pop-up (one at a time) */
     var x = irqCur = IRQ.shift(); irqMark(x.k); var box = $('inReqBox');
@@ -2707,8 +2716,8 @@
     if (V2Wallet.sweepPending) V2Wallet.sweepPending();
     var pl = V2Wallet.tracker.list(); if (V2Wallet.pollPending && pl.some(function (t) { return t.status !== 'confirmed'; })) V2Wallet.pollPending().then(function (n) { if (n) try { renderLog(world()); } catch (e) { } }); /* post-buy-fixes */
     pl = V2Wallet.tracker.list();
-    var pend = pl.filter(function (t) { return t.status !== 'confirmed' && (!t.from || t.from === ME) && !S.rows.some(function (x) { return x.tx_hash === t.txid; }); }).reverse().map(function (t) { var dex = t.kind === 'dex' || /^(order|cancel|issuance|send|mpma)$/.test(t.tag || ''), act = t.act || { issuance: 'token', mpma: 'send' }[t.tag] || t.tag; var what = dex ? (t.give && t.give.qty ? 'gives ' + fmt(t.give.qty) + ' ' + esc(t.give.asset) : esc({ token: 'token issue', cancel: 'cancel', send: 'token send', order: 'order' }[act] || act || 'order')) : t.amount != null ? fmt(t.amount) + ' XCPETS' : '';
-      return '<div class="small">⏳ ' + esc(t.label || t.tag) + (what ? ' · ' + what : '') + ' · <a target="_blank" rel="noopener" href="https://mempool.space/tx/' + t.txid + '">' + t.txid.slice(0, 8) + '…</a> · waiting for a block <button type="button" class="q" data-drop="' + t.txid + '">Dismiss</button></div>'; }).join('');
+    var pend = pl.filter(function (t) { return t.status !== 'confirmed' && t.status !== 'replaced' && (!t.from || t.from === ME) && !S.rows.some(function (x) { return x.tx_hash === t.txid; }); }).reverse().map(function (t) { var dex = t.kind === 'dex' || /^(order|cancel|issuance|send|mpma)$/.test(t.tag || ''), act = t.act || { issuance: 'token', mpma: 'send' }[t.tag] || t.tag; var what = dex ? (t.give && t.give.qty ? 'gives ' + fmt(t.give.qty) + ' ' + esc(t.give.asset) : esc({ token: 'token issue', cancel: 'cancel', send: 'token send', order: 'order' }[act] || act || 'order')) : t.amount != null ? fmt(t.amount) + ' XCPETS' : '';
+      return '<div class="small">⏳ ' + esc(t.label || t.tag) + (what ? ' · ' + what : '') + ' · <a target="_blank" rel="noopener" href="https://mempool.space/tx/' + t.txid + '">' + t.txid.slice(0, 8) + '…</a> · waiting for a block ' + (V2Wallet.bumpable && V2Wallet.bumpable(t, ME) ? '<button type="button" class="q" data-bump="' + t.txid + '" title="Send the same burn again from the same coins at a higher fee. Only one can confirm.">⚡ Speed up</button> ' : '') + '<button type="button" class="q" data-drop="' + t.txid + '">Dismiss</button></div>'; }).join('');
     $('pending').innerHTML = pend + (w.log.filter(mineLine).slice(-8).reverse().map(row).join('') || (pend ? '' : 'None yet.'));
     /* bigfix 2026-10-20: say how many lines are shown and let players load older ones (200 at a time) */
     var LN = renderLog.n = renderLog.n || 200, tot = w.log.length, sh = Math.min(LN, tot);
@@ -2752,7 +2761,10 @@
     $('txInfo').innerHTML = '<p class="small"><b>' + esc(l.kind) + '</b> · ' + esc(logNums(window.XcpSlots ? XcpSlots.text(l.msg) : l.msg)) + '</p><table class="small"><tr><td>block</td><td>' + l.block + '</td></tr><tr><td>tx</td><td style="word-break:break-all"><code>' + esc(tx) + '</code></td></tr>' + (r ? '<tr><td>from</td><td style="word-break:break-all">' + esc(r.source) + '</td></tr><tr><td>tag</td><td style="word-break:break-all"><code>' + esc(hexTag(r.tag)) + '</code></td></tr><tr><td>amount</td><td>' + txAmt(r) + ' XCPETS</td></tr>' : '') + '</table>' + (r && r.source === ME ? '<p class="small muted">Burn sent from your ' + esc((window.V2Wallet && V2Wallet.label ? V2Wallet.label() : 'XCP Wallet')) + '.</p>' : ''); open('txBox'); }
   /* Dec 3 2026 replay audit (fresh-eyes): chain rows carry quantity (sats) and a hex tag, so this box said "NaN XCPETS" and showed hex */
   function txAmt(r) { var a = r.amount != null ? Number(r.amount) : Number(r.quantity) / 1e8; return isFinite(a) ? logNums(String(a)) : '?'; }
-  ['pending', 'log'].forEach(function (id) { $(id).onclick = function (e) { var drop = e.target.closest('[data-drop]'); if (drop && window.V2Wallet && V2Wallet.dismissPending) { e.preventDefault(); V2Wallet.dismissPending(drop.getAttribute('data-drop')); renderLog(world()); return; } var a = e.target.closest('a[data-tx]'); if (!a) return; e.preventDefault(); showTx(a.dataset.tx); }; });
+  ['pending', 'log'].forEach(function (id) { $(id).onclick = function (e) { var bmp = /** @type {any} */ (e.target).closest('[data-bump]'); if (bmp && window.V2Wallet && V2Wallet.bump) { e.preventDefault(); bmp.disabled = true; bmp.textContent = '⚡ Building…';
+      V2Wallet.bump(bmp.getAttribute('data-bump'), ME).then(function (r) { toast('⚡ Sped up: the faster copy is on its way (' + String(r.txid).slice(0, 8) + '…). Only one of the two can confirm.'); renderLog(world()); },
+        function (er) { if (!(er && er.cancelled)) toast(esc((er && er.message) || String(er))); renderLog(world()); }); return; }
+    var drop = e.target.closest('[data-drop]'); if (drop && window.V2Wallet && V2Wallet.dismissPending) { e.preventDefault(); V2Wallet.dismissPending(drop.getAttribute('data-drop')); renderLog(world()); return; } var a = e.target.closest('a[data-tx]'); if (!a) return; e.preventDefault(); showTx(a.dataset.tx); }; });
   /* pet-page-zombies (Nov 23 2026, Jake: one pet page for every pet): a risen zombie's old link play.html#pet-ID forwards to pet.html?id=ID,
    * which now feeds, pledges, resurrects and hunts it. Other pets still open the pop-up here ('More in the game' on the pet page). */
   function route() { if (backRoute() || actRoute()) return; var m = /^#pet-(\d+)$/.exec(location.hash), mp = m && world().byId[m[1]];

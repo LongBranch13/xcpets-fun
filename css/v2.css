@@ -14,7 +14,7 @@ input.amt { width:110px; } input.amt.small { width:56px; padding:4px 6px; }
 .tree { margin:2px 0 0 14px; padding:0; } .tree li { list-style:'└ '; }
 .slottbl { width:100%; font-size:12px; border-collapse:collapse; } .slottbl td { padding:2px 4px; border-bottom:1px solid var(--line); }
 /* --- v2 round 3: community sprite size, standalone gear icons, click-to-equip picker, view-by-slot inventory --- */
-#shared .sharedwrap { grid-template-columns: minmax(260px, 420px) 1fr; }
+#shared .sharedwrap { grid-template-columns: minmax(260px, 420px) minmax(0, 1fr); }
 /* community pet: crisp integer scale (32px sprite x8 / x6) so it fits its section at every width (Jake 2026-10-14) */
 #shared .sharedart canvas#crCanvas { width: 256px; height: 256px; max-width: none; margin: 0 auto; border-radius: 16px; image-rendering: pixelated; display: block; }
 @media (max-width: 1100px) { #shared .sharedart canvas#crCanvas { width: 192px; height: 192px; } }
@@ -599,6 +599,7 @@ a.prarlink{text-decoration:none;color:inherit}a.prarlink .chip.prar{cursor:point
 /* rare-discover-1107: Legend / weird hatch badges (text flow, never over the art; no dropdowns) */
 .rare-badge{display:inline-flex;vertical-align:middle;align-items:center;gap:5px;box-sizing:border-box;max-width:100%;padding:4px 7px;margin:3px 2px;border:2px solid #b58cff;background:#2a1450;color:#f3e8ff;box-shadow:2px 2px 0 #090b13;font:bold 10px/1.4 monospace;letter-spacing:.3px;animation:rareShine 2.4s steps(6) infinite}
 .rare-badge.rare-legend{border-color:#ffcf3a;background:#3a2a06;color:#fff3b0}.rare-badge.rare-god{border-color:#7fe8ff;background:#0d1f3d;color:#e6fbff}.rare-badge.rare-weird{border-color:#7dff9a;background:#13351f;color:#dfffe8}
+.rare-badge.rare-season{border-color:#9fe8ff;background:linear-gradient(135deg,#0d1f3d,#0d2f3d 55%,#0d1f3d);color:#e6fbff;text-shadow:1px 1px 0 #000}
 .rare-badge.rare-shiny{border-color:#ffd166;background:linear-gradient(90deg,#3a2a06,#4a1f5c,#0d2f3d);color:#fff6c8}
 @keyframes rareShine{0%,80%{filter:none}90%{filter:brightness(1.45)}}
 @media(prefers-reduced-motion:reduce){.rare-badge{animation:none}}
@@ -698,6 +699,7 @@ html.viewonly #pkiStar{display:none} /* box-reveal-1124: starring is for the wal
 .chip.trait-twin{border-color:#ff9fd1;background:rgba(255,159,209,.14);color:#ffd9ec}
 .chip.trait-throwback{border-color:#9be37a;background:rgba(155,227,122,.12);color:#dcffcc}
 .chip.trait-cross,.chip.trait-raretier{border-color:#ffd84d;background:rgba(255,216,77,.14);color:#fff0b3}
+.chip.trait-endangered{border-color:#9fe8ff;background:rgba(159,232,255,.12);color:#e8f5ec}
 .trait-pop{position:absolute;z-index:100000;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:2px solid #c77dff;background:#1b1030;color:#f4ecff;font:14px/1.4 'Comic Neue',system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.55);pointer-events:auto}
 /* keep-pick (Nov 26 2026, Jake: pick what to KEEP): the mode switch, the plan line, green kept cards, faded cards that will go, shield on protected ones */
 #packBox .pkmode{display:flex;align-items:center;justify-content:center;gap:6px;margin:2px 0 4px;font-size:13px;flex-wrap:wrap}

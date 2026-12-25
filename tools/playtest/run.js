@@ -422,9 +422,11 @@ FLOWS.grinder = async (H, T, ctx) => {
       const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)).map(p => p.id).sort((a, b) => a - b).slice(0, 30);
       if (!ids.length) return { why: 'no plain Common to discard' };
       const pl = V.hdPlan(w, me, ids, nb); if (!pl || !pl.ok) return { why: (pl && pl.why) || 'no exact pet:hd burn' };
-      return { ids, burns: pl.plans.map(q => ({ tag: q.tag, amount: q.amount })) }; } catch (e) { return { why: String(e) }; } }, ctx.me);
+      /* Dec 9 2026 (nightly keen + evan: 'the page never caught up'): the plan may leave pets out (pl.left, e.g. ones the rules count
+       * out of the living list at the anchor), and the robot then waited for pets the burn never named. Wait for the pets the plan names. */
+      const named = [].concat(...pl.plans.map(q => q.petIds || [])); return { ids: named.length ? named : ids, left: (pl.left || []).length, burns: pl.plans.map(q => ({ tag: q.tag, amount: q.amount })) }; } catch (e) { return { why: String(e) }; } }, ctx.me);
     if (hd.burns) { const blk = await L.post(SYNC, '/_t/block', { burns: hd.burns.map(x => ({ source: ctx.me, tag: x.tag, qty: x.amount })) }); ctx.mined.push(blk.tip); ctx.hdForGrind = hd.ids.length; ctx.hdIds = hd.ids;
-      ctx.hdBlock = blk.tip; ok('mined block ' + blk.tip + ': ' + hd.ids.length + ' plain pets discarded on chain (' + hd.burns.map(x => x.tag).join(' ').slice(0, 60) + ')'); }
+      ctx.hdBlock = blk.tip; ok('mined block ' + blk.tip + ': ' + hd.ids.length + ' plain pets discarded on chain' + (hd.left ? ' (' + hd.left + ' left out by the plan)' : '') + ' ('  + hd.burns.map(x => x.tag).join(' ').slice(0, 60) + ')'); }
     else ok('no discard for the Grinder: ' + hd.why);
   }
   if (!(await H.open('play.html#grinder'))) return;

@@ -10,10 +10,12 @@
  *                                 Zombie Hunters board and the hunt price
  *   view=hunters&id=Z&page=P      my pets that can hunt zombie Z, strongest first (grudge bonus included), 24 a page; the rules' own
  *                                 cemHuntWhy runs only for the pets on that page (the classic picker's hunt-fast rule)
+ *   view=meals&id=Z&page=P        PICK THE MEAL (Evan, Dec 9 2026): my Mythics zombie Z can be told to eat (pet:unleash:Z:M), strongest
+ *                                 first, 24 a page (safe-marked ones too: naming one is the choice)
  *   view=moments                  my confirmed Cemetery moments of the last week, to animate with the old page's own scenes (cem-anim.js)
  *   view=plan&kind=K&id=X&cnt=C.U.R.L   the exact burn(s) for that many pets of each rarity (the rules' own cemCountPlan), priced, with the
  *                                 rules' own dry run (sendBlock) and preview. Kinds: seance, zfeed, rpl, resurrect, raise, hunt (with=A:
- *                                 my pet A hunts zombie id), unleash (the Mythic God road's first burn).
+ *                                 my pet A hunts zombie id), unleash (the Mythic God road's first burn; with=M names the Mythic it eats).
  * The zombie and grave screens also carry `road`: the Road to Mythic God panel, drawn by the old page's own js/v2-mg-road.js on the
  * server's world (one copy of the road's words and maths), and `unleash` when the wallet's zombie can be unleashed now.
  * Display and planning only: it reads the world and never changes it. Every burn still passes the sign gate (js/v2-wallet.js), which asks
@@ -103,6 +105,11 @@ const HALO_MAX = 400;
 function haloCurve(env, Z) {
   const V = env.V, w = env.w, b = env.b, by = V.cemCountPick(w, env.me, Z.id, b, 'rpl'), order = [];
   for (let k = 3; k >= 0 && order.length < HALO_MAX; k--) for (const p of by[k]) { if (order.length >= HALO_MAX) break; order.push({ id: p.id, t: k }); }
+  /* ONE SACRIFICE (Dec 8 2026, place-cem-test 'halo plan undefined'): once the halo bar is full and the zombie is at its power ceiling the rules
+     refuse more pets (cemCountPlan null = 'these pets could not be packed'), so the slider stops at the most the burn can really take.
+     Refusal only grows with more pets, so a binary search over cemCountPlan finds that count in ~9 tries. */
+  const fits = n => !!V.cemCountPlan(w, 'rpl', Z.id, order.slice(0, n).map(e => e.id), env.me, b);
+  if (order.length && fits(1) && !fits(order.length)) { let lo = 1, hi = order.length; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid; } order.length = lo; }
   const z0 = Z.zombie, now = V.cemResInfo(w, Z, b), curve = [now.chance], tiers = [];
   const add = [];
   for (const e of order) { add.push({ id: e.id }); tiers.push(e.t);
@@ -128,8 +135,19 @@ function road(env, p) { if (!p) return null; const R = roadApi(env.V); if (!R) r
 function unleashOf(env, Z) {
   const V = env.V; if (!env.me || !Z || Z.owner !== env.me || !V.mgView || !V.mgPlan) return null;
   let v = null; try { v = V.mgView(env.w, Z, env.b); } catch (e) { v = null; }
-  if (!v || !v.on || v.fed || v.mythicZombie || v.unleash || v.unleashWhy || !(v.edible && v.edible.length)) return null;
-  return { cost: V.mgPlan(env.w, Z.id, env.b).amount, edible: v.edible.length };
+  if (!v || !v.on || v.fed || v.mythicZombie || v.unleash || v.unleashWhy || !((v.edible && v.edible.length) || (v.pickable && v.pickable.length))) return null;
+  return { cost: V.mgPlan(env.w, Z.id, env.b).amount, edible: (v.edible || []).length, pick: !!(V.mgPickOn && V.mgPickOn(env.b)), pickable: (v.pickable || []).length };
+}
+/* PICK THE MEAL: my Mythics this zombie can be told to eat, strongest first (a God rises from the eaten Mythic's stats) */
+const MEAL_PAGE = 24;
+function meals(env, q) {
+  const V = env.V, w = env.w, b = env.b, Z = w.byId[q.id], u = unleashOf(env, Z);
+  if (!u) return { error: 'this zombie can\'t be unleashed now' };
+  if (!u.pick) return { error: 'picking the Mythic opens at a later block: for now the block hash picks' };
+  const page = Math.max(0, Math.min(400, q.page | 0)), ids = V.mgPickable(w, env.me, b);
+  const rows = ids.map(id => w.byId[id]).filter(Boolean).map(p => ({ p: p, power: V.petPower(p) })).sort((a, c) => c.power - a.power || a.p.id - c.p.id);
+  const out = rows.slice(page * MEAL_PAGE, (page + 1) * MEAL_PAGE).map(r => { const c = card(V, r.p); c.power = Math.round(r.power * 100) / 100; if (r.p.mgSafe === env.me) c.safe = 1; return c; });
+  return { zombie: card(V, Z), rows: out, page: page, more: rows.length > (page + 1) * MEAL_PAGE, total: rows.length, cost: u.cost };
 }
 /* ---------- hunts (Dec 7 2026: off the classic page) ---------- */
 const ZIDX = new WeakMap(); /* world -> { tip, ids }: every zombie, found once per block (the check world moves in place) */
@@ -163,6 +181,31 @@ function hunters(env, q) {
   return { zombie: card(V, Z), zpower: Math.round(V.petPower(Z) * (revised ? 0.9 : 1) * 100) / 100, revised: revised, rows: out, page: page,
     more: scanned < rows.length || ready.length > want, total: rows.length, busy: skipped, cost: V.cemCost(w, 'hunt', b) };
 }
+/* why the rules' planner gave no burn: the ONE answer for a refused plan (Dec 8 2026: the page said only "these pets could not be packed
+ * into a burn" even when the rules knew why).
+ * 1. One Sacrifice (Dec 7 2026, Evan's #12404: 3 picked, only the first filled the bar): once the halo bar is full and the zombie is at its
+ *    power ceiling more pets add nothing, so say how many still count ({ useful: m }). The rules' own planner on the first m pets of the
+ *    count pick; more pets never waste less, so the largest accepted m is found by halving.
+ * 2. Otherwise ask the rules' own check before signing about the same pets as a plain list burn (number order, waiting burns counted; the
+ *    check reads the list even when it is too long for one real tag, it is never signed): the shortest refused start names the pet. */
+function noPlanWhy(env, kind, id, ids) {
+  const V = env.V, w = env.w, b = env.b;
+  if (KINDS[kind] && V.cemCountOn && !V.cemCountOn(b)) return { error: 'burns by count are not open yet: use cemetery.html?classic=1' };
+  if ((kind === 'zfeed' || kind === 'rpl') && ids.length > 1) {
+    const okN = n => !!V.cemCountPlan(w, kind, id, ids.slice(0, n), env.me, b);
+    if (okN(1)) { let lo = 1, hi = ids.length; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (okN(m)) lo = m; else hi = m; }
+      return { error: 'the halo bar fills and this zombie is at its power ceiling: only ' + lo + ' of these ' + ids.length + ' pets would add anything, so pick ' + lo, useful: lo }; }
+  }
+  if (ids && ids.length) {
+    const s = ids.map(Number).sort((x, y) => x - y), pend = env.pending || [];
+    const ask = n => { try { const lp = V.cemPlan(w, kind, id, s.slice(0, n), b); return !lp || !lp.tag ? undefined : (V.sendBlock(w, { tag: lp.tag, amount: lp.amount }, w.tip, { me: env.me, pending: pend.slice() }) || null); } catch (e) { return undefined; } };
+    let why = ask(s.length);
+    if (!why) { let lo = 0, hi = s.length, best = null; while (hi - lo > 1) { const m = (lo + hi) >> 1, r = ask(m); if (r) { best = r; hi = m; } else if (r === undefined) hi = m; else lo = m; } why = best; }
+    if (why) return { error: why };
+    if (KINDS[kind]) return { error: 'your discards changed since this screen loaded: refresh and pick again' };
+  }
+  return { error: 'this burn could not be built right now: refresh and try again' };
+}
 /* the exact burns for cnt pets of each rarity (or a plain resurrect / raise), each with the rules' dry run */
 function plan(env, q) {
   const V = env.V, w = env.w, b = env.b, id = +q.id, kind = String(q.kind || '');
@@ -171,8 +214,12 @@ function plan(env, q) {
   if (kind === 'resurrect' || kind === 'raise') plans = [V.cemPlan(w, kind, id, null, b)];
   else if (kind === 'hunt') { const a = q.with | 0, hw = V.cemHuntWhy(w, a, id, env.me, b); if (hw) return { error: hw };
     const h = V.cemHuntPlan(w, a, id, b), A = w.byId[a], Z = w.byId[id]; h.label = 'Hunt ' + ((Z && Z.name) || 'Zombie') + ' #' + id + ' with ' + ((A && A.name) || 'Pet') + ' #' + a; plans = [h]; }
-  else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } return { error: (v && v.unleashWhy) || 'this zombie can\'t be unleashed now' }; }
-    plans = [Object.assign(V.mgPlan(w, id, b), { label: 'Unleash ' + ((Z && Z.name) || 'Zombie') + ' #' + id })]; }
+  else if (kind === 'unleash') { const Z = w.byId[id], u = unleashOf(env, Z); if (!u) { let v = null; try { v = Z && V.mgView(w, Z, b); } catch (e) { v = null; } let r = null; if (!(v && v.unleashWhy) && Z && Z.owner === env.me) { try { r = V.mgUnleashWhy(w, Z, Z.owner, b); } catch (e) { r = null; } } /* a Mythic zombie's view has no unleashWhy */ return { error: (v && v.unleashWhy) || r || 'this zombie can\'t be unleashed now' }; }
+    const m = q.with != null && q.with !== '' ? Number(q.with) : null; /* PICK THE MEAL */
+    if (m != null) { if (!u.pick) return { error: 'picking the Mythic opens at a later block: for now the block hash picks' }; if (!(m > 0) || m !== Math.floor(m)) return { error: 'pick a Mythic' };
+      const pw = V.mgPickWhy(w, m, env.me, b); if (pw) return { error: pw }; }
+    const M = m != null ? w.byId[m] : null;
+    plans = [Object.assign(V.mgPlan(w, id, b, m), { label: 'Unleash ' + ((Z && Z.name) || 'Zombie') + ' #' + id + (M ? ' to eat ' + (M.name || 'Mythic') + ' #' + m : '') })]; }
   else if (KINDS[kind]) {
     const cnt = String(q.cnt || '').split('.').map(x => Math.max(0, Math.min(V.CEM_COUNT_MAX * 10, x | 0)));
     if (cnt.length !== 4 || !(cnt[0] + cnt[1] + cnt[2] + cnt[3] > 0)) return { error: 'pick at least one pet' };
@@ -180,7 +227,7 @@ function plan(env, q) {
     for (let k = 0; k < 4; k++) { if (cnt[k] > by[k].length) return { error: 'only ' + by[k].length + ' ' + V.TIER_LABELS[k] + ' pets can go in' }; by[k].slice(0, cnt[k]).forEach(p => ids.push(p.id)); }
     plans = V.cemCountPlan(w, kind, id, ids, env.me, b);
   } else return { error: 'unknown burn' };
-  if (!plans || !plans.length || plans.some(p => !p || !p.tag)) return { error: 'these pets could not be packed into a burn' };
+  if (!plans || !plans.length || plans.some(p => !p || !p.tag || p.ok === false)) return noPlanWhy(env, kind, id, ids);
   const pending = (env.pending || []).slice(), out = [];
   let why = null;
   for (const p of plans) {
@@ -194,4 +241,4 @@ function plan(env, q) {
 }
 /* view=moments: my confirmed Cemetery moments (raises, rolls, meals, pledges, hunts, feral, Mythic God) for the page to animate (cem-anim.js) */
 function moments(env) { return { anim: env.me ? Anim.events(env.w, env.V, env.me, env.w.tip) : null }; }
-module.exports = { views: { home, grave, zombie, plan, moments, hunt, hunters }, LIST_MAX, _card: card };
+module.exports = { views: { home, grave, zombie, plan, moments, hunt, hunters, meals }, LIST_MAX, _card: card };

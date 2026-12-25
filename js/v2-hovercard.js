@@ -53,18 +53,18 @@
   function breedHtml(w, p) { var R = V(), b = (w.tip || 0) + 1, why = R.breedable ? R.breedable(p, b) : null, h = head(p);
     if (p.species === 'wizard' && why) h += '<div class="hc-no">🧙 Wizards can\u2019t breed</div>';
     else h += why ? '<div class="hc-no">✋ ' + esc(why) + '</div>' : '<div class="hc-ok">✅ Can breed now</div>';
-    var cd = R.mgBreedCool ? R.mgBreedCool(p) : (R.BREED_COOLDOWN || 1008), left = p.lastBreed != null ? cd - (R.span ? R.span(b, p.lastBreed) : (b - p.lastBreed)) : 0;
+    var cd = R.mgBreedCool ? R.mgBreedCool(p, b) : (R.BREED_COOLDOWN || 1008), left = p.lastBreed != null ? cd - (R.span ? R.span(b, p.lastBreed) : (b - p.lastBreed)) : 0;
     h += row('⏳ Cooldown', left > 0 ? fmtN(left) + ' blocks (' + hrs(left) + ')' : 'ready');
     if (R.breedsLeft) { var bl = R.breedsLeft(p, b); if (bl.on) h += row('🥚 Breeds left', bl.left + ' / ' + bl.cap); }
     var A = selA(w); if (A && A.id !== p.id && R.kinWhy) { var k = R.kinWhy(A, p); if (k) h += '<div class="hc-no">👪 with #' + A.id + ': ' + esc(k) + '</div>'; } if (A && A.id !== p.id && R.resPairWhy) { var rq = R.resPairWhy(A, p, (w.tip || 0) + 1); if (rq) h += '<div class="hc-no">😇 with #' + A.id + ': ' + esc(rq) + '</div>'; }
     var s = p.stats || {}, best = STATS.reduce(function (m, k) { return (s[k] || 0) > (s[m] || 0) ? k : m; }, STATS[0]);
     h += '<div class="hc-sub">Passes down</div>' + row('Species', esc(spL(p)) + ' (50/50, mixed pair can hatch a hybrid)') +
-      row('Tier', esc((p.resurrected ? 'God' : TL[p.tier]) || '') + ' (baby: lower, higher or +1 tier)') +
+      row('Tier', esc((p.resurrected ? 'God' : TL[p.tier]) || '') + ' (egg: lower, higher or +1 tier)') +
       row('Stats', statBits(w, p), 'hc-stats') +
-      row('', 'baby = parents\u2019 average ±2; hybrid keeps best ' + best + ' ' + (s[best] || 0), 'hc-m');
+      row('', 'egg = parents\u2019 average ±2; hybrid keeps best ' + best + ' ' + (s[best] || 0), 'hc-m');
     var a = p.art || {}, tr = [];
     if (a.pattern) tr.push(lbl('PATTERNS', a.pattern)); if (a.eyes) tr.push(lbl('EYES', a.eyes) + ' eyes');
-    if (tr.length) h += row('Traits', esc(tr.join(' · ')) + ' (capped at baby\u2019s tier)');
+    if (tr.length) h += row('Traits', esc(tr.join(' · ')) + ' (capped at the egg\u2019s tier)');
     return h; }
   function selA(w) { var a = document.getElementById('bA'); return a && a.value && w.byId[a.value] || null; }
   function fmtN(n) { return Number(n).toLocaleString('en-US'); }

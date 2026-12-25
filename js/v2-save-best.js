@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
   var WORTH = 1000, LAST = 3;
-  var W = { fav: 100000, gear: 20000, special: 8000, mutant: 6000, grown: 3000, level: 2500, rare: 400, unc: 50 };
+  var W = { fav: 100000, gear: 20000, special: 8000, season: 8000, mutant: 6000, grown: 3000, level: 2500, rare: 400, unc: 50 };
   function R() { return root.V2Rules || {}; }
   function total(p) { var s = p.stats || {}, t = 0; for (var k in s) t += +s[k] || 0; return t; }
   function wornN(w, p) { var r = R(); try { return r.worn ? (r.worn(w, p.id) || []).length : 0; } catch (e) { return 0; } }
@@ -26,6 +26,7 @@
     var s = 0, tags = [], f = flags(p);
     if (kept && kept(p.id)) { s += W.fav; tags.push('fav'); }
     if (wornN(w, p)) { s += W.gear; tags.push('gear'); }
+    if (p.season > 0) { s += W.season; tags.push('season'); } /* SEASON PETS (Dec 7 2026): limited, worth saving */
     if (f.length) { s += W.special; tags.push(f.indexOf('legendary') >= 0 ? 'legendary' : f[0]); }
     if (p.mutation && f.indexOf('weird') < 0) { s += W.mutant; tags.push('mutant'); }
     if (p.stage >= 2) { s += W.grown * (p.stage - 1); tags.push('grown'); }

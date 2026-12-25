@@ -1,2 +1,10 @@
 # Known findings the site tour may report without opening an alert. One per line; a line matches when it is part of
-# "where | kind | detail" (where = "page (phone|desktop, player)"). Say who owns the fix; remove the line once it is fixed.
+# "where | kind | detail" (where = "page (phone|desktop, player)"), or when it reads "page.html | kind" or "page.html | kind | words":
+# that page on any screen as any player, that kind of finding, its detail holding those words. Say who owns the fix (the comment above
+# the line); remove the line once it is fixed.
+
+# verify-pet.html with no pet number replays the whole game in the tab (the "Verify it yourself" page; Dec 2 2026 audit fix 5): a minute
+# or more at 240k pets, so its "Reading the chain…" line outlasts the robot's one-minute look. By design, no fix planned (owner: nobody).
+# A pet asked for with ?id= shows at once from the server's copy.
+verify-pet.html | stuck-loading | Reading the chain
+verify-pet.html | slow-load

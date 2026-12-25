@@ -1,10 +1,12 @@
 // Ragnar Vigor gift (js/v2-rules.js ragnarGift, ACTIVATE_RAGNAR_GIFT_BLOCK). Offline, nothing is signed.
-// Replays api/boot.json the way the server's world builder does (tools/sync-server/snapshot.js), twice: gift OFF (null) and gift moved to the
-// boot tip, then compares every pet. Only Ragnar Kekbeard #73324 (gains a Vigor 33 carry) and Naking #205411 (Vigor -> 33) may change.
-// node tools/ragnar-gift-test.js [--boot api/boot.json]   (two full replays, ~2 GB memory each)
+// Replays api/boot.json up to one block before the gate and checks the gift there: only Ragnar Kekbeard #73324 (gains a Vigor 33 carry)
+// and Naking #205411 (Vigor -> 33) may change. Once the gate is mined, the live world (the run's shared checkpoint) must carry the gift.
+// Dec 20 2026: both worlds come from tools/lib/fork-replay.js (the stop at 977,519 starts from the newest era before it, the live world is
+// the shared default checkpoint) instead of two replays of their own from the first burn (224 s; the replay budget allows one).
+// node tools/ragnar-gift-test.js [--boot api/boot.json]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
-const S = require('./sync-server/snapshot');
+const FR = require('./lib/fork-replay');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), bootF = A.indexOf('--boot') >= 0 ? A[A.indexOf('--boot') + 1] : path.join(ROOT, 'api/boot.json');
 const boot = JSON.parse(fs.readFileSync(bootF, 'utf8'));
 function knownHashes() { const x = { window: {} }; x.window.window = x.window; x.self = x.window; vm.createContext(x); vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/block-hashes.js'), 'utf8'), x); return x.window.XCPETS_BLOCK_HASHES || x.XCPETS_BLOCK_HASHES || {}; }
@@ -12,7 +14,8 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
 const H = Object.assign({}, knownHashes(), boot.hashes);
 /* Fixtures age: the gate (977,520) was mined on Nov 25 2026. The mechanics are checked on the world one block
  * before the gate (a replay stopped there), and once the boot tip is past the gate, the live replay must carry the gift. */
-const ctx = S.workerFns(), w0tip = Math.min(boot.tip, 977519), w = S.replayWorld(ctx, boot.rows.filter(r => r.block_index <= w0tip), H, w0tip, boot.dex || null), V = ctx.V2Rules, G0 = V.ACTIVATE_RAGNAR_GIFT_BLOCK, mined = boot.tip >= G0;
+const replayTo = (rows, tip, o) => { const c = FR.load(); return { c, w: c.V2Rules.replay(rows, H, [], Object.assign({ tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex || undefined }, o || {})) }; };
+const w0tip = Math.min(boot.tip, 977519), R0 = replayTo(boot.rows.filter(r => r.block_index <= w0tip), w0tip), ctx = R0.c, w = R0.w, V = ctx.V2Rules, G0 = V.ACTIVATE_RAGNAR_GIFT_BLOCK, mined = boot.tip >= G0;
 ok(G0 === 977520 && V.RAGNAR_GIFT.pet === 73324 && V.RAGNAR_GIFT.value === 33, 'gate 977,520, Ragnar #73324, Vigor 33');
 ok(w0tip < G0 && !w.ragnarGift, 'replayed to ' + w0tip + ', before the gate: the gift has not fired');
 const sig = p => JSON.stringify({ stats: p.stats, carried: p.carried || [], owner: p.owner, species: p.species, dead: !!p.dead, stage: p.stage, tier: p.tier });
@@ -30,7 +33,7 @@ ok(N && N.stats.vigor === 33 && nV === 25, 'Naking Vigor 25 -> 33');
 ['spark', 'grit', 'zoom', 'luck'].forEach(k => ok(N.stats[k] === byOff[205411].stats[k], 'Naking ' + k + ' unchanged (' + N.stats[k] + ')'));
 ok(w.log.length === logN, 'adds no log entries');
 if (mined) {
-  const live = S.replayWorld(S.workerFns(), boot.rows, H, boot.tip, boot.dex || null), LR = live.byId[73324], LN = live.byId[205411]; /* fixture-ok: a retired pet is reported and skipped below */
+  const live = replayTo(boot.rows, boot.tip, { _forkSave: true }).w, LR = live.byId[73324], LN = live.byId[205411]; /* fixture-ok: a retired pet is reported and skipped below */
   ok(live.ragnarGift === G0, 'boot tip ' + boot.tip + ' is past the gate: the live replay fired the gift');
   /* Only what the gift itself writes is checked on the live world. Naking's own stats keep moving with normal play after the gate (a Cold Storage
    * quest shard gave +1 Vigor at 977,920; quest boosts, power grants or a zombie turn can follow), so an exact live Vigor goes red as the chain

@@ -61,10 +61,16 @@ ok(w2.byId[mine[1]].deed === NEW, 'the replay ties the new token, as the check s
 /* 6) V2Wallet.send adds the live issuance before any check */
 (async () => {
   const path = require('path'), make = require(path.join(__dirname, '../js/v2-wallet.js')), BC = require('../rjs/burn-core.js'), WL = require('../rjs/wallet.js');
+  /* the REAL js/v2-sales.js export, with only its token reader's network answer stubbed. PR 544's test stubbed V2Sales.tokenAt, a name the
+   * real file never exports (it is V2Sales.tok.tokenAt), so every tie on the site was refused while this test passed (Evan, Dec 9 2026). */
+  function realSales(tokenAt) { const vm = require('vm'), fs = require('fs'), st = { getItem: () => null, setItem() {}, removeItem() {} };
+    const sb = { V2Rules: V, localStorage: st, sessionStorage: st, addEventListener() {}, location: { href: 'https://xcpets.fun/pet.html', search: '' }, document: { getElementById: () => null, addEventListener() {}, querySelector: () => null }, setTimeout, clearTimeout, console };
+    sb.window = sb; sb.self = sb; vm.createContext(sb); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/v2-sales.js'), 'utf8'), sb);
+    const S = sb.V2Sales; ok(S && S.tok && typeof S.tok.tokenAt === 'function', 'js/v2-sales.js exports its token reader (V2Sales.tok.tokenAt)'); S.tok.tokenAt = tokenAt; return S; }
   function wallet(tokenAt) {
     const seen = [], mem = {}, storage = { getItem: k => mem[k] == null ? null : mem[k], setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
     const win = { document: { getElementById() { return null; }, createElement: () => ({ setAttribute() {}, textContent: '' }) }, addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, CustomEvent: function CustomEvent() {}, setTimeout, clearTimeout, sessionStorage: storage, location: { href: 'https://xcpets.fun/pet.html', search: '' } };
-    win.V2Rules = V; win.V2Sales = tokenAt ? { tokenAt } : null;
+    win.V2Rules = V; win.V2Sales = tokenAt ? realSales(tokenAt) : null;
     win.V2Mock = { prod: true, state: () => ({ prod: true, verified: true, view: true, tip, chainTip: tip, rows: [], mempool: [] }), updating: () => false, myPending: () => [], whenFresh: () => Promise.resolve({ ok: true, same: true }), world: () => w };
     win.V2Split = { checkPlans: plans => { seen.push(plans[0]); return Promise.resolve({ ok: false, skip: ['stop here (test)'] }); } };
     ['V2Mock', 'V2Rules', 'V2Split'].forEach(k => { global[k] = win[k]; }); global.window = win;

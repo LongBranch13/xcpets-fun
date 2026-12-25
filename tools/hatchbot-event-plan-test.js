@@ -55,7 +55,7 @@ ok('seat 1 keeps its old key (never posts twice)', s1 && s1.key === 'pantheon-1-
 ok('the first seat is THE FIRST GOD, with its throne animation', s1 && /THE FIRST GOD HAS RISEN/.test(s1.text) && s1.art.kind === 'ascend' && s1.art.num === 'I' && s1.art.id === 69000);
 ok('the seat post names pet, seat, title, Homer and the seat link', s1 && /Zotoheboo #69000 the Wojak/.test(s1.text) && /SEAT I of XXI: Keeper of the Genesis Block/.test(s1.text) && /Homer Pepe sings/.test(s1.text) && /pantheon\.html#seat-1/.test(s1.text));
 ok('a seat won in a battle is posted as the battle, not as a rise', !byKey('pantheon-2-'));
-const g0 = byKey('mgrise0-'); ok('a God with no seat gets a post', g0 && /EVERY THRONE IS TAKEN/.test(g0.text) && g0.art.kind === 'ascend');
+const g0 = byKey('mgrise0-'); ok('a God with no seat gets a post (2 of 21 filled: never "every throne is taken", tools/pantheon-seat-count-test.js)', g0 && /A GOD HAS RISEN/.test(g0.text) && !/EVERY THRONE IS TAKEN/.test(g0.text) && /2 of 21/.test(g0.text) && g0.art.kind === 'ascend');
 const b1 = byKey('throne-1-'), b2 = byKey('throne-2-'), b3 = byKey('throne-3-');
 ok('a won seat battle: the throne has fallen, Fallen God named, clash animation', b1 && /THE THRONE HAS FALLEN/.test(b1.text) && /KEKZILLA is now a FALLEN GOD/.test(b1.text) && b1.art.kind === 'clash' && b1.art.won === true && b1.art.ids.join() === '777,500');
 ok('a held seat battle: the throne holds', b2 && /THE THRONE HOLDS/.test(b2.text) && b2.art.won === false);

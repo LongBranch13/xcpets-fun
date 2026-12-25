@@ -2,7 +2,7 @@
  * A pet with the Season 1 trait (p.season === 1: hatched from a Frozen Egg, or bred from one 1 time in 7) is drawn encased in ice: it keeps its own
  * colours under a pale ice tint, its outlines turn deep ice blue, frost caps its top edges, glint streaks sweep across, a little row of ice crystals on
  * its head and a few snowflakes drifting past. The season's own finds (Santa, Snowman, Softwar Reindeer, Mine Rat: p.kekmasFind) keep their own colours.
- * Wraps V2Render.petFrames after the Mythic signatures, so a Mythic's signature still plays around the frozen pet. Switch: ?ice=off for that page view. */
+ * Wraps V2Render.petFrames after the Mythic signatures, so a Mythic's signature still plays around the frozen pet. Dec 7 2026 (Jake: "ultra realism"): js/v2-looks.js draws a real ice block over the pet (addIce / iceFx); these pixel-ice frames are the fallback. Switch: ?ice=off for that page view. */
 (function (root) {
   'use strict';
   var N = 32, PALE = [196, 236, 255], TINT = 0.26, OUT = [24, 66, 120], FROST = [236, 250, 255], SHELL = [150, 210, 245];
@@ -45,17 +45,46 @@
   function setPx(o, x, y, c) { if (x < 0 || y < 0 || x >= N || y >= N || (x >= 26 && y < 5)) return; var q = (y * N + x) * 4; o[q] = c[0]; o[q + 1] = c[1]; o[q + 2] = c[2]; }
   function box(m) { var b = { l: N, r: -1, t: N, b: -1 }; for (var p = 0; p < N * N; p++) if (m[p]) { var x = p & 31, y = p >> 5; if (x < b.l) b.l = x; if (x > b.r) b.r = x; if (y < b.t) b.t = y; if (y > b.b) b.b = y; } return b; }
   var RUG = { out: hx('#4a0f1c'), knot: hx('#f2c14e'), red: hx('#b3202e'), dred: hx('#6e1220'), gold: hx('#e8b23a'), blue: hx('#1f4e8c'), fringe: hx('#f3e6c8'), fr2: hx('#cbb88f') };
-  function rug(o, m, f, egg) { var src = new Uint8ClampedArray(o), p, x, y, B = box(m); if (B.r < 0) return;
+  /* RUG PULL (Jake Dec 25 2026: "the rugged gets pulled and the pet does a flip and lands on its back"). The pet stands on a little fringed rug,
+   * woven into its own colours; every loop the rug is YANKED out from under it: the pet's feet fly out, it flips through the air upside down,
+   * lands flat on its back with a dust puff, lies there with dizzy stars, rolls back up and the rug slides back in. 16 frames (~4.8 s at 300 ms). */
+  function weave(o, m) { var src = new Uint8ClampedArray(o), p, x, y;
     for (p = 0; p < N * N; p++) { if (!m[p]) continue; var i = p * 4, l = lumOf(src, i), c = [src[i], src[i + 1], src[i + 2]]; x = p & 31; y = p >> 5;
       if (l < 0.12) c = RUG.out; /* outlines: deep rug maroon */
       else { var a = (x + y) % 6, b = ((x - y) % 6 + 6) % 6; /* a diamond weave: the lattice lines take a darker thread of the pet's own colour, knots in gold */
         if (a === 0 && b === 0) c = mix(c, RUG.knot, 0.6); else if (a === 0 || b === 0) c = mix(c, [60, 14, 24], 0.2); else c = mix(c, [255, 236, 200], 0.1); }
-      o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; }
-    /* the rug under its feet: from one column left of the pet to one right, 2 rows (the ground rows), fringe at both ends; it slides with the frame */
-    var gy = Math.min(N - 2, B.b + 1), shift = [0, 1, 2, -1][f % 4], x0 = B.l - 2 + shift, x1 = B.r + 2 + shift;
-    if (egg) { x0 = B.l - 1; x1 = B.r + 1; }
-    for (x = x0; x <= x1; x++) { var end = x === x0 || x === x1; for (y = gy; y <= gy + 1; y++) { if (m[y * N + x]) continue; var cc = end ? ((x + y) % 2 ? RUG.fringe : RUG.fr2) : y === gy ? ((x - x0) % 3 === 1 ? RUG.gold : RUG.red) : ((x - x0) % 2 ? RUG.blue : RUG.dred); setPx(o, x, y, cc); } }
-    if (egg) for (x = B.l + 1; x <= B.r - 1; x += 2) if (!m[(B.b) * N + x - 0] || true) { /* a tassel fringe hangs off the egg's bottom edge */ } }
+      o[i] = c[0]; o[i + 1] = c[1]; o[i + 2] = c[2]; } }
+  function drawRug(o, m, B, shift, gy) { var x0 = B.l - 2 + shift, x1 = B.r + 2 + shift, x, y;
+    for (x = x0; x <= x1; x++) { if (x < 0 || x >= N) continue; var end = x === x0 || x === x1; for (y = gy; y <= gy + 1 && y < N; y++) { if (m && m[y * N + x]) continue;
+      setPx(o, x, y, end ? ((x + y) % 2 ? RUG.fringe : RUG.fr2) : y === gy ? ((x - x0) % 3 === 1 ? RUG.gold : RUG.red) : ((x - x0) % 2 ? RUG.blue : RUG.dred)); } } }
+  /* the 16-frame plan: base idle frame, rotation (0 / 90 / 180), lift off the ground, rug shift (null = gone), extras */
+  var RUG_SEQ = [[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0],
+    [0, 90, 3, 6, 'whoosh'], [0, 180, 7, 22], [0, 180, 2, null], [0, 180, 0, null, 'dust'], [0, 180, 0, null, 'stars0'], [0, 180, 0, null, 'stars1'], [0, 180, 0, null, 'stars2'],
+    [0, 90, 1, null], [0, 0, 0, -9], [3, 0, 0, -3]];
+  function rugSeq(base, masks) { var out = [], B0 = box(masks[0]); if (B0.r < 0) return base; var gy = Math.min(N - 2, B0.b + 1);
+    RUG_SEQ.forEach(function (st, k) { var bi = st[0] % base.length, src = base[bi], m = masks[bi % masks.length], B = box(m), o = new Uint8ClampedArray(src), rot = st[1], lift = st[2], sh = st[3], fx = st[4], x, y, p;
+      if (B.r < 0) { out.push(o); return; }
+      var on = new Uint8Array(N * N);
+      if (!rot && !lift) { for (p = 0; p < N * N; p++) on[p] = m[p]; }
+      else { /* lift the pet off its frame: fill its pixels with the backdrop beside it, then stamp it turned and raised */
+        var pet = []; for (p = 0; p < N * N; p++) if (m[p]) { var i = p * 4; pet.push([p & 31, p >> 5, src[i], src[i + 1], src[i + 2]]); }
+        for (p = 0; p < N * N; p++) { if (!m[p]) continue; x = p & 31; y = p >> 5; var q = -1;
+          for (var d = 1; d < N && q < 0; d++) { if (x - d >= 0 && !m[y * N + x - d]) q = y * N + x - d; else if (x + d < N && !m[y * N + x + d]) q = y * N + x + d; }
+          if (q < 0) q = y > 0 ? (y - 1) * N + x : p; var j = p * 4, jq = q * 4; o[j] = o[jq]; o[j + 1] = o[jq + 1]; o[j + 2] = o[jq + 2]; }
+        var cx = (B.l + B.r) / 2, cy = (B.t + B.b) / 2, T = pet.map(function (q2) { var dx = q2[0] - cx, dy = q2[1] - cy, nx, ny;
+          if (rot === 180) { nx = -dx; ny = -dy; } else if (rot === 90) { nx = -dy; ny = dx; } else { nx = dx; ny = dy; } return [nx, ny, q2[2], q2[3], q2[4]]; });
+        var minX = 99, maxX = -99, maxY = -99; T.forEach(function (t) { minX = Math.min(minX, t[0]); maxX = Math.max(maxX, t[0]); maxY = Math.max(maxY, t[1]); });
+        var ox = Math.round(cx - (minX + maxX) / 2), oy = B.b - lift - maxY;
+        T.forEach(function (t) { var X = Math.round(t[0] + ox), Y = Math.round(t[1] + oy); if (X < 0 || Y < 0 || X >= N || Y >= N) return; setPx(o, X, Y, [t[2], t[3], t[4]]); on[Y * N + X] = 1; }); }
+      if (sh != null) drawRug(o, on, B0, sh, gy);
+      var P = box(on);
+      if (fx === 'whoosh') for (x = 0; x < 4; x++) { setPx(o, B0.l - 3 + x, gy - 1, [255, 255, 255]); setPx(o, B0.l - 5 + x, gy + 1, [220, 220, 230]); } /* the yank: speed lines behind the rug */
+      if (fx === 'dust') [[-2, 0], [-3, -1], [-1, -1], [1, 0], [2, -1], [0, -1]].forEach(function (d) { setPx(o, P.l + d[0] - 1, P.b + d[1], [210, 200, 186]); setPx(o, P.r - d[0] + 1, P.b + d[1], [210, 200, 186]); });
+      if (fx && fx.indexOf('stars') === 0) { var t0 = +fx.slice(5), sx = Math.round((P.l + P.r) / 2), syy = Math.max(1, P.t - 3), ORB = [[-4, 0], [0, -2], [4, 0], [0, 1]];
+        [0, 2].forEach(function (s0) { var d = ORB[(t0 + s0) % 4], X = sx + d[0], Y = syy + d[1]; [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (e) { if (!on[(Y + e[1]) * N + X + e[0]]) setPx(o, X + e[0], Y + e[1], e[0] || e[1] ? [255, 210, 63] : [255, 255, 255]); }); }); }
+      out.push(o); });
+    return out; }
+  function rug(o, m, f, egg) { weave(o, m); var B = box(m); if (B.r >= 0) drawRug(o, m, B, 0, Math.min(N - 2, B.b + 1)); } /* one still frame (tests, a single picture) */
   var LZ = { R: [255, 42, 58], W: [255, 255, 255], Pk: [255, 179, 184], Y: [255, 242, 122], crim: [92, 8, 20] };
   function laser(o, m, f, egg, A) { var src = new Uint8ClampedArray(o), p, x, y, B = box(m); if (B.r < 0) return;
     for (p = 0; p < N * N; p++) { if (!m[p]) continue; var i = p * 4; if (lumOf(src, i) < 0.12) { o[i] = LZ.crim[0]; o[i + 1] = LZ.crim[1]; o[i + 2] = LZ.crim[2]; } } /* dark lines go deep crimson */
@@ -90,14 +119,17 @@
     var base = R.petFrames, raw = R.petFramesRaw, cache = typeof WeakMap !== 'undefined' ? new WeakMap() : new Map();
     R.petFrames = function (p, w, extra) { var fr = base(p, w, extra), lk = lookOf(p); if (!lk || !fr || !fr.length) return fr; var hit = cache.get(fr); if (hit) return hit;
       try { var kf = function (bg) { return raw(Object.assign({}, p, { mutation: null, shows: null, art: Object.assign({}, p.art, { background: 'solid', bgColor: bg, pattern: 'none' }) }), w, Object.assign({}, extra || {}, { noHunger: true })); };
-        var A = kf('#ff00fe'), B = kf('#00ff01'), egg = p.stage === 0, L = root.V2Looks;
+        var A = kf('#ff00fe'), B = kf('#00ff01'), egg = p.stage === 0, L = root.V2Looks, masks = [];
         var out = fr.map(function (src, i) { if (!src || !src.data || (src.width || N) !== N) return src; var a = A[i % A.length], b = B[i % B.length]; if (!a || !b) return src;
-          var o = new Uint8ClampedArray(src.data.length); for (var q = 0; q < o.length; q++) o[q] = src.data[q]; var mk = mask(a.data, b.data); if (lk === 1) freeze(o, mk, i, egg); else if (lk === 3) laser(o, mk, i, egg, egg ? null : eyesAt(p, i)); else LOOKS[lk](o, mk, i, egg);
-          var g = { width: N, height: N, data: Array.prototype.slice.call(o) }; if (L && L.carry) L.carry(src, g);
+          var o = new Uint8ClampedArray(src.data.length); for (var q = 0; q < o.length; q++) o[q] = src.data[q]; var mk = mask(a.data, b.data); masks[i] = mk; if (lk === 1) freeze(o, mk, i, egg); else if (lk === 2) weave(o, mk); else if (lk === 3) laser(o, mk, i, egg, egg ? null : eyesAt(p, i)); else LOOKS[lk](o, mk, i, egg);
+          var g = { width: N, height: N, data: Array.prototype.slice.call(o) }; if (L && L.carry) L.carry(src, g); if (R.mythCarry) R.mythCarry(src, g); /* a season look is a skin, not an aura: a Mythic keeps its electric outline (Jake Dec 7 2026) */
           Object.keys(src).forEach(function (key) { if (key !== 'data' && key !== 'width' && key !== 'height' && !(key in g)) g[key] = src[key]; }); return g; });
+        if (lk === 2 && masks.length === out.length && out.every(function (g0) { return g0 && g0.data && g0.data.length === N * N * 4; })) { var seq = rugSeq(out.map(function (g0) { return g0.data; }), masks);
+          out = seq.map(function (d0, k) { var g1 = Object.assign({}, out[RUG_SEQ[k][0] % out.length]); g1.data = Array.prototype.slice.call(d0); return g1; }); } /* the rug pull: 16 frames */
+        if (lk === 1 && L && L.addIce) try { L.addIce(out, fr, A, B, p.id); } catch (e2) {} /* ULTRA-REAL ICE (Jake Dec 7 2026): the real ice block is drawn over the pet's own pixels by js/v2-looks.js; these pixel-ice frames are what shows where no effect layer is drawn */
         cache.set(fr, out); return out; } catch (e) { return fr; } }; }
   function eyesAt(p, f) { var V = root.V2Rules; if (!V || !V._dynastAnchor || !p.art) return null; try { var st = Math.max(1, Math.min(5, p.stage | 0)), A = V._dynastAnchor(p.art, { stage: st, frame: f % 4 });
       if ((!A || !A.eyes || !A.eyes.length) && f % 4) A = V._dynastAnchor(p.art, { stage: st, frame: 0 }); return A && A.eyes && A.eyes.length ? A : null; } catch (e) { return null; } }
-  root.SeasonIce = { iced: iced, freeze: freeze, mask: mask, hook: hook, lookOf: lookOf, rug: rug, laser: laser, spam: spam, LOOK_NAME: LOOK_NAME };
+  root.SeasonIce = { iced: iced, freeze: freeze, mask: mask, hook: hook, lookOf: lookOf, rug: rug, rugSeq: rugSeq, RUG_SEQ: RUG_SEQ, laser: laser, spam: spam, LOOK_NAME: LOOK_NAME };
   if (root.V2Render && root.MythSig) hook(); else if (root.addEventListener) root.addEventListener('DOMContentLoaded', function () { setTimeout(hook, 0); });
 })(typeof window !== 'undefined' ? window : this);

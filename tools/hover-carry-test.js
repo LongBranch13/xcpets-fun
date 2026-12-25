@@ -97,7 +97,8 @@ function textOf(html) { return String(html).replace(/<[^>]+>/g, '').replace(/\s+
   ok(beside(t.html, 'luc 16', 'carries Snibby traits from Chiboto #11144'), 'Tikpip luck floor uses the Snibby trait name');
   ok(z.text.indexOf('carries') < 0 && z.html.indexOf('hc-car') < 0 && z.text.indexOf('Shadow socks') < 0 && z.text.indexOf('socks') < 0, 'a pet with no stat carry and a hidden trait adds no clutter');
   ok(textOf(z.text).indexOf('vig 17') >= 0 && z.text.indexOf('Two-tone') >= 0, 'Zori stats and traits still show');
-  ok(before['card-19975'] === z.text, 'Zori card text matches the previous card');
+  const sameWords = (t) => String(t).replace(/\bthe egg\u2019s tier\b/g, 'baby\u2019s tier').replace(/\begg( ?[:=])/g, 'baby$1'); /* wording only (Jake Dec 5 2026: young pets are eggs or hatchlings, never babies) */
+  ok(sameWords(before['card-19975']) === sameWords(z.text), 'Zori card text matches the previous card');
   ok(before['card-20221'].indexOf('gri 19') >= 0 && (addedHere ? before['card-20221'].indexOf('carries') < 0 : before['card-20221'].indexOf('carries') >= 0), addedHere ? 'previous Bowane card had the stats and no carry note' : 'origin/main Bowane card already shows the stats and the carry note');
   ok(fight.indexOf('carries') < 0 && fight.indexOf('hc-car') < 0, 'the fight hover does not grow a carry note');
   ok(!b.overflow && !t.overflow && !z.overflow, 'cards do not overflow sideways (' + [b.w, t.w, z.w].join(',') + ')');

@@ -49,8 +49,13 @@ const rich = Object.keys(pets).filter(a => pets[a].length >= 4 && a !== OWNER).m
 const W = rich[0].a, WS = rich[0].s, W2 = rich.find(x => x.a !== W && x.s > 0 && x.s <= 50) || rich[1];
 console.log('  spin wallet ' + W.slice(0, 10) + '…: ' + WS + ' saved spins, ' + pets[W].length + ' living pets; chores wallet ' + W2.a.slice(0, 10) + '…: ' + W2.s + ' spins');
 /* 2. gate off: same as any unknown tag */
-{ const ta = mk(nb, W, 'pet:ut:ALL:' + (tip % 1024 < 32 ? '0' : '') + (tip % 1024).toString(32).toUpperCase() + ':03', 'off'), tb = Object.assign({}, ta, { tag: hex('pet:zz:ALL:00:03') });
-  const rw = mk(nb + 1, OWNER, 'pet:rw:00:03', 'offrw'), rwb = Object.assign({}, rw, { tag: hex('pet:zz:00:03') });
+/* Dec 13 2026 (main red at tip 979,904, no code change): pet:rw here was signed with the fixed list anchor 00. Since the runs-anchor age check
+ * (ACTIVATE_GROK_FIXES_BLOCK 979,185) a list anchor more than RUNS_ANCHOR_MAX (900) blocks old is refused before the tag is read, so whenever
+ * (nb + 1) % 1024 was past 900 (about 1 tip in 8) the burn was refused as too old instead of as an unknown tag. Both tags carry the tip's anchor,
+ * as the planner writes it. */
+{ const AA = (tip % 1024 < 32 ? '0' : '') + (tip % 1024).toString(32).toUpperCase();
+  const ta = mk(nb, W, 'pet:ut:ALL:' + AA + ':03', 'off'), tb = Object.assign({}, ta, { tag: hex('pet:zz:ALL:' + AA + ':03') });
+  const rw = mk(nb + 1, OWNER, 'pet:rw:' + AA + ':03', 'offrw'), rwb = Object.assign({}, rw, { tag: hex('pet:zz:' + AA + ':03') });
   const a = play([ta, rw], nb + 2), b = play([tb, rwb], nb + 2);
   const la = a.log.find(x => x.tx === ta.tx_hash), lr = a.log.find(x => x.tx === rw.tx_hash);
   ok(la && la.kind === 'rejected' && /unknown pet: tag/.test(la.msg) && lr && lr.kind === 'rejected' && /unknown pet: tag/.test(lr.msg), 'gate off: pet:ut and pet:rw = unknown pet: tag (community food) [' + (la && la.msg) + ']');

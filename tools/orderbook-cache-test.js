@@ -38,7 +38,7 @@ function getJson(url) {
   const rulesMd5 = crypto.createHash('md5').update(fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'))).digest('hex');
   ok(rulesMd5 === require('./lib/rules-pin').pin('js/v2-rules.js'), 'js/v2-rules.js bytes unchanged');
   const wallet = fs.readFileSync(path.join(ROOT, 'js/v2-wallet.js'), 'utf8');
-  ok(/function composeNodes\(\)[\s\S]{0,500}!\/node\\.xcpets\\.fun\/i\.test\(u\)/.test(wallet), 'composeNodes still refuses node.xcpets.fun');
+  ok(/function composeNodes\(\)[\s\S]{0,500}!\/node\\.xcpets\\.fun\/i\.test\(u\)/.test(wallet), 'the public compose list still drops node.xcpets.fun (the own node is only the last resort)');
   ok(!/composeList:[^\n]*node\.xcpets\.fun/.test(fs.readFileSync(path.join(ROOT, 'rjs/config.js'), 'utf8')), 'composeList does not name the read cache');
 
   { const { win } = salesBox(() => Promise.reject(new Error('unused')));
@@ -101,6 +101,16 @@ function getJson(url) {
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.log('FAIL', e && e.stack || e); process.exit(1); });
 
+/* One of main's files. GitHub's file host answers 503 now and then (a red run on Dec 25 2026), so a busy answer is asked again, up to 5 times. */
+async function mainFile(f) {
+  for (let i = 1; ; i++) {
+    const r = await fetch('https://raw.githubusercontent.com/LongBranch13/xcpets-fun/main/' + f).catch(e => ({ ok: false, status: String(e && e.message || e) }));
+    if (r.ok) { const t = await r.text().catch(() => null); if (t != null) return t; }
+    if (i >= 5 || r.status === 404) throw new Error('main ' + f + ' ' + r.status);
+    await new Promise(res => setTimeout(res, 2000 * i));
+  }
+}
+
 async function browser() {
   let chromium;
   try { ({ chromium } = require('playwright-core')); } catch (e) { try { ({ chromium } = require('/tmp/pw/node_modules/playwright-core')); } catch (e2) { ok(false, 'playwright-core is installed'); return; } }
@@ -110,7 +120,12 @@ async function browser() {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const shotDir = '/opt/cursor/artifacts';
   try { fs.mkdirSync(shotDir, { recursive: true }); } catch (e) {}
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  /* A PR that touches a rules file has no published world yet: its page would replay the whole chain instead of showing the order book (601 s and 284 s fails, Dec 25 2026).
+   * This flow is about the order book, so the rule files come from main, whose world is published. The PR's own rules are replayed by the rules tests. */
+  const { RULES, rulesSig, loadBytes } = require('./sync-server/snapshot'), pub = await fetch('https://node.xcpets.fun/xp/v1/world/latest.json').then(r => r.json()).catch(() => null);
+  if (pub && pub.rsig !== rulesSig(loadBytes())) { const main = {}; for (const f of RULES) main[f] = await mainFile(f);
+    await ctx.route(u => RULES.indexOf(u.pathname.slice(1)) >= 0, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: main[new URL(route.request().url()).pathname.slice(1)] })); console.log('     this checkout\'s rules have no published world: the page runs main\'s rule files'); }
   const blocked = [];
   await ctx.route(/:4000\//, route => { blocked.push(route.request().url()); return route.abort('timedout'); });
   const page = await ctx.newPage();

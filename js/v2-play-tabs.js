@@ -52,11 +52,15 @@
   /* the Burns tab counts burns still on their way: the one pending list (V2Mock.myPending, js/v2-chain.js), never a count of its own */
   function badge() { if (!bar) return; var n = bar.querySelector('[data-plt="burns"] .plt-n'), c = 0;
     try { var me = win.V2Mock && win.V2Mock.ME; c = me && win.V2Mock.myPending ? (win.V2Mock.myPending(me) || []).length : 0; } catch (e) { c = 0; }
-    if (n) { n.textContent = c > 0 ? String(c) : ''; n.setAttribute('aria-label', c + ' burn' + (c === 1 ? '' : 's') + ' on the way'); } }
+    if (n) { n.textContent = c > 0 ? String(c) : ''; n.setAttribute('aria-label', c + ' burn' + (c === 1 ? '' : 's') + ' on the way'); }
+    /* the Today tab says when the Pantry (on that tab) needs the player: starving pets it won't feed because they aren't on its list, or picks
+     * not saved (Dec 20 2026: a player's Pantry XCPETS sat unused while his pets starved, and the Pantry card was out of sight on this tab) */
+    var t = bar.querySelector('[data-plt="today"] .plt-n'), k = 0; try { k = win.V2Pantry && win.V2Pantry.needs ? win.V2Pantry.needs() : 0; } catch (e) { k = 0; }
+    if (t) { t.textContent = k > 0 ? '!' : ''; t.setAttribute('aria-label', k > 0 ? 'the Pantry needs you' : ''); } }
   function mount() { if (bar || !on()) return; var main = d.querySelector('main'); if (!main) return;
     css(); html.classList.add('pl-tabs'); meNow();
     bar = d.createElement('div'); bar.id = 'plTabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Play');
-    bar.innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-plt="' + t[0] + '">' + t[1] + (t[0] === 'burns' ? '<span class="plt-n" aria-label="waiting"></span>' : '') + '</button>'; }).join('');
+    bar.innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-plt="' + t[0] + '">' + t[1] + (t[0] === 'burns' ? '<span class="plt-n" aria-label="waiting"></span>' : t[0] === 'today' ? '<span class="plt-n" aria-label=""></span>' : '') + '</button>'; }).join('');
     main.insertBefore(bar, main.firstChild);
     bar.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-plt]'); if (!b) return; setTab(b.getAttribute('data-plt')); var r = bar.getBoundingClientRect(); if (r.top < 0) win.scrollBy(0, r.top - 70); });
     bar.addEventListener('keydown', function (e) { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; var i = TABS.map(function (t) { return t[0]; }).indexOf(cur), n = TABS.length; i = (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; setTab(TABS[i][0]); var b = bar.querySelector('[data-plt="' + TABS[i][0] + '"]'); if (b) b.focus(); e.preventDefault(); });

@@ -54,6 +54,8 @@ const fns = namedFunctions(RULES), byName = {}; fns.forEach(f => { if (!byName[f
 const names = Object.keys(byName);
 /* Tables the pre-sign dry run (sendBlock -> dryRunWhy -> handle on a copy-on-write view) may meet missing on a fast world: handle only
  * writes them there (into the dry overlay, thrown away) or reads them for a case a dry run never decides, so no refusal depends on them. */
+/* Dec 7 2026: the landing block's sweeps (sendBlock -> sweptView / dryRunWhy -> dryBlockSweeps) run on the same copy-on-write view, each in
+ * its own try, and touch these tables the same way (cemSweep's look owners, settleSales' ties and shop log), so they pass through it too. */
 const DRY_OK = {
   moveAt: 'one move per pet per block: only moves in the landing block count; pending burns are applied in the dry run first and set it there',
   lookOwners: 'written by lookSweep / saleLooks after a hunt or sale is already decided; look burns are in DRY_SKIP',
@@ -65,7 +67,7 @@ function readersOf(k) {
   const direct = new Set(names.filter(n => new RegExp('\\bw\\.' + k.replace(/\$/g, '\\$') + '\\b').test(byName[n].body)));
   let grew = true; const all = new Set(direct);
   const callRe = {}; names.forEach(n => { callRe[n] = new RegExp('\\b' + n.replace(/\$/g, '\\$') + '\\s*\\('); });
-  while (grew) { grew = false; names.forEach(n => { if (all.has(n)) return; for (const d of all) if (n !== d && !(DRY_OK[k] && d === 'handle') && callRe[d].test(byName[n].body)) { all.add(n); grew = true; break; } }); }
+  while (grew) { grew = false; names.forEach(n => { if (all.has(n)) return; for (const d of all) if (n !== d && !(DRY_OK[k] && (d === 'handle' || d === 'dryBlockSweeps')) && callRe[d].test(byName[n].body)) { all.add(n); grew = true; break; } }); }
   return all;
 }
 /* the replay's own entry points: a function only they reach is never run by a page on its view world */

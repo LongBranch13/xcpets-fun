@@ -357,7 +357,7 @@ function ckTick(state, dataDir, codeDir, pin) {
   CK.pendFp = ckFp(state, state.tip);
   const worldDir = path.join(dataDir, 'world', latest.rsig, String(latest.tip));
   CK.busy = true; CK.manifest = latest.manifest; CK.pendRsig = latest.rsig; if (CK.state !== 'ready') CK.state = 'loading';
-  try { CK.proc.send({ cmd: 'load', codeDir: codeDir || '', worldDir: worldDir, rsig: latest.rsig, rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex }); }
+  try { CK.proc.send({ cmd: 'load', codeDir: codeDir || '', worldDir: worldDir, rsig: latest.rsig, rows: view.rows, hashes: view.hashes, tip: view.tip, dex: view.dex, notesFile: path.join(dataDir, 'live-notes.txt') }); }
   catch (e) { CK.busy = false; ckStop('crashed'); }
 }
 /* Dec 1 2026: after a restart the check service is loaded before a catch-up build starts. A build blocks a full load (both need the

@@ -23,6 +23,7 @@
  *                                 weather (tools/lib/price-weather.js) showed five tests burning "below the price" at tip + 1 that
  *                                 the replay accepted at the grace's sale price (or across a halving), or that logged the grace's
  *                                 Pantry keep after the burn's own line. Throws when no calm stretch is found within `max` blocks.
+ *   LP.pairOk(V, w, a, c, b)      two pets the game lets breed at block b (not listed in the shop, no kin, no God / God-born bar).
  *
  * tools/live-fixture-guard-test.js fails when a live-chain test picks a living pet or a grave without one of these (or another
  * horizon check: starvesBy, retireDeadDue, deathBlock). A line that really means "alive now" (a count, a display, a check of what
@@ -51,4 +52,12 @@ function calm(V, w, from, span, max) {
   }
   throw new Error('live-pick calm: no ' + span + '-block stretch without a Fire Sale, its grace or a halving within ' + max + ' blocks of ' + from);
 }
-module.exports = { lasts, graveLasts, until, dayTip, calm, MARGIN };
+/* a pair the game lets breed at block b (Dec 21 2026: pet #1 was listed in the shop, so the 'first pair that can breed' of dip-test and
+ * move-order-fix-test was refused by the replay and main went red). One place for every reason: cooldown, shop listing, kin, Gods / God-born. */
+function pairOk(V, w, a, c, b) {
+  if (!a || !c || a.id === c.id || V.breedable(a, b) || V.breedable(c, b)) return false;
+  if (typeof V.saleListing === 'function' && (V.saleListing(w, a.id, b) || V.saleListing(w, c.id, b))) return false;
+  if (V.breedV2On(b) && V.kinWhy(a, c)) return false;
+  return !(V.resPairWhy && V.resPairWhy(a, c, b));
+}
+module.exports = { pairOk, lasts, graveLasts, until, dayTip, calm, MARGIN };

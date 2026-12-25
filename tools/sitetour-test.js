@@ -23,6 +23,15 @@ const L = AL.lines([{ problems: [
   { where: 'live.html (phone, keen)', kind: 'live-feed', detail: 'behind', known: true }] }]);
 ok(L.length === 1 && /phone \+ desktop; keen, huge player/.test(L[0]), 'one line for the same problem on both screens and players: ' + L[0]);
 
+/* allow.txt: a plain line is part of "where | kind | detail"; "page.html | kind | words" holds for that page only, any screen and player */
+const stuck = (where) => ({ where, kind: 'stuck-loading', detail: 'still says "Reading the chain…" after a minute' });
+ok(T.allowed(stuck('verify-pet.html (phone, visitor)'), 'verify-pet.html | stuck-loading | still says "Reading the chain…"'), 'a page line allows that page on a phone');
+ok(T.allowed(stuck('verify-pet.html (desktop, huge)'), 'verify-pet.html | stuck-loading | Reading the chain'), 'a page line allows that page on a desktop, any player');
+ok(!T.allowed(stuck('play.html (phone, visitor)'), 'verify-pet.html | stuck-loading | still says "Reading the chain…"'), 'a page line never allows the same words on another page');
+ok(!T.allowed(stuck('verify-pet.html (phone, visitor)'), 'verify-pet.html | slow-load | Reading the chain'), 'a page line names the kind of finding');
+ok(T.allowed({ where: 'live.html (phone, keen)', kind: 'live-feed', detail: 'behind by 30' }, 'live-feed | behind'), 'a plain line is still part of the whole line');
+ok(!T.allowed(stuck('verify-pet.html (phone, visitor)'), 'pet.html | stuck-loading | Reading'), 'a page line names the whole page (pet.html is not verify-pet.html)');
+
 (async () => {
   let chromium; try { chromium = require('playwright').chromium; } catch (e) { try { chromium = require('playwright-core').chromium; } catch (e2) {} }
   if (!chromium) { console.log('sitetour: playwright not installed, browser checks skipped'); return; }
