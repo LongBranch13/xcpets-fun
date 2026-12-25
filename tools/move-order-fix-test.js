@@ -57,7 +57,10 @@ ok(on[1].length && on[1].every(x => x.kind !== 'rejected'), 'gate on: the correc
 if (process.argv.includes('--full')) { /* two full replays (the gate moves into the past, no fork): tools/move-order-fix-full-test.js, its own 600 s */
   /* Dec 20 2026 (600 s on CI Dec 18-19): 'before' is the real gate (978,830), read from the run's shared default checkpoint, not a second
    * whole replay with the gate off: from the shop's first block the fix keeps the orders placed before 978,830 that the old date dropped */
-  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(rows, hashes, [], Object.assign({ tip, live: E && E.RealCore, dex: boot.dex }, gate === G0 ? { _forkSave: true } : {})); V._setMoveOrderFixActivation(G0);
+  /* Dec 25 2026 (601 s on CI): both worlds stop at a fixed past block just before the real gate. The orders it checks were placed before that, that history
+   * never changes, and the test no longer grows with the chain. 'Before' starts from the run's shared era when there is one. */
+  const CUT = Math.min(978830, tip), old = rows.filter(r => r.block_index <= CUT); /* fixture-ok: fixed past block */
+  const count = gate => { V._setMoveOrderFixActivation(gate); const W = V.replay(old, hashes, [], { tip: CUT, live: E && E.RealCore, dex: boot.dex }); V._setMoveOrderFixActivation(G0);
     const n = { listings: (W.listings || []).length, expired: W.log.filter(x => x.kind === 'rejected' && /already expired/.test(x.msg || '')).length + (W.shopSkips || []).filter(s => /already expired/.test(s.why || '')).length }; return n; };
   const before = count(G0), after = count(V.salesGate());
   console.log('     real gate ' + G0 + ':', before, ' gate on from the shop start:', after);

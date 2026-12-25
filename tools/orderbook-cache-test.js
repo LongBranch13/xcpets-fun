@@ -110,7 +110,12 @@ async function browser() {
   const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--disable-dev-shm-usage'] });
   const shotDir = '/opt/cursor/artifacts';
   try { fs.mkdirSync(shotDir, { recursive: true }); } catch (e) {}
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' });
+  /* A PR that touches a rules file has no published world yet: its page would replay the whole chain instead of showing the order book (601 s and 284 s fails, Dec 25 2026).
+   * This flow is about the order book, so the rule files come from main, whose world is published. The PR's own rules are replayed by the rules tests. */
+  const { RULES, rulesSig, loadBytes } = require('./sync-server/snapshot'), pub = await fetch('https://node.xcpets.fun/xp/v1/world/latest.json').then(r => r.json()).catch(() => null);
+  if (pub && pub.rsig !== rulesSig(loadBytes())) { const main = {}; for (const f of RULES) main[f] = await fetch('https://raw.githubusercontent.com/LongBranch13/xcpets-fun/main/' + f).then(r => { if (!r.ok) throw new Error('main ' + f + ' ' + r.status); return r.text(); });
+    await ctx.route(u => RULES.indexOf(u.pathname.slice(1)) >= 0, route => route.fulfill({ status: 200, contentType: 'text/javascript', body: main[new URL(route.request().url()).pathname.slice(1)] })); console.log('     this checkout\'s rules have no published world: the page runs main\'s rule files'); }
   const blocked = [];
   await ctx.route(/:4000\//, route => { blocked.push(route.request().url()); return route.abort('timedout'); });
   const page = await ctx.newPage();
