@@ -1282,7 +1282,108 @@
     var F0 = spriteFace(h.shape, stage, 0); if (!F0 || !F0.mouth.length) return null;
     if (vikingBeardFits(art, stage)) return 'viking';
     var cb = h.parts.filter(function (q) { return (q.sp === 'chad' || q.sp === 'chud') && q.part === 'beard'; })[0]; return cb ? cb.sp : null; } /* Chad's / Chud's beard part: the PetCore overlay never reached a drawn-sprite body */
-  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid, who = spriteBeardWho(art, stage); /* a beard part on a sprite body, fitted to the sprite's own face */
+  /* ROOM FOR EARS, HORNS AND HATS (Dec 25 2026, Jake: "dj pepe rabbit ears dont work. should we shrink sprites if we need too, like to fit rabbit ears"; display only).
+   * The drawn species (DJ Pepe, Homer, Santa, Yeti ...) fill the 32 x 32 frame up to the top row, so a head-top part from the other parent had nowhere to go and
+   * landed on the face. On those bodies the part is drawn here instead of in the rules:
+   *  1. the body is drawn without it, its own headgear off (a Viking's nose guard by the rules, parts [{..., bald: 1}]), and a small rounded skull is closed over the gap;
+   *  2. the part is lifted from a pet it fits (a Wojak head at the same stage), with its colours and shading;
+   *  3. room is made: the body gets up to a fifth shorter by leaving out the rows that look most like their neighbours (never eye or mouth rows), feet stay
+   *     where they are; if that is not enough the part shrinks a little;
+   *  4. the outline is drawn again (and the gold Mythic rim), worn gear stays in front, the hybrid mark stays in its corner.
+   * All sizes are read from the bare first frame, so every frame, every gear set and the see-through copies agree. Test: tools/hybrid-headroom-test.js. */
+  var TOPFIT = { djpepe: 1, homer: 1, rabbit: 1, groyper: 1, funtrump: 1, santa: 1, snowman: 1, softreindeer: 1, minerat: 1, yeti: 1, sasquatch: 1, greypepe: 1, chupacabra: 1, starman: 1, viking: 1, aspie: 1 };
+  var TOPFIT_KEEP = { funtrump: 1, aspie: 1, sasquatch: 1, starman: 1 }; /* hair, fur and the space helmet are the pet's look: the part goes on top of them. DJ Pepe's cap comes off, there is no room for ears on top of it */
+  var topMemo = new Map(), topBusy = false;
+  function topParts(art) { var h = art.hybrid, e = V.vikHornsFor ? V.vikHornsFor(V.wrEarsFor(h)) : h; return (e.parts || []).filter(function (q) { return (V.partDef(q.sp, q.part) || {}).kind === 'top'; }); }
+  function onKey(d, j) { return d[j * 4] === 255 && d[j * 4 + 1] === 0 && d[j * 4 + 2] === 255; }
+  function isMark(j) { var x = j & 31, y = j >> 5; return x > 26 && y < 5 && Math.abs(x - 29) + Math.abs(y - 2) <= 3; } /* the hybrid mark's corner */
+  function isInk(d, j) { return d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2] < 100; }
+  function isGold(d, j) { return d[j * 4] === 255 && d[j * 4 + 1] === 201 && d[j * 4 + 2] === 60; }
+  var KEYBG = { background: 'solid', bgColor: '#ff00ff', pattern: 'none' };
+  /* the part as it sits on a Wojak: [{dx, dy, c}] around the middle of the skull's top row (dy < 0 = above the skull) */
+  /* the White Rabbit's ears as they sit on a Peepo or a Pepe, one bent and one wide and pink (Jake Dec 25 2026: "the bunny ear shape is better on the old versions").
+   * Kept as a drawing: lifted and scaled, the thin lines broke. a = shaded fur, b = white fur, c = pink */
+  var BUNNY = { big: ['.a......bbb.', 'aca....bcccb', 'accaa..bcccb', '.acaa..bcccb', '.acaa..bcccb', '.acca..bcccb', '..aa...bbbb.'], small: ['a...bb.', 'ca.bccb', 'aca.bcb', '.aa.bbb'] }, BUNNY_C = { a: [207, 202, 220], b: [246, 244, 250], c: [255, 158, 196] };
+  function bunnyEars(stage) { var G = stage <= 2 ? BUNNY.small : BUNNY.big, W = G[0].length, out = []; G.forEach(function (r, y) { for (var x = 0; x < W; x++) if (BUNNY_C[r[x]]) out.push({ dx: x - (W - 1) / 2, dy: y - G.length + 1, c: BUNNY_C[r[x]] }); }); return { px: out, w: W, fixed: true }; }
+  function topPiece(q, art, stage) { if (q.sp === 'rabbit' && q.part === 'ears') return bunnyEars(stage); var st = Math.min(4, Math.max(1, stage)), h = art.hybrid, base = PetCore.SPECIES.filter(function (s) { return s.id === 'wojak'; })[0]; if (!base) return null;
+    var mk = function (parts) { return V.hybridRender(Object.assign({}, art, KEYBG, { species: 'wojak', hybrid: { key: h.key, shape: 'wojak', color: h.color, featSp: h.featSp, roots: ['wojak'], feature: 'head', eyes: 'classic', fix: 1, parts: parts } }), { stage: st, frame: 0, gearOverride: {} }).data; };
+    var a = mk([]), b = mk([{ sp: q.sp, part: q.part }]), t = 32, l = 32, r = -1, x, y, j, out = [];
+    for (j = 0; j < 928; j++) if (!isMark(j) && !onKey(a, j) && !isInk(a, j)) { t = j >> 5; break; }
+    var sh = 0, hit = 1e9; for (y = 0; y < 7; y++) { var ms = 0; for (j = 480; j < 928; j++) if (b[j * 4] !== a[(j - y * 32) * 4] || b[j * 4 + 1] !== a[(j - y * 32) * 4 + 1]) ms++; if (ms < hit) { hit = ms; sh = y; } } /* a tall hat slides the whole Wojak down into the frame */
+    for (x = 0; x < 32; x++) { j = (t + 2) * 32 + x; if (!onKey(a, j) && !isInk(a, j)) { l = Math.min(l, x); r = Math.max(r, x); } } if (r < 0) return null;
+    for (j = 0; j < 928; j++) { if (isMark(j) || onKey(b, j)) continue; x = j & 31; y = (j >> 5) - sh; var i = y * 32 + x; if (i >= 0 && a[i * 4] === b[j * 4] && a[i * 4 + 1] === b[j * 4 + 1] && a[i * 4 + 2] === b[j * 4 + 2]) continue; if (y > 25 && sh) continue;
+      out.push({ dx: x - (l + r) / 2, dy: y - t, c: [b[j * 4], b[j * 4 + 1], b[j * 4 + 2]] }); }
+    return out.length ? { px: out, w: r - l + 1 } : null; }
+  function scalePiece(P, kx, ky) { var m = {}, l = 99, r = -99, t = 99, b = -99; P.forEach(function (p) { var X = Math.round(p.dx * 2); m[X + ',' + p.dy] = p.c; l = Math.min(l, X); r = Math.max(r, X); t = Math.min(t, p.dy); b = Math.max(b, p.dy); });
+    var W = (r - l) / 2 + 1, H = b - t + 1, w = Math.max(3, Math.round(W * kx)), n = Math.max(2, Math.round(H * ky)), out = [], mid = (l + r) / 4;
+    for (var y = 0; y < n; y++) for (var x = 0; x < w; x++) { var sx = l + 2 * Math.min(W - 1, Math.floor((x + 0.5) * W / w)), sy = t + Math.min(H - 1, Math.floor((y + 0.5) * H / n)), c = m[sx + ',' + sy]; if (c) out.push({ dx: mid * kx + x - (w - 1) / 2, dy: Math.round(b * ky) - n + 1 + y, c: c }); }
+    return out; }
+  /* where the head is on the bare body, what comes off it, which rows go */
+  function rowsOf(L) { var y = L.map(function (j) { return j >> 5; }), x = L.map(function (j) { return j & 31; }); return { t: Math.min.apply(null, y), b: Math.max.apply(null, y), l: Math.min.apply(null, x), r: Math.max.apply(null, x) }; }
+  /* the pet's own pixels in a see-through frame, without the gold Mythic rim, the hybrid mark and the headgear that comes off; s = this frame's bounce */
+  function bodyMask(d, off, eyeT, s) { var m = new Uint8Array(1024), g = [], j, x, a, b, n; for (j = 0; j < 928; j++) m[j] = !isMark(j) && !onKey(d, j) ? 1 : 0;
+    var rim = function (to) { var n = []; for (j = 0; j < to; j++) if (m[j] && isGold(d, j)) { x = j & 31; if (j < 32 || x === 0 || x === 31 || !m[j - 1] || !m[j + 1] || !m[j - 32] || (j < 896 && !m[j + 32])) n.push(j); } n.forEach(function (q) { m[q] = 0; }); g = g.concat(n); return n.length; };
+    rim(928); if (off.length) { off.forEach(function (q) { q += s * 32; if (q >= 0) m[q] = 0; }); /* its outline goes with it */
+      for (var again = 0; again < 4; again++) { rim((eyeT + s) * 32); for (j = 0; j < (eyeT + s) * 32; j++) if (m[j] && isInk(d, j)) { var on = false; for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) { n = j + a * 32 + b; if (n >= 0 && Math.abs((n & 31) - (j & 31)) <= 1 && m[n] && !isInk(d, n)) on = true; } if (!on) m[j] = 0; } } }
+    if (off.length) { var seen = {}; for (j = 0; j < (eyeT + s) * 32; j++) if (m[j] && !seen[j]) { var L = [j], low = 0; seen[j] = 1; for (var i = 0; i < L.length; i++) { low = Math.max(low, L[i] >> 5); for (a = -1; a <= 1; a++) for (b = -1; b <= 1; b++) { n = L[i] + a * 32 + b; if (n >= 0 && n < 928 && m[n] && !seen[n] && Math.abs((n & 31) - (L[i] & 31)) <= 1) { seen[n] = 1; L.push(n); } } } if (low < eyeT + s) L.forEach(function (q) { m[q] = 0; }); } } /* bits that hung on the headgear (the miner's lamp light) */
+    return { m: m, gold: g.length > 12 }; }
+  function headPlan(P, bare) { var B = bodyMask(bare, P.off, P.eye.t, 0).m, ec = Math.round((P.eye.l + P.eye.r) / 2), solid = function (x, y) { return x >= 0 && x < 32 && y >= 0 && y < 29 && B[y * 32 + x] && !isInk(bare, y * 32 + x); }, x, y, k;
+    var run = function (y) { var c = -1; for (var o = 0; o < 3 && c < 0; o++) { if (solid(ec - o, y)) c = ec - o; else if (solid(ec + o, y)) c = ec + o; } if (c < 0) return null; var l = c, r = c, gap = function (x) { return B[y * 32 + x] && x >= 0 && x < 32; }; while (gap(l - 1)) l--; while (gap(r + 1)) r++; while (!solid(l, y)) l++; while (!solid(r, y)) r--; return [l, r]; };
+    var top = P.eye.t; for (y = P.eye.t; y >= 0; y--) { var q = run(y); if (!q || q[1] - q[0] < 2) break; top = y; }
+    var cnt = {}, sk = null; P.skin.forEach(function (j) { if (!B[j] || isInk(bare, j)) return; var c = bare[j * 4] + ',' + bare[j * 4 + 1] + ',' + bare[j * 4 + 2]; cnt[c] = (cnt[c] || 0) + 1; if (!sk || cnt[c] > cnt[sk]) sk = c; });
+    P.dome = []; if (P.off.length) { var R0 = run(top) || [P.eye.l, P.eye.r]; for (k = 1; top > Math.max(1, P.eye.t - (P.stage > 1 ? 3 : 2)); k++) { top--; for (x = R0[0] + k; x <= R0[1] - k; x++) P.dome.push(top * 32 + x); if (R0[1] - R0[0] - 2 * k < 3) break; } }
+    var W = run(Math.min(P.eye.t, top + 2)) || [P.eye.l, P.eye.r]; P.top = top; P.cx = (W[0] + W[1]) / 2; P.w = W[1] - W[0] + 1; for (y = top; y <= P.eye.t; y++) { q = run(y); if (q) P.w = Math.max(P.w, Math.min(q[1] - q[0] + 1, P.eye.r - P.eye.l + 8)); }
+    var tall = function (i) { return Math.min(1, P.fit[i]); }, inkC = function (p) { return p.c[0] + p.c[1] + p.c[2] < 100; };
+    if (P.perch) P.piece = P.piece.map(function (q) { /* ears stand full size on the helmet, moved together between its horns: its dome stays in sight */
+      var L = q.px.filter(function (p) { return !inkC(p); }), side = function (g) { return L.filter(function (p) { return p.dx * g > 0; }); }, a = side(-1), b = side(1); if (!a.length || !b.length) return q;
+      var ends = function (A, g) { var v = A.map(function (p) { return p.dx * g; }), w = A.map(function (p) { return p.dy; }); return { i: Math.min.apply(null, v), o: Math.max.apply(null, v), b: Math.max.apply(null, w) }; }, A = ends(a, -1), B = ends(b, 1);
+      var half = (P.eye.r - P.eye.l + 3) / 2, move = function (e) { return Math.max(0, Math.min(e.i - 1, Math.ceil(e.o - half))); }, ma = move(A), mb = move(B);
+      return { w: P.w, fixed: q.fixed, px: a.map(function (p) { return { dx: p.dx + ma, dy: p.dy - A.b + 1, c: p.c }; }).concat(b.map(function (p) { return { dx: p.dx - mb, dy: p.dy - B.b + 1, c: p.c }; })) }; });
+    P.fit = P.piece.map(function (q) { return q.fixed ? 1 : Math.max(0.55, Math.min(1.25, P.w / q.w)); });
+    var up = 0; P.piece.forEach(function (q, i) { var low = 0, half = (P.eye.r - P.eye.l) / 2 + 1; q.px.forEach(function (p) { if (Math.abs(p.dx * P.fit[i] + P.cx - (P.eye.l + P.eye.r) / 2) <= half) low = Math.max(low, Math.round(p.dy * tall(i))); });
+      q.lift = Math.max(0, low - Math.max(0, P.eye.t - 2 - top)); /* the brim stops above the eyes */ q.px.forEach(function (p) { up = Math.max(up, Math.round(-p.dy * tall(i)) + q.lift); }); });
+    var H = 28 - top, lack = up + 1 - top, max = Math.round(H * 0.2), cost = []; P.drop = [];
+    for (y = top + 1; y < 27; y++) { if (y >= P.eye.t - 1 && y <= P.mouthB + 1) continue; var n = 0; for (x = 0; x < 32; x++) { var j = y * 32 + x, u = j - 32; if (B[j] !== B[u] || (B[j] && (bare[j * 4] !== bare[u * 4] || bare[j * 4 + 1] !== bare[u * 4 + 1]))) n++; } cost.push([n, y]); }
+    cost.sort(function (a, b) { return a[0] - b[0] || b[1] - a[1]; }); [1, 0].forEach(function (gap) { cost.forEach(function (c) { if (P.drop.length >= Math.min(lack, max) || P.drop.indexOf(c[1]) >= 0) return; if (gap && (P.drop.indexOf(c[1] - 1) >= 0 || P.drop.indexOf(c[1] + 1) >= 0)) return; P.drop.push(c[1]); }); });
+    var room = top + P.drop.length - 1, ky = up > room ? Math.max(0.6, room / up) : 1; P.sink = Math.max(0, Math.round(up * ky) - room);
+    P.px = []; P.piece.forEach(function (q, i) { P.px = P.px.concat(scalePiece(q.px, P.fit[i] * (ky < 1 ? Math.max(0.8, ky) : 1), tall(i) * ky).map(function (p) { return { dx: p.dx, dy: p.dy - Math.round(q.lift * ky), c: p.c }; })); }); return P; }
+  function topPlan(art, stage) { var h = art.hybrid, tops = topParts(art), S = h.shape, k = picKey([art.traits, art.eyes, h, stage]), got = topMemo.get(k); if (got !== undefined) return got;
+    var a0 = Object.assign({}, art, KEYBG, { eyes: 'classic' }), keep = TOPFIT_KEEP[S] || (S === 'viking' && tops.every(function (q) { return q.part === 'ears'; })); /* every Viking hybrid keeps his horned helmet (Jake Dec 2 2026): ears stand on it, only another hat or crown takes its place (Loozali #393324) */
+    var rest = (h.parts || []).filter(function (q) { return (V.partDef(q.sp, q.part) || {}).kind !== 'top'; }), parts = S !== 'viking' || keep ? rest : rest.concat([{ sp: tops[0].sp, part: tops[0].part, bald: 1 }]);
+    var ears = S === 'rabbit' && tops.every(function (q) { return !(V.partDef(q.sp, q.part) || {}).pair; }); /* a White Rabbit under a hat keeps his long ears, in front of it */
+    var hy = Object.assign({}, h, { roots: [S], parts: ears ? rest : parts }), plan = null, bare = V.hybridRender(Object.assign({}, a0, { hybrid: Object.assign({}, hy, { eyes: 'classic', color: S, featSp: undefined, parts: S === 'viking' && !keep ? [parts[parts.length - 1]] : [] }) }), { stage: stage, frame: 0 }).data;
+    var F = spriteFace(S, stage, 0), own = [], kr = null; if (!keep) { try { kr = V._keyedRender(S, a0, { stage: stage, frame: 0 }); } catch (e) {} own = (kr && ((kr.parts && kr.parts.top) || kr.top)) || []; }
+    var piece = tops.map(function (q) { return topPiece(q, art, stage); }).filter(Boolean);
+    var eyes = F ? Object.keys(F.eye).map(Number) : [];
+    if (eyes.length && piece.length) { var E = rowsOf(eyes), fit = 0, best = -1, dy; /* the rules may slide a tall pet a row or two down into the frame */
+      for (dy = 0; dy <= 3; dy++) { var sc = 0; Object.keys(F.sil).forEach(function (q) { var j = +q + dy * 32; if (j < 928 && !onKey(bare, j)) sc++; }); if (sc > best) { best = sc; fit = dy; } }
+      var face = E.t; for (dy = E.t; dy >= 0; dy--) { var sn = 0; for (var fx = E.l; fx <= E.r; fx++) if (F.skin[dy * 32 + fx]) sn++; if (sn >= (E.r - E.l + 1) * 0.4) face = dy; } /* the first row of face: white brows or coal brows share a hat's letters */
+      plan = headPlan({ hy: hy, ears: ears, perch: keep && S === 'viking', off: own.filter(function (q) { return (q >> 5) < face; }).map(function (q) { return q + fit * 32; }), eye: { t: E.t + fit, b: E.b + fit, l: E.l, r: E.r }, mouthB: F.mouth.length ? rowsOf(F.mouth).b + fit : E.b + fit + 2, skin: Object.keys(F.skin).map(function (q) { return +q + fit * 32; }), piece: piece, stage: stage }, bare); }
+    if (topMemo.size > 300) topMemo.clear(); topMemo.set(k, plan); return plan; }
+  function framesWithB(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid, P = null;
+    if (h && stage > 0 && !topBusy && TOPFIT[h.shape] && V.partDef && SPX.get(h.shape) && window[(SPX.get(h.shape).sprite || {}).g] && topParts(art).length) { topBusy = true; try { P = topPlan(art, stage); } finally { topBusy = false; } }
+    if (!P) return framesWithBeard(art, stage, itemIds, extraOv, cap, baseGo);
+    var a = Object.assign({}, art, { hybrid: P.hy }), worn = (itemIds && itemIds.length) || (extraOv && extraOv.length), k = Object.assign({}, a, KEYBG, { eyes: 'classic' });
+    var real = framesWithBeard(a, stage, itemIds, extraOv, cap, baseGo), bare = framesWithBeard(k, stage, [], [], cap, null), full = worn ? framesWithBeard(k, stage, itemIds, extraOv, cap, baseGo) : bare, d0 = bare[0].data;
+    return real.map(function (img, f) { if ((img.width || 32) !== 32) return img; var b = bare[f % bare.length].data, g = full[f % full.length].data, s = 0, best = 1e9, j, x, y, o;
+      for (o = -2; o <= 2; o++) { var miss = Math.abs(o) * 0.1; for (j = 0; j < (P.eye.b + 3) * 32; j++) { var n = j + o * 32; if (isMark(j) || n < 0 || isMark(n)) continue; if (b[n * 4] !== d0[j * 4] || b[n * 4 + 1] !== d0[j * 4 + 1]) miss++; } if (miss < best) { best = miss; s = o; } }
+      var M0 = bodyMask(b, P.ears ? [] : P.off, P.eye.t, s), M = M0.m, src = img.data, out = new Uint8ClampedArray(src), lay = new Uint8Array(1024), any = function (j) { return !onKey(b, j) || !onKey(g, j); };
+      var put = function (j, c, i, v) { out[j * 4] = c[i]; out[j * 4 + 1] = c[i + 1]; out[j * 4 + 2] = c[i + 2]; out[j * 4 + 3] = 255; lay[j] = v; };
+      for (j = 0; j < 928; j++) if (any(j)) for (o = 1; o < 32; o++) { x = j & 31; var L = x - o >= 0 && !any(j - o) ? j - o : x + o < 32 && !any(j + o) ? j + o : -1; if (L >= 0) { put(j, src, L * 4, 0); break; } } /* the background without the pet */
+      var from = [], sy = 28, dropAt = {}; P.drop.forEach(function (r) { dropAt[r + s] = 1; }); for (y = 28; y >= 0; y--) { while (sy >= 0 && dropAt[sy]) sy--; from[y] = sy--; }
+      var down = function (r) { for (var t = 28; t >= 0; t--) if (from[t] === r) return t; return -1; };
+      for (y = 0; y < 29; y++) if (from[y] >= 0) for (x = 0; x < 32; x++) { var q = from[y] * 32 + x; if (M[q]) put(y * 32 + x, src, q * 4, 1); }
+      var skc = '', cnt = {}, bc = 0; P.skin.forEach(function (q) { q += s * 32; if (q < 0 || q >= 928 || !M[q] || isInk(b, q)) return; var c = src[q * 4] + ',' + src[q * 4 + 1] + ',' + src[q * 4 + 2]; cnt[c] = (cnt[c] || 0) + 1; if (cnt[c] > bc) { bc = cnt[c]; skc = c; } });
+      var up = s + P.drop.length, front = {}; if (P.ears) P.off.forEach(function (q) { [q, q - 1, q + 1, q - 32].forEach(function (n) { if (n + s * 32 >= 0 && M[n + s * 32]) front[n + up * 32] = 1; }); }); if (skc) { var skn = skc.split(',').map(Number); P.dome.forEach(function (q) { q += up * 32; if (q >= 0 && q < 928) put(q, skn, 0, 1); }); }
+      var et = down(P.eye.t + s), eb = down(P.eye.b + s), topY = P.top + up + P.sink; if (topY < 1) topY = 1;
+      P.px.forEach(function (p) { x = Math.round(P.cx + p.dx); y = topY + p.dy; if (x < 1 || x > 30 || y < 0 || y > 27) return; if (y >= et && y <= eb + 1 && x >= P.eye.l - 1 && x <= P.eye.r + 1) return; if (front[y * 32 + x]) return; put(y * 32 + x, p.c, 0, 2); });
+      var edge = function (test, c, v) { var A = []; for (var j = 0; j < 928; j++) { if (lay[j]) continue; var x = j & 31; if ((x > 0 && test(j - 1)) || (x < 31 && test(j + 1)) || (j > 31 && test(j - 32)) || (j < 896 && test(j + 32))) A.push(j); } A.forEach(function (j) { put(j, c, 0, v); }); };
+      edge(function (j) { return (lay[j] === 1 || lay[j] === 2) && !isInk(out, j); }, [26, 16, 32], 3); if (M0.gold) { var sea = new Uint8Array(1024), Q = [896, 927]; sea[896] = sea[927] = 1; /* from both sides: tall ears touch the top edge */ while (Q.length) { q = Q.pop(); [q - 1, q + 1, q - 32, q + 32].forEach(function (n) { if (n >= 0 && n < 928 && !sea[n] && !lay[n] && Math.abs((n & 31) - (q & 31)) <= 1) { sea[n] = 1; Q.push(n); } }); } /* the rim goes round the outside only, not into the gap between two ears */
+        for (j = 0; j < 928; j++) if (!lay[j] && !sea[j]) lay[j] = 7; edge(function (j) { return lay[j] > 0 && lay[j] < 4; }, [255, 201, 60], 4); }
+      if (worn) for (y = 0; y < 29; y++) if (from[y] >= 0) for (x = 0; x < 32; x++) { q = from[y] * 32 + x; if (!isMark(q) && !onKey(g, q) && (g[q * 4] !== b[q * 4] || g[q * 4 + 1] !== b[q * 4 + 1] || g[q * 4 + 2] !== b[q * 4 + 2])) put(y * 32 + x, src, q * 4, 5); }
+      for (j = 0; j < 160; j++) if (isMark(j)) put(j, src, j * 4, 6);
+      return Object.assign({}, img, { data: out }); }); }
+  function framesWithBeard(art, stage, itemIds, extraOv, cap, baseGo) { var h = art && art.hybrid, who = spriteBeardWho(art, stage); /* a beard part on a sprite body, fitted to the sprite's own face */
     if (!who) return framesWithB0(art, stage, itemIds, extraOv, cap, baseGo);
     var a2 = who !== 'viking' ? art : Object.assign({}, art, { hybrid: Object.assign({}, h, { parts: h.parts.filter(function (q) { return !(q.sp === 'viking' && q.part === 'beard'); }) }) }); /* the rules' Viking wedge left out */
     var fr = framesWithB0(a2, stage, itemIds, extraOv, cap, baseGo), bare = (itemIds && itemIds.length) || (extraOv && extraOv.length) ? framesWithB0(a2, stage, [], [], cap, null) : null;
