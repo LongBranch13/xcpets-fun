@@ -11,11 +11,12 @@
  *     and the gate(s) its function reads. Each must be called straight from the block loop or the tip sweeps, or from a function
  *     listed in VIA with a reason (never from inside a per-world memory's first-pass branch).
  *  2. Every new WeakMap / WeakSet in the rules (per-world memory that a resume does not carry) must be listed in CACHES with a reason.
- *  3. Live chain: every one-time gate moved to tip + 2. A full replay to tip + 3 (one world swept all along, in a child process)
- *     must equal a checkpoint at the tip resumed to tip + 3 (a new world object, as a page or the server resumes).
+ *  3. Live chain: every one-time gate moved to tip + 2. The world swept all along to tip + 3 must equal
+ *     a copy of it taken after the last burn and resumed to tip + 3 (a new world object, as a page or the server resumes). Dec 25 2026: both come
+ *     from one replay; two whole replays side by side had grown to 380-540 s on CI and hit the 600 s limit.
  *   node --max-old-space-size=9000 tools/resume-once-test.js [--boot FILE] [--static] */
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), { spawn } = require('child_process');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.resolve(__dirname, '..'), A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; return !!c; };
 const SRC = fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8'), L = SRC.split('\n');
@@ -95,22 +96,13 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 for (let b = tip; b <= END; b++) if (!hashes[b]) hashes[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0');
 const opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 
-if (process.env.XP_RESUME_ONCE_CHILD) { /* the world swept all along */
-  const w = V.replay(rows, hashes, [], opts(END));
-  console.log('REF ' + JSON.stringify({ h: stateHash(w) })); process.exit(0);
-}
 ok(edit.n === moved.length, moved.length + ' one-time gates moved to ' + G + ' (tip ' + tip + '): ' + moved.map(g => g.replace(/^ACTIVATE_|_BLOCK$/g, '')).join(', '));
-const ref = new Promise(res => {
-  const c = spawn(process.execPath, [process.execArgv.find(a => /max-old-space/.test(a)) || '--max-old-space-size=9000', __filename, '--boot', bootF], { env: Object.assign({}, process.env, { XP_RESUME_ONCE_CHILD: '1' }), stdio: ['ignore', 'pipe', 'inherit'] });
-  let out = ''; c.stdout.on('data', d => { out += d; });
-  c.on('exit', code => { const m = /REF (\{.*\})\s*$/.exec(out); let got = null; try { got = m && JSON.parse(m[1]); } catch (e) { } res(code === 0 && got ? got.h : null); });
-});
-V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
-const wr = V.replay(rows, hashes, [], Object.assign(opts(END), { _forkUse: tip }));
+/* One replay of the chain gives both worlds. No burn is above the tip, so the block loop does the same work whether it is asked for the tip or END; the
+ * checkpoint is a copy taken after that loop and before the END sweeps (_forkSave), and the replayed world itself goes on through those sweeps. */
+let hf;
+{ const wf = V.replay(rows, hashes, [], Object.assign(opts(END), { _forkSave: true })); hf = stateHash(wf); } /* the world swept all along, with its per-world memory */
+const wr = V.replay(rows, hashes, [], Object.assign(opts(END), { _forkUse: END })); /* a new world object, without it */
 const hr = stateHash(wr);
 ok(wr.foilHome === G && wr.cem && wr.cem.mg && wr.cem.mg.oneSeatOff === G && wr.refundDone === G, 'the resumed world ran the one-time actions at ' + G + ' (foilHome ' + wr.foilHome + ', oneSeatOff ' + (wr.cem && wr.cem.mg && wr.cem.mg.oneSeatOff) + ', refund ' + wr.refundDone + ')');
-ref.then(hf => {
-  ok(!!hf, 'full replay (child) finished');
-  ok(hf === hr, 'resumed at the tip == swept all along, every one-time gate at ' + G + ' (' + String(hf).slice(0, 12) + ' / ' + hr.slice(0, 12) + ')');
-  console.log(fails ? fails + ' failed' : 'all ok'); process.exit(fails ? 1 : 0);
-});
+ok(hf === hr, 'resumed at the tip == swept all along, every one-time gate at ' + G + ' (' + String(hf).slice(0, 12) + ' / ' + hr.slice(0, 12) + ')');
+console.log(fails ? fails + ' failed' : 'all ok'); process.exit(fails ? 1 : 0);
