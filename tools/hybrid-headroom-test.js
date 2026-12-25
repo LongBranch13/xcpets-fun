@@ -22,6 +22,9 @@ for (const b of BODIES) for (const [sp, part] of TOPS) { if (sp === b) continue;
   ok(blink <= was + 50, id + ': the blink frame is another picture (' + blink + ' pixels, ' + was + ' without the part)');
   /* the eyes: whatever the blink closes on the bare pet still blinks with the part on */
   if (was >= 4) ok(blink >= Math.min(3, was * 0.4), id + ': the eyes are covered'); } }
+/* a Viking body keeps his horned helmet under another pet's ears (Loozali #393324: bonus Bobo ears took it off); another hat still takes its place */
+[2, 3, 4, 5].forEach(st => { const fr = parts => R.framesWith(mk('viking', 'greypepe', parts), st, [], [])[0].data, B = fr([]), steel = d => { let k = 0; for (let j = 0; j < 480; j++) if (!mark(j) && d[j * 4] === B[j * 4] && d[j * 4 + 1] === B[j * 4 + 1] && d[j * 4 + 2] === B[j * 4 + 2] && !(d[j * 4] === 255 && d[j * 4 + 1] === 0)) k++; return k; }, all = steel(B);
+  [['bobo', 'ears'], ['rabbit', 'ears'], ['doge', 'ears']].forEach(([sp, part]) => { const d = fr([{ sp, part }]); ok(steel(d) > all * 0.5, 'viking + ' + sp + ' ears @' + st + ': the horned helmet is gone (' + steel(d) + ' of ' + all + ')'); ok(steel(d) < all || px(d) > px(B), 'viking + ' + sp + ' ears @' + st + ': the ears do not show'); }); });
 /* Hybrids page: the plans are what a pet bred today gets, and a real pet's own plan wins */
 const e = V.castHybrids({ pets: [{ species: V.hybridKey('yeti', 'viking') }] })[0];
 e.builds.forEach(p => { ok(p.fix && Array.isArray(p.parts), 'Hybrids page: ' + e.name + ' ' + p.shape + ' has a current plan'); const a = Object.assign(art(p.shape, p.color, []), KEY); a.hybrid = p; ok(px(R.framesWith(a, 3, [], [])[0].data) > 300, 'Hybrids page: ' + e.name + ' ' + p.shape + ' has a body'); });

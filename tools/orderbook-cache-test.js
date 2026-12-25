@@ -121,7 +121,8 @@ async function browser() {
     await page.goto('http://127.0.0.1:' + PORT + '/shop.html?sync=' + encodeURIComponent('https://node.xcpets.fun'), { waitUntil: 'domcontentloaded', timeout: 60000 });
     /* The text is taken in the same tick the wait sees it: #shop is rebuilt when the world refreshes, and reading it a moment
      * later twice caught it blank on CI ("order book rendered:" with nothing after it). */
-    const got = await page.waitForFunction(() => { const s = document.getElementById('shop'); const t = s ? s.innerText : ''; return t.trim() && !/Reading the order book/.test(t) ? t : false; }, null, { timeout: 240000 });
+    /* A PR that touches a rules file has no published world yet, so this page replays the whole chain itself (~4 min on a busy CI machine, Dec 25 2026: 240 s was too short). */
+    const got = await page.waitForFunction(() => { const s = document.getElementById('shop'); const t = s ? s.innerText : ''; return t.trim() && !/Reading the order book/.test(t) ? t : false; }, null, { timeout: 480000 });
     const book = String(await got.jsonValue());
     ok(!/Could not read the order book/.test(book), 'order book has no read error');
     ok(/binder|Buy|No pets match|empty/i.test(book) && !/Could not read/.test(book), 'order book rendered: ' + book.replace(/\s+/g, ' ').slice(0, 220));
