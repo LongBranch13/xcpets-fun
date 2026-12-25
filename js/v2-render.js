@@ -1301,7 +1301,11 @@
   function isGold(d, j) { return d[j * 4] === 255 && d[j * 4 + 1] === 201 && d[j * 4 + 2] === 60; }
   var KEYBG = { background: 'solid', bgColor: '#ff00ff', pattern: 'none' };
   /* the part as it sits on a Wojak: [{dx, dy, c}] around the middle of the skull's top row (dy < 0 = above the skull) */
-  function topPiece(q, art, stage) { var st = Math.min(4, Math.max(1, stage)), h = art.hybrid, base = PetCore.SPECIES.filter(function (s) { return s.id === 'wojak'; })[0]; if (!base) return null;
+  /* the White Rabbit's ears as they sit on a Peepo or a Pepe, one bent and one wide and pink (Jake Dec 25 2026: "the bunny ear shape is better on the old versions").
+   * Kept as a drawing: lifted and scaled, the thin lines broke. a = shaded fur, b = white fur, c = pink */
+  var BUNNY = { big: ['.a......bbb.', 'aca....bcccb', 'accaa..bcccb', '.acaa..bcccb', '.acaa..bcccb', '.acca..bcccb', '..aa...bbbb.'], small: ['a...bb.', 'ca.bccb', 'aca.bcb', '.aa.bbb'] }, BUNNY_C = { a: [207, 202, 220], b: [246, 244, 250], c: [255, 158, 196] };
+  function bunnyEars(stage) { var G = stage <= 2 ? BUNNY.small : BUNNY.big, W = G[0].length, out = []; G.forEach(function (r, y) { for (var x = 0; x < W; x++) if (BUNNY_C[r[x]]) out.push({ dx: x - (W - 1) / 2, dy: y - G.length + 1, c: BUNNY_C[r[x]] }); }); return { px: out, w: W, fixed: true }; }
+  function topPiece(q, art, stage) { if (q.sp === 'rabbit' && q.part === 'ears') return bunnyEars(stage); var st = Math.min(4, Math.max(1, stage)), h = art.hybrid, base = PetCore.SPECIES.filter(function (s) { return s.id === 'wojak'; })[0]; if (!base) return null;
     var mk = function (parts) { return V.hybridRender(Object.assign({}, art, KEYBG, { species: 'wojak', hybrid: { key: h.key, shape: 'wojak', color: h.color, featSp: h.featSp, roots: ['wojak'], feature: 'head', eyes: 'classic', fix: 1, parts: parts } }), { stage: st, frame: 0, gearOverride: {} }).data; };
     var a = mk([]), b = mk([{ sp: q.sp, part: q.part }]), t = 32, l = 32, r = -1, x, y, j, out = [];
     for (j = 0; j < 928; j++) if (!isMark(j) && !onKey(a, j) && !isInk(a, j)) { t = j >> 5; break; }
@@ -1334,8 +1338,8 @@
       var L = q.px.filter(function (p) { return !inkC(p); }), side = function (g) { return L.filter(function (p) { return p.dx * g > 0; }); }, a = side(-1), b = side(1); if (!a.length || !b.length) return q;
       var ends = function (A, g) { var v = A.map(function (p) { return p.dx * g; }), w = A.map(function (p) { return p.dy; }); return { i: Math.min.apply(null, v), o: Math.max.apply(null, v), b: Math.max.apply(null, w) }; }, A = ends(a, -1), B = ends(b, 1);
       var half = (P.eye.r - P.eye.l + 3) / 2, move = function (e) { return Math.max(0, Math.min(e.i - 1, Math.ceil(e.o - half))); }, ma = move(A), mb = move(B);
-      return { w: P.w, px: a.map(function (p) { return { dx: p.dx + ma, dy: p.dy - A.b + 1, c: p.c }; }).concat(b.map(function (p) { return { dx: p.dx - mb, dy: p.dy - B.b + 1, c: p.c }; })) }; });
-    P.fit = P.piece.map(function (q) { return Math.max(0.55, Math.min(1.25, P.w / q.w)); });
+      return { w: P.w, fixed: q.fixed, px: a.map(function (p) { return { dx: p.dx + ma, dy: p.dy - A.b + 1, c: p.c }; }).concat(b.map(function (p) { return { dx: p.dx - mb, dy: p.dy - B.b + 1, c: p.c }; })) }; });
+    P.fit = P.piece.map(function (q) { return q.fixed ? 1 : Math.max(0.55, Math.min(1.25, P.w / q.w)); });
     var up = 0; P.piece.forEach(function (q, i) { var low = 0, half = (P.eye.r - P.eye.l) / 2 + 1; q.px.forEach(function (p) { if (Math.abs(p.dx * P.fit[i] + P.cx - (P.eye.l + P.eye.r) / 2) <= half) low = Math.max(low, Math.round(p.dy * tall(i))); });
       q.lift = Math.max(0, low - Math.max(0, P.eye.t - 2 - top)); /* the brim stops above the eyes */ q.px.forEach(function (p) { up = Math.max(up, Math.round(-p.dy * tall(i)) + q.lift); }); });
     var H = 28 - top, lack = up + 1 - top, max = Math.round(H * 0.2), cost = []; P.drop = [];
@@ -1374,7 +1378,7 @@
       var et = down(P.eye.t + s), eb = down(P.eye.b + s), topY = P.top + up + P.sink; if (topY < 1) topY = 1;
       P.px.forEach(function (p) { x = Math.round(P.cx + p.dx); y = topY + p.dy; if (x < 1 || x > 30 || y < 0 || y > 27) return; if (y >= et && y <= eb + 1 && x >= P.eye.l - 1 && x <= P.eye.r + 1) return; if (front[y * 32 + x]) return; put(y * 32 + x, p.c, 0, 2); });
       var edge = function (test, c, v) { var A = []; for (var j = 0; j < 928; j++) { if (lay[j]) continue; var x = j & 31; if ((x > 0 && test(j - 1)) || (x < 31 && test(j + 1)) || (j > 31 && test(j - 32)) || (j < 896 && test(j + 32))) A.push(j); } A.forEach(function (j) { put(j, c, 0, v); }); };
-      edge(function (j) { return (lay[j] === 1 || lay[j] === 2) && !isInk(out, j); }, [26, 16, 32], 3); if (M0.gold) { var sea = new Uint8Array(1024), Q = [896]; sea[896] = 1; while (Q.length) { q = Q.pop(); [q - 1, q + 1, q - 32, q + 32].forEach(function (n) { if (n >= 0 && n < 928 && !sea[n] && !lay[n] && Math.abs((n & 31) - (q & 31)) <= 1) { sea[n] = 1; Q.push(n); } }); } /* the rim goes round the outside only, not into the gap between two ears */
+      edge(function (j) { return (lay[j] === 1 || lay[j] === 2) && !isInk(out, j); }, [26, 16, 32], 3); if (M0.gold) { var sea = new Uint8Array(1024), Q = [896, 927]; sea[896] = sea[927] = 1; /* from both sides: tall ears touch the top edge */ while (Q.length) { q = Q.pop(); [q - 1, q + 1, q - 32, q + 32].forEach(function (n) { if (n >= 0 && n < 928 && !sea[n] && !lay[n] && Math.abs((n & 31) - (q & 31)) <= 1) { sea[n] = 1; Q.push(n); } }); } /* the rim goes round the outside only, not into the gap between two ears */
         for (j = 0; j < 928; j++) if (!lay[j] && !sea[j]) lay[j] = 7; edge(function (j) { return lay[j] > 0 && lay[j] < 4; }, [255, 201, 60], 4); }
       if (worn) for (y = 0; y < 29; y++) if (from[y] >= 0) for (x = 0; x < 32; x++) { q = from[y] * 32 + x; if (!isMark(q) && !onKey(g, q) && (g[q * 4] !== b[q * 4] || g[q * 4 + 1] !== b[q * 4 + 1] || g[q * 4 + 2] !== b[q * 4 + 2])) put(y * 32 + x, src, q * 4, 5); }
       for (j = 0; j < 160; j++) if (isMark(j)) put(j, src, j * 4, 6);
