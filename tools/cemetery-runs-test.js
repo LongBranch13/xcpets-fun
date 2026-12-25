@@ -32,15 +32,21 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 const GATE0 = V.cemRunsGate(); ok(GATE0 == null || Number.isInteger(GATE0), 'gate in the code is null or a block (' + GATE0 + ', snapshot tip ' + tip + '; the live chain may already be past it)');
 const canon = v => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined && typeof v[k] !== 'function').map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}' : JSON.stringify(v);
 const sig = w => canon({ pets: w.pets, items: w.items, log: w.log.map(x => [x.block, x.tx, x.kind, x.msg]) });
-V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), s0 = sig(w0); w0 = null;
-/* Dec 2 2026: still 420-600 s on CI with the fork (timed out on PR 420), so the gate-null = gate-at-tip+1 proof (the second full
- * replay, about a third of the time) runs in tools/cemetery-runs-full-test.js (--full), like dip / pantry; here the gated world
- * branches off the checkpoint. */
 const FULL = A.includes('--full');
-V._setCemRunsActivation(nb); const w = FULL ? V.replay(rows, hashes, [], opts(tip)) : V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkUse: tip }));
-if (FULL) ok(sig(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): same replay with the gate null and with the gate at tip + 1');
-if (FULL) { V._setCemRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok') + '  (full replay proof only; the scenarios run in cemetery-runs-test.js)'); process.exit(fails ? 1 : 0); }
-else ok(w.tip === tip || w.pets.length > 0, 'live world (' + rows.length + ' burns, tip ' + tip + ') with the gate at tip + 1, branched off the checkpoint (full proof: cemetery-runs-full-test.js)');
+/* --full: the gate-null = gate-ahead-of-the-tip proof, two whole replays from the first burn to a fixed past block above the real gate (974,003).
+ * To the live tip they grew with every block, 467 to 601 s on CI (Dec 25 2026), and new blocks add nothing: the gate stays ahead of every burn. */
+if (FULL) {
+  const CUT = Math.min(978830, tip), old = rows.filter(r => r.block_index <= CUT); /* fixture-ok: fixed past block */
+  V._setCemRunsActivation(null); const s0 = sig(V.replay(old, hashes, [], opts(CUT)));
+  V._setCemRunsActivation(CUT + 1); const s1 = sig(V.replay(old, hashes, [], opts(CUT)));
+  ok(s0 === s1, 'real chain to block ' + CUT + ' (' + old.length + ' burns): same replay with the gate null and with the gate at the next block');
+  V._setCemRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok') + '  (full replay proof only; the scenarios run in cemetery-runs-test.js)'); process.exit(fails ? 1 : 0);
+}
+V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* Dec 2 2026: the gate-null = gate-at-tip+1 proof runs in tools/cemetery-runs-full-test.js (--full, above), like dip / pantry; here the gated
+ * world branches off the checkpoint. */
+V._setCemRunsActivation(nb); const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkUse: tip }));
+ok(w.tip === tip || w.pets.length > 0, 'live world (' + rows.length + ' burns, tip ' + tip + ') with the gate at tip + 1, branched off the checkpoint (full proof: cemetery-runs-full-test.js)');
 ok(V.cemOn(nb), 'cemetery loop is on at tip + 1');
 /* 2. burns needed: list form (what the altar / zombie picker sends today) vs runs */
 function listBurns(kind, id, ids) { let n = 0, cur = []; ids.slice().sort((a, c) => a - c).forEach(x => { const t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind, id, t, nb).ok) cur = t; else { n++; cur = [x]; } }); return n + (cur.length ? 1 : 0); }
