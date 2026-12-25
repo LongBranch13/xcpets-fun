@@ -58,6 +58,7 @@
     for (x = x0; x <= x1; x++) { if (x < 0 || x >= N) continue; var end = x === x0 || x === x1; for (y = gy; y <= gy + 1 && y < N; y++) { if (m && m[y * N + x]) continue;
       setPx(o, x, y, end ? ((x + y) % 2 ? RUG.fringe : RUG.fr2) : y === gy ? ((x - x0) % 3 === 1 ? RUG.gold : RUG.red) : ((x - x0) % 2 ? RUG.blue : RUG.dred)); } } }
   /* the 16-frame plan: base idle frame, rotation (0 / 90 / 180), lift off the ground, rug shift (null = gone), extras */
+  /** @type {Array<Array<any>>} */
   var RUG_SEQ = [[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0], [3, 0, 0, 0], [0, 0, 0, 0], [1, 0, 0, 0],
     [0, 90, 3, 6, 'whoosh'], [0, 180, 7, 22], [0, 180, 2, null], [0, 180, 0, null, 'dust'], [0, 180, 0, null, 'stars0'], [0, 180, 0, null, 'stars1'], [0, 180, 0, null, 'stars2'],
     [0, 90, 1, null], [0, 0, 0, -9], [3, 0, 0, -3]];
