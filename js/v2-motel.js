@@ -133,7 +133,7 @@
       var gold = /hybrid/i.test(q[0]) || (od.hyb > 0 && i === 0 && od.sp.length === 3); for (var j = 0; j < k; j++) out.push({ c: gold ? '#ffd700' : duckCol(q[0], i), gold: gold, lab: q[0] }); }); return out; }
   function lounge(w, ME, tip) { var R = window.V2Rules, U = window.V2UI; if (!R || !ME || !U || !U.mine || !R.breedable) return [];
     var b = (tip || w.tip || 0) + 1, out = []; try { U.mine(w).forEach(function (p) { if (p.released || p.dead || p.lastBreed == null) return; var why = R.breedable(p, b); if (!why || !/cooldown/.test(why)) return;
-      var cool = R.mgBreedCool ? R.mgBreedCool(p) : R.BREED_COOLDOWN, left = Math.max(0, R.span ? cool - R.span(b, p.lastBreed) : p.lastBreed + cool - b); if (left > 0) out.push({ p: p, left: left }); }); } catch (e) { return []; }
+      var cool = R.mgBreedCool ? R.mgBreedCool(p, b) : R.BREED_COOLDOWN, left = Math.max(0, R.span ? cool - R.span(b, p.lastBreed) : p.lastBreed + cool - b); if (left > 0) out.push({ p: p, left: left }); }); } catch (e) { return []; }
     return out.sort(function (a, c) { return a.left - c.left; }); }
   var POOL_DEMO = typeof location !== 'undefined' && /[?&]pooldemo=1\b/.test(location.search); /* previews only: fake odds + the first pets in the world as loungers */
   function pool(x, t, rm) { if (POOL_DEMO && !(S.A && S.B)) demoPool(); var P = POOL, D = (S.A && S.B) || S.demoOd ? ducks(S.od || S.demoOd) : [], L = (S.lounge || []).slice(0, D.length ? 2 : 3), i;

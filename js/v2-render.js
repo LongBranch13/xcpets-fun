@@ -2547,7 +2547,7 @@
       out.push('<b>Bred with:</b> ' + groups.length + ' partner' + (groups.length === 1 ? '' : 's') + ', ' + nKids + ' ' + (nKids === 1 ? 'child' : 'children') + '<div class="fbred">' + gh +
         (nKids > FAM_SHOW ? '<button type="button" class="fbtoggle" onclick="this.parentNode.classList.toggle(\'open\')"><span class="fbmore">Show all ' + nKids + ' children ▾</span><span class="fbfew">Show fewer ▴</span></button>' : '') + '</div>'); }
     if (p.carried && p.carried.length) out.push('<b>Carries:</b> ' + p.carried.map(function (c) { return esc(V2 && V2.speciesLabel ? V2.speciesLabel(c.species) : c.species) + ' traits from ' + L(c.from) + ' <span class="muted">(' + esc(String(c.stat).toUpperCase()) + ' ' + c.value + ' floor for its future children)</span>'; }).join(' · '));
-    var cdCool = V2 && (V2.mgBreedCool ? V2.mgBreedCool(p) : V2.BREED_COOLDOWN), cdLeft = V2 && p.lastBreed != null && tip != null ? cdCool - (V2.span ? V2.span(tip, p.lastBreed) : (tip - p.lastBreed)) : 0;
+    var cdCool = V2 && (V2.mgBreedCool ? V2.mgBreedCool(p, tip + 1) : V2.BREED_COOLDOWN), cdLeft = V2 && p.lastBreed != null && tip != null ? cdCool - (V2.span ? V2.span(tip, p.lastBreed) : (tip - p.lastBreed)) : 0;
     var cd = cdLeft > 0 ? ' · cooldown ' + cdLeft + ' blocks' : '';
     var jkn = jks.filter(function (c) { return c.jackpot.child && (c.twinOf == null || c.id < c.twinOf); }).length; /* JACKPOT CHILD (gated in v2-rules): counted jackpot eggs, a twin pair once; JACKPOT NO-BREED (gated): from that gate they use no lifetime breed */
     out.push('<b>Breedings:</b> ' + (p.breeds || 0) + (V2 && V2.breedCapOn && V2.breedCapOn(tip) ? '/' + V2.BREED_MAX : '') + (jkn ? ' <span class="muted">(' + jkn + ' from ' + (jkn === 1 ? 'a quest jackpot egg' : 'quest jackpot eggs') + (V2 && V2.jackpotNobreedOn && V2.jackpotNobreedOn(tip) ? (jkn === 1 ? ', which doesn\u2019t use a lifetime breed' : ', which don\u2019t use lifetime breeds') : '') + ')</span>' : '') + cd);
@@ -2758,7 +2758,7 @@
    * Evan (Dec 4 2026, via Jake): "when scrolling over the #breeds left (ie 1/6) it displays how many cooldown blocks are left". Display only. */
   function aboutBlocks(n) { var h = n / 6; return h < 1 ? 'under an hour' : h < 48 ? 'about ' + Math.round(h) + ' hour' + (Math.round(h) === 1 ? '' : 's') : 'about ' + Math.round(h / 24) + ' days'; }
   function breedCool(p, tip) { var V2 = window.V2Rules; if (!V2 || !p || p.lastBreed == null || tip == null) return null; var nb = tip + 1;
-    var cool = V2.mgBreedCool ? V2.mgBreedCool(p) : V2.BREED_COOLDOWN, left = cool - (V2.span ? V2.span(nb, p.lastBreed) : nb - p.lastBreed);
+    var cool = V2.mgBreedCool ? V2.mgBreedCool(p, nb) : V2.BREED_COOLDOWN, left = cool - (V2.span ? V2.span(nb, p.lastBreed) : nb - p.lastBreed);
     return left > 0 ? { left: left, text: aboutBlocks(left) } : null; }
   function genChip(w, p) { var V2 = window.V2Rules; if (!V2 || !V2.genOf) return ''; var bl = V2.breedsLeft(p, w && w.tip), cd = p.stage >= 3 && !p.dead && bl.left ? breedCool(p, w && w.tip) : null;
     var tt = 'Lifetime breeds used: ' + bl.used + ' of ' + bl.cap + (bl.left ? '. ' + (cd ? 'Breeding cooldown: ' + cd.left.toLocaleString('en-US') + ' block' + (cd.left === 1 ? '' : 's') + ' left (' + cd.text + ')' : 'Ready to breed') : '. No breeds left');
