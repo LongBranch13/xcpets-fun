@@ -6194,7 +6194,7 @@
   /* GOD COOLDOWN (Evan, Dec 25 2026): mgBreedCool doubled the cooldown of any Mythic God, also for a breed from BEFORE it rose, so rising added
    * 1,008 blocks to a running cooldown and brought a finished one back (6 of the first 22 Gods). From this block a breed from before the rise keeps
    * its normal cooldown (and its Pool Dip); only a breed as a Mythic God (at or after the block it rose) costs the double one. */
-  var ACTIVATE_GOD_COOL_BLOCK = 981600; /* <<< GOD COOLDOWN GATE: Jake picked "After first breed as a God" Dec 25 2026 17:16 UTC: tip 981,578 + ~4 h. null = off */
+  var ACTIVATE_GOD_COOL_BLOCK = 981606; /* <<< GOD COOLDOWN GATE: Jake picked "After first breed as a God" Dec 25 2026 17:16 UTC; 981,600 moved to 981,606 when two slow tests held the merge. null = off */
   function godCoolOn(b) { return ACTIVATE_GOD_COOL_BLOCK != null && b != null && Number(b) >= Number(ACTIVATE_GOD_COOL_BLOCK); }
   /** mgBreedCool(p, b): the whole breed cooldown of p's last breed as counted at block b. Always pass b (the next block on a page). */
   function mgBreedCool(p, b) { var god = p && p.mythicGod && !(godCoolOn(b) && p.lastBreed != null && p.lastBreed < p.mythicGod.block), c = god ? BREED_COOLDOWN * MG.BREED_COOL_MULT : BREED_COOLDOWN; if (p && p.dipFor != null && p.dipFor === p.lastBreed && p.dipCut > 0) c -= p.dipCut; return c; }
