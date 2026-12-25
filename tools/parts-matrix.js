@@ -39,8 +39,8 @@ const CORE = P.SPECIES.map(s => s.id);
 const DRAWN = REG.LIST.filter(e => e.sprite && e.sprite.draw && e.id !== 'orangedragon').map(e => e.id);
 const BODIES = CORE.concat(DRAWN).filter((v, i, A) => A.indexOf(v) === i);
 /* parts: every donor's every part */
-const DONORS = Object.keys(V.HYBRID_PARTS).concat(['santa', 'snowman', 'softreindeer', 'minerat', 'djpepe', 'homer', 'rabbit', 'groyper', 'aspie']).filter((v, i, A) => A.indexOf(v) === i);
-const PARTS = []; DONORS.forEach(sp => { const ids = (V.HYBRID_PARTS[sp] || []).map(d => d.id); ['hat', 'eyes', 'tophat', 'antlers', 'helmet', 'cap', 'shades', 'hair', 'ears', 'lips'].forEach(id => { if (ids.indexOf(id) < 0 && V.partDef(sp, id)) ids.push(id); });
+const DONORS = Object.keys(V.HYBRID_PARTS).concat(['santa', 'snowman', 'softreindeer', 'minerat', 'djpepe', 'homer', 'rabbit', 'groyper', 'aspie', 'yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman']).filter((v, i, A) => A.indexOf(v) === i);
+const PARTS = []; DONORS.forEach(sp => { const ids = (V.HYBRID_PARTS[sp] || []).map(d => d.id); ['hat', 'eyes', 'tophat', 'antlers', 'helmet', 'cap', 'shades', 'hair', 'ears', 'lips', 'grin', 'fur', 'spines'].forEach(id => { if (ids.indexOf(id) < 0 && V.partDef(sp, id)) ids.push(id); });
   if (sp === 'chud' && ids.indexOf('beard') < 0) ids.push('beard'); ids.forEach(id => { const d = V.partDef(sp, id); if (d) PARTS.push({ sp, part: id, kind: d.kind, label: d.label }); }); });
 
 function art(body, donor, parts) { const a = P.generate({ blockHash: '00'.repeat(32), petId: 'parts-matrix', blockHeight: 972700 });

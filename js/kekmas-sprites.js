@@ -29,14 +29,16 @@
       if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P') { var up = g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
       /* Mythic (stage 5) is drawn as the Elder: no gold rim, the Mythic signature (js/mythic-sig.js: sleigh, blizzard, softwar, coalmine) is its one aura (Jake Nov 27 2026: one aura per pet) */
       CACHE[key] = g.map(function (r) { return r.slice(); }); return g; }
+    function faceNear(g, x, y) { for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) if (g[y + dy] && SKIN[g[y + dy][x + dx]]) return true; return false; } /* eye letters away from the face (Starman's sparkle) are not eyes */
     /** anchors(stage, frame): head box, eyes, body box, hands, ground (same fields as AspieSprite.anchors) */
     function anchors(stage, frame) { var g = base(stage, frame === 2 ? 0 : frame), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ey1: -1, ex0: 99, ex1: -1, top: 99, gy: -1, my: -1, hx: -1, hy: -1, lhx: 99, lhy: -1 };
       for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var k = g[y][x]; if (!k || k === RIM) continue; a.top = Math.min(a.top, y); if (y <= 29) a.gy = Math.max(a.gy, y);
         if (SUIT[k] && y > 12) { a.by0 = Math.min(a.by0, y); a.by1 = Math.max(a.by1, y); a.bx0 = Math.min(a.bx0, x); a.bx1 = Math.max(a.bx1, x); }
-        if (k === 'E' || k === 'P') { if (a.ey < 0) a.ey = y; a.ey1 = y; a.ex0 = Math.min(a.ex0, x); a.ex1 = Math.max(a.ex1, x); }
+        if ((k === 'E' || k === 'P') && faceNear(g, x, y)) { if (a.ey < 0) a.ey = y; a.ey1 = y; a.ex0 = Math.min(a.ex0, x); a.ex1 = Math.max(a.ex1, x); }
         if (k === 'm') a.my = Math.max(a.my, y); }
       a.fy0 = a.top; a.fy1 = a.my >= 0 ? a.my + 1 : a.top + 10; var ey = a.ey >= 0 ? a.ey : a.top + 6;
       for (var x3 = 0; x3 < N; x3++) if (g[ey][x3] && g[ey][x3] !== RIM) { a.fx0 = Math.min(a.fx0, x3); a.fx1 = Math.max(a.fx1, x3); }
+      if (a.ex1 >= 0) { a.fx0 = Math.max(a.fx0, a.ex0 - 4); a.fx1 = Math.min(a.fx1, a.ex1 + 4); if (a.fx1 < a.fx0) a.fx0 = 99; } /* the head, not raised arms or a waving hand in the same row (Dec 25 2026: hats on Yeti, Starman and Snowman were a plank as wide as their arms) */
       if (a.fx0 === 99) { a.fx0 = 9; a.fx1 = 23; }
       if (a.by0 === 99) { a.by0 = a.fy1 + 2; a.by1 = Math.min(29, a.fy1 + 6); a.bx0 = a.fx0 + 2; a.bx1 = a.fx1 - 2; }
       if (a.hx < 0) { a.hx = Math.min(30, a.bx1 + 1); a.hy = a.by1 - 2; } if (a.lhx === 99) { a.lhx = Math.max(1, a.bx0 - 1); a.lhy = a.by1 - 2; }

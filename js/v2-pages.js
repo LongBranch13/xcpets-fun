@@ -67,7 +67,7 @@
     if (hc) hc.textContent = hyb.length ? fmt(hyb.length) + ' so far →' : 'none yet →';
     if (card) card.setAttribute('aria-label', 'Hybrids: ' + (hyb.length ? hyb.length + ' so far' : 'none yet') + ', browse them all');
     if (ico) { if (hyb.length) { var s0 = hyb[0].builds ? hyb[0].builds[0] : hyb[0].plan, art0 = (window.GenPetCore || PetCore).characterPet(s0.shape, { tier: 'legendary' }); art0.hybrid = s0;
-      R.paint(ico, V.hybridRender(art0, { stage: 5, frame: 0 })); ico.title = hyb[0].name; } else ico.style.display = 'none'; }
+      R.paint(ico, R.framesWith ? R.framesWith(art0, 5, [], [])[0] : V.hybridRender(art0, { stage: 5, frame: 0 })); ico.title = hyb[0].name; } else ico.style.display = 'none'; }
     document.body.setAttribute('data-cast-hybrids', hyb.length ? 'yes' : 'no');
     document.body.setAttribute('data-cast-nakamoto', show ? 'yes' : 'no');
     return show;
@@ -95,7 +95,7 @@
     /* hybrids: parents are the egg pets and the hatchable sprite pets (Aspie, Kekmas); never 1 of 1s (their babies are 1 of 1 crosses) */
     var par = ids.filter(function (id) { var s = X && X.get ? X.get(id) : null; return core[id] && id !== 'nakamoto' || (s && s.kind === 'contest' && s.sprite && s.sprite.draw); });
     if (V.hybridKey && V.hybridPlan && V.sha && par.length > 1) for (var n = 0; n < 6; n++) { (function () { var a = par[(Math.random() * par.length) | 0], b = par[(Math.random() * par.length) | 0]; if (a === b) return;
-      var key = V.hybridKey(a, b); out.push({ id: key, label: (V.hybridName ? V.hybridName(key) : key) + ' (hybrid)', fr: once(function () { var plan = V.hybridPlan(V.sha('front:' + key), key), h = art(plan.shape, bg); h.hybrid = plan; return draw(h, plan.shape, null, true); }) }); })(); }
+      var key = V.hybridKey(a, b); out.push({ id: key, label: (V.hybridName ? V.hybridName(key) : key) + ' (hybrid)', fr: once(function () { var plan = V.lookPlan ? V.lookPlan(key) : V.hybridPlan(V.sha('front:' + key), key), h = art(plan.shape, bg); h.hybrid = plan; return draw(h, plan.shape, null, true); }) }); })(); }
     /* the Season 1 Ice look on a few egg pets (the Kekmas finds keep their own colours, like in the game) */
     var IC = window.SeasonIce; if (IC && IC.freeze && IC.mask) shuf(Object.keys(core).filter(function (id) { return id !== 'nakamoto'; })).slice(0, 4).forEach(function (id) {
       out.push({ id: 'ice:' + id, label: V.speciesLabel(id) + ' (Ice)', fr: once(function () { var f = draw(art(id, bg), id), A = draw(art(id, '#ff00fe'), id), B = draw(art(id, '#00ff01'), id); if (!f || !A || !B) return null;
