@@ -2728,14 +2728,18 @@
    * any other Common. seasonInfo(p) is the ONE answer to "is this a limited season pet": the badge here, the discard / sacrifice warning
    * (js/v2-sac-guard.js flags), the hatch review's protected list (v2.js dudGuard / revWarn), Clear the pile's keepers and Save the best all
    * read it. SEASON_TRAITS names each season's trait; a season without one yet shows as "Season N". */
-  var SEASON_TRAITS = { 1: { icon: '\u2744\ufe0f', name: 'Ice', season: 'Kekmas', egg: 'Frozen Egg' } };
+  var SEASON_TRAITS = { 1: { icon: '\u2744\ufe0f', name: 'Ice', season: 'Kekmas', egg: 'Frozen Egg', look: 'Drawn in ice, keeps its own colours. ' },
+    /* Seasons 2-4 looks (js/season-ice.js, Dec 2026) */
+    2: { icon: '\ud83e\uddf6', name: 'Rugged', season: 'Rug Season', egg: 'Rugged Egg', look: 'Woven like a rug, and the rug keeps getting pulled out from under it. ' },
+    3: { icon: '\ud83d\udd34', name: 'Laser Eyes', season: 'Laser Eyes Season', egg: 'Laser Egg', look: 'Its eyes glow red and fire lasers. ' },
+    4: { icon: '\ud83e\udd6b', name: 'Canned', season: 'Spam Season', egg: 'Spam Can Egg', look: 'Canned-meat pink with a pull-tab ring on its head. ' } };
   function seasonInfo(p) { if (!p || !(p.season > 0)) return null; var n = p.season | 0, T = SEASON_TRAITS[n] || { icon: '\ud83d\uddd3\ufe0f', name: 'Season ' + n, season: 'Season ' + n, egg: 'season egg' }, V2 = window.V2Rules, sup = (V2 && V2.SEASON_EGG_SUPPLY) || 690;
     var find = p.kekmasFind ? String((V2 && V2.speciesLabel ? V2.speciesLabel(p.kekmasFind) : p.kekmasFind)) : null, how = p.seasonGift ? 'gift' : p.seasonFrom != null ? 'bred' : 'egg';
     var label = (T.name === 'Season ' + n ? T.name : T.name + ' \u00b7 Season ' + n) + (find ? ' find' : '');
     var tip = (find ? find + ': one of Season ' + n + '\u2019s rare finds hidden in the ' + sup + ' ' + T.egg + 's. '
       : how === 'bred' ? 'Season ' + n + ' trait, passed down from #' + p.seasonFrom + ' (a season parent passes it 1 time in 7). '
       : how === 'gift' ? 'Season ' + n + ' reward egg. '
-      : 'Hatched from a ' + T.egg + ': only ' + sup + ' are sold in Season ' + n + ' (' + T.season + '). ') + (T.name === 'Ice' && !find ? 'Drawn in ice, keeps its own colours. ' : '') + 'Season pets never come back once the season ends, so think twice before discarding one.';
+      : 'Hatched from a ' + T.egg + ': only ' + sup + ' are sold in Season ' + n + ' (' + T.season + '). ') + (T.look && !find ? T.look : '') + 'Season pets never come back once the season ends, so think twice before discarding one.';
     return { n: n, icon: T.icon, name: T.name, label: label, find: find, how: how, legend: !!p.seasonLegend, tip: tip, flag: (T.icon + ' ' + (find ? 'SEASON ' + n + ' FIND' : T.name === 'Season ' + n ? 'SEASON ' + n : T.name.toUpperCase() + ' \u00b7 SEASON ' + n)) }; }
   function seasonChip(w, p) { var s = seasonInfo(p); if (!s) return '';
     return '<span class="rare-badge rare-season rare-s' + s.n + '" data-season="' + s.n + '" title="' + esc(s.tip) + '"><span aria-hidden="true">' + s.icon + '</span><span>' + esc(s.label) + '</span></span>'; }
