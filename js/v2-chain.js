@@ -119,7 +119,9 @@
    * replaced by table entry i (the same object everywhere it was referenced). Any gap or mismatch -> null = a normal replay. */
   function opened(w) {
     if (w && window.XcpArt && window.PetCore && (w._owners || w._hashes)) {
-      try { XcpArt.restore(w, PetCore, { ftLook: window.V2Rules && V2Rules.ftLookOfTier ? function (t) { return V2Rules.ftLookOfTier(t); } : null }); } catch (e) {}
+      /* in slices (Dec 26 2026): every pet's art in one go froze the page 4.5 s on a fast computer. A world whose art can't be rebuilt is
+       * still shown, as before (petFrames draws a pet without art as an egg). */
+      return XcpArt.restoreSoon(w, PetCore, { ftLook: window.V2Rules && V2Rules.ftLookOfTier ? function (t) { return V2Rules.ftLookOfTier(t); } : null }).then(null, function (e) { if (typeof xcErr === 'function') xcErr('chain.openSaved', e); return w; });
     }
     return w;
   }

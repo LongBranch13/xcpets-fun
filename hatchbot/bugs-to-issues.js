@@ -60,7 +60,7 @@ const gh = (p, body) => fetch('https://api.github.com/repos/' + REPO + p, { meth
     const total = rows.reduce((t, r) => t + (r.n || 0), 0), esc = s => String(s || '').replace(/@/g, '@​').replace(/\|/g, '/').replace(/[\r\n]+/g, ' ').replace(/`/g, "'");
     const body = 'Errors players\' browsers hit on xcpets.fun on **' + d + '** (UTC), most frequent first. Counts are at least this many (repeats within 10 minutes may be folded).\n\n' +
       '| Times | Kind | Message | Where | Build | Pages | First / last seen |\n|---:|---|---|---|---|---|---|\n' +
-      rows.slice(0, 60).map(r => '| ' + (r.n || 1) + ' | ' + esc(r.k) + ' | `' + esc(r.m).slice(0, 200) + '` | ' + esc(r.f) + ':' + (r.l | 0) + ':' + (r.c | 0) + ' | ' + esc(r.b) + ' | ' + (r.pages || []).map(esc).join(' ') + ' | ' + esc(r.first).slice(11, 16) + ' / ' + esc(r.last).slice(11, 16) + ' |').join('\n') +
+      rows.slice(0, 60).map(r => '| ' + (r.n || 1) + ' | ' + esc(r.k) + ' | `' + esc(r.m).slice(0, 200) + '`' + ((r.why || []).length ? '<br>ran: ' + r.why.map(y => '`' + esc(y) + '`').join('<br>') : '') + ' | ' + esc(r.f) + ':' + (r.l | 0) + ':' + (r.c | 0) + ' | ' + esc(r.b) + ' | ' + (r.pages || []).map(esc).join(' ') + ' | ' + esc(r.first).slice(11, 16) + ' / ' + esc(r.last).slice(11, 16) + ' |').join('\n') +
       (rows.length > 60 ? '\n\n_' + (rows.length - 60) + ' rarer errors left out._' : '') + '\n\n<sub>Collected by the HatchBot worker from the page error reporter (tools/build-err-report.js)</sub>';
     if (rows.length) { const ir = await gh('/issues', { title: '🧯 Page errors ' + d + ': ' + rows.length + ' kind(s), ' + total + ' report(s)', body, labels: ['page-errors'] });
       if (!ir.ok) { console.log('error digest failed ' + ir.status + ' for ' + d); continue; } }
