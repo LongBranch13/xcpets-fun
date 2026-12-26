@@ -144,10 +144,70 @@
    * (accountsChanged []) re-run connect before handing the wallet out, and if a sign request still answers 4100, unlock via connect and retry once.
    * Same address required; a different account reloads the page as before. One wallet window at a time (shares `connecting`). */
   var locked = false;
+  /* wallet-windows (Dec 26 2026, Jake: "why does the game open so many wallet windows? ... it just opens more as you play"): XCP Wallet locks
+   * itself after 5 quiet minutes. xcp_requestAccounts on a locked wallet always opens a NEW window, and for a site that is already connected the
+   * wallet leaves that window open on its home screen after the unlock (providerService.ts: reusePopupWindow(unlockWindow.id, '#/index')). At
+   * the next auto-lock it shows the password again, and the next burn opened one more. A page can't see, focus or close those windows, so it
+   * remembers that it opened one (WIN_KEY.unlock) and next time asks the player to unlock THERE (or from the toolbar icon, whose popup closes
+   * itself) and goes on by itself once xcp_accounts answers. A burn window left behind (page reloaded, or Cancel here) is remembered the same
+   * way (WIN_KEY.sign) until the wallet's own 10 min limit: approving it later would burn too, so the player is asked to close it first.
+   * Every wallet request that can open a window goes through openAcc / signNote. */
+  var WIN_KEY = 'xcpets-wallet-windows', WIN_KEEP = 12 * 3600e3, UNLOCK_MS = d.unlockMs != null ? d.unlockMs : 5 * 60e3, UNLOCK_POLL = d.unlockPollMs != null ? d.unlockPollMs : 2500;
+  function wins() { var o = null; try { o = JSON.parse(store.getItem(WIN_KEY) || 'null'); } catch (e) { } return o && typeof o === 'object' ? o : {}; }
+  function winSet(k, v) { var o = wins(); if (v) o[k] = v; else delete o[k]; try { if (Object.keys(o).length) store.setItem(WIN_KEY, JSON.stringify(o)); else store.removeItem(WIN_KEY); } catch (e) { } }
+  function winLeft(k, ms) { var at = +wins()[k] || 0, age = Date.now() - at; return at > 0 && age >= 0 && age < ms ? at : 0; }
+  /** the wallet's address without opening a window: address, null (locked / not connected) or undefined (no answer) */
+  function peek(p) { return withTimeout(Promise.resolve().then(function () { return p.request({ method: 'xcp_accounts' }); }), 4000, 'accounts timed out').then(function (r) { var a = Array.isArray(r) ? r[0] : r && r.accounts && r.accounts[0]; if (a && typeof a === 'object') a = a.address; return a || null; }, function () { return undefined; }); }
+  /** openAcc(x): x.connect(), but never a second unlock window while an earlier one may still be open */
+  function openAcc(x) {
+    if (x.w.kind !== 'xcpwallet' || !get(PROV_KEY)) return x.connect(); /* a first connect: its approval window closes itself */
+    return peek(x.w.p).then(function (a) {
+      if (a !== null) return x.connect(); /* unlocked: answers without a window */
+      if (!winLeft('unlock', WIN_KEEP)) return ask();
+      return unlockSheet(x.w.p).then(function (r) { return r === 'open' ? ask() : x.connect(); });
+    });
+    function ask() { var at = Date.now(); winSet('unlock', at);
+      return x.connect().catch(function (e) { if (e && e.code === 4001 && /closed/i.test(e.message || '') && +wins().unlock === at) winSet('unlock', 0); throw e; }); } /* the player closed it: none left */
+  }
+  /** one small sheet: title, lines, buttons [[label, value, main]]; resolves the value (closed by V2Wallet.cancel or stop(v) too) */
+  function winSheet(id, title, lines, btns) { var doc = win.document, stop = function (_v) { }, p = new Promise(function (r) { stop = r; });
+    if (!doc || !doc.body || !doc.createElement) return null;
+    var old = doc.getElementById(id); if (old) old.remove();
+    var bg = doc.createElement('div'); bg.id = id; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', title); bg.setAttribute('data-wl-keep', '1');
+    bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;padding:16px';
+    var box = doc.createElement('div'); box.style.cssText = 'max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
+    var h = doc.createElement('b'); h.style.cssText = 'display:block;font-size:18px;margin:0 0 8px'; h.textContent = title; box.appendChild(h);
+    lines.forEach(function (t, i) { var q = doc.createElement('p'); q.style.cssText = 'margin:0 0 10px' + (i && i === lines.length - 1 ? ';font-size:13px;opacity:.8' : ''); q.textContent = t; box.appendChild(q); });
+    var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px';
+    btns.forEach(function (b) { var n = doc.createElement('button'); n.type = 'button'; n.textContent = b[0]; n.setAttribute('data-v', b[1]); n.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + (b[2] ? 'background:#3ddc84;color:#04140a;box-shadow:3px 3px 0 #000' : 'background:#2b2440;color:#FAFAF5'); n.onclick = function () { stop(b[1]); }; row.appendChild(n); });
+    box.appendChild(row); bg.appendChild(box); doc.body.appendChild(bg); cancelWait.push(function () { stop('cancel'); });
+    return { stop: stop, done: p.then(function (v) { try { bg.remove(); } catch (e) { } return v; }) }; }
+  function unlockSheet(p) {
+    var S = winSheet('xwUnlock', '\ud83d\udd12 XCP Wallet locked itself', ['Unlock it in the XCP Wallet window you already have open (look behind your browser), or click its icon at the top right of Chrome.', 'This page carries on by itself as soon as it is unlocked.', 'Tip: XCP Wallet locks after 5 quiet minutes. You can make its Auto-Lock Timer longer in its settings.'],
+      [['Cancel', 'cancel'], ['No window? Open one', 'open']]);
+    if (!S) return Promise.resolve('open');
+    var on = true, iv = setInterval(look, UNLOCK_POLL), to = setTimeout(function () { S.stop('late'); }, UNLOCK_MS), busy = false;
+    function look() { if (busy) return; busy = true; peek(p).then(function (a) { busy = false; if (on && a) S.stop('ok'); }); }
+    if (win.addEventListener) win.addEventListener('focus', look);
+    return S.done.then(function (v) { on = false; clearInterval(iv); clearTimeout(to); if (win.removeEventListener) win.removeEventListener('focus', look);
+      if (v === 'cancel') throw cancelErr(); if (v === 'late') throw Object.assign(new Error(UNLOCK), { code: 4100 }); return v; }); }
+  /** oldBurnWindow(): before a new burn, a burn window from before a reload / Cancel may still be open: ask to close it first */
+  function oldBurnWindow() { if (!winLeft('sign', LOCK_MS)) return Promise.resolve();
+    var S = winSheet('xwOldBurn', '\u26a0\ufe0f Close the old wallet window first', ['Your last burn was never approved or cancelled in XCP Wallet, so its window may still be open behind your browser. Close it, or you could burn twice.', 'Already closed it? Just continue.'], [['Cancel', 'cancel'], ['It is closed, continue', 'go', 1]]);
+    if (!S) return Promise.resolve();
+    return S.done.then(function (v) { if (v !== 'go') throw cancelErr(); winSet('sign', 0); rejoin = true; }); }
+  /* XCP Wallet keeps a request alive for 10 min after its window is closed with the X, and answers the very same transaction by waiting on that
+   * one with NO window at all. So the first burn after an old one pays ~2 sats more: a different transaction, so its window does open. */
+  var rejoin = false;
+  function freshFee(f) { if (!rejoin) return f; rejoin = false; return Math.round((Number(f) + 0.013) * 1000) / 1000; }
+  /** signNote(x, f): run a request that opens a burn window; the note goes when the wallet answers, whatever the answer */
+  function signNote(x, f) { if (x.w.kind !== 'xcpwallet') return f(); var at = Date.now(); winSet('sign', at);
+    function off() { if (+wins().sign === at) winSet('sign', 0); }
+    return f().then(function (r) { off(); return r; }, function (e) { off(); throw e; }); }
   function unlock() {
     if (connecting) return connecting;
     var x = wallet, was = x.address;
-    return (connecting = x.connect().then(function (r) {
+    return (connecting = openAcc(x).then(function (r) {
       if (!r.address) { var e = new Error(UNLOCK); e.code = 4100; throw e; }
       if (r.address !== was) { x.address = was; setMe(r.address); if (win.location) win.location.reload(); throw new Error(x.w.label + ' switched to another address (' + r.address + '). Reloading for that address.'); }
       locked = false; return x;
@@ -157,7 +217,7 @@
   function guard(x) {
     var sb = x.signAndBroadcast, sm = x.signMessage;
     function retry(f) { return function () { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); var self = this, a = arguments; return f.apply(self, a).catch(function (e) { if (!e || e.code !== 4100) throw e; return unlock().then(function () { return f.apply(self, a); }); }); }; }
-    x.signAndBroadcast = retry(sb); x.signMessage = retry(sm); return x;
+    x.signAndBroadcast = retry(function () { var self = this, a = arguments; return signNote(x, function () { return sb.apply(self, a); }); }); x.signMessage = retry(sm); return x;
   }
   /* casatookan-wallet: Casa Tookan signs, the site broadcasts (POST mempool /tx, like the inscribe flow). 30 s limit; a timeout may still have sent it. */
   /* lost-broadcast (Dec 3 2026, wallet audit): a send that timed out or got no answer may still have reached the network, and a Retry then built
@@ -201,7 +261,7 @@
     return (connecting = waitForXcp(inCasa() && !find() ? 6000 : 2000).then(function (f) {
       if (!f) throw NotFound();
       var x = mk(f), L = f.label;
-      return x.connect().then(function (r) {
+      return openAcc(x).then(function (r) {
         if (!r.address) throw new Error(L + ' returned no address');
         return x.network().then(function (n) {
           if (n && n !== NET && !(NET !== 'mainnet' && /test|signet/.test(n))) throw new Error(L + ' is on ' + n + ' but this page is on ' + NET + '. Switch one of them.');
@@ -667,13 +727,13 @@
     function release() { if (signing === mine) signing = 0; if (tabRel) { var r = tabRel; tabRel = null; r(); } }
     function done(x) { release(); return x; }
     if (onTry) onTry(0, 0, 'wallet'); /* raid-wallet-slow: a locked XCP Wallet asks to be unlocked here first */
-    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
+    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return oldBurnWindow(); }).then(getWallet).then(function (w) {
       if (viewed && viewed !== w.address) { var e = new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + '). Reload to view the connected wallet.'); e.reload = true; throw e; }
       if (pendingChain() >= CHAIN_CAP) { var ec = new Error(CHAIN_CAP + ' of your burns are still waiting for their first confirmation (Bitcoin allows about 25 unconfirmed in a row). Wait for the next block, then press Continue.'); ec.chainCap = true; throw ec; }
       return enoughLeft(w.address, plan).then(function () {
       if (g0 !== cancelGen) throw cancelErr();
       if (onTry) onTry(0, 0, 'fee');
-      var fee, bump = null; return (bumpRep ? Promise.resolve(bumpRep.rate) : feeRate()).then(function (f) { fee = f; return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) {
+      var fee, bump = null; return (bumpRep ? Promise.resolve(bumpRep.rate) : feeRate()).then(function (f) { fee = freshFee(f); return composeAt(w.address, plan, fee, onTry, g0); }).then(function (res) {
         /* ⚡ Speed up (bumpRep) is itself the fee bump: same coins as the stuck copy at the rate the player agreed, so no second bump on top */
         if (bumpRep) return res;
         /* stuck-burns speed-up: built on waiting burns' change -> rebuild once at the rate that pulls them through (same coins, or keep the first) */
@@ -823,9 +883,9 @@
     if (VS && VS.prod && !VS.verified && !viewOk(VS)) return Promise.reject(new Error(VS.stale ? 'Still checking the latest chain data. Nothing was sent. Try again in a moment.' : "Couldn't verify every block yet. Nothing was sent. Reload the page and press Retry."));
     if (signing && Date.now() - signing < LOCK_MS) return Promise.reject(busyErr());
     var mine = signing = Date.now(), tabRel = null; function release() { if (signing === mine) signing = 0; if (tabRel) { var r = tabRel; tabRel = null; r(); } }
-    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return getWallet(); }).then(function (w) {
+    return tabLock(mine).then(function (tr) { if (!tr) throw tabBusyErr(); tabRel = tr; return oldBurnWindow(); }).then(getWallet).then(function (w) {
       if (viewed && viewed !== w.address) throw new Error('The connected wallet (' + w.address + ') is not the address shown on this page (' + viewed + ').');
-      return feeRate().then(function (fee) { var urls = composeNodes(), errs = [], extra = '', tried = false;
+      return feeRate().then(freshFee).then(function (fee) { var urls = composeNodes(), errs = [], extra = '', tried = false;
         /* buy-fix 2026-10-24: a node says "No UTXOs found" when the wallet's only bitcoin is unconfirmed change (e.g. from a burn/order still in the
          * mempool). Like the burn flow, read the address's UTXOs from mempool.space and retry once with inputs_set + allow_unconfirmed_inputs. */
         function noUtxo() { return errs.length && errs.every(function (e) { return /no utxos/i.test(e); }); }
