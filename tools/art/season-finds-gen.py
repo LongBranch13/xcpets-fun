@@ -76,13 +76,13 @@ def mememan(g, elder=False):
     g.poly([(13, 18), (20, 18), (21, 24), (12, 24)], 'b'); g.poly([(17, 18), (20, 18), (21, 24), (18, 24)], 'B')                  # tall neck (lit side right)
     g.poly([(14, 19), (21, 19), (20, 20), (15, 20)], 'n')                                                                         # shadow under the chin
     g.disc(15, 9, 6.6, 9, 'b')                                                                                                  # big rounded back of the head (shaded)
-    g.poly([(14, 0), (19, 0), (22, 2), (23, 8), (24, 11), (23, 13), (23, 17), (21, 19), (17, 19), (14, 17), (12, 13)], 'B')        # face plane, lit
+    g.poly([(14, 0), (19, 0), (22, 2), (23, 8), (23, 13), (23, 17), (21, 19), (17, 19), (14, 17), (12, 13)], 'B')        # face plane, lit
     g.poly([(15, 1), (20, 1), (22, 4), (21, 6), (16, 5)], 'J'); g.px([(21, 13), (22, 13), (22, 14)], 'J'); g.rect(17, 7, 19, 7, 'W')                          # forehead and cheek light
     g.line(14, 1, 13, 6, 'n'); g.line(13, 7, 12, 12, 'b')                                                                                                    # the crease where the side meets the face
     g.px([(10, 10), (10, 11)], 'n')                                                                                      # ear hollow
     g.rect(17, 7, 19, 7, 'W'); g.rect(22, 7, 23, 7, 'W'); g.px([(18, 7), (22, 7)], 'D'); g.px([(18, 6), (22, 6)], 'b')            # wide-set blue eyes, lids
     g.px([(17, 8), (18, 8), (22, 8)], 'b')                                                                                        # under-eye shade
-    g.poly([(20, 8), (21, 8), (24, 12), (22, 12)], 'B'); g.line(20, 8, 22, 12, 'b'); g.px([(21, 12), (22, 12)], 'n'); g.px([(24, 11), (24, 12)], 'B')   # long nose out past the face
+    g.line(20, 9, 21, 11, 'b'); g.px([(22, 11)], 'b')   # small straight nose
     g.px([(19, 15), (20, 15), (21, 15), (22, 14)], 'm')                                                                           # small closed smirk
     g.px([(20, 17), (21, 17)], 'b')                                                                                               # chin shade
 
