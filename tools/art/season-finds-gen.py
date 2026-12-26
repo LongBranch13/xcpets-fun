@@ -60,6 +60,25 @@ def bagholder(g, elder=False):
     g.disc(16, 4, 5, 3, 'S', 's'); g.px([(16, 3), (16, 4)], 'Y')                                                               # a third sack balanced on his head
     g.rect(10, 30, 13, 30, 't'); g.rect(19, 30, 22, 30, 't')
     if elder: g.px([(10, 1), (11, 0), (21, 1), (22, 0), (23, 1)], 'L')                                                         # sweat drops: still holding
+def mememan(g, elder=False):
+    """Meme Man (Jake Dec 26 2026 "This is meme man, let's use him"): the bald, smooth 3D-render head of surreal memes, turned three-quarters, small blue
+    eyes, long straight nose, a faint smug smile, in a dark suit and tie. Rug Season joke = STONKS: a green zigzag arrow shooting up behind him.
+    Elder: the arrow breaks and crashes down red ("not stonks") and his tie turns gold."""
+    up = [(2, 26), (7, 20), (10, 23), (15, 15), (18, 18), (24, 9), (27, 9)]
+    col = 'G' if not elder else 'L'
+    pts = up if not elder else [(2, 9), (7, 14), (10, 11), (15, 19), (18, 16), (24, 25), (27, 25)]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]): g.line(x0, y0, x1, y1, col); g.line(x0, y0 + 1, x1, y1 + 1, col)
+    if not elder: g.poly([(25, 6), (30, 6), (30, 11)], 'G')
+    else: g.poly([(25, 23), (30, 28), (25, 28)], 'L')
+    g.poly([(8, 22), (24, 22), (26, 31), (6, 31)], 'K'); g.poly([(18, 22), (24, 22), (26, 31), (19, 31)], 'k')                     # dark suit
+    g.poly([(13, 22), (19, 22), (16, 27)], 'W'); g.poly([(15, 23), (17, 23), (17, 29), (16, 30), (15, 29)], 'Y' if elder else 'R')   # shirt + tie
+    g.rect(14, 19, 18, 22, 'b')                                                                                                    # neck
+    g.disc(16, 10.5, 7.4, 9.4, 'B', 'b'); g.disc(13.5, 6, 2.2, 3, 'J')                                                          # smooth tall head + shine
+    g.px([(9, 11), (9, 12), (9, 13)], 'b')                                                                                         # ear shadow
+    g.rect(15, 10, 16, 10, 'W'); g.rect(20, 10, 21, 10, 'W'); g.px([(16, 10), (21, 10)], 'D')                                       # small blue eyes looking right
+    g.line(14, 9, 16, 9, 'b'); g.line(19, 9, 21, 9, 'b')                                                                           # flat brows
+    g.line(19, 11, 21, 14, 'b'); g.px([(22, 14), (21, 15)], 'b')                                                                   # long straight nose
+    g.px([(17, 17), (18, 17), (19, 17), (20, 16)], 'm')                                                                            # faint smug smile
 def mort(g, elder=False):
     """Mort, the Cemetery caretaker (Jake Dec 25 2026: "First is mort from the cemetery"), as a pet: the same dark flat-brimmed hat, purple-grey coat,
     tan face, bushy grey moustache and glowing lantern as in the Cemetery scene. Rug Season joke: he sweeps the dirt under a rug with his broom.
@@ -231,7 +250,7 @@ EGGPAL = {
 }
 HINT = {
     'djinn': lambda g: g.px([(15, 21), (16, 21), (17, 21), (16, 20)], 'Y'), 'rugdealer': lambda g: g.px([(12, 8), (13, 8), (19, 8), (20, 8), (14, 7), (18, 7)], 'K'),
-    'bagholder': lambda g: g.px([(14, 22), (15, 22), (16, 22), (15, 23)], 'S'), 'rugcat': lambda g: g.px([(12, 8), (20, 8), (13, 9), (19, 9)], 'R'), 'mort': lambda g: g.px([(13, 9), (14, 9), (15, 9), (16, 9), (17, 9), (18, 9), (19, 9)], 'K'),
+    'bagholder': lambda g: g.px([(14, 22), (15, 22), (16, 22), (15, 23)], 'S'), 'rugcat': lambda g: g.px([(12, 8), (20, 8), (13, 9), (19, 9)], 'R'), 'mememan': lambda g: g.px([(14, 9), (15, 9), (16, 9), (17, 9), (18, 9)], 'B'), 'mort': lambda g: g.px([(13, 9), (14, 9), (15, 9), (16, 9), (17, 9), (18, 9), (19, 9)], 'K'),
     'laserbull': lambda g: g.px([(9, 9), (23, 9), (10, 10), (22, 10)], 'W'), 'hodlowl': lambda g: g.px([(15, 22), (16, 22), (17, 22)], 'O'),
     'stacker': lambda g: g.px([(20, 21), (21, 21), (20, 23), (21, 23)], 'O'), 'diamondhands': lambda g: g.px([(16, 21), (15, 22), (17, 22), (16, 23)], 'D'),
     'spamking': lambda g: g.px([(13, 9), (15, 8), (17, 8), (19, 9)], 'Y'), 'spamcan': lambda g: g.px([(15, 5), (16, 4), (17, 5)], 'T'),
@@ -244,7 +263,7 @@ BASE = {'n': '#1c1220', 'E': '#ffffff', 'P': '#1c1220', 'k': '#241a22', 'm': '#5
 PETS = [  # (id, name, season, egg, draw, overrides, skin, suit, role)
     ('djinn', 'Carpet Djinn', 'rug', rugegg, djinn, {'B': '#9a5ae8', 'b': '#6a2fb8', 'W': '#f2e8d8', 'w': '#c8b898', 'k': '#141c3a'}, 'Bb', 'Bb', '1 of 1'),
     ('rugdealer', 'Rug Dealer', 'rug', rugegg, rugdealer, {'T': '#c8a46a', 't': '#8a6a3a', 'G': '#8a8790', 'g': '#5f5c68', 'D': '#1f4e8c'}, 'Gg', 'Tt', 'rare find'),
-    ('bagholder', 'Bagholder', 'rug', rugegg, bagholder, {'T': '#8a5a34', 't': '#5e3a1e', 'S': '#c8a46a', 's': '#8a6a3a'}, 'Tt', 'Tt', 'rare find'),
+    ('mememan', 'Meme Man', 'rug', rugegg, mememan, {'B': '#d6c2a6', 'b': '#9e8a70', 'J': '#efe2cc', 'D': '#3a7ad8', 'G': '#3ccf5a', 'L': '#e83a3a', 'K': '#2a2a34', 'k': '#1a1a22', 'm': '#7a5a4a'}, 'Bb', 'Kk', 'rare find'),
     ('mort', 'Mort', 'rug', rugegg, mort, {'C': '#3a3046', 'c': '#2a2232', 'K': '#1c1824', 'k': '#0e0c14', 'B': '#c9a27a', 'b': '#9a7650', 'S': '#a8a8b2', 's': '#6c6c78', 'L': '#ffd166', 'l': '#fff3b0', 'Y': '#d8b04a', 'T': '#8c949e', 't': '#6e4a2a'}, 'Bb', 'Cc', 'rare find'),
     ('laserbull', 'Laser Bull', 'laser', laseregg, laserbull, {'Y': '#f2c230', 'y': '#b88a14', 'W': '#fff6dc', 'w': '#d8c89a', 'E': '#ffffff', 'P': '#ff2a3a', 'S': '#d8d8e0'}, 'Yy', 'Yy', '1 of 1'),
     ('hodlowl', 'HODL Owl', 'laser', laseregg, hodlowl, {'E': '#ff2a3a', 'P': '#ffffff'}, 'Oo', 'Oo', 'rare find'),
