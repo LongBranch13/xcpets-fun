@@ -114,7 +114,9 @@ function events(w, opts) {
       ' was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. Death was a warm-up. It now sits on SEAT ' + rn(n) + ' of XXI: ' + titleOf(n) + '. 👑') +
       (first ? '\nThe Pantheon has its first God. History, on chain, forever.' : '') + '\n' + (left > 0 ? left + ' throne' + (left === 1 ? '' : 's') + ' left. Who is next? The chain already knows. 👀' : 'EVERY THRONE IS FULL. From now on a God must FIGHT for a seat. ⚔️') +
       two(lines) + '\n' + url(n);
-    out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: seat.late ? 'A GOD TAKES ITS THRONE!' : first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
+    /* at = the block the God SAT: a late seat (seat.late) keeps its rise block in seat.block, so dating the post by it made the announcer's
+     'e.at > from' drop every late seat as old (Seats IV-VI at 980,096 never posted, Dec 2026) */
+    out.push({ key: 'pantheon-' + n + '-' + (seat.tx || ''), at: seat.late || seat.block || 0, text, art: { kind: 'ascend', id: seat.petId, num: rn(n), top: seat.late ? 'A GOD TAKES ITS THRONE!' : first ? 'THE FIRST GOD!' : 'A GOD IS BORN!', bottom: short(w, seat.petId) + ': SEAT ' + rn(n) } });
   });
   /* 2) a God rose into a full Pantheon: no seat, but it can challenge one */
   /* Dec 10 2026 (Jake: "Only 3 seats in the pantheon are filled"): a God also rises with no seat when its WALLET already holds one (one seat

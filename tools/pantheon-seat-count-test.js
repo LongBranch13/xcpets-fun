@@ -34,6 +34,7 @@ ok(ev[0] && !/EVERY THRONE|are full/.test(ev[0].text) && /3 of 21/.test(ev[0].te
 const late = seats.concat([{ n: 4, petId: 251845, name: 'Rataru', species: 'pepe', block: 979511, tx: 'x', late: 979700 }]);
 ev = HP.events(world(late, {}, []), opts).filter(e => e.key === 'pantheon-4-x');
 ok(ev[0] && /TAKES ITS THRONE/.test(ev[0].text) && /SEAT IV/.test(ev[0].text) && !/won the roll/.test(ev[0].text), 'announcer: a late seat takes its throne');
+ok(ev[0] && ev[0].at === 979700, 'announcer: a late seat is dated when it sat, not when it rose (else "e.at > from" drops it as old)');
 (async () => {
   const F = await import(path.join(__dirname, '..', 'hatchbot', 'fast.mjs'));
   const d = (S, gods, log) => ({ summary: { state: { cem: { mg: { seats: S, gods: gods } } } }, log, pet: () => null, names: {} });
@@ -47,5 +48,6 @@ ok(ev[0] && /TAKES ITS THRONE/.test(ev[0].text) && /SEAT IV/.test(ev[0].text) &&
   ok(k1 === 'mgrise0-x-251845' && e.length && F.events(d(seats, null, [{ kind: 'mgrise', seat: 0, petId: 251845, block: 979511, tx: 'x', msg: msgHeld }])).filter(x => /^mgrise0-/.test(x.key))[0].key === k1, 'both lanes keep the same key (a God already posted never posts twice)');
   e = F.events(d(late, {}, [])).filter(x => x.key === 'pantheon-4-x');
   ok(e[0] && /TAKES ITS THRONE/.test(e[0].text) && /SEAT IV/.test(e[0].text), 'fast lane: a late seat takes its throne');
+  ok(e[0] && e[0].block === 979700, 'fast lane: a late seat is dated when it sat (else FAST_STALE marks it old)');
   console.log(fails ? fails + ' failed' : 'all ok'); process.exit(fails ? 1 : 0);
 })();
