@@ -73,17 +73,18 @@ def mememan(g, elder=False):
     else: g.poly([(10, 22), (15, 21), (12, 26)], 'L')
     g.poly([(7, 24), (25, 24), (27, 31), (5, 31)], 'K'); g.poly([(19, 24), (25, 24), (27, 31), (20, 31)], 'k')                     # dark suit
     g.poly([(13, 24), (19, 24), (16, 28)], 'W'); g.poly([(15, 25), (17, 25), (17, 30), (16, 31), (15, 30)], 'Y' if elder else 'R')   # shirt + tie
-    g.rect(13, 20, 18, 24, 'B'); g.rect(17, 20, 18, 24, 'b'); g.rect(13, 22, 14, 24, 'b')                                         # thin neck
-    g.disc(15.5, 9, 7.6, 9.2, 'B')                                                                                                # tall egg-shaped dome
-    g.poly([(10, 14), (22, 12), (21, 18), (18, 21), (15, 21), (11, 18)], 'B')                                                      # face narrowing to the chin
-    g.poly([(21, 2), (23, 6), (23, 12), (21, 18), (18, 21), (20, 15), (21, 9)], 'b')                                               # soft shade down the right side
-    g.poly([(8, 8), (8, 13), (11, 18), (10, 14)], 'b')                                                                             # thin shade on the back of the head
-    g.disc(13, 5, 3.6, 3.4, 'J')                                                                                                  # one soft light on the forehead
-    g.line(13, 9, 16, 9, 'b'); g.line(19, 9, 20, 9, 'b')                                                                          # brow shadow
-    g.rect(13, 10, 15, 10, 'W'); g.rect(19, 10, 20, 10, 'W'); g.px([(15, 10), (20, 10)], 'D')                                     # small blue eyes looking right
-    g.px([(13, 11), (14, 11), (19, 11)], 'b')                                                                                     # under-eye shade
-    g.poly([(17, 10), (18, 10), (24, 15), (23, 16), (18, 15)], 'B'); g.line(19, 11, 23, 15, 'b'); g.px([(20, 16), (21, 16)], 'b'); g.px([(22, 16)], 'n')   # long nose past the outline
-    g.px([(16, 18), (17, 18), (18, 18), (19, 17)], 'm')                                                                           # tiny smirk
+    g.poly([(13, 18), (20, 18), (21, 24), (12, 24)], 'b'); g.poly([(17, 18), (20, 18), (21, 24), (18, 24)], 'B')                  # tall neck (lit side right)
+    g.poly([(14, 19), (21, 19), (20, 20), (15, 20)], 'n')                                                                         # shadow under the chin
+    g.disc(15, 9, 6.6, 9, 'b')                                                                                                  # big rounded back of the head (shaded)
+    g.poly([(14, 0), (19, 0), (22, 2), (23, 8), (24, 11), (23, 13), (23, 17), (21, 19), (17, 19), (14, 17), (12, 13)], 'B')        # face plane, lit
+    g.poly([(15, 1), (20, 1), (22, 4), (21, 6), (16, 5)], 'J'); g.px([(21, 13), (22, 13), (22, 14)], 'J'); g.rect(17, 7, 19, 7, 'W')                          # forehead and cheek light
+    g.line(14, 1, 13, 6, 'n'); g.line(13, 7, 12, 12, 'b')                                                                                                    # the crease where the side meets the face
+    g.px([(10, 10), (10, 11)], 'n')                                                                                      # ear hollow
+    g.rect(17, 7, 19, 7, 'W'); g.rect(22, 7, 23, 7, 'W'); g.px([(18, 7), (22, 7)], 'D'); g.px([(18, 6), (22, 6)], 'b')            # wide-set blue eyes, lids
+    g.px([(17, 8), (18, 8), (22, 8)], 'b')                                                                                        # under-eye shade
+    g.poly([(20, 8), (21, 8), (24, 12), (22, 12)], 'B'); g.line(20, 8, 22, 12, 'b'); g.px([(21, 12), (22, 12)], 'n'); g.px([(24, 11), (24, 12)], 'B')   # long nose out past the face
+    g.px([(19, 15), (20, 15), (21, 15), (22, 14)], 'm')                                                                           # small closed smirk
+    g.px([(20, 17), (21, 17)], 'b')                                                                                               # chin shade
 
 def mort(g, elder=False):
     """Mort, the Cemetery caretaker (Jake Dec 25 2026: "First is mort from the cemetery"), as a pet: the same dark flat-brimmed hat, purple-grey coat,
