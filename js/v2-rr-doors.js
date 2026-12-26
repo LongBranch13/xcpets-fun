@@ -183,7 +183,9 @@
   /* place audit 6 (Dec 3 2026): a big wallet's pets fill the same world after the first draw (Evan: 33 pets, then 39,125). The closet used to redraw only
    * on a new world or gear list, so Best upgrades and the Gear Forge kept the first batch's numbers. Now it redraws once the pet count has stopped growing
    * for one tick (not on every batch: Gear up over a whole wallet is real work). */
-  function tick() { if (!on()) return; css(); if (!build()) return; if (!ST.door) { var k = fromHash() || lsGet() || 'closet'; if (location.hash === '#dressing-room') return onHash(); setDoor(k, false); }
+  function tick() { if (!on()) return; css(); if (!build()) return; if (!ST.door) { var k = fromHash() || lsGet() || 'closet'; if (location.hash === '#dressing-room') return onHash(); setDoor(k, false);
+      /* a link from another page straight to the Flex Forge (My Pets, a pet's 'Flex this pet'): it sits below the scene, so go there */
+      if (/^#(lookStation|flex-\d+)$/.test(location.hash) && $('rrDoors')) setTimeout(function () { if (window.scrollY > 40) return; window.__ipNoPin = 1; /* js/v2-intuitive.js undoes jumps to anything but the hash's own element */ $('rrDoors').scrollIntoView({ block: 'start' }); }, 1200); }
     counts(); if ((ST.door === 'closet' || ST.door === 'forge') && ok()) { var w = U().world(), ix = D().index(w), n = w.pets.length, grew = n !== lastN; lastN = n;
       if (w !== lastW || ix !== lastIx) { lastW = w; lastIx = ix; drawnN = n; closet(); } else if (!grew && n !== drawnN) { drawnN = n; closet(); } } }
   window.addEventListener('hashchange', function () { if (on()) onHash(); });
