@@ -67,7 +67,8 @@ const OK = {
 };
 const okUsed = new Set();
 function land(page, search, hash, hop) { if (!exists(page)) return { no: 'no such page' };
-  const to = forward(page, search || '', hash ? '#' + hash : ''); if (to && hop < 4) { const u = new URL(to, 'https://xcpets.fun/' + page), h2 = decodeURIComponent(u.hash.slice(1)); if (hash && !h2 && !u.search.includes(hash)) return { no: 'it forwards to ' + to + ' and loses #' + hash }; return land(u.pathname.slice(1) || 'index.html', u.search, h2, hop + 1); }
+  const to = forward(page, search || '', hash ? '#' + hash : ''); if (to && hash && !to.includes(hash) && to === forward(page, search || '', '#no-such-part')) return { no: 'it forwards to ' + to + ', the same as for any part it does not know' };
+  if (to && hop < 4) { const u = new URL(to, 'https://xcpets.fun/' + page), h2 = decodeURIComponent(u.hash.slice(1)); if (hash && !h2 && !u.search.includes(hash)) return { no: 'it forwards to ' + to + ' and loses #' + hash }; return land(u.pathname.slice(1) || 'index.html', u.search, h2, hop + 1); }
   for (const m of (search || '').matchAll(/[?&]([a-z]+)=/g)) if (!reads(page, m[1])) return { no: 'nothing on ' + page + ' reads ?' + m[1] + '=' };
   if (!hash) return { by: 'page' }; const A = answers(page);
   if (A.ids.has(hash)) return { by: 'id' }; if (A.words.has(hash)) return { by: 'code' }; const r = A.res.find(x => x.test('#' + hash)); if (r) return { by: String(r) };
