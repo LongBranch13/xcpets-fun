@@ -18,7 +18,7 @@
   'use strict';
   var L = window.XcpLean, $ = function (id) { return document.getElementById(id); }, root = null, cur = null, home = null, req = { crypt: 0, graves: 0, screen: 0, hunt: 0, hunters: 0, meals: 0 };
   var TIERS = ['Common', 'Uncommon', 'Rare', 'Legendary'], TC = ['#b9c2b0', '#5fd068', '#4aa8ff', '#ffb02e'], TK = ['C', 'U', 'R', 'L'];
-  var CLASSIC = (document.body && document.body.getAttribute('data-classic')) || 'cemetery-classic.html'; /* the old page, for what this one does not do yet */
+  var CLASSIC = (document.body && document.body.getAttribute('data-classic')) || 'cemetery.html?classic=1'; /* the old page, for what this one does not do yet */
   var BIG_BURN = 1000; /* XCPETS: a second tap, as on every page (Dec 3 2026 overspend standard) */
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fmt(n) { n = Number(n) || 0; var s = Math.abs(n) >= 100 || n === Math.round(n) ? String(Math.round(n)) : n.toFixed(Math.abs(n) >= 10 ? 1 : 2).replace(/\.?0+$/, ''); return s.replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
