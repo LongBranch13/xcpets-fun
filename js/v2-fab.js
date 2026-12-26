@@ -109,10 +109,12 @@
   function petBtn(p, on, k) { return '<button type="button" class="fab-pet" data-pid="' + p.id + '" aria-pressed="' + !!on + '"><canvas width="32" height="32" data-fp="' + p.id + '"></canvas><span>#' + p.id + ' ' + esc(p.name || spName(p.species)) +
     '<br><span class="fab-small" style="color:' + TC[p.tier | 0] + '">' + T[p.tier | 0] + (ice(p) ? ' ❄️' : '') + ' · ⚡' + pw(p) + (p.hd ? ' · 🗑️' : '') + '</span></span>' + (k ? '<span class="fab-k">' + k + '</span>' : '') + '</button>'; }
 
+  /* the 3 picked for the player: the rules never let a discarded pet be the one that stays (it can be fuel), so the first pet that isn't discarded stays */
+  function pick3(w, g) { var s = g.ids.filter(function (id) { return !w.byId[id].hd; })[0]; if (s == null) s = g.ids[0]; return [s].concat(g.ids.filter(function (id) { return id !== s; }).slice(0, 2)); }
   function open() { var d = D(), v = V(); if (!d || !d.world || !v.fabFuseGroups) return; var w = d.world(), a = me(), b = tipB(w), on = open_(w), box = shell();
     var mine = a ? myPets(w) : [], L2 = lists(w, a, b, mine), groups = L2.groups, splits = L2.splits /* before the gate: a read-only look (the Places link works from day one) */, cost = v.fabCost ? v.fabCost(w, b) : 69;
     if (MODE === 'fusion') { var g = groups.filter(function (x) { return x.species + ':' + x.tier === PICK.key; })[0];
-      if (!g && groups.length) { g = groups[0]; PICK = { key: g.species + ':' + g.tier, ids: g.ids.slice(0, 3) }; }
+      if (!g && groups.length) { g = groups.filter(function (x) { return !w.byId[pick3(w, x)[0]].hd; })[0] || groups[0]; PICK = { key: g.species + ':' + g.tier, ids: pick3(w, g) }; }
       if (g) PICK.ids = PICK.ids.filter(function (id) { return g.ids.indexOf(id) >= 0; }); else PICK = { key: null, ids: [] }; }
     if (MODE === 'fission' && splits.indexOf(SPLIT) < 0) SPLIT = null; /* never picked for the player: splitting uses a pet up */
     var ids = MODE === 'fusion' ? PICK.ids.slice() : SPLIT != null ? [SPLIT] : [];
@@ -145,7 +147,7 @@
     var ring = $('fabRing'); runRing(ring, w, ids, MODE === 'fusion' ? 'fusion' : 'fission', 'idle');
     /** @type {any} */ (box.querySelector('.fab-x')).onclick = close; /** @type {any} */ (box.querySelector('.fab-no')).onclick = close;
     box.querySelectorAll('[data-fm]').forEach(function (/** @type {any} */ c) { c.onclick = function () { MODE = c.getAttribute('data-fm') === 'fission' ? 'fission' : 'fusion'; sfx('blip'); open(); }; });
-    box.querySelectorAll('[data-gk]').forEach(function (/** @type {any} */ c) { c.onclick = function () { var k = c.getAttribute('data-gk'), g = groups.filter(function (x) { return x.species + ':' + x.tier === k; })[0]; PICK = { key: k, ids: g ? g.ids.slice(0, 3) : [] }; sfx('blip'); open(); }; });
+    box.querySelectorAll('[data-gk]').forEach(function (/** @type {any} */ c) { c.onclick = function () { var k = c.getAttribute('data-gk'), g = groups.filter(function (x) { return x.species + ':' + x.tier === k; })[0]; PICK = { key: k, ids: g ? pick3(w, g) : [] }; sfx('blip'); open(); }; });
     box.querySelectorAll('[data-pid]').forEach(function (/** @type {any} */ c) { c.onclick = function () { var id = +c.getAttribute('data-pid'); sfx('blip');
       if (MODE === 'fission') { SPLIT = id; return open(); }
       var i = PICK.ids.indexOf(id); if (i >= 0) PICK.ids.splice(i, 1); else { if (PICK.ids.length >= 3) PICK.ids.pop(); PICK.ids.push(id); } open(); }; });
