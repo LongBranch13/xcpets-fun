@@ -25,10 +25,18 @@ const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=doc
   "var RL=!!(navigator&&navigator.webdriver)||!/^https:\\/\\/(www\\.)?xcpets\\.fun\\//.test(String(location.href||''));" +
   "function pg(){var p=location.pathname;try{if(p==='/cemetery.html'&&(/[?&]classic=1(&|$)/.test(location.search||'')||W.sessionStorage.getItem('xcpets-cem-classic')))p+='?classic=1'}catch(x){}return p}" +
   "function go(o){if(RL)return;try{var b=JSON.stringify(o);if(!(navigator.sendBeacon&&navigator.sendBeacon(U,b)))fetch(U,{method:'POST',body:b,mode:'no-cors',keepalive:true})}catch(e){}}" +
-  "function rep(k,m,f,l,c){m=cut(m,300);if(!m||/^Script error\\.?$/.test(m)||n>=5)return;var o={k:k,m:m,f:pth(f),l:l|0,c:c|0,b:bid(),p:pg()},key=[k,m,o.f,o.l].join('|');if(seen[key])return;seen[key]=1;n++;" +
+  "function rep(k,m,f,l,c,y){m=cut(m,300);if(!m||/^Script error\\.?$/.test(m)||n>=5)return;var o={k:k,m:m,f:pth(f),l:l|0,c:c|0,b:bid(),p:pg()};if(y)o.y=y.slice(0,300);var key=[k,m,o.f,o.l].join('|');if(seen[key])return;seen[key]=1;n++;" +
   "if(D.prerendering){if(!q.length)D.addEventListener('prerenderingchange',function(){q.splice(0).forEach(go)},{once:true});q.push(o)}else go(o)}" +
-  "try{if(W.PerformanceObserver&&(PerformanceObserver.supportedEntryTypes||[]).indexOf('longtask')>=0){var fz=0;new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration;if(fz||d<3000)return;fz=1;" +
-  "rep('freeze','froze '+(d<5000?'3-5':d<10000?'5-10':'10+')+' s','',0,0)})}).observe({type:'longtask',buffered:true})}}catch(x){}" +
+  /* Dec 26 2026 (breed.html froze most days for two weeks and no report said where): a freeze also carries y = what ran in it: the page mode (fast
+   * world or the full game), the id or class of the button tapped just before (never its text), and the 3 longest scripts (seconds, file:function@position)
+   * from Chrome's long-animation-frame entries, which arrive a moment after the long task, so the report waits 1.5 s for them (or until the page closes). */
+  "try{var ET=W.PerformanceObserver&&PerformanceObserver.supportedEntryTypes||[];if(ET.indexOf('longtask')>=0){var fz=0,lf=[],tp=null,LA=ET.indexOf('long-animation-frame')>=0;" +
+  "W.addEventListener('pointerdown',function(e){try{var t=e.target,b=t&&t.closest&&t.closest('button,a,label,select,summary,[role=button]')||t;tp={t:e.timeStamp,n:String(b.id||(b.getAttribute&&b.getAttribute('class'))||b.tagName).split(/\\s+/)[0].replace(/\\d+/g,'#').slice(0,40)}}catch(x){}},true);" +
+  "if(LA)new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>=3000)lf.push(e)})}).observe({type:'long-animation-frame',buffered:true});" +
+  "var why=function(e){var s='';try{var M=W.V2Mock&&W.V2Mock.state&&W.V2Mock.state();s=M?(M.view?'fast':'full'):'-';if(tp&&e.startTime-tp.t<5000&&tp.t<=e.startTime+e.duration)s+=' tap '+tp.n;" +
+  "var L=lf.filter(function(q){return q.startTime<=e.startTime+e.duration&&q.startTime+q.duration>=e.startTime})[0];if(L)s+=[].slice.call(L.scripts||[]).sort(function(a,b){return b.duration-a.duration}).slice(0,3).map(function(q){return ' | '+(q.duration/1000).toFixed(1)+'s '+pth(q.sourceURL)+':'+(q.sourceFunctionName||'?')+'@'+q.sourceCharPosition}).join('')}catch(x){}return s};" +
+  "new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration;if(fz||d<3000)return;fz=1;" +
+  "var sent=0,go2=function(){if(sent)return;sent=1;rep('freeze','froze '+(d<5000?'3-5':d<10000?'5-10':'10+')+' s','',0,0,why(e))};if(!LA)return go2();setTimeout(go2,1500);W.addEventListener('pagehide',go2)})}).observe({type:'longtask',buffered:true})}}catch(x){}" +
   "W.addEventListener('error',function(e){if(!e||!e.message)return;rep('error',e.message,e.filename,e.lineno,e.colno)});" +
   "W.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,f='',l=0,c=0,s=r&&r.stack&&String(r.stack).split('\\n'),i,m;" +
   "for(i=0;s&&i<s.length;i++){m=/(https?:\\/\\/[^\\s)]+?):(\\d+):(\\d+)/.exec(s[i]);if(m){f=m[1];l=+m[2];c=+m[3];break}}" +

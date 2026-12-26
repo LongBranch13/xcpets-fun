@@ -12,18 +12,9 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), FULL = process.argv.includes('--full');
-const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
-const store = {}, ls = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } };
-const win = { console: { log() {}, warn() {}, error() {}, info() {} }, localStorage: ls, sessionStorage: ls, location: { search: '', hostname: 'xcpets.fun', href: 'https://xcpets.fun/' }, navigator: { userAgent: 'node' }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, URLSearchParams, structuredClone, URL, TextEncoder, TextDecoder, fetch: () => Promise.reject(new Error('offline')) };
-win.document = { getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ getContext: () => null, style: {} }), addEventListener() {}, body: null, head: { appendChild() {} }, documentElement: { style: {} } };
-win.addEventListener = () => {}; win.window = win; win.self = win; win.globalThis = win;
-/* Dec 4 2026: the live checkpoint goes on the run's disk (fork-replay diskStore, keyed by the patched rules text, gates, burns, tip, dex):
- * tools/run-tests starts pantry-interactions-full-test.js only after this file (AFTER), so that one reads it instead of replaying the
- * whole chain again (it reached 600 s on a busy CI part). The checkpoint is kept as v8 bytes, not a second live world. */
-const FR = require('./lib/fork-replay');
-win.__forkV8 = require('v8'); win.__forkDisk = FR.diskStore(FR.patchRules('js/v2-rules.js', fs.readFileSync(path.join(ROOT, 'js/v2-rules.js'), 'utf8')) + '\0pantry-interactions' /* its own key: this page loads LiveEngine with Chain and CFG */);
-const ctx = vm.createContext(win);
-for (const f of SCRIPTS) { if (f === '@LIVE') { vm.runInContext('window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};', ctx); continue; } vm.runInContext(FR.patchRules(f, fs.readFileSync(path.join(ROOT, f), 'utf8')), ctx, { filename: f }); } /* fork-replay patch: one live replay, each scenario continues from a copy (7 full replays ran ~300 s alone and hit 600 s under --jobs 4) */
+/* the shared loader (Dec 26 2026): its own copy used a private checkpoint key, so it replayed the whole chain alone (~270 s of its ~290 s)
+ * while the other tests shared one, and it hit the 600 s limit on CI. The rules never read LiveEngine.Chain / CFG, so the key can be shared. */
+const ctx = require('./lib/fork-replay').load({ globals: { setInterval: () => 0 } }); /* v2-pantry.js starts a page timer */
 ['js/v2-own.js', 'js/v2-pantry.js'].forEach(f => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f })); /* v2-own first, as on the pages */
 let fails = 0, n = 0; const ok = (c, m) => { n++; if (!c) { fails++; console.log('FAIL ' + m); } else console.log('ok   ' + m); };
 const V = ctx.V2Rules, E = ctx.LiveEngine, P = ctx.V2Pantry;

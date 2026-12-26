@@ -78,6 +78,17 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('the reporter watches long tasks', obs.length === 1);
   if (obs.length) { obs[0]({ getEntries: () => [{ duration: 800 }, { duration: 6200 }] }); obs[0]({ getEntries: () => [{ duration: 12000 }] }); }
   ok('a 6 s freeze is sent once ("froze 5-10 s", page path), short tasks and later freezes are not', out.length === 1 && out[0].b.k === 'freeze' && out[0].b.m === 'froze 5-10 s' && out[0].b.p === '/cemetery.html' && out[0].u === ER.URL);
+  /* Dec 26 2026: a freeze says what ran in it (breed.html froze for two weeks and no report named the code) */
+  { const o = [], ob = {}, timers = [], L = {}, W3 = { V2Mock: { state: () => ({ view: false }) }, addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, PerformanceObserver: function (cb) { this.observe = q => { ob[q.type] = cb; }; }, location: { pathname: '/breed.html', origin: 'https://xcpets.fun', href: 'https://xcpets.fun/breed.html' } };
+    W3.PerformanceObserver.supportedEntryTypes = ['longtask', 'long-animation-frame'];
+    vm.runInContext(ER.JS, vm.createContext({ window: W3, document: { querySelector: () => null }, navigator: { sendBeacon: (u, b) => { o.push(JSON.parse(b)); return true; } }, location: W3.location, URL, JSON, String, setTimeout: f => { timers.push(f); }, PerformanceObserver: W3.PerformanceObserver }));
+    const btn = { id: 'bPick123', tagName: 'BUTTON', closest() { return this; } }; L.pointerdown[0]({ target: btn, timeStamp: 900 });
+    ob.longtask({ getEntries: () => [{ startTime: 1000, duration: 4600 }] });
+    ok('a freeze report waits for the frame that names the code', o.length === 0 && timers.length === 1);
+    ob['long-animation-frame']({ getEntries: () => [{ startTime: 990, duration: 4700, scripts: [{ duration: 20, sourceURL: 'https://xcpets.fun/js/a.js?v=1', sourceFunctionName: 'small', sourceCharPosition: 5 }, { duration: 4500, sourceURL: 'https://xcpets.fun/js/v2-art.js?v=abc', sourceFunctionName: 'step', sourceCharPosition: 77 }] }] });
+    timers[0](); L.pagehide.forEach(f => f());
+    ok('it says the page mode, the tapped button (no numbers) and the longest script first, once (' + (o[0] && o[0].y) + ')', o.length === 1 && o[0].m === 'froze 3-5 s' && o[0].y === 'full tap bPick# | 4.5s /js/v2-art.js:step@77 | 0.0s /js/a.js:small@5');
+    const al = PA.text({ k: 'freeze', n: 10, m: 'froze 3-5 s', p: '/breed.html', pages: ['/breed.html'], why: [o[0].y] }); ok('the phone alert passes it on', /What ran: full tap bPick# \| 4\.5s \/js\/v2-art\.js:step@77/.test(al) && /Send this to Claude to fix\.$/.test(al)); }
   /* Dec 7 2026: robots and local rigs never report (the wallet ladder's 4x-CPU cemetery check posted 'froze 5-10 s' on /cemetery.html all
    * day and counted as player freezes); a classic Cemetery visit is marked '?classic=1' */
   const runAt = (loc, nav, ss) => { const o = [], ob = []; const W2 = { addEventListener() {}, PerformanceObserver: function (cb) { ob.push(cb); this.observe = () => {}; }, location: loc, sessionStorage: ss };

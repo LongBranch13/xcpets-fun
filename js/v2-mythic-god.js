@@ -143,7 +143,10 @@
   function toImg(d) { var o = new Array(1024); for (var i = 0; i < 1024; i++) o[i] = [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]]; return o; }
   function toData(img, src) { var d = new Uint8ClampedArray(4096); for (var i = 0; i < 1024; i++) { d[i * 4] = img[i][0]; d[i * 4 + 1] = img[i][1]; d[i * 4 + 2] = img[i][2]; d[i * 4 + 3] = src ? (src[i * 4 + 3] || 255) : 255; } return d; }
   function silOf(a, b) { var on = new Array(1024); for (var i = 0; i < 1024; i++) { var j = i * 4; on[i] = a[j] === b[j] && a[j + 1] === b[j + 1] && a[j + 2] === b[j + 2] && a[j + 3] > 0; } return on; }
-  function eyesOf(p, fi) { try { var v = V(); if (v._dynastAnchor && p.art) { var r = v._dynastAnchor(p.art, { stage: p.stage, frame: fi }); if (r && r.eyes) return r.eyes.map(function (e) { return e.px || []; }); } } catch (e) {} return []; }
+  /* EYES: the eye pixels of every frame, set by the petFrames wrapper from V2Render.eyesSoon (kept, and drawn in the picture worker for a hybrid).
+   * Dec 26 2026: asking the rules here drew the whole hybrid again on the page, once per frame: a hybrid God froze the Motel ~0.2-0.4 s each. */
+  var EYES = null;
+  function eyesOf(p, fi) { if (EYES) return EYES[fi] || []; try { var v = V(); if (v._dynastAnchor && p.art) { var r = v._dynastAnchor(p.art, { stage: p.stage, frame: fi }); if (r && r.eyes) return r.eyes.map(function (e) { return e.px || []; }); } } catch (e) {} return []; }
   /* ---------- FALLEN GOD (Eternal War, Jake Dec 4 2026: "red eyes, a cracked black halo, horns, a dark aura"; display only) ----------
    * A Mythic God usurped from its Pantheon seat or pledged to the Doom (V2Rules.warFallen) loses its seat shine: a dark red aura, a darker body,
    * horns on its head, a black halo with a crack and a red ember in it, and glowing red eyes. Redeemed by the Light = its normal God look again. */
@@ -287,7 +290,9 @@
     R.petFrames = function (p, w, extra) { var fr = pf0.apply(this, arguments), lk; try { lk = lookOf(p, w); } catch (e) { lk = null; } if (!lk || !DONE || !fr || !fr.length || !fr[0] || !fr[0].data) return fr;
       var key = JSON.stringify(lk) + (lk.z === 'fed' ? '|' + badgeMode() : ''), hit = DONE.get(fr); if (hit && hit.__k === key) return hit; var out = null;
       try { var zz = !!lk.z, KA = keyed(pf0, p, w, extra, '#ff00fe', zz), KB = keyed(pf0, p, w, extra, '#00ff01', zz);
-        out = zz ? zFrames(fr, KA, KB, lk.z, p) : lk.fallen ? fallenFrames(fr, KA, KB, p) : godFrames(fr, KA, KB, p, lk); } catch (e) { if (window.console) console.warn('mythic god look failed #' + (p && p.id), e); out = null; }
+        EYES = !zz && R.eyesSoon ? R.eyesSoon(p.art, p.stage, fr.length) : null;
+        if (R.picWaiting && R.picWaiting()) return fr; /* a stand-in: everything this look needs has been asked for, the card is painted when it is drawn */
+        out = zz ? zFrames(fr, KA, KB, lk.z, p) : lk.fallen ? fallenFrames(fr, KA, KB, p) : godFrames(fr, KA, KB, p, lk); } catch (e) { if (window.console) console.warn('mythic god look failed #' + (p && p.id), e); out = null; } finally { EYES = null; }
       if (!out) out = fr; try { out.__k = key; } catch (e) {} DONE.set(fr, out); return out; };
     if (typeof R.paint === 'function') { var paint0 = R.paint; R.paint = function (c, img) { var r = paint0.apply(this, arguments); try { syncCured(c, img); } catch (e) {} return r; }; } }
   /* ---------- chips and lines (labels only) ---------- */
