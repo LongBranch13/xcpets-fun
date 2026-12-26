@@ -30,7 +30,7 @@ ok(/MYTHIC/.test(P.need) && !P.main.feed && /SEND ON A QUEST/.test(P.main.label)
 P = S.plan(W, pet({ stage: 3, zombie: { start: 1 } }));
 ok(/ZOMBIE/.test(P.need) && /FEED IT PETS/.test(P.main.label) && /#pcZombie/.test(P.main.href) && /zombies never breed/.test(P.tiles), 'zombie: Feed it pets, no breeding');
 P = S.plan(W, pet({ dead: true }));
-ok(/R\.I\.P/.test(P.need) && /cemetery\.html#tomb-7/.test(P.main.href), 'dead: grave link');
+ok(/R\.I\.P/.test(P.need) && /^cemetery-lean\.html#g=7$/.test(P.main.href), 'dead: grave link');
 P = S.plan(W, pet({ stage: 5, mythicCare: true, away: true }));
 ok(/QUESTING/.test(P.need) && /away on a quest/.test(P.need), 'away: questing reason');
 P = S.plan(W, pet({ owner: 'someone', hungry: true }));
