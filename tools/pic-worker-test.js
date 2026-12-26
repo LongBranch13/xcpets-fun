@@ -84,6 +84,17 @@ const same = (a, b) => JSON.stringify(a.map(f => [Array.from(f.data), Object.key
   let px = 0; for (const x of cards) { const want = RR.petFrames(x.p, w); if (x.c._fr && same(x.c._fr, want)) px++; else console.log('   differs #' + x.p.id); }
   ok(px === cards.length, 'card pixels = a page without the worker (' + px + '/' + cards.length + ')');
   ok(st.memo > 0 && st.sent === 0 && st.waiting === 0, 'memo filled, nothing left waiting ' + JSON.stringify(st));
+  console.log('3b. hybrid Gods and pop-ups never draw on the page');
+  { const gods = hyb.slice(0, 6).map((p, i) => Object.assign({}, p, { id: 900000 + i, stage: 5, stageName: 'Mythic', dead: false, released: false, zombie: null, mythicGod: { seat: i + 1 } }));
+    let here = 0; const names = ['hybridRender', '_dynastAnchor'], V = pg.V2Rules, keep = names.map(n => V[n]); names.forEach((n, i) => { V[n] = function () { here++; return keep[i].apply(this, arguments); }; });
+    const gc = gods.map(p => ({ p, c: { isConnected: true, style: {}, getContext: () => null } })); gc.forEach(x => R.lazy(x.c, () => R.petFrames(x.p, w), true));
+    const then = []; gods.slice(0, 2).concat(hyb.slice(-2).map(p => Object.assign({}, p, { stage: 4 }))).forEach((p, i) => R.petFramesThen(p, w, { noHunger: true }, fr => { then[i] = { p, fr }; }));
+    await settle(pg, 600); names.forEach((n, i) => { V[n] = keep[i]; });
+    ok(here === 0, 'no hybrid was drawn on the page (' + here + ' draws)');
+    ok(gc.every(x => x.c._fr && x.c._fr.length === 8 && x.c._fr[0].godLook), 'every God card painted with its God look');
+    ok(gc.every(x => x.c._fr && same(x.c._fr, RR.petFrames(x.p, w))), 'God cards = the pixels a page without the worker paints');
+    ok(then.length === 4 && then.every(x => x && same(x.fr, RR.petFrames(x.p, w, { noHunger: true }))), 'petFramesThen hands over the same frames');
+    const st2 = R._pic(); ok(st2.sent === 0 && st2.waiting === 0, 'nothing left waiting ' + JSON.stringify(st2)); }
   console.log('4. a worker that fails to load: drawn on the page');
   { const WB = makeWorker({ breakLoad: true }), pb = page({ worker: WB }), Rb = pb.V2Render, cs = hyb.slice(0, 4).map(p => ({ p, c: { isConnected: true, style: {}, getContext: () => null } }));
     cs.forEach(x => Rb.lazy(x.c, () => Rb.petFrames(x.p, w), true)); pb.__show(); await settle(pb);

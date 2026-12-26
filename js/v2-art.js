@@ -196,14 +196,18 @@
   function restoreArts(o, hashes, PetCore, opt, seen) {
     if (!o || typeof o !== 'object' || seen.has(o)) return;
     seen.add(o);
-    if (!Array.isArray(o) && (o._h != null || o.as || o.sid || o.ax || o._ac) && !(o.art && o.art.dna)) {
-      try { o.art = buildArt(o, hashes, PetCore, opt); } catch (e) { o.art = o.art || null; }
-      delete o._h; delete o.as; delete o.sid; delete o.ax; delete o._ac; delete o._bh;
-    }
+    artOf(o, hashes, PetCore, opt);
     var ks = Array.isArray(o) ? null : Object.keys(o), i, n = ks ? ks.length : o.length;
     for (i = 0; i < n; i++) {
       var v = ks ? o[ks[i]] : o[i];
       if (v && typeof v === 'object') restoreArts(v, hashes, PetCore, opt, seen);
+    }
+  }
+  /* One saved object: rebuild its art from the notes artNote() left on it. */
+  function artOf(o, hashes, PetCore, opt) {
+    if (!Array.isArray(o) && (o._h != null || o.as || o.sid || o.ax || o._ac) && !(o.art && o.art.dna)) {
+      try { o.art = buildArt(o, hashes, PetCore, opt); } catch (e) { o.art = o.art || null; }
+      delete o._h; delete o.as; delete o.sid; delete o.ax; delete o._ac; delete o._bh;
     }
   }
   /* After wsDecode. Old worlds (no _owners / _hashes) are left alone. */
@@ -214,6 +218,52 @@
     if (PetCore) restoreArts(w, hashes, PetCore, opt || {}, new Set());
     delete w._owners; delete w._hashes;
     return w;
+  }
+  /* A pause between slices that a browser neither stretches to 4 ms (nested timers) nor holds back for a second (hidden tab). */
+  function breather() {
+    if (typeof MessageChannel !== 'function') return function (f) { setTimeout(f, 0); };
+    var ch = new MessageChannel(), next = null;
+    ch.port1.onmessage = function () { var f = next; next = null; if (f) f(); };
+    var go = function (f) { next = f; ch.port2.postMessage(0); };
+    go.end = function () { ch.port1.close(); };
+    return go;
+  }
+  /* restoreSoon(w, PetCore, opt, sliceMs) -> Promise of the same world restore() returns, for a page's own thread.
+   * Dec 26 2026 (players' breed.html froze 3-10 s, most days since Dec 12): a page that opens the whole game from the copy saved in the
+   * browser rebuilt the art of every pet (~270,000) in one go: 4.5 s on a fast computer, and longer with every new pet. Same visits in the
+   * same order as expandOwners + restoreArts, in short slices with room for taps and frames in between. Workers keep using restore(). */
+  function restoreSoon(w, PetCore, opt, sliceMs) {
+    /** @type {any} */
+    var rest = breather();
+    if (!w || (!w._owners && !w._hashes)) return Promise.resolve(w);
+    var owners = w._owners || [], hashes = w._hashes || [], ms = sliceMs || 12; opt = opt || {};
+    function push(st, o) { var ks = Array.isArray(o) ? null : Object.keys(o), i = ks ? ks.length : o.length, v; while (i-- > 0) { v = ks ? o[ks[i]] : o[i]; if (v && typeof v === 'object') st.push(v); } }
+    function own(o, st) {
+      if (isMarker(o)) return;
+      var ks = Array.isArray(o) ? null : Object.keys(o), n = ks ? ks.length : o.length, i, k, v, s;
+      for (i = 0; i < n; i++) { k = ks ? ks[i] : i; v = o[k]; if (isMarker(v)) { s = ownerAt(owners, v.__s); if (s) o[k] = s; } }
+      push(st, o);
+    }
+    function art(o, st) { artOf(o, hashes, PetCore, opt); push(st, o); }
+    function walk(visit) {
+      return new Promise(function (res, rej) {
+        var st = [w], seen = new Set();
+        (function step() {
+          try {
+            var t0 = Date.now(), n = 0, o;
+            while (st.length) {
+              o = st.pop(); if (seen.has(o)) continue;
+              seen.add(o); visit(o, st);
+              if ((++n & 15) === 0 && Date.now() - t0 >= ms) return rest(step);
+            }
+            res();
+          } catch (e) { rej(e); }
+        })();
+      });
+    }
+    return walk(own).then(function () { return PetCore ? walk(art) : null; }).then(function () {
+      delete w._owners; delete w._hashes; if (rest.end) rest.end(); return w;
+    }, function (e) { if (rest.end) rest.end(); throw e; });
   }
   function addr(s) {
     if (typeof s !== 'string' || s.length < 26 || s.length > 92) return false;
@@ -341,6 +391,7 @@
   exp.artNote = artNote;
   exp.buildArt = buildArt;
   exp.restore = restore;
+  exp.restoreSoon = restoreSoon;
   exp.slimEncoded = slimEncoded;
   exp.SABO = SABO;
   exp.onRankBoard = onRankBoard;

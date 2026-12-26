@@ -339,7 +339,7 @@
       '<label class="small">Type <b>' + esc(nm) + '</b> to unleash it <input type="text" class="mg-name" autocomplete="off" spellcheck="false"></label>' +
       '<div class="mg-dlg-btns"><button type="button" class="btn ghost mg-no">Cancel</button> <button type="button" class="btn mg-red mg-yes" disabled>🩸 Unleash · ' + fmt(V.mgPlan(w, z, b).amount) + ' XCPETS</button></div></div>';
     document.body.appendChild(d); var inp = d.querySelector('.mg-name'), yes = d.querySelector('.mg-yes');
-    d.querySelectorAll('canvas[data-id]').forEach(function (c) { var q = w.byId[+c.dataset.id]; try { if (q) R.paint(c, R.petFrames(q, w)[0]); } catch (e) {} });
+    d.querySelectorAll('canvas[data-id]').forEach(function (c) { var q = w.byId[+c.dataset.id]; if (q) R.lazy(c, function () { return R.petFrames(q, w); }, true); });
     var was = {}; menu.forEach(function (x) { was[x.id] = x.safe; });
     function ticks() { var add = [], del = [], on = 0; d.querySelectorAll('.mg-sf').forEach(function (c) { var id = +c.dataset.id; c.closest('.mg-ed').classList.toggle('mg-safe', c.checked); if (c.checked && !was[id]) add.push(id); if (!c.checked && was[id]) del.push(id); if (!c.checked) on++; }); return { add: add, del: del, on: on }; }
     function okNow() { var T = safeOn ? ticks() : null, named = inp.value.trim().toLowerCase() === String(nm).trim().toLowerCase();
@@ -1043,7 +1043,7 @@
       '<div class="pkigo">' + (keepL.length ? '<button type="button" class="btn pkibest" id="pkiStar"' + (keepN ? '' : ' disabled') + ' title="Stars them: starred pets are favorites and are never discarded">' + (keepN ? '⭐ Keep the best (star ' + keepL.length + ')' : '★ Best ' + (keepL.length === 1 ? 'one' : keepL.length) + ' starred') + '</button>' : '') +
         '<button type="button" class="btn pkiall" id="pkiAll">See all ' + n.toLocaleString('en-US') + ' &amp; sort ›</button></div>' +
       '<div class="pkigo pkigo2">' + (window.V2PullCard && best.length ? '<button type="button" class="' + (star.length || tiers[3] ? 'btn pkishare-big' : 'q') + '" id="pkiShare" title="One picture of this pull for Telegram or X">📸 ' + (star.length || tiers[3] ? 'Share this pull' : 'Share pull') + '</button>' : '') + '<button type="button" class="q" id="pkiKeep" title="Keep every pet. They are already in My Pets.">Done, keep all</button><button type="button" class="q" id="pkiLater" title="Puts a small button at the bottom of the page so you can open this again">Later</button></div></div>';
-    $('packSummary').querySelectorAll('canvas[data-bid]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-bid')]; if (!x) return; try { var fr = petFrames(x, w); paint(c, fr[0]); R.animate(c, fr); } catch (e) { } });
+    $('packSummary').querySelectorAll('canvas[data-bid]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-bid')]; if (x) R.lazy(c, function () { return petFrames(x, w); }); });
     $('packSummary').querySelectorAll('canvas[data-melt]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-melt')]; if (!x) return; try { /* the pet's face, not its egg or its background: drawn grown up on the magenta key (like the hunger look), key pixels cleared */
         var key = function (col) { var mc = document.createElement('canvas'); mc.width = mc.height = 32; paint(mc, petFrames(Object.assign({}, x, { stage: Math.max(x.stage || 0, 2), art: Object.assign({}, x.art, { background: 'solid', bgColor: col, pattern: 'none', bgV2: false }) }), w)[0]); return mc; };
         var ka = key('#ff00fe'), kb = key('#00fe01'), da = ka.getContext('2d').getImageData(0, 0, 32, 32), db = kb.getContext('2d').getImageData(0, 0, 32, 32).data, a = da.data; /* a pixel that changes with the background colour is background */
@@ -1151,7 +1151,7 @@
         bestL.map(function (x) { var k = revStar(x), oi = revOneIn(w, x); return '<a class="pkbc t' + x.art.tierIndex + (k ? ' pkb-' + k : '') + '" href="pet.html?id=' + x.id + '" target="_blank" rel="noopener" title="Open #' + x.id + ' in a new tab"><canvas width="32" height="32" data-bid="' + x.id + '"></canvas>' +
           '<span class="pkbtag">' + esc(k ? revStarLabel(x) : TIERS[x.art.tierIndex].label) + '</span><span class="pkbname">#' + x.id + ' ' + esc(V.petSpeciesLabel ? V.petSpeciesLabel(x) : x.species) + '</span>' + (oi ? '<span class="pkbodd">💎 1 in ' + (window.PetScore && PetScore.fmtN ? PetScore.fmtN(oi) : oi) + '</span>' : '') + '</a>'; }).join('') + '</div></div>' : '';
       $('packSummary').innerHTML = rev.luck + best + keepRow + chips + tools;
-      $('packSummary').querySelectorAll('canvas[data-bid]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-bid')]; if (!x) return; try { var fr = petFrames(x, w); paint(c, fr[0]); R.animate(c, fr); } catch (e) { } }); }
+      $('packSummary').querySelectorAll('canvas[data-bid]').forEach(function (c) { var x = w.byId[+c.getAttribute('data-bid')]; if (x) R.lazy(c, function () { return petFrames(x, w); }); }); }
     bindAeTogs($('packSummary'));
     if (!gear) { $('packSummary').querySelectorAll('.pkq').forEach(function (b) { b.onclick = function () { revKeepTier(w, all, +b.dataset.top); }; });
       $('packSummary').querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { rev.f = b.dataset.f; rev.page = 0; drawReveal(); var g = $('packGrid'); if (g) g.scrollTop = 0; }; });
@@ -1171,7 +1171,7 @@
       var gd = dudGuard(w, x), km = revMode() === 'keep', on = !!revPick()[x.id]; var sk = revStar(x); d.className = 'egg pkcard t' + x.art.tierIndex + (sk ? ' pkstar' : '') + (on ? ' picked' : '') + (km && revKG(w, x).length ? ' pkauto' : ''); d.tabIndex = 0; d.setAttribute('role', 'checkbox'); var kgd = km && revKG(w, x).length; d.setAttribute('aria-checked', String(kgd ? true : on));
       d.setAttribute('aria-label', km ? (kgd ? '#' + x.id + ' is always kept' : 'Keep #' + x.id) : 'Select #' + x.id + ' to discard'); d.title = km ? (kgd ? 'Starred: always kept. Unstar it to let it go.' : 'Tap to keep, tap again to let it go') : 'Tap to select or unselect';
       d.innerHTML = '<span class="pkcheck" aria-hidden="true">✓</span><canvas width="32" height="32"></canvas><div>#' + x.id + ' ' + esc(TIERS[x.art.tierIndex].label) + (x.stageName ? ' · ' + esc(V.stageLabelOf ? V.stageLabelOf(x) : x.stageName) : '') + '</div><div class="muted">' + esc(V.petSpeciesLabel ? V.petSpeciesLabel(x) : x.species) + '</div>' + (R.eraChip ? R.eraChip(w, x) : '') + (x.parents && R.bredFrom ? '<div class="small">' + R.bredFrom(w, x, false) + '</div>' : '') + (window.PetScore && PetScore.discardInfo ? PetScore.discardInfo(w, x, V.petSpeciesLabel ? V.petSpeciesLabel(x) : null) : '') + (function () { var gk = km ? revKG(w, x) : gd, wk = km && !gk.length ? revWarn(w, x) : []; return gk.length ? '<div class="small dudg" title="' + (km ? 'Starred: always kept. Unstar it to let it go.' : 'Protected: never picked for you') + '">' + (km ? '★ Always kept' : '🛡️ Protected') + ' · ' + esc(gk.join(', ')) + '</div>' : wk.length ? '<div class="small dudg pkwarn" title="Tap to keep it. Not picked = discarded by Discard the rest.">⚠️ ' + esc(wk.join(', ')) + ': tap to keep</div>' : ''; })();
-      grid.appendChild(d); var c = d.querySelector('canvas'), fr = petFrames(x, w); paint(c, fr[0]); R.animate(c, fr);
+      grid.appendChild(d); R.lazy(d.querySelector('canvas'), function () { return petFrames(x, w); });
       d.onclick = function (e) { if (e.target.closest && e.target.closest('a,button,input,select,xc-select')) return; revToggle(w, x, d); };
       d.onkeydown = function (e) { if (e.target === d && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); revToggle(w, x, d); } };
     });
@@ -1857,7 +1857,10 @@
   function detail(p, w) {
     if (!p) return; w = w || world(); $('dTitle').innerHTML = (p.owner === ME && !p.dead ? keepBtn(p.id) : '') + esc(p.name) + ' <span class="muted">#' + p.id + '</span> ' + tierPill(p.tier, p);
     var kb = $('dTitle').querySelector('.keepbtn'); if (kb) kb.onclick = function (e) { e.preventDefault(); toggleKeep(p.id); };
-    var frs = petFrames(p, w); paint($('dCanvas'), frs[0]); R.animate($('dCanvas'), frs);
+    /* breed-freeze (Dec 26 2026): drawn off the page like every card. The dialog reuses one canvas, so the last pet's picture is cleared first. */
+    /** @type {any} */
+    var dc = $('dCanvas'); if (dc._pid !== p.id && dc._fr) R.animate(dc, [{ data: new Uint8ClampedArray(4096), width: 32, height: 32 }]); dc._pid = p.id;
+    R.lazy(dc, function () { return petFrames(p, w); });
     $('dStats').innerHTML = (R.eraChip ? R.eraChip(w, p) : '') + statBars(p);
     var inv = w.itemList.filter(function (g) { return g.owner === ME && g.on == null; }), legAll = V.legendaryOf(p.species), leg = legAll[0];
     var h = '<a class="btn openpet" id="dOpenPet" href="pet.html?id=' + p.id + '">Open pet page →</a>' + (window.V2Rivals ? V2Rivals.strip(w, p.id, function (fid) { return 'fight.html#replay-' + fid; }) : '') + (R.bredFrom ? '<div class="chips dbred">' + R.bredFrom(w, p, true) + '</div>' : '') + '<p>' + esc(spLabel(p)) + ' · ' + p.stageName + ' · care ' + fmt(p.care) + ' / ' + fmt(R.careTarget(w, p, S.tip).mythic) + (R.careTarget(w, p, S.tip).discount ? ' (Mythic at ' + fmt(R.careTarget(w, p, S.tip).mythic) + ' care because you raised a Mythic)' : '') + (p.species === 'nakamoto' && !V.nakaNormal(S.tip) ? ' (Nakamoto: 10× thresholds until block ' + fmt(V.ACTIVATE_NAKA_NORMAL_BLOCK) + ', then normal growth)' : '') + ' · W' + (p.wins || 0) + '/L' + (p.losses || 0) + '</p>';
@@ -2526,15 +2529,18 @@
     /* playtest (Nov 25 2026): on fast pages the other player's pet may not be loaded (or has no art yet). Load both, then play; never crash. */
     if ((!A || !B || !A.art || !B.art) && !(o && o.loaded) && window.V2Split && V2Split.ensurePet) { Promise.all([V2Split.ensurePet(f.a), V2Split.ensurePet(f.b)]).then(function () { return V2Split.dress ? V2Split.dress([f.a, f.b]) : 0; }).then(function () { playFight(f, Object.assign({}, o || {}, { loaded: 1 })); }, function () {}); return; }
     if (!A || !B) return;
-    var fa = petFrames(Object.assign({}, A, { blackEye: false, crowned: false }), w), fb = petFrames(Object.assign({}, B, { blackEye: false, crowned: false }), w);
-    var fl = petFrames(Object.assign({}, f.loser === A.id ? A : B, { blackEye: true }), w), tmp = document.createElement('canvas'); tmp.width = tmp.height = 32;
+    /* breed-freeze (Dec 26 2026): three pictures drawn off the page, like playBreed; the fight starts when both fighters are there (at most 2.6 s) */
+    var fa = null, fb = null, fl = null, held = 0, then = function (p, set) { try { R.petFramesThen(p, w, null, set); } catch (e) { } };
+    then(Object.assign({}, A, { blackEye: false, crowned: false }), function (x) { fa = x; }); then(Object.assign({}, B, { blackEye: false, crowned: false }), function (x) { fb = x; });
+    then(Object.assign({}, f.loser === A.id ? A : B, { blackEye: true }), function (x) { fl = x; }); var tmp = document.createElement('canvas'); tmp.width = tmp.height = 32;
     var t = 0, k = 0, hpA = f.maxA, hpB = f.maxB, msg = 'FIGHT: #' + A.id + ' vs #' + B.id, sp = f.spoils ? (typeof f.spoils === 'string' ? f.spoils : f.spoils.label) : null;
     $('fightLog').innerHTML = f.turns.map(function (x) { return '<li>#' + (x.by === 'a' ? A.id : B.id) + ' swings ' + esc(x.weapon) + (x.dodge ? ' — dodged!' : ' for ' + x.dmg + (x.crit ? ' CRIT' : '')) + ' (HP ' + x.hpA + ' / ' + x.hpB + ')</li>'; }).join('') + '<li><b>Winner #' + f.winner + '</b>' + (sp ? ' takes ' + esc(sp) : '') + ' · loser: black eye ' + V.BLACK_EYE_BLOCKS + ' blocks</li>';
     clearInterval(playFight.iv);
     function draw(img,x,flip,lunge){R.drawSprite(ctx,img,x+lunge,40,96,flip,{x:0,y:16,w:ctx.canvas.width,h:128});}
-    playFight.iv = setInterval(function () { k++; var cur = f.turns[t], ph = k % 4, done = t >= f.turns.length;
+    playFight.iv = setInterval(function () { if ((!fa || !fb) && held < 12) { held++; return; } k++; var cur = f.turns[t], ph = k % 4, done = t >= f.turns.length;
       ctx.fillStyle = '#0a0f0b'; ctx.fillRect(0, 0, c.width, c.height);
-      draw(done && f.loser === A.id ? fl[k % 4] : fa[k % 4], 30, false, !done && cur.by === 'a' && ph === 1 ? 40 : 0); draw(done && f.loser === B.id ? fl[k % 4] : fb[k % 4], 234, true, !done && cur.by === 'b' && ph === 1 ? -40 : 0);
+      var pic = function (fr, lost) { fr = lost && fl || fr; return fr && fr[k % 4]; }, ia = pic(fa, done && f.loser === A.id), ib = pic(fb, done && f.loser === B.id);
+      if (ia) draw(ia, 30, false, !done && cur.by === 'a' && ph === 1 ? 40 : 0); if (ib) draw(ib, 234, true, !done && cur.by === 'b' && ph === 1 ? -40 : 0);
       ctx.fillStyle = '#2a3a2e'; ctx.fillRect(20, 14, 140, 8); ctx.fillRect(200, 14, 140, 8); ctx.fillStyle = '#3ddc84'; ctx.fillRect(20, 14, 140 * hpA / f.maxA, 8); ctx.fillRect(200, 14, 140 * hpB / f.maxB, 8);
       ctx.fillStyle = '#e8f5ec'; ctx.font = '8px "Press Start 2P", monospace'; ctx.fillText(msg, 12, 158);
       if (!done && ph === 1) { hpA = cur.hpA; hpB = cur.hpB; msg = 'T' + cur.n + ' #' + (cur.by === 'a' ? A.id : B.id) + ' ' + cur.weapon + (cur.dodge ? ' MISS' : ' -' + cur.dmg + (cur.crit ? '!' : '')); ctx.fillStyle = cur.crit ? '#ffc93c' : '#ff5a5a'; ctx.font = '16px "Press Start 2P", monospace'; ctx.fillText(cur.dodge ? 'MISS' : '-' + cur.dmg, cur.by === 'a' ? 250 : 60, 40); }
@@ -2678,7 +2684,7 @@
     var btn = (document.querySelector('#motelReqs ' + x.sel) || document.querySelector('#fPending ' + x.sel));
     box.innerHTML = '<div class="box"><h2 id="irqTitle" class="sec" data-ico="sword">' + esc(x.title) + '</h2><p class="small">From ' + shortAddr(x.who) + '</p><p>' + x.pets + '</p>' + (x.kind === 'breed' ? breedFlipNote({ kind: 'confirmed' }) : '') + '<p class="small">Cost to accept: <b>' + fmt(x.cost) + ' <span class="asset">XCPETS</span></b> · expires at block <b>' + fmt(x.until) + '</b>' + (IRQ.length ? ' · ' + IRQ.length + ' more waiting' : '') + '</p>' + irqCompare(world(), x) +
       '<div class="row" style="justify-content:center">' + (btn ? '<button class="btn ico-flame" data-irq="acc">' + esc(x.label) + '</button>' : '') + '<button class="q" data-irq="view">View</button><button class="q" data-irq="later">Later</button></div></div>';
-    box.classList.add('on'); box.querySelectorAll('canvas[data-irqp]').forEach(function (c) { var p = world().byId[c.dataset.irqp]; if (p) try { paint(c, petFrames(p, world())[0]); } catch (e) { } });
+    box.classList.add('on'); box.querySelectorAll('canvas[data-irqp]').forEach(function (c) { var p = world().byId[c.dataset.irqp]; if (p) R.lazy(c, function () { return petFrames(p, world()); }, true); }); /* breed-freeze (Dec 26 2026): two hybrids drawn here at once locked the page 1.6 s at phone speed; now in the picture worker */
     box.querySelectorAll('[data-irq]').forEach(function (b) { b.onclick = function () { var a = b.dataset.irq; box.classList.remove('on'); irqCur = null; var t = (document.querySelector('#motelReqs ' + x.sel) || document.querySelector('#fPending ' + x.sel));
       if (a === 'acc' && t) t.click();
       else if (a === 'view') { var row = t ? t.closest('.txrow') : $('fPending'); if (row) { row.scrollIntoView({ block: 'center', behavior: 'smooth' }); row.classList.add('flash'); setTimeout(function () { row.classList.remove('flash'); }, 2400); } }
@@ -2686,21 +2692,24 @@
   function playBreed(a, b, n0) {
     var w = world(), A = w.byId[a], B = w.byId[b], kid = w.pets.filter(function (p) { return !n0[p.id + ':' + (p.parents || '')]; }).filter(function (p) { return p.parents && p.parents.map(String).indexOf(String(a)) >= 0 && p.parents.map(String).indexOf(String(b)) >= 0; })[0];
     if (!A || !B) return; var c = $('breedArena'), ctx = c.getContext('2d'), tmp = document.createElement('canvas'); tmp.width = tmp.height = 32; ctx.imageSmoothingEnabled = false;
-    var fa = petFrames(A, w), fb = petFrames(B, w), fk = kid ? petFrames(kid, w) : null, k = 0, END = 64;
+    var fa = null, fb = null, fk = null, k = 0, END = 64, held = 0, then = function (p, set) { try { R.petFramesThen(p, w, null, set); } catch (e) { } };
+    /* breed-freeze (Dec 26 2026): both parents and the egg were drawn at once before the scene opened (three hybrids = 0.7-3 s frozen). They are asked for
+     * now and drawn off the page; the walk starts when both parents are there (at most 2.4 s). */
+    then(A, function (f) { fa = f; }); then(B, function (f) { fb = f; }); if (kid) then(kid, function (f) { fk = f; });
     $('breedStage').style.display = ''; $('breedMsg').textContent = kid ? '' : (function () { var f = breedFlip(w, a, b); return f ? breedFlipText(f) : 'Request sent: the partner\'s owner must mirror it within 144 blocks.'; })();
     function draw(img,x,y,flip,size){R.drawSprite(ctx,img,x,y,size||96,flip,{x:0,y:16,w:ctx.canvas.width,h:ctx.canvas.height-32});}
     function heart(x, y, col) { ctx.fillStyle = col; [[1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [2, 3], [3, 3], [4, 3], [3, 4]].forEach(function (q) { ctx.fillRect(x + q[0] * 3, y + q[1] * 3, 3, 3); }); }
     function frame() { var t = Math.min(k, END), walk = Math.min(1, t / 14), hop = t < 14 ? -Math.abs(Math.sin(t * 0.9)) * 10 : 0, back = t > 30 ? Math.min(1, (t - 30) / 8) : 0;
       ctx.fillStyle = '#0a0f0b'; ctx.fillRect(0, 0, c.width, c.height);
       var xa = 30 + 60 * walk - 50 * back, xb = 234 - 60 * walk + 50 * back;
-      draw(fa[k % 4], xa, 40 + hop, false); draw(fb[k % 4], xb, 40 + hop, true);
+      if (fa) draw(fa[k % 4], xa, 40 + hop, false); if (fb) draw(fb[k % 4], xb, 40 + hop, true);
       if (t >= 14 && t < 34) for (var h = 0; h < 3; h++) heart(160 + (h - 1) * 22 + Math.sin((t + h * 3) * 0.6) * 4, 60 - ((t - 14) * 2 + h * 9) % 50, h % 2 ? '#ff8fd0' : '#ff5a5a');
       if (t >= 22 && t < 34 && t % 2) { ctx.fillStyle = '#ffc93c'; ctx.fillRect(176 + (t % 7) * 3 - 9, 92 - (t % 5) * 6, 3, 3); ctx.fillRect(170 - (t % 5) * 4, 70 + (t % 3) * 8, 3, 3); }
       if (t >= 30 && fk) { var s = Math.min(64, 16 + (t - 30) * 6); draw(fk[k % 4], 180 - s / 2, 120 - s, false, s); }
       ctx.fillStyle = '#e8f5ec'; ctx.font = '8px "Press Start 2P", monospace';
       ctx.fillText(t < 14 ? 'BREED: #' + A.id + ' x #' + B.id : t < 30 ? '<3 <3 <3' : kid ? (kid.hybrid ? 'HYBRID! ' + (window.V2Rules && V2Rules.hybridLabel ? V2Rules.hybridLabel(kid.hybrid.key) : kid.hybrid.name).toUpperCase() : 'EGG #' + kid.id + '!') : 'REQUEST SENT', 12, 158);
       if (t >= 40 && kid && !$('bFeedEgg')) { $('breedMsg').innerHTML = (kid.hybrid ? '🧬 <span class="chip hyb">HYBRID</span> <b>' + esc((window.V2Rules && V2Rules.hybridLabel ? V2Rules.hybridLabel(kid.hybrid.key) : kid.hybrid.name)) + '</b> (' + (kid.hybrid.roots || [kid.hybrid.a, kid.hybrid.b]).map(function (r) { return esc(V.speciesLabel(r)); }).join(' × ') + ') · ' : '') + '🥚 <b>#' + kid.id + ' ' + esc(kid.name) + '</b> · ' + TL[kid.tier] + ' ' + esc(spLabel(kid)) + ' · starts as an Egg · parents #' + A.id + ' × #' + B.id + '<br><span class="hatchnote">Your new egg #' + kid.id + ' is in My Pets. Feed it ' + fmt(kid.nextMeal > 0 ? kid.nextMeal : V.COSTS.feedMin) + ' XCPETS to hatch.</span> <button type="button" class="q" id="bFeedEgg" data-egg="' + kid.id + '">🍼 Feed to hatch</button>'; $('bFeedEgg').onclick = function () { feedEgg(kid.id); }; } }
-    clearInterval(playBreed.iv); frame(); playBreed.iv = setInterval(function () { k++; frame(); if (k >= END) { clearInterval(playBreed.iv); setTimeout(function () { if (animM.el === $('breedStage')) animClose(); }, 1200); } }, 120);
+    clearInterval(playBreed.iv); frame(); playBreed.iv = setInterval(function () { if ((!fa || !fb) && held < 20) { held++; return; } k++; frame(); if (k >= END) { clearInterval(playBreed.iv); setTimeout(function () { if (animM.el === $('breedStage')) animClose(); }, 1200); } }, 120);
     $('bSkip').onclick = function () { clearInterval(playBreed.iv); k = END; frame(); breedSkip(kid ? kid.id : null); };
     $('bSkip').disabled = false; var bn = $('bSkipNote'); if (bn) bn.remove();
     animOpen($('breedStage'), playBreed.iv, function () { clearInterval(playBreed.iv); k = END; frame(); });
