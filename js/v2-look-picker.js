@@ -49,7 +49,11 @@
       if (!g) { g = G[L.code] = { code: L.code, kind: L.kind, id: L.id, name: L.name, type: L.type, cap: L.cap, on: [], n: 0, srcs: [] }; out.push(g); }
       g.n++; if (L.src) g.srcs.push(L.src); L.on.forEach(function (i) { if (g.on.indexOf(i) < 0) g.on.push(i); }); }); return out; }
   function copies(L) { return L.kind === 'flame' ? '' : L.n > 1 ? ' · ' + L.n + ' copies' : L.srcs.length ? ' · from #' + L.srcs[0] : ''; }
-  function preview(c, w, p, L) { try { var R = window.V2Render, fr = R.petFrames(p, w, { looks: L ? [L] : [], noHunger: true }); R.paint(c, fr[0]); } catch (e) { } }
+  /* Dec 28 2026 (tap robot: a filter press in the Rare Room froze 1.2 s at 4x CPU): each preview of a hybrid in gear drew the whole pet on the
+   * page, several times over. The picture worker draws it now (R.petFramesThen), the card is painted when it comes back. Same pixels. */
+  function draw(c, w, p, looks) { try { var R = window.V2Render, x = { looks: looks, noHunger: true }, put = function (fr) { if (fr && fr[0]) R.paint(c, fr[0]); };
+      if (R.petFramesThen) R.petFramesThen(p, w, x, put); else put(R.petFrames(p, w, x)); } catch (e) { } }
+  function preview(c, w, p, L) { draw(c, w, p, L ? [L] : []); }
   /* freeze-hunt (Nov 22 2026): My Looks drew every preview in one go each time the list changed (a 0.35 to 0.55 s freeze, measured, every few
    * seconds while a big wallet's pets were still arriving). Same previews, drawn a few at a time with a break for taps and scrolling in between. */
   var pq = [], pqT = 0;
@@ -91,8 +95,11 @@
         : '<p class="lp-note">Your closet is empty. Burn for flame looks, go questing, or earn looks with your pets to decorate this card.</p>') +
       '<div class="lp-bar"><button type="button" class="btn" data-send' + (ops.length && V.lookPickOn(tip(w) + 1) ? '' : ' disabled') + '>' + (!ops.length ? '✨ Try a look on first' : (opt.id === 'lpStation' ? '✨ ' + esc(NAMES.send) + ': ' : 'Send ') + ops.length + ' card change' + (ops.length === 1 ? '' : 's')) + (ops.length ? ' (' + V.lookPlans(p.id, ops).length + ' burn' + (V.lookPlans(p.id, ops).length === 1 ? '' : 's') + ')' : '') + '</button>' +
       (ops.length ? '<button type="button" class="q" data-reset>' + NAMES.undo + '</button>' : '') + '<span class="small muted">One look per spot on each pet (head, back, skin, foil, aura): forging a new one on takes off the old one in that spot.</span></div></div>';
+    var was = el.querySelector('canvas.lp-big'); if (was && was.getAttribute('data-pet') !== String(p.id)) was = null;
     el.innerHTML = h;
-    var big = el.querySelector('canvas.lp-big'); if (big) { try { var R = window.V2Render, fr = R.petFrames(p, w, { looks: owned.filter(want).map(lookFx), noHunger: true }); R.paint(big, fr[0]); } catch (e) { } }
+    var big = el.querySelector('canvas.lp-big'); if (big) { big.setAttribute('data-pet', p.id);
+      if (was) try { big.width = was.width; big.height = was.height; big.getContext('2d').drawImage(was, 0, 0); } catch (e) { } /* the mirror keeps the last picture until the new one is drawn */
+      draw(big, w, p, owned.filter(want).map(lookFx)); }
     /* card previews through the same few-at-a-time queue as My Looks (Nov 27 2026: drawn in one go they froze the Rare Room 1-2 s) */
     el.querySelectorAll('canvas[data-i]').forEach(function (c) { previewSoon(c, w, p, lookFx(owned[+c.dataset.i])); });
     el.querySelectorAll('.lp-tg').forEach(function (b) { b.onclick = function () { var L = owned.filter(function (x) { return x.code === b.dataset.code; })[0]; st.want[L.code] = !want(L); panel(el, w, p, ME, opt); }; });
