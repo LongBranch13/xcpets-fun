@@ -12,7 +12,12 @@ const { ROOT } = require('./lib/load-rules');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, LP = require('./lib/live-pick'); /* the shared checkpoint on disk: one replay for every test asking for this tip */
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8')), H = Object.assign({}, ctx.XCPETS_BLOCK_HASHES, boot.hashes);
-let w = V.replay(boot.rows, H, [], { tip: boot.tip, live: ctx.LiveEngine.RealCore, dex: boot.dex, _forkSave: true }); const tip = w.tip || boot.tip, b = tip + 1;
+let w = V.replay(boot.rows, H, [], { tip: boot.tip, live: ctx.LiveEngine.RealCore, dex: boot.dex, _forkSave: true });
+/* Dec 28 2026 (CI: 600 s at tip 981,916): when the next block starts a game day, every check before signing first runs that day's Pantry feeds
+ * on a copy-on-write view (~2.5 s each, ~130 checks here). The test is about looks, so it then starts one block later, feeds done. */
+if (V.day(boot.tip + 1) !== V.day(boot.tip)) { const t1 = boot.tip + 1; H[t1] = H[t1] || '0'.repeat(56) + t1.toString(16).padStart(8, '0');
+  w = V.replay(boot.rows, H, [], { tip: t1, live: ctx.LiveEngine.RealCore, dex: boot.dex, _forkUse: boot.tip }); console.log('a game day starts at ' + t1 + ': the test starts there'); }
+const tip = w.tip || boot.tip, b = tip + 1;
 ok(V.lookPickOn(b), 'look picker is on at ' + b);
 function lookFp(w) { const h = crypto.createHash('sha256'), C = w.lookCopies || {}; Object.keys(C).sort().forEach(k => h.update(k + '=' + C[k].at + '|' + C[k].holder + ';'));
   w.pets.forEach(p => { if (p.flameLooks && p.flameLooks.length) h.update(p.id + ':' + p.flameLooks.join(',') + ';'); }); return h.digest('hex'); }
