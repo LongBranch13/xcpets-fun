@@ -80,7 +80,9 @@ const wOff = run([row(who, sp[0].tag, nb, sp[0].amount)], nb);
 ok(pick.every(id => !wOff.byId[id].released) && !(wOff.byId[grave.id].zombie), 'gate off: replaying the count tag changes nothing (no pet used, no zombie)');
 V._setCemCountActivation(nb);
 const sr = row(who, sp[0].tag, nb, sp[0].amount), wOn = run([sr], nb + 1), e = wOn.log.find(x => x.tx === sr.tx_hash);
-const used = w0.pets.filter(p => p.owner === who && !p.released && wOn.byId[p.id].released).map(p => p.id);
+/* the chain itself can retire a pet of this wallet in these blocks (gone from the world; TypeError at tip 981,932, Dec 28 2026): compare with the same blocks without our burn */
+const gone = (w, id) => !w.byId[id] || !!w.byId[id].released, wNone = run([], nb + 1);
+const used = w0.pets.filter(p => p.owner === who && !p.released && gone(wOn, p.id) && !gone(wNone, p.id)).map(p => p.id);
 ok(e && e.kind === 'raise' && V.isZ(wOn.byId[grave.id]), 'gate on: replayed at the next block, #' + grave.id + ' rises (' + (e && e.msg) + ')');
 ok(want(used) === want(pick), 'gate on: exactly the ' + pick.length + ' picked pets are used up (' + used.length + ')');
 
