@@ -63,7 +63,7 @@ Object.keys(by).some(a => { const g = V.fabFuseGroups(w0, a, nb, by[a]).filter(x
 Object.keys(by).some(a => { const L = V.fabFissionList(w0, a, nb, by[a]); if (L.length) S = { a, id: L[0], tier: w0.byId[L[0]].tier }; return !!S; });
 ok(F && F.ids.length === 3, 'picked a fusion: ' + (F && F.ids.map(id => '#' + id).join(' + ')) + ' (tier ' + (F && F.tier) + ')');
 ok(!!S, 'picked a pet to split: #' + (S && S.id) + ' (tier ' + (S && S.tier) + ')');
-const want = F && V.fabFusePreview(w0, F.ids), other = Object.keys(by).find(a => F && a !== F.a);
+const want = F && V.fabFusePreview(w0, F.ids), other = Object.keys(by).find(a => F && a !== F.a), born = w0.nextPet;
 w0 = null;
 const run = list => V.replay(rows.concat(list), H(end), [], Object.assign(opts(end), { _forkUse: tip }));
 const ftag = 'pet:fusion:' + F.ids.join(':'), stag = 'pet:fission:' + S.id;
@@ -88,9 +88,12 @@ w = run([row(S.a, stag, cost, nb)]);
 const SP = w.byId[S.id], eg = SP.fissionInto ? [SP.fissionInto[0], SP.fissionInto[0] + 1, SP.fissionInto[0] + 2].map(id => w.byId[id]) : [];
 ok(last(w).kind === 'fission' && SP.released && SP.usedUp === 'fission', 'fission: ' + last(w).msg);
 ok(eg.length === 3 && eg.every(p => p && p.owner === S.a && p.fissionOf === S.id && p.hatchBlock === nb && !p.dead && (p.tier === S.tier - 1 || p.supreme || p.rareHatch)), '3 fresh eggs a rarity down: ' + eg.map(p => p && '#' + p.id + ' ' + p.species + ' t' + p.tier).join(', '));
-const sig = (ww, skip) => JSON.stringify(ww.pets.filter(p => skip.indexOf(p.id) < 0 && p.id < before.nextPet).map(p => [p.id, p.owner, p.care, p.tier, p.dead ? 1 : 0, p.released || 0]));
+/* pets alive before the burn are compared one by one. A pet hatched inside the test's own blocks (a quest's Jackpot Egg) gets a later number after a
+   fission's 3 eggs, so those are compared by owner and block, never by number (Dec 28 2026) */
+const late = ww => JSON.stringify(ww.pets.filter(p => p.id >= born && p.fissionOf !== S.id).map(p => [p.owner, p.hatchBlock]));
+const sig = (ww, skip) => JSON.stringify(ww.pets.filter(p => skip.indexOf(p.id) < 0 && p.id < born).map(p => [p.id, p.owner, p.care, p.tier, p.dead ? 1 : 0, p.released || 0]));
 const fz = run([row(F.a, ftag, cost, nb)]), fs2 = run([row(S.a, stag, cost, nb)]);
-ok(sig(before, F.ids) === sig(fz, F.ids), 'a fusion changes no other pet');
-ok(sig(before, [S.id]) === sig(fs2, [S.id]), 'a fission changes no other pet (only new eggs are added)');
+ok(sig(before, F.ids) === sig(fz, F.ids) && late(before) === late(fz), 'a fusion changes no other pet');
+ok(sig(before, [S.id]) === sig(fs2, [S.id]) && late(before) === late(fs2), 'a fission changes no other pet (only new eggs are added)');
 V._setFabActivation(G0);
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

@@ -33,7 +33,7 @@ const fi = G.fromImage(img);
 ok('fromImage drops the magenta key and near-key pixels, keeps the pet', !!fi && (fi.px.length === 1 && fi.px[0][0] === 0 && fi.px[0][1] === 1 && fi.px[0][2] === 'rgb(40,200,40)'));
 /* wired on every game page (practice pages run a fake world; verify-pet is a tool page) */
 const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && /js\/v2-chain\.js/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')) && !/^practice/.test(f) && f !== 'verify-pet.html');
-const missing = pages.filter(f => !/<script src="js\/v2-god-arrival\.js\?v=[0-9a-f]+" defer><\/script>/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
+const missing = pages.filter(f => !/<script src="\/?js\/v2-god-arrival\.js\?v=[0-9a-f]+" defer><\/script>/.test(fs.readFileSync(path.join(ROOT, f), 'utf8')));
 ok('every game page loads js/v2-god-arrival.js (' + pages.length + ' pages)' + (missing.length ? ': missing ' + missing.join(', ') : ''), pages.length >= 15 && !missing.length);
 ok('the God look is fetched for pages without js/v2-mythic-god.js', /^js\/v2-mythic-god\.js\?v=/.test(G.GOD_JS) && typeof G.needGod === 'function');
 /* the God look loader (cemetery went red Dec 2 2026: the cutscene fetched js/v2-mythic-god.js before js/v2-render.js, so it wrapped

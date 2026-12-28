@@ -78,7 +78,7 @@ ok(/if \(halo\) return tierOf\(c\) - tierOf\(a\) \|\| ra - rc/.test(src('js/v2-c
 
 /* 7) pages */
 const pages = fs.readdirSync(ROOT).filter(f => f.endsWith('.html'));
-const miss = pages.filter(f => { const h = src(f); return /<script src="js\/v2-rules\.js/.test(h) && !/js\/xc-find\.js/.test(h); });
+const miss = pages.filter(f => { const h = src(f); return /<script src="\/?js\/v2-rules\.js/.test(h) && !/js\/xc-find\.js/.test(h); });
 ok(!miss.length, 'every page that loads the rules with a script tag loads js/xc-find.js (' + miss + ')');
 
 console.log('sort-filter-audit-test: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

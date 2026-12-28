@@ -9,6 +9,7 @@
  *     a file that arrived but did not set its global is never run twice;
  *   - onerror on the scripts the boot loaders add later (js/v2.js, js/v2-render.js ...);
  *   - if anything is still missing when the page is parsed, or a later script fails: a "Could not load the game ... Retry" bar (same words as v2-chain.js's own missing-rules panel, so tools/chain-deps-browser-test.js reads one message).
+ * 404.html answers any address (/pet/123), so its links start with '/': both forms are guarded.
  * Idempotent: run it after adding a page or a guarded script. tools/load-guard-test.js fails when a page is not up to date.
  *   node tools/load-guard.js [--check] */
 'use strict';
@@ -42,10 +43,10 @@ function strip(h) {
 }
 function build(h) {
   h = strip(h); let first = -1;
-  h = h.replace(/<script src="((rjs|js)\/[a-z0-9-]+\.js)(\?v=[^"]*)?"><\/script>/g, (all, file, d, q, at) => {
+  h = h.replace(/<script src="(\/?)((rjs|js)\/[a-z0-9-]+\.js)(\?v=[^"]*)?"><\/script>/g, (all, lead, file, d, q, at) => {
     const g = GUARD[file]; if (!g) return all;
     if (first < 0) first = at;
-    return all + '<script>XG("' + file + (q || '') + '","' + g + '")</script>';
+    return all + '<script>XG("' + lead + file + (q || '') + '","' + g + '")</script>';
   });
   if (first < 0) return h;
   h = h.slice(0, first) + HELPER + h.slice(first);
