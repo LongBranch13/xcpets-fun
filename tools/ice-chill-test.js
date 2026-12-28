@@ -38,10 +38,12 @@ let w = run();
 /* play itself moves a Mythic's power at the next block now and then (a finished quest, Dec 25 2026: red at one tip, green at the next), so on is compared with off at the same block */
 const pwOff = {}; myth.forEach(m => { pwOff[m.id] = w.byId[m.id] ? pow(w.byId[m.id]) : null; });
 ok(myth.length > 0 && Object.keys(pwOff).some(k => pwOff[k] != null), 'gate off: ' + myth.length + ' living Mythics to compare');
+/* the Pantry can feed an Ice pet inside the test's own blocks (Dec 28 2026: 981,917), which moves its line too: compare on with off, like the stats */
+const dbOff = {}; iceL.forEach(x => { const p = w.byId[x.id]; dbOff[x.id] = p && !p.dead && p.deathBlock != null ? p.deathBlock : x.db; });
 V._setIceChillActivation(nb);
 w = run();
 ok(myth.every(m => (w.byId[m.id] ? pow(w.byId[m.id]) : null) === pwOff[m.id]), 'gate on: no stat moves (Ice chill is only a longer hunger line)');
 const iceOk = iceL.filter(x => w.byId[x.id] && !w.byId[x.id].dead && w.byId[x.id].deathBlock != null);
-ok(iceOk.every(x => w.byId[x.id].deathBlock - x.db === 7 * BPD), iceOk.length + ' living Ice pets: death line moved 7 game days later');
+ok(iceOk.every(x => w.byId[x.id].deathBlock - dbOff[x.id] === 7 * BPD), iceOk.length + ' living Ice pets: death line moved 7 game days later');
 V._setIceChillActivation(G0);
 console.log(fails ? fails + ' FAILED' : 'all ok'); process.exit(fails ? 1 : 0);

@@ -35,8 +35,10 @@ const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStar
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const logOf = (w, r) => w.log.filter(x => x.tx === r.tx_hash && !(x.kind === 'pantry')).pop();
-V._setPartyQuestActivation(null);
+/* the shared checkpoint first (the rule has been live since 978,830, so switching it off for the past gave this test its own replay of every block since,
+ * 600 s on a slow CI machine Dec 28 2026), then the rule goes off for the test's own blocks */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setPartyQuestActivation(null);
 /* Dec 6 2026: the scenario pins its own price state. Inside a Fire Sale's grace the replay takes the sale price, so the party burn
  * underpaid by half a pet was accepted and twelve Mythics set off ('underpaid: the replay refuses it' went red); a halving at tip + 1
  * moves the prices the same way. T0 = LP.calm: no sale, grace or halving from T0 to T0 + 8; the world is replayed to T0 and the burns
