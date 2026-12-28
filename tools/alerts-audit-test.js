@@ -79,10 +79,13 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   if (obs.length) { obs[0]({ getEntries: () => [{ duration: 800 }, { duration: 6200 }] }); obs[0]({ getEntries: () => [{ duration: 12000 }] }); }
   ok('a 6 s freeze is sent once ("froze 5-10 s", page path), short tasks and later freezes are not', out.length === 1 && out[0].b.k === 'freeze' && out[0].b.m === 'froze 5-10 s' && out[0].b.p === '/cemetery.html' && out[0].u === ER.URL);
   /* Dec 26 2026: a freeze says what ran in it (breed.html froze for two weeks and no report named the code) */
-  { const o = [], ob = {}, timers = [], L = {}, W3 = { V2Mock: { state: () => ({ view: false }) }, addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, PerformanceObserver: function (cb) { this.observe = q => { ob[q.type] = cb; }; }, location: { pathname: '/breed.html', origin: 'https://xcpets.fun', href: 'https://xcpets.fun/breed.html' } };
+  { let clock = 0; const o = [], ob = {}, timers = [], L = {}, W3 = { confirm: () => { clock += 9000; return true; }, V2Mock: { state: () => ({ view: false }) }, addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, PerformanceObserver: function (cb) { this.observe = q => { ob[q.type] = cb; }; }, location: { pathname: '/breed.html', origin: 'https://xcpets.fun', href: 'https://xcpets.fun/breed.html' } };
     W3.PerformanceObserver.supportedEntryTypes = ['longtask', 'long-animation-frame'];
-    vm.runInContext(ER.JS, vm.createContext({ window: W3, document: { querySelector: () => null }, navigator: { sendBeacon: (u, b) => { o.push(JSON.parse(b)); return true; } }, location: W3.location, URL, JSON, String, setTimeout: f => { timers.push(f); }, PerformanceObserver: W3.PerformanceObserver }));
+    vm.runInContext(ER.JS, vm.createContext({ window: W3, document: { querySelector: () => null }, navigator: { sendBeacon: (u, b) => { o.push(JSON.parse(b)); return true; } }, location: W3.location, URL, JSON, String, performance: { now: () => clock }, setTimeout: f => { timers.push(f); }, PerformanceObserver: W3.PerformanceObserver }));
     const btn = { id: 'bPick123', tagName: 'BUTTON', closest() { return this; } }; L.pointerdown[0]({ target: btn, timeStamp: 900 });
+    /* Dec 28 2026: "Discard all" sat in the freeze list because the player took 9 s to answer the question */
+    clock = 50000; W3.confirm('Discard all?'); ob.longtask({ getEntries: () => [{ startTime: 49990, duration: 9100 }] });
+    ok('time spent reading a yes/no question is not a freeze', o.length === 0 && timers.length === 0 && clock === 59000);
     ob.longtask({ getEntries: () => [{ startTime: 1000, duration: 4600 }] });
     ok('a freeze report waits for the frame that names the code', o.length === 0 && timers.length === 1);
     ob['long-animation-frame']({ getEntries: () => [{ startTime: 990, duration: 4700, scripts: [{ duration: 20, sourceURL: 'https://xcpets.fun/js/a.js?v=1', sourceFunctionName: 'small', sourceCharPosition: 5 }, { duration: 4500, sourceURL: 'https://xcpets.fun/js/v2-art.js?v=abc', sourceFunctionName: 'step', sourceCharPosition: 77 }] }] });

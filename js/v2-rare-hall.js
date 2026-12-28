@@ -82,8 +82,10 @@
   function runJob() { pumpT = 0; var job = q.shift(); while (job && !job.cv.isConnected) job = q.shift(); if (!job) { syncLoop(); return; }
     job.cv._rhPend = 0; if (!job.cv._rhVis) { if (q.length) pump(); return; }
     var R = window.V2Render, fr = cache.get(job.k);
-    if (!fr && R && R.petFrames) { try { fr = R.petFrames(job.p, worldRef); } catch (e) { fr = null; } if (fr && fr.length && job.p.art && job.p.art.dna) { if (cache.size > 240) cache.clear(); cache.set(job.k, fr); } }
-    if (fr && fr.length && job.cv.isConnected) { paintCv(job.cv, fr); job.cv._rhDone = 1; }
+    var put = function (f) { if (!f || !f.length) return; if (job.p.art && job.p.art.dna && !cache.has(job.k)) { if (cache.size > 240) cache.clear(); cache.set(job.k, f); }
+      if (job.cv.isConnected && !job.cv._rhDone) { paintCv(job.cv, f); job.cv._rhDone = 1; syncLoop(); } };
+    if (fr) put(fr); /* a hybrid or a pet in gear is drawn by the picture worker (Dec 28 2026), never on the page */
+    else if (R && R.petFrames) try { if (R.petFramesThen) R.petFramesThen(job.p, worldRef, undefined, put); else put(R.petFrames(job.p, worldRef)); } catch (e) { }
     if (q.length) pump(); else syncLoop(); }
   function anyLive() { var on = false; live.forEach(function (fr, cv) { if (cv.isConnected && cv._rhVis && fr && fr.length > 1) on = true; else live.delete(cv); }); return on; }
   function step() { if (document.hidden || reduced()) { stop(); return; } fi++; var n = 0; live.forEach(function (fr, cv) { if (!cv.isConnected || !cv._rhVis || !fr || fr.length < 2) { live.delete(cv); return; } blit(cv, fr); n++; }); if (!n) stop(); }

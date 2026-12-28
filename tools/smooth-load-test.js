@@ -39,10 +39,10 @@ const noBoot = [], badHead = [], badHdr = [];
 pages.forEach(p => {
   const s = fs.readFileSync(path.join(ROOT, p), 'utf8'), head = s.split('</head>')[0];
   if (/js\/v2-events\.js\?v=/.test(s) && !/^practice/.test(p)) { /* practice pages never get Doom (built without the head guard and boot-look) */
-    const m = /<script src="js\/boot-look\.js\?v=[\w.-]+"([^>]*)><\/script>/.exec(head);
+    const m = /<script src="\/?js\/boot-look\.js\?v=[\w.-]+"([^>]*)><\/script>/.exec(head);
     if (!m) noBoot.push(p); else if (/defer|async/.test(m[1])) badHead.push(p);
   }
-  if (/js\/v2-header\.js\?v=/.test(s) && !/<\/header><script src="js\/v2-header\.js\?v=[\w.-]+"><\/script>/.test(s)) badHdr.push(p);
+  if (/js\/v2-header\.js\?v=/.test(s) && !/<\/header><script src="\/?js\/v2-header\.js\?v=[\w.-]+"><\/script>/.test(s)) badHdr.push(p);
 });
 ok(!noBoot.length, 'every page with the seasonal looks loads js/boot-look.js inside <head>' + (noBoot.length ? ' (missing: ' + noBoot.join(', ') + ')' : ''));
 ok(!badHead.length, 'boot-look is not deferred or async (it has to run before the first paint)' + (badHead.length ? ' (' + badHead.join(', ') + ')' : ''));

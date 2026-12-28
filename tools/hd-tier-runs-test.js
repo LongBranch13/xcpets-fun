@@ -51,8 +51,10 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: 1, tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-V._setHdTierRunsActivation(null);
+/* the shared checkpoint first (the rule has been live since 978,412, so switching it off for the past gave this test its own replay of every block since,
+ * 600 s on a slow CI machine Dec 28 2026), then the rule goes off for the test's own blocks */
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setHdTierRunsActivation(null);
 if (!V.hdOn(nb)) { console.log('skip real chain: on-chain discard is not open at ' + nb); process.exit(fails ? 1 : 0); }
 const ARVIK = '15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA';
 const place = o => V.hdPlaceList(w0, o, tip, nb);

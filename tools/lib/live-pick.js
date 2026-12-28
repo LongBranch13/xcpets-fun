@@ -44,7 +44,8 @@ function graveLasts(V, w, p, at) {
 function dayTip(V, tip, k) { let t = +tip; const n = k == null ? 3 : +k; while (t > 0 && V.day(t) !== V.day(t + n)) t--; return t; }
 function calm(V, w, from, span, max) {
   span = span == null ? MARGIN : +span; max = max == null ? 600 : +max;
-  const hot = b => !!(V.saleAt(w, b) || (typeof V.graceSale === 'function' && V.graceSale(w, b)));
+  const hot = b => !!(V.saleAt(w, b) || (typeof V.graceSale === 'function' && V.graceSale(w, b))
+    || (typeof V.halvingKeepAt === 'function' && V.halvingKeepAt(w, b) != null)); /* Dec 28 2026: the blocks just after a halving settle overpays their own way (HALVING KEEP), so they are not calm either (grok-fixes in the halving weather) */
   for (let b = +from; b <= +from + max; b++) {
     let k = 0; while (k <= span && !hot(b + k)) k++;
     if (k <= span) { b += k; continue; } /* b + k is hot: no start at or before it works */

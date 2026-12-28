@@ -273,6 +273,8 @@
    * confirmed lines dropped, and if the browser still refuses it keeps the list in this page's memory (list() reads that copy first,
    * so the pre-sign check and the waiting list still see the burn). */
   Tracker.prototype.list = function () { if (this.mem) return this.mem.slice(); try { return JSON.parse(this.s.getItem(this.k) || '[]'); } catch (e) { return []; } };
+  /** The stored list as text (null while it is kept in memory only): the same text = the same list, without reading every entry again. */
+  Tracker.prototype.text = function () { if (this.mem) return null; try { return this.s.getItem(this.k) || '[]'; } catch (e) { return null; } };
   Tracker.prototype.save = function (l) { var self = this;
     function put(x) { try { self.s.setItem(self.k, JSON.stringify(x)); return true; } catch (e) { return false; } }
     if (put(l)) { this.mem = null; return; }

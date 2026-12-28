@@ -23,10 +23,11 @@ const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: crypto.createHash(
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = crypto.createHash('sha256').update('gf-block-' + b).digest('hex'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const near = (a, b) => Math.abs(a - b) < 1e-7;
-const nb = tip + 1, code = a => (((a % 1024) + 1024) % 1024).toString(32).toUpperCase().padStart(2, '0');
+const code = a => (((a % 1024) + 1024) % 1024).toString(32).toUpperCase().padStart(2, '0');
 V._setGrokFixes(null);
 const w0 = V.replay(rows, H(tip), [], Object.assign(opts(tip), { _forkSave: true }));
-if (V.saleAt && (V.saleAt(w0, nb) || (V.graceSale && V.graceSale(w0, nb)))) { console.log('skip: a Fire Sale (or its grace) is on at ' + nb + ', where GRACE KEEP settles overpays'); process.exit(0); }
+/* calm prices from here on: in a Fire Sale, its grace or right after a halving another rule settles overpays (GRACE KEEP, HALVING KEEP) */
+const nb = LP.calm(V, w0, tip + 1, 4);
 
 /* the wallet: the owner of the most living, hungry, feedable pets (a big real wallet) */
 const feedable = p => !p.dead && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest
@@ -66,7 +67,7 @@ else console.log('skip runs-feed checks: no pet:fr plan for this wallet');
 ok(lg(w, ex[1]).some(l => l.kind === 'hatch') && near(rest(ex[1]), 5), 'hatch paid 5 above the price: hatched, and 5 went into the Pantry (' + rest(ex[1]) + ')');
 ok(lg(w, ex[2]).some(l => l.kind === 'hatch') && rest(ex[2]) == null, 'hatch at the price keeps nothing');
 const P = w.pantry && w.pantry[who];
-ok(P && near(P.rest || 0, 3 + 5 + (frp ? 2 : 0)), 'Pantry .rest = ' + (P && P.rest) + ' for the wallet');
+ok(P && near(P.rest || 0, 3 + 5 + (frp ? 2 + (rest(xOk) || 0) : 0)), /* the 900-block-old tag names other pets, so it can leave change of its own */ 'Pantry .rest = ' + (P && P.rest) + ' for the wallet');
 /* 3. old anchors */
 if (frp) {
   const lo = lg(w, xOld), lk = lg(w, xOk);

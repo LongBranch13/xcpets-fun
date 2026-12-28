@@ -55,6 +55,9 @@ const INIT = (o) => {
     if (o.pile && o.pile.length) localStorage.setItem('xcpets-hidden-mainnet-' + o.me, JSON.stringify(o.pile));
     ['xcpets-tut-done', 'xcpets-tut-seen', 'xcpets-tut-coach-skip'].forEach(k => localStorage.setItem(k, '1'));
     if (o.sync) localStorage.setItem('xcpets-sync', o.sync);
+    /* Dec 28 2026: a regular player's browser holds every burn they ever sent. These wallets had sent none, so a pick that re-read that list once
+     * per pet (4-5 s frozen for players on breed.html, most days for two weeks) took 0.1 s here and passed. */
+    localStorage.setItem('xcpets-v2-pending-mainnet', JSON.stringify(Array.from({ length: 1600 }, (_, i) => ({ txid: ('5e47' + i).padStart(64, '0'), tag: 'pet:feed:' + (1000 + i), amount: 1, at: Date.now() - (i + 200) * 6e5, from: o.me, status: 'confirmed', block: 970000 }))));
   } catch (e) {}
   window.__longAt = []; window.__tap = { burns: [] };
   try { new PerformanceObserver(l => l.getEntries().forEach(e => window.__longAt.push([e.startTime, Math.round(e.duration)]))).observe({ entryTypes: ['longtask'] }); } catch (e) {}
