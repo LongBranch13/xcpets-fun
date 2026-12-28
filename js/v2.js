@@ -2106,7 +2106,7 @@
   /* one-hungry (Dec 4 2026): the My Pets line counted every hungry pet, while Daily chores and Feed all leave out pets being discarded (a discard
    * burn still confirming): Jake's line said 1,007 hungry and the chores burn fed 8. Same answer as Today now (V2Own.canEat, every kind of discard). */
   function hungryN(L) { var eo = V2Own.eatOpts ? V2Own.eatOpts(ME) : undefined, n = 0; for (var i = 0; i < L.length; i++) if (V2Own.canEat(L[i], ME, eo)) n++; return fmt(n); }
-  function pendingFeedIds() { var o = {}, conf = {}; (S.rows || []).forEach(function (r) { conf[r.tx_hash] = 1; });
+  function pendingFeedIds() { var o = {};
     /* Nov 25 2026 (G Money lost 5,267 XCPETS): a discard burn still waiting to confirm counts too. o.hd = the pets it names, so the feed guard
      * (V2Habits.feedWhy) leaves them out instead of paying for meals the rules refuse once the discard lands first. */
     var hdW = null; o.hd = {}; function hdAdd(t) { if (!V.hdIdsOf) return; try { hdW = hdW || world(); if (hdW) V.hdIdsOf(hdW, ME, t, (S.tip || 0) + 1).forEach(function (id) { o.hd[id] = 1; }); } catch (e) { } }

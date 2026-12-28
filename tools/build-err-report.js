@@ -33,9 +33,14 @@ const JS = "(function(){try{var U='" + URL_ + "',seen={},n=0,q=[],W=window,D=doc
   "try{var ET=W.PerformanceObserver&&PerformanceObserver.supportedEntryTypes||[];if(ET.indexOf('longtask')>=0){var fz=0,lf=[],tp=null,LA=ET.indexOf('long-animation-frame')>=0;" +
   "W.addEventListener('pointerdown',function(e){try{var t=e.target,b=t&&t.closest&&t.closest('button,a,label,select,summary,[role=button]')||t;tp={t:e.timeStamp,n:String(b.id||(b.getAttribute&&b.getAttribute('class'))||b.tagName).split(/\\s+/)[0].replace(/\\d+/g,'#').slice(0,40)}}catch(x){}},true);" +
   "if(LA)new PerformanceObserver(function(l){l.getEntries().forEach(function(e){if(e.duration>=3000)lf.push(e)})}).observe({type:'long-animation-frame',buffered:true});" +
+  /* Dec 28 2026: a yes/no question (window.confirm) holds the page while the player reads it, and Chrome counts that as one long task ("froze 5-10 s" on
+   * Discard all and Restore). The time each question was open is noted here and left out: that is not a freeze. (Chrome's own pauseDuration says 0 for it.) */
+  "var lfOf=function(e){return lf.filter(function(q){return q.startTime<=e.startTime+e.duration&&q.startTime+q.duration>=e.startTime})[0]},ask=[];" +
+  "['confirm','alert','prompt'].forEach(function(k){var f=W[k];if(typeof f!=='function')return;W[k]=function(){var t=performance.now();try{return f.apply(W,arguments)}finally{ask.push([t,performance.now()]);if(ask.length>20)ask.shift()}}});" +
+  "var held=function(e){return ask.reduce(function(n,q){return n+Math.max(0,Math.min(q[1],e.startTime+e.duration)-Math.max(q[0],e.startTime))},0)};" +
   "var why=function(e){var s='';try{var M=W.V2Mock&&W.V2Mock.state&&W.V2Mock.state();s=M?(M.view?'fast':'full'):'-';if(tp&&e.startTime-tp.t<5000&&tp.t<=e.startTime+e.duration)s+=' tap '+tp.n;" +
-  "var L=lf.filter(function(q){return q.startTime<=e.startTime+e.duration&&q.startTime+q.duration>=e.startTime})[0];if(L)s+=[].slice.call(L.scripts||[]).sort(function(a,b){return b.duration-a.duration}).slice(0,3).map(function(q){return ' | '+(q.duration/1000).toFixed(1)+'s '+pth(q.sourceURL)+':'+(q.sourceFunctionName||'?')+'@'+q.sourceCharPosition}).join('')}catch(x){}return s};" +
-  "new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration;if(fz||d<3000)return;fz=1;" +
+  "var L=lfOf(e);if(L)s+=[].slice.call(L.scripts||[]).sort(function(a,b){return b.duration-a.duration}).slice(0,3).map(function(q){return ' | '+(q.duration/1000).toFixed(1)+'s '+pth(q.sourceURL)+':'+(q.sourceFunctionName||'?')+'@'+q.sourceCharPosition}).join('')}catch(x){}return s};" +
+  "new PerformanceObserver(function(l){l.getEntries().forEach(function(e){var d=e.duration-held(e);if(fz||d<3000)return;fz=1;" +
   "var sent=0,go2=function(){if(sent)return;sent=1;rep('freeze','froze '+(d<5000?'3-5':d<10000?'5-10':'10+')+' s','',0,0,why(e))};if(!LA)return go2();setTimeout(go2,1500);W.addEventListener('pagehide',go2)})}).observe({type:'longtask',buffered:true})}}catch(x){}" +
   "W.addEventListener('error',function(e){if(!e||!e.message)return;rep('error',e.message,e.filename,e.lineno,e.colno)});" +
   "W.addEventListener('unhandledrejection',function(e){var r=e&&e.reason,f='',l=0,c=0,s=r&&r.stack&&String(r.stack).split('\\n'),i,m;" +
