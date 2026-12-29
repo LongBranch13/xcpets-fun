@@ -7106,10 +7106,10 @@
     wizard: [{ id: 'hat', label: 'hat', kind: 'top', hat: true }],
     funtrump: [{ id: 'hair', label: 'windblown hair', kind: 'top', keep: true }]
   };
-  /* PART ELIGIBILITY (owner rules Oct 22): [one-eye rule for Dodo was added then REMOVED the same night; ONE_EYED is empty]; KEVIN's hair never goes on Pepe or Peepo (it covers their eye domes).
+  /* PART ELIGIBILITY (owner rules Oct 22): [one-eye rule for Dodo was added then REMOVED the same night; ONE_EYED holds only All Seeing Eye]; KEVIN's hair never goes on Pepe or Peepo (it covers their eye domes).
    * Fallback: the donor's list is filtered BEFORE the parts-stream draw, so the stream picks among the donor's remaining parts; if none remain, that
    * donor gives no body part (colour/shape mix only). Same rule for the LEGENDARY MIX third donor. */
-  var EYE_DOME_BODIES = { pepe: 1, peepo: 1, groyper: 1 } /* groyper (PREVIEW): his eye bulges, like Pepe's domes */, ONE_EYED = {} /* one-eye rule REMOVED Oct 22 1:30 AM CT (owner): Dodo takes every eye part again, drawn as before */, PART_EXCLUDE = { 'kevin:hair': { pepe: 1, peepo: 1 } };
+  var EYE_DOME_BODIES = { pepe: 1, peepo: 1, groyper: 1 } /* groyper (PREVIEW): his eye bulges, like Pepe's domes */, ONE_EYED = { alleye: 1 } /* All Seeing Eye keeps its one eye (Jake Dec 29 2026); the old rule for Dodo was REMOVED Oct 22 1:30 AM CT (owner): Dodo takes every eye part, drawn as before */, PART_EXCLUDE = { 'kevin:hair': { pepe: 1, peepo: 1 } };
   /* HYBRID ART FIXES (gated, plan.fix): Homer donates his two hairs / big eyes; Mumu horns + Doge ears float on Peepo's dome; Kevin's eyes vanish on Sarutobi; the beard pastes a band on Peepo / sits on Homer's shirt */
   var HYBRID_PARTS_FIX = { santa: [{ id: 'hat', label: 'Santa hat', kind: 'top', keep: true }, { id: 'eyes', label: 'jolly eyes', kind: 'eyes' }], /* KEKMAS PETS */
     snowman: [{ id: 'tophat', label: 'top hat', kind: 'top', keep: true }, { id: 'eyes', label: 'coal eyes', kind: 'eyes' }],
