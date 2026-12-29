@@ -83,21 +83,28 @@
       '.csac-qt{display:flex;flex-wrap:wrap;gap:4px;min-height:14px;margin-bottom:6px}.csac-qt span{font:8px/1.4 "Press Start 2P",monospace;border:2px solid #000;padding:1px 4px;background:#2f2a4a}.csac-qt .t0{background:#c8ccd4;color:#111}.csac-qt .t1{background:#7dff6a;color:#0b1a08}.csac-qt .t2{background:#6ac8ff;color:#041826}.csac-qt .t3{background:#ffc93c;color:#221400}' +
       '.csac-qg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center}.csac-qg div{background:#2f2a4a;border:2px solid #000;padding:6px 2px}.csac-qg b{display:block;font:400 22px Bangers,Impact,sans-serif;letter-spacing:1px;color:#7dff6a}.csac-qg small{font-size:12px;color:#d8d2ee}' +
       '.csac-qn{margin:6px 0 0;font-size:13px;line-height:1.35;color:#d8d2ee}.csac-hand{margin:0 14px 10px}.csac-hand>summary{cursor:pointer;font-size:15px;padding:6px 0}.csac-hand .csac-l{padding:0;max-height:52vh}.csac-hand .csac-q{margin:6px 0}' +
+      '.csac-shrine{margin:0 14px 10px}.csac-shrine:empty{display:none}.csac-shrine .hs-wrap{max-width:min(420px,40vh)!important}' +
       '.csac-t:focus-visible,.csac-k button:focus-visible,.csac-qc button:focus-visible,.csac-go:focus-visible,.csac-x:focus-visible,.csac-q button:focus-visible{outline:3px solid #fff3b0;outline-offset:2px}';
     document.head.appendChild(s); }
-  function close() { var el = document.getElementById('cemSac'); if (el) el.remove(); document.removeEventListener('keydown', onKey); }
+  /* the halo scene over the slider (Dec 29 2026, Jake: "Adding halo points should be more fun"): the picked pets fly up and light the halo */
+  var SHR = null;
+  function shrineJs(cb) { var me = document.querySelector('script[src*="v2-cem-sacrifice.js"]'), v = me ? (me.getAttribute('src').split('?')[1] || '') : '';
+    var add = function (have, src, next) { if (have) return next(); var sc = document.createElement('script'); sc.src = src + (v ? '?' + v : ''); sc.onload = next; document.head.appendChild(sc); };
+    if (!me) return; add(window.V2CemAnim, 'js/v2-cem-anim.js', function () { add(window.V2HaloShrine, 'js/v2-halo-shrine.js', cb); }); }
+  function close() { if (SHR) { SHR.api.stop(); SHR = null; } var el = document.getElementById('cemSac'); if (el) el.remove(); document.removeEventListener('keydown', onKey); }
   function onKey(e) { if (e.key === 'Escape') close(); }
   var LAST = null, KINDS = [['all', 'All'], ['ripe', '🍂 Ripe'], ['0', 'Common'], ['1', 'Uncommon'], ['2', 'Rare'], ['3', 'Legendary']], QMAX = { rpl: 1000, zfeed: 500 };
   function inKind(p, f) { return f === 'all' || (f === 'ripe' ? !!p.neglected : tierOf(p) === +f); }
   /** order(halo): which pets go in first. Lowest rarity first (the valuable ones stay). A meal takes ripe (starving) pets first: they count
-   * 1.5 times and would die anyway. A halo pledge takes them LAST: a pledged pet that dies before the Resurrection stops counting (cemResInfo). */
+   * 1.5 times and would die anyway. The halo does the same (Dec 29 2026): since ONE SACRIFICE
+   * (978,830) a halo pet is eaten on the spot, nothing waits to die, and since ODD RULES (979,185) the rules' count burn takes ripe ones first. */
   /* VALUE FIRST (Dec 3 2026, Jake: "Why would 1000 go in at once. No reason for that"): every pet costs the same XCPETS (cemCost per pet) but a
    * Legendary gives 33 halo points and a Common 1, so lowest-rarity-first spent the most XCPETS per point: Evan pledged 1,000 pets for 8,625 XCPETS
    * where ~30 Legendaries from the same Discard pile gave the same chance. The slider now takes the most points (halo) or the biggest meal share
-   * per pet first. Inside one rarity the order is unchanged (ripe first for a meal, ripe last for a pledge, then lowest stage, then lowest number),
+   * per pet first. Inside one rarity the order is unchanged (ripe first, then lowest stage, then lowest number),
    * the same order the rules' count burns use (cemCountPick), so one count burn still carries the whole pick. Only Discard pile pets are listed. */
   function order(halo) { return function (a, c) { var ra = a.neglected ? 1 : 0, rc = c.neglected ? 1 : 0;
-    if (halo) return tierOf(c) - tierOf(a) || ra - rc || (a.stage | 0) - (c.stage | 0) || a.id - c.id; /* sort-filter audit (Dec 6 2026): ripeness came before rarity here, so every non-ripe Common went in before a ripe Legendary (1 point vs 33 for the same XCPETS). Rarity first, ripe last inside one rarity, as the comment above and the lean page (places/cemetery.js haloCurve) say. */
+    if (halo) return tierOf(c) - tierOf(a) || rc - ra || (a.stage | 0) - (c.stage | 0) || a.id - c.id; /* sort-filter audit (Dec 6 2026): ripeness came before rarity here, so every non-ripe Common went in before a ripe Legendary (1 point vs 33 for the same XCPETS). Rarity first, then ripe first, as the comment above says. */
     return (MS ? MS[tierOf(c)] * (rc ? 1.5 : 1) - MS[tierOf(a)] * (ra ? 1.5 : 1) : 0) || tierOf(c) - tierOf(a) || rc - ra || (a.stage | 0) - (c.stage | 0) || a.id - c.id; }; }
   var MS = null; /* V2Rules.CEM.MEAL_SHARE, set by open() */
   /* a pet goes on the halo slider only if it adds at least this much chance (0.05 points of a percent: one more percent never costs more than
@@ -126,7 +133,7 @@
       : 'Every pet you sacrifice is <b>eaten for good</b>. One meal resets its hunger, so it is safe from hunters for another ' + (window.V2CemGuide ? V2CemGuide.time(C.FERAL || 432) : '3 days') + '. Rarer pets make it stronger; a starving (ripe) pet counts 1.5 times.';
     var kinds = KINDS.filter(function (k) { return !(halo && k[0] === 'ripe'); });
     bg.innerHTML = '<div class="csac" role="dialog" aria-modal="true" aria-labelledby="csacH"><div class="csac-h"><b id="csacH">' + (halo ? '😇 Add halo points to ' : '🍖 Feed ') + nm + '</b><button type="button" class="csac-x" aria-label="Close">✕</button></div><div class="csac-b">' +
-      '<p class="csac-p">' + intro + '</p>' + (L.length ? '<div class="csac-kh">☠️ WHAT GOES IN?</div><div class="csac-k" role="group" aria-label="Which pets go in">' + kinds.map(function (k) { return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + (filt === k[0]) + '">' + k[1] + '<small data-kn="' + k[0] + '"></small></button>'; }).join('') + '</div>' +
+      (halo ? '<div class="csac-shrine" id="csacShrine"></div>' : '<p class="csac-p">' + intro + '</p>') + (L.length ? '<div class="csac-kh">☠️ WHAT GOES IN?</div><div class="csac-k" role="group" aria-label="Which pets go in">' + kinds.map(function (k) { return '<button type="button" data-k="' + k[0] + '" aria-pressed="' + (filt === k[0]) + '">' + k[1] + '<small data-kn="' + k[0] + '"></small></button>'; }).join('') + '</div>' +
         '<div class="csac-qr"><h4><label for="csacN">HOW MANY?</label><output id="csacOut">0</output></h4><input type="range" id="csacN" min="0" max="1" step="1" value="0" aria-describedby="csacNote">' +
         '<div class="csac-qc" id="csacChips"></div><div class="csac-qt" id="csacTiers"></div>' +
         '<div class="csac-qg">' + (halo ? '<div><b id="csacG1">0</b><small>halo points</small></div><div><b id="csacG2">-</b><small>chance</small></div><div><b id="csacG3">+0</b><small>points added</small></div>'
@@ -134,7 +141,7 @@
         '<p class="csac-qn" id="csacNote"></p></div>' +
         '<details class="csac-hand"><summary><b>✋ Pick by hand</b> <span class="muted">tap single pets in or out</span></summary><div class="csac-q"><button type="button" data-q="none">CLEAR ALL TICKS</button></div><div class="csac-l" role="group" aria-label="Your Discarded pets"></div></details>'
         : '<p class="csac-e">No pets in your Discard pile that can be sacrificed. Discard unwanted pets in <a href="play.html#petsPanel">My Pets</a> (🗑️) first. Starred and tokenized pets can’t be sacrificed.</p>') +
-      (bo ? '<p class="csac-p csac-bo">' + fmt(bo) + ' pet' + (bo === 1 ? ' is' : 's are') + ' only hidden in this browser. Zombies eat only pets discarded on chain: open <a href="play.html#petsPanel">My Pets</a> and tap <b>Make my browser discards permanent</b> (1 dander).</p>' : '') +
+      (halo ? '<p class="csac-p">' + intro + '</p>' : '') + (bo ? '<p class="csac-p csac-bo">' + fmt(bo) + ' pet' + (bo === 1 ? ' is' : 's are') + ' only hidden in this browser. Zombies eat only pets discarded on chain: open <a href="play.html#petsPanel">My Pets</a> and tap <b>Make my browser discards permanent</b> (1 dander).</p>' : '') +
       '</div><div class="csac-f"><p id="csacSum">Pick how many with the slider.</p><button type="button" class="csac-go" id="csacGo" disabled>' + (halo ? '😇 Sacrifice' : '🍖 Feed') + '</button></div></div>';
     document.body.appendChild(bg); document.addEventListener('keydown', onKey);
     var list = bg.querySelector('.csac-l');
@@ -173,10 +180,14 @@
       if (halo) { g1.textContent = fmt(Q.v[n]) + (Q.v[n] < min ? ' / ' + min : ''); g2.textContent = pct(Q.c[n]); g3.textContent = '+' + fmt(Q.v[n] - Q.v[0]); }
       else { g1.textContent = fmt(Math.round(Q.v[n] || 0)); g2.textContent = n ? 'FULL' : '-'; g3.textContent = '+' + fmt(Math.max(0, Math.round(Q.v[n] || 0) - Math.round(Q.v[0] || 0))); }
       var all = Q.pool, why = !mx ? (all ? (halo ? 'More pets would not raise the chance any more. Keep them.' : 'No pet here adds anything.') : 'No pets of this kind in your Discard pile.') :
-        (filt === 'all' ? (halo ? 'The most halo points per XCPETS go in first (Legendary 33, Common 1, same price). ' : 'The biggest meals per XCPETS go in first. ') : '') + (halo ? (filt === 'all' ? 'Ripe pets go in last: a pledged pet that dies before the Resurrection stops counting. ' : '') : (filt === 'all' ? 'Ripe 🍂 pets go first: they count 1.5 times. ' : '') + 'One pet refills its hunger; more pets add power. ') +
+        (filt === 'all' ? (halo ? 'The most halo points per XCPETS go in first (Legendary 33, Common 1, same price). ' : 'The biggest meals per XCPETS go in first. ') : '') + (halo ? (filt === 'all' ? 'Ripe 🍂 pets go first: they would starve soon anyway. ' : '') : (filt === 'all' ? 'Ripe 🍂 pets go first: they count 1.5 times. ' : '') + 'One pet refills its hunger; more pets add power. ') +
         (Q.full ? 'Up to ' + fmt(QMAX[halo ? 'rpl' : 'zfeed']) + ' pets at a time.' : mx < all ? fmt(all - mx) + ' more would ' + (halo ? 'add under 0.05% chance each (one more percent would cost over 20 pets)' : 'add under 1 power each') + ', so they stay out (no pets burned for nothing).' : '');
       if (halo && window.V2MgRoad && Z.mgDead) { var cl = ''; try { cl = V2MgRoad.capLine(w, Z, o.b); } catch (e) { cl = ''; } if (cl) why += ' ' + cl; }
       bg.querySelector('#csacNote').textContent = why; }
+    /* the scene follows whatever is picked (slider, chips or by hand): new pets fly (at most 5), pets taken out go home */
+    function shrineSync() { if (!SHR || SHR.bg !== bg) return; var I = ids(), was = SHR.sel, now = {}, fresh2 = [], pts = 0; I.forEach(function (id) { var p = w.byId[id]; if (!p) return; now[id] = 1; pts += P[tierOf(p)]; if (!was[id] && fresh2.length < 5) fresh2.push(p); });
+      var gone = Object.keys(was).filter(function (id) { return !now[id]; }).length; SHR.sel = now; SHR.api.picked(pts); if (gone) SHR.api.back(gone); fresh2.forEach(function (p) { SHR.api.give(p, P[tierOf(p)]); }); }
+    if (halo) shrineJs(function () { var host = bg.querySelector('#csacShrine'); if (!host || !bg.isConnected || SHR || !window.V2HaloShrine) return; var api = V2HaloShrine.mount(host, { zombie: Z, points: res.points, min: min, full: res.full || 100 }); if (api) { SHR = { bg: bg, api: api, sel: {} }; shrineSync(); } });
     function counts() { var c = { all: 0, ripe: 0, 0: 0, 1: 0, 2: 0, 3: 0 }; L.forEach(function (p) { if (myth(p)) return; c.all++; if (p.neglected) c.ripe++; c[tierOf(p)]++; });
       bg.querySelectorAll('[data-kn]').forEach(function (e) { var k = e.getAttribute('data-kn'), b = e.parentNode; e.textContent = fmt(c[k]) + (halo && k !== 'all' && k !== 'ripe' ? ' · +' + P[+k] : ''); if (b) b.disabled = !c[k] && k !== 'all'; }); }
     function setN(n) { build(); n = Math.max(0, Math.min(Q.list.length, n | 0)); sel = {}; Q.list.slice(0, n).forEach(function (p) { sel[p.id] = 1; }); paint(n); sum(); }
@@ -208,7 +219,7 @@
       if (add.length) { if (!L.length) { o.sel = sel; o.filt = filt; return open(o); } add.forEach(function (p) { seen[p.id] = 1; L.push(p); }); refreshMore(); counts(); var keepN = isPrefix() ? tickedIds().length : -1; build(); if (keepN >= 0) paint(keepN); else paint(+(bg.querySelector('#csacN') || {}).value || 0); }
       note(ls); if (ls.on && Date.now() - t0 < 600000) setTimeout(poll, 2500); else note({ on: false }); }
     var costT = 0; function ids() { return Object.keys(sel).map(Number); }
-    function sum() { var I = ids(), n = I.length, go = bg.querySelector('#csacGo'), s = bg.querySelector('#csacSum'); confirm = false; bigOk = false; go.classList.remove('warn');
+    function sum() { var I = ids(), n = I.length, go = bg.querySelector('#csacGo'), s = bg.querySelector('#csacSum'); confirm = false; bigOk = false; go.classList.remove('warn'); shrineSync();
       bg.querySelectorAll('.csac-t').forEach(function (t) { t.setAttribute('aria-pressed', sel[+t.getAttribute('data-id')] ? 'true' : 'false'); });
       if (!n) { go.disabled = true; go.textContent = halo ? '😇 Sacrifice' : '🍖 Feed'; s.textContent = 'Pick how many with the slider.'; return; }
       var pts = I.reduce(function (a, id) { return a + P[tierOf(w.byId[id])]; }, 0), big = I.filter(function (id) { var p = w.byId[id]; return tierOf(p) >= 3 || myth(p); }).length;

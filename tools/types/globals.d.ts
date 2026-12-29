@@ -77,6 +77,7 @@ declare var V2Loot: any;
 declare var V2Matchmaker: any;
 declare var V2Merge: any;
 declare var V2MgRoad: any;
+declare var V2HaloShrine: any;
 declare var V2Mock: any;
 declare var V2Moments: any;
 declare var V2Motel: any;
