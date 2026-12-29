@@ -2,14 +2,14 @@
 /* THE KEEPER'S OWN 1 OF 1s (Jake Dec 27-29 2026: "I need my own 1 of 1", "more of a branch than a tree", "Also an all seeing eye pyramid", "2 pets",
  * powers "Same as Jacob's five"). Dev tooling only. Never signs or broadcasts.
  *   node tools/keeper-ones-test.js
- * Checks: at the gate the owner's wallet (OW_TO) gets exactly two Legendary eggs, Long Branch and The All-Seeing Eye, each a 1 of 1 with power 160-170,
+ * Checks: at the gate the owner's wallet (OW_TO) gets exactly two Legendary eggs, LongBranch and All Seeing Eye, each a 1 of 1 with power 160-170,
  * never in the Grinder; nothing with the gate off; the same pets on a second replay; babies always hybrids; names; sprites, blink and hybrid renders. */
 'use strict';
 const { load, row, fakeHash } = require('./lib/load-rules');
-const ctx = load(['js/kekmas-sprites.js']), V = ctx.V2Rules, PC = ctx.PetCore;
+const ctx = load(require('fs').readdirSync(require('path').join(__dirname, '../js')).filter(f => /sprites?\.js$/.test(f)).map(f => 'js/' + f)), V = ctx.V2Rules, PC = ctx.PetCore;
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const OW = V.OW_ORDER, LABEL = { longbranch: 'Long Branch', alleye: 'The All-Seeing Eye' };
+const OW = V.OW_ORDER, LABEL = { longbranch: 'LongBranch', alleye: 'All Seeing Eye' };
 ok(OW.join() === 'longbranch,alleye' && OW.every(k => V.speciesLabel(k) === LABEL[k]), 'two species: ' + OW.map(k => V.speciesLabel(k)).join(', '));
 ok(OW.every(k => V.KX_ORDER.indexOf(k) < 0 && V.JX_ORDER.indexOf(k) < 0), 'in no find pool and no other grant');
 ok(/^bc1ps9av86.*s26m3s4$/.test(V.OW_TO) && V.OW_TO.length === 62, "goes to the owner's wallet");
@@ -46,5 +46,16 @@ for (const k of OW) for (const p of MAIN.concat(['aspie', 'homer', 'kek', 'santa
   const art = PC.generate({ blockHash: fakeHash(key), petId: key, blockHeight: G }), plan = V.hybridPlan(fakeHash(key + 'x'), key, G); art.species = plan.shape; art.hybrid = plan;
   for (const st of [0, 1, 3, 5]) { try { if (V.hybridRender(art, { stage: st, frame: 0 }).data.length !== 4096) throw new Error('size'); n++; } catch (e) { broken.push(key + '@' + st + ' ' + e.message); } } }
 ok(!broken.length, 'every hybrid renders (' + n + ')' + broken.slice(0, 3).join(' | '));
+/* Jake Dec 29 2026: "Hybrids from the pyramid should be 1 eyed pets". Every pet with an All Seeing Eye root: no traded pair of eyes, one eye on every body, shut on the blink */
+const inkSum = (d, j) => d[j * 4] + d[j * 4 + 1] + d[j * 4 + 2], white = (d, j) => d[j * 4] === 255 && d[j * 4 + 1] === 255 && d[j * 4 + 2] === 255, twoEyed = [], noEye = [], noBlink = [], IRIS = [[47, 180, 232], [224, 59, 59], [255, 201, 60], [139, 92, 246]]; let one = 0;
+const BODIES = [...new Set(MAIN.concat(['aspie', 'homer', 'kek', 'wizard', 'funtrump', 'rabbit', 'groyper', 'viking', 'nakamoto', 'djpepe', 'santa', 'snowman', 'softreindeer', 'minerat', 'yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman', 'longbranch']))].filter(b => b !== 'alleye');
+for (const b of BODIES) { const key = V.hybridKey('alleye', b); let got = 0;
+  for (let i = 0; i < 40; i++) { const plan = V.hybridPlan(fakeHash('one' + b + i), key, G); if (plan.parts.some(q => q.sp !== 'alleye' && (V.partDef(q.sp, q.part) || {}).kind === 'eyes')) twoEyed.push(key);
+    if (plan.shape !== b || got++) continue; const art = PC.generate({ blockHash: fakeHash(key), petId: key, blockHeight: G }); Object.assign(art, { species: b, hybrid: plan, background: 'solid', bgColor: '#ff00ff', pattern: 'none' });
+    for (const st of [1, 3, 5]) { const A = V._dynastAnchor(art, { stage: st, frame: 0 }), d = V.hybridRender(art, { stage: st, frame: 0 }).data, z = V.hybridRender(art, { stage: st, frame: 2 }).data;
+      if (A.eyes.length !== 1) twoEyed.push(b + '@' + st + ' ' + A.eyes.length); const px = A.eyes[0] ? A.eyes[0].px : [], w = px.filter(j => white(d, j) || white(d, j + 32)).length; /* + 32: a tall pet may sit one row lower in the frame */ if (w < 2) noEye.push(b + '@' + st);
+      const mid = x => { let n = 0; for (let j = 0; j < 928; j++) if ((j & 31) < 26 && inkSum(x, j) === 56 && x[j * 4] === 18) n++; return n; }; if (!mid(d) || mid(z) >= mid(d)) noBlink.push(b + '@' + st); one++; } } }
+ok(!twoEyed.length && !noEye.length, 'every All Seeing Eye hybrid has exactly one eye (' + one + ' looks) ' + twoEyed.concat(noEye).slice(0, 6).join(' | '));
+ok(!noBlink.length, 'and it shuts on the blink ' + noBlink.slice(0, 6).join(' | '));
 if (fails) { console.log(fails + ' failed'); process.exit(1); }
 console.log('keeper 1 of 1s ok');

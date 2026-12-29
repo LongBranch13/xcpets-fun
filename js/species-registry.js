@@ -126,10 +126,10 @@
       tap: ['to the moon, literally', 'houston, we have a pump', 'gm from orbit'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     /* Jake's own 1 of 1s (Dec 27 2026: "more of a branch than a tree", "an all seeing eye pyramid"; rules ACTIVATE_OW_BLOCK), drawn by js/kekmas-sprites.js */
-    { id: 'longbranch', name: 'Long Branch', kind: 'oneofone', emoji: '🌿', sig: 'grove', sprite: { g: 'LongBranchSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Bbdk', mouth: 'mT', eyes: 'EP' } }, look: { k: 'UuV', min: 3 },
+    { id: 'longbranch', name: 'LongBranch', kind: 'oneofone', emoji: '🌿', sig: 'grove', sprite: { g: 'LongBranchSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'Bbdk', mouth: 'mT', eyes: 'EP' } }, look: { k: 'UuV', min: 3 },
       tap: ['going out on a limb here', 'i branched. no fork.', 'touch grass? i am grass-adjacent.'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
-    { id: 'alleye', name: 'The All-Seeing Eye', short: 'All-Eye', kind: 'oneofone', emoji: '👁️', sig: 'allseeing', sprite: { g: 'AllEyeSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'YOk', mouth: 'm', eyes: 'EPIi' } }, look: { k: 'Ssq', min: 3 },
+    { id: 'alleye', name: 'All Seeing Eye', short: 'All Seeing Eye', kind: 'oneofone', emoji: '👁️', sig: 'allseeing', sprite: { g: 'AllEyeSprite', file: 'js/kekmas-sprites.js', draw: true, faceKeys: { skin: 'YOk', mouth: 'm', eyes: 'EPIi' } }, look: { k: 'Ssq', min: 3 },
       tap: ['i saw that burn', 'it was on-chain the whole time', 'nothing is a coincidence'],
       skip: { clownHair: 'no Honk hair fitting yet', crossLook: 'no 1 of 1 cross look yet', stickers: 'not in the Telegram packs yet' } },
     { id: 'starlordkek', name: 'Star-Lord Kek', kind: 'contest', emoji: '🌌', sig: 'cosmic', sprite: CONTEST,

@@ -1,5 +1,5 @@
 """TOP BURNER 1 OF 1s sprites (Jake Dec 2 2026, a thank-you to the #1 burner): Abominable Snowman, Sasquatch, Grey Pepe, Chupacabra, Starman;
-and Jake's own two 1 of 1s (Dec 27 2026): Long Branch and The All-Seeing Eye, drawn with shapes only.
+and Jake's own two 1 of 1s (Dec 27 2026): LongBranch and All Seeing Eye, drawn with shapes only.
 Drawn from Jake's own concept art (tools/art/ref/burner-ones-ref.png: five 300 px panels). Each pet = the panel's figure cut from its background and
 scaled to the game's 32x32 grid (colour picked per cell from the panel), cleaned up by hand where 32 px needs it (eyes, mouth, teeth, claws, visor),
 plus a dark outline (never a white one). Stages: 0 a gift egg (gold ribbon) with a hint of the pet, 1 Hatchling and 2 Juvenile = the Adult drawn
@@ -256,7 +256,7 @@ def leaf(g, x, y, s=1, big=1):
     pts = [(0, 0, 'f'), (1, -1, 'F'), (2, -1, 'F'), (1, -2, 'v'), (2, -2, 'F'), (3, -2, 'f'), (3, -3, 'F'), (2, -3, 'v')] if big else [(0, 0, 'f'), (1, -1, 'F'), (1, 0, 'f'), (2, -1, 'v')]
     for a, c, k in pts: g.set(x + s * a, y + c, k)
 def longbranch():
-    """Long Branch: a skinny crooked branch snapped at the top, twig arms and legs, a red Bitcoin in hand. Torso keys U u V = armor lands there only"""
+    """LongBranch: a skinny crooked branch snapped at the top, twig arms and legs, a red Bitcoin in hand. Torso keys U u V = armor lands there only"""
     g = G(); pal = {'F': '#4fa83a', 'f': '#2f7a2c', 'v': '#a6e05a', 'B': '#8a5a32', 'b': '#b98450', 'd': '#613a1c', 'U': '#b98450', 'u': '#8a5a32', 'V': '#613a1c', 'k': '#2a170a', 'E': '#fff6d8', 'P': '#141218', 'm': '#7a1f24', 'T': '#fff6d8',
                     'Q': '#e02a35', 'q': '#97121d', 'w': '#ffffff', 'C': '#e6c48a', 'c': '#b98a52'}
     limb(g, [(14, 25), (11, 28), (10.5, 30.5)], (2.4, 1.6)); limb(g, [(16, 25), (19, 28), (20, 30.5)], (2.4, 1.6)); g.px([(8, 30), (9, 30)], 'B'); g.px([(21, 30), (22, 30)], 'd')
@@ -294,7 +294,7 @@ def bigeye(g, cx, cy, rx, ry, ir):
             if g.get(x, y) == 'E' and d <= ir: g.set(x, y, 'P' if d <= ir * .5 else 'I' if y < cy else 'i')
     g.set(int(cx - ir * .5), int(cy - ir * .5), 'E')
 def alleye():
-    """The All-Seeing Eye: the dollar-bill pyramid. Two-faced bricks, a floating gold cap with one eye, a sly smile, two little feet"""
+    """All Seeing Eye: the dollar-bill pyramid. Two-faced bricks, a floating gold cap with one eye, a sly smile, two little feet"""
     g = G(); pal = {'S': '#e2c37c', 's': '#b98f4c', 'q': '#8a6630', 'Y': '#ffd23f', 'O': '#d08a12', 'E': '#ffffff', 'I': '#2fb4e8', 'i': '#1670a8', 'P': '#141218', 'L': '#fff3b0', 'k': '#5a3e18', 'm': '#5a3e18'}
     def tri(ax, ay, by, hw, bricks, cut, keys):
         for y in range(max(ay, cut), by + 1):

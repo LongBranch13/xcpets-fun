@@ -9,7 +9,7 @@
  * TOP BURNER 1 OF 1s (Jake Dec 2 2026, a thank-you to the #1 burner, from Jake's own concept art tools/art/ref/burner-ones-ref.png): Abominable Snowman (yeti),
  *   Sasquatch, Grey Pepe (greypepe), Chupacabra, Starman live here too, same API, drawn by tools/art/burner-ones-gen.py (which runs after
  *   kekmas-sprite-gen.py and writes this file); their eggs are gift eggs with a gold ribbon instead of the Frozen Egg.
- * JAKE'S OWN 1 OF 1s (Dec 27 2026): Long Branch (longbranch) and The All-Seeing Eye (alleye), same script and API; D.lid = the eyelid's key on the blink frame.
+ * JAKE'S OWN 1 OF 1s (Dec 27 2026): LongBranch (longbranch) and All Seeing Eye (alleye), same script and API; D.lid = the eyelid's key on the blink frame.
  * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite, ChupacabraSprite, StarmanSprite, LongBranchSprite, AllEyeSprite
  *   (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe, chupacabra, starman, longbranch, alleye }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
