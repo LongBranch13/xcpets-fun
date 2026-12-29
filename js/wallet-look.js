@@ -80,7 +80,7 @@
   function kindOf(p, id) { var t = parsed(p), a = t ? t.action : ''; if (id === 'cemetery') return a === 'unleash' || (t && t.kind === 'zfeed') ? 'zombie' : ''; if (id !== 'home') return '';
     return /^(s?hatch|pack|zap|welcome)/.test(a) ? 'hatch' : /^(feed|chores|cfeed|pantry)/.test(a) ? 'feed' : a === 'hd' || a === 'release' ? 'bye' : ''; }
   /* a burn that names no pet (an egg, a feed-all) shows the player's best one. Never where the pet would seem to be spent, sold or sent away */
-  function mascot(id, kind) { if ((id !== 'home' || kind === 'bye') && id !== 'rare') return []; try { var w = world(), me = root.localStorage.getItem('xcpets-v2-me'), L = w && me && root.V2Own && root.V2Own.ownerPets ? root.V2Own.ownerPets(w, me) : [], b = null;
+  function mascot(id, kind) { if ((id !== 'home' || kind === 'bye') && id !== 'rare') return []; try { var w = world(), U = root.V2UI, L = w && U && U.mine ? U.mine(w) : [], b = null; /* My Pets' own list, kept by js/v2.js */
       for (var i = 0; i < L.length && i < 3000; i++) { var p = L[i]; if (p && !p.dead && !p.released && !p.hd && p.stage > 0 && p.art && (!b || (p.tier || 0) > (b.tier || 0))) b = p; } return b ? [b] : []; } catch (e) { return []; } }
   function cast(c, o, plan) { var id = c.id, max = (root.WalletScenes && root.WalletScenes[id] && root.WalletScenes[id].pets) || 1, p = plan || (o.plans || [])[0] || (o.tag ? { tag: o.tag } : null), w = world(), L = o.pets || (o.pet ? [o.pet] : null);
     c.kind = o.kind || kindOf(p, id); if (!L) { L = idsOf(p).concat(p || !o.id ? [] : [o.id]).slice(0, 3).map(function (n) { return w && w.byId ? w.byId[n] : null; }).filter(Boolean); if (!L.length) L = mascot(id, c.kind); }
