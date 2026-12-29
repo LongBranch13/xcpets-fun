@@ -5,7 +5,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let fail = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fail++; };
-const load = page => { const w = { location: { pathname: '/' + page } }; w.window = w; vm.createContext(w); vm.runInContext(rd('js/wallet-look.js'), w); return w.WalletLook; };
+const load = page => { const w = { location: { pathname: '/' + page } }; w.window = w; vm.createContext(w); vm.runInContext(rd('js/wallet-scenes.js') + rd('js/wallet-look.js'), w); w.WalletLook.SCENES = w.WalletScenes; return w.WalletLook; };
 const L = load('play.html');
 
 /* 1 · what the burn does picks the place, else the page */
@@ -29,7 +29,7 @@ for (const [id, T] of Object.entries(L.THEMES)) { const low = [['ink', 'bg'], ['
   ok(n > 640 && !bad, id + ' draws its scene (' + Math.round(n / 64) + ' boxes a frame)'); }
 
 /* 4 · every page that can sign loads the looks, before the wallet code */
-for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.html'))) { const t = rd(f), w = t.indexOf('<script src="js/v2-wallet.js'), l = t.indexOf('<script src="js/wallet-look.js'); if (w >= 0) ok(l >= 0 && l < w, f + ' loads js/wallet-look.js'); }
+for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.html'))) { const t = rd(f), w = t.indexOf('<script src="js/v2-wallet.js'), l = Math.min(...['wallet-scenes', 'wallet-look'].map(n => t.indexOf('<script src="js/' + n + '.js'))); if (w >= 0) ok(l >= 0 && l < w, f + ' loads js/wallet-look.js'); }
 
 /* 5 · in a real browser: dressing, re-dressing, the fee picker's automatic look, and hidden buttons */
 (async () => {
@@ -37,14 +37,14 @@ for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.html'))) { const t
   const br = await chromium.launch(require('./lib/chrome').launchOpts());
   for (const vp of [{ width: 390, height: 844 }, { width: 1280, height: 720 }]) {
     const pg = await br.newPage({ viewport: vp }); const T = vp.width + ' px: ';
-    await pg.setContent('<style>' + rd('css/style.css') + rd('css/game.css') + '</style><div class="reveal on"><div class="box" id="a" role="dialog"><h2>Title</h2><div class="bigamt">1 XCPETS</div><div id="fee"></div><div class="row"><button class="btn" id="go">Go</button><button class="btn ghost" id="no" hidden>Cancel</button></div></div></div><div role="dialog" id="nfeePop"><div id="pf"></div></div>');
-    await pg.addScriptTag({ content: rd('js/wallet-look.js') });
+    await pg.setContent('<style>' + rd('css/style.css') + rd('css/game.css') + '</style><div class="reveal on"><div class="box" id="a" role="dialog"><h2>Title</h2><div class="bigamt">1 XCPETS</div><div id="fee"></div><div class="row"><button class="btn" id="go">Go</button><button class="btn ghost" id="no" hidden>Cancel</button></div></div></div><div class="sh-modal"><div class="box" id="sh"><div id="shf"></div></div></div><div role="dialog" id="nfeePop"><div id="pf"></div></div>');
+    await pg.addScriptTag({ content: rd('js/wallet-scenes.js') + rd('js/wallet-look.js') });
     const r = await pg.evaluate(() => { const a = document.getElementById('a'), q = {}; WalletLook.auto(document.getElementById('fee')); q.auto = a.dataset.ww; WalletLook.on(a, { tag: 'pet:breed:1:2' }); q.again = a.dataset.ww; WalletLook.auto(document.getElementById('fee')); q.kept = a.dataset.ww;
       q.bans = a.querySelectorAll('.ww-ban').length; q.go = getComputedStyle(document.getElementById('go')).backgroundColor; q.no = getComputedStyle(document.getElementById('no')).display;
       const b = a.querySelector('.ww-ban').getBoundingClientRect(), x = a.getBoundingClientRect(); q.edge = Math.abs(b.left - x.left) < 5 && Math.abs(b.right - x.right) < 5 && Math.abs(b.top - x.top) < 5; q.wide = a.scrollWidth > a.clientWidth;
-      WalletLook.auto(document.getElementById('pf')); q.pop = document.getElementById('nfeePop').classList.contains('ww'); q.safe = WalletLook.on(null) === null && WalletLook.on({}) === null; return q; });
+      WalletLook.auto(document.getElementById('shf')); q.sh = document.getElementById('sh').dataset.ww; WalletLook.auto(document.getElementById('pf')); q.pop = document.getElementById('nfeePop').classList.contains('ww'); q.safe = WalletLook.on(null) === null && WalletLook.on({}) === null; return q; });
     ok(r.auto === 'home', T + 'a window with a fee picker is dressed by itself'); ok(r.again === 'motel' && r.kept === 'motel' && r.bans === 1, T + 'the look changes with the burn, one scene, and the automatic look never undoes it');
-    ok(r.go === 'rgb(255, 95, 210)', T + 'the main button wears the place\'s colour (' + r.go + ')'); ok(r.no === 'none', T + 'a hidden .btn stays hidden'); ok(r.edge && !r.wide, T + 'the scene reaches the edges and nothing sticks out');
-    ok(!r.pop, T + 'the small fee settings pop-up is not a burn window'); ok(r.safe, T + 'a missing window never throws'); await pg.close(); }
+    ok(r.go === 'rgb(' + load('breed.html').THEMES.motel.go.match(/\w\w/g).map(h => parseInt(h, 16)).join(', ') + ')', T + 'the main button wears the place\'s colour (' + r.go + ')'); ok(r.no === 'none', T + 'a hidden .btn stays hidden'); ok(r.edge && !r.wide, T + 'the scene reaches the edges and nothing sticks out');
+    ok(r.sh === 'spam', T + 'Spam City\'s pop-up is dressed by its fee picker (js/v2-sales.js is a rule file and stays as it is)'); ok(!r.pop, T + 'the small fee settings pop-up is not a burn window'); ok(r.safe, T + 'a missing window never throws'); await pg.close(); }
   await br.close(); console.log(fail ? fail + ' FAILED' : 'wallet-look-test: all ok'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
