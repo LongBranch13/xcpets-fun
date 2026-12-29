@@ -29,6 +29,7 @@ for (const stage of STAGES) {
     for (let j = 0; j < 29 * 32; j++) { if ((j >> 5) < 5 && (j & 31) >= 26) continue; if (W[j * 4] !== N[j * 4] || W[j * 4 + 1] !== N[j * 4 + 1] || W[j * 4 + 2] !== N[j * 4 + 2]) ch++; } return ch; };
   for (const q of PARTS) { if (q.sp === 'rabbit' && q.part === 'ears') continue; /* the White Rabbit's ears are added at draw time to every earless rabbit hybrid (wrEarsFor), so with and without look alike */
     if (q.sp === 'viking' && q.part === 'horns') continue; /* same for the Viking horned helmet: vikHornsFor adds it at draw time to every Viking hybrid without a top part (PR 526, tools/viking-horns-test.js checks it draws) */
+    if (q.sp === 'alleye' && q.part === 'eyes') continue; /* same for the one big eye: every hybrid with an All Seeing Eye parent has it with or without the part (Jake Dec 29 2026; tools/keeper-ones-test.js checks it on every body) */
     const bodies = BODIES.filter(b => b !== q.sp && V.partsFor(b, q.sp, BLK, 1).some(d => d.id === q.part)); if (!bodies.length) continue;
     const none = bodies.filter(b => { try { return grade(b, q) < (q.kind === 'eyes' ? 4 : 6); } catch (e) { return true; } }), key = q.sp + ':' + q.part;
     const gk = GAPS[key] ? key : GAPS[key + '@' + stage] ? key + '@' + stage : null; if (gk) { console.log('known ' + gk + ' (' + GAPS[gk] + '): nothing on ' + none.length + '/' + bodies.length); continue; }

@@ -420,7 +420,8 @@ export function swampReport(d) {
   if (fights.length) { const f = fights[fights.length - 1], nm = (id) => { const r = P && rowById(P, id); return (r ? r[1] + " " : "") + "#" + id; }; L.push("\u{1F94A} " + pl(fights.length, "fight") + (fights.length > 1 ? ". Last one: " : ": ") + nm(f.winner) + " beat " + nm(f.loser)); }
   const R = (d.raids || []).filter((r) => r && r.killBlock == null && !r.settled && r.result !== "escaped" && hi >= r.open && hi <= r.end).pop();
   if (R && R.hp) L.push("\u2694\uFE0F " + ((d.bosses || {})[R.boss] || "The raid boss") + ": " + Math.max(1, Math.ceil(R.left / R.hp * 100)) + "% HP left" + (t.raids ? " after " + pl(t.raids, "hit") + (d.since || " this hour") : "") + ", " + fmt(R.end - hi + 1) + " blocks to kill it");
-  const grave = [[t.raised, "rose as a zombie", "rose as zombies"], [t.eaten, "got eaten", "got eaten"], [t.back, "came back to life", "came back to life"], [t.gods, "rose as a GOD", "rose as GODS"]].filter((x) => x[0]).map((x) => fmt(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]));
+  const grave = [[t.raised, "rose as a zombie", "rose as zombies"], [t.eaten, "got eaten", "got eaten"], [t.back, "came back to life", "came back to life"], [t.gods, "rose as a GOD", "rose as GODS"], [t.unleashed, "went off the leash", "went off the leash"], [t.crumbled, "crumbled to nothing", "crumbled to nothing"]].filter((x) => x[0]).map((x) => fmt(x[0]) + " " + (x[0] === 1 ? x[1] : x[2]));
+  if (t.breeds) L.push("\u{1F498} " + pl(t.breeds, "couple", "couples") + " made eggs at Gooby's. xcpets.fun/breed.html");
   if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const busy = [[t.grind, "pet ground", "pets ground"], [t.spins, "gear spin"], [t.quests, "quest"], [t.dips, "pool dip"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (busy.length) L.push("\u{1F4A5} " + busy.join(", "));
@@ -513,7 +514,7 @@ export function prevDay(nowMs) { const end = ctDayStart(nowMs); return [ctDaySta
    Pantry meals are not in the log, so recapFor adds pets.json's last meal to fedIds. */
 const nIn = (msg, re) => { const m = re.exec(String(msg || "")); return m ? +m[1] : 1; };
 export function logTally(log, lo, hi) {
-  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, resPets: 0, dust: 0, gods: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0 };
+  const t = { fedIds: new Set(), grind: 0, dips: 0, spins: 0, raids: 0, offered: 0, resPets: 0, dust: 0, gods: 0, raised: 0, back: 0, eaten: 0, quests: 0, fights: 0, hunts: 0, wagmi: 0, tokens: 0, breeds: 0, unleashed: 0, crumbled: 0 };
   for (const e of log || []) {
     if (!e || !(e.block > lo && e.block <= hi)) continue;
     switch (e.kind) {
@@ -527,6 +528,9 @@ export function logTally(log, lo, hi) {
       case "pledge": t.offered++; break;
       case "rpl": t.resPets += nIn(e.msg, /pledged (\d+) to/); break; /* pets (or gear) thrown in for a zombie's Resurrection: NOT seance pieces (Dec 3 2026: 1,529 of them read as "altar offerings") */
       case "raise": t.raised++; break;
+      case "breed": t.breeds++; break;
+      case "unleash": t.unleashed++; break;
+      case "crumble": t.crumbled++; break;
       case "resurrect": if (!/failed/i.test(e.msg || "")) t.back++; else t.dust++; break; /* a failed Resurrection logs the same kind: it turned to dust */
       case "mgrise": t.gods++; break; /* a zombie that rose as a MYTHIC GOD is not a pet back to life */
       case "zfeed": t.eaten += nIn(e.msg, /ate (\d+) pet/); break;
@@ -609,6 +613,7 @@ export async function recapFor(day, P, W, meta, boot, rlog, opt) {
   const grave = [[t.raised, "dead pet rose as a zombie", "dead pets rose as zombies"], [t.offered + t.resPets, "pet or gear sacrificed", "pets and gear sacrificed"], /* Jake Dec 3: seance offerings and Resurrection sacrifices are the same thing to players: one count */
     [t.back, "zombie Resurrected back to life", "zombies Resurrected back to life"], [t.dust, "Resurrection failed (dust forever)", "Resurrections failed (dust forever)"], [t.gods, "zombie rose as a Mythic God", "zombies rose as Mythic Gods"],
     [t.eaten, "pet eaten by a zombie", "pets eaten by zombies"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
+  if (t.breeds) L.push("\u{1F498} " + pl(t.breeds, "couple", "couples") + " made eggs at Gooby's. xcpets.fun/breed.html");
   if (grave.length) L.push("\u{1F9DF} Graveyard: " + grave.join(", "));
   const action = [[t.raids, "raid hit"], [t.grind, "pet thrown in the Meat Grinder", "pets thrown in the Meat Grinder"], [t.dips, "pool dip"], [t.spins, "gear spin"]].filter((x) => x[0]).map((x) => pl(x[0], x[1], x[2]));
   if (action.length) L.push("\u{1F4A5} " + action.join(", "));
