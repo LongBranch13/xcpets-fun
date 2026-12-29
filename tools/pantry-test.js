@@ -39,8 +39,8 @@ ok(lastOff && lastOff.kind !== 'pantry' && JSON.stringify((wOff.pantry || {})[so
 ok(V.pantryPlan(w0, someone, { amount: 5 }) === null, 'gate off: no pantry plan');
 wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its checks are done, or the heap fills and every later replay slows down */
 
-/* 2. gate on */
-V._setPantryActivation(nb);
+/* 2. gate on (the rules file's own gate when it is open by nb: the --full proof replays from the era below it with these gates) */
+const G0P = 977265, GON = G0P <= nb ? G0P : nb; V._setPantryActivation(GON);
 const owners = {}; w0.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
 /* Dec 20 2026 (aged: the smallest such wallet's listed pets were all Mythics / eggs, so the day start fed 0 and the test went red with no code
  * change): pick pets the Pantry really feeds at the next day start: alive through it (LP.lasts), hatched past the free hatch meal, not a Mythic,
