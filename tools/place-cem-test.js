@@ -121,7 +121,14 @@ if (zw) {
   } else console.log('skip hunters: no feral zombie at ' + tip);
 }
 /* 9. the Road to Mythic God */
-{ const fz = w.pets.find(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.isMythicZ(p) /* a Mythic zombie never unleashes (#12404, Dec 11 2026) */ && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
+{ const can = w.pets.filter(p => p && V.isZ(p) && p.feral && !(p.zombie && p.zombie.mfed) && !V.isMythicZ(p) /* a Mythic zombie never unleashes (#12404, Dec 11 2026) */ && !V.mgPending(w, p.id) && V.mgView(w, p, nb) && !V.mgView(w, p, nb).unleashWhy);
+  /* Dec 28 2026: since PICK THE MEAL a zombie can also be unleashable only by NAMING a Mythic (its owner's others are 1 of 1, tokenized,
+   * marked safe or held under 30 days). #52854 became the only one and turned this red: the hash pick is then rightly not offered. */
+  const hashy = p => (V.mgView(w, p, nb).edible || []).length > 0, fz = can.find(hashy), pz = can.find(p => !hashy(p));
+  if (pz) { const z = ask(pz.owner, { view: 'zombie', id: String(pz.id) }), m = V.mgPickable(w, pz.owner, nb)[0], mid = m && m.id != null ? m.id : m;
+    ok(z.ok && z.unleash && z.unleash.pick && z.unleash.pickable > 0 && z.unleash.edible === 0, 'a feral zombie that can only eat a named Mythic (#' + pz.id + '): the pick is offered (' + (z.unleash && z.unleash.pickable) + '), the hash pick is not');
+    const u = ask(pz.owner, { view: 'plan', kind: 'unleash', id: String(pz.id), with: String(mid) });
+    ok(u.ok && u.plans.length === 1 && u.plans[0].tag === 'pet:unleash:' + pz.id + ':' + mid && u.why === null, 'naming #' + mid + ' plans one burn, dry run ok' + (u.why || u.error ? ' (refused: ' + (u.why || u.error) + ')' : '')); }
   if (fz) { const z = ask(fz.owner, { view: 'zombie', id: String(fz.id) });
     ok(z.ok && /Road to Mythic God/.test(z.road || '') && z.unleash && z.unleash.edible > 0, 'a feral zombie with Mythics to eat (#' + fz.id + '): road panel + unleash (' + (z.unleash && z.unleash.edible) + ' Mythics)');
     const u = ask(fz.owner, { view: 'plan', kind: 'unleash', id: String(fz.id) });
