@@ -135,12 +135,51 @@ function refChild(part, env) {
  *   2. here the patched rules go on from that plain world at M to the tip: the end must hash the same as the plain rules' full replay.
  * 1 + 2 = the patched rules give the plain answer over every block, as the one long replay proved. No era saved (a full disk): null, and
  * samePair does the one long replay as before. */
-const SPLIT_BACK = 2500;
+const { SPLIT_BACK } = require('./lib/fork-replay'); /* that era is never pruned from the run's folder */
 const eraWorldHash = (w, M) => { w.tip = M; return stateHash(w); }; /* an era is taken on the way to the tip, so its world carries the final tip */
+/* the plain rules' world at block M on the way to `tip` ({ tip: M, w(), seen, dex, grand }), or null. -live keeps the one it proved in the run's
+ * folder for -half / -back / -tip (the folder itself keeps only the newest eras, and other tests save theirs too). */
+function plainEra(rows, hashes, tip, dex, keep) {
+  const v8 = require('v8'), rf = refFile(rows, hashes, tip, dex), f = rf && rf.replace(/resume-ref-([0-9a-f]+)\.json$/, 'resume-era-$1.bin');
+  if (f) try { const o = v8.deserialize(fs.readFileSync(f)); if (o && o.snap && o.tip < tip) return { tip: o.tip, seen: o.seen, dex: o.dex, grand: o.grand, w: () => v8.deserialize(o.snap) }; } catch (e) { }
+  const fk = forkCtx(), D = fk.__forkDisk, era = D && D.eraFind(rows, hashes, { tip: tip, live: fk.LiveEngine.RealCore, dex: dex || undefined }, fk.__forkGates(), tip - SPLIT_BACK);
+  if (era && f && keep) try { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.' + process.pid, v8.serialize({ tip: era.tip, seen: era.seen, dex: era.dex, grand: era.grand, snap: v8.serialize(era.w()) })); fs.renameSync(f + '.' + process.pid, f); } catch (e) { }
+  return era || null;
+}
+const resumeAt = cp => ({ w: typeof cp.w === 'function' ? cp.w() : cp.w, seen: Array.isArray(cp.seen) ? cp.seen.reduce((m, k) => { m[k] = 1; return m; }, {}) : Object.assign({}, cp.seen), dexPos: 'dexPos' in cp ? cp.dexPos : cp.dex, grand: cp.grand, tip: cp.tip, opsFrom: 0 });
+/* Dec 29 2026: -half, -back and -tip (571 / 570 / killed at 600 s) each replayed nearly the whole chain again to say something about one resume.
+ * With the plain world at M (above) each replays only what its own claim needs; -live proves the rest (patched first burn -> M = plain at M,
+ * patched M -> tip = plain at the tip):
+ *   half  patched first burn -> half way, saved, resumed there -> M: must equal the plain world at M;
+ *   back  patched M -> three blocks back, saved, resumed there -> tip: must equal the plain full replay;
+ *   tip   the checkpoint -live saved at the tip, resumed one block on with a new token credit: must equal the plain rules going from M
+ *         (another start than the resume's) to that block with the same credit. That credit sits past every earlier sale event, so the world at M is the same.
+ * Returns false when there is no world at M: the long way (resumeCase) runs instead. */
+async function shortCase(kind, label, rows, hashes, finalTip, dex, baseRows, baseTip, baseDex) {
+  const patched = boot(true), home = kind === 'tip' ? baseTip : finalTip, h0 = Object.assign({}, hashes); if (kind === 'tip') delete h0[finalTip];
+  hashes = mergeHashes(patched, hashes);
+  const era = plainEra(rows, mergeHashes(patched, h0), home, baseDex, false); if (!era || (kind === 'half' ? baseTip >= era.tip : baseTip <= era.tip)) return false;
+  const M = era.tip, L = patched.LiveEngine.RealCore, run = (rs, tip, dx, extra) => patched.V2Rules.replay(rs, hashes, [], Object.assign({ tip: tip, live: L, dex: dx || undefined }, extra));
+  let saved = kind === 'tip' ? cpGet(baseRows, baseTip, baseDex || null) : null;
+  if (!saved) run(baseRows, baseTip, baseDex, { _beforeTail: function (w, seen) { saved = capture(patched, w, seen, baseTip); }, _resume: kind === 'half' ? undefined : resumeAt(era) });
+  ok(!!saved, label + ' checkpoint captured'); if (!saved) return true;
+  let want, got;
+  if (kind === 'half') {
+    run(chainCut(rows, M), M, dex, { _resume: resumeAt(saved), _beforeTail: function (w) { got = { h: eraWorldHash(w, M), n: w.pets.length }; } });
+    const w = era.w(); want = { h: eraWorldHash(w, M), n: w.pets.length };
+  } else {
+    const w = run(rows, finalTip, dex, { _resume: resumeAt(saved) }); got = { h: stateHash(w), n: w.pets.length, tip: w.tip }; saved = null;
+    if (kind === 'back') want = Object.assign({ tip: finalTip }, fullHash(null, rows, hashes, finalTip, dex, []));
+    else { const fk = forkCtx(), p = fk.V2Rules.replay(rows, hashes, [], { tip: finalTip, live: fk.LiveEngine.RealCore, dex: dex || undefined, __eraState: era }); want = { h: stateHash(p), n: p.pets.length, tip: p.tip }; ok(fk.__forkLastFrom === M, label + ' plain reference went on from block ' + M); }
+  }
+  console.log('HASH ' + label + '\n  plain  ' + (want && want.h) + '\n  resume ' + (got && got.h));
+  ok(!!got && !!want && JSON.stringify([got.h, got.n, got.tip]) === JSON.stringify([want.h, want.n, want.tip]), label + ' resumed == plain rules at block ' + (kind === 'half' ? M : finalTip) + ' (' + (got && want && got.h === want.h ? got.h.slice(0, 12) : 'DIFF') + ')');
+  return true;
+}
 async function splitPair(label, rows, hashes, tip, dex) {
   hashes = mergeHashes(boot(false), hashes);
   const ref = fullHash(null, rows, hashes, tip, dex, []); /* first: the plain replay (usually the run's shared checkpoint) also leaves the eras */
-  const fk = forkCtx(), D = fk.__forkDisk, era = D && D.eraFind(rows, hashes, { tip: tip, live: fk.LiveEngine.RealCore, dex: dex || undefined }, fk.__forkGates(), tip - SPLIT_BACK);
+  const era = plainEra(rows, hashes, tip, dex, true);
   forkC = null;
   if (!era) return null;
   const M = era.tip, kid = refChild('a-base', { XP_SPLIT_AT: String(M) }), plainM = eraWorldHash(era.w(), M);
@@ -244,6 +283,7 @@ function predicateChecks(rows, hashes, tip) {
   for (const sp of splitsOf(boot.rows, boot.tip, [0.5])) {
     if (!want(/^fraction/.test(sp.name) ? 'half' : 'back')) continue;
     const baseDex = dex;
+    if (part !== '1' && await shortCase(/^fraction/.test(sp.name) ? 'half' : 'back', 'live ' + sp.name, boot.rows, boot.hashes || {}, boot.tip, dex, sp.baseRows, sp.baseTip, baseDex)) continue;
     await resumeCase('live ' + sp.name, boot.rows, boot.hashes || {}, boot.tip, dex, sp.baseRows, sp.baseTip, baseDex, []);
   }
   const hashes2 = Object.assign({}, boot.hashes || {}, { [boot.tip + 1]: (boot.hashes && boot.hashes[boot.tip]) || 'cd'.repeat(32) });
@@ -252,7 +292,7 @@ function predicateChecks(rows, hashes, tip) {
     dex2 = JSON.parse(JSON.stringify(dex));
     dex2.credits = (dex2.credits || []).concat([{ asset: 'A99999999999999999', block_index: boot.tip + 1, quantity: 1, address: 'bc1qtest', tx_index: 9, credit_index: 1, tx_hash: 'e'.repeat(64), calling_function: 'test' }]);
   }
-  if (want('tip')) await resumeCase('live tip-only', boot.rows, hashes2, boot.tip + 1, dex2, boot.rows, boot.tip, dex, []);
+  if (want('tip') && !(part !== '1' && await shortCase('tip', 'live tip-only', boot.rows, hashes2, boot.tip + 1, dex2, boot.rows, boot.tip, dex))) await resumeCase('live tip-only', boot.rows, hashes2, boot.tip + 1, dex2, boot.rows, boot.tip, dex, []);
   console.log(fail ? fail + ' failed' : 'all passed');
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error('FAIL', e && e.stack || e); process.exit(1); });
