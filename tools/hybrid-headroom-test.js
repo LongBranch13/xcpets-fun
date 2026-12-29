@@ -5,7 +5,7 @@
  * older Mythic hybrids, worn hats as wide as the head. Run: node tools/hybrid-headroom-test.js */
 const M = require('./parts-matrix.js'), { V, R, c, art } = M;
 let bad = 0, n = 0; const ok = (v, msg) => { n++; if (!v) { bad++; console.log('FAIL ' + msg); } };
-const BODIES = ['djpepe', 'homer', 'rabbit', 'groyper', 'funtrump', 'santa', 'snowman', 'softreindeer', 'minerat', 'yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman', 'viking', 'aspie'];
+const BODIES = ['djpepe', 'homer', 'rabbit', 'groyper', 'funtrump', 'santa', 'snowman', 'softreindeer', 'minerat', 'yeti', 'sasquatch', 'greypepe', 'chupacabra', 'starman', 'longbranch', 'alleye', 'viking', 'aspie'];
 const TOPS = [['rabbit', 'ears'], ['bobo', 'ears'], ['viking', 'horns'], ['wizard', 'hat'], ['santa', 'hat'], ['softreindeer', 'antlers']];
 const KEY = { background: 'solid', bgColor: '#ff00ff', pattern: 'none' }, mark = j => { const x = j & 31, y = j >> 5; return x > 26 && y < 5; };
 const px = d => { let k = 0; for (let j = 0; j < 928; j++) if (!mark(j) && !(d[j * 4] === 255 && d[j * 4 + 1] === 0 && d[j * 4 + 2] === 255)) k++; return k; };

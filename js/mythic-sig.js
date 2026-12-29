@@ -108,6 +108,11 @@
   /* Starman: deep space, stars drifting past and the blue Earth curving under his boots */
   FX.orbit = function (o, M, f) { glow(o, M, '#9fd2ff', pul(f, 0.25, 0.5), 0.12); for (var i = 0; i < 9; i++) { var x = (hsh(i, 72) % 32 + 34 - f) % 34 - 1, y = hsh(i, 73) % 26; put(o, M, x, y, i % 3 ? '#ffffff' : '#ffe27a', i % 4 === 0 && f % 2 === 0, 1); }
     for (var x2 = 0; x2 < 32; x2++) { var y3 = 31 - Math.round(2.2 - Math.pow((x2 - 15.5) / 15.5, 2) * 2.2); for (var y4 = y3; y4 < 32; y4++) put(o, M, x2, y4, (x2 + y4 + (f >> 1)) % 7 < 2 ? '#3f9a3a' : '#2a6ad8'); } };
+  /* Long Branch (Jake's own, Dec 2026): a green grove glow, leaves drifting down and little red Bitcoin sparks */
+  FX.grove = function (o, M, f) { glow(o, M, '#8cff5a', pul(f, 0.3, 0.55), 0.14); for (var i = 0; i < 7; i++) { var x = 1 + hsh(i, 81) % 30 + ((f + i) % 4 < 2 ? 0 : 1), y = (hsh(i, 82) % 32 + f) % 34 - 1; put(o, M, x, y, i % 2 ? '#a6e05a' : '#4fa83a'); put(o, M, x + 1, y, '#2f7a2c'); }
+    spots(M, 2, 83).forEach(function (s, i) { if ((f + i * 4) % NF < 2) put(o, M, s[0], s[1], '#ff4a55', true, 1); }); };
+  /* The All-Seeing Eye (Jake's own, Dec 2026): golden rays turning slowly out of the floating cap, a gold glow */
+  FX.allseeing = function (o, M, f) { glow(o, M, '#ffd23f', pul(f, 0.35, 0.65), 0.16); var cx = (M.bb.x0 + M.bb.x1) / 2, cy = M.bb.y0 + 9; for (var i = 0; i < 12; i++) { var a = (i + f / NF) / 12 * 6.283; for (var r = 9 + (i % 2) * 2; r < 19; r += 2) put(o, M, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), r < 13 ? '#fff3b0' : '#ffd23f'); } };
   /* Bo Jackson: speed lines streaking past and a baseball orbiting (Bo Knows) */
   FX.bo = function (o, M, f) { glow(o, M, '#ff8a1f', pul(f, 0.25, 0.5), 0.1); for (var i = 0; i < 5; i++) { var y = 3 + hsh(i, 2) % 26, x0 = 31 - ((f * 6 + hsh(i, 4)) % 44); for (var k = 0; k < 4; k++) put(o, M, x0 + k, y, k ? '#ffe0b0' : '#ffffff'); }
     var cx = (M.bb.x0 + M.bb.x1) / 2, cy = (M.bb.y0 + M.bb.y1) / 2, a = f / NF * 6.283, x = Math.round(cx + Math.cos(a) * ((M.bb.x1 - M.bb.x0) / 2 + 3)), y2 = Math.round(cy + Math.sin(a) * ((M.bb.y1 - M.bb.y0) / 2 + 2));

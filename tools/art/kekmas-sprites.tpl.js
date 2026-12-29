@@ -9,10 +9,11 @@
  * TOP BURNER 1 OF 1s (Jake Dec 2 2026, a thank-you to the #1 burner, from Jake's own concept art tools/art/ref/burner-ones-ref.png): Abominable Snowman (yeti),
  *   Sasquatch, Grey Pepe (greypepe), Chupacabra, Starman live here too, same API, drawn by tools/art/burner-ones-gen.py (which runs after
  *   kekmas-sprite-gen.py and writes this file); their eggs are gift eggs with a gold ribbon instead of the Frozen Egg.
- * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite, ChupacabraSprite, StarmanSprite
- *   (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe, chupacabra, starman }. */
+ * JAKE'S OWN 1 OF 1s (Dec 27 2026): Long Branch (longbranch) and The All-Seeing Eye (alleye), same script and API; D.lid = the eyelid's key on the blink frame.
+ * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite, ChupacabraSprite, StarmanSprite, LongBranchSprite, AllEyeSprite
+ *   (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe, chupacabra, starman, longbranch, alleye }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
-  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; root.YetiSprite = o.yeti; root.SasquatchSprite = o.sasquatch; root.GreyPepeSprite = o.greypepe; root.ChupacabraSprite = o.chupacabra; root.StarmanSprite = o.starman; } })(this, function () {
+  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; root.YetiSprite = o.yeti; root.SasquatchSprite = o.sasquatch; root.GreyPepeSprite = o.greypepe; root.ChupacabraSprite = o.chupacabra; root.StarmanSprite = o.starman; root.LongBranchSprite = o.longbranch; root.AllEyeSprite = o.alleye; } })(this, function () {
   'use strict';
   var N = 32, RIM = '#ffc93c', STAGES = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   var DATA = __DATA__;
@@ -26,7 +27,7 @@
       var g = grid(D.grids[Math.min(s, 4)]);
       if (f === 1) { /* bounce: everything above the bottom two rows rises 1px */ var bot = -1; for (y = 0; y < N; y++) if (g[y].some(Boolean)) bot = y;
         var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < bot - 2; y++) g[y] = o[y + 1].slice(); }
-      if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P') { var up = g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
+      if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P' || (D.lid && (g[y][x] === 'I' || g[y][x] === 'i'))) { var up = D.lid || g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
       /* Mythic (stage 5) is drawn as the Elder: no gold rim, the Mythic signature (js/mythic-sig.js: sleigh, blizzard, softwar, coalmine) is its one aura (Jake Nov 27 2026: one aura per pet) */
       CACHE[key] = g.map(function (r) { return r.slice(); }); return g; }
     function faceNear(g, x, y) { for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) if (g[y + dy] && SKIN[g[y + dy][x + dx]]) return true; return false; } /* eye letters away from the face (Starman's sparkle) are not eyes */
