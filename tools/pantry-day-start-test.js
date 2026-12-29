@@ -51,7 +51,7 @@ if (me) {
   /* 4. the feed guard and Daily chores */
   const id0 = +Object.keys(pf)[0], why = HB.feedWhy(w, w.byId[id0], me, {}, D, V);
   ok(/Pantry/.test(why || ''), 'the feed guard leaves #' + id0 + ' out: ' + why);
-  const yd = w.pets.filter(p => p && p.owner && !p.dead && !p.released && p.feedDays && p.feedDays[V.day(D - 1)] && !p.feedDays[V.day(D)] && !(pf[p.id])).slice(0, 50);
+  const yd = w.pets.filter(p => p && p.owner && !p.dead && !p.released && p.feedDays && p.feedDays[V.day(D - 1)] && !p.feedDays[V.day(D)] && !(pf[p.id])).slice(0, 50); /* fixture-ok: only asks the feed guard about this world at D, no burn needs the pet alive */
   ok(yd.length > 0 && yd.every(p => HB.feedWhy(w, p, p.owner, {}, D, V) !== 'already fed this chain day'), 'a pet fed yesterday is not "already fed" for a burn landing at ' + D + ' (' + yd.length + ' checked)');
   ctx.V2UI = { world: () => w, ME: me, S: () => ({ tip: D - 1 }), hiddenIds: () => [] };
   const C = ctx.V2Chores, P = C && C.plan ? C.plan() : null;
