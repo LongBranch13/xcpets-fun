@@ -170,7 +170,8 @@
       return x.connect().catch(function (e) { if (e && e.code === 4001 && /closed/i.test(e.message || '') && +wins().unlock === at) winSet('unlock', 0); throw e; }); } /* the player closed it: none left */
   }
   /** one small sheet: title, lines, buttons [[label, value, main]]; resolves the value (closed by V2Wallet.cancel or stop(v) too) */
-  function look(box, o) { if (win.WalletLook) win.WalletLook.on(box, o); } /* the place's colours and scene (js/wallet-look.js, display only) */
+  function look(box, o) { try { if (win.WalletLook) win.WalletLook.on(box, o); } catch (e) { } } /* the place's colours and scene (js/wallet-look.js, display only) */
+  function mood(s, plan) { try { if (win.WalletLook && win.WalletLook.mood) win.WalletLook.mood(s, plan); } catch (e) { } } /* the scene plays along: 'sign', 'sent', 'idle'. Display only, never stops a burn */
   function winSheet(id, title, lines, btns) { var doc = win.document, stop = function (_v) { }, p = new Promise(function (r) { stop = r; });
     if (!doc || !doc.body || !doc.createElement) return null;
     var old = doc.getElementById(id); if (old) old.remove();
@@ -637,7 +638,7 @@
     if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
     var at = Date.now(); if (key) inflight[key] = at; function off(x) { if (key && inflight[key] === at) delete inflight[key]; return x; }
     return bigAsk(plan).then(function (yes) { if (!yes) { var eb = cancelErr(); eb.bigNo = true; throw eb; } return tieIss(plan).then(function (pl) { return sendInner(pl, viewed, onTry, recheck); }); })
-      .then(function (r) { bigSent(plan); return off(r); }, function (e) { off(); throw e; }); }
+      .then(function (r) { bigSent(plan); return off(r); }, function (e) { off(); mood('idle'); throw e; }); }
   /* TIE CHECK SEES THE NEW TOKEN (Dec 5 2026, Evan: every tokenize step 2 refused "token issuance not found" since the Dec 3 pre-sign dry run).
    * The checks (game server, device worker, this page) judge a tie burn on sale data that only knows tokens an earlier tie named, so a brand
    * new token was never in it. Every pet:deed burn, from any page, now reads the token's first issuance live here and carries it on the plan
@@ -744,12 +745,12 @@
       }).then(function (res) { return gateCheck('burn', judge, fee).then(function () { return res; }); /* sign gate judges the target rate; a speed-up child pays more on purpose (capped) */ }).then(function (res) {
         var fi = feeInfo(res, bump ? bump.rate : fee); if (bump) { fi.bump = bump; fi.text += ' (includes ~' + fmtSats(bump.extra) + ' sats so your ' + bump.n + ' waiting burn' + (bump.n === 1 ? '' : 's') + ' confirm' + (bump.n === 1 ? 's' : '') + ' with this one)'; } if (onTry) onTry(0, 0, 'sign', fi); else feeToast(fi, plan && (plan.label || plan.tag));
         if (g0 !== cancelGen) throw cancelErr(); /* burn-stuck-1101: Cancel pressed while building: the wallet window never opens */
-        return w.signAndBroadcast(res).catch(function (we) {
+        mood('sign', plan); return w.signAndBroadcast(res).catch(function (we) {
           /* burn-wait-confirm: XCP Wallet refused/failed a burn built on unconfirmed change -> same wait note (a plain user Cancel stays a cancel) */
           if (we && we.maybeSent) { noteMaybe(we, { tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, from: w.address }); throw we; }
           if (res && res._unconf && !(we && (we.code === 4001 || we.code === -32005 || we.code === 4100))) throw confirmErr(we && (we.message || String(we)));
           throw we; }).then(function (r) {
-          noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent', from: w.address });
+          mood('sent', plan); noteSent(res, r.txid); tracker.add({ txid: r.txid, tag: plan.tag, amount: plan.amount, label: plan.label || plan.tag, at: Date.now(), status: 'sent', from: w.address });
           return { txid: r.txid, composed: res };
         });
       });
@@ -862,7 +863,7 @@
     if (!(VS && VS.prod) || !T || !T.tokenAt || !as.length) return Promise.resolve();
     return Promise.all(as.map(function (A) { return T.tokenAt(A).then(function (t) { return t && t.utxo ? utxoErr(A, t.utxo) : null; }, function () { return null; }); })).then(function (r) { r = r.filter(Boolean); if (r.length) throw r[0]; }); }
   function conflictMsg(e) { var raw = String((e && e.raw) || (e && e.message) || ''); if (e && !e.utxoHeld && !/safety check/i.test(e.message || '') && /already exists in .*mempool|pending .* already exists|mempool conflict|HTTP 409/i.test(raw)) { var x = new Error('One of your transactions for this is still pending (not in a block yet), and the node will not build another on top of it. Wait for it to confirm, then try again. Nothing was sent.'); Object.keys(e).forEach(function (k) { if (!(k in x)) x[k] = e[k]; }); x.raw = raw; x.conflict = true; return x; } return e; }
-  function sendDex(plan, viewed) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); var owhy = orderWhy(plan); if (owhy) { var eo = /** @type {any} */ (new Error(owhy)); eo.gate = 'price'; eo.retry = false; return Promise.reject(eo); } if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan)); /* phone plan mode: trades need a wallet on the device */ return utxoCheck(plan).then(function () { return sendDexF(plan, viewed); }).catch(function (e) { throw conflictMsg(e); }); }
+  function sendDex(plan, viewed) { if (window.XcpMaint && XcpMaint.on()) return Promise.reject(XcpMaint.err()); var owhy = orderWhy(plan); if (owhy) { var eo = /** @type {any} */ (new Error(owhy)); eo.gate = 'price'; eo.retry = false; return Promise.reject(eo); } if (win.XcpHandoff && win.XcpHandoff.on()) return Promise.reject(win.XcpHandoff.intercept(plan)); /* phone plan mode: trades need a wallet on the device */ return utxoCheck(plan).then(function () { return sendDexF(plan, viewed); }).catch(function (e) { mood('idle'); throw conflictMsg(e); }); }
   function sendDexF(plan, viewed) { var VS = mockState();
     if (!(VS && VS.prod && ((VS.stale && !VS.verified) || upd()) && window.V2Mock.whenFresh)) return sendDex0(plan, viewed);
     /* same gate as a burn: an unanswered read is a server error; a local pet rebuild is not, and same burns + sale data may proceed while that rebuild finishes */
@@ -906,7 +907,7 @@
           return dexFetch(dexUrl(urls[i], w.address, plan, fee) + extra).then(function (r) { return r.json(); }).then(function (j) { if (!j || j.error || !j.result) throw new Error((j && j.error) || 'empty response');
             var bad = dexCheck(j.result, w.address, plan, fee); if (bad.length) throw new Error('Safety check stopped this before signing (nothing was signed or sent): ' + bad.join(', ')); return j.result; })
             .catch(function (e) { errs.push(String(urls[i]).replace(/^https?:\/\//, '').replace(/\/.*$/, '') + ': ' + (e.message || e)); return go(i + 1); }); }
-        return go(0).then(function (res) { return gateCheck('dex', null, fee, plan).then(function () { return res; }); }).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { return w.signAndBroadcast(res).catch(function (we) { if (we && we.maybeSent) { var me0 = dexEntry(plan, 'x'); me0.from = w.address; noteMaybe(we, me0); } throw we; }).then(function (r) { noteSent(res, r.txid); var de = dexEntry(plan, r.txid); de.from = w.address; tracker.add(de); return { txid: r.txid, composed: res }; }); });
+        return go(0).then(function (res) { return gateCheck('dex', null, fee, plan).then(function () { return res; }); }).then(function (res) { feeToast(feeInfo(res, fee), plan && plan.label); return res; }); }).then(function (res) { mood('sign', plan); return w.signAndBroadcast(res).catch(function (we) { if (we && we.maybeSent) { var me0 = dexEntry(plan, 'x'); me0.from = w.address; noteMaybe(we, me0); } throw we; }).then(function (r) { mood('sent', plan); noteSent(res, r.txid); var de = dexEntry(plan, r.txid); de.from = w.address; tracker.add(de); return { txid: r.txid, composed: res }; }); });
     }).then(function (x) { release(); return x; }, function (e) { release(); throw e; }); }
   /* player-qol 2026-10-24 (owner relaying a player: "my page will often disconnect from wallet, I'm always checking/reconnecting").
    * Root cause: the connected wallet lived only in this page's memory (var wallet). XCPETS is a multi-page site, so every page load, reload
