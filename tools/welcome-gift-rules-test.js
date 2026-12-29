@@ -28,12 +28,15 @@ const burnedBefore = new Set(rows.filter(r => r.block_index <= snap && r.status 
 ok(!L.some(a => burnedBefore.has(a)), 'no listed wallet burned for the game up to the snapshot block ' + snap);
 ok(!L.some(a => /^1CounterpartyXXX/.test(a)), 'the burn address is not on the list');
 const gate0 = V.welcomeGate(); ok(gate0 > snap, 'ACTIVATE_WELCOME_BLOCK ' + gate0 + ' is after the snapshot'); /* Dec 14 2026: was also 'gate0 > tip - 2000', which aged out when the chain passed 979,990 */
-V._setWelcomeActivation(null);
+/* Dec 29 2026: off only after the replay (the run's shared checkpoint). Off before it changed history from 977,990 on, so this test replayed those
+ * thousands of blocks alone and hit 600 s. The claimer is a listed wallet that never claimed for real (claims closed on the chain long ago). */
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
-const me = L.find(a => !w0.pets.some(p => p.owner === a)) || L[0];
+V._setWelcomeActivation(null);
+const has = new Set(w0.pets.map(p => p.owner)), free = L.filter(a => !(w0.welcome && w0.welcome[a])), me = free.find(a => !has.has(a)) || free[0];
+ok(!!me, 'a listed wallet that never claimed (' + free.length + ' of ' + L.length + ')');
 const player = rows.filter(r => r.status === 'valid' && r.quantity > 1e6).map(r => r.source).sort()[0]; /* a wallet that has burned for the game */
 const wOff = run([row(me, 'pet:welcome', nb)], nb);
-ok(!wOff.welcome && logs(wOff, 1)[0].kind !== 'welcome', 'gate off: pet:welcome is an unknown tag (' + logs(wOff, 1)[0].kind + ')');
+ok(!(wOff.welcome && wOff.welcome[me]) && logs(wOff, 1)[0].kind !== 'welcome', 'gate off: pet:welcome is an unknown tag (' + logs(wOff, 1)[0].kind + ')');
 ok(V.sendBlock(w0, V.welcomePlan(), tip, { me }) !== null, 'gate off: the pre-sign check refuses a claim');
 
 /* 2. gate on at tip+1: a listed wallet claims */
@@ -65,11 +68,13 @@ ok(goldOk, 'Golden Egg rolls use their own sub-ids (89020-89022), never the loot
 const w2 = run([row(player, 'pet:welcome', nb)], nb), l3 = logs(w2, 1)[0];
 ok(!L.includes(player) && l3.kind === 'rejected' && /not on the holder welcome list/.test(l3.msg) && !(w2.welcome && w2.welcome[player]), 'a wallet that already played is not on the list: ' + l3.msg);
 ok(/not on the holder welcome list/.test(V.sendBlock(w0, V.welcomePlan(), tip, { me: player }) || ''), 'pre-sign: a wallet not on the list is refused');
+V._setWelcomeActivation(nb - V.WELCOME_DAYS * 144); /* Dec 29 2026: the window opened WELCOME_DAYS ago, so it ends just past the tip (replaying the ~2,000 empty blocks to its end took most of this test's time) */
 const lateB = (() => { let b = nb; while (V.welcomeOpen(b)) b += 144; return b; })();
 const w3 = run([row(me, 'pet:welcome', lateB)], lateB), l4 = logs(w3, 1)[0];
 if (V.safetyNetOn && V.safetyNetOn(lateB)) ok(w3.log.some(l => l.rejectBack && l.src === me && l.block === lateB), 'the late claim\'s dander goes back into the Pantry (safety net)');
 ok(l4.kind === 'rejected' && /ended/.test(l4.msg) && !(w3.welcome && w3.welcome[me]), 'a claim after ' + V.WELCOME_DAYS + ' game days is rejected (block ' + lateB + '): ' + l4.msg);
 ok(/ended/.test(V.sendBlock(w0, V.welcomePlan(), lateB - 1, { me }) || ''), 'pre-sign: a late claim is refused');
+V._setWelcomeActivation(nb);
 const w4 = run([row(me, 'pet:welcome', nb, 0)], nb), l5 = logs(w4, 1)[0];
 ok(l5.kind !== 'welcome' && !(w4.welcome && w4.welcome[me]), 'a 0-amount burn gives nothing (' + l5.kind + ')');
 

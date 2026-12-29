@@ -2011,6 +2011,7 @@
     }
     return ids;
   }
+  function look(box, o) { if (window.WalletLook) WalletLook.on(box, o); } /* the place's colours and scene on the burn window (js/wallet-look.js) */
   function confirmPlans(title, plans, after, pre) {
     if (window.V2Split && V2Split.ownersReady && !V2Split.ownersKnown()) { toast('loading owners'); return V2Split.ownersReady().then(function () { confirmPlans(title, plans, after, pre); }); }
     if (window.XcpMaint && XcpMaint.on()) return XcpMaint.stop();
@@ -2024,7 +2025,7 @@
     if (!plans.length) { if (fg.skipped.length || fg.blocked) feedBlocked(title, fg.text); else if (!skip.length) toast('Nothing to do'); return; }
     var fe = fireEndPlans(bw, plans); /* firesale-countdown-1104: last 2 sale blocks -> offer the full cost */
     var s = V.burnSummary(plans); pendingPlans = plans; pendingAfter = after;
-    $('cfTitle').textContent = title; $('cfTitle').classList.toggle('cf-long', String(title).length > 44); /* burn-click-menu (Nov 25 2026): a long title (the permanent discard one) wrapped into five huge lines and pushed the Sign button off screen */
+    look($('confirmBox').querySelector('.box'), { plans: plans }); $('cfTitle').textContent = title; $('cfTitle').classList.toggle('cf-long', String(title).length > 44); /* burn-click-menu (Nov 25 2026): a long title (the permanent discard one) wrapped into five huge lines and pushed the Sign button off screen */
     $('cfBody').innerHTML = zEatNote(plans, bw) + (fe ? fireEndNote(fe) : fireSoonNote(bw, plans)) + halvingSoonNote(bw, plans) + (window.V2Moments ? V2Moments.cfNotes(plans, bw, ME, priceTip()) : '') /* Dec 4 2026: box die-off + Common-to-Mythic notes (js/v2-moments.js) */ + (s.total > 0 && s.total < 0.000001 ? '<div class="bigamt" id="cfAmt">' + Math.round(s.total * 1e8) + ' dander</div><p class="small cf-dander">1 dander is the smallest bit of XCPETS (0.00000001), burned only so your wallet signs this. What it really costs is in the title.</p>' : '<div class="bigamt" id="cfAmt">' + fmt(s.total) + ' XCPETS</div>') + '<p class="small">' + s.burns + ' burn' + (s.burns > 1 ? 's, each signed separately' : '') + cemRunsNote(plans, bw) + (plans.some(function (q) { return q && q.runs && q.petIds; }) ? ' feeding ' + fmt(plans.reduce(function (a, q) { return a + (q && q.petIds ? q.petIds.length : 0); }, 0)) + ' pets (Mythics never eat)' : '') + ' · <span id="cfFee">' + feeLine(s.burns, null) + '</span> · balance after ' + (S.balanceAt ? (S.balance - s.total < 0 ? 'not enough (see below)' : fmt(S.balance - s.total)) : '\u2013') + '</p>' +
       mealNote(plans, bw) + (window.V2Pantry && V2Pantry.cfNote ? V2Pantry.cfNote(plans, bw) : '') /* Pantry autopay on the one Feed sheet (Dec 7 2026, js/v2-pantry.js) */ + blocksNote(s.burns) + setupNote(plans) + spinNote(plans, bw) + '<div class="logbox small" id="cfLog">' + plans.slice(0, 12).map(function (p) { return '<div><code>' + esc(p.tag) + '</code> · ' + fmt(p.amount) + '</div>'; }).join('') + (plans.length > 12 ? '<div>… +' + (plans.length - 12) + ' more</div>' : '') + '</div>' +
       (fg.skipped.length ? '<p class="small warn">🍽️ Skipped ' + fg.skipped.length + ' pet' + (fg.skipped.length > 1 ? 's' : '') + ' that would gain nothing from a meal: ' + esc(fg.text) + '</p>' : '') +
@@ -2135,7 +2136,7 @@
   function feedGuard(w, plans) { return V2Habits.feedGuardPlans(w, plans, { me: ME, pend: pendingFeedIds(), nb: (S.tip || 0) + 1, V: V, idList: idList, queue: function (ok) { return feedQ(w, ME, ok, undefined, !plans.some(function (q) { return isFeedAllTag(q && q.tag); })); } }); } /* the guard keeps the plan's kind: list burns stay list burns */
   function feedBlocked(title, text) { pendingPlans = null; $('cfTitle').textContent = title || 'Feed';
     $('cfBody').innerHTML = '<p class="warn"><b>🍽️ Nothing to feed, so no burn was made.</b></p><p class="small">' + esc(text || 'no pet left to feed') + '</p><p class="small muted">Nothing was signed and no XCPETS were burned.</p>';
-    $('cfYes').disabled = true; $('cfYes').style.display = 'none'; $('cfNo').textContent = 'Close'; $('cfNo').disabled = false; open('confirmBox'); window.V2LastBlocked = [text];
+    look($('confirmBox').querySelector('.box')); $('cfYes').disabled = true; $('cfYes').style.display = 'none'; $('cfNo').textContent = 'Close'; $('cfNo').disabled = false; open('confirmBox'); window.V2LastBlocked = [text];
     var cb = $('confirmBox'), y = $('cfYes'), mo = new MutationObserver(function () { if (!cb.classList.contains('on')) { y.style.display = ''; mo.disconnect(); } }); mo.observe(cb, { attributes: true, attributeFilter: ['class'] }); }
   /* Resume (build 2): the unsent part of a stopped multi-burn run is kept per network + address so a reload offers Continue instead of rebuilding sent burns */
   /* Dec 3 2026 replay audit (fresh-eyes player): game log lines are written by the rules with raw float amounts, so the burn list showed

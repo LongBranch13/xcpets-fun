@@ -146,6 +146,7 @@ declare var WizardSprite: any;
 declare var XCDoomWeek: any;
 declare var XCPETS_CONFIG: any;
 declare var XcFind: any;
+declare var WalletLook: any;
 declare var XcpArt: any;
 declare var XcpBootLook: any;
 declare var XcpDock: any;

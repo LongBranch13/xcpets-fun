@@ -170,17 +170,18 @@
       return x.connect().catch(function (e) { if (e && e.code === 4001 && /closed/i.test(e.message || '') && +wins().unlock === at) winSet('unlock', 0); throw e; }); } /* the player closed it: none left */
   }
   /** one small sheet: title, lines, buttons [[label, value, main]]; resolves the value (closed by V2Wallet.cancel or stop(v) too) */
+  function look(box, o) { if (win.WalletLook) win.WalletLook.on(box, o); } /* the place's colours and scene (js/wallet-look.js, display only) */
   function winSheet(id, title, lines, btns) { var doc = win.document, stop = function (_v) { }, p = new Promise(function (r) { stop = r; });
     if (!doc || !doc.body || !doc.createElement) return null;
     var old = doc.getElementById(id); if (old) old.remove();
     var bg = doc.createElement('div'); bg.id = id; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', title); bg.setAttribute('data-wl-keep', '1');
     bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px';
     var box = doc.createElement('div'); box.style.cssText = 'margin:auto;max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
-    var h = doc.createElement('b'); h.style.cssText = 'display:block;font-size:18px;margin:0 0 8px'; h.textContent = title; box.appendChild(h);
+    var h = doc.createElement('b'); h.className = 'ww-t'; h.style.cssText = 'display:block;font-size:18px;margin:0 0 8px'; h.textContent = title; box.appendChild(h);
     lines.forEach(function (t, i) { var q = doc.createElement('p'); q.style.cssText = 'margin:0 0 10px' + (i && i === lines.length - 1 ? ';font-size:13px;opacity:.8' : ''); q.textContent = t; box.appendChild(q); });
     var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px';
-    btns.forEach(function (b) { var n = doc.createElement('button'); n.type = 'button'; n.textContent = b[0]; n.setAttribute('data-v', b[1]); n.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + (b[2] ? 'background:#3ddc84;color:#04140a;box-shadow:3px 3px 0 #000' : 'background:#2b2440;color:#FAFAF5'); n.onclick = function () { stop(b[1]); }; row.appendChild(n); });
-    box.appendChild(row); bg.appendChild(box); doc.body.appendChild(bg); cancelWait.push(function () { stop('cancel'); });
+    btns.forEach(function (b) { var n = doc.createElement('button'); n.type = 'button'; n.textContent = b[0]; n.setAttribute('data-v', b[1]); n.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + (b[2] ? 'background:var(--ww-go,#3ddc84);color:var(--ww-goink,#04140a);box-shadow:3px 3px 0 #000' : 'background:var(--ww-bg,#2b2440);color:var(--ww-ink,#FAFAF5)'); n.onclick = function () { stop(b[1]); }; row.appendChild(n); });
+    box.appendChild(row); bg.appendChild(box); doc.body.appendChild(bg); look(box); cancelWait.push(function () { stop('cancel'); });
     return { stop: stop, done: p.then(function (v) { try { bg.remove(); } catch (e) { } return v; }) }; }
   function unlockSheet(p) {
     var S = winSheet('xwUnlock', '\ud83d\udd12 XCP Wallet locked itself', ['Unlock it in the XCP Wallet window you already have open (look behind your browser), or click its icon at the top right of Chrome.', 'This page carries on by itself as soon as it is unlocked.', 'Tip: XCP Wallet locks after 5 quiet minutes. You can make its Auto-Lock Timer longer in its settings.'],
@@ -612,7 +613,7 @@
   function fmtX(n) { n = Number(n) || 0; return n.toLocaleString('en-US', { maximumFractionDigits: n >= 100 ? 0 : 3 }); }
   /* the ask is an in-page sheet, never the browser's confirm(): native dialogs read badly on phones and some wallet in-app browsers block or
    * auto-dismiss them, which would cancel a real burn with no word. A page without a body (tests) falls back to win.confirm. */
-  function bigSheet(text, yes) { var doc = win.document; if (!doc || !doc.body || !doc.createElement) { var conf = win.confirm; return Promise.resolve(conf ? !!conf.call(win, text) : true); }
+  function bigSheet(text, yes, plan) { var doc = win.document; if (!doc || !doc.body || !doc.createElement) { var conf = win.confirm; return Promise.resolve(conf ? !!conf.call(win, text) : true); }
     return new Promise(function (res) { var bg = doc.createElement('div'); bg.id = 'bigBurnAsk'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
       bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px';
       var box = doc.createElement('div'); box.style.cssText = 'margin:auto;max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
@@ -620,8 +621,8 @@
       var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end';
       function btn(label, css, v) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + css;
         b.onclick = function () { try { bg.remove(); } catch (e) { } res(v); }; row.appendChild(b); return b; }
-      btn('Cancel', 'background:#2b2440;color:#FAFAF5', false); var y = btn(yes, 'background:#ff5a3c;color:#100E14;box-shadow:3px 3px 0 #000', true);
-      box.appendChild(row); bg.appendChild(box); bg.addEventListener('click', function (e) { if (e.target === bg) { try { bg.remove(); } catch (x) { } res(false); } }); doc.body.appendChild(bg); try { y.focus(); } catch (e) { } }); }
+      btn('Cancel', 'background:var(--ww-bg,#2b2440);color:var(--ww-ink,#FAFAF5)', false); var y = btn(yes, 'background:var(--ww-go,#ff5a3c);color:var(--ww-goink,#100E14);box-shadow:3px 3px 0 #000', true);
+      box.appendChild(row); bg.appendChild(box); bg.addEventListener('click', function (e) { if (e.target === bg) { try { bg.remove(); } catch (x) { } res(false); } }); doc.body.appendChild(bg); look(box, { tag: plan && plan.tag }); try { y.focus(); } catch (e) { } }); }
   /* bigAsk(plan) -> Promise<boolean>: true = go on (not big, already asked, or the player said yes) */
   function bigAsk(plan) { var amt = Number(plan && plan.amount) || 0, Sp = win.V2Spend || (typeof V2Spend !== 'undefined' ? V2Spend : null);
     if (!(amt > 0) || !plan || plan.bigOk || !Sp || (win.XcpHandoff && win.XcpHandoff.on())) return Promise.resolve(true);
@@ -630,7 +631,7 @@
     var what = plan.label || plan.tag || 'this burn', text = '\ud83d\udd25 Big burn: ' + fmtX(amt) + ' XCPETS for ' + what + '.' +
       (before > 0 ? '\nWith your last few burns that is ' + fmtX(before + amt) + ' XCPETS in ' + Math.max(1, Math.round(BIG_RUN_MS / 60e3)) + ' minutes.' : '') +
       (g.pct ? '\nThat is ' + g.pct + '% of your wallet.' : '') + '\nBurned XCPETS are gone for good.';
-    return bigSheet(text, '\ud83d\udd25 Yes, burn ' + fmtX(amt) + ' XCPETS').then(function (ok) { if (ok) bigRun = []; return ok; }); }
+    return bigSheet(text, '\ud83d\udd25 Yes, burn ' + fmtX(amt) + ' XCPETS', plan).then(function (ok) { if (ok) bigRun = []; return ok; }); }
   function bigSent(plan) { var amt = Number(plan && plan.amount) || 0; if (amt > 0 && !(plan && plan.bigOk)) bigRun.push({ at: Date.now(), amount: amt }); }
   function send(plan, viewed, onTry, recheck) { var key = plan ? String(plan.tag) + '|' + String(plan.amount) : '';
     if (key && inflight[key] && Date.now() - inflight[key] < LOCK_MS) { var ed = new Error('This burn is already on its way to ' + label() + ' (it can take a moment while your pets are checked). Nothing new was sent.'); ed.retry = false; ed.dupTap = true; return Promise.reject(ed); }
@@ -1015,7 +1016,7 @@
     '<p class="nfee-err" role="alert" hidden></p><p class="nfee-rate" aria-live="polite">Checking the rate…</p>' +
     (setting ? '<p class="nfee-hint">Used for every burn and order. Saved in this browser.</p>' : '<p class="nfee-hint">Same rate for every burn in this run.</p>') + '</div>'; }
   /** mountFeePicker(host, {burns, setting, onQuote}) draws the picker into host and keeps it in sync. */
-  function mountFeePicker(host, opts) { if (!host || !feeUiOn() || !win.document) return null; opts = opts || {}; injectFeeCss();
+  function mountFeePicker(host, opts) { if (!host || !feeUiOn() || !win.document) return null; opts = opts || {}; injectFeeCss(); if (win.WalletLook) win.WalletLook.auto(host);
     if (host.__nfeeOff && win.removeEventListener) win.removeEventListener('xcpets:fee', host.__nfeeOff);
     host.innerHTML = feeHtml(!!opts.setting); var root = host.querySelector('.nfee'), err = root.querySelector('.nfee-err'), rate = root.querySelector('.nfee-rate'), custom = root.querySelector('.nfee-custom'), input = root.querySelector('[data-ncustom]');
     function showErr(t) { if (!t) { err.hidden = true; err.textContent = ''; return; } err.hidden = false; err.textContent = t; }

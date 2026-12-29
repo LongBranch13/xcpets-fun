@@ -18,7 +18,9 @@ function load() {
   return ctx; }
 let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8'));
-const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
+const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index).filter(r => r.block_index <= 978000), tip = Math.min(boot.tip, 978000);
+/* Dec 29 2026: history stops at 978,000, 500 blocks after the rule went live. Later blocks have the rule in both worlds and only made the replay
+ * longer every day (600 s on CI at 982,180); now this test never grows. */
 function run(gate) { const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine; if (gate !== undefined) V._setNewLifeActivation(gate);
   const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
   return { V, w: V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }) }; }
@@ -34,7 +36,7 @@ ok(GATE === 977500, 'gate is 977500 (' + (mined ? 'mined before' : 'ahead of') +
  * from fork-replay's shared disk checkpoint that other tests in the run already built (~1 s on a hit; a miss is one replay, as before).
  * The early switch still differs from it only on pets that rose or were Resurrected after EARLY, which is what is checked below. */
 const FR = require('./lib/fork-replay'), ctxF = FR.load(), VF = ctxF.V2Rules, EF = ctxF.LiveEngine;
-const off = VF.replay(rows, Object.assign({}, ctxF.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: EF && EF.RealCore, dex: boot.dex, _forkSave: true });
+const off = VF.replay(rows, Object.assign({}, ctxF.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: EF && EF.RealCore, dex: boot.dex }); /* starts from the newest saved era */
 const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; delete o.hdH; /* hdH = the discard flag's history (anchored discards, 977,550): it records the same hd change */ return JSON.stringify(o); };
 if (!mined) { const at = run().w, off0 = run(null).w;
   ok(JSON.stringify(at.pets) === JSON.stringify(off0.pets) && JSON.stringify(at.log) === JSON.stringify(off0.log), 'gate at its real block: replay identical to the gate switched off'); }
