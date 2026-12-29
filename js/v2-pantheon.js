@@ -258,7 +258,7 @@
         '<p>Win: ' + nm(Gp, gid) + ' takes Seat ' + G.ROMAN[n - 1] + ' and Homer sings of it. Lose: ' + nm(Gp, gid) + ' stays a God with no seat and can try another day. Either way the ' + fmt(plan.amount) + ' XCPETS are burned. No gear moves, no black eye.</p>' +
         (why ? '<p class="pn-why">Can\'t send this: ' + esc(why) + '</p>' : '') +
         '<p class="pn-dlg-btns"><button type="button" class="pn-x pn-no">Cancel</button> <button type="button" class="pn-x pn-yes"' + (why ? ' disabled' : '') + '>⚔️ Challenge · ' + fmt(plan.amount) + ' XCPETS</button></p></div>';
-      document.body.appendChild(d);
+      document.body.appendChild(d); if (window.WalletLook) WalletLook.on(d.firstChild, { place: 'pantheon' });
       try { R.animate(document.getElementById('pnVsA'), R.petFrames(Gp, w)); if (Hp) R.animate(document.getElementById('pnVsB'), R.petFrames(Hp, w)); } catch (e) { }
       d.querySelector('.pn-no').onclick = function () { d.remove(); }; d.addEventListener('click', function (e) { if (e.target === d) d.remove(); });
       var yes = d.querySelector('.pn-yes'); yes.onclick = function () { if (yes.disabled || !window.V2Wallet) return; yes.disabled = true; yes.textContent = 'Opening your wallet…';

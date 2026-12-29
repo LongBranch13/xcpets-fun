@@ -70,15 +70,16 @@
       '<div id="clFee"></div>' +
       '<p class="cl-status small" id="clSheetSt" aria-live="polite"></p>' +
       '<div class="cl-sheet-btns"><button type="button" class="btn ghost" id="clNo">Cancel</button><button type="button" class="btn cl-go" id="clYes">' + (big ? '🩸 Burn ' + xcp(o.total) + '…' : '🩸 Sign in wallet') + '</button></div>' +
-      '<p class="small muted">Nothing is sent until you approve it in your wallet. The game server checks this exact burn against the rules first.</p></div>';
+      '<p class="small muted" id="clFoot">Nothing is sent until you approve it in your wallet. The game server checks this exact burn against the rules first.</p></div>';
+    if (window.WalletLook) WalletLook.on(S.firstChild, { place: 'cemetery' });
     try { if (window.V2Wallet && V2Wallet.mountFeePicker) V2Wallet.mountFeePicker($('clFee')); } catch (e) { }
     var armed = !big, i = 0, st = $('clSheetSt'), yes = $('clYes'), stop = false;
     function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); if (stageApi) stageApi.hold(false); setTimeout(playNext, 300); }
     $('clNo').onclick = close; S.onclick = function (e) { if (e.target === S) close(); };
     function step(k, n, what, x) { st.textContent = what === 'precheck' ? 'The game server is checking this burn…' : what === 'wallet' ? 'Opening your wallet…' : what === 'fee' ? 'Working out the network fee…' : what === 'sign' ? 'Approve it in your wallet (' + ((x && x.text) || '') + ')' : st.textContent; }
     function next() {
-      if (stop) return; if (i >= o.plans.length) { st.innerHTML = '✅ Sent. It lands with the next Bitcoin block (about 10 minutes). This page updates by itself.'; yes.textContent = 'Done'; yes.disabled = false; yes.onclick = function () { close(); if (o.done) o.done(); }; $('clNo').hidden = true; return; }
-      var p = o.plans[i]; yes.disabled = true; st.textContent = (o.plans.length > 1 ? 'Burn ' + (i + 1) + ' of ' + o.plans.length + ': ' : '') + 'checking…';
+      if (stop) return; if (i >= o.plans.length) { st.innerHTML = '✅ Sent. It lands with the next Bitcoin block (about 10 minutes). This page updates by itself.'; yes.textContent = 'Done'; yes.disabled = false; yes.onclick = function () { close(); if (o.done) o.done(); }; $('clNo').hidden = $('clFee').hidden = $('clFoot').hidden = true; return; } /* sent: no Cancel, no fee to pick, no 'nothing is sent yet' */
+      $('clFoot').hidden = i > 0; /* a burn of this run is already out */ var p = o.plans[i]; yes.disabled = true; st.textContent = (o.plans.length > 1 ? 'Burn ' + (i + 1) + ' of ' + o.plans.length + ': ' : '') + 'checking…';
       L.burn({ tag: p.tag, amount: p.amount, label: p.label }, step).then(function () { i++; next(); }, function (e) {
         if (stop) return; yes.disabled = false; yes.textContent = 'Retry'; st.innerHTML = '⚠️ ' + esc((e && e.message) || String(e)) + (i ? ' (' + i + ' of ' + o.plans.length + ' already sent: Retry sends the rest)' : '');
         if (e && e.retry === false) { yes.hidden = true; } });

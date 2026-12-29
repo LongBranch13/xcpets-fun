@@ -26,6 +26,8 @@ h1 span { color: var(--acc); text-shadow: 4px 4px 0 #4a1d00; }
 .cta { display:flex; gap: 10px; flex-wrap: wrap; }
 .btn { display:inline-block; padding: 10px 18px; border-radius: 10px; background: var(--acc); color:#170900; font-weight: 700; text-decoration:none; }
 .btn.ghost { background: transparent; color: var(--ink); border:1px solid var(--line); }
+/* a hidden button stays hidden: .btn's own display used to win over the hidden attribute (Dec 29 2026: Cancel still showed after a raise was sent) */
+.btn[hidden] { display: none !important; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; margin: 22px 0; }
 h2 { margin: 0 0 6px; font-size: 24px; } h3 { margin: 20px 0 8px; font-size: 16px; color: var(--dim); }
 .muted { color: var(--dim); } .small { font-size: 13px; }

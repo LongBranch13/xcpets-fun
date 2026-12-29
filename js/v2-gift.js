@@ -113,7 +113,7 @@
     document.head.appendChild(st); }
   function modal(html) { css(); var m = $('gfBox'); if (!m) { m = document.createElement('div'); m.id = 'gfBox'; m.className = 'reveal gf'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); document.body.appendChild(m);
       m.addEventListener('click', function (e) { if (e.target === m) close(); }); document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); }); }
-    m.innerHTML = '<div class="box">' + html + '</div>'; m.classList.add('on'); paint(m); if (window.V2Wallet && V2Wallet.mountFeeSlots) V2Wallet.mountFeeSlots(m); return m; }
+    m.innerHTML = '<div class="box">' + html + '</div>'; m.classList.add('on'); paint(m); if (window.WalletLook && m.querySelector('[data-nfee]')) WalletLook.on(m.firstChild, { place: 'spam' }); if (window.V2Wallet && V2Wallet.mountFeeSlots) V2Wallet.mountFeeSlots(m); return m; }
   function close() { endGiftFee(); var m = $('gfBox'); if (m) m.classList.remove('on'); }
   function resolve(w, s) { s = String(s || '').trim(); if (!s) return null; var n = /^(bc1|[13])[0-9a-zA-Z]{20,}$/.test(s) ? V.playerNo(w, s) : V.parsePlayer(s), a = n ? V.playerAddr(w, n) : null;
     if (/^(bc1|[13])/.test(s) && !n) return { err: 'This wallet has no player # yet. Ask them to tap "Get my player #" (a 1-dander pet:hi burn) first.' };
