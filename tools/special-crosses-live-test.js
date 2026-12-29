@@ -16,8 +16,10 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 const G0 = V.crossesGate();
 ok(G0 == null || Number.isInteger(G0), 'gate in the code: ' + (G0 == null ? 'off' : G0));
 const nb = tip + 1;
-V._setCrossesActivation(nb);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let w = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex, _forkSave: true });
+V._setCrossesActivation(nb);
 const okPet = p => LP.lasts(V, p, LP.until(nb)) && !V.breedable(p, nb) && !V.giveLocks(w, p, nb);
 const zs = w.pets.filter(p => V.isZ(p) && !V.breedable(p, nb) && !V.giveLocks(w, p, nb));
 const gods = w.pets.filter(p => V.isRes(p) && okPet(p));

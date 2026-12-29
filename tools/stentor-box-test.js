@@ -49,8 +49,10 @@ const row = (src, tag, b, amount) => ({ tx_index: tx++, tx_hash: sh('stentor-row
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = sh('stentor-block-' + b); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pantry note on the same burn (refused-burn credit, Fire Sale grace, halving keep) */
-V._setStentorActivation(null);
+/* Dec 29 2026: the chain is replayed with the rules file's own gates (the run's shared checkpoint) and this test's gate moves only after it;
+ * moved before, the chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setStentorActivation(null);
 /* Dec 6 2026: the scenario pins its own price state. At tip + 1 inside a Fire Sale's grace the replay takes the sale price, so a burn
  * one XCPETS below the full price was accepted (its extra kept in the Pantry) and 'below the price: rejected' went red; a halving at
  * tip + 1 moves the price the same way. T0 = the first block from the tip whose next 10 blocks have no sale, grace or halving
@@ -69,8 +71,8 @@ ok(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price }, T0, { me }) === n
 ok(/below Stentorian Shriek Ark/.test(V.sendBlock(w0, { tag: 'pet:hatchstentor', amount: price - 1 }, T0, { me }) || ''), 'a Stentorian Shriek Ark below the price is refused before signing');
 ok(/below Electric Egg case cost/.test(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice - 1 }, T0, { me }) || ''), 'a Shock Box below the price is refused before signing');
 ok(V.sendBlock(w0, { tag: 'pet:hatchzap', amount: zprice }, T0, { me }) === null, 'a Shock Box at the price still passes');
-const w1 = run([row(me, 'pet:hatchstentor', nb, price)], nb), l1 = w1.log.filter(l => l.block === nb && /Stentorian Shriek Ark/.test(l.msg || '')).pop() || last(w1);
-const sp = w1.pets.filter(p => p.owner === me && p.stentor);
+const r1 = row(me, 'pet:hatchstentor', nb, price), w1 = run([r1], nb), l1 = w1.log.filter(l => l.block === nb && /Stentorian Shriek Ark/.test(l.msg || '')).pop() || last(w1);
+const sp = w1.pets.filter(p => p.owner === me && p.stentor && String(p.hatchTx || '').indexOf(r1.tx_hash) === 0); /* this burn's pets (the wallet may hold Arks from the chain) */
 ok(l1.kind === 'hatch' && /Stentorian Shriek Ark hatched/.test(l1.msg), 'the burn lands: ' + l1.msg);
 ok(sp.length === 1000 && mine(w1) === n0 + 1000, 'exactly 1,000 new pets for the burner');
 ok(sp.every(p => p.electric === 1 && !p.dead) && new Set(sp.map(p => p.hatchTx)).size === 1000, 'all Electric Eggs with their own seeds');
