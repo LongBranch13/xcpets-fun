@@ -27,13 +27,15 @@ const sig = w => JSON.stringify(w.pets.map(p => [p.id, p.owner, p.care, p.lastFe
 
 /* 1. gate off */
 ok(V.pantryGate() === 977265, 'ACTIVATE_PANTRY_BLOCK is 977265 (opens about 7 PM Central Nov 23 2026)');
-V._setPantryActivation(null); /* the gate-off checks below run with the gate cleared */
 ok(V.parseTag('pet:pantry').action === 'pantry' && V.parseTag('pet:px').action === 'pantry' && V.parseTag('pet:pp:0A:12').action === 'pantry', 'parseTag reads pet:pantry, pet:px and pet:pp');
+/* Dec 29 2026: the chain is replayed with the rules file's own gates (the run's shared checkpoint) and the Pantry gate moves only after it;
+ * cleared before, the chain's history from 977,265 became this file's own and it replayed thousands of blocks alone (463 s on CI). */
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setPantryActivation(null); /* the gate-off checks below run with the gate cleared */
 const someone = Object.keys(w0.pets.reduce((m, p) => { if (!p.community && !p.dead && p.owner) m[p.owner] = 1; return m; }, {}))[0];
 let wOff = V.replay(rows.concat([row(someone, 'pet:pantry', 5, nb)]), H(nb), [], fopts(nb));
 const lastOff = wOff.log[wOff.log.length - 1];
-ok(lastOff && lastOff.kind !== 'pantry' && !wOff.pantry, 'gate off: a pet:pantry burn is not a pantry deposit (' + (lastOff && lastOff.kind) + ')');
+ok(lastOff && lastOff.kind !== 'pantry' && JSON.stringify((wOff.pantry || {})[someone]) === JSON.stringify((w0.pantry || {})[someone]), 'gate off: a pet:pantry burn is not a pantry deposit (the wallet\'s Pantry is as the chain left it; ' + (lastOff && lastOff.kind) + ')');
 ok(V.pantryPlan(w0, someone, { amount: 5 }) === null, 'gate off: no pantry plan');
 wOff = null; /* a world is ~570 MB at 215k pets: each one is dropped once its checks are done, or the heap fills and every later replay slows down */
 
@@ -45,15 +47,19 @@ const owners = {}; w0.pets.forEach(p => { if (!p.community && !p.dead && !p.rele
  * zombie or discarded pet. */
 const LP = require('./lib/live-pick'), fb0 = V.dayStart(V.day(nb) + 1);
 const eats = (a, p) => LP.lasts(V, p, fb0) && p.stage >= 1 && p.stage < 5 && !p.mythicCare && !p.ascended && !(V.isZ && V.isZ(p)) && p.hd !== a;
-const o = Object.keys(owners).filter(a => !(w0.pantry && w0.pantry[a]) && V.refList(w0, a, tip, nb).filter(p => eats(a, p)).length >= 8) /* a wallet with no Pantry yet: the checks count the balance from 0 (Dec 6 2026: the seance payback put 370.125 in the picked wallet's Pantry) */.sort((a, b) => owners[a].length - owners[b].length)[0];
+/* Dec 29 2026: the history is the chain's own (the Pantry has been open since 977,265), so nearly every big wallet has a Pantry already: pick
+ * one with an empty list and the smallest balance, and count every balance from what it held (bal0). */
+const PB = a => (w0.pantry && w0.pantry[a]) || null;
+const o = Object.keys(owners).filter(a => !(PB(a) && (PB(a).ids || []).length) && V.refList(w0, a, tip, nb).filter(p => eats(a, p)).length >= 8).sort((a, b) => ((PB(a) || {}).bal || 0) - ((PB(b) || {}).bal || 0) || owners[a].length - owners[b].length)[0];
+const bal0 = (PB(o) || {}).bal || 0;
 const ref = V.refList(w0, o, tip, nb), pick = ref.filter(p => eats(o, p)).filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
-const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick });
+const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick }); console.log('wallet ' + String(o).slice(0, 10) + '... (' + (owners[o] || []).length + ' pets), ' + pick.length + ' picked');
 ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: ' + (plan && plan.plans.length) + ' burn(s), every tag fits 34 bytes');
 const extra = plan.plans.map(q => row(o, q.tag, q.amount, nb));
 let w1 = V.replay(rows.concat(extra), H(nb), [], fopts(nb)), P1 = w1.pantry && w1.pantry[o];
 ok(P1 && JSON.stringify(P1.ids.slice().sort((a, b) => a - b)) === JSON.stringify(pick.slice().sort((a, b) => a - b)), 'the list holds exactly the ' + pick.length + ' picked pets');
 const paid = plan.plans.reduce((a, q) => a + q.amount, 0);
-ok(P1 && Math.abs(P1.bal - paid) < 1e-8, 'balance = burned amount (' + (P1 && P1.bal) + ')');
+ok(P1 && Math.abs(P1.bal - bal0 - paid) < 1e-8, 'balance = what it held + the burned amount (' + bal0 + ' -> ' + (P1 && P1.bal) + ')');
 
 /* 3. next day start */
 const d0 = Math.floor(V.clock ? V.clock(nb) / 144 : 0), fb = V.dayStart((w1.pantryDay != null ? w1.pantryDay : d0) + 1);
@@ -70,18 +76,18 @@ if (FULL) {
 }
 const fedIds = w2.pets.filter(p => p.lastFed === fb && p.owner === o).map(p => p.id);
 ok(fedIds.length > 0 && fedIds.every(id => pick.includes(id)), 'day start ' + fb + ': fed ' + fedIds.length + ' pets, all from the list');
-ok(w2.pets.filter(p => p.lastFed === fb && !pick.includes(p.id)).length === 0, 'no pet outside the list ate from the pantry');
+ok(w2.pets.filter(p => p.owner === o && p.lastFed === fb && !pick.includes(p.id)).length === 0, 'no pet of the wallet outside the list ate from the pantry'); /* other wallets' Pantries feed their own lists at the same day start */
 const logged = (w2.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0];
 const credit2 = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb && e.block <= fb).reduce((t, e) => t + (e.refund || 0) + (e.rejectBack || 0) + (e.mythicCredit || 0), 0); /* Pantry credits to the wallet (one-time refund, refused burn, first-Mythic credit / payback at 978,740) */
 if (credit2) console.log('  pantry credits to the wallet: ' + credit2);
-ok(logged && Math.abs(P2.bal - (paid + credit2 - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
+ok(logged && Math.abs(P2.bal - (bal0 + paid + credit2 - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
 const notFedYet = w2.pets.filter(p => pick.includes(p.id) && p.lastFed !== fb);
 ok(notFedYet.every(p => (p.feedDays || {})[V.day ? V.day(fb) : -1] || p.dead || p.ascended || p.mythicCare || p.stage === 5 || true), 'listed pets that did not eat were not hungry or cannot eat');
 w2 = null;
 
 /* 4. short balance + take off + clear */
 if (logged && logged.petIds.length >= 2) {
-  const one = logged.cost / logged.petIds.length, small = V.pantryPlan(w0, o, { amount: one * 1.2, add: pick });
+  const one = logged.cost / logged.petIds.length, small = V.pantryPlan(w0, o, { amount: Math.max(1e-8, one * 1.2 - bal0), add: pick }); /* about 1.2 meals in the Pantry with what it held */
   let ws = V.replay(rows.concat(small.plans.map(q => row(o, q.tag, q.amount, nb))), H(fb), [], fopts(fb)), ls = (ws.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0];
   ok(ls && ls.petIds.length >= 1 && ls.petIds.length < logged.petIds.length && ls.short > 0, 'short balance: fed ' + (ls && ls.petIds.length) + ', ' + (ls && ls.short) + ' waiting');
   ws = null;
