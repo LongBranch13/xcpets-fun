@@ -86,11 +86,15 @@ ok(notFedYet.every(p => (p.feedDays || {})[V.day ? V.day(fb) : -1] || p.dead || 
 w2 = null;
 
 /* 4. short balance + take off + clear */
-if (logged && logged.petIds.length >= 2) {
-  const one = logged.cost / logged.petIds.length, small = V.pantryPlan(w0, o, { amount: Math.max(1e-8, one * 1.2 - bal0), add: pick }); /* about 1.2 meals in the Pantry with what it held */
-  let ws = V.replay(rows.concat(small.plans.map(q => row(o, q.tag, q.amount, nb))), H(fb), [], fopts(fb)), ls = (ws.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0];
-  ok(ls && ls.petIds.length >= 1 && ls.petIds.length < logged.petIds.length && ls.short > 0, 'short balance: fed ' + (ls && ls.petIds.length) + ', ' + (ls && ls.short) + ' waiting');
-  ws = null;
+/* Dec 29 2026 (aged again: at 982,219 the only wallet above with an empty list held 7,354 XCPETS, more than 12 meals, so nothing could run short).
+ * This part has its own wallet: the one that holds the least, list or no list. Its own full day start (plenty burned) says what a meal costs it. */
+{ const S = Object.keys(owners).map(a => ({ a, bal: (PB(a) || {}).bal || 0 })).sort((x, y) => x.bal - y.bal || owners[x.a].length - owners[y.a].length), eatIds = a => V.refList(w0, a, tip, nb).filter(p => eats(a, p)).slice(0, 6).map(p => p.id);
+  let q4 = null; for (const x of S) { const L = eatIds(x.a); if (L.length >= 4) { q4 = Object.assign(x, { L }); break; } }
+  const day = amount => { const pl = V.pantryPlan(w0, q4.a, { amount, add: q4.L }), w = V.replay(rows.concat(pl.plans.map(q => row(q4.a, q.tag, q.amount, nb))), H(fb), [], fopts(fb)); return { log: (w.pantryLog || []).filter(x => x.owner === q4.a && x.block === fb)[0], left: w.pantry[q4.a].bal }; };
+  const all = q4 && day(5000), n = all && all.log ? all.log.petIds.length : 0;
+  ok(n >= 2, 'a wallet for the short balance: holds ' + (q4 && q4.bal) + ', fed ' + n + ' with plenty burned');
+  if (n >= 2) { const had = all.left + all.log.cost - 5000, ls = day(Math.max(1e-8, all.log.cost * 0.6 - had)).log; /* had = its balance and any credit on the way; enough for about 60% of the meals */
+    ok(ls && ls.petIds.length >= 1 && ls.petIds.length < n && ls.short > 0, 'short balance: fed ' + (ls && ls.petIds.length) + ' of ' + n + ', ' + (ls && ls.short) + ' waiting'); }
 }
 const off = V.pantryPlan(w1, o, { del: pick.slice(0, 3) }); let w3 = V.replay(rows.concat(extra, off.plans.map(q => row(o, q.tag, q.amount, nb + 1))), H(nb + 1), [], fopts(nb + 1));
 ok(w3.pantry[o].ids.length === pick.length - 3 && pick.slice(0, 3).every(id => !w3.pantry[o].ids.includes(id)), 'pet:px takes 3 pets off the list');
