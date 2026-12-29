@@ -5,7 +5,7 @@
  * tools/sync-server/places/cemetery.js):
  *   home        my zombies, seances I hold, my discard pile, and the grave finder (24 graves a page from GET /xp/v1/graves)
  *   #g=ID       one grave: pick how many discards of each rarity go in, see the zombie it makes and the XCPETS it costs, RAISE
- *   #z=ID       a zombie: mine = feed it, add halo points (best value first), Resurrect, Unleash (the Mythic God road); someone
+ *   #z=ID       a zombie: mine = feed it, light its halo (js/v2-halo-shrine.js), Resurrect, Unleash (the Mythic God road); someone
  *               else's FERAL one = Hunt it with one of my pets (strongest first, 24 a page from the server)
  *   home also lists the feral zombies anyone can hunt now, and the zombie and grave screens show the Road to Mythic God panel (the old
  *   page's own js/v2-mg-road.js, drawn by the game server)
@@ -61,7 +61,7 @@
   }
   /* ---------- the sheet (every burn goes through here) ---------- */
   function sheet(o) {
-    var S = $('clSheet'); S.hidden = false; document.documentElement.classList.add('cl-sheet-open'); if (stageApi) stageApi.hold(true); /* one draw loop, and none behind the sheet */
+    var S = $('clSheet'); S.hidden = false; document.documentElement.classList.add('cl-sheet-open'); if (stageApi) stageApi.hold(true); if (shrine) shrine.hold(true); /* one draw loop, and none behind the sheet */
     var warn = (o.warns || []).filter(Boolean), big = o.total >= BIG_BURN;
     S.innerHTML = '<div class="cl-sheet-card" role="dialog" aria-modal="true" aria-labelledby="clSheetT"><h2 id="clSheetT" class="meme">' + esc(o.title) + '</h2>' +
       '<p class="cl-what">' + o.what + '</p>' +
@@ -74,7 +74,7 @@
     if (window.WalletLook) WalletLook.on(S.firstChild, { place: 'cemetery' });
     try { if (window.V2Wallet && V2Wallet.mountFeePicker) V2Wallet.mountFeePicker($('clFee')); } catch (e) { }
     var armed = !big, i = 0, st = $('clSheetSt'), yes = $('clYes'), stop = false;
-    function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); if (stageApi) stageApi.hold(false); setTimeout(playNext, 300); }
+    function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); if (stageApi) stageApi.hold(false); if (shrine) shrine.hold(false); setTimeout(playNext, 300); }
     $('clNo').onclick = close; S.onclick = function (e) { if (e.target === S) close(); };
     function step(k, n, what, x) { st.textContent = what === 'precheck' ? 'The game server is checking this burn…' : what === 'wallet' ? 'Opening your wallet…' : what === 'fee' ? 'Working out the network fee…' : what === 'sign' ? 'Approve it in your wallet (' + ((x && x.text) || '') + ')' : st.textContent; }
     function next() {
@@ -125,7 +125,7 @@
     art(function () { funJs('anim', function () { var x = MOM.q.shift(); if (!x || !window.V2CemAnim) { MOM.busy = false; return; }
       behind(true); try { V2CemAnim.play(x.ev, { w: x.w, done: function () { MOM.busy = false; behind(false); setTimeout(playNext, 400); } }); } catch (e) { MOM.busy = false; behind(false); if (window.console) console.warn('cem moment', e); } }); }); }
   /* a moment plays over the page: the scene and the altar under it stop drawing until it ends (one draw loop at a time) */
-  function behind(on) { if (stageApi) stageApi.hold(on); if (window.V2CemeteryScene && V2CemeteryScene._state) { var S = V2CemeteryScene._state(); S.hid = on ? true : !!document.hidden; if (on) { cancelAnimationFrame(S.raf); S.raf = 0; } else V2CemeteryScene.hooks(S.hook); } }
+  function behind(on) { if (stageApi) stageApi.hold(on); if (shrine) shrine.hold(on); if (window.V2CemeteryScene && V2CemeteryScene._state) { var S = V2CemeteryScene._state(); S.hid = on ? true : !!document.hidden; if (on) { cancelAnimationFrame(S.raf); S.raf = 0; } else V2CemeteryScene.hooks(S.hook); } }
   /* the altar on a grave screen: the real pets in burn order fly onto the slab as the counts go up (the first 8 of each rarity the server sent) */
   var stageApi = null, stageFor = 0, thrown = null, keepWrap = null, lastMile = -1;
   function altarStage(G) { var box = $('clAltar'); if (!box) return;
@@ -399,9 +399,7 @@
         '</section><section class="cl-card" id="clHunters" hidden></section>' : v.mfed ? '' :
         '<section class="cl-card"><h2 class="meme">🍖 Feed it</h2><p class="small">One meal fills its hunger again and adds a little power. A meal is one pet from your discard pile (' + xcp(c.zmeal) + ' each).</p>' +
         (feedable ? '<div class="cl-presets">' + [0, 1, 2, 3].map(function (k) { return feedN[k] ? '<button type="button" class="cl-chip" data-feed="' + k + '" style="--tc:' + TC[k] + '">Feed 1 ' + TIERS[k] + ' <small>(' + fmt(feedN[k]) + ')</small></button>' : ''; }).join('') + '</div>' : '<p class="muted">Your discard pile is empty.</p>') + '</section>' +
-        (H ? '<section class="cl-card"><h2 class="meme">😇 Halo points</h2><p class="small">Halo points raise the chance a Resurrection brings it back to life for good. Best value first: the rarest pets give the most points for the same price.</p>' +
-          '<p>Chance now <b>' + pct(H.chance) + '</b> (' + fmt(H.points) + ' points)</p>' +
-          (H.tiers.length ? '<input type="range" id="clHalo" min="0" max="' + H.tiers.length + '" value="0" aria-label="pets to add"><p id="clHaloT" class="small"></p><div class="cl-presets"><button type="button" class="cl-chip" data-halo="value">⭐ Best value</button><button type="button" class="cl-chip" data-halo="0">None</button></div><div class="cl-dock"><span id="clHaloSum" class="small"></span><button type="button" class="btn" id="clHaloGo">😇 Add halo points</button></div>' : '<p class="muted">No discards to pledge.</p>') + '</section>' : '') +
+        (H ? '<section class="cl-card cl-halo" id="clHaloBox"><h2 class="meme">😇 Light the halo</h2><p class="muted">Chance to come back now: <b>' + pct(H.chance) + '</b>. Lighting the candles…</p></section>' : '') +
         '<section class="cl-card"><h2 class="meme">✨ Resurrect</h2><p class="small">Try to bring it back to life (' + pct(res.chance || 0) + ' chance with its halo points). If it fails, it turns to dust.</p><button type="button" class="btn" id="clRes">✨ Resurrect · ' + xcp(c.resurrect) + '</button></section>') +
       '<p class="small muted">Gear offerings are on the <a href="' + CLASSIC + '">classic Cemetery</a> for now.</p>';
     petPic($('clZpic'), z, true);
@@ -411,20 +409,75 @@
     var mp = /** @type {HTMLButtonElement} */ ($('clMealPick')); if (mp) mp.onclick = function () { mp.disabled = true; mealPick(Z); };
     root.querySelectorAll('[data-feed]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-feed'), cnt = [0, 0, 0, 0]; cnt[k] = 1;
       askPlan({ kind: 'zfeed', id: z.id, cnt: cnt.join('.') }, function (P) { sheet({ title: 'Feed ' + petName(z), what: 'Feed it <b>1 ' + TIERS[k] + '</b> from your discard pile (ripe first). Its hunger fills up again.', total: P.total, plans: P.plans, warns: [k === 3 ? 'This uses a Legendary pet. A Common fills the hunger just the same.' : ''], done: function () { showZombie(z.id); } }); }); }; });
-    if (H && H.tiers.length) {
-      var sl = $('clHalo'); function hcnt(n) { var c2 = [0, 0, 0, 0]; for (var i = 0; i < n; i++) c2[H.tiers[i]]++; return c2; }
-      function best() { for (var n = 1; n <= H.tiers.length; n++) if (H.curve[n] - H.curve[n - 1] < 0.0005) return n - 1; return H.tiers.length; } /* stop when one more pet adds under 0.05% */
-      function hu() { var n = +sl.value, cc = hcnt(n), cost = n * c.rpl; $('clHaloT').innerHTML = n ? 'Add <b>' + cc.map(function (x, k) { return x ? x + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b>: chance ' + pct(H.curve[0]) + ' → <b>' + pct(H.curve[n]) + '</b>' : 'Slide to add pets.';
-        $('clHaloSum').innerHTML = n ? '<b class="cl-xcp">' + xcp(cost) + '</b>' + (n > best() ? ' <span class="cl-warnx">past best value</span>' : '') : ''; $('clHaloGo').disabled = !n; }
-      sl.oninput = hu; root.querySelectorAll('[data-halo]').forEach(function (b) { b.onclick = function () { sl.value = b.getAttribute('data-halo') === 'value' ? best() : 0; hu(); }; }); sl.value = best(); hu();
-      $('clHaloGo').onclick = function () { var n = +sl.value, cc = hcnt(n); askPlan({ kind: 'rpl', id: z.id, cnt: cc.join('.') }, function (P) {
-        sheet({ title: 'Halo points for ' + petName(z), what: 'Pledge <b>' + cc.map(function (x, k) { return x ? x + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. Resurrection chance ' + pct(H.curve[0]) + ' → <b>' + pct(H.curve[n]) + '</b>.', total: P.total, plans: P.plans,
-          warns: [n > best() ? 'Past best value: the last pets add under 0.05% chance each.' : '', cc[3] ? 'This uses ' + cc[3] + ' Legendary pet' + (cc[3] === 1 ? '' : 's') + ' (33 points each).' : ''], done: function () { showZombie(z.id); } }); }); };
-    }
-    if ($('clRes')) $('clRes').onclick = function () { askPlan({ kind: 'resurrect', id: z.id }, function (P) { sheet({ title: 'Resurrect ' + petName(z), what: 'A <b>' + pct(res.chance || 0) + '</b> chance it lives again for good. A miss turns it to dust.', total: P.total, plans: P.plans, warns: [(res.chance || 0) < 0.3 ? 'The chance is low. Halo points raise it first.' : ''], done: function () { showZombie(z.id); } }); }); };
+    if (H) haloStart(Z);
+    if ($('clRes')) $('clRes').onclick = function () { askPlan({ kind: 'resurrect', id: z.id }, function (P) { sheet({ title: 'Resurrect ' + petName(z), what: 'A <b>' + pct(res.chance || 0) + '</b> chance it lives again for good. A miss turns it to dust.', total: P.total, plans: P.plans, warns: [(res.chance || 0) < 0.3 ? 'The chance is low. Halo points raise it first.' : '', haloN() ? 'The ' + fmt(haloN()) + ' pet' + (haloN() === 1 ? '' : 's') + ' you picked for the halo ' + (haloN() === 1 ? 'is' : 'are') + ' not given yet, so ' + (haloN() === 1 ? 'it does' : 'they do') + ' not count in this try.' : '', haloWait(z.id).n ? 'Your last sacrifice is still on its way. Wait for it to land first, so its halo points count.' : ''], done: function () { showZombie(z.id); } }); }); };
+  }
+  /* ---------- the halo (Dec 29 2026, Jake: "Adding halo points should be more fun") ----------
+   * It was a slider and a line of text. Now: tap a rarity and that pet flies up as an angel and lights its share of the halo over the zombie
+   * (js/v2-halo-shrine.js); hold to send a stream; Fill it = the fewest pets. The odds are the rules' own V2Rules.cemResInfo at that many
+   * points (the rules file is already here for drawing hybrids), the exact burn is still the server's plan. Picks survive a new block. */
+  var shrine = null, shrineFor = 0, shrineEl = null;
+  function haloN() { return cur && cur.halo ? V2HaloShrine.count(cur.halo) : 0; }
+  /* my sacrifices to this zombie still on their way (count tags pet:rr / zr:Z:L3C1, Z in base 32): they light the halo first */
+  function haloWait(id) { var o = { n: 0, cnt: [0, 0, 0, 0] }, key = Number(id).toString(32).toUpperCase(); try { L.pending().forEach(function (p) { var t = String(p.tag).split(':'); if (t[0] !== 'pet' || !/^(rr|zr|rpl|zfeed|rplg)$/.test(t[1]) || t[2] !== (/^(rr|zr)$/.test(t[1]) ? key : String(id))) return; o.n++;
+    if (/^(rr|zr)$/.test(t[1]) && t.length === 4) t[3].replace(/([CURL])(\d+)/g, function (m, c, n) { o.cnt[TK.indexOf(c)] += +n; return m; }); }); } catch (e) { } return o; }
+  function haloStop() { if (shrine) shrine.stop(); shrine = null; shrineFor = 0; shrineEl = null; }
+  function haloStart(Z) { art(function () { funJs('anim', function () { funJs('halo', function () { if (!cur || cur.Z !== Z || !$('clHaloBox')) return; haloPaint(Z); }); }); }); }
+  function haloPaint(Z) {
+    var box = $('clHaloBox'), z = Z.zombie, H = Z.halo, c = Z.costs, V = window.V2Rules, S = window.V2HaloShrine;
+    if (!V || !V.cemResInfo || !S) { box.innerHTML = '<h2 class="meme">😇 Halo points</h2><p>Part of this page did not load. Reload it, or use the <a href="' + CLASSIC + '">classic Cemetery</a>.</p>'; return; }
+    var P = V.CEM.POINTS, b = (L._last.tip || 0) + 1, FW = { byId: {}, items: {}, pets: [], cem: { altars: {} } }, wait = haloWait(z.id), memo = {};
+    function info(p) { return memo[p] || (memo[p] = V.cemResInfo(FW, { id: z.id, owner: z.owner, tier: z.tier, mgDead: z.mgDead, zombie: { halo: p, rpl: [] } }, b)); }
+    var I0 = info(H.points), full = I0.full, min = I0.min, base = Math.min(full, H.points + S.sum(wait.cnt, P)), gap = full - base;
+    var have = H.avail.map(function (n, k) { return Math.max(0, n - wait.cnt[k]); }), any = have.some(function (n) { return n > 0; });
+    var cnt = (cur.halo || [0, 0, 0, 0]).map(function (n, k) { return Math.min(n, have[k]); }); cur.halo = cnt = S.trim(gap > 0 ? cnt : [0, 0, 0, 0], P, gap); var hist = [];
+    box.innerHTML = '<h2 class="meme">😇 Light the halo</h2><div id="clShrine"></div>' +
+      '<div class="cl-odds"><span class="small">Chance to come back to life</span><b id="clOdds"></b></div>' +
+      '<div class="cl-hbar" role="img" id="clHbar"><i class="now"></i><i class="new"></i>' + (min < full ? '<span style="left:' + min / full * 100 + '%"><small>CAN TRY</small></span>' : '') + '</div><p class="small" id="clHpts"></p>' +
+      (wait.n ? '<p class="cl-held">⏳ ' + (S.count(wait.cnt) ? 'Your last ' + fmt(S.count(wait.cnt)) + ' pet' + (S.count(wait.cnt) === 1 ? ' is' : 's are') + ' already counted here. They land' : 'A sacrifice for this zombie is on its way. It lands') + ' with the next Bitcoin block.</p>' : '') +
+      (gap <= 0 ? '<p class="cl-hfull">The halo is full. These are the best odds it can get, so no more pets are needed.</p>' : !any ? '<p class="muted">Your discard pile is empty. Discard pets you do not want on My Pets, then come back.</p>' :
+        '<div class="cl-jars">' + [3, 2, 1, 0].map(function (k) { return '<button type="button" class="cl-jar" data-jar="' + k + '" style="--tc:' + TC[k] + '"><canvas width="32" height="32" data-jpic="' + k + '" aria-hidden="true"></canvas><b>' + TIERS[k] + '</b><span class="cl-jp">+' + P[k] + '</span><small></small><em hidden></em></button>'; }).join('') + '</div>' +
+        '<div class="cl-presets"><button type="button" class="cl-chip" id="clHFill">⭐ Fill it</button><button type="button" class="cl-chip" id="clHUndo">↩️ Undo</button><button type="button" class="cl-chip" id="clHNone">Clear</button></div><p class="small cl-warnx" id="clHTip" hidden></p>' +
+        '<p class="small">Tap to send a pet up, hold for a stream. They all cost the same, so rarer pets light more for your XCPETS. It eats them for good, and that fills its hunger too.</p>' +
+        '<div class="cl-dock"><span id="clHaloSum" class="small"></span><button type="button" class="btn cl-go cl-gold" id="clHaloGo"></button></div>') +
+      '<button type="button" class="btn ghost cl-snd cl-hsnd" id="clHSnd" aria-label="Halo sounds"></button>';
+    /* the scene stays the same through a new block's repaint: only its points move on */
+    var host = $('clShrine'); if (shrine && shrineFor === z.id && shrineEl) { host.appendChild(shrineEl); shrine.points(base); shrine.picked(S.sum(cnt, P)); shrine.hold(false); }
+    else { haloStop(); shrine = S.mount(host, { zombie: z, points: base, min: min, full: full }); shrineFor = z.id; shrineEl = host.firstChild; if (shrine) shrine.picked(S.sum(cnt, P)); }
+    var snd = $('clHSnd'); if (window.V2Sound) { var sh = function () { var on = V2Sound.on('fx'); snd.textContent = on ? '🔊' : '🔇'; snd.setAttribute('aria-pressed', String(on)); }; sh(); snd.onclick = function () { V2Sound.speaker(!V2Sound.on('fx')); sh(); }; } else snd.hidden = true;
+    function pic(k, i) { var L2 = ((H.pics || [])[k] || []).slice(wait.cnt[k]); return L2.length ? L2[i % L2.length] : { id: -1 - k, tier: k }; } /* an older game server sends no pictures: a little soul flies instead */
+    function points() { return Math.min(full, base + S.sum(cnt, P)); }
+    function show() { var n = S.count(cnt), p = points(), A = info(base), B = info(p), cost = n * c.rpl;
+      $('clOdds').innerHTML = (n ? '<span class="was">' + pct(A.chance) + '</span> → ' : '') + '<span class="cl-big' + (p >= full ? ' max' : '') + '">' + pct(B.chance) + '</span>';
+      var bar = /** @type {any} */ ($('clHbar')); bar.querySelector('.now').style.width = base / full * 100 + '%'; bar.querySelector('.new').style.width = (p - base) / full * 100 + '%'; $('clHbar').setAttribute('aria-label', p + ' of ' + full + ' halo points');
+      $('clHpts').textContent = fmt(p) + ' of ' + fmt(full) + ' halo points' + (p < min ? ' · ' + fmt(min - p) + ' more to try' : p >= full ? ' · best odds' : '');
+      if (!$('clHaloGo')) return;
+      root.querySelectorAll('[data-jar]').forEach(function (e) { var k = +e.getAttribute('data-jar'), left = have[k] - cnt[k]; e.disabled = left <= 0 || p >= full; e.querySelector('small').textContent = fmt(left) + ' left'; var up = e.querySelector('em'); up.hidden = !cnt[k]; up.textContent = '×' + fmt(cnt[k]); e.classList.toggle('on', cnt[k] > 0); });
+      [['clHFill', p >= full], ['clHUndo', !hist.length], ['clHNone', !n]].forEach(function (x) { /** @type {any} */ ($(x[0])).disabled = x[1]; });
+      var better = n ? S.fill(have, P, p - base) : null, m = better ? S.count(better) : 0, tip = $('clHTip'); tip.hidden = !(m && n - m >= 3 && S.sum(better, P) >= p - base);
+      if (!tip.hidden) { tip.innerHTML = 'The same halo takes only <b>' + fmt(m) + ' pet' + (m === 1 ? '' : 's') + '</b> (' + xcp(m * c.rpl) + ') if rarer ones go up. <button type="button" class="cl-chip" id="clHSwap">Swap to those</button>'; $('clHSwap').onclick = function () { put(better); }; }
+      $('clHaloSum').innerHTML = n ? '<b>' + cnt.map(function (x, k) { return x ? fmt(x) + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b>' : 'No pets sent up yet.';
+      var go = /** @type {any} */ ($('clHaloGo')); go.disabled = !n; go.textContent = n ? '😇 GIVE ' + fmt(n) + ' PET' + (n === 1 ? '' : 'S') + ' · ' + xcp(cost) : '😇 GIVE'; }
+    /* put(next): change the picks and let the scene follow (at most 6 pets fly, the rest just light up) */
+    function put(next, quiet) { var old = cnt; if (!quiet) hist.push(old.slice()); cur.halo = cnt = next.slice(); if (shrine) { shrine.picked(S.sum(cnt, P)); var fly = [], gone = 0;
+        for (var k = 3; k >= 0; k--) { for (var j = old[k]; j < cnt[k] && fly.length < 6; j++) fly.push([pic(k, j), P[k]]); gone += Math.max(0, old[k] - cnt[k]); }
+        if (gone) shrine.back(gone); var s0 = shrine; fly.forEach(function (f, i) { if (!i) s0.give(f[0], f[1]); else setTimeout(function () { if (shrine === s0 && S.count(cnt) > i) s0.give(f[0], f[1]); }, i * 130); }); }
+      show(); }
+    function add(k) { if (cnt[k] >= have[k] || points() >= full) return false; var nx = cnt.slice(); nx[k]++; put(S.trim(nx, P, gap)); return true; }
+    show(); if (!$('clHaloGo')) return;
+    root.querySelectorAll('[data-jar]').forEach(function (e) { var k = +e.getAttribute('data-jar'), t = /** @type {any} */ (0), held = false; if (pic(k, 0).art) V2HaloShrine.portrait(e.querySelector('canvas'), pic(k, 0));
+      function stop() { clearTimeout(t); t = 0; } function more() { if (!e.isConnected || !$('clSheet').hidden || !add(k)) return stop(); held = true; t = setTimeout(more, 170); }
+      e.onpointerdown = function (ev) { held = false; stop(); try { e.setPointerCapture(ev.pointerId); } catch (x) { } /* the hold goes on if the finger or the page slides a little */ t = setTimeout(more, 420); }; e.onpointerup = e.onpointerleave = e.onpointercancel = stop; e.oncontextmenu = function (ev) { ev.preventDefault(); };
+      e.onclick = function () { stop(); if (held) { held = false; return; } add(k); }; });
+    $('clHFill').onclick = function () { var f = S.fill(have, P, gap); put(f); };
+    $('clHUndo').onclick = function () { var h = hist.pop(); if (h) put(h, true); }; $('clHNone').onclick = function () { put([0, 0, 0, 0]); hist = []; show(); };
+    $('clHaloGo').onclick = function () { var pick = cnt.slice(), n = S.count(pick), A = info(base).chance, B = info(points()).chance, p = points(); if (!n) return; askPlan({ kind: 'rpl', id: z.id, cnt: pick.join('.') }, function (R) {
+      sheet({ title: 'Light the halo of ' + petName(z), what: 'Give <b>' + pick.map(function (x, k) { return x ? x + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. Its chance to come back to life goes ' + pct(A) + ' → <b>' + pct(B) + '</b>.', total: R.total, plans: R.plans,
+        warns: [p < min ? 'It still needs ' + fmt(min - p) + ' more halo points before it can try.' : '', pick[3] ? 'This uses ' + pick[3] + ' Legendary pet' + (pick[3] === 1 ? '' : 's') + '. They are gone for good.' : ''], done: function () { if (cur) cur.halo = null; showZombie(z.id); } }); }); };
   }
   /* ---------- routing + new blocks ---------- */
   function route() {
+    if (shrine && String(location.hash || '') !== '#z=' + shrineFor) haloStop();
     if (stageApi && !/^#g=/.test(String(location.hash || ''))) { stageApi.stop(); stageApi = null; stageFor = 0; }
     var h = String(location.hash || ''), m;
     if ((m = /^#g=(\d+)$/.exec(h))) { if (!cur || cur.kind !== 'grave' || cur.id !== m[1]) { showGrave(m[1]); window.scrollTo(0, 0); } return; }
