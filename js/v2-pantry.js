@@ -64,7 +64,7 @@
    * that burn, however scattered the pets are. The plan comes from the rules (V2Rules.feedKindNow: the same pets and meals the burn will feed). */
   function nowPlan(c) { var v = c.v; if (!v.feedKindOn || !v.feedKindOn(c.nb) || !v.feedKindNow || (v.placesPartial && v.placesPartial(c.w))) return null;
     var pend = (window.V2Mock && V2Mock.myPending ? V2Mock.myPending(c.me) : []).map(function (e) { return v.parseTag(e.tag); }).filter(Boolean);
-    try { return v.feedKindNow(c.w, c.me, 'list', c.nb, pend); } catch (e) { return null; } }
+    try { return v.feedKindNow(V2Own.dayView ? V2Own.dayView(c.w, c.me, c.nb) : c.w, c.me, 'list', c.nb, pend); } /* DAY-START PANTRY (Dec 29 2026): plan on the world the burn lands in (js/v2-own.js) */ catch (e) { return null; } }
   function nowBtn(c) { var P = nowPlan(c); if (!P) return ''; var n = P.petIds.length;
     return '<button type="button" class="pp-open" data-pp="feednow" title="Feed the hungry pets on your list now, in one burn">🍽️ Feed my list now (' + fmt(n) + ' pet' + (n === 1 ? '' : 's') + ' · ' + fmt(P.amount) + ')</button>'; }
   /* the picker's lists: my pets the pantry can feed (the eater list the tags count over), newest-hungry first */
