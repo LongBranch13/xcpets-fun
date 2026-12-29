@@ -627,8 +627,8 @@
   /* ===== THE KEEPER'S OWN 1 OF 1s (Jake Dec 27-29 2026: "I need my own 1 of 1", "more of a branch than a tree", "Also an all seeing eye pyramid", "2 pets";
    * powers "Same as Jacob's five"). At ACTIVATE_OW_BLOCK the game owner's wallet OW_TO gets two Legendary EGGS, LongBranch and All Seeing Eye, made
    * exactly like the TOP BURNER 1 OF 1s (grantJx): KX_PETS species never in a find pool, p.supreme of 1, power once to the Santa band, babies always hybrids
-   * (kxChild from this gate). Gate null = OFF: replay unchanged (no such species exists before it). */
-  var ACTIVATE_OW_BLOCK = null, OW_TO = 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4', OW_TITLE = 'Keeper 1 of 1';
+   * (kxChild from this gate). All Seeing Eye is 180 (OW_POWER). Gate null = OFF: replay unchanged (no such species exists before it). */
+  var ACTIVATE_OW_BLOCK = 982220 /* tip 982,205 (Dec 29 2026 19:22 UTC) + 15; Jake's yes on the card that day */, OW_TO = 'bc1ps9av86ymmlzy9zj3a8pn6g94pz4j5e0kagv3td3wutaagfjvekjs26m3s4', OW_TITLE = 'Keeper 1 of 1';
   KX_PETS.longbranch = { label: 'LongBranch', n: 1, end: 'branch', pre: 'Branch', flip: true, h3: ['Bra', 'an', 'branch'], grant: true };
   KX_PETS.alleye = { label: 'All Seeing Eye', n: 1, end: 'eye', pre: 'Illumi', h3: ['Il', 'lu', 'eye'], grant: true };
   var OW_ORDER = ['longbranch', 'alleye'], OW_POWER = { alleye: 180 }; /* Jake Dec 29 2026: "the all seeing eye should be max power": all five stats at the 36 cap */
