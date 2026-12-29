@@ -27,6 +27,7 @@ function boot(patch) {
     if (f === 'rjs/chain.js') vm.runInContext('window.LiveEngine={RealCore:window.RealCore,Chain:window.Chain&&window.Chain.Chain,CFG:window.XCPETS_CONFIG};', ctx);
     vm.runInContext(src, ctx, { filename: f });
   }
+  require('./lib/native-sha').install(ctx); /* same digests, faster hashing, as every other replay in Node */
   return ctx;
 }
 /* Sorted-key hash of the world. Cycles (a pet's children point back) are one marker.
@@ -119,13 +120,38 @@ function capture(ctx, w, seen, tip) {
  * the patched replay don't depend on each other, so for the live list ('a') the plain one runs in a child process (XP_LIVE_ONLY=a-ref)
  * at the same time, as snapshot-resume-test does. The child writes the reference to the run's shared folder (refFile) as before, so
  * -half / -back / -tip still read it. Run by hand with no shared folder, the child answers on its last stdout line. */
-function refChild() {
+function refChild(part, env) {
   return new Promise(res => {
     let out = '';
-    const c = require('child_process').spawn(process.execPath, process.execArgv.concat([__filename]), { env: Object.assign({}, process.env, { XP_LIVE_ONLY: 'a-ref' }), stdio: ['ignore', 'pipe', 'inherit'] });
+    const c = require('child_process').spawn(process.execPath, process.execArgv.concat([__filename]), { env: Object.assign({}, process.env, { XP_LIVE_ONLY: part || 'a-ref' }, env), stdio: ['ignore', 'pipe', 'inherit'] });
     c.stdout.on('data', d => { out += d; process.stdout.write(d); }); c.on('error', () => res(null));
     c.on('exit', code => { const m = /REF (\{.*\})\s*$/.exec(out); let got = null; try { got = m && JSON.parse(m[1]); } catch (e) { } res(code === 0 && got && typeof got.h === 'string' ? got : null); });
   });
+}
+/* Dec 29 2026 (PR 751: resume-equiv-live killed at 600 s twice in three runs, 355-532 s on main): the patched replay from the first burn is
+ * ~205 s alone, ~3x that on a busy CI machine, and grows with the chain. Now it runs as two stretches side by side, split at an era checkpoint
+ * the plain rules saved (tools/lib/fork-replay.js, block M, ~2,500 below the tip: about half the time is after it):
+ *   1. a child (XP_LIVE_ONLY=a-base) runs the patched rules from the first burn to M: its world must hash the same as the plain world at M;
+ *   2. here the patched rules go on from that plain world at M to the tip: the end must hash the same as the plain rules' full replay.
+ * 1 + 2 = the patched rules give the plain answer over every block, as the one long replay proved. No era saved (a full disk): null, and
+ * samePair does the one long replay as before. */
+const SPLIT_BACK = 2500;
+const eraWorldHash = (w, M) => { w.tip = M; return stateHash(w); }; /* an era is taken on the way to the tip, so its world carries the final tip */
+async function splitPair(label, rows, hashes, tip, dex) {
+  hashes = mergeHashes(boot(false), hashes);
+  const ref = fullHash(null, rows, hashes, tip, dex, []); /* first: the plain replay (usually the run's shared checkpoint) also leaves the eras */
+  const fk = forkCtx(), D = fk.__forkDisk, era = D && D.eraFind(rows, hashes, { tip: tip, live: fk.LiveEngine.RealCore, dex: dex || undefined }, fk.__forkGates(), tip - SPLIT_BACK);
+  forkC = null;
+  if (!era) return null;
+  const M = era.tip, kid = refChild('a-base', { XP_SPLIT_AT: String(M) }), plainM = eraWorldHash(era.w(), M);
+  const patched = boot(true), seen = Object.assign({}, era.seen); let cp = null;
+  const b = patched.V2Rules.replay(rows, hashes, [], { tip: tip, live: patched.LiveEngine.RealCore, dex: dex || undefined,
+    _resume: { w: era.w(), seen: seen, dexPos: era.dex, grand: era.grand, tip: M, opsFrom: 0 }, _beforeTail: function (w, sn) { cp = capture(patched, w, sn, tip); } });
+  if (cp) { cpMemo.set(rows, Object.assign(cpMemo.get(rows) || {}, { [tip]: { dex: dex, cp: cp } })); cpPut(rows, tip, dex, cp); }
+  const db = stateHash(b), base = await kid;
+  ok(!!base && base.h === plainM, label + ' patched replay from the first burn to block ' + M + ' matches the unpatched rules');
+  ok(!!cp && db === ref.h && b.pets.length === ref.n, label + ' patched replay from block ' + M + ' to the tip ' + tip + ' matches the unpatched rules');
+  return db;
 }
 async function samePair(label, rows, hashes, tip, dex, ops) {
   const plain = boot(false), patched = boot(true);
@@ -209,7 +235,10 @@ function predicateChecks(rows, hashes, tip) {
    * replaying beside it), so the half split is its own file. */
   const part = process.env.XP_LIVE_ONLY || '1', want = k => part === '1' || part === k;
   if (part === 'a-ref') { const plain = bootCtx(false), r = fullHash(plain, boot.rows, mergeHashes(plain, boot.hashes || {}), boot.tip, dex, []); console.log('REF ' + JSON.stringify({ h: r.h, n: r.n })); process.exit(0); }
-  if (want('a')) await samePair('live list', boot.rows, boot.hashes || {}, boot.tip, dex, []);
+  if (part === 'a-base') { const M = +process.env.XP_SPLIT_AT, patched = bootCtx(true); let got = null;
+    patched.V2Rules.replay(chainCut(boot.rows, M), mergeHashes(patched, boot.hashes || {}), [], { tip: M, live: patched.LiveEngine.RealCore, dex: dex || undefined, _beforeTail: function (w) { got = { h: eraWorldHash(w, M), n: w.pets.length }; } });
+    console.log('REF ' + JSON.stringify(got)); process.exit(got ? 0 : 1); }
+  if (want('a') && !(part === 'a' && await splitPair('live list', boot.rows, boot.hashes || {}, boot.tip, dex))) await samePair('live list', boot.rows, boot.hashes || {}, boot.tip, dex, []);
   /* 0.5 and three-blocks-back: a checkpoint far back and one just behind the tip. 0.9 sits between them and costs a
    * near-full replay of the live list, so it is covered on the snap fixtures instead. */
   for (const sp of splitsOf(boot.rows, boot.tip, [0.5])) {
