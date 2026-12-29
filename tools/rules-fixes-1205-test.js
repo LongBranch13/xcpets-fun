@@ -21,8 +21,11 @@ ok(V.AMBUSH_1_IN === 69, 'Ambush odds stay 1 in 69 (2 in 69 on a FUNTRUMP quest)
 /* real chain (read-only checks on one replay of api/boot.json): sacrifice order and the unleash hold */
 const fs = require('fs'), path = require('path'), boot = JSON.parse(fs.readFileSync(path.join(L.ROOT, 'api', 'boot.json'), 'utf8'));
 const rows = boot.rows.slice().sort((x, y) => x.block_index - y.block_index || x.tx_index - y.tx_index), tip = boot.tip || rows[rows.length - 1].block_index, nb = tip + 1;
+/* Dec 29 2026: the rules file's own gate for this replay (the run's shared checkpoint); the checks below set the gate around their planner calls.
+ * Off for the replay, the chain's history from 979,185 became this file's own and it replayed thousands of blocks alone. */
+V._setOddRulesActivation(g0);
+const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex, _forkSave: true });
 V._setOddRulesActivation(null);
-const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex });
 const ripeBy = {}; w.pets.forEach((p) => { if (p.neglected && !p.dead && !p.released && p.hd === p.owner) ripeBy[p.owner] = (ripeBy[p.owner] || 0) + 1; });
 const mixed = (by) => by.findIndex((L2) => L2.some((p) => p.neglected) && L2.some((p) => !p.neglected));
 let src = null, off, on, meal, i = -1;

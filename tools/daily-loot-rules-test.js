@@ -25,11 +25,14 @@ const logs = (w, n) => { const L0 = w.log.filter(l => !l.rejectBack); return L0.
 
 /* 1. parse + gate off */
 ok(V.parseTag('pet:loot').action === 'loot' && V.parseTag('pet:loot:1').action !== 'loot', 'parseTag reads pet:loot (and nothing longer)');
-const gate0 = V.lootGate(); ok(gate0 === 977930, 'ACTIVATE_LOOT_BLOCK is 977930'); V._setLootActivation(null); /* gate-off checks run with the gate cleared (fixtures age past the real gate) */
+const gate0 = V.lootGate(); ok(gate0 === 977930, 'ACTIVATE_LOOT_BLOCK is 977930'); /* gate-off checks run with the gate cleared (fixtures age past the real gate) */
+/* Dec 29 2026: the chain is replayed with the rules file's own gates (the run's shared checkpoint) and this test's gate moves only after it;
+ * moved before, the chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setLootActivation(null);
 const me = Object.keys(w0.pets.reduce((m, p) => { if (!p.community && !p.dead && p.owner) m[p.owner] = 1; return m; }, {})).sort()[0];
 let wOff = run([row(me, 'pet:loot', nb)], nb);
-ok(!wOff.loot && logs(wOff, 1)[0].kind !== 'loot', 'gate off: pet:loot is an unknown tag (' + logs(wOff, 1)[0].kind + ')');
+ok(JSON.stringify((wOff.loot || {})[me]) === JSON.stringify((w0.loot || {})[me]) && logs(wOff, 1)[0].kind !== 'loot', 'gate off: pet:loot is an unknown tag (the wallet\'s loot record is as the chain left it; ' + logs(wOff, 1)[0].kind + ')');
 ok(V.sendBlock(w0, V.lootPlan(), tip, { me }) !== null, 'gate off: the pre-sign check refuses a claim');
 wOff = null;
 

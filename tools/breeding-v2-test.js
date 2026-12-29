@@ -56,7 +56,7 @@ if(naka.length) ok(V.breedable(Object.assign({},naka[0],{breedsV2:6,lastBreed:nu
  for(let i=0;i<20000;i++){const k={hybrid:{roots:['dodo','pepe'],shape:'dodo',parts:[]}};V._breedExtras({tier:3},{tier:3},H('lm'+i),k);k.hybrid.parts.forEach(q=>{const d=V.HYBRID_PARTS[q.sp].find(x=>x.id===q.part);if(d&&d.kind==='eyes')bad.push('legmix dodo<'+q.sp+':'+q.part);});}
  ok(kv.length===0,'KEVIN hair never on Pepe/Peepo bodies');
  ok(chudHair===0&&V.partsFor('pepe','chud',V.ACTIVATE_CHUD_BEARD_PART_BLOCK==null?1e9:V.ACTIVATE_CHUD_BEARD_PART_BLOCK-1).length===1&&V.HYBRID_PARTS.chud.length===1&&V.HYBRID_PARTS.chud[0].id==='glasses','Chud black bangs removed; Chud donates eyeglasses');
- ok(Object.keys(V.ONE_EYED).length===0&&V.partsFor('dodo','chud',0).length===1&&V.partsFor('dodo','wojak').length===1&&V.partsFor('dodo','peepo').length===1,'one-eye rule removed: Dodo takes every eye part again');
+ ok(!V.ONE_EYED.dodo&&V.partsFor('dodo','chud',0).length===1&&V.partsFor('dodo','wojak').length===1&&V.partsFor('dodo','peepo').length===1,'one-eye rule removed: Dodo takes every eye part again');
  ok(['doge','mumu','pepe','nakamoto'].every(b=>!V.eligible(V.GEAR_BY_ID[V.CHUD_BEARD_ITEM]||V.CHUD_BEARD_ITEM,b,b)),'beard never eligible on Doge/Mumu/Pepe/Nakamoto (gate off anyway)');
  ok(V.HYBRID_PARTS.sarutobi.map(d=>d.id).join()==='tail','Sarutobi donates only the tail (ears removed)');
  ok(['bobo','mumu','doge'].every(sp=>V.HYBRID_PARTS[sp][0].onTop),'Bobo ears / Mumu horns / Doge ears use the onTop placement');

@@ -24,8 +24,10 @@ const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pant
 const items = w => Object.keys(w.items).map(k => w.items[k]);
 const wornBy = (w, a) => items(w).filter(g => g.owner === a && g.on != null && w.byId[g.on] && w.byId[g.on].owner === a);
 const gate0 = V.stashGate();
-V._setGearStash(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setGearStash(null);
 /* Dec 6 2026: the scenario pins its own price state. A spin landing in a Fire Sale's grace keeps what it paid above the sale price in the
  * Pantry and logs that after the roll, so 'gate off: a roll is still worn at once' read the Pantry line and went red (with a halving at
  * tip + 1 the roll price moves too). T0 = LP.calm: no sale, grace or halving from T0 to T0 + 8; the world is replayed to T0 and every
