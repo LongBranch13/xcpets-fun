@@ -81,7 +81,7 @@
     return /^(s?hatch|pack|zap|welcome)/.test(a) ? 'hatch' : /^(feed|chores|cfeed|pantry)/.test(a) ? 'feed' : a === 'hd' || a === 'release' ? 'bye' : ''; }
   /* a burn that names no pet (an egg, a feed-all) shows the player's best one. Never where the pet would seem to be spent, sold or sent away */
   function mascot(id, kind) { if ((id !== 'home' || kind === 'bye') && id !== 'rare') return []; try { var w = world(), U = root.V2UI, L = w && U && U.mine ? U.mine(w) : [], b = null; /* My Pets' own list, kept by js/v2.js */
-      for (var i = 0; i < L.length && i < 3000; i++) { var p = L[i]; if (p && !p.dead && !p.released && !p.hd && p.stage > 0 && p.art && (!b || (p.tier || 0) > (b.tier || 0))) b = p; } return b ? [b] : []; } catch (e) { return []; } }
+      for (var i = 0; i < L.length && i < 3000; i++) { var p = L[i]; if (p && !p.dead && p.stage > 0 && p.art && (!b || (p.tier || 0) > (b.tier || 0))) b = p; } return b ? [b] : []; } catch (e) { return []; } }
   function cast(c, o, plan) { var id = c.id, max = (root.WalletScenes && root.WalletScenes[id] && root.WalletScenes[id].pets) || 1, p = plan || (o.plans || [])[0] || (o.tag ? { tag: o.tag } : null), w = world(), L = o.pets || (o.pet ? [o.pet] : null);
     c.kind = o.kind || kindOf(p, id); if (!L) { L = idsOf(p).concat(p || !o.id ? [] : [o.id]).slice(0, 3).map(function (n) { return w && w.byId ? w.byId[n] : null; }).filter(Boolean); if (!L.length) L = mascot(id, c.kind); }
     c.pets = L.slice(0, max); if (id === 'cemetery' && !c.kind && c.pets[0] && c.pets[0].zombie && !c.pets[0].dead) c.kind = 'zombie'; c.name = c.pets[0] ? c.pets[0].name || '#' + c.pets[0].id : ''; }
