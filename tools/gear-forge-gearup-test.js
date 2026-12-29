@@ -37,10 +37,14 @@ const gl0 = V.gearUpLiveGate(); V._setGearUpLive(nb);
 const me = Object.keys(spare).sort((a, b) => spare[b] - spare[a]).slice(0, 8).map(a => [a, V.gearUpMoves(w0, a, null, nb).length]).sort((x, y) => y[1] - x[1])[0][0];
 ok(!!me && spare[me] > 50, 'test wallet ' + (me || '').slice(0, 10) + '… has ' + spare[me] + ' pieces in its stash');
 const gate0 = V.forgeGate(); V._setGearForge(nb);
-const gp = V.forgePreview(w0, me, 'gearup', [], nb), pets = Array.from(new Set(gp.moves.map(m => m.petId)));
+/* Dec 28 2026: the preview is asked of the world the burn really meets, block nb with its own sweeps done and no burn in it. At 982,087 an
+ * unleashed zombie ate Mythic #4405 in that very block, its gear came home to the stash, and Gear up rightly put on 2 more pieces than the tip's preview. */
+let wB = run([], nb);
+const gp = V.forgePreview(wB, me, 'gearup', [], nb), pets = Array.from(new Set(gp.moves.map(m => m.petId)));
 const wG = run([row(me, 'pet:gearup', nb)], nb);
 ok(gp.ok && last(wG).kind === 'gearup' && last(wG).n === gp.n, 'gear up: ' + last(wG).msg + ' (preview ' + gp.n + ')');
-ok(pets.every(id => dmgOf(wG, id) >= dmgOf(w0, id)) && pets.some(id => dmgOf(wG, id) > dmgOf(w0, id)), 'no pet lost damage per hit, ' + pets.length + ' gained (no local op involved: this is chain gear, the gear battles read)');
+ok(pets.every(id => dmgOf(wG, id) >= dmgOf(wB, id)) && pets.some(id => dmgOf(wG, id) > dmgOf(wB, id)), 'no pet lost damage per hit, ' + pets.length + ' gained (no local op involved: this is chain gear, the gear battles read)');
+wB = null;
 /* a second gear up right after: tools/gear-forge-gearup-twice-test.js (one more 40 s replay of this wallet's gear up) */
 ok(/nothing|already/.test(V.sendBlock(wG, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }) || ''), 'pre-sign: a gear up that would do nothing is blocked');
 ok(!V.sendBlock(w0, { tag: 'pet:gearup', amount: 0.00000001 }, nb, { me: me }), 'pre-sign: a useful gear up goes through');

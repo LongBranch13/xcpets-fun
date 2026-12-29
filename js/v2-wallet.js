@@ -174,8 +174,8 @@
     if (!doc || !doc.body || !doc.createElement) return null;
     var old = doc.getElementById(id); if (old) old.remove();
     var bg = doc.createElement('div'); bg.id = id; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true'); bg.setAttribute('aria-label', title); bg.setAttribute('data-wl-keep', '1');
-    bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;padding:16px';
-    var box = doc.createElement('div'); box.style.cssText = 'max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
+    bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px';
+    var box = doc.createElement('div'); box.style.cssText = 'margin:auto;max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
     var h = doc.createElement('b'); h.style.cssText = 'display:block;font-size:18px;margin:0 0 8px'; h.textContent = title; box.appendChild(h);
     lines.forEach(function (t, i) { var q = doc.createElement('p'); q.style.cssText = 'margin:0 0 10px' + (i && i === lines.length - 1 ? ';font-size:13px;opacity:.8' : ''); q.textContent = t; box.appendChild(q); });
     var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px';
@@ -614,8 +614,8 @@
    * auto-dismiss them, which would cancel a real burn with no word. A page without a body (tests) falls back to win.confirm. */
   function bigSheet(text, yes) { var doc = win.document; if (!doc || !doc.body || !doc.createElement) { var conf = win.confirm; return Promise.resolve(conf ? !!conf.call(win, text) : true); }
     return new Promise(function (res) { var bg = doc.createElement('div'); bg.id = 'bigBurnAsk'; bg.setAttribute('role', 'dialog'); bg.setAttribute('aria-modal', 'true');
-      bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;padding:16px';
-      var box = doc.createElement('div'); box.style.cssText = 'max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
+      bg.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(10,8,20,.78);display:flex;align-items:center;justify-content:center;overflow:auto;padding:16px';
+      var box = doc.createElement('div'); box.style.cssText = 'margin:auto;max-width:420px;width:100%;background:#1d1530;color:#FAFAF5;border:3px solid #000;box-shadow:5px 5px 0 #000;padding:16px;font:15px/1.45 system-ui,sans-serif;text-align:left';
       var p = doc.createElement('p'); p.style.cssText = 'margin:0 0 14px;white-space:pre-line'; p.textContent = text; box.appendChild(p);
       var row = doc.createElement('div'); row.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end';
       function btn(label, css, v) { var b = doc.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'min-height:44px;padding:0 14px;border:3px solid #000;font:inherit;font-weight:800;cursor:pointer;' + css;

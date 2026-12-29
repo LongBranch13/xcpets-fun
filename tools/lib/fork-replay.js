@@ -33,6 +33,10 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..', '..');
 /* era blocks: every ERA_STEP from ERA_FIRST. At 980,939 a replay spent 27 of its 181 s before 976,500 and 89 s in the last 2,000 blocks;
  * each era is ~150-450 MB on disk and ~3-5 s to save (tune with XP_FORK_ERA_STEP / XP_FORK_ERA_FROM) */
+/* the era ~2,500 blocks below the tip, saved under the rules file's own gates, is where tools/resume-equiv-*-test.js split the chain (about half of a
+ * replay's time comes after it). It is never pruned (<key>.keep): other tests' eras used to push it out, and those tests then replayed the
+ * whole chain again and hit 600 s (Dec 29 2026). */
+const SPLIT_BACK = 2500;
 const ERA_STEP = 500, ERA_FIRST = 976000, ERA_DISK_MIN = 4 * 1024 * 1024 * 1024;
 const SCRIPTS = ['rjs/config.js', 'rjs/pet-core.js', 'rjs/game-core.js', 'rjs/bonus-gear.js', 'rjs/real-core.js', 'rjs/chain.js', '@LIVE', 'js/pet-core.js', 'js/bonus-gear.js', 'js/v2-gear.js', 'js/v2-fit.js', 'js/v2-rules.js', 'js/block-hashes.js'];
 
@@ -67,6 +71,7 @@ function patchRules(name, text) {
           __era = opts._forkFull ? null : __D.eraFind(rows, blockHashes, opts, __G, __E);
           __plan = __D.eraPlan(rows, blockHashes, opts, __G, __era ? __era.tip : -1, Math.min(__E - 1, opts.tip - 1));
           if (!__plan.busy || opts._forkFull) break; __D.eraDrop(__plan); }
+        if (__D.firstDiff(__G, __def, opts.tip) === Infinity) __D.markSplit(__plan, opts.tip);
         opts = Object.assign({}, opts, { __eraState: __era, __forkEras: __plan });
       }
     }`);
@@ -204,11 +209,12 @@ function diskStore(rulesText) {
         out.push({ at, k }); }
       return out;
     },
+    markSplit(list, tip) { const at = S.grid(tip - SPLIT_BACK - 1)[0]; list.forEach(e => { if (e.at === at) e.keep = true; }); },
     eraPut(list, o) {
       try { fs.mkdirSync(dir, { recursive: true }); const bytes = v8.serialize(o);
-        for (const e of list) { const f = path.join(dir, e.k + '.v8'), t = f + '.' + process.pid + '.tmp'; fs.writeFileSync(t, bytes); fs.renameSync(t, f); stats.eraSaves++; }
+        for (const e of list) { const f = path.join(dir, e.k + '.v8'), t = f + '.' + process.pid + '.tmp'; fs.writeFileSync(t, bytes); if (e.keep) fs.writeFileSync(path.join(dir, e.k + '.keep'), ''); fs.renameSync(t, f); stats.eraSaves++; }
         /* keep the 16 newest eras (a few hundred MB each); the run's folder is deleted at the end */
-        const all = fs.readdirSync(dir).filter(x => /^era-.*\.v8$/.test(x)).map(x => ({ x, t: fs.statSync(path.join(dir, x)).mtimeMs })).sort((a, b) => b.t - a.t);
+        const all = fs.readdirSync(dir).filter(x => /^era-.*\.v8$/.test(x) && !fs.existsSync(path.join(dir, x.replace(/\.v8$/, '.keep')))).map(x => ({ x, t: fs.statSync(path.join(dir, x)).mtimeMs })).sort((a, b) => b.t - a.t);
         all.slice(16).forEach(a => { try { fs.unlinkSync(path.join(dir, a.x)); } catch (e) { } });
       } catch (e) { }
       list.forEach(e => release(path.join(dir, e.k + '.lock')));
@@ -264,4 +270,4 @@ function load(o) {
   return c;
 }
 
-module.exports = { load, patchRules, diskStore };
+module.exports = { load, patchRules, diskStore, SPLIT_BACK };
