@@ -24,9 +24,9 @@
     function grid(rows) { return rows.map(function (r) { return r.split('').map(function (k) { return k === '.' ? null : k; }); }); }
     function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, key = s + ':' + f, x, y;
       if (CACHE[key]) return CACHE[key].map(function (r) { return r.slice(); });
-      var g = grid(D.grids[Math.min(s, 4)]);
+      var g = grid(D.grids[s] || D.grids[4]);
       if (f === 1) { /* bounce: everything above the bottom two rows rises 1px */ var bot = -1; for (y = 0; y < N; y++) if (g[y].some(Boolean)) bot = y;
-        var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < bot - 2; y++) g[y] = o[y + 1].slice(); }
+        var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < (s === 5 && D.hover ? D.hover : bot - 2); y++) g[y] = o[y + 1].slice(); } /* hover: a floating top bobs alone (All Seeing Eye) */
       if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P' || (D.lid && (g[y][x] === 'I' || g[y][x] === 'i'))) { var up = D.lid || g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
       /* Mythic (stage 5) is drawn as the Elder: no gold rim, the Mythic signature (js/mythic-sig.js: sleigh, blizzard, softwar, coalmine) is its one aura (Jake Nov 27 2026: one aura per pet) */
       CACHE[key] = g.map(function (r) { return r.slice(); }); return g; }

@@ -111,8 +111,13 @@
   /* LongBranch (Jake's own, Dec 2026): a green grove glow, leaves drifting down and little red Bitcoin sparks */
   FX.grove = function (o, M, f) { glow(o, M, '#8cff5a', pul(f, 0.3, 0.55), 0.14); for (var i = 0; i < 7; i++) { var x = 1 + hsh(i, 81) % 30 + ((f + i) % 4 < 2 ? 0 : 1), y = (hsh(i, 82) % 32 + f) % 34 - 1; put(o, M, x, y, i % 2 ? '#a6e05a' : '#4fa83a'); put(o, M, x + 1, y, '#2f7a2c'); }
     spots(M, 2, 83).forEach(function (s, i) { if ((f + i * 4) % NF < 2) put(o, M, s[0], s[1], '#ff4a55', true, 1); }); };
-  /* All Seeing Eye (Jake's own, Dec 2026): golden rays turning slowly out of the floating cap, a gold glow */
-  FX.allseeing = function (o, M, f) { glow(o, M, '#ffd23f', pul(f, 0.35, 0.65), 0.16); var cx = (M.bb.x0 + M.bb.x1) / 2, cy = M.bb.y0 + 9; for (var i = 0; i < 12; i++) { var a = (i + f / NF) / 12 * 6.283; for (var r = 9 + (i % 2) * 2; r < 19; r += 2) put(o, M, Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), r < 13 ? '#fff3b0' : '#ffd23f'); } };
+  /* All Seeing Eye (Jake's own, Dec 2026; wilder Dec 29): the top floats, golden light pours out of the gap, and two beams swing out of the eye like a lighthouse */
+  FX.allseeing = function (o, M, f) { glow(o, M, '#ffd23f', pul(f, 0.35, 0.65), 0.16); var cx = 15.5, cy = 8.5, sw = 0.75 * Math.sin(f / NF * 6.283), white = hex('#fff6c8'), gold = hex('#ffd23f'), x, y;
+    for (y = 0; y < N; y++) for (x = 0; x < N; x++) { var p = y * N + x, q = p * 4; if (M.pet[p]) continue; var dx = x - cx, dy = y - cy, r = Math.sqrt(dx * dx + dy * dy), c = [o[q], o[q + 1], o[q + 2]], out = null;
+      if (y >= 13 && y < 20 && Math.abs(dx) < 9) { var ray = (x + (f >> 1)) % 4 === 0; out = Math.abs(dx) < 7.5 && ray ? mix(c, white, 0.9) : mix(c, gold, Math.abs(dx) < 7 ? 0.32 : 0.12); } /* thin rays of light holding up the floating top */
+      else { var d = Math.abs(Math.atan2(dy, Math.abs(dx)) - (dx < 0 ? -sw : sw)); if (d < 0.14) out = mix(c, white, 0.92); else if (d < 0.3) out = mix(c, gold, 0.72); else if (d < 0.4) out = mix(c, gold, 0.3); }
+      if (out) { o[q] = out[0]; o[q + 1] = out[1]; o[q + 2] = out[2]; } }
+    for (var i = 0; i < 5; i++) put(o, M, 2 + hsh(i, 84) % 28, 31 - ((f * 2 + hsh(i, 85)) % 32), i % 2 ? '#ffffff' : '#ffd23f', (f + i) % 4 === 0, 1); };
   /* Bo Jackson: speed lines streaking past and a baseball orbiting (Bo Knows) */
   FX.bo = function (o, M, f) { glow(o, M, '#ff8a1f', pul(f, 0.25, 0.5), 0.1); for (var i = 0; i < 5; i++) { var y = 3 + hsh(i, 2) % 26, x0 = 31 - ((f * 6 + hsh(i, 4)) % 44); for (var k = 0; k < 4; k++) put(o, M, x0 + k, y, k ? '#ffe0b0' : '#ffffff'); }
     var cx = (M.bb.x0 + M.bb.x1) / 2, cy = (M.bb.y0 + M.bb.y1) / 2, a = f / NF * 6.283, x = Math.round(cx + Math.cos(a) * ((M.bb.x1 - M.bb.x0) / 2 + 3)), y2 = Math.round(cy + Math.sin(a) * ((M.bb.y1 - M.bb.y0) / 2 + 2));

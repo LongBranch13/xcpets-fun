@@ -259,16 +259,14 @@ def longbranch():
     """LongBranch: a skinny crooked branch snapped at the top, twig arms and legs, a red Bitcoin in hand. Torso keys U u V = armor lands there only"""
     g = G(); pal = {'F': '#4fa83a', 'f': '#2f7a2c', 'v': '#a6e05a', 'B': '#8a5a32', 'b': '#b98450', 'd': '#613a1c', 'U': '#b98450', 'u': '#8a5a32', 'V': '#613a1c', 'k': '#2a170a', 'E': '#fff6d8', 'P': '#141218', 'm': '#7a1f24', 'T': '#fff6d8',
                     'Q': '#e02a35', 'q': '#97121d', 'w': '#ffffff', 'C': '#e6c48a', 'c': '#b98a52'}
-    limb(g, [(14, 25), (11, 28), (10.5, 30.5)], (2.4, 1.6)); limb(g, [(16, 25), (19, 28), (20, 30.5)], (2.4, 1.6)); g.px([(8, 30), (9, 30)], 'B'); g.px([(21, 30), (22, 30)], 'd')
-    limb(g, [(13, 20), (7, 20), (4, 15)], (2, 1.2)); limb(g, [(5.5, 18), (2.5, 18)], (1.2, 1)); limb(g, [(17, 19), (22, 20), (26, 16)], (2, 1.3))
-    limb(g, [(15, 26.5), (13.5, 20), (17, 11), (14.5, 5), (17, .8)], (4.6, 6.2)); g.disc(16.3, 11.5, 4.8, 5, 'B')
-    for y in range(7, 17):
-        for x in (11, 12, 20, 21):
-            if g.get(x, y) == 'B': g.set(x, y, 'b' if x < 13 else 'd')
-    g.px([(14, 0), (16, 0), (19, 0), (15, 1)], 'C'); g.px([(15, 0), (18, 0)], '.'); g.px([(16, 1), (17, 1), (18, 1)], 'c')                    # the snapped top
-    limb(g, [(17, 5), (21, 4), (23, 2.5)], (1.8, 1.1)); leaf(g, 23, 3, 1); limb(g, [(13, 6), (10, 4.5)], (1.6, 1)); leaf(g, 9, 4, -1); leaf(g, 3, 14, -1, 0); leaf(g, 4, 14, 1, 0); leaf(g, 2, 17, -1, 0)
+    limb(g, [(16, 24), (13, 27), (13.5, 30.5)], (1.7, 1.2)); limb(g, [(17, 24.5), (20.5, 27), (20, 30.5)], (1.7, 1.2)); g.px([(12, 30)], 'B'); g.px([(21, 30)], 'd')   # twig legs, no roots
+    limb(g, [(13.5, 19), (8, 21), (6.5, 16.5), (3, 14.5)], (1.7, 1.1)); limb(g, [(7, 18), (3.5, 19.5)], (1.1, 1)); limb(g, [(14, 19.5), (20, 21), (22, 17.5), (26, 16)], (1.8, 1.2))
+    limb(g, [(17, 26), (13, 20), (18, 14.5), (14.5, 9.5)], (2.8, 3.2)); limb(g, [(15.5, 10), (17.5, 7), (12, 4.5), (13, .6)], (3.2, 2.6))                # one skinny zig-zag stick
+    g.px([(11, 1), (13, 0)], 'C'); g.px([(12, 0), (14, 0)], '.'); g.px([(12, 1), (13, 1)], 'c')                                                         # snapped at the top
+    limb(g, [(17.5, 7), (21, 5.5), (22, 2.5)], (1.5, 1)); leaf(g, 22, 3, 1); leaf(g, 11, 5, -1, 0); leaf(g, 2, 14, -1, 0); leaf(g, 3, 20, -1, 0)
     x, y = 12, 9; g.rect(x, y, x + 2, y + 2, 'E'); g.rect(x + 5, y, x + 7, y + 2, 'E'); g.rect(x + 1, y + 1, x + 2, y + 2, 'P'); g.rect(x + 6, y + 1, x + 7, y + 2, 'P')
-    g.rect(x, y - 1, x + 2, y - 1, 'k'); g.rect(x + 5, y - 1, x + 7, y - 1, 'k'); g.rect(x + 1, y + 4, x + 6, y + 4, 'k'); g.px([(x, y + 3), (x + 7, y + 3)], 'k'); g.rect(x + 2, y + 5, x + 5, y + 5, 'm'); g.px([(x + 2, y + 4), (x + 5, y + 4)], 'T')
+    g.rect(x, y - 1, x + 2, y - 1, 'k'); g.rect(x + 5, y - 1, x + 7, y - 1, 'k'); g.rect(x + 3, y, x + 4, y + 2, 'B')
+    g.rect(x + 1, y + 3, x + 6, y + 5, 'B'); g.rect(x + 2, y + 4, x + 6, y + 4, 'k'); g.rect(x + 3, y + 5, x + 5, y + 5, 'm'); g.px([(x + 3, y + 4), (x + 5, y + 4)], 'T')
     g.px([(14, 19), (13, 21), (15, 21), (14, 24), (15, 23)], 'd')
     for a, c in (('b', 'U'), ('B', 'u'), ('d', 'V')): g.swap(a, c, (11, 18, 18, 26))
     g.disc(26.5, 12.5, 3.9, 3.9, 'Q'); g.px([(29, 13), (28, 14), (27, 15)], 'q')                                                             # Bitcoin is red
@@ -310,6 +308,20 @@ def alleye():
     return g.k, pal, 'YOk', 'SsqL'
 def alleye_elder(k):
     g = G(copy(k)); g.px([(14, 3), (13, 5), (12, 7), (11, 11), (9, 13)], 'L'); g.px([(6, 24), (9, 19), (12, 26), (22, 25)], 'Y'); return g.k    # polished cap, gold in the bricks
+def alleye_mythic():
+    """Mythic: the top lifts off the bricks and hovers; js/mythic-sig.js lights the gap and swings the beam from the eye"""
+    g = G(); r3 = lambda v: int(round(v))
+    g.rect(11, 28, 13, 29, 's'); g.rect(18, 28, 20, 29, 'q'); g.rect(9, 30, 13, 30, 'k'); g.rect(18, 30, 22, 30, 'k')
+    for y in range(20, 28):
+        h = 7.6 + (y - 20) * .62
+        for x in range(r3(16 - h), r3(16 + h)):
+            d = x >= 16 + h * .42; g.set(x, y, ('q' if d else 's') if (y - 27) % 3 == 0 or (x + (((y - 27) // 3) % 2) * 3) % 6 == 0 else 's' if d else 'S')
+    g.rect(9, 20, 19, 20, 'L'); g.px([(10, 25), (13, 22), (22, 26), (18, 26)], 'Y'); g.line(14, 25, 17, 25, 'm'); g.px([(13, 24), (18, 24)], 'm')
+    for y in range(1, 14):
+        h = (y + .6) / 14 * 7.6
+        for x in range(r3(16 - h), r3(16 + h)): g.set(x, y, 'Y' if x < 16 + h * .42 else 'O')
+    bigeye(g, 16, 9.4, 4.6, 2.7, 2.1); g.px([(14, 4), (13, 6), (10, 13), (11, 13)], 'L')
+    return g.k
 def alleye_small(k, sc):
     g = G(copy(k)); bigeye(g, 16, *((18.6, 2.7, 1.9, 1.5) if sc < 0.7 else (14.2, 3.7, 2.4, 1.8)))
     y = 26 if sc < 0.7 else 24; g.swap('m', 'S'); g.rect(14, y, 17, y, 'm'); g.px([(13, y - 1), (18, y - 1)], 'm'); return g.k
@@ -317,6 +329,7 @@ def alleye_small(k, sc):
 PETS = {'yeti': (yeti, yeti_elder), 'sasquatch': (sasquatch, sasquatch_elder), 'greypepe': (greypepe, greypepe_elder), 'chupacabra': (chupacabra, chupacabra_elder), 'starman': (starman, starman_elder),
         'longbranch': (longbranch, longbranch_elder), 'alleye': (alleye, alleye_elder)}
 SMALL = {'sasquatch': lambda k, sc: sq_small(k), 'longbranch': longbranch_small, 'alleye': alleye_small}
+MYTHIC, HOVER = {'alleye': alleye_mythic}, {'alleye': 16}   # his own Mythic drawing; only the part above this row bobs
 LID = {'longbranch': 'B', 'alleye': 'O'}   # the eyelid's key on the blink frame (E, P, I, i close to it)
 EXTRA = {'sasquatch': {'I': '#6dff7a'}, 'greypepe': {'S': '#c8ccd6', 'Q': '#5dff8a', 'Y': '#ffd23f'}, 'chupacabra': {'R': '#ff3a3a'}}
 
@@ -350,11 +363,13 @@ def build():
         pal = dict(pal, **EXTRA.get(pid, {})); pal['n'] = '#141218'
         sm = SMALL.get(pid, lambda k, sc: k)
         st = {0: rows(egg(pid)), 1: rows(outline(sm(scaled(adult, 0.58), 0.58))), 2: rows(outline(sm(scaled(adult, 0.78), 0.78))), 3: rows(outline(adult)), 4: rows(outline(strip(elder(adult))))}
+        if pid in MYTHIC: st[5] = rows(outline(strip(MYTHIC[pid]())))
         eg = dict(EGGPAL, **EGG_OWN[pid]); eg['H'] = HINT[pid][1]; eg['n'] = '#141218'
         p2 = dict(pal); p2.update({k: v for k, v in eg.items() if k in 'zZxH'})
         used = set(''.join(''.join(r) for r in st.values())) - {'.'}
         miss = [u for u in used if u not in p2 and u not in eg]; assert not miss, (pid, miss)
         out[pid] = {'grids': st, 'pal': p2, 'egg': eg, 'skin': skin, 'suit': suit}
+        if pid in HOVER: out[pid]['hover'] = HOVER[pid]
         if pid in LID: out[pid]['lid'] = LID[pid]
     return out
 
