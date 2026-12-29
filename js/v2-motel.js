@@ -592,7 +592,7 @@
     (document.head || document.documentElement).appendChild(gs); }
   if (typeof document !== 'undefined' && !document.getElementById('epCss')) { var es = document.createElement('style'); es.id = 'epCss';
     es.textContent = '.bk-sent{margin:6px 0;padding:8px;border:2px solid #000;background:#2a1530;color:#ffd1ec;font-size:14px;box-shadow:3px 3px 0 #000;overflow-wrap:anywhere}.bk-sent a{color:#9fe8ff}' +
-      '.eggpop{position:fixed;inset:0;z-index:9000;background:rgba(10,6,20,.72);display:flex;align-items:center;justify-content:center;padding:12px}.ep-box{max-width:340px;width:100%;text-align:center;border:3px solid #000;background:#2a1530;color:#fff;padding:12px;box-shadow:4px 4px 0 #000;font-size:14px}' +
+      '.eggpop{position:fixed;inset:0;z-index:9000;background:rgba(10,6,20,.72);display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px}.ep-box{margin:auto;max-width:340px;width:100%;text-align:center;border:3px solid #000;background:#2a1530;color:#fff;padding:12px;box-shadow:4px 4px 0 #000;font-size:14px}' +
       '.ep-h{display:block;font-family:"Press Start 2P",monospace;font-size:14px;color:#ff9ad5;margin:4px 0}.ep-sp canvas{width:96px;height:96px;image-rendering:pixelated}.ep-nm{font-weight:700;font-size:16px}.ep-sc{color:#ffd166;white-space:nowrap}.ep-fx{font-size:18px;letter-spacing:4px}' +
       '.eggpop:not(.rm) .ep-fx{animation:epb .6s steps(3) 4}.eggpop:not(.rm) .ep-sp{display:inline-block;animation:epw .5s steps(2) 5}@keyframes epb{50%{transform:translateY(-6px)}}@keyframes epw{50%{transform:rotate(6deg)}}@media (prefers-reduced-motion:reduce){.eggpop .ep-fx,.eggpop .ep-sp{animation:none!important}}';
     (document.head || document.documentElement).appendChild(es); }
