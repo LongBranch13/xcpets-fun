@@ -18,7 +18,8 @@ const G0 = V.breedAskGate();
 ok(G0 == null || Number.isInteger(G0), 'gate in the code: ' + (G0 == null ? 'off' : G0 + (G0 <= tip ? ' (live, feed tip ' + tip + ')' : ' (ahead of the feed tip ' + tip + ')')));
 ok(V.BREED_ASK_WINDOW === 1008 && V.BREED_WINDOW === 144, 'windows: 1,008 blocks from the gate, 144 before');
 
-V._setBreedAskActivation(null);
+/* Dec 29 2026: the chain is replayed with the rules file's own gate (the run's shared checkpoint); each scenario below sets the gate for its own
+ * new burns (run()). Gate null before this replay made history from 978,985 this file's own: 485 s on CI of its 600 s. */
 let w = V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex, _forkSave: true });
 const nb = tip + 1, ACC = nb + 300, END = nb + V.BREED_ASK_WINDOW + 2;
 /* two wallets, each with a pet that can breed now and still at the accept block, not kin */
@@ -39,7 +40,7 @@ const ask = row(nb, A.owner, 'pet:breed:' + A.id + ':' + B.id, cost + 0.5);
 const accept = b => row(b, B.owner, 'pet:breed:' + B.id + ':' + A.id, costAcc + 0.01);
 function run(gate, extra, until) { V._setBreedAskActivation(gate); const W = V.replay(rows.concat(extra), H, [], { tip: until, live: E && E.RealCore, dex: boot.dex, _forkUse: tip }); V._setBreedAskActivation(G0); return W; }
 const logOf = (W, r) => W.log.filter(x => x.tx === r.tx_hash);
-const askBack = W => W.log.filter(x => x.breedAskBack != null && x.src === A.owner);
+const askBack = W => W.log.filter(x => x.block > tip && x.breedAskBack != null && x.src === A.owner); /* the test's own asks: the chain's real ones paid back before the tip */
 
 /* gate off: 144 blocks */
 { const late = accept(nb + 150), W = run(null, [ask, late], nb + 150), q = W.breedReqs.find(x => x.tx === ask.tx_hash), L = logOf(W, late)[0];

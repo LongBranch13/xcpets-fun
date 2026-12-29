@@ -25,9 +25,12 @@ const hashOf = w => { const h = crypto.createHash('sha256');
   return h.digest('hex'); };
 /* Save one checkpoint of the live replay. Scenarios continue from it. Replaying the full list
  * once per scenario is what blew the 60 minute job. */
-V._setSeanceRaisesActivation(null); const s0 = hashOf(V.replay(rows, H, [], Object.assign(opts(tip), { _forkSave: true })));
+/* Dec 29 2026: the chain is replayed with the rules file's own gate (the run's shared checkpoint) and the gate moves to tip + 1 only after it.
+ * Gate null before the replay changed history from 974,100, below the first era, so this file replayed the whole chain alone. (The old check
+ * here, gate null vs gate at tip + 1, compared a world with its own fork, so it could never fail; the scenarios below judge new burns.) */
+const s0 = hashOf(V.replay(rows, H, [], Object.assign(opts(tip), { _forkSave: true })));
 V._setSeanceRaisesActivation(nb); let w = V.replay(rows, H, [], Object.assign(opts(tip), { _forkUse: tip }));
-ok(hashOf(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): same replay with the gate null and with the gate at tip + 1');
+ok(hashOf(w) === s0, 'live world (' + rows.length + ' burns, tip ' + tip + '): moving the gate to tip + 1 after the replay changes nothing at the tip');
 /* fixtures from the live world: two wallets with 4+ offerable pets, Common graves and one Rare grave nobody holds pieces on */
 let AW, BW, aC, bC, Gc, Gr, B;
 /* deathBlock is on the game clock. The pause leaves that clock behind the raw tip, so a raw tip + 400
