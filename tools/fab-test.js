@@ -53,8 +53,10 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, amount, b) => ({ tx_index: tx++, tx_hash: ('b' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const last = w => { for (let i = w.log.length - 1; i >= 0; i--) if (!w.log[i].rejectBack && /^0+b\d+$/.test(w.log[i].tx || '')) return w.log[i]; };
-V._setFabActivation(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setFabActivation(null);
 const nb = LP.calm(V, w0, tip + 1, 12), end = LP.until(nb, 10), cost = V.fabCost(w0, nb);
 /* pick: a wallet with 3 fusable Commons (or Uncommons) of one species, and a pet that can split; both must outlive the test */
 const by = {}; w0.pets.forEach(p => { if (p.owner && LP.lasts(V, p, end)) (by[p.owner] = by[p.owner] || []).push(p); });

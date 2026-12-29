@@ -39,8 +39,11 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = sh('ark-block-' + b); return h; };
 const HH = H(nb), bh = HH[nb];
 let txi = rows[rows.length - 1].tx_index + 1;
-V._setArkAliensActivation(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
+V._setArkAliensActivation(G0); /* the synthetic checks above left their own gate set */
 const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setArkAliensActivation(null);
 const jx = w0.pets.filter(p => p.supreme && p.supreme.jx && (p.species === 'greypepe' || p.species === 'starman'));
 const me = rows.filter(r => r.status === 'valid' && r.quantity > 1e6).map(r => r.source).sort()[0];
 const price = V.costsAt(w0, nb).hatchstentor;

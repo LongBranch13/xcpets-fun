@@ -23,8 +23,10 @@ const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(o
 const { last } = require('./lib/last-burn');
 const items = w => Object.keys(w.items).map(k => w.items[k]);
 const gate0 = V.pieceOffGate();
-V._setPieceOff(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setPieceOff(null);
 const T0 = LP.calm(V, wTip, tip, 8), nb = T0 + 1;
 const w0 = T0 > tip ? run([], T0) : wTip; wTip = null;
 

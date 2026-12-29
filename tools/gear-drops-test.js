@@ -21,8 +21,10 @@ const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; 
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pantry note on the same burn (refused-burn credit, Fire Sale grace, halving keep) */
 const gate0 = V.dropsGate();
-V._setGearDrops(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setGearDrops(null);
 /* living pets each wallet has not discarded (pet:hd) */
 const cnt = {}; w0.pets.forEach(p => { if (p.owner && !p.dead && !p.released && !p.community && !p.hd) cnt[p.owner] = (cnt[p.owner] || 0) + 1; });
 /* Dec 6 2026: the biggest wallet no longer had a Common pet that lasts the test, and part 3 (lucky meters) needs one (living, not discarded, stage 1-4,

@@ -24,6 +24,8 @@ ok(V.orderBlock({ block_index: 789, expire_index: 787, expiration: 288 }) === 78
 ok(V.orderBlock({ block_index: 889 }) === 889, 'a row without expiry fields keeps its block');
 V._setMoveOrderFixActivation(null);
 ok(V.orderBlock({ block_index: 889, expire_index: 888, expiration: 288 }) === 889, 'gate off: the row block as before');
+V._setMoveOrderFixActivation(G0); /* Dec 29 2026: back to the rules file's own gate before the replay below. Left off, the chain's history from 978,830
+ * became this file's own and it replayed thousands of blocks alone (362 s on CI) instead of reading the run's shared checkpoint. */
 
 /* 1) the move given back (skipped by --full: that file has only the two full replays below, its own 600 s) */
 if (!process.argv.includes('--full')) {

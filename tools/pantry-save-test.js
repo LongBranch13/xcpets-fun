@@ -17,8 +17,10 @@ const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 const G0 = V.pantrySaveGate();
 ok(typeof V._setPantrySaveActivation === 'function' && typeof V.pantrySaveOn === 'function', 'V2Rules exports pantrySaveOn and its gate setter');
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
+V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })); /* checkpoint at the tip (the shared one); each fork below sets the gate for its own blocks */
 V._setPantrySaveActivation(null);
-V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })); /* checkpoint at the tip, gate off */
 const fopts = t => Object.assign(opts(t), { _forkUse: tip });
 const PD = (w, a) => (w.pantry && w.pantry[a]) || { bal: 0, ids: [] };
 let found = 0, checked = 0;

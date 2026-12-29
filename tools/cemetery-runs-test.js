@@ -42,11 +42,13 @@ if (FULL) {
   ok(s0 === s1, 'real chain to block ' + CUT + ' (' + old.length + ' burns): same replay with the gate null and with the gate at the next block');
   V._setCemRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok') + '  (full replay proof only; the scenarios run in cemetery-runs-test.js)'); process.exit(fails ? 1 : 0);
 }
-V._setCemRunsActivation(null); /* baseline = old rules (gate null), whether or not the chain has reached the real gate */ V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
-/* Dec 2 2026: the gate-null = gate-at-tip+1 proof runs in tools/cemetery-runs-full-test.js (--full, above), like dip / pantry; here the gated
- * world branches off the checkpoint. */
-V._setCemRunsActivation(nb); const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkUse: tip }));
-ok(w.tip === tip || w.pets.length > 0, 'live world (' + rows.length + ' burns, tip ' + tip + ') with the gate at tip + 1, branched off the checkpoint (full proof: cemetery-runs-full-test.js)');
+/* Dec 29 2026: the live chain is replayed with the rules file's own gate (the run's shared checkpoint), and the gate is moved only after it.
+ * Gate null before the replay (the old baseline) changed history from 974,003, below the first era, so this file replayed the whole chain alone.
+ * The gate-null = gate-ahead proof runs in tools/cemetery-runs-full-test.js (--full, above); the scenarios below need the gate on at tip + 1. */
+const GON = GATE0 != null && GATE0 <= nb ? GATE0 : nb;
+V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setCemRunsActivation(GON); const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkUse: tip }));
+ok(w.tip === tip || w.pets.length > 0, 'live world (' + rows.length + ' burns, tip ' + tip + ') with the gate on at tip + 1 (block ' + GON + '), branched off the checkpoint (full proof: cemetery-runs-full-test.js)');
 ok(V.cemOn(nb), 'cemetery loop is on at tip + 1');
 /* 2. burns needed: list form (what the altar / zombie picker sends today) vs runs */
 function listBurns(kind, id, ids) { let n = 0, cur = []; ids.slice().sort((a, c) => a - c).forEach(x => { const t = cur.concat([x]); if (!cur.length || V.cemPlan(w, kind, id, t, nb).ok) cur = t; else { n++; cur = [x]; } }); return n + (cur.length ? 1 : 0); }
@@ -84,7 +86,7 @@ ok(r8(V.cemRunsCost(w, 'seance', 1, nb)) === r8(V.cemCost(w, 'seance', nb)) && r
   const sl = V.cemPlan(w, 'seance', G, [own0[0], own0[1], own0[2]], nb), sq = V.cemPetAmount(w, sl, nb), pq = V.cemPetAmount(w, V.cemPlan(w, 'pledge', G, [own0[0], own0[1]], nb), nb);
   ok(r8(q.amount) === r8(3 * U.zmeal) && r8(zm.amount) === r8(10 * U.zmeal) && r8(rp.amount) === r8(2 * U.rpl) && r8(rg.amount) === r8(U.rpl), 'site: list zombie meal 3 pets = 3 x meal, mask 10 pets = 10 x meal, rpl 2 pets = 2 x fee, gear pledge stays flat');
   ok(sl.ok && r8(sq.amount) === r8(U.raise + 3 * U.pledge) && r8(pq.amount) === r8(2 * U.pledge), 'site: list seance of 3 pets = raise + 3 x pledge, list pledge of 2 = 2 x pledge');
-  V._setCemRunsActivation(null); ok(V.cemPetAmount(w, { tag: zl, amount: U.zmeal }, nb).amount === U.zmeal, 'site: gate null -> list prices unchanged (flat per burn)'); V._setCemRunsActivation(nb); }
+  V._setCemRunsActivation(null); ok(V.cemPetAmount(w, { tag: zl, amount: U.zmeal }, nb).amount === U.zmeal, 'site: gate null -> list prices unchanged (flat per burn)'); V._setCemRunsActivation(GON); }
 const mid = res.filter(r => r.n >= 300).sort((a, b) => a.n - b.n)[0]; [big, mid].filter((r, i, L) => r && L.indexOf(r) === i).forEach(big => { const own = owners[big.o].slice().sort((a, c) => a - c); let rs = 11; const pick = n => own.slice().sort(() => ((rs = (rs * 1103515245 + 12345) % 2147483648) / 2147483648) - 0.5).slice(0, n);
   console.log('\ncost examples (owner ' + big.o.slice(0, 10) + '…, ' + own.length + ' offerable pets): burns and XCPETS, list form today -> runs per pet');
   [['24 random', pick(24)], ['96 scattered', pick(96)], ['100 in a row', own.slice(0, 100)]].forEach(([name, ids]) => {
@@ -110,7 +112,7 @@ if (zo && owners[zo.owner]) { const eat = owners[zo.owner].filter(id => id !== z
   const w2 = V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkUse: tip })), gone = eat.filter(id => w2.byId[id].released);
   ok(pl.length === 1 && gone.length === eat.length, 'engine: 1 pet:zr burn fed zombie #' + zo.id + ' all ' + eat.length + ' picked pets (list form: ' + zfeedListBurns(zo.id, eat) + ' burns)');
   V._setCemRunsActivation(null); const w3 = V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkUse: tip }));
-  ok(eat.every(id => !w3.byId[id].released), 'gate null: the same burns eat nothing (unknown tag, community food, as before)'); V._setCemRunsActivation(nb);
+  ok(eat.every(id => !w3.byId[id].released), 'gate null: the same burns eat nothing (unknown tag, community food, as before)'); V._setCemRunsActivation(GON);
   /* underpaid run burns are REJECTED (same as any cemetery burn below cost today): nothing eaten, fee stays burned */
   const short = (d, lbl) => { const bad = extra.map(x => Object.assign({}, x, { quantity: x.quantity - d })), wu = V.replay(rows.concat(bad), h2, [], Object.assign(opts(nb), { _forkUse: tip })), lg = wu.log.filter(x => x.block === nb && /below cost/.test(x.msg || ''));
     ok(eat.every(id => !wu.byId[id].released) && lg.length === bad.length, 'engine: a pet:zr burn ' + lbl + ' is rejected (nothing eaten, log: ' + (lg[0] ? lg[0].msg : '-') + ')'); };
