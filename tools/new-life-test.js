@@ -18,26 +18,25 @@ function load() {
   return ctx; }
 let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api/boot.json'), 'utf8'));
-const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip;
-/* Dec 29 2026: two replays to the feed tip grew to 570 of the 600 s on main and timed out on a slower machine. From the real gate on the rule is on in BOTH worlds,
- * so every difference is born before it: once mined, both worlds stop at the last block before the gate (END). That history is fixed, so this file no longer grows. */
-let END = tip;
+const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index).filter(r => r.block_index <= 978000), tip = Math.min(boot.tip, 978000);
+/* Dec 29 2026: history stops at 978,000, 500 blocks after the rule went live. Later blocks have the rule in both worlds and only made the replay
+ * longer every day (600 s on CI at 982,180); now this test never grows. */
 function run(gate) { const ctx = load(), V = ctx.V2Rules, E = ctx.LiveEngine; if (gate !== undefined) V._setNewLifeActivation(gate);
   const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
-  return { V, w: V.replay(rows.filter(r => r.block_index <= END), hashes, [], { tip: END, live: E && E.RealCore, dex: boot.dex }) }; }
+  return { V, w: V.replay(rows, hashes, [], { tip, live: E && E.RealCore, dex: boot.dex }) }; }
 const V = load().V2Rules; /* read the gate without a replay */
 /* The gate was ahead of the feed when this was written; the feed passed it at 977,504 (Nov 25 2026). Once mined, "the real gate
  * changes nothing" no longer holds by design, so the same check runs with the gate just past the feed tip (no history after it). */
 /* Once mined, a full replay with the gate just past the tip only repeats the switched-off replay (it was a third full replay of the
  * chain and pushed this file to 556 of its 600 s on CI). The same fact is checked below without it: switched on early, every pet that
  * differs rose or was Resurrected after the switch, so with the switch past the tip nothing can differ. Not mined: the real gate is replayed. */
-const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip; if (mined) END = GATE - 1;
+const GATE = V.ACTIVATE_NEW_LIFE_BLOCK, mined = GATE <= tip;
 ok(GATE === 977500, 'gate is 977500 (' + (mined ? 'mined before' : 'ahead of') + ' the feed tip ' + tip + ')');
 /* Dec 4 2026: two whole replays took up to 597 of the 600 s on CI. "Off" is now the world under the real gates (977,500, mined), read
  * from fork-replay's shared disk checkpoint that other tests in the run already built (~1 s on a hit; a miss is one replay, as before).
  * The early switch still differs from it only on pets that rose or were Resurrected after EARLY, which is what is checked below. */
 const FR = require('./lib/fork-replay'), ctxF = FR.load(), VF = ctxF.V2Rules, EF = ctxF.LiveEngine;
-const off = VF.replay(rows.filter(r => r.block_index <= END), Object.assign({}, ctxF.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: END, live: EF && EF.RealCore, dex: boot.dex, _forkSave: true });
+const off = VF.replay(rows, Object.assign({}, ctxF.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: EF && EF.RealCore, dex: boot.dex }); /* starts from the newest saved era */
 const strip = p => { const o = Object.assign({}, p); delete o.hd; delete o.skipBy; delete o.hdH; /* hdH = the discard flag's history (anchored discards, 977,550): it records the same hd change */ return JSON.stringify(o); };
 if (!mined) { const at = run().w, off0 = run(null).w;
   ok(JSON.stringify(at.pets) === JSON.stringify(off0.pets) && JSON.stringify(at.log) === JSON.stringify(off0.log), 'gate at its real block: replay identical to the gate switched off'); }
@@ -54,5 +53,5 @@ if (mined) { V._setNewLifeActivation(tip + 1); ok(notRisen.length === 0 && !V.ne
 const stillHidden = fixed.filter(id => { const q = on.byId[id]; return (q.hd && q.hd === q.owner) || (q.skipBy && q.skipBy === q.owner); });
 ok(stillHidden.length === 0, fixed.length + ' pets in history kept their own owner\'s old discard/skip flag after rising (e.g. #' + fixed.slice(0, 6).join(', #') + '); with the rule none do');
 const alive = fixed.map(id => on.byId[id]).filter(q => !q.dead && !q.released && !V.isZ(q)); /* fixture-ok: checks what the rule wrote on these pets */
-ok(alive.every(q => V.breedable(q, END) !== 'discarded'), alive.length + ' of them are living (Resurrected) pets: none is treated as discarded any more');
+ok(alive.every(q => V.breedable(q, tip) !== 'discarded'), alive.length + ' of them are living (Resurrected) pets: none is treated as discarded any more');
 console.log(`new-life: ${n - fails} passed, ${fails} failed`); process.exit(fails ? 1 : 0);

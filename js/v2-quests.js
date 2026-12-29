@@ -63,6 +63,7 @@
     var UI = window.V2UI; if (UI && typeof UI.confirmPlans === 'function') { UI.confirmPlans(what.title, [plan], function () { if (what.onSent) try { what.onSent(); } catch (e) {} }); return null; }
     var m = modal('<h3>' + esc(what.title) + '</h3>' + what.body + '<p class="small">Burn <b>' + fmt(plan.amount) + ' XCPETS</b> with the memo<br><code>' + esc(plan.tag) + '</code></p>' +
       '<p class="small muted">When this burn confirms, the game checks the quest again (the pet is still yours and free to go). If it can\'t go by then, ' + (netOn() ? 'the XCPETS go into your Pantry to feed your pets.' : 'the burn becomes community food.') + '</p><p><button class="q" data-x>Cancel</button> <button class="btn" data-go>' + esc(what.go) + '</button></p>');
+    if (window.WalletLook) WalletLook.on(m.firstChild, { tag: plan.tag });
     m.querySelector('[data-x]').onclick = function () { m.remove(); };
     m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { toast('Connect the owner wallet first.'); return; }
       window.V2Wallet.send(plan, ME).then(function () { toast('Sent: ' + plan.label); if (what.onSent) try { what.onSent(); } catch (e) {} }, function (e) { toast('Not sent: ' + (e && e.message || e)); }); };

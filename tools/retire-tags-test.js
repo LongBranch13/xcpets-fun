@@ -26,16 +26,19 @@ ok(KEEP.every(t => !V.retiredAt(V.parseTag(t), 9e9)), 'keep list never retired (
 /* live world */
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index, nb = tip + 1, G = nb + 1;
-const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}); [nb, G, G + 1, G + 2].forEach(b => { if (!hashes[b]) hashes[b] = crypto.createHash('sha256').update('fake-block-' + b).digest('hex'); });
+const realHashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), hashes = Object.assign({}, realHashes); [nb, G, G + 1, G + 2].forEach(b => { if (!hashes[b]) hashes[b] = crypto.createHash('sha256').update('fake-block-' + b).digest('hex'); });
 const opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex }); let txi = rows[rows.length - 1].tx_index + 1;
 const mk = (b, src, amt, tag, seed) => ({ tx_index: txi++, tx_hash: crypto.createHash('sha256').update('rt-test:' + (seed || tag) + ':' + b + ':' + txi).digest('hex'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amt * 1e8), tag: hex(tag), status: 'valid' });
 const strip = x => JSON.stringify({ wagmi: x.wagmi, spins: x.spins, ads: x.ads, fights: x.fights, pets: x.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.released, p.dead, p.skipBy, p.aura, p.gear]), c: x.community.burned });
 const stripLog = x => JSON.stringify(x.log.map(l => [l.tx, l.kind, l.msg]));
 /* 2a. full replay: gate on at tip + 1 vs off */
 const fork = (t) => Object.assign(opts(t), { _forkUse: tip });
-V._setRetireActivation(null); const w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+/* Dec 29 2026: w0 is the chain under the real rules (the run's shared checkpoint). It used to be replayed with the gate off, which rewrote history
+ * from block 974,163 on: older than every saved era, so this test alone replayed the whole chain and hit 600 s. The gate moves are all above the tip. */
+const w0 = V.replay(rows, realHashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setRetireActivation(null); const wn = V.replay(rows, hashes, [], fork(tip));
 V._setRetireActivation(nb); const w1 = V.replay(rows, hashes, [], fork(tip));
-ok(strip(w0) === strip(w1) && stripLog(w0) === stripLog(w1), 'full replay of ' + rows.length + ' burns: identical with the gate at tip + 1 or off (past effects stay)');
+ok(strip(wn) === strip(w1) && stripLog(wn) === stripLog(w1) && strip(w0) === strip(w1), 'full replay of ' + rows.length + ' burns: identical with the gate at tip + 1 or off (past effects stay)');
 /* sample tags: the latest real burn of each retired action, re-sent by the same wallet */
 /* only burns whose pets are still in the world: since the 14-day dead-pet rule (977,026) a sample naming a retired pet gets
  * "No such pet" from the send guard before the retired-tag check, which is right but not what this test is about */

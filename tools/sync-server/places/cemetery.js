@@ -115,7 +115,9 @@ function haloCurve(env, Z) {
   for (const e of order) { add.push({ id: e.id }); tiers.push(e.t);
     const fake = Object.assign({}, Z, { zombie: Object.assign({}, z0, { rpl: (z0.rpl || []).concat(add) }) });
     curve.push(V.cemResInfo(w, fake, b).chance); }
-  return { avail: by.map(L => L.length), tiers: tiers, curve: curve, points: now.points, chance: now.chance };
+  /* the first few of each rarity in the order the burn takes them, so the halo scene (js/v2-halo-shrine.js) flies the real pets */
+  const pics = by.map(L => L.slice(0, PICS).map(p => ({ id: p.id, tier: tierOf(p.tier), stage: p.stage | 0, art: p.art || null, name: p.name || null })));
+  return { avail: by.map(L => L.length), tiers: tiers, curve: curve, points: now.points, chance: now.chance, pics: pics };
 }
 
 /* ---------- the Road to Mythic God (Dec 7 2026) ----------

@@ -6,7 +6,7 @@
  * 3) the burn / discard / gift pickers use the shared search (no substring trap left behind): Clear the pile, the zombie meal picker.
  * 4) zombie filters: a Mythic-fed zombie (no clocks) is never "Crumbling soon" / "Hungry" and sorts last.
  * 5) My Pets search: a word with a digit next to a name still searches; a pet's gear never answers a rarity word.
- * 6) the halo slider takes rarity first (ripe last inside one rarity), as the lean page does.
+ * 6) the halo slider takes rarity first (ripe first inside one rarity, as the rules' count burn takes them).
  * 7) every page that loads the rules loads js/xc-find.js.
  *   node tools/sort-filter-audit-test.js */
 'use strict';
@@ -74,7 +74,7 @@ ok(ms('kevin v2').length === 0 && ms('bob vigor>15').join() === '63', 'a word wi
 ok(ms('12, 34abc').length === 0, 'a broken id list still matches nothing');
 
 /* 6) halo slider: rarity first */
-ok(/if \(halo\) return tierOf\(c\) - tierOf\(a\) \|\| ra - rc/.test(src('js/v2-cem-sacrifice.js')), 'halo slider: highest rarity first, ripe last inside one rarity');
+ok(/if \(halo\) return tierOf\(c\) - tierOf\(a\) \|\| rc - ra/.test(src('js/v2-cem-sacrifice.js')), 'halo slider: highest rarity first, ripe first inside one rarity');
 
 /* 7) pages */
 const pages = fs.readdirSync(ROOT).filter(f => f.endsWith('.html'));
