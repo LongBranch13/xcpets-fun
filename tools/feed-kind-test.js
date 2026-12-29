@@ -69,16 +69,19 @@ if (plan) { const r = mk(me, plan.tag, plan.amount), w1 = V.replay(rows.concat([
   const left = L.filter(e => e.restKeep).reduce((a, e) => a + e.restKeep, 0); ok(left < 1e-6 || got.length < plan.petIds.length, 'no change left over (' + left + ' to the Pantry)');
   w1.pets = null; }
 /* 3b. Pantry list by kind, then feed my list in one burn */
-{ const k3 = { r: [3], g: null, s: null }, add = V.kindListIds(w, me, k3, nb, false);
-  const r1 = mk(me, 'pet:pp:R3', 1e-8), w2 = V.replay(rows.concat([r1]), H2, [], fopts(nb)), P = w2.pantry && w2.pantry[me];
+/* Dec 29 2026 (red on PR 757 at tip 982,203): at a game day's first block the Pantry feeds its list itself, so a pet:pf landing there finds the
+ * pets already fed and the check refuses it. The list burn and the feed land on the first two blocks from nb that are not a day start. */
+{ const DS = b => V.dayStart(V.day(b)) === b; let k0 = nb; while (DS(k0) || DS(k0 + 1)) k0++; for (let b = nb; b <= k0 + 1; b++) if (!H2[b]) H2[b] = '0'.repeat(63) + (b - nb + 1);
+  const k3 = { r: [3], g: null, s: null }, add = V.kindListIds(w, me, k3, k0, false);
+  const r1 = mk(me, 'pet:pp:R3', 1e-8, k0), w2 = V.replay(rows.concat([r1]), H2, [], fopts(k0)), P = w2.pantry && w2.pantry[me];
   ok(P && add.every(id => P.ids.indexOf(id) >= 0), 'pet:pp:R3 puts every Legendary the Pantry can feed on the list (' + add.length + ')');
   ok(P && P.ids.every(id => { const z = w2.byId[id]; return z && (z.tier === 3 || (w.pantry && w.pantry[me] && w.pantry[me].ids.indexOf(id) >= 0)) && z.hd !== me; }), 'nothing else and no discarded pet went on the list');
-  const lp = V.feedKindNow(w2, me, 'list', nb + 1);
+  const lp = V.feedKindNow(w2, me, 'list', k0 + 1);
   ok(!lp || lp.tag === 'pet:pf', 'feed my list plans pet:pf (' + (lp ? lp.petIds.length + ' pets' : 'nobody hungry') + ')');
-  if (lp) { ok(V.sendBlock(w2, lp, nb, { me, pending: [] }) === null, 'the check before signing passes pet:pf');
-    const r2 = mk(me, lp.tag, lp.amount, nb + 1), w3 = V.replay(rows.concat([r1, r2]), H2, [], fopts(nb + 1)), fed = logOf(w3, r2).filter(e => e.kind === 'feed')[0];
-    ok(fed && fed.petIds.length === lp.petIds.filter(id => !w3.byId[id].dead || w3.byId[id].lastFed === nb + 1).length && fed.petIds.every(id => lp.petIds.indexOf(id) >= 0), 'pet:pf feeds exactly the planned listed pets (' + (fed ? fed.petIds.length : 0) + ')'); w3.pets = null; }
-  const r4 = mk(me, 'pet:px:R3', 1e-8), w4 = V.replay(rows.concat([r1, r4]), H2, [], fopts(nb)), P4 = w4.pantry && w4.pantry[me];
+  if (lp) { { const y = V.sendBlock(w2, lp, k0, { me, pending: [] }); ok(y === null, 'the check before signing passes pet:pf' + (y ? ' (' + y + ')' : '')); }
+    const r2 = mk(me, lp.tag, lp.amount, k0 + 1), w3 = V.replay(rows.concat([r1, r2]), H2, [], fopts(k0 + 1)), fed = logOf(w3, r2).filter(e => e.kind === 'feed')[0];
+    ok(fed && fed.petIds.length === lp.petIds.filter(id => !w3.byId[id].dead || w3.byId[id].lastFed === k0 + 1).length && fed.petIds.every(id => lp.petIds.indexOf(id) >= 0), 'pet:pf feeds exactly the planned listed pets (' + (fed ? fed.petIds.length : 0) + ')'); w3.pets = null; }
+  const r4 = mk(me, 'pet:px:R3', 1e-8, k0), w4 = V.replay(rows.concat([r1, r4]), H2, [], fopts(k0)), P4 = w4.pantry && w4.pantry[me];
   ok(P4 && P4.ids.every(id => w4.byId[id].tier !== 3), 'pet:px:R3 takes every Legendary off the list again'); w2.pets = null; w4.pets = null;
   /* pantryPlan picks the kind tag when the adds are exactly a kind */
   const pp = V.pantryPlan(w, me, { add });
