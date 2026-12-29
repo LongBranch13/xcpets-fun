@@ -96,20 +96,20 @@ html.cl-sheet-open body{overflow:hidden}
 .btn.cl-red{background:var(--blood);border-color:var(--blood);color:#fff}
 .cl-road{padding:6px 8px}
 /* the halo (Dec 29 2026, js/v2-halo-shrine.js): the scene, the odds, the bar and the four jars of pets */
-.cl-halo{position:relative;border-color:#b98a1c}
+.cl-halo{position:relative;border-color:#b98a1f}
 .btn.cl-hsnd{position:absolute;right:12px;top:8px;margin:0;padding:3px 9px;min-height:0;font-size:14px;line-height:1.4}
 .cl-odds{display:flex;align-items:center;justify-content:center;gap:6px 12px;flex-wrap:wrap;text-align:center;margin:10px 0 0;font-size:18px}
 .cl-odds .was{color:#a99fb0}.cl-odds .cl-big{font-size:2.2em;line-height:1;color:#ffe08a;text-shadow:2px 2px 0 #000}.cl-odds .cl-big.max{color:#7dff6a}
-.cl-hbar{position:relative;display:flex;height:18px;margin:20px 0 6px;border:2px solid #000;border-radius:9px;background:#2b2450}
-.cl-hbar i{display:block;height:100%;transition:width .3s}.cl-hbar i.now{background:#ffc93c;border-radius:7px 0 0 7px}.cl-hbar i.new{background:repeating-linear-gradient(90deg,#fff3b0 0 8px,#ffdf70 8px 12px);border-radius:0 7px 7px 0}
+.cl-hbar{position:relative;display:flex;height:18px;margin:20px 0 6px;border:2px solid #000;border-radius:9px;background:#2b2350}
+.cl-hbar i{display:block;height:100%;transition:width .3s}.cl-hbar i.now{background:#ffc93c;border-radius:7px 0 0 7px}.cl-hbar i.new{background:repeating-linear-gradient(90deg,#fff3b0 0 8px,#ffd86b 8px 12px);border-radius:0 7px 7px 0}
 .cl-hbar span{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff}.cl-hbar small{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:3px;font:7px/1 "Press Start 2P",monospace;color:#ffc93c;white-space:nowrap}
 .cl-jars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
-.cl-jar{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 2px;background:#17122b;color:var(--bone);border:3px solid var(--tc);border-radius:14px;font:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.cl-jar canvas{width:56px;height:56px;image-rendering:pixelated;pointer-events:none}.cl-jar b{color:var(--tc);font-size:14px}.cl-jar .cl-jp{font:400 24px/1 Bangers,system-ui;color:#ffe08a;letter-spacing:1px}.cl-jar small{color:#c9c0d0;font-size:12px}
-.cl-jar.on{background:#33285a}.cl-jar:hover:not(:disabled){transform:translateY(-2px)}.cl-jar:active:not(:disabled){transform:translateY(3px) scale(.96)}.cl-jar:disabled{opacity:.45;cursor:not-allowed}.cl-jar.on:disabled{opacity:.85}
+.cl-jar{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0;padding:8px 2px;background:#161229;color:var(--bone);border:3px solid var(--tc);border-radius:14px;font:inherit;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.cl-jar canvas{width:56px;height:56px;image-rendering:pixelated;pointer-events:none}.cl-jar b{color:var(--tc);font-size:14px}.cl-jar .cl-jp{font:400 24px/1 Bangers,system-ui;color:#ffe08a;letter-spacing:1px}.cl-jar small{color:#c9c3cc;font-size:12px}
+.cl-jar.on{background:#33245a}.cl-jar:hover:not(:disabled){transform:translateY(-2px)}.cl-jar:active:not(:disabled){transform:translateY(3px) scale(.96)}.cl-jar:disabled{opacity:.45;cursor:not-allowed}.cl-jar.on:disabled{opacity:.85}
 .cl-jar em{position:absolute;top:-9px;right:-5px;padding:2px 7px;background:#ffc93c;color:#221400;border:2px solid #000;border-radius:12px;font:400 17px/1 Bangers,system-ui}.cl-jar em[hidden]{display:none}
 .cl-chip:disabled{opacity:.45;cursor:not-allowed}
-.cl-gold{background:linear-gradient(180deg,#ffd75a,#d9930c)!important;color:#221400!important}
-.cl-hfull{background:#1c3320;border:2px solid #5fd068;border-radius:10px;padding:8px}
+.cl-gold{background:linear-gradient(180deg,#ffd35a,#e69500)!important;color:#221400!important}
+.cl-hfull{background:#183420;border:2px solid #5fd068;border-radius:10px;padding:8px}
 @media(max-width:640px){.cl-odds>.small{flex:1 0 100%}.cl-jars{gap:5px}.cl-jar canvas{width:44px;height:44px}.cl-jar b{font-size:11px}.cl-dock .cl-gold{flex:1 1 100%;margin:0;padding:6px 4px;font-size:15px;letter-spacing:0;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.cl-hbar i{transition:none}.cl-jar:hover:not(:disabled),.cl-jar:active:not(:disabled){transform:none}}
