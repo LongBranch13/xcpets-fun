@@ -26,8 +26,10 @@ const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
 const G0 = V.feedKindGate(); /* the gate as shipped; the test sets its own and puts it back */
-V._setFeedKindActivation(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setFeedKindActivation(null);
 const fopts = t => Object.assign(opts(t), { _forkUse: tip });
 let tx = rows[rows.length - 1].tx_index + 1;
 const mk = (src, tag, amount, b) => ({ tx_index: tx++, tx_hash: ('fk' + tx).padStart(64, 'f'), block_index: b || nb, source: src, asset: 'XCPETS', quantity: Math.round(amount * 1e8), amount, tag: hex(tag), status: 'valid' });
