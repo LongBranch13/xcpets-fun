@@ -31,8 +31,10 @@ if (!V.runTargets || !V.pickedIds) { ok(false, 'V2Rules exports runTargets and p
 /* Dec 1 2026: from ACTIVATE_HD_TIER_RUNS_BLOCK cemetery runs count places in the discard list, and the spread picks below are living pets, so
  * the cemetery plans would vanish once the chain passes that gate. The places check is the same code either way; this test keeps the old list
  * (gate off) and tools/hd-tier-runs-test.js checks the discard list (picked = named, replayed). */
-if (V._setHdTierRunsActivation) V._setHdTierRunsActivation(null);
 const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: TIP, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex, _forkSave: true });
+/* Dec 29 2026: off only AFTER the replay. Off before it changed the chain's own history from 978,412 on, so this test replayed all of it alone
+ * instead of reading the run's shared tip checkpoint (582 s of its 600 s on main, then a timeout); the plans and checks below are what need it off. */
+if (V._setHdTierRunsActivation) V._setHdTierRunsActivation(null);
 if (!V.feedRunsOn(NB) || !V.cemRunsOn(NB) || !V.hdOn(NB)) { console.log('skip: runs burns are not all open at block ' + NB); process.exit(0); }
 
 /* a mid-size wallet with hungry pets in its feed list (fast to plan, every list non-trivial) */
