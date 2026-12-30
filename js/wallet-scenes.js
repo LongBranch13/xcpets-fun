@@ -3,7 +3,7 @@
  *   window.WalletScenes[place](r, f, o)   r(x, y, w, h, colour) one box, f = frame (8 a second). 180 x 44.
  * o (Dec 29 2026, Jake tapped "Pets that react"): o.s = 'idle' the player reads | 'sign' the wallet is asking | 'sent' the burn is on its way,
  *   o.t = frames since that began, o.n = how many of the player's pets this burn is about, o.kind = what the burn does (home and cemetery),
- *   o.name = the first pet's name, o.pet(i, x, y, { flip, mod: 'ghost' | 'dark', scale, alpha, clip: [x, y, w, h] }) draws pet i (32 x 32),
+ *   o.name = the first pet's name, o.top = its empty rows above its head (a hatchling is short), o.pet(i, x, y, { flip, mod: 'ghost' | 'dark', scale, alpha, clip: [x, y, w, h] }) draws pet i (32 x 32),
  *   o.move(dx) shakes everything drawn after it. A burn with no pet of its own draws a frog.
  * NEVER show a result in 'sent' (an egg, a winner, a prize, the risen pet's stats): only the next Bitcoin block decides it. */
 (function (root) {
@@ -105,10 +105,11 @@
       [[10, 22], [34, 25], [130, 24], [152, 26]].forEach(function (g) { r(g[0] + 1, g[1], 11, 1, '#a9a7c0'); r(g[0], g[1] + 1, 13, 36 - g[1], '#8a88a4'); r(g[0] + 6, g[1] + 3, 1, 5, '#2a2838'); r(g[0] + 4, g[1] + 4, 5, 1, '#2a2838'); });
       [54, 123].forEach(function (cx) { r(cx, 32, 3, 6, '#e8e0c8'); if (s !== 'idle') flame(r, cx, 26, f + cx); else if (f % 9 < 8) r(cx + 1, 30, 1, 2, '#ffd24a'); });
       var nm = fit(o.name), sw = Math.max(37, nm.length * 6 + 7), sx = 90 - (sw >> 1);
+      var up = Math.min(18, Math.max(0, (o.top || 0) - 1)); /* a short pet stands higher behind the stone, so its face shows */
       function stone() { r(sx + 1, 24, sw - 2, 1, '#c8c6dc'); r(sx, 25, sw, 14, '#8a88a4'); r(sx, 25, 1, 14, '#c8c6dc'); r(sx + sw - 1, 25, 1, 14, '#5e5c78'); if (nm) word(r, nm, 90 - (nm.length * 6 - 2 >> 1), 28, '#1c1a2a'); else { r(89, 27, 2, 8, '#2a2838'); r(86, 29, 8, 2, '#2a2838'); } r(82, 35, 16, 1, '#5e5c78'); }
       if (zom) { y = s === 'sign' ? 6 - bob(f * 2) : 7 - bob(f); if (sent) y = 5; o.pet(0, 74, y, { mod: bolt ? 'dark' : null }); if (sent) { for (i = 0; i < 16; i++) r(66 + i * 3, 37 - (i * 5 + f * 2) % 30, 1, 2, i % 2 ? '#7dff5a' : '#c8ff9a'); if (t < 8) burst(r, 90, 20, t, 14, ['#7dff5a', '#fff']); } r(68, 38, 44, 2, '#0b1a10'); }
-      else if (!sent) { o.pet(0, 74, s === 'sign' ? 3 - f % 2 : 9 - [0, 1, 2, 3, 3, 3, 2, 1][(f >> 1) % 8], { mod: 'ghost', clip: [58, 0, 64, 25] }); stone(); }
-      else { if (t < 7) o.pet(0, Math.round(74 + t * 1.5), 4 + t * 4, { mod: 'ghost', scale: 1 - t * 0.09, alpha: 1 - t / 8, clip: [40, 0, 100, 36] }); if (t >= 9) o.pet(0, 74, Math.max(4, 22 - (t - 9) * 3) + (t % 8 < 4 ? 0 : 1), { mod: 'dark', clip: [58, 0, 64, 25] }); stone();
+      else if (!sent) { o.pet(0, 74, (s === 'sign' ? 3 - f % 2 : 9) - up - [0, 1, 2, 3, 3, 3, 2, 1][s === 'sign' ? 0 : (f >> 1) % 8], { mod: 'ghost', clip: [58, 0, 64, 25] }); stone(); }
+      else { if (t < 7) o.pet(0, Math.round(74 + t * 1.5), 4 + t * 4, { mod: 'ghost', scale: 1 - t * 0.09, alpha: 1 - t / 8, clip: [40, 0, 100, 36] }); if (t >= 9) o.pet(0, 74, Math.max(4, 22 - (t - 9) * 3) - up + (t % 8 < 4 ? 0 : 1), { mod: 'dark', clip: [58, 0, 64, 25] }); stone();
         if (t >= 5) { r(sx - 5, 38, sw + 10, 6, '#120a14'); for (i = 0; i < 9; i++) r(sx - 2 + i * 5, 38 + (i * 7 + f) % 4, 3, 1, '#5cff6a'); for (i = 0; i < 14; i++) r(Math.round(sx - 5 + i * 3.4), 37 - (i * 5 + f * 2) % 12, 1, 1, i % 2 ? '#7dff5a' : '#c8ff9a'); if (t >= 8) { var hh = Math.min(16, (t - 7) * 4) + (t > 12 ? (f % 4 < 2 ? 1 : 0) : 0); [[sx - 8, 0], [sx + sw + 1, 3]].forEach(function (h) { art(r, h[0], 42 - hh + h[1], HAND.slice(0, Math.max(0, hh - h[1])), { g: '#7dc36a', r: '#c3122f' }); }); }
           if (t < 16) for (i = 0; i < 16; i++) { var a = t - 5; r(Math.round(89 + (rnd(i) - 0.5) * 9 * a), Math.round(38 - (3 + rnd(i + 20) * 4) * a + 0.9 * a * a), 2, 2, i % 2 ? '#4e3222' : '#3a2418'); } } }
       o.move(0); for (i = 0; i < 26; i++) { var h = 1 + Math.floor(rnd(i + 7) * 4); r(i * 7, 0, 7, 1, '#c3122f'); r(i * 7 + 2, 0, 3, h + ((f + i * 5) % 30 > 24 ? 1 : 0), '#c3122f'); } },
