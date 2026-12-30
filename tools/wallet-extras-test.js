@@ -86,6 +86,19 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 20));
     await r2.W.sendDex({ kind: 'cancel', offer_hash: 'ff'.repeat(32) }, ME).catch(e => { err = e; });
     chk('2 only small coins: stopped with a clear message, no second compose', err && /inscriptions/.test(err.message) && (r2.S.dex || []).length === 1, err && err.message); }
 
+  /* 6 tie-stuck (Dec 20 2026): a token / order / gift sent right after a burn never reuses a coin that burn spent (Fekap's step-1 token was
+   *   replaced in the mempool by the next send), and the no-coin retry never offers one either */
+  { const r = rig(); const b = await r.burn(69, 'pet:hatch'); const used = r.W._spent();
+    chk('6 the burn noted the coins it spent', b.s === 'ok' && used.length > 0, b.e && b.e.message);
+    await r.W.sendDex({ kind: 'cancel', offer_hash: 'ff'.repeat(32) }, ME).catch(() => null);
+    const first = new URL((r.S.dex || [])[0] || 'https://x.test/').searchParams.get('exclude_utxos') || '';
+    chk('6 the next DEX send is composed without those coins (exclude_utxos)', used.every(u => first.split(',').includes(u)), first);
+    const [tx, vout] = used[0].split(':'); const r2 = rig({ utxo: [{ txid: tx, vout: +vout, value: 250000 }, { txid: '56'.repeat(32), vout: 2, value: 250000 }] });
+    await r2.burn(69, 'pet:hatch'); const u2 = r2.W._spent();
+    await r2.W.sendDex({ kind: 'cancel', offer_hash: 'ff'.repeat(32) }, ME).catch(() => null);
+    const retry = (r2.S.dex || []).map(u => new URL(u).searchParams.get('inputs_set')).filter(Boolean)[0] || '';
+    chk('6 the no-coin retry never offers a coin a waiting send already spent', retry && !u2.some(u => retry.split(',').includes(u)), retry + ' vs ' + u2.join(',')); }
+
   /* 5 speed up */
   const entry = (at, extra) => Object.assign({ txid: STUCK, tag: 'pet:feed:7', amount: 12.5, label: 'Feed Ziggy', at: at, status: 'mempool', from: ME }, extra || {});
   const TK = 'xcpets-v2-pending-mainnet';
