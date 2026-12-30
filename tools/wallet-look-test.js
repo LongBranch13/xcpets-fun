@@ -35,6 +35,11 @@ for (const [id, T] of Object.entries(L.THEMES)) { const low = [['ink', 'bg'], ['
 for (const f of fs.readdirSync(ROOT).filter(f => f.endsWith('.html'))) { const t = rd(f), w = t.indexOf('<script src="js/v2-wallet.js'), l = Math.min(...['wallet-scenes', 'wallet-look'].map(n => t.indexOf('<script src="js/' + n + '.js'))); if (w >= 0) ok(l >= 0 && l < w, f + ' loads js/wallet-look.js'); }
 
 /* 5 · in a real browser: dressing, re-dressing, the fee picker's automatic look, and hidden buttons */
+/* a hatchling fills only its lower rows: behind the grave stone (its top is row 24) its face must still show, and a tall pet stays inside the scene */
+{ const C = load('cemetery.html').SCENES.cemetery; let low = 99, high = 99; const seen = [];
+  for (const top of [0, 4, 9, 12, 16]) for (const s of ['idle', 'sign', 'sent']) for (let f = 0; f < 24; f++) { const t = s === 'sent' ? 20 + f : f;
+    C(() => { }, f, { s, t, n: 1, kind: 'raise', name: 'BOB', top, move() { }, pet: (i, x, y) => { seen.push(s); low = Math.min(low, 24 - (y + top)); high = Math.min(high, y + top); } }); }
+  ok(seen.includes('idle') && seen.includes('sign') && seen.includes('sent') && low >= 12 && high >= -1, 'Cemetery: a short pet shows its face above the stone (' + low + ' rows at least), a tall one keeps its head'); }
 (async () => {
   const { chromium } = (() => { for (const p of [process.env.PW, 'playwright', 'playwright-core', '/opt/node-tools/node_modules/playwright']) { if (p) try { return require(p); } catch (e) { } } throw new Error('playwright not found'); })();
   const br = await chromium.launch(require('./lib/chrome').launchOpts());

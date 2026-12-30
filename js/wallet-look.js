@@ -94,7 +94,7 @@
     if (!p.art) return null; if (!R || !R.petFrames) { delete pics[key]; return undefined; } /* the lean Cemetery loads the drawing code late */ try { var q = Object.assign({}, p, { stage: Math.min(p.stage == null ? 4 : p.stage, 4), art: Object.assign({}, p.art, { background: 'keyed', bgColor: root.WalletScenes.frog.key, pattern: 'none' }) }); delete q.bg; if (ghost) { delete q.zombie; q.dead = false; }
       var F = R.petFrames(q, world() || FAKE_W, { noHunger: true }); if (!F || !F.length) return null;
       h.L = F.slice(0, 4).map(function (f) { if (R.nativeFrame) f = R.nativeFrame(f); var w = f.width || 32, hh = f.height || 32, c = d.createElement('canvas'), x, m, D, j; c.width = w; c.height = hh; x = c.getContext('2d'); m = x.createImageData(w, hh); m.data.set(f.data); D = m.data;
-        for (j = 0; j < D.length; j += 4) if (D[j + 1] < 8 && Math.abs(D[j] - D[j + 2]) < 4 && D[j] > 140) D[j + 3] = 0; x.putImageData(m, 0, 0); c._m = {}; return c; }); } catch (e) { } return h.L; }
+        for (j = 0; j < D.length; j += 4) if (D[j + 1] < 8 && Math.abs(D[j] - D[j + 2]) < 4 && D[j] > 140) D[j + 3] = 0; x.putImageData(m, 0, 0); c._m = {}; for (j = 3; j < D.length && !D[j]; j += 4); c._top = Math.floor((j >> 2) / w * 32 / hh); return c; }); } catch (e) { } return h.L; }
   /* no pet of its own: the swamp's frog */
   var frog = /** @type {any} */ (null);
   function frogs(d) { if (frog) return frog; var c = blank(d), x = c.getContext('2d'), A = root.WalletScenes.frog, C = A.pal; A.rows.forEach(function (s, j) { for (var i = 0; i < s.length; i++) if (C[s[i]]) { x.fillStyle = C[s[i]]; x.fillRect(5 + i * 2, 8 + j * 2, 2, 2); } }); c._m = {}; return (frog = [c]); }
@@ -106,7 +106,8 @@
   var live = /** @type {any[]} */ ([]), timer = /** @type {any} */ (0), frame = 14, MS = 125, END = 30, now = 'idle', from = 0, his = false, glow = /** @type {any} */ (null), last = /** @type {any} */ (null);
   function still() { try { return root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
   function draw(c) { var x = c.cv.getContext && c.cv.getContext('2d'), S = root.WalletScenes && root.WalletScenes[c.id], d = c.cv.ownerDocument; if (!x || !S) return; var t = still() ? (now === 'sent' ? END : 4) : frame - from; x.setTransform(1, 0, 0, 1, 0, 0); x.imageSmoothingEnabled = false; x.clearRect(0, 0, W, H);
-    try { S(function (a, b, w, h, col) { x.fillStyle = col; x.fillRect(a, b, w, h); }, frame, { s: now, t: t, n: c.pets.length, kind: c.kind, name: c.name, move: function (dx) { x.setTransform(1, 0, 0, 1, dx, 0); },
+    var P0 = c.pets[0], F0 = P0 && frames(d, P0, c.id === 'cemetery' && c.kind !== 'zombie'), top = F0 ? Math.min.apply(null, F0.map(function (g) { return g._top || 0; })) : 0;
+    try { S(function (a, b, w, h, col) { x.fillStyle = col; x.fillRect(a, b, w, h); }, frame, { s: now, t: t, n: c.pets.length, kind: c.kind, name: c.name, top: top, move: function (dx) { x.setTransform(1, 0, 0, 1, dx, 0); },
       pet: function (i, px, py, q) { q = q || {}; var p = c.pets[i], F = p ? frames(d, p, q.mod === 'ghost' || q.mod === 'dark') : null; if (F === undefined) return; F = F || frogs(d); var g = tinted(d, F[(frame >> 3) % F.length], q.mod), z = Math.round(32 * (q.scale || 1)); x.save(); if (q.clip) { x.beginPath(); x.rect(q.clip[0], q.clip[1], q.clip[2], q.clip[3]); x.clip(); } if (q.alpha != null) x.globalAlpha = Math.max(0, q.alpha);
         if (q.flip) { x.translate(px + z, py); x.scale(-1, 1); x.drawImage(g, 0, 0, z, z); } else x.drawImage(g, px, py, z, z); x.restore(); } }); } catch (e) { } }
   function shown(c) { return c.cv.isConnected && c.cv.getClientRects().length > 0; }
