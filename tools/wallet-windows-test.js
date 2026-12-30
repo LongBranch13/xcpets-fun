@@ -35,6 +35,7 @@ const HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
         open('sign'); return new Promise(r => { signs[W.calls.length] = () => r({ hex: '02aa' }); }); }
       if (a.method === 'xcp_broadcastTransaction') { o.n = (o.n || 0) + 1; sv(o); return Promise.resolve({ txid: String(o.n).padStart(64, 'a') }); }
       return Promise.resolve(null); } }; }, ADDR);
+  await pg.addInitScript(() => { window.__moods = []; window.WalletLook = { on() { throw new Error('look'); }, mood(s, p) { __moods.push(s + ' ' + (p ? p.tag : '')); throw new Error('mood'); } }; }); // the window's scene (display only) hears every moment, and can break without stopping a burn
   await pg.goto(BASE + '/zz-win.html');
   const ev = (f, a) => pg.evaluate(f, a), wait = ms => pg.waitForTimeout(ms), S = () => ev(() => __W.st());
   const run = (k, tag) => ev(([k, tag]) => { window[k] = { s: 'wait' }; V2Wallet.send({ tag, amount: 69, label: tag }).then(() => { window[k] = { s: 'ok' }; }, e => { window[k] = { s: 'err', m: e.message, c: !!e.cancelled }; }); }, [k, tag]);
@@ -52,6 +53,8 @@ const HTML = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewp
   ok('1st auto-lock: the wallet opens its unlock window', JSON.stringify((await S()).win) === '["unlock"]' && !(await sheet('xwUnlock')), await S());
   await ev(() => __W.unlock()); ok('1st burn: sign window follows', await until(signOpen), [await S(), await r('b1')]); await ev(() => __W.approve());
   ok('1st burn sent', await until(async () => (await r('b1')).s === 'ok'), await r('b1'));
+
+  ok('the scene heard: signing, then sent', (await ev(() => __moods.join())) === 'sign pet:feed:1,sent pet:feed:1', await ev(() => __moods));
 
   // auto-locks #2-#5: always the same window
   for (let i = 2; i <= 5; i++) {

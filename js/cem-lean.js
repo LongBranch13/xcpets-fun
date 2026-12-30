@@ -71,7 +71,7 @@
       '<p class="cl-status small" id="clSheetSt" aria-live="polite"></p>' +
       '<div class="cl-sheet-btns"><button type="button" class="btn ghost" id="clNo">Cancel</button><button type="button" class="btn cl-go" id="clYes">' + (big ? '🩸 Burn ' + xcp(o.total) + '…' : '🩸 Sign in wallet') + '</button></div>' +
       '<p class="small muted" id="clFoot">Nothing is sent until you approve it in your wallet. The game server checks this exact burn against the rules first.</p></div>';
-    if (window.WalletLook) WalletLook.on(S.firstChild, { place: 'cemetery' });
+    if (window.WalletLook) WalletLook.on(S.firstChild, { place: 'cemetery', pet: o.up && o.pet ? Object.assign({}, o.pet, { zombie: { gen: 1, mfed: o.pet.mfed ? 1 : 0 } }) : o.pet, kind: o.up ? 'zombie' : '' });
     try { if (window.V2Wallet && V2Wallet.mountFeePicker) V2Wallet.mountFeePicker($('clFee')); } catch (e) { }
     var armed = !big, i = 0, st = $('clSheetSt'), yes = $('clYes'), stop = false;
     function close() { stop = true; try { if (window.V2Wallet && V2Wallet.cancel) V2Wallet.cancel(); } catch (e) { } S.hidden = true; S.innerHTML = ''; document.documentElement.classList.remove('cl-sheet-open'); if (stageApi) stageApi.hold(false); if (shrine) shrine.hold(false); setTimeout(playNext, 300); }
@@ -201,7 +201,7 @@
         (j && j.more ? '<p><button type="button" class="btn ghost" id="clHMore">More fighters</button></p>' : '');
       box.querySelectorAll('[data-hunt]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var a = +b.getAttribute('data-hunt'), r = rows.filter(function (x) { return x.id === a; })[0]; if (!r) return;
         askPlan({ kind: 'hunt', id: z.id, 'with': a }, function (P) { var t = tone(r);
-          sheet({ title: 'Hunt ' + petName(z), what: '<b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') fights <b>' + esc(petName(z)) + '</b> (⚡' + fmt(zp) + '). ' + (revised ? 'Win and the zombie is yours.' : 'Win and it is laid to rest.'),
+          sheet({ pet: z, up: 1, title: 'Hunt ' + petName(z), what: '<b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') fights <b>' + esc(petName(z)) + '</b> (⚡' + fmt(zp) + '). ' + (revised ? 'Win and the zombie is yours.' : 'Win and it is laid to rest.'),
             total: P.total, plans: P.plans, warns: [t[0] === 'bad' ? 'The zombie is stronger than ' + esc(petName(r)) + '. A stronger fighter has better odds.' : ''], done: function () { showZombie(z.id); } }); }); }; });
       rows.forEach(function (r) { petPic(box.querySelector('[data-fpic="' + r.id + '"]'), r, false); });
       var m = /** @type {HTMLButtonElement} */ ($('clHMore')); if (m) m.onclick = function () { m.disabled = true; page++; more(); };
@@ -224,7 +224,7 @@
         (last.more ? '<p><button type="button" class="btn ghost" id="clMMore">More Mythics</button></p>' : '');
       box.querySelectorAll('[data-meal]').forEach(function (/** @type {HTMLElement} */ b) { b.onclick = function () { var m = +b.getAttribute('data-meal'), r = rows.filter(function (x) { return x.id === m; })[0]; if (!r) return;
         askPlan({ kind: 'unleash', id: z.id, 'with': m }, function (P) {
-          sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats your Mythic <b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') and is cured forever. ' + esc(petName(r)) + ' leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
+          sheet({ pet: z, up: 1, title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats your Mythic <b>' + esc(petName(r)) + '</b> (⚡' + fmt(r.power) + ') and is cured forever. ' + esc(petName(r)) + ' leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
             warns: ['<b>' + esc(petName(r)) + '</b> will be eaten. Don\'t move, list, tokenize or send it on a quest for 6 blocks, or the unleash is called off: nothing is eaten and its XCPETS go back to your Pantry.', r.safe ? 'You marked it safe: naming it here wins over the mark.' : ''], done: function () { showZombie(z.id); } }); }); }; });
       rows.forEach(function (r) { petPic(box.querySelector('[data-mpic="' + r.id + '"]'), r, false); });
       var mm = /** @type {HTMLButtonElement} */ ($('clMMore')); if (mm) mm.onclick = function () { mm.disabled = true; page++; more(); };
@@ -367,7 +367,7 @@
       if (Math.abs((pv.power || 0) - m.power) > Math.max(2, m.power * 0.02)) warns.push('The newest block changed the numbers a little: it now rises with ⚡' + fmt(pv.power) + '.');
       if (cnt[3] > 0) warns.push('This uses ' + cnt[3] + ' Legendary pet' + (cnt[3] === 1 ? '' : 's') + ' from your discard pile. They are gone for good.');
       if (m.times >= G.cap - 0.01) { var less = preset(G, 'max'); if (less && less.reduce(function (a, b) { return a + b; }, 0) < m.n) warns.push('Fewer pets would already reach the top power. Press Max power for the smallest pick.'); }
-      sheet({ title: 'Raise ' + petName(G.grave), what: 'Offer <b>' + cnt.map(function (c, k) { return c ? c + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. It rises as your zombie with about <b>⚡' + fmt(pv.power) + '</b> (' + (pv.times || m.times).toFixed(2) + '×).',
+      sheet({ pet: G.grave, title: 'Raise ' + petName(G.grave), what: 'Offer <b>' + cnt.map(function (c, k) { return c ? c + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. It rises as your zombie with about <b>⚡' + fmt(pv.power) + '</b> (' + (pv.times || m.times).toFixed(2) + '×).',
         total: P.total, plans: P.plans, warns: warns, done: function () { cur.cnt = null; showGrave(id); } });
     });
   }
@@ -404,13 +404,13 @@
       '<p class="small muted">Gear offerings are on the <a href="' + CLASSIC + '">classic Cemetery</a> for now.</p>';
     petPic($('clZpic'), z, true);
     if (!Z.mine) { var hb = /** @type {HTMLButtonElement} */ ($('clHunt1')); if (hb) hb.onclick = function () { hb.disabled = true; huntPick(Z); }; return; }
-    if ($('clUnleash')) $('clUnleash').onclick = function () { askPlan({ kind: 'unleash', id: z.id }, function (P) { sheet({ title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats one of your ' + fmt(Z.unleash.edible) + ' Mythics, picked by the block hash, and is cured forever. The eaten Mythic leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
+    if ($('clUnleash')) $('clUnleash').onclick = function () { askPlan({ kind: 'unleash', id: z.id }, function (P) { sheet({ pet: z, up: 1, title: 'Unleash ' + petName(z), what: 'In 6 blocks <b>' + esc(petName(z)) + '</b> eats one of your ' + fmt(Z.unleash.edible) + ' Mythics, picked by the block hash, and is cured forever. The eaten Mythic leaves a violet grave you can raise as a Mythic zombie.', total: P.total, plans: P.plans,
       warns: ['One of your Mythics will be eaten, and you don\'t choose which.' + (Z.unleash.pick ? ' Use "Pick the Mythic it eats" to choose.' : ' Move or use any Mythic you want to keep first.')], done: function () { showZombie(z.id); } }); }); };
     var mp = /** @type {HTMLButtonElement} */ ($('clMealPick')); if (mp) mp.onclick = function () { mp.disabled = true; mealPick(Z); };
     root.querySelectorAll('[data-feed]').forEach(function (b) { b.onclick = function () { var k = +b.getAttribute('data-feed'), cnt = [0, 0, 0, 0]; cnt[k] = 1;
-      askPlan({ kind: 'zfeed', id: z.id, cnt: cnt.join('.') }, function (P) { sheet({ title: 'Feed ' + petName(z), what: 'Feed it <b>1 ' + TIERS[k] + '</b> from your discard pile (ripe first). Its hunger fills up again.', total: P.total, plans: P.plans, warns: [k === 3 ? 'This uses a Legendary pet. A Common fills the hunger just the same.' : ''], done: function () { showZombie(z.id); } }); }); }; });
+      askPlan({ kind: 'zfeed', id: z.id, cnt: cnt.join('.') }, function (P) { sheet({ pet: z, up: 1, title: 'Feed ' + petName(z), what: 'Feed it <b>1 ' + TIERS[k] + '</b> from your discard pile (ripe first). Its hunger fills up again.', total: P.total, plans: P.plans, warns: [k === 3 ? 'This uses a Legendary pet. A Common fills the hunger just the same.' : ''], done: function () { showZombie(z.id); } }); }); }; });
     if (H) haloStart(Z);
-    if ($('clRes')) $('clRes').onclick = function () { askPlan({ kind: 'resurrect', id: z.id }, function (P) { sheet({ title: 'Resurrect ' + petName(z), what: 'A <b>' + pct(res.chance || 0) + '</b> chance it lives again for good. A miss turns it to dust.', total: P.total, plans: P.plans, warns: [(res.chance || 0) < 0.3 ? 'The chance is low. Halo points raise it first.' : '', haloN() ? 'The ' + fmt(haloN()) + ' pet' + (haloN() === 1 ? '' : 's') + ' you picked for the halo ' + (haloN() === 1 ? 'is' : 'are') + ' not given yet, so ' + (haloN() === 1 ? 'it does' : 'they do') + ' not count in this try.' : '', haloWait(z.id).n ? 'Your last sacrifice is still on its way. Wait for it to land first, so its halo points count.' : ''], done: function () { showZombie(z.id); } }); }); };
+    if ($('clRes')) $('clRes').onclick = function () { askPlan({ kind: 'resurrect', id: z.id }, function (P) { sheet({ pet: z, up: 1, title: 'Resurrect ' + petName(z), what: 'A <b>' + pct(res.chance || 0) + '</b> chance it lives again for good. A miss turns it to dust.', total: P.total, plans: P.plans, warns: [(res.chance || 0) < 0.3 ? 'The chance is low. Halo points raise it first.' : '', haloN() ? 'The ' + fmt(haloN()) + ' pet' + (haloN() === 1 ? '' : 's') + ' you picked for the halo ' + (haloN() === 1 ? 'is' : 'are') + ' not given yet, so ' + (haloN() === 1 ? 'it does' : 'they do') + ' not count in this try.' : '', haloWait(z.id).n ? 'Your last sacrifice is still on its way. Wait for it to land first, so its halo points count.' : ''], done: function () { showZombie(z.id); } }); }); };
   }
   /* ---------- the halo (Dec 29 2026, Jake: "Adding halo points should be more fun") ----------
    * It was a slider and a line of text. Now: tap a rarity and that pet flies up as an angel and lights its share of the halo over the zombie
@@ -472,7 +472,7 @@
     $('clHFill').onclick = function () { var f = S.fill(have, P, gap); put(f); };
     $('clHUndo').onclick = function () { var h = hist.pop(); if (h) put(h, true); }; $('clHNone').onclick = function () { put([0, 0, 0, 0]); hist = []; show(); };
     $('clHaloGo').onclick = function () { var pick = cnt.slice(), n = S.count(pick), A = info(base).chance, B = info(points()).chance, p = points(); if (!n) return; askPlan({ kind: 'rpl', id: z.id, cnt: pick.join('.') }, function (R) {
-      sheet({ title: 'Light the halo of ' + petName(z), what: 'Give <b>' + pick.map(function (x, k) { return x ? x + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. Its chance to come back to life goes ' + pct(A) + ' → <b>' + pct(B) + '</b>.', total: R.total, plans: R.plans,
+      sheet({ pet: z, up: 1, title: 'Light the halo of ' + petName(z), what: 'Give <b>' + pick.map(function (x, k) { return x ? x + ' ' + TIERS[k] : ''; }).filter(Boolean).join(' + ') + '</b> from your discard pile. Its chance to come back to life goes ' + pct(A) + ' → <b>' + pct(B) + '</b>.', total: R.total, plans: R.plans,
         warns: [p < min ? 'It still needs ' + fmt(min - p) + ' more halo points before it can try.' : '', pick[3] ? 'This uses ' + pick[3] + ' Legendary pet' + (pick[3] === 1 ? '' : 's') + '. They are gone for good.' : ''], done: function () { if (cur) cur.halo = null; showZombie(z.id); } }); }); };
   }
   /* ---------- routing + new blocks ---------- */
