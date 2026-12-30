@@ -1,0 +1,18 @@
+{
+  "_why": "Open PRs that may sit on purpose (tools/pr-watch.js, Dec 30 2026). Any other open PR, draft or not, with nothing new on it for 2 days goes on the one stale-prs issue and Jake's phone gets one alert for it. 'until' (YYYY-MM-DD, at most 14 days after 'since') is when the hold runs out and the PR is flagged again, so a waiting decision is asked again instead of forgotten. Remove an entry when its PR merges or closes.",
+  "555": {
+    "since": "2026-12-30",
+    "until": "2027-01-13",
+    "why": "Eternal War: Jake Dec 6 2026, launches only after everything else is completely finished"
+  },
+  "575": {
+    "since": "2026-12-30",
+    "until": "2027-01-03",
+    "why": "Season 2-4 looks: waits on Jake's yes on the looks; Season 2 starts at block 983,090 (about Jan 3)"
+  },
+  "541": {
+    "since": "2026-12-30",
+    "until": "2027-01-06",
+    "why": "Meat Zombie: waits on Jake's answer to the Dec 5 numbers card; then the Grinder button, Guide text and a rules gate"
+  }
+}
