@@ -113,7 +113,12 @@ const cpMemo = new WeakMap();
 function capture(ctx, w, seen, tip) {
   const enc = ctx.wsEncode(w), keys = [];
   for (const k in seen) if (Object.prototype.hasOwnProperty.call(seen, k)) keys.push(k);
-  const out = { w: wsDecode(enc.root, enc.parts), seen: keys, dexPos: w._dexPos || 0, grand: w._grand ? 1 : 0, tip: tip };
+  /* Dec 30 2026 (resume-equiv-tip red on CI at 982,220, 982,231 and 982,239): a world resumed from an era checkpoint was read with v8 in
+   * Node, not in the rules' own context, so to the page encoder (wsPlain: Object.prototype of ITS context) none of it was a plain object and
+   * wsEncode handed back the live world itself. The tip's closing steps (tie a token, give its Holo foil dated at the tip) then changed the
+   * "saved" copy, and a resume from it dated the foil one block early. Such a world is copied with v8 instead. */
+  let W = wsDecode(enc.root, enc.parts); if (W === w || (W && W.pets === w.pets)) W = require('v8').deserialize(require('v8').serialize(w));
+  const out = { w: W, seen: keys, dexPos: w._dexPos || 0, grand: w._grand ? 1 : 0, tip: tip };
   enc.root = null; enc.parts = null; return out;
 }
 /* Dec 10 2026 (PR 665: resume-equiv-live 433 s on main, killed at 600 s twice on a slower PR runner): the plain reference replay and
