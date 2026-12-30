@@ -35,8 +35,10 @@ const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: ('d' + tx).padStar
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const logOf = (w, r) => w.log.filter(x => x.tx === r.tx_hash && !(x.kind === 'pantry')).pop();
-V._setPartyQuestActivation(null);
+/* the shared checkpoint first (the rule has been live since 978,830, so switching it off for the past gave this test its own replay of every block since,
+ * 600 s on a slow CI machine Dec 28 2026), then the rule goes off for the test's own blocks */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setPartyQuestActivation(null);
 /* Dec 6 2026: the scenario pins its own price state. Inside a Fire Sale's grace the replay takes the sale price, so the party burn
  * underpaid by half a pet was accepted and twelve Mythics set off ('underpaid: the replay refuses it' went red); a halving at tip + 1
  * moves the prices the same way. T0 = LP.calm: no sale, grace or halving from T0 to T0 + 8; the world is replayed to T0 and the burns
@@ -83,6 +85,15 @@ ok(qs && qp && qs.end === qp.end && qs.free === qp.free && wSolo.byId[pick[0]].n
 const home = nb + V.QUESTS[CODE].len, wHome = run([rOn], home + 1), back = wHome.log.filter(x => x.kind === 'quest' && x.block === home && /came home/.test(x.msg) && pick.some(id => x.msg.indexOf('#' + id + ' ') === 0));
 ok(back.length === 12, 'all twelve come home at block ' + home + ' (' + back.length + ' homecomings)');
 ok(new Set(back.map(x => x.msg.replace(/^#\d+ /, ''))).size >= 1 && pick.every(id => !wHome.byId[id].quest || wHome.byId[id].quest.start !== nb), 'each homecoming is rolled for its own pet and the quest is over');
+/* Dec 7 2026: the block a Mythic comes home, the replay brings it home first and its Nap Time refuses a quest burn landing in that block.
+ * The check before signing must see it too (it used to pass: no longer away, no Nap Time yet; questNap counts a due homecoming since PR 617), for a solo quest and for a party. */
+{ const wEve = run([rOn], home - 1), solo2 = { tag: 'pet:quest:' + pick[0] + ':' + CODE.toUpperCase(), amount: V.questPlan(pick[0], CODE, wEve, home).amount };
+  const whyS = V.sendBlock(wEve, solo2, home - 1, { me: who }) || '';
+  ok(/Nap Time until block|naps until block/.test(whyS), 'a solo quest for a Mythic coming home at the burn\'s block is refused before signing (' + whyS.slice(0, 120) + ')');
+  const wNap = run([rOn, row(who, solo2.tag, home, solo2.amount)], home + 1), eNap = wNap.log.filter(x => x.block === home && x.kind === 'rejected' && /Nap Time/.test(x.msg)).pop();
+  ok(!!eNap, 'and the replay really refuses that burn (' + (eNap && eNap.msg.slice(0, 90)) + ')');
+  const pp = V.questPartyPlans(wEve, who, CODE, pick, home), whyP = pp && pp[0] ? V.sendBlock(wEve, pp[0], home - 1, { me: who }) || '' : 'no plan (the planner left them out)';
+  ok(!pp || !pp[0] || /Nap Time until block|naps until block/.test(whyP), 'a party quest naming Mythics coming home at the burn\'s block is refused before signing (' + whyP.slice(0, 120) + ')'); }
 
 /* 4. refused = no pet sets off */
 const nobody = w => pick.every(id => !(w.byId[id].quest && w.byId[id].quest.start === nb));

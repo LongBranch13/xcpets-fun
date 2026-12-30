@@ -48,6 +48,14 @@ function rig(me, answers, store) {
   ok(r.log.full === 0 && r.log.asks === 8, 'big: still waiting after 5 more tries, never the full load');
   r.ctx.V2Split.prepare = cb => { r.log.asks++; cb({ tip: 1, _pages: { n: 40000, pages: 50, got: 1 } }); };
   r.ctx.step(); ok(r.log.view === 1 && !r.els.v2bigwait && r.log.full === 0, 'big: server back paints the published world and the bar goes'); }
+// the bar says what this device could not load (never 'the server is down') and the miss is reported once
+{ const store = { 'xcpets-v2-bigwallet': JSON.stringify({ [BIGADDR]: 30271 }) }, sent = [];
+  const r = rig(BIGADDR, [], store); r.ctx.xcErr = (w, e) => sent.push(w + ': ' + e.message); r.ctx.Error = Error;
+  r.ctx.V2Split.why = () => ({ step: 'summary', why: 'timeout', copy: 'latest network' });
+  r.ctx.prepareOrWait(() => {}); for (let i = 0; i < 5; i++) r.ctx.step();
+  const t = r.els.v2bigwait.textContent;
+  ok(/This device can't reach/.test(t) && /Code: summary timeout \/ copy latest network/.test(t) && !/isn't answering/.test(t), 'big: the bar says what failed on this device');
+  ok(sent.length === 1 && sent[0] === 'world-wait: summary timeout, copy: latest network', 'a load that failed three times is reported once'); }
 // big wallet: the button still allows the slow load, once
 { const store = { 'xcpets-v2-bigwallet': JSON.stringify({ [BIGADDR]: 30271 }) };
   const r = rig(BIGADDR, [], store); r.ctx.prepareOrWait(() => {}); r.ctx.step(); r.ctx.step();

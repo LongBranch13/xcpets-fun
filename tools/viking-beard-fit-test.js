@@ -46,11 +46,13 @@ for (const b of ['dodo', 'snibby', 'sarutobi', 'mumu', 'wizard']) { let same = t
   ok(same, b + ': keeps the rules\' Viking beard'); }
 /* 6: drawn-sprite bodies (Jake: "Santa, Lord Kek, FUNTRUMP, Groyper, Snowman and others still don't fit"): fitted from the sprite's face map
  * (species-registry sprite.faceKeys): a ginger beard, the rules' wedge gone, no eye pixel touched, the mouth left showing */
+/* roots = the body alone, so no Viking helmet joins in: with one, V2Render makes room by moving the face down (tools/hybrid-headroom-test.js checks that) and the sprite grid's eye rows no longer match */
+const bareArt = (b, parts) => { const a = art(b, parts); a.hybrid.roots = [b]; return a; };
 const SPR = ['kek', 'funtrump', 'homer', 'djpepe', 'rabbit', 'groyper', 'santa', 'snowman', 'aspie', 'softreindeer', 'minerat'];
 for (const b of SPR) { let worst = 1e9, eyeHit = 0, st0 = 0;
   for (let s = 1; s <= 5; s++) { const F = R._spriteFace(b, s, 0); if (!F || !F.mouth.length) continue; st0++;
-    const W = R.framesWith(art(b, VB), s, [], [])[0].data, N = R.framesWith(art(b, []), s, [], [])[0].data, Rw = V.hybridFrames(art(b, VB), { stage: s })[0].data; let g = 0;
-    const Kd = R.framesWith(Object.assign(art(b, []), { bgColor: '#ff00ff' }), s, [], [])[0].data, isBg = j => Kd[j * 4] === 255 && Kd[j * 4 + 1] === 0 && Kd[j * 4 + 2] === 255;
+    const W = R.framesWith(bareArt(b, VB), s, [], [])[0].data, N = R.framesWith(bareArt(b, []), s, [], [])[0].data, Rw = V.hybridFrames(bareArt(b, VB), { stage: s })[0].data; let g = 0;
+    const Kd = R.framesWith(Object.assign(bareArt(b, []), { bgColor: '#ff00ff' }), s, [], [])[0].data, isBg = j => Kd[j * 4] === 255 && Kd[j * 4 + 1] === 0 && Kd[j * 4 + 2] === 255;
     let dy = 0, bs = -1; for (let d = 0; d <= 2; d++) { let sc = 0; Object.keys(F.sil).forEach(q => { const j = +q + d * 32; if (j < 1024 && !isBg(j)) sc++; }); if (sc > bs) { bs = sc; dy = d; } } /* where the frame sits against the sprite grid (frame fit) */
     for (let j = 0; j < 1024; j++) { if (rgb(W, j) === rgb(N, j)) continue; if (BEARD.has(rgb(W, j))) g++; if (F.eye[j - dy * 32]) eyeHit++; }
     worst = Math.min(worst, g); }

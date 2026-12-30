@@ -12,7 +12,7 @@ const sc = f => S.scope(Array.isArray(f) ? f : [f]);
 for (const f of ['js/v2-rules.js', 'rjs/chain.js', 'js/v2-wallet.js', 'js/v2-chain.js', 'js/v2-sales.js', 'js/handoff.js', 'js/v2.js', 'js/v2-split.js',
   'js/v2-verify-worker.js', 'tools/lib/fork-replay.js', 'tools/run-tests', 'tools/fixtures/known-failures.txt', '.github/workflows/tests.yml',
   'package.json', 'tools/ci-scope.js']) {
-  const r = sc(f); ok(r.mode === 'all' && r.tests.length === all.length, f + ' runs everything');
+  const r = sc(f); ok(r.mode === 'all' && r.tests.length + r.skip.length === all.length, f + ' runs everything (but the held tests, tools/fixtures/held-tests.json)');
 }
 { const r = sc('weird/thing.bin'); ok(r.mode === 'all', 'a file it can\'t place runs everything (' + r.why[0] + ')'); }
 { const r = sc([]); ok(r.mode === 'all', 'no changed files (git failed?) runs everything'); }

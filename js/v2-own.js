@@ -131,6 +131,18 @@
   function questState(p, b) { var R = root.V2Rules; if (!p || !R || !R.questAway) return {}; var q = R.questAway(p, b) ? p.quest : null, Q = q && R.QUESTS && R.QUESTS[q.code];
     return { away: q ? { code: q.code, name: Q ? Q.name : q.code, start: q.start, end: q.end, left: q.end - b, free: !!q.free } : null, napUntil: R.questNapUntil ? R.questNapUntil(p, b) : (R.questNap && R.questNap(p, b) ? p.napUntil : null),
       freeQuest: !!(p.freeQuest && !(p.questHist && p.questHist.length) && !q) }; }
-  var api = root.V2Own = { pileTouched: pileTouched, kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
+  /* DAY-START PANTRY (Dec 29 2026, found by feed-kind-test on PR 757 at block 982,205): at a game day's first block the Pantry feeds its lists
+   * BEFORE any burn of that block (the rules' pantrySweep), but a page's world is swept only to its tip. So for that one block every feed
+   * button (Feed my list now, Feed all, Daily chores, Feed selected) offered listed pets the Pantry was about to feed, and the check before
+   * signing (it sweeps first: V2Rules.sweptView) refused the burn. dayView(w, me, nb) = the world as a burn landing at nb sees it (that same
+   * swept view; the world itself when nb starts no game day or the sweeps change nothing). pantryFed(w, me, nb) = { id: 1 } for each of me's
+   * pets the Pantry feeds at nb. Both kept per world and block (memo). */
+  var NONE = {};
+  function dayView(w, me, nb) { var R = root.V2Rules; if (!w || !me || nb == null || !R || !R.sweptView || !R.day || !R.dayStart || R.dayStart(R.day(nb)) !== nb || (R.pantryOn && !R.pantryOn(nb))) return w;
+    return memo(w, me, 'dayView|' + nb, function () { try { return R.sweptView(w, { amount: 1 }, nb - 1, { me: me }) || w; } catch (e) { return w; } }); }
+  function pantryFed(w, me, nb) { var W = dayView(w, me, nb); if (W === w) return NONE;
+    return memo(w, me, 'pantryFed|' + nb, function () { var o = {}, L = W.pantryLog || [], i, r, add = function (id) { o[id] = 1; };
+      for (i = L.length - 1; i >= 0; i--) { r = L[i]; if (!r || r.block < nb) break; if (r.block === nb && r.owner === me) { (r.petIds || []).forEach(add); (r.saved || []).forEach(add); } } return o; }); }
+  var api = root.V2Own = { dayView: dayView, pantryFed: pantryFed, pileTouched: pileTouched, kept: kept, questState: questState, touch: touch, eatOpts: eatOpts, memo: memo, spinsLeft: spinsLeft, stamp: stamp, ownerPets: ownerPets, living: living, isLiving: isLiving, isZ: isZ, canEat: canEat, discarded: discarded, onChain: onChain, pendingHd: pendingHd, pileOrder: pileOrder, pileIds: pileIds, pileVer: pileVer, inPile: inPile, discardSet: discardSet, pileList: pileList, atRisk: atRisk, riskList: riskList, starving: starving };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; api.V2Own = api; } /* require(..).V2Own as before; node tools can require it (v2-habits under node) */
 })(typeof self !== 'undefined' ? self : this);

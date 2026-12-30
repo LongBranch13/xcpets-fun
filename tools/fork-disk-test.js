@@ -34,7 +34,15 @@ ok(wb === full && files().length === 1, 'second process: same key, reads the che
 const k = (ctx, o) => ctx.__forkDisk.key(rows, Object.assign({}, boot.hashes), Object.assign({ tip, live: 1, dex: boot.dex, _forkSave: true }, o || {}), ctx.__forkGates ? ctx.__forkGates() : null);
 const c = FR.load(); const k0 = k(c);
 ok(Array.isArray(c.__forkGates()) && c.__forkGates().length > 100, 'the key reads every ACTIVATE_* gate (' + c.__forkGates().length + ')');
-c.V2Rules._setWelcomeActivation(tip + 5); ok(k(c) !== k0, 'moving a gate changes the key');
+/* a gate that is off in the rules file and only compared with blocks (pure, checks for null): Dec 20 2026, era checkpoints */
+const GI = c.__forkGates().findIndex((v, i) => v === null && c.__forkDisk.pure[i] && c.__forkDisk.nullSafe[i]);
+c.__forkSetGate(GI, tip - 5); ok(GI >= 0 && k(c) !== k0, 'moving a gate to a block at or below the tip changes the key');
+c.__forkSetGate(GI, tip + 5); const kUp = k(c); c.__forkSetGate(GI, null);
+ok(kUp === k(c) && kUp === k0, 'a gate above the tip, or off, reads as off: the key stays (' + c.__forkDisk.gateNames[GI] + ')');
+const WI = c.__forkDisk.gateNames.indexOf('ACTIVATE_WAR_BLOCK'); c.__forkSetGate(WI, tip + 5); const kW = k(c); c.__forkSetGate(WI, c.__forkDefault[WI]);
+ok(WI >= 0 && kW !== k0 && k(c) === k0, 'a gate whose rules act while it is set (the war: warSweep, War-borns) keeps its exact value in the key');
+const sorted = c.__forkDisk.key(rows, boot.hashes, { tip, live: 1, dex: boot.dex, _forkSave: true }, c.__forkGates()), shuffled = c.__forkDisk.key(rows.slice().reverse(), boot.hashes, { tip, live: 1, dex: boot.dex, _forkSave: true }, c.__forkGates());
+ok(sorted === shuffled, 'the same burns in another order give the same key (the rules sort them by block and tx_index)');
 ok(k(c, { tip: tip + 1 }) !== k0, 'another tip changes the key');
 ok(k(c, { _beforeTail: function () {} }) === null && k(c, { _forkUse: 1 }) === null, 'other replay options never use the disk');
 fs.rmSync(dir, { recursive: true, force: true });

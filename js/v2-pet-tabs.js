@@ -65,7 +65,7 @@
     var pn = el.closest && el.closest('.pt-pane'); if (!pn) return; jumped = true; select(pn.id.replace('ptPane-', '')); setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 50); }
   /* the dock: the page's own Feed link when it is live, else Quests for a Mythic, else Battle; plus Share. */
   function feedLink() { var a = d.querySelector('#petActs a[href*="#act-feed-"]'); return a && !a.classList.contains('disabled') ? a : null; }
-  function paintDock() { if (!window.matchMedia || !matchMedia('(max-width:640px)').matches) { if (dock) dock.hidden = true; d.body.classList.remove('pt-docked'); return; }
+  function paintDock() { if (!bar) return; /* a phone turned or resized before the tabs were built (page errors, a few a day) */ if (!window.matchMedia || !matchMedia('(max-width:640px)').matches) { if (dock) dock.hidden = true; d.body.classList.remove('pt-docked'); return; }
     if (!dock) { dock = d.createElement('div'); dock.id = 'ptDock'; dock.setAttribute('data-dock', ''); dock.setAttribute('role', 'toolbar'); dock.setAttribute('aria-label', 'Pet actions'); d.body.appendChild(dock);
       dock.onclick = function (e) { var b = e.target.closest && e.target.closest('button[data-do]'); if (!b || b.getAttribute('aria-disabled') === 'true') return; var k = b.getAttribute('data-do');
         if (k === 'feed') { var f = feedLink(); if (f) f.click(); } else if (k === 'quests') { select('quests'); bar.scrollIntoView({ block: 'start', behavior: 'smooth' }); }

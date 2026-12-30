@@ -115,7 +115,18 @@ function opaque(f) {
 }
 function testFiles() { return fs.readdirSync(T).filter(f => /-test\.js$/.test(f)).sort().map(f => 'tools/' + f); }
 
+/* held tests (tools/fixtures/held-tests.json, Dec 20 2026): a feature still being built and not launched. A pull request runs them only
+ * when it changes one of their files; every other PR leaves them out, also when it runs everything (skip list for run-tests). */
+function held() { try { const h = JSON.parse(fs.readFileSync(path.join(T, 'fixtures', 'held-tests.json'), 'utf8')); delete h._doc; return h; } catch (e) { return {}; } }
+function heldSkip(changed) { const H = held(); return Object.keys(H).filter(t => !changed.some(f => f === 'tools/' + t || (H[t].files || []).includes(f))); }
 function scope(changed, opts) {
+  const r = scope0(changed, opts), skip = changed.length ? heldSkip(changed) : [];
+  r.tests = r.tests.filter(t => !skip.includes(t)); r.skip = skip;
+  const H = held(); Object.keys(H).forEach(t => { if (!skip.includes(t) && changed.length && !r.tests.includes(t)) { r.tests.push(t); r.why.push(t + ': held, and this change touches its files'); } });
+  if (skip.length) r.why.push('held (not launched, tools/fixtures/held-tests.json): ' + skip.join(', '));
+  return r;
+}
+function scope0(changed, opts) {
   opts = opts || {};
   const tests = testFiles(), why = [];
   if (!changed.length) return { mode: 'all', tests: tests.map(t => path.basename(t)), why: ['no changed files found: run everything'] };
@@ -147,7 +158,7 @@ function parts(list, timesFile) {
   const sec = list.reduce((s, f) => s + (ct[f] || med), 0) / 4; /* --jobs 4 */
   return { seconds: Math.round(sec), parts: sec <= 15 * 60 ? 1 : sec <= 30 * 60 ? 2 : 3 };
 }
-module.exports = { scope, parts, reach, edges, opaque, ALL };
+module.exports = { scope, parts, reach, edges, opaque, ALL, held, heldSkip };
 
 if (require.main === module) {
   const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };

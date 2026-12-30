@@ -119,7 +119,9 @@
    * replaced by table entry i (the same object everywhere it was referenced). Any gap or mismatch -> null = a normal replay. */
   function opened(w) {
     if (w && window.XcpArt && window.PetCore && (w._owners || w._hashes)) {
-      try { XcpArt.restore(w, PetCore, { ftLook: window.V2Rules && V2Rules.ftLookOfTier ? function (t) { return V2Rules.ftLookOfTier(t); } : null }); } catch (e) {}
+      /* in slices (Dec 26 2026): every pet's art in one go froze the page 4.5 s on a fast computer. A world whose art can't be rebuilt is
+       * still shown, as before (petFrames draws a pet without art as an egg). */
+      return XcpArt.restoreSoon(w, PetCore, { ftLook: window.V2Rules && V2Rules.ftLookOfTier ? function (t) { return V2Rules.ftLookOfTier(t); } : null }).then(null, function (e) { if (typeof xcErr === 'function') xcErr('chain.openSaved', e); return w; });
     }
     return w;
   }
@@ -416,13 +418,24 @@
    * the world, so every check before signing forgot it for that gap. A burn counts as landed only once the shown world holds its block;
    * until then it stays on this list ('landing'). */
   function rowTag(t) { if (typeof t === 'string' && /^([0-9a-f]{2})+$/i.test(t)) { try { return decodeURIComponent(t.replace(/(..)/g, '%$1')); } catch (er) { } } return t; }
-  function myPending(me) { me = me || ME; var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
+  function readPending(me) { var conf = confirmedSet(), out = [], seen = {}, T = lastW && lastW.tip > 0 ? lastW.tip : Infinity;
     var rp = {}; try { if (window.V2Wallet && window.V2Wallet.replacedSet) rp = window.V2Wallet.replacedSet(); if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status === 'replaced') rp[t.txid] = 1; }); } catch (e0) { } /* a sped-up burn's stuck copy (or one being sped up) is not a second burn */
     function add(tx, tag, at, from) { if (!tag || !tx || seen[tx] || rp[tx] || (conf[tx] && conf[tx] <= T)) return; seen[tx] = 1; out.push({ tx: tx, tag: String(tag), at: at || null, from: from }); }
     try { if (window.V2Wallet && window.V2Wallet.tracker) window.V2Wallet.tracker.list().forEach(function (t) { if (t && t.status !== 'replaced' && (t.status !== 'confirmed' || t.block > T) && (!t.from || !me || t.from === me)) add(t.txid, t.tag, t.at, 'tracker'); }); /* wallet audit (Dec 3 2026): the tracker is shared by every wallet used in this browser; an entry names its signer (from), so another wallet's burns never count as this one's */ } catch (e) { } /* confirmed on Bitcoin but above the shown world: still landing */
     (S.mempool || []).forEach(function (x) { if (x && me && x.source === me) add(x.tx_hash, x.tag, x.at, 'mempool'); });
     if (me && T < Infinity) { var r = S.rows || []; for (var i = 0; i < r.length && r[i] && r[i].block_index > T; i++) if (r[i].source === me && String(r[i].status || 'valid') === 'valid') add(r[i].tx_hash, rowTag(r[i].tag), null, 'landing'); } /* rows come newest first */
     return out; }
+  /* Dec 28 2026 (players' breed.html froze 4-5 s on a pick; the freeze report named the dock): this list is asked once per pet by some screens, and
+   * every ask read the wallet's whole sent-burn list again (it keeps confirmed burns, so it grows with every burn: 1,600 burns = 3.8 s a pick on
+   * a fast computer, 0.1 s for a wallet that never sent one, which is what every test wallet was). The answer is kept while everything it is made
+   * of is the same: the stored sent list (its text), sped-up burns, the mempool rows, the confirmed rows, the shown block. A list kept in memory
+   * only (browser storage full) is always read again. Callers get their own copy. */
+  var pendC = null;
+  function myPending(me) { me = me || ME; var VW = window.V2Wallet, tr = VW && VW.tracker, tx = tr ? (tr.text ? tr.text() : null) : '', rp = '';
+    try { if (VW && VW.replacedSet) rp = Object.keys(VW.replacedSet()).join(','); } catch (e) { tx = null; }
+    var mp = S.mempool || null, r = S.rows || null, k = [me, rp, mp ? mp.length : -1, r ? r.length : -1, lastW && lastW.tip > 0 ? lastW.tip : 0].join('|'), c = pendC;
+    if (!(tx != null && c && c.k === k && c.tx === tx && c.mp === mp && c.r === r)) { c = { k: k, tx: tx, mp: mp, r: r, out: readPending(me) }; pendC = tx == null ? null : c; }
+    return c.out.map(function (e) { return { tx: e.tx, tag: e.tag, at: e.at, from: e.from }; }); }
   /* nav-cache-1102: the background re-read asks only for what is new. Burns come newest first, 1,000 a page (3,017 burns = 4 pages). When the
    * burns shown came from a FULL read (all pages) less than 30 min ago (S.fullAt: this tab's read, the saved copy's, or api/boot.json's CI read),
    * only page 1 is read; it is the same request the page head already started. mergeRows keeps the rows of page 1 above block baseTip - 6 (new
@@ -784,18 +797,28 @@
         if (done) return;
         if (view) { done = true; hideWait(); noteBig(view); return bootFromView(view, then); }
         tries++;
-        if (tries <= 2) { if (st0) st0.textContent = 'The game server is slow, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
+        if (tries === 3) noteMissed();
+        if (tries <= 2) { if (st0) st0.textContent = 'Still loading your pets, asking again…'; return setTimeout(go, tries === 1 ? 3000 : 10000); }
         if (!isBig(ME)) { done = true; return bootChain(then); }
         showWait(); setTimeout(go, 30000);
       });
     }
     function slow() { if (done) return; done = true; hideWait(); bootChain(then); }
+    function why() { try { return (V2Split.why && V2Split.why()) || null; } catch (e) { return null; } }
+    /* Dec 21 2026: this bar blamed the server on every failure and told nobody. It now says what this device could not load, and the page
+     * reports it (page-error list + phone alert, hatchbot/page-alert.js 'world-wait'). */
+    function noteMissed() { var w = why(); try { if (typeof xcErr === 'function') xcErr('world-wait', new Error(w ? w.step + ' ' + w.why + (w.copy ? ', copy: ' + w.copy : '') : 'unknown')); } catch (e) {} }
+    function waitText() {
+      var w = why(), net = !w || /^(network|timeout|cut)$/.test(w.why);
+      return (net ? 'This device can\'t reach the game server right now. If other sites work, a VPN, antivirus, ad blocker or your network may be blocking it. ' : 'Your pets didn\'t load right now. Nothing is lost. ') +
+        'Your wallet is big, so this page tries again every 30 seconds instead of rebuilding the whole game here, which can freeze the page. ' + (w ? '(Code: ' + w.step + ' ' + w.why + (w.copy ? ' / copy ' + w.copy : '') + ') ' : '');
+    }
     function showWait() {
-      if (st0) st0.textContent = 'Waiting for the game server…';
-      var b = document.getElementById('v2bigwait'); if (b) return;
+      if (st0) st0.textContent = 'Waiting for your pets…';
+      var b = document.getElementById('v2bigwait'); if (b) { if (b.firstChild) b.firstChild.nodeValue = waitText(); return; }
       b = document.createElement('div'); b.id = 'v2bigwait';
       b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(92vw,520px);background:#1b1430;color:#fff;border:2px solid #ffc93c;border-radius:12px;padding:10px 14px;font:14px/1.35 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
-      b.textContent = 'The game server isn\'t answering right now. Your wallet is big, so this page waits for it (it tries again every 30 seconds) instead of rebuilding the whole game here, which can freeze the page. ';
+      b.textContent = waitText();
       var a = document.createElement('button'); a.type = 'button'; a.textContent = 'Load it all here anyway (slow)';
       a.style.cssText = 'margin-left:6px;background:none;border:1px solid #ffc93c;color:#ffc93c;border-radius:8px;padding:3px 8px;cursor:pointer;font:inherit';
       a.onclick = slow; b.appendChild(a); (document.body || document.documentElement).appendChild(b);

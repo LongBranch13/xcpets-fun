@@ -15,7 +15,7 @@ let pass = 0, fail = 0; const ok = (c, m, extra) => { if (c) pass++; else fail++
 
 /* 1. guard */
 const pages = fs.readdirSync(ROOT).filter(f => /\.html$/.test(f) && /js\/v2-dock\.js/.test(rd(f)));
-const miss = pages.filter(f => !/<script src="js\/xc-more\.js\?v=0000000000"/.test(rd(f)));
+const miss = pages.filter(f => !/<script src="\/?js\/xc-more\.js\?v=0000000000"/.test(rd(f)));
 ok(pages.length > 20 && !miss.length, 'every game page (' + pages.length + ') loads js/xc-more.js', miss.join(', '));
 
 function chromium() { for (const m of [process.env.PW, 'playwright-core', 'playwright']) { if (!m) continue; try { return require(m).chromium; } catch (e) { } } return null; }

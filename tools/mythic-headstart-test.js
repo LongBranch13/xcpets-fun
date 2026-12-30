@@ -121,9 +121,12 @@ if (FULL) { const boot = JSON.parse(fs.readFileSync(path.join(ROOT, 'api', 'boot
     pets: w.pets.map(p => [p.id, p.owner, !!p.dead, p.stage, p.care, p.deathBlock, p.released || null, p.zombie ? [p.zombie.by, p.zombie.raisedAt, p.zombie.end ? p.zombie.end.kind : null] : null, p.mgDead ? [p.mgDead.block, p.mgDead.owner, p.mgDead.over || null] : null]),
     log: w.log.map(e => [e.block, e.tx, e.kind, e.msg, e.petId || null])
   })).digest('hex');
-  function play(hs) { const c = L.load(), V = c.V2Rules; if (hs !== undefined) V._setMythicHeadstartActivation(hs);
+  /* Dec 20 2026 (this file hit 600 s on CI Dec 18-19): the rule on = the run's shared default checkpoint (_forkSave, built once for every
+   * test); the rule off = one replay of its own (fork-replay starts it from the newest era below the gate, when there is one) */
+  const FR = require('./lib/fork-replay');
+  function play(hs) { const c = FR.load(), V = c.V2Rules; if (hs !== undefined) V._setMythicHeadstartActivation(hs);
     const Hsh = Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {});
-    return V.replay(boot.rows, Hsh, [], { tip: boot.tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex || undefined }); }
+    return V.replay(boot.rows, Hsh, [], Object.assign({ tip: boot.tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex || undefined }, hs === undefined ? { _forkSave: true } : {})); }
   const line = w => saboTx ? w.log.find(e => e.tx === saboTx.tx_hash) : null;
   /* one world at a time (Dec 6 2026): each is ~570 MB, and holding both while the second replayed slowed this file to 561 s on CI */
   const take = w => ({ sig: sig(w), line: line(w), p: w.byId[1765] }); /* fixture-ok: Sabo #1765 is history at block 975,499 and the dead-pet rule spares it */

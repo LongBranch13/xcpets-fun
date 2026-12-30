@@ -85,11 +85,13 @@
     if (!shown(el) || el.disabled || deco(el)) return;
     var r = el.getBoundingClientRect(), fx = fixedRoot(el), sy = scrollerY(el);
     /* clipped by an ancestor's overflow (not a scroller) */
-    for (var e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+    for (var e = el.parentElement, rr = r; e && e !== document.body; e = e.parentElement) {
       var cs = getComputedStyle(e); if (!/(hidden|clip)/.test(cs.overflow + cs.overflowX + cs.overflowY)) continue;
-      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) continue;
+      /* a scroller: the player scrolls the control into its box, so from here up only the scroller's own box must stay visible
+       * (Dec 22 2026: Spam City's sales ticker, a scrolling rail inside an overflow:hidden strip, was flagged for its far-right items) */
+      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX)) { rr = e.getBoundingClientRect(); continue; }
       var pr = e.getBoundingClientRect();
-      if (r.bottom > pr.bottom + 4 && r.top > pr.bottom - 4 || r.right > pr.right + 4 && r.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
+      if (rr.bottom > pr.bottom + 4 && rr.top > pr.bottom - 4 || rr.right > pr.right + 4 && rr.left > pr.right - 4) { add('control-cut-off', el, 'hidden outside ' + name(e)); return; }
       break;
     }
     if (fx && !sy) {

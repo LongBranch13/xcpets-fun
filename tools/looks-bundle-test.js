@@ -5,13 +5,14 @@
  *  2. The real chain replayed twice to the same block: gates off, and gates moved back to 977,990. LOOKS ONLY: every pet has the same id, owner,
  *     species, tier, stats, care, stage and life in both worlds, and the log has the same rows. The only differences are art.shiny on Legendaries
  *     born from the gate (about 1 in 200 of them) and rareHatch { origin: 'mutation' } on babies bred from the gate (about 1 in 25).
+ *  replay-budget: 2 (gates off builds the shared eras when this file runs first; gates on starts from the 977,500 era, ~1,100 blocks)
  *  node tools/feed-pull.js && node --max-old-space-size=9000 tools/looks-bundle-test.js */
 'use strict';
 const fs = require('fs'), path = require('path');
 const { load } = require('./lib/fork-replay');
 const ROOT = path.resolve(__dirname, '..');
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
-const ctx = load({ disk: false }), V = ctx.V2Rules;
+const ctx = load(), V = ctx.V2Rules; /* Dec 20 2026: on-disk eras: each world starts from the newest era before the block its gates change (was two replays from the first burn) */
 const G0 = V.shinyGate();
 ok(Number.isInteger(G0) && G0 > 978637 && V.breedMutantGate() === G0, 'both gates in the code at ' + G0 + ' (after the tip when written)');
 ok(V.SHINY_ODDS === 200 && V.BREED_MUTANT_ODDS === 25, 'odds: Shiny 1 in 200 Legendaries, mutant 1 in 25 breeds');

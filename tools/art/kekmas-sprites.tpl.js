@@ -9,10 +9,11 @@
  * TOP BURNER 1 OF 1s (Jake Dec 2 2026, a thank-you to the #1 burner, from Jake's own concept art tools/art/ref/burner-ones-ref.png): Abominable Snowman (yeti),
  *   Sasquatch, Grey Pepe (greypepe), Chupacabra, Starman live here too, same API, drawn by tools/art/burner-ones-gen.py (which runs after
  *   kekmas-sprite-gen.py and writes this file); their eggs are gift eggs with a gold ribbon instead of the Frozen Egg.
- * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite, ChupacabraSprite, StarmanSprite
- *   (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe, chupacabra, starman }. */
+ * JAKE'S OWN 1 OF 1s (Dec 27 2026): LongBranch (longbranch) and All Seeing Eye (alleye), same script and API; D.lid = the eyelid's key on the blink frame.
+ * Globals: SantaSprite, SnowmanSprite, SoftReindeerSprite, MineRatSprite, YetiSprite, SasquatchSprite, GreyPepeSprite, ChupacabraSprite, StarmanSprite, LongBranchSprite, AllEyeSprite
+ *   (one per species-registry entry) and KekmasSprites { santa, snowman, softreindeer, minerat, yeti, sasquatch, greypepe, chupacabra, starman, longbranch, alleye }. */
 (function (root, factory) { var o = factory(); if (typeof module === 'object' && module.exports) module.exports = o;
-  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; root.YetiSprite = o.yeti; root.SasquatchSprite = o.sasquatch; root.GreyPepeSprite = o.greypepe; root.ChupacabraSprite = o.chupacabra; root.StarmanSprite = o.starman; } })(this, function () {
+  else { root.KekmasSprites = o; root.SantaSprite = o.santa; root.SnowmanSprite = o.snowman; root.SoftReindeerSprite = o.softreindeer; root.MineRatSprite = o.minerat; root.YetiSprite = o.yeti; root.SasquatchSprite = o.sasquatch; root.GreyPepeSprite = o.greypepe; root.ChupacabraSprite = o.chupacabra; root.StarmanSprite = o.starman; root.LongBranchSprite = o.longbranch; root.AllEyeSprite = o.alleye; } })(this, function () {
   'use strict';
   var N = 32, RIM = '#ffc93c', STAGES = ['Egg', 'Hatchling', 'Juvenile', 'Adult', 'Elder', 'Mythic'];
   var DATA = __DATA__;
@@ -23,20 +24,22 @@
     function grid(rows) { return rows.map(function (r) { return r.split('').map(function (k) { return k === '.' ? null : k; }); }); }
     function base(stage, frame) { var s = Math.max(0, Math.min(5, stage | 0)), f = ((frame | 0) % 4 + 4) % 4, key = s + ':' + f, x, y;
       if (CACHE[key]) return CACHE[key].map(function (r) { return r.slice(); });
-      var g = grid(D.grids[Math.min(s, 4)]);
+      var g = grid(D.grids[s] || D.grids[4]);
       if (f === 1) { /* bounce: everything above the bottom two rows rises 1px */ var bot = -1; for (y = 0; y < N; y++) if (g[y].some(Boolean)) bot = y;
-        var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < bot - 2; y++) g[y] = o[y + 1].slice(); }
-      if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P') { var up = g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
+        var o = g.map(function (r) { return r.slice(); }); for (y = 0; y < (s === 5 && D.hover ? D.hover : bot - 2); y++) g[y] = o[y + 1].slice(); } /* hover: a floating top bobs alone (All Seeing Eye) */
+      if (f === 2 && s > 0) for (y = 1; y < N; y++) for (x = 0; x < N; x++) if (g[y][x] === 'E' || g[y][x] === 'P' || (D.lid && (g[y][x] === 'I' || g[y][x] === 'i'))) { var up = D.lid || g[y - 1][x]; g[y][x] = up && up !== 'E' && up !== 'P' && up !== 'n' ? up : 'n'; }
       /* Mythic (stage 5) is drawn as the Elder: no gold rim, the Mythic signature (js/mythic-sig.js: sleigh, blizzard, softwar, coalmine) is its one aura (Jake Nov 27 2026: one aura per pet) */
       CACHE[key] = g.map(function (r) { return r.slice(); }); return g; }
+    function faceNear(g, x, y) { for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) if (g[y + dy] && SKIN[g[y + dy][x + dx]]) return true; return false; } /* eye letters away from the face (Starman's sparkle) are not eyes */
     /** anchors(stage, frame): head box, eyes, body box, hands, ground (same fields as AspieSprite.anchors) */
     function anchors(stage, frame) { var g = base(stage, frame === 2 ? 0 : frame), a = { fy0: 99, fy1: -1, fx0: 99, fx1: -1, by0: 99, by1: -1, bx0: 99, bx1: -1, ey: -1, ey1: -1, ex0: 99, ex1: -1, top: 99, gy: -1, my: -1, hx: -1, hy: -1, lhx: 99, lhy: -1 };
       for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) { var k = g[y][x]; if (!k || k === RIM) continue; a.top = Math.min(a.top, y); if (y <= 29) a.gy = Math.max(a.gy, y);
         if (SUIT[k] && y > 12) { a.by0 = Math.min(a.by0, y); a.by1 = Math.max(a.by1, y); a.bx0 = Math.min(a.bx0, x); a.bx1 = Math.max(a.bx1, x); }
-        if (k === 'E' || k === 'P') { if (a.ey < 0) a.ey = y; a.ey1 = y; a.ex0 = Math.min(a.ex0, x); a.ex1 = Math.max(a.ex1, x); }
+        if ((k === 'E' || k === 'P') && faceNear(g, x, y)) { if (a.ey < 0) a.ey = y; a.ey1 = y; a.ex0 = Math.min(a.ex0, x); a.ex1 = Math.max(a.ex1, x); }
         if (k === 'm') a.my = Math.max(a.my, y); }
       a.fy0 = a.top; a.fy1 = a.my >= 0 ? a.my + 1 : a.top + 10; var ey = a.ey >= 0 ? a.ey : a.top + 6;
       for (var x3 = 0; x3 < N; x3++) if (g[ey][x3] && g[ey][x3] !== RIM) { a.fx0 = Math.min(a.fx0, x3); a.fx1 = Math.max(a.fx1, x3); }
+      if (a.ex1 >= 0) { a.fx0 = Math.max(a.fx0, a.ex0 - 4); a.fx1 = Math.min(a.fx1, a.ex1 + 4); if (a.fx1 < a.fx0) a.fx0 = 99; } /* the head, not raised arms or a waving hand in the same row (Dec 25 2026: hats on Yeti, Starman and Snowman were a plank as wide as their arms) */
       if (a.fx0 === 99) { a.fx0 = 9; a.fx1 = 23; }
       if (a.by0 === 99) { a.by0 = a.fy1 + 2; a.by1 = Math.min(29, a.fy1 + 6); a.bx0 = a.fx0 + 2; a.bx1 = a.fx1 - 2; }
       if (a.hx < 0) { a.hx = Math.min(30, a.bx1 + 1); a.hy = a.by1 - 2; } if (a.lhx === 99) { a.lhx = Math.max(1, a.bx0 - 1); a.lhy = a.by1 - 2; }

@@ -23,10 +23,13 @@ const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: crypto.createHash(
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = crypto.createHash('sha256').update('gf-block-' + b).digest('hex'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
 const near = (a, b) => Math.abs(a - b) < 1e-7;
-const nb = tip + 1, code = a => (((a % 1024) + 1024) % 1024).toString(32).toUpperCase().padStart(2, '0');
-V._setGrokFixes(null);
+const code = a => (((a % 1024) + 1024) % 1024).toString(32).toUpperCase().padStart(2, '0');
+/* Dec 29 2026: the chain is replayed with the rules file's own gate (live since 979,185: the run's shared checkpoint) and the gate moves only
+ * after it. Gate null before the replay made the whole chain this file's own (its gate is stored in the world, so no era fits): 518 s on CI. */
 const w0 = V.replay(rows, H(tip), [], Object.assign(opts(tip), { _forkSave: true }));
-if (V.saleAt && (V.saleAt(w0, nb) || (V.graceSale && V.graceSale(w0, nb)))) { console.log('skip: a Fire Sale (or its grace) is on at ' + nb + ', where GRACE KEEP settles overpays'); process.exit(0); }
+V._setGrokFixes(null);
+/* calm prices from here on: in a Fire Sale, its grace or right after a halving another rule settles overpays (GRACE KEEP, HALVING KEEP) */
+const nb = LP.calm(V, w0, tip + 1, 4);
 
 /* the wallet: the owner of the most living, hungry, feedable pets (a big real wallet) */
 const feedable = p => !p.dead && !p.released && !p.community && !V.isZ(p) && !V.isMythic(p) && !p.hd && p.hungry && p.nextMeal > 0 && p.stage >= 1 && !p.quest
@@ -65,8 +68,8 @@ else console.log('skip runs-feed checks: no pet:fr plan for this wallet');
 /* 2. overpays */
 ok(lg(w, ex[1]).some(l => l.kind === 'hatch') && near(rest(ex[1]), 5), 'hatch paid 5 above the price: hatched, and 5 went into the Pantry (' + rest(ex[1]) + ')');
 ok(lg(w, ex[2]).some(l => l.kind === 'hatch') && rest(ex[2]) == null, 'hatch at the price keeps nothing');
-const P = w.pantry && w.pantry[who];
-ok(P && near(P.rest || 0, 3 + 5 + (frp ? 2 : 0)), 'Pantry .rest = ' + (P && P.rest) + ' for the wallet');
+const P = w.pantry && w.pantry[who], rest0 = (w0.pantry && w0.pantry[who] && w0.pantry[who].rest) || 0; /* change the wallet already had on the chain */
+ok(P && near((P.rest || 0) - rest0, 3 + 5 + (frp ? 2 + (rest(xOk) || 0) : 0)), /* the 900-block-old tag names other pets, so it can leave change of its own */ 'Pantry .rest = ' + (P && P.rest) + ' for the wallet (' + rest0 + ' before)');
 /* 3. old anchors */
 if (frp) {
   const lo = lg(w, xOld), lk = lg(w, xOk);
@@ -88,6 +91,6 @@ V._setGrokFixes(null);
 const wOff = run(ex, T);
 ok(!wOff.log.some(l => l.block > tip && l.restKeep != null), 'gate off: nothing goes to the Pantry for leftovers or overpays');
 if (frp) ok(!lg(wOff, xOld).some(l => /planned .* blocks ago/.test(l.msg || '')), 'gate off: an old anchor is not refused for its age');
-if (xq) { const h0 = (wOff.byId[qp.id].questHist || []).find(r => r.tx === xq.tx_hash); ok(h0 && !(wOff.byId[qp.id].questHist.some(r => r.od)), 'gate off: no odds are stored at launch'); }
+if (xq) { const h0 = (wOff.byId[qp.id].questHist || []).find(r => r.tx === xq.tx_hash); const qS = run(ex, nb).byId[qp.id].quest; ok(h0 && !h0.od && qS && !qS.od, 'gate off: no odds are stored at launch'); } /* this quest's own record: the pet's earlier quests on the chain launched with the gate on */
 console.log(fails ? fails + ' FAILED' : 'grok-fixes-test: all ok');
 process.exit(fails ? 1 : 0);

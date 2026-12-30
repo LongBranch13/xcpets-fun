@@ -13,7 +13,8 @@
     if (dw === 'chain') return 'discarded (the rules never feed a discarded pet)'; /* Nov 25 2026 playtest: Daily chores charged for 1,698 discarded pets */
     if (dw === 'pending') return 'being discarded (your discard burn is still waiting to confirm)'; /* Nov 25 2026 (G Money): feeds signed while the pet:hd burns were unconfirmed paid for pets the rules then refused */
     if (p.zombie && !p.zombie.end) return 'a risen zombie (it eats pets, feed it in the Cemetery)';
-    if (p.mythicCare || p.stage >= 5) return 'Mythic (never starves)'; if (p.fedToday) return 'already fed this chain day';
+    if (p.mythicCare || p.stage >= 5) return 'Mythic (never starves)'; if (w && own().pantryFed && own().pantryFed(w, me, nb)[p.id]) return 'fed by your Pantry at the start of this game day'; /* DAY-START PANTRY (Dec 29 2026, js/v2-own.js) */
+    if (p.feedDays && V && V.day ? p.feedDays[V.day(nb)] : p.fedToday) return 'already fed this chain day'; /* Dec 29 2026: fed on the day the burn lands in (fedToday is the tip's day: at a day's first block it still meant yesterday) */
     if (pend && pend[p.id]) return 'a feed burn is still waiting to confirm'; if (!(p.nextMeal > 0) || !p.hungry) return 'no meal due';
     return null; }
   /* the pets a feed-all tag would feed when the plan carries no petIds (an old resume) */

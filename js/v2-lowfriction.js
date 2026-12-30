@@ -60,7 +60,12 @@
   /* tap-robot-1204: only .mine is read here, and mine = the wallet's own living pets, so the rules' picker gets a view of the world holding just
    * those (the same answers; it used to walk every pet in the game, partners included, on each Parent 1 tap: ~0.4 s at 4x CPU) */
   function mineOnly(w, me) { if (!me || !window.V2Own || !V2Own.ownerPets) return w; var v = Object.create(w); v.pets = V2Own.ownerPets(w, me); return v; }
-  function whys(w) { var a = ($('bA') || {}).value || '', b = ($('bB') || {}).value || '', k = a + '|' + b + '|' + tip(w) + '|' + (w.pets ? w.pets.length : 0) + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + Object.keys(pend() || {}).join(',') + '|' + (U().ME || ''); if (WC.k === k && WC.m) return WC;
+  /* Dec 28 2026: whyNest asks this once per pet, and only building the key (waiting burns, looked-up wallets) was seconds of a pick for a player
+   * who has sent many burns. Inside one task nothing it reads can change but the two picked parents and a looked-up wallet, so the answer is kept until the task ends. */
+  var WT = null; function picked(id) { var e = /** @type {any} */ ($(id)); return (e && e.value) || ''; }
+  function whys(w) { var a = picked('bA'), b = picked('bB'), r = window.V2Lookup ? V2Lookup.rev() : 0; if (WT && WT.w === w && WT.a === a && WT.b === b && WT.r === r) return WT.c;
+    if (!WT) Promise.resolve().then(function () { WT = null; }); WT = { w: w, a: a, b: b, r: r, c: whysNow(w) }; return WT.c; }
+  function whysNow(w) { var a = ($('bA') || {}).value || '', b = ($('bB') || {}).value || '', k = a + '|' + b + '|' + tip(w) + '|' + (w.pets ? w.pets.length : 0) + '|' + (window.V2Lookup ? V2Lookup.rev() : 0) + '|' + Object.keys(pend() || {}).join(',') + '|' + (U().ME || ''); if (WC.k === k && WC.m) return WC;
     var Vr = V(), km = k.split('|').slice(2).join('|'); WC = { k: k, m: {}, pa: null, a: a, b: b }; if (!Vr || !Vr.breedPicker) return WC;
     /* tap-robot-1204: the wallet's own answers never depend on the picked parents (the picker is asked with none), so they are kept per
      * state without them; picking Parent 1 only asks about partners (the 100,000-pet wallet paid ~0.3 s at 4x CPU for this on every pick) */
@@ -187,7 +192,7 @@
   var seeded = false; function seed() { if (seeded || mode() !== 'breed' || /^#breed-\d+/.test(location.hash)) return; var a = $('bA'), w = W(), id = Number(get(KL)) || 0; if (!a || !w || !U().ME || !w.pets || !w.pets.length) return; seeded = true; var p = w.byId[id];
     if (!a.value && p && !whyNest(w, p)) { a.value = String(id); U().render(); toast('🥚 Your last pet #' + id + ' is in the Nest. Tap ✕ or another pet to change.'); } }
   /* phones: the swipe view default lives in js/v2-mypets-swipe.js (One at a time when no view was chosen before) */
-  var t = null; function tick() { clearTimeout(t); t = setTimeout(function () { try { dock(); cardActs(); seed(); } catch (e) { if (window.console) console.warn('lowfriction', e); } }, 60); }
+  var t = null; function tick() { clearTimeout(t); t = setTimeout(function () { try { dock(); cardActs(); seed(); } catch (e) { if (window.xcErr) xcErr('lowfriction', e); else if (window.console) console.warn('lowfriction', e); } }, 60); }
   (function boot() { if (!U() || !U().cardFor || !document.body) return setTimeout(boot, 300); tick();
     var pets = $('pets'); if (pets) new MutationObserver(tick).observe(pets, { childList: true, subtree: true });
     var bp = $('breedPanel'); if (bp) new MutationObserver(function (ms) { var d = $('lfDock'); if (ms.some(function (m) { return !d || !d.contains(m.target); })) target(); }).observe(bp, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] });

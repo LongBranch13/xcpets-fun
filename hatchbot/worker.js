@@ -765,7 +765,9 @@ async function pageError(raw, env) {
   const key = 'err:' + new Date(now).toISOString().slice(0, 10) + ':' + sig;
   let cur = null; try { cur = JSON.parse(await env.BUGS.get(key) || 'null'); } catch (e) { cur = null; }
   const pages = (cur && cur.pages) || []; if (pages.indexOf(r.p) < 0 && pages.length < 8) pages.push(r.p);
-  const row = Object.assign({}, r, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString(), alerted: !!(cur && cur.alerted) });
+  /* what ran in the freeze (Dec 26 2026, tools/build-err-report.js y): up to 6 different answers a day, in the same KV write */
+  const why = (cur && cur.why) || [], y = clip(o.y, 300); if (r.k === 'freeze' && y && why.indexOf(y) < 0 && why.length < 6) why.push(y);
+  const row = Object.assign({}, r, why.length ? { why } : null, { n: ((cur && cur.n) || 0) + held, pages, first: (cur && cur.first) || new Date(now).toISOString(), last: new Date(now).toISOString(), alerted: !!(cur && cur.alerted) });
   /* blocked-action watch: a pre-sign refusal that reads like a system fault and was also reported yesterday (one KV read, no write) */
   let yest = null; if (PageAlert.blockedRefusal(row.m) && !row.alerted) { try { yest = JSON.parse(await env.BUGS.get('err:' + new Date(now - 864e5).toISOString().slice(0, 10) + ':' + sig) || 'null'); } catch (e) { yest = null; } }
   const tell = PageAlert.due(cur, row, yest); if (tell) row.alerted = true;

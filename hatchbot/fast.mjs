@@ -33,7 +33,7 @@ export function events(d) {
   /* a God took an empty seat (key = tools/hatchbot-pantheon.js events) */
   seats.filter((s) => !s.won).forEach((s) => {
     const left = 21 - Math.max(s.n, filled), first = s.n === 1;
-    out.push({ key: "pantheon-" + s.n + "-" + (s.tx || ""), block: s.block || 0, petId: s.petId,
+    out.push({ key: "pantheon-" + s.n + "-" + (s.tx || ""), block: s.late || s.block || 0, /* the block it SAT (a late seat keeps its rise block in s.block) */ petId: s.petId,
       text: (s.late ? "\u{1F315}\u{1F451} A GOD TAKES ITS THRONE!! \u{1F451}\u{1F315}\n" + label(pet(s.petId), s.petId, s.name) + " rose as a Mythic God but waited with no seat. The old one-seat-per-player rule is GONE, and it now sits on SEAT " + rn(s.n) + " of XXI: " + seatTitle(s.n) + ". \u{1F451}\n"
         : (first ? "\u{1F315}⚡ THE FIRST GOD HAS RISEN!! ⚡\u{1F315}\n" : "\u{1F315}⚡ A NEW GOD HAS RISEN!! ⚡\u{1F315}\n") + label(pet(s.petId), s.petId, s.name) +
         " was eaten by a zombie, clawed out of a Mythic grave and won the roll at the Pantheon door. It now sits on SEAT " + rn(s.n) + " of XXI: " + seatTitle(s.n) + ". \u{1F451}\n") +

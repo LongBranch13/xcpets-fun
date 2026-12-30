@@ -6,8 +6,9 @@
   "_swamp": "Dec 3 2026 (Jake: HatchBot doesn't post enough; he picked this): one SWAMP REPORT an hour, 8 AM to 11 PM CT, adding up the hour (burns, new pets, Mythic count, fights, raid, graveyard). Its own lane, not the 8-a-day small-news cap. Skipped when the hour had no burns.",
   "swamp": true,
   "_trim": "Dec 16 2026 (Jake: HatchBot is posting too much, trim the fat; about 65 posts a day, about 40 of them one player's zombie loop). swamp_hours_ct = the CT hours that get a Swamp Report (each adds up the hours since the one before). announcer = the GitHub announcer's quiet limits (hatchbot/announce.js): cap_day / cap_hour = small news, grave_blocks = one GRAVEYARD REPORT (every zombie and grave moment) per that many blocks, kind_day = no kind of post goes out alone more than that many times a day unless it is history (Gods, Cold Storage, halvings, Fire Sales, raids, seasons).",
-  "swamp_hours_ct": [8, 11, 14, 17, 20, 23],
-  "announcer": { "cap_day": 4, "cap_hour": 2, "grave_blocks": 36, "kind_day": 3 },
+  "_trim2": "Dec 29 2026 (Jake: HatchBot still has too many posts/reports; ~24 a day, ~15 of them reports): Swamp Report 3 a day (9 AM, 3 PM, 9 PM CT); grave_blocks 0 and motel_blocks 0 = no separate Graveyard Report or Motel roundup, their news rides in the Swamp Report (graveyard line, Gooby's line); Pet of the Day and Fight Night off.",
+  "swamp_hours_ct": [9, 15, 21],
+  "announcer": { "cap_day": 4, "cap_hour": 2, "grave_blocks": 0, "motel_blocks": 0, "kind_day": 3 },
   "_quiet": "Nov 25 2026 (Jake: HatchBot posts too much, about 90 a day). This Worker now posts at most 8 a day, 3 an hour, 10 min apart; tokenized pets go out as one roundup every 6 h. Breeding news moved into the announcer's 6-hourly Motel roundup (hatchbot/announce.js), so hybrids and motel_alert are off here.",
   "limits": { "max_per_day": 4, "max_per_hour": 2, "min_gap_s": 600, "expire_hours": 6, "stale_blocks": 36, "watch_every_min": 10, "legendary_digest_hours": 3, "burn_step": 1000000, "pet_count_step": 10000, "ties_digest_hours": 6, "fast_wait_min": 15 },
   "chain": {
@@ -27,8 +28,8 @@
     "keeper": true,
     "_drip": "Dec 6 2026 (Jake tapped yes on the HatchBot moments card): Saturday 5 PM CT, the best-dressed living pet (the gear it wears) gets Drip of the Week, named by pet, never by wallet.",
     "drip": true,
-    "pet_of_day": true,
-    "fight_night": true,
+    "pet_of_day": false,
+    "fight_night": false,
     "motel_alert": false,
     "leaderboard": true
   },

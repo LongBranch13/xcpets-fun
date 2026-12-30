@@ -16,4 +16,14 @@ ok(/\['mine', '👤 Mine'\], \['other', '🌍 Other players'\]/.test(lf) && /st\
 ok(/id="lfA0">↺ Change guest 1/.test(lf), 'dock: Change guest 1 button');
 ok(/else \{ b\.value = String\(p\.id\);/.test(lf), 'dock: a dropped date fills #bB like the pickers (burn stays the existing confirm)');
 ok(!/pet:(breed|accept|ad|rug)/.test(lf.split('motel-partner-1103')[1] || ''), 'dock: no burn tag written by the new code');
+/* Dec 28 2026 (players froze 4-5 s per pick): the real dock file with 400 own pets. It asks for the waiting burns a few times per answer, not once per
+ * pet, and a parent picked in the same task counts at once. (The lines above read the source; they passed while the dock threw on every repaint.) */
+{ const vm = require('vm'), el = {}, ME = 'me', pets = Array.from({ length: 400 }, (_, i) => ({ id: i + 1, owner: i < 300 ? ME : 'other', stage: 3, name: 'p' + i, species: 'pepe' })), byId = {}; pets.forEach(p => { byId[p.id] = p; });
+  let asks = 0; const w = { tip: 100, pets, byId }, win = { V2UI: { ME, world: () => w, mine: () => pets.filter(p => p.owner === ME), pendingBreedIds: () => { asks++; return { 7: 1 }; }, viewOnly: () => false },
+    V2Rules: { breedPicker: (W, me, t, a, pend) => ({ mine: W.pets.filter(p => p.owner === me).map(p => ({ p, why: pend[p.id] ? 'waiting' : null })), partners: a ? W.pets.map(p => ({ p, why: String(p.id) === a ? 'itself' : null })) : [] }) },
+    V2Own: { isLiving: (p, me) => p.owner === me, ownerPets: (W, me) => W.pets.filter(p => p.owner === me) }, V2PageSplit: { mode: () => 'breed' }, localStorage: { getItem: () => null, setItem() {} }, document: { getElementById: i => el[i] || null, addEventListener() {}, body: null }, location: { hash: '' }, setTimeout() {}, setInterval() {}, clearTimeout() {}, Promise, console };
+  win.window = win; vm.runInContext(lf, vm.createContext(win)); el.bA = { value: '' }; el.bB = { value: '' };
+  const L1 = win.V2LowFriction.list(); ok(L1.length === 299 && !L1.includes(7), 'dock runs: your 300 pets minus the one already breeding (' + L1.length + ')');
+  ok(asks <= 6, 'dock: waiting burns asked ' + asks + ' times for 300 pets, not once per pet');
+  el.bA.value = '5'; const L2 = win.V2LowFriction.list(); ok(L2.length === 399 && !L2.includes(5) && L2.includes(350), 'dock: a parent picked in the same task lists the dates at once (' + L2.length + ')'); }
 console.log(bad ? bad + ' FAILED' : 'all ok'); process.exit(bad ? 1 : 0);

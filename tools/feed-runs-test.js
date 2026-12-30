@@ -30,8 +30,11 @@ ok(V.parseTag('pet:fr:00:' + '1'.repeat(26)).action === 'invalid', 'parseTag: ta
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
 const rows = boot.rows.slice().sort((a, b) => a.block_index - b.block_index || a.tx_index - b.tx_index), tip = boot.tip || rows[rows.length - 1].block_index;
 const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), nb = tip + 1, opts = t => ({ tip: t, live: E && E.RealCore, dex: boot.dex });
-const GATE0 = V.ACTIVATE_FEED_RUNS_BLOCK; V._setFeedRunsActivation(nb);
+/* Dec 29 2026: the chain is replayed with the rules file's own gate (the run's shared checkpoint) and the gate is moved only AFTER it. Moving it
+ * to nb before made the whole chain's history its own (the gate is below the first era), so this file replayed all of it alone. */
+const GATE0 = V.ACTIVATE_FEED_RUNS_BLOCK, GON = GATE0 != null && GATE0 <= nb ? GATE0 : nb;
 const w = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true })), fopts = t => Object.assign(opts(t), { _forkUse: tip });
+V._setFeedRunsActivation(GON);
 const owners = {}; w.pets.forEach(p => { if (!p.community && !p.dead && !p.released && p.owner) (owners[p.owner] = owners[p.owner] || []).push(p); });
 console.log('\nlive world tip ' + tip + ' (' + rows.length + ' burns). Per owner: hungry (the old count) / Mythic among those / really eat / burns, old plan vs one-burn plan');
 const res = []; let hid = false;
@@ -60,7 +63,7 @@ if (target && Array.isArray(target.fr)) { let tx = rows[rows.length - 1].tx_inde
   const w2 = V.replay(rows.concat(extra), h2, [], fopts(nb)), want = new Set(target.fr.reduce((a, q) => a.concat(q.petIds), []));
   if (FULL) { /* the shortcut must not change the answer: the one-burn tags at tip+1, forked vs a full replay */
     const j = x => JSON.stringify([x.pets.map(p => [p.id, p.owner, p.care, p.lastFed, p.dead ? 1 : 0, p.hungry ? 1 : 0]), x.log.filter(e => e.block === nb)]);
-    const f2 = j(w2); ok(f2 === j(V.replay(rows.concat(extra), h2, [], opts(nb))), 'forked replay = full replay (pets and the log at block ' + nb + ')');
+    const f2 = j(w2); ok(f2 === j(V.replay(rows.concat(extra), h2, [], Object.assign(opts(nb), { _forkEra: true }))), 'forked replay = full replay (pets and the log at block ' + nb + ')');
     V._setFeedRunsActivation(GATE0); console.log('\n' + (fails ? fails + ' FAILED' : 'all ok')); process.exit(fails ? 1 : 0); }
   const fed = w2.pets.filter(p => p.lastFed === nb).map(p => p.id);
   { const extraF = fed.filter(id => !want.has(id)), miss = [...want].filter(id => fed.indexOf(id) < 0);
@@ -70,7 +73,7 @@ if (target && Array.isArray(target.fr)) { let tx = rows[rows.length - 1].tx_inde
   ok(fed.length === want.size && fed.every(id => want.has(id)), 'engine: the one-burn tags fed exactly the planned pets of the top eater owner'); /* counts on the line above (they grow with the feed, so not in this label) */
   ok(fed.every(id => { const p = w.byId[id]; return !p.ascended && !p.mythicCare && p.stage !== 5; }), 'engine: no Mythic was fed');
   V._setFeedRunsActivation(nb + 1); const w3 = V.replay(rows.concat(extra), h2, [], fopts(nb));
-  ok(w3.pets.filter(p => p.lastFed === nb).length === 0, 'gate: the same burns one block before activation feed no pet (old reading: unknown tag)'); V._setFeedRunsActivation(nb); }
+  ok(w3.pets.filter(p => p.lastFed === nb).length === 0, 'gate: the same burns one block before activation feed no pet (old reading: unknown tag)'); V._setFeedRunsActivation(GON); }
 /* 5. place stability */
 { const l0 = V.refList(w, big.o, tip, nb).map(p => p.id), P = w.byId[l0[Math.floor(l0.length / 2)]], Q = w.byId[l0[1]], keep = { o: P.owner, g: P.lastGot, lb: w.leftBy && w.leftBy[P.id], d: Q.dead };
   w.leftBy = w.leftBy || {}; w.leftBy[P.id] = P.owner; P.owner = 'bc1qsomeoneelse'; P.lastGot = tip + 1; Q.dead = tip + 2;

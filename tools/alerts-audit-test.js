@@ -53,6 +53,8 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('page error: 24 -> 25 reports today -> one alert', PA.due({ k: 'error', n: 24 }, { k: 'error', n: 25 }) === true);
   ok('page error: already alerted today -> quiet', PA.due({ k: 'error', n: 25, alerted: true }, { k: 'error', n: 26, alerted: true }) === false);
   ok('page error: a few reports -> quiet (daily issue only)', PA.due({ k: 'error', n: 3 }, { k: 'error', n: 4 }) === false);
+  const WAITM = 'world-wait: summary timeout, copy: latest network';
+  ok('pets did not load: the 5th report of a day -> one alert, in plain words', PA.due({ k: 'caught', m: WAITM, n: 4 }, { k: 'caught', m: WAITM, n: 5 }) === true && PA.due({ k: 'caught', m: WAITM, n: 3 }, { k: 'caught', m: WAITM, n: 4 }) === false && /pets did not load 5 times today on play\.html/.test(PA.text({ k: 'caught', m: WAITM, n: 5, p: '/play.html' })));
   ok('freezes: 10 a day on one page -> alert', PA.due(null, { k: 'freeze', n: 10 }) === true);
   /* blocked-action watch (Dec 5 2026: every tokenize tie refused for 2 days, nobody knew) */
   const TIE = 'presign.deed: shop token: token issuance not found (not confirmed yet, or data not loaded: retry)';
@@ -76,6 +78,20 @@ const fails = []; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n
   ok('the reporter watches long tasks', obs.length === 1);
   if (obs.length) { obs[0]({ getEntries: () => [{ duration: 800 }, { duration: 6200 }] }); obs[0]({ getEntries: () => [{ duration: 12000 }] }); }
   ok('a 6 s freeze is sent once ("froze 5-10 s", page path), short tasks and later freezes are not', out.length === 1 && out[0].b.k === 'freeze' && out[0].b.m === 'froze 5-10 s' && out[0].b.p === '/cemetery.html' && out[0].u === ER.URL);
+  /* Dec 26 2026: a freeze says what ran in it (breed.html froze for two weeks and no report named the code) */
+  { let clock = 0; const o = [], ob = {}, timers = [], L = {}, W3 = { confirm: () => { clock += 9000; return true; }, V2Mock: { state: () => ({ view: false }) }, addEventListener(t, f) { (L[t] = L[t] || []).push(f); }, PerformanceObserver: function (cb) { this.observe = q => { ob[q.type] = cb; }; }, location: { pathname: '/breed.html', origin: 'https://xcpets.fun', href: 'https://xcpets.fun/breed.html' } };
+    W3.PerformanceObserver.supportedEntryTypes = ['longtask', 'long-animation-frame'];
+    vm.runInContext(ER.JS, vm.createContext({ window: W3, document: { querySelector: () => null }, navigator: { sendBeacon: (u, b) => { o.push(JSON.parse(b)); return true; } }, location: W3.location, URL, JSON, String, performance: { now: () => clock }, setTimeout: f => { timers.push(f); }, PerformanceObserver: W3.PerformanceObserver }));
+    const btn = { id: 'bPick123', tagName: 'BUTTON', closest() { return this; } }; L.pointerdown[0]({ target: btn, timeStamp: 900 });
+    /* Dec 28 2026: "Discard all" sat in the freeze list because the player took 9 s to answer the question */
+    clock = 50000; W3.confirm('Discard all?'); ob.longtask({ getEntries: () => [{ startTime: 49990, duration: 9100 }] });
+    ok('time spent reading a yes/no question is not a freeze', o.length === 0 && timers.length === 0 && clock === 59000);
+    ob.longtask({ getEntries: () => [{ startTime: 1000, duration: 4600 }] });
+    ok('a freeze report waits for the frame that names the code', o.length === 0 && timers.length === 1);
+    ob['long-animation-frame']({ getEntries: () => [{ startTime: 990, duration: 4700, scripts: [{ duration: 20, sourceURL: 'https://xcpets.fun/js/a.js?v=1', sourceFunctionName: 'small', sourceCharPosition: 5 }, { duration: 4500, sourceURL: 'https://xcpets.fun/js/v2-art.js?v=abc', sourceFunctionName: 'step', sourceCharPosition: 77 }] }] });
+    timers[0](); L.pagehide.forEach(f => f());
+    ok('it says the page mode, the tapped button (no numbers) and the longest script first, once (' + (o[0] && o[0].y) + ')', o.length === 1 && o[0].m === 'froze 3-5 s' && o[0].y === 'full tap bPick# | 4.5s /js/v2-art.js:step@77 | 0.0s /js/a.js:small@5');
+    const al = PA.text({ k: 'freeze', n: 10, m: 'froze 3-5 s', p: '/breed.html', pages: ['/breed.html'], why: [o[0].y] }); ok('the phone alert passes it on', /What ran: full tap bPick# \| 4\.5s \/js\/v2-art\.js:step@77/.test(al) && /Send this to Claude to fix\.$/.test(al)); }
   /* Dec 7 2026: robots and local rigs never report (the wallet ladder's 4x-CPU cemetery check posted 'froze 5-10 s' on /cemetery.html all
    * day and counted as player freezes); a classic Cemetery visit is marked '?classic=1' */
   const runAt = (loc, nav, ss) => { const o = [], ob = []; const W2 = { addEventListener() {}, PerformanceObserver: function (cb) { ob.push(cb); this.observe = () => {}; }, location: loc, sessionStorage: ss };

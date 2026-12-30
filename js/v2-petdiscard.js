@@ -18,7 +18,14 @@
     if ((window.V2Rules && V2Rules.retiredUI && window.V2UI && V2UI.world && V2Rules.retiredUI(V2UI.world()))) return; /* pet:rel retired at ACTIVATE_RETIRE_TAGS_BLOCK: Discard only */
     var r = document.createElement('button'); r.type = 'button'; r.className = RC; r.dataset.release = d.dataset.pid; r.title = RT; r.setAttribute('aria-label', 'Release #' + d.dataset.pid + ' (on-chain burn)'); r.textContent = '🔥 Release'; d.appendChild(r);
   }
-  function sLine(ids) { try { return window.V2SacGuard && V2SacGuard.seasonLine && window.V2UI && V2UI.world ? V2SacGuard.seasonLine(V2UI.world(), ids) : ''; } catch (e) { return ''; } } /* season pets named in the confirm (Dec 7 2026) */
+  function sLine(ids, w) { try { w = w || (window.V2UI && V2UI.world ? V2UI.world() : null); return window.V2SacGuard && V2SacGuard.seasonLine && w ? V2SacGuard.seasonLine(w, ids) : ''; } catch (e) { return ''; } } /* season pets named in the confirm (Dec 7 2026) */
+  /* ask(o): the ONE discard confirm text (Dec 15 2026: 'Discard selected' grew to 630+ characters with the season warning, said 'starred pets are never
+   * discarded' twice and failed the play robot's dialog-wall check). Every discard confirm (pet card 🗑️, Discard selected, the pet pop-up) builds its
+   * words here: what goes, the starred pets skipped, where they go and the burn in one line, one season line for the pets that really go.
+   * o = { what: 'pet #12' | '3 selected pets', ids: [ids that go], starred: [skipped ids], idList(ids)->text, world } */
+  function ask(o) { var ids = o.ids || [], kk = o.starred || [], L = o.idList || function (a) { return '#' + a.join(', #'); }, n = ids.length;
+    return 'Discard ' + o.what + '?' + (n > 1 ? ' (' + L(ids) + ')' : '') + (kk.length ? '\nSkipped: ' + kk.length.toLocaleString('en-US') + ' starred (' + L(kk) + ').' : '') +
+      '\n\n' + (n > 1 ? 'They go' : 'It goes') + ' to the Discard pile at the bottom of My Pets. ' + (hdOn() ? 'One tiny burn (1 dander + the Bitcoin fee) makes it permanent; add back any time.' : 'Free, only in this browser; add back any time.') + sLine(ids, o.world); }
   function onClick(e, D) {
     var t = e.target, rb = t && t.closest ? t.closest('.' + RC) : null;
     if (rb) { e.stopPropagation(); e.preventDefault(); var rid = Number(rb.dataset.release); if (!rid || (window.V2Rules && V2Rules.retiredUI && window.V2UI && V2UI.world && V2Rules.retiredUI(V2UI.world()))) return;  /* the existing single-pet release path: same plans + burn confirmation as 'Release selected' */
@@ -27,7 +34,7 @@
     e.stopPropagation(); e.preventDefault();
     var id = Number(b.dataset.discard); if (!id) return;
     if (D.isKept && D.isKept(id)) { D.discardIds([id]); return; } /* starred: discardIds skips it and says why (never discarded) */
-    if (!window.confirm('Discard pet #' + id + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + dw() + sLine([id]))) return;
+    if (!window.confirm(ask({ what: 'pet #' + id, ids: [id] }))) return;
     D.discardIds([id]);
   }
   function init() {
@@ -45,7 +52,7 @@
       var upd = function () { var n = picked().length; ds.disabled = !n; ds.textContent = '🗑️ Discard selected' + (n ? ' (' + n + ')' : ''); };
       ds.onclick = function () { var ids = picked(); if (!ids.length) return; var n = ids.length;
         var kk = D.isKept ? ids.filter(D.isKept) : [], go = n - kk.length; if (!go) { D.discardIds(ids); return; } /* favorite-star-restore: starred pets skipped (as before 8ef7007) */
-        if (!window.confirm('Discard ' + go + ' selected pet' + (go > 1 ? 's' : '') + '? (' + D.idList(ids.filter(function (id) { return kk.indexOf(id) < 0; })) + ')' + (kk.length ? '\n\n' + kk.length + ' starred pet' + (kk.length > 1 ? 's are' : ' is') + ' skipped (' + D.idList(kk) + '): starred pets are never discarded.' : '') + '\n\nThey move to the Discard pile at the bottom of My Pets.\n' + dw() + sLine(ids))) return;
+        if (!window.confirm(ask({ what: go.toLocaleString('en-US') + ' selected pet' + (go > 1 ? 's' : ''), ids: ids.filter(function (id) { return kk.indexOf(id) < 0; }), starred: kk, idList: D.idList }))) return;
         D.discardIds(ids); var S = D.S(), gone = new Set(ids.map(Number)); S.sel = S.sel.filter(function (id) { return !gone.has(Number(id)); }); D.selUi(); upd(); }; /* only the pets it acted on leave the selection */
       var sc = document.getElementById('selCount'); if (sc && window.MutationObserver) new MutationObserver(upd).observe(sc, { childList: true, characterData: true, subtree: true }); upd();
       window.V2PetDiscard && (window.V2PetDiscard.updDiscSel = upd); }
@@ -53,6 +60,6 @@
     box.querySelectorAll('.pet.card[data-pid]:not(.shell)').forEach(addBtn);
     if (window.MutationObserver) new MutationObserver(function (ms) { ms.forEach(function (m) { for (var i = 0; i < m.addedNodes.length; i++) addBtn(m.addedNodes[i]); }); }).observe(box, { childList: true });
   }
-  window.V2PetDiscard = { DW: DW, dw: dw, RW: RW, init: init, addBtn: addBtn, onClick: onClick };
+  window.V2PetDiscard = { DW: DW, dw: dw, ask: ask, RW: RW, init: init, addBtn: addBtn, onClick: onClick };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

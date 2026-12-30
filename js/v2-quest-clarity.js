@@ -61,7 +61,7 @@
   /* ---- My cooldowns ---- */
   function timers(w, p, b) { var R = V(), out = { breed: null, bWhy: '', quest: null, qWhy: '', left: null };
     var bl = R.breedsLeft ? R.breedsLeft(p, b) : null; if (bl && bl.on) out.left = bl;
-    var why = R.breedable ? R.breedable(p, b) : null, cool = R.mgBreedCool ? R.mgBreedCool(p) : R.BREED_COOLDOWN;
+    var why = R.breedable ? R.breedable(p, b) : null, cool = R.mgBreedCool ? R.mgBreedCool(p, b) : R.BREED_COOLDOWN;
     if (bl && bl.on && bl.left <= 0) out.bWhy = 'no breeds left';
     else if (!why) out.breed = 0;
     else if (/cooldown/.test(why) && p.lastBreed != null) out.breed = Math.max(0, R.span ? cool - R.span(b, p.lastBreed) : p.lastBreed + cool - b);

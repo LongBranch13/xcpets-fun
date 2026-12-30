@@ -49,7 +49,11 @@
       if (!g) { g = G[L.code] = { code: L.code, kind: L.kind, id: L.id, name: L.name, type: L.type, cap: L.cap, on: [], n: 0, srcs: [] }; out.push(g); }
       g.n++; if (L.src) g.srcs.push(L.src); L.on.forEach(function (i) { if (g.on.indexOf(i) < 0) g.on.push(i); }); }); return out; }
   function copies(L) { return L.kind === 'flame' ? '' : L.n > 1 ? ' · ' + L.n + ' copies' : L.srcs.length ? ' · from #' + L.srcs[0] : ''; }
-  function preview(c, w, p, L) { try { var R = window.V2Render, fr = R.petFrames(p, w, { looks: L ? [L] : [], noHunger: true }); R.paint(c, fr[0]); } catch (e) { } }
+  /* Dec 28 2026 (tap robot: a filter press in the Rare Room froze 1.2 s at 4x CPU): each preview of a hybrid in gear drew the whole pet on the
+   * page, several times over. The picture worker draws it now (R.petFramesThen), the card is painted when it comes back. Same pixels. */
+  function draw(c, w, p, looks) { try { var R = window.V2Render, x = { looks: looks, noHunger: true }, put = function (fr) { if (fr && fr[0]) R.paint(c, fr[0]); };
+      if (R.petFramesThen) R.petFramesThen(p, w, x, put); else put(R.petFrames(p, w, x)); } catch (e) { } }
+  function preview(c, w, p, L) { draw(c, w, p, L ? [L] : []); }
   /* freeze-hunt (Nov 22 2026): My Looks drew every preview in one go each time the list changed (a 0.35 to 0.55 s freeze, measured, every few
    * seconds while a big wallet's pets were still arriving). Same previews, drawn a few at a time with a break for taps and scrolling in between. */
   var pq = [], pqT = 0;
@@ -67,7 +71,7 @@
     var head = list.length === 1 && !list[0].all ? 'card #' + list[0].id : cards + ' cards';
     var m = document.createElement('div'); m.className = 'qs-modal lp-modal'; m.innerHTML = '<div role="dialog" aria-modal="true"><h3>🃏 ' + esc(NAMES.feature) + ' for ' + head + '</h3><p class="small">' + nOps + ' card change' + (nOps === 1 ? '' : 's') + ' in ' + plans.length + ' burn' + (plans.length === 1 ? '' : 's') + ' of <b>' + Number(plans[0].amount).toLocaleString('en-US', { maximumFractionDigits: 8 }) + ' XCPETS</b> each:</p>' +
       plans.map(function (pl) { return '<p class="small"><code>' + esc(pl.tag) + '</code></p>'; }).join('') + '<p class="small muted">The game reads each burn from the chain. A change that fails its check when it confirms is skipped; if every change in a burn fails, ' + (netOn() ? 'that burn\'s XCPETS go into your Pantry to feed your pets.' : 'that burn becomes community food.') + '</p><div data-nfee="' + plans.length + '"></div><p><button class="q" data-x>' + NAMES.cancel + '</button> <button class="btn" data-go>✨ ' + NAMES.send + '</button></p></div>';
-    document.body.appendChild(m); if (window.V2Wallet && V2Wallet.mountFeeSlots) V2Wallet.mountFeeSlots(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; m.querySelector('[data-x]').onclick = function () { m.remove(); };
+    document.body.appendChild(m); if (window.WalletLook) WalletLook.on(m.firstChild, { place: 'rare' }); if (window.V2Wallet && V2Wallet.mountFeeSlots) V2Wallet.mountFeeSlots(m); m.onclick = function (e) { if (e.target === m) m.remove(); }; m.querySelector('[data-x]').onclick = function () { m.remove(); };
     m.querySelector('[data-go]').onclick = function () { m.remove(); if (!window.V2Wallet || !ME) { alert('Connect the owner wallet first.'); return; }
       var run = function () { plans.reduce(function (pr, pl) { return pr.then(function () { return window.V2Wallet.send(pl, ME); }); }, Promise.resolve()).then(function () { try { if (V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (e) { } if (done) done(true); }, function (e) { try { if (V2Wallet.feeBatchEnd) V2Wallet.feeBatchEnd(); } catch (x) { } if (done) done(false, e); }); };
       if (V2Wallet.feeBatchBegin) V2Wallet.feeBatchBegin(true).then(run, run); else run(); }; return m; }
@@ -91,8 +95,11 @@
         : '<p class="lp-note">Your closet is empty. Burn for flame looks, go questing, or earn looks with your pets to decorate this card.</p>') +
       '<div class="lp-bar"><button type="button" class="btn" data-send' + (ops.length && V.lookPickOn(tip(w) + 1) ? '' : ' disabled') + '>' + (!ops.length ? '✨ Try a look on first' : (opt.id === 'lpStation' ? '✨ ' + esc(NAMES.send) + ': ' : 'Send ') + ops.length + ' card change' + (ops.length === 1 ? '' : 's')) + (ops.length ? ' (' + V.lookPlans(p.id, ops).length + ' burn' + (V.lookPlans(p.id, ops).length === 1 ? '' : 's') + ')' : '') + '</button>' +
       (ops.length ? '<button type="button" class="q" data-reset>' + NAMES.undo + '</button>' : '') + '<span class="small muted">One look per spot on each pet (head, back, skin, foil, aura): forging a new one on takes off the old one in that spot.</span></div></div>';
+    var was = el.querySelector('canvas.lp-big'); if (was && was.getAttribute('data-pet') !== String(p.id)) was = null;
     el.innerHTML = h;
-    var big = el.querySelector('canvas.lp-big'); if (big) { try { var R = window.V2Render, fr = R.petFrames(p, w, { looks: owned.filter(want).map(lookFx), noHunger: true }); R.paint(big, fr[0]); } catch (e) { } }
+    var big = el.querySelector('canvas.lp-big'); if (big) { big.setAttribute('data-pet', p.id);
+      if (was) try { big.width = was.width; big.height = was.height; big.getContext('2d').drawImage(was, 0, 0); } catch (e) { } /* the mirror keeps the last picture until the new one is drawn */
+      draw(big, w, p, owned.filter(want).map(lookFx)); }
     /* card previews through the same few-at-a-time queue as My Looks (Nov 27 2026: drawn in one go they froze the Rare Room 1-2 s) */
     el.querySelectorAll('canvas[data-i]').forEach(function (c) { previewSoon(c, w, p, lookFx(owned[+c.dataset.i])); });
     el.querySelectorAll('.lp-tg').forEach(function (b) { b.onclick = function () { var L = owned.filter(function (x) { return x.code === b.dataset.code; })[0]; st.want[L.code] = !want(L); panel(el, w, p, ME, opt); }; });

@@ -42,12 +42,18 @@ ok(G.flags(w, ice, 'me').some(f => f.k === 'season' && /ICE/.test(f.t)), 'the di
 ok(!G.flags(w, plain, 'me').some(f => f.k === 'season'), '...and not a normal pet');
 let got = null; G.check({ w, ids: [plain.id], me: 'me', onGo: ids => { got = ids; } });
 ok(got && got.length === 1, 'a normal pet still goes straight on (no sheet)');
-ok(/Ice/.test(G.seasonLine(w, [ice.id])) && /2 of them/.test(G.seasonLine(w, [plain.id, ice.id, bred.id])) && G.seasonLine(w, [plain.id]) === '', 'seasonLine names season pets for plain discard confirms, nothing otherwise');
+ok(/Ice/.test(G.seasonLine(w, [ice.id])) && /2 are season pets \(Ice/.test(G.seasonLine(w, [plain.id, ice.id, bred.id])) && G.seasonLine(w, [plain.id]) === '', 'seasonLine names season pets for plain discard confirms, nothing otherwise');
 
 /* every My Pets discard confirm adds the season line, and the hatch review protects season pets from bulk picks */
 const pd = rd('js/v2-petdiscard.js'), ps = rd('js/v2-pet-sheet.js'), v2 = rd('js/v2.js');
-ok((pd.match(/sLine\(/g) || []).length >= 3, 'card 🗑️ and Discard selected confirms name season pets');
-ok(/V2SacGuard\.seasonLine\(u\.world\(\), \[p\.id\]\)/.test(ps), 'the pet sheet Discard confirm names a season pet');
+/* the ONE discard confirm text (V2PetDiscard.ask, Dec 15 2026): every discard confirm builds its words there; run it for real */
+vm.runInContext(pd, c); const PD = c.V2PetDiscard;
+ok(PD && typeof PD.ask === 'function' && (pd.match(/window\.confirm\(ask\(/g) || []).length === 2 && /V2PetDiscard\.ask\(/.test(ps), 'card 🗑️, Discard selected and the pet sheet all use V2PetDiscard.ask'); // stale-pin-ok: checks every discard confirm calls the one builder, not its words
+const many = Array.from({ length: 2994 }, (_, i) => 345884 + i), stars = Array.from({ length: 134 }, (_, i) => 63100 + i), L = a => '#' + a.slice(0, 5).join(', #') + (a.length > 5 ? ' +' + (a.length - 5) + ' more' : '');
+const big = PD.ask({ what: '2,994 selected pets', ids: many.concat([ice.id, bred.id]), starred: stars, idList: L, world: w });
+ok(big.length <= 400 && /2 are season pets \(Ice/.test(big) && /134 starred/.test(big) && (big.match(/starred/gi) || []).length === 1, 'Discard selected for 2,994 pets + 134 starred + 2 Ice pets: one short box (' + big.length + ' characters), one starred line, one season line');
+ok(/Ice/.test(PD.ask({ what: 'pet #11', ids: [ice.id], world: w })) && !/season/.test(PD.ask({ what: 'pet #10', ids: [plain.id], world: w })), 'one pet: the season line only for a season pet');
+ok(!/Ice/.test(PD.ask({ what: '1 selected pet', ids: [plain.id], starred: [ice.id], world: w })), 'a starred season pet that is skipped is not warned about');
 ok(/function dudGuard[^\n]*\n[^\n]*revSeason\(p\)/.test(v2), 'hatch review dudGuard protects season pets (Keep Rare & Legendary, Select all never pick them)');
 ok(/if \(revSeason\(x\)\) r\.push\('season'\)/.test(v2), 'Discard all / Discard the rest warnings name season pets');
 

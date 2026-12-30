@@ -26,7 +26,7 @@ function load(me, tracker, replaced) {
     location: { search: '' }, localStorage: ls, sessionStorage: ls, setInterval() { return 0; }, setTimeout() { return 0; }, clearTimeout() {}, URLSearchParams, console };
   win.window = win; win.localStorage = ls; vm.createContext(ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/v2-chain.js'), 'utf8'), ctx, { filename: 'js/v2-chain.js' });
-  return win.V2Mock;
+  return Object.assign(win.V2Mock, { __win: win });
 }
 const ME = 'bc1qme', OTHER = 'bc1qother';
 const M = load(ME, [{ txid: 'a', tag: 'pet:feed:1', status: 'sent', at: 1 }, { txid: 'b', tag: 'pet:feed:2', status: 'confirmed' }, { txid: 'c', tag: 'pet:feed:3', status: 'sent' }]);
@@ -46,6 +46,22 @@ ok(L.find(e => e.tx === 'd').from === 'mempool', 'myPending: a burn sent from an
   const S4 = M4.state(); S4.mempool = [{ tx_hash: 'old', source: ME, tag: 'pet:feed:7' }, { tx_hash: 'bmp', source: ME, tag: 'pet:feed:8' }, { tx_hash: 'z', source: ME, tag: 'pet:feed:9' }];
   ok(JSON.stringify(M4.myPending().map(e => e.tx)) === '["new","z"]', 'myPending: burns the wallet says were replaced (or are being sped up) are left out of the mempool rows too -> ' + M4.myPending().map(e => e.tx).join(','));
 }
+
+/* Dec 28 2026 (breed.html froze 4-5 s for players who had sent many burns): the sent list is read again only when it changed, and every change shows
+ * at once: the real Tracker (rjs/wallet.js), a new burn, a confirmed one, new mempool rows, a new block. Callers can't change the kept copy. */
+{ let parses = 0; const st = {}, J = JSON.parse, T = require('../rjs/wallet.js').Tracker, tk = new T({ getItem: k => (k in st ? st[k] : null), setItem: (k, v) => { st[k] = String(v); } }, 'p');
+  const real = tk.list.bind(tk); tk.list = () => { parses++; return real(); };
+  tk.save(Array.from({ length: 1600 }, (_, i) => ({ txid: 'old' + i, tag: 'pet:feed:' + i, status: 'confirmed', block: 5, from: ME })).concat([{ txid: 'n1', tag: 'pet:feed:1', status: 'sent', at: 1, from: ME }]));
+  const W = load(ME, []); const w5 = W.__win; w5.V2Wallet.tracker = tk; const S5 = W.state(); S5.rows = []; S5.mempool = [];
+  const ids = () => W.myPending().map(e => e.tx).join(',');
+  ids(); const n0 = parses; for (let i = 0; i < 500; i++) W.myPending(); ok(parses === n0 && ids() === 'n1', '500 asks with nothing changed do not read the sent list again');
+  W.myPending().push('x'); W.myPending()[0].tag = 'changed'; ok(ids() === 'n1' && W.myPending()[0].tag === 'pet:feed:1', 'a caller changing its copy changes nothing for the next one');
+  tk.add({ txid: 'n2', tag: 'pet:feed:2', status: 'sent', at: 2, from: ME }); ok(ids() === 'n1,n2', 'a burn just sent is on the list at once');
+  { const l = tk.list(); l.find(t => t.txid === 'n1').status = 'confirmed'; tk.save(l); } ok(ids() === 'n2', 'a burn that confirms leaves it at once');
+  S5.mempool = [{ tx_hash: 'm9', source: ME, tag: 'pet:feed:9' }]; ok(ids() === 'n2,m9', 'new mempool rows count at once');
+  S5.rows = [{ tx_hash: 'n2', block_index: 9 }]; ok(ids() === 'm9', 'new confirmed rows count at once');
+  ok(W.myPending('bc1qsomeoneelse').length === 0, 'another wallet gets its own answer');
+  tk.s = { getItem: () => null, setItem: () => { throw new Error('full'); } }; tk.add({ txid: 'n3', tag: 'pet:feed:3', status: 'sent', at: 3, from: ME }); ok(/n3/.test(ids()), 'storage full (list kept in memory): still right'); }
 
 /* Dec 3 2026: a burn that confirmed in a block the shown (published) world has not reached yet is still on its way: the robot's challenge
  * confirmed and the same FIGHT button stayed live, because the burn was neither pending nor in the world. */

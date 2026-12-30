@@ -44,7 +44,15 @@
     if (keep !== false) try { sessionStorage.setItem(KEY, k); } catch (e) { }
     try { win.dispatchEvent(new Event('resize')); } catch (e) { } /* lazy sprites and docks measure on resize */ }
   /* a jump into a panel on another tab (a #hash link, a script's scrollIntoView) opens that tab first */
-  function follow(id) { if (!id) return; var el = null; try { el = d.getElementById(decodeURIComponent(id)); } catch (e) { el = null; } var k = tabOf(el); if (k && k !== cur) setTab(k); }
+  function follow(id) { if (!id) return; var el = null; try { el = d.getElementById(decodeURIComponent(id)); } catch (e) { el = null; } var k = tabOf(el) || (el ? '' : tabOfId(id)); if (k && k !== cur) setTab(k); }
+  /* a panel its own script adds later (the Pantry, the Today card) is not on the page yet when a link to it opens: the list above still says its tab */
+  function tabOfId(id) { for (var k in PLACE) if (PLACE[k].indexOf('#' + id) >= 0) return k; return ''; }
+  /* ... and the browser had nothing to scroll to, so scroll there once it is drawn (links-audit, Dec 26 2026: What's fixed -> The Pantry landed on
+   * the egg boxes). Gives up after 30 s, or as soon as the player scrolls, taps or types. */
+  function late(id) { if (!tabOfId(id) || shown(id)) return; var n = 0, stop = false, t = setInterval(function () { if (stop || ++n > 60 || win.location.hash.slice(1) !== id) return end(); if (shown(id)) { end(); d.getElementById(id).scrollIntoView({ block: 'start' }); } }, 500);
+    var EV = ['wheel', 'touchstart', 'mousedown', 'keydown'], mine = function () { stop = true; }; EV.forEach(function (e) { win.addEventListener(e, mine, { passive: true }); });
+    function end() { clearInterval(t); EV.forEach(function (e) { win.removeEventListener(e, mine); }); } }
+  function shown(id) { var el = d.getElementById(id); return !!(el && el.getBoundingClientRect && el.getBoundingClientRect().height > 0); }
   function wrapScroll() { var P = win.Element && win.Element.prototype, orig = P && P.scrollIntoView; if (!orig || orig._plt) return;
     var w = function () { try { if (html.classList.contains('pl-tabs')) { var k = tabOf(this); if (k && k !== cur) setTab(k); } } catch (e) { } return orig.apply(this, arguments); };
     w._plt = 1; P.scrollIntoView = w; }
@@ -52,18 +60,22 @@
   /* the Burns tab counts burns still on their way: the one pending list (V2Mock.myPending, js/v2-chain.js), never a count of its own */
   function badge() { if (!bar) return; var n = bar.querySelector('[data-plt="burns"] .plt-n'), c = 0;
     try { var me = win.V2Mock && win.V2Mock.ME; c = me && win.V2Mock.myPending ? (win.V2Mock.myPending(me) || []).length : 0; } catch (e) { c = 0; }
-    if (n) { n.textContent = c > 0 ? String(c) : ''; n.setAttribute('aria-label', c + ' burn' + (c === 1 ? '' : 's') + ' on the way'); } }
+    if (n) { n.textContent = c > 0 ? String(c) : ''; n.setAttribute('aria-label', c + ' burn' + (c === 1 ? '' : 's') + ' on the way'); }
+    /* the Today tab says when the Pantry (on that tab) needs the player: starving pets it won't feed because they aren't on its list, or picks
+     * not saved (Dec 20 2026: a player's Pantry XCPETS sat unused while his pets starved, and the Pantry card was out of sight on this tab) */
+    var t = bar.querySelector('[data-plt="today"] .plt-n'), k = 0; try { k = win.V2Pantry && win.V2Pantry.needs ? win.V2Pantry.needs() : 0; } catch (e) { k = 0; }
+    if (t) { t.textContent = k > 0 ? '!' : ''; t.setAttribute('aria-label', k > 0 ? 'the Pantry needs you' : ''); } }
   function mount() { if (bar || !on()) return; var main = d.querySelector('main'); if (!main) return;
     css(); html.classList.add('pl-tabs'); meNow();
     bar = d.createElement('div'); bar.id = 'plTabs'; bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', 'Play');
-    bar.innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-plt="' + t[0] + '">' + t[1] + (t[0] === 'burns' ? '<span class="plt-n" aria-label="waiting"></span>' : '') + '</button>'; }).join('');
+    bar.innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-plt="' + t[0] + '">' + t[1] + (t[0] === 'burns' ? '<span class="plt-n" aria-label="waiting"></span>' : t[0] === 'today' ? '<span class="plt-n" aria-label=""></span>' : '') + '</button>'; }).join('');
     main.insertBefore(bar, main.firstChild);
     bar.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button[data-plt]'); if (!b) return; setTab(b.getAttribute('data-plt')); var r = bar.getBoundingClientRect(); if (r.top < 0) win.scrollBy(0, r.top - 70); });
     bar.addEventListener('keydown', function (e) { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; var i = TABS.map(function (t) { return t[0]; }).indexOf(cur), n = TABS.length; i = (i + (e.key === 'ArrowRight' ? 1 : n - 1)) % n; setTab(TABS[i][0]); var b = bar.querySelector('[data-plt="' + TABS[i][0] + '"]'); if (b) b.focus(); e.preventDefault(); });
     var saved = ''; try { saved = sessionStorage.getItem(KEY) || ''; } catch (e) { }
     setTab(saved || 'pets', false);
-    if (win.location.hash) follow(win.location.hash.slice(1));
-    win.addEventListener('hashchange', function () { follow(win.location.hash.slice(1)); });
+    if (win.location.hash) { follow(win.location.hash.slice(1)); late(win.location.hash.slice(1)); }
+    win.addEventListener('hashchange', function () { var h = win.location.hash.slice(1); follow(h); late(h); });
     d.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href^="#"]'); if (a) follow(a.getAttribute('href').slice(1)); }, true);
     wrapScroll();
     setInterval(function () { meNow(); badge(); }, 3000); }

@@ -79,6 +79,24 @@ ok(kn && kn.as === ':child', 'a bred pet stores only the :child suffix');
   console.log('encoded sample bytes ' + raw);
 })();
 
+/* Dec 26 2026 (breed.html froze 3-10 s): the page's own restore runs in slices. Same world as restore(), and other work gets its turn. */
+const sliced = (async function () {
+  const N = 1500, pets = [], byId = {};
+  for (let i = 0; i < N; i++) { const t = tx + ':' + i, a = i % 3 ? PetCore.generate({ blockHash: bh, petId: t, blockHeight: 975000 }) : JSON.parse(JSON.stringify(kidArt));
+    const p = { id: i + 1, owner: i % 2 ? '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD' : 'bc1qtke38j72qv4d8eljn7pccaykypw8luytfwdn7q', art: a, species: i % 3 ? a.species : kp.species, hybrid: i % 3 ? undefined : plan, tier: a.tierIndex, stats: Object.assign({}, a.baseStats), name: a.defaultName, hatchBlock: i % 3 ? 975000 : 975300, hatchTx: i % 3 ? t : tx, carried: [{ from: i, owner: '1JwWsArppwALMEdXWPmpDBcP1jwWsAPYkD' }] };
+    pets.push(p); byId[p.id] = p; }
+  const enc = encodeWorld(workerFns(), { tip: 975400, pets, byId, items: {}, itemList: [] }), info = Art.slimEncoded(enc.root, enc.parts, PetCore, opt), js = JSON.stringify(enc);
+  ok(info.art > N / 2, 'sliced restore: the saved copy dropped ' + info.art + ' of ' + N + ' arts');
+  const open = () => { const e = JSON.parse(js); return wsDecode(e.root, e.parts); }, a = Art.restore(open(), PetCore, opt), b0 = open();
+  let turns = 0, on = true; (function tick() { if (on) { turns++; setImmediate(tick); } })(); turns = 0;
+  const MC = globalThis.MessageChannel; globalThis.MessageChannel = undefined; /* Node hands a port's messages over in one batch; its timers take turns like a browser's */
+  const b = await Art.restoreSoon(b0, PetCore, opt, 2); on = false; globalThis.MessageChannel = MC;
+  ok(b === b0 && JSON.stringify(b) === JSON.stringify(a), 'restoreSoon gives exactly the world restore gives (' + N + ' pets)');
+  ok((b.pets[0] === b.byId[1]) === (a.pets[0] === a.byId[1]) && b.pets.every(p => p.art && p.art.seed), 'shared pet objects stay shared, and every pet has its art');
+  ok(turns >= 5, 'other work ran between its slices (' + turns + ' turns)');
+  const plain = { pets: [] }; ok(await Art.restoreSoon(plain, PetCore, opt) === plain, 'an old world without helper tables is left alone');
+})();
+
 (function saboAndScore() {
   const own = { id: 4, art: { dna: 'x' }, name: 'Mine' };
   const prev = { id: 4, _bits: 12.5, _hof: { n: 1, t: 2 }, art: { dna: 'rank' } };
@@ -93,6 +111,7 @@ ok(kn && kn.as === ':child', 'a bred pet stores only the :child suffix');
 })();
 
 (async function view() {
+  await sliced;
   const pets = [];
   for (let i = 1; i <= 30; i++) pets.push({ id: i, owner: 'carol', name: 'P' + i, species: 'pepe', tier: 0, stage: 1, care: i, dead: i % 2 === 0, wins: 0, losses: 0, released: false, hatchBlock: 1000 + i, stats: { vigor: 1, spark: 1, grit: 1, zoom: 1, luck: 1 } });
   pets[0].deed = 'A1';

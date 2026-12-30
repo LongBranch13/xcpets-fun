@@ -45,7 +45,8 @@
   function copyArt() { var pod = $('rkPod'), R = window.V2Render, w = window.V2Mock && V2Mock.world && V2Mock.world(); if (!pod || !R || !R.petFrames || !w || !w.byId) return;
     var cs = pod.querySelectorAll('canvas[data-pid]'), ids = Array.prototype.map.call(cs, function (c) { return +c.getAttribute('data-pid'); });
     function draw() { Array.prototype.forEach.call(cs, function (c) { var p = w.byId[+c.getAttribute('data-pid')]; if (!p || !p.art || c._podDone) return; c._podDone = 1;
-      try { var fr = R.petFrames(p, w); if (fr && fr[0]) { if (R.animate) R.animate(c, fr); else R.paint(c, fr[0]); } } catch (e) { c._podDone = 0; } }); }
+      var put = function (fr) { if (fr && fr[0]) { if (R.animate) R.animate(c, fr); else R.paint(c, fr[0]); } };
+      try { if (R.petFramesThen) R.petFramesThen(p, w, undefined, put); else put(R.petFrames(p, w)); } catch (e) { c._podDone = 0; } }); } /* hybrids and geared pets: picture worker (Dec 28 2026) */
     draw(); if (window.V2Split && V2Split.dress) V2Split.dress(ids).then(draw, function () {}); }
   function tidy() { if (busy) return; busy = true; try { if (bar()) { syncSpecies(); syncFind(); } podium(); } catch (e) { if (window.console) console.warn('[rank-calm]', e); } busy = false; }
   function start() { d.body.classList.add('rkc'); var b = $('board'), s = $('rkSpecies');

@@ -10,7 +10,6 @@
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
-const S = require('./sync-server/snapshot');
 const A = process.argv.slice(2), opt = k => { const i = A.indexOf(k); return i >= 0 ? A[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const bootFile = path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json'));
@@ -22,12 +21,16 @@ vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/block-hashes.js'), 'utf8'), 
 const hashes = Object.assign({}, hc.window.XCPETS_BLOCK_HASHES || hc.XCPETS_BLOCK_HASHES || {}, boot.hashes);
 const rows = boot.rows.filter(r => r.block_index <= tip);
 
-const ctx = S.workerFns(), seen = {};
-ctx.XP_OWN_IX_CHECK = seen; /* read once when the rules load (inside replayWorld) */
+/* Dec 20 2026: with every answer also scanned in full, a replay from the first burn took 540-600 s of the 600 s on CI. The index is rebuilt
+ * whenever a replay starts from a saved world (reindex) and kept up burn by burn after that, so the check starts from the run's era
+ * checkpoint below SPAN blocks before the tip (tools/lib/fork-replay.js; the whole chain when there is none) and checks every answer after it. */
+const SPAN = 3000, seen = {};
+const ctx = require('./lib/fork-replay').load({ globals: { XP_OWN_IX_CHECK: seen } }); /* read once when the rules load */
 let w = null, err = null;
 const t0 = Date.now();
-try { w = S.replayWorld(ctx, rows.slice(), hashes, tip, boot.dex || null); } catch (e) { err = e; }
-ok(!err, 'full replay to ' + tip + ' with every indexed list checked against the full scan' + (err ? ': ' + String(err.message || err).split('\n')[0] : '') + ' (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
+try { w = ctx.V2Rules.replay(rows.slice(), hashes, [], { tip, live: ctx.LiveEngine && ctx.LiveEngine.RealCore, dex: boot.dex || null, _forkEraBelow: tip - SPAN }); } catch (e) { err = e; }
+const from = ctx.__forkLastFrom;
+ok(!err, 'replay to ' + tip + ' from ' + (from == null ? 'the first burn' : 'the era at ' + from) + ' with every indexed list checked against the full scan' + (err ? ': ' + String(err.message || err).split('\n')[0] : '') + ' (' + ((Date.now() - t0) / 1000).toFixed(0) + ' s)');
 ok((seen.refList || 0) > 0, 'refList answered from the index ' + (seen.refList || 0) + ' times');
 ok((seen.hdPlaceList || 0) > 0, 'hdPlaceList answered from the index ' + (seen.hdPlaceList || 0) + ' times');
 

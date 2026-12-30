@@ -70,7 +70,7 @@
     var pend = {}; try { pend = (U().pendingFeedIds && U().pendingFeedIds()) || {}; } catch (e) { pend = {}; }
     var meal = p.nextMeal ? fmt(p.nextMeal) : '', page = 'pet.html?id=' + p.id, P = { need: '', color: '#3ee08f', main: null };
     var why = function (f) { try { return f(); } catch (e) { return null; } };
-    if (p.dead) { P.need = '<b>R.I.P.</b>Resting in the Pet Cemetery.'; P.color = '#a9c2ad'; P.main = { href: 'cemetery.html#tomb-' + p.id, label: 'VISIT THE GRAVE' }; }
+    if (p.dead) { P.need = '<b>R.I.P.</b>Resting in the Pet Cemetery.'; P.color = '#a9c2ad'; P.main = { href: 'cemetery-lean.html#g=' + p.id, label: 'VISIT THE GRAVE' }; }
     else if (p.released || p.burnedTo) { P.need = '<b>GONE</b>Out of play.'; P.color = '#a9c2ad'; P.main = { href: page, label: 'OPEN FULL CARD' }; }
     else if (away) { P.need = '<b>QUESTING</b>' + esc(away) + '.'; P.color = '#c9a7ff'; P.main = { href: page + '#pcQuests', label: 'SEE THE QUEST' }; }
     else if (zb) { var cured = !!(p.zombie && p.zombie.mfed); P.need = '<b>ZOMBIE</b>' + (cured ? 'Cured by a Mythic: never hungry again.' : 'It eats pets from your Discard pile, never XCPETS meals.'); P.color = '#9be36b'; P.main = { href: page + '#pcZombie', label: own && !cured ? 'FEED IT PETS' : 'ZOMBIE CARE' }; }
@@ -139,7 +139,7 @@
       if (k === 'close') return close(); if (k === 'prev') return step(-1); if (k === 'next') return step(1);
       if (k === 'feed') { var id = p.id; close(); return u.feed(id); }
       if (k === 'keep') { u.toggleKeep(p.id); return draw(); }
-      if (k === 'discard') { var dw = root.V2PetDiscard && V2PetDiscard.dw ? V2PetDiscard.dw() : ''; if (!root.confirm('Discard #' + p.id + ' ' + p.name + '?\n\nIt moves to the Discard pile at the bottom of My Pets.\n' + dw + (root.V2SacGuard && V2SacGuard.seasonLine && u.world ? V2SacGuard.seasonLine(u.world(), [p.id]) : ''))) return; var did = p.id; step(1, true); __demo.discardIds([did]); if (st.id === did) close(); return; }
+      if (k === 'discard') { if (root.V2PetDiscard && V2PetDiscard.ask ? !root.confirm(V2PetDiscard.ask({ what: '#' + p.id + ' ' + p.name, ids: [p.id], world: u.world ? u.world() : null })) : !root.confirm('Discard #' + p.id + ' ' + p.name + '?')) return; var did = p.id; step(1, true); __demo.discardIds([did]); if (st.id === did) close(); return; }
       if (k === 'page' && u.goPet && !(e.ctrlKey || e.metaKey)) { e.preventDefault(); close(true); return u.goPet(p.id, e); } }; }
   function step(dir, quiet) { var n = st.ids.length, i = st.ids.indexOf(st.id); if (n < 2 || i < 0) return; st.id = st.ids[(i + dir + n) % n]; draw(); if (!quiet) { var s = $('psSheet'); if (s) s.focus({ preventScroll: true }); } }
   function open(id, e) { if (!on() || !U() || !U().world) return false; if (e && (e.ctrlKey || e.metaKey || e.button === 1 || e.shiftKey)) return false;

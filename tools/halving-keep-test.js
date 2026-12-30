@@ -24,7 +24,7 @@ const hashes = Object.assign({}, ctx.XCPETS_BLOCK_HASHES || {}, boot.hashes || {
 let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b, amt) => ({ tx_index: tx++, tx_hash: crypto.createHash('sha256').update('hk' + tx).digest('hex'), block_index: b, source: src, asset: 'XCPETS', quantity: Math.round(amt * 1e8), tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = crypto.createHash('sha256').update('hk-block-' + b).digest('hex'); return h; };
-const run = (extra, t, full) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), full ? {} : { _forkUse: tip }));
+const run = (extra, t, full) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), full ? { _forkEra: true } : { _forkUse: tip }));
 
 const w0 = V.replay(rows, H(tip), [], Object.assign(opts(tip), { _forkSave: true }));
 if (w0.rabbitMythic) { console.log('skip: the White Rabbit is already in Cold Storage at ' + tip + ' (move this test to the next community pet)'); process.exit(0); }

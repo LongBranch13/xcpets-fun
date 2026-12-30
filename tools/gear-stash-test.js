@@ -24,8 +24,10 @@ const { last } = require('./lib/last-burn'); /* the burn's own row, never a Pant
 const items = w => Object.keys(w.items).map(k => w.items[k]);
 const wornBy = (w, a) => items(w).filter(g => g.owner === a && g.on != null && w.byId[g.on] && w.byId[g.on].owner === a);
 const gate0 = V.stashGate();
-V._setGearStash(null);
+/* Dec 29 2026: replayed with the rules file's own gates (the run's shared checkpoint); this test's gate moves only after it. Moved before, the
+ * chain's history from the gate on became this file's own and it replayed thousands of blocks alone. */
 let wTip = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setGearStash(null);
 /* Dec 6 2026: the scenario pins its own price state. A spin landing in a Fire Sale's grace keeps what it paid above the sale price in the
  * Pantry and logs that after the roll, so 'gate off: a roll is still worn at once' read the Pantry line and went red (with a halving at
  * tip + 1 the roll price moves too). T0 = LP.calm: no sale, grace or halving from T0 to T0 + 8; the world is replayed to T0 and every
@@ -88,7 +90,9 @@ const plan = V.stashPlan(wT, me, 'wear', { petId: tp.id, gids: pick.map(g => g.g
 ok(plan.ok && Buffer.byteLength(plan.tag) <= 34 && !V.sendBlock(wT, plan, nb, { me: me }), 'plan: ' + plan.tag + ' [' + pick.map(g => g.gid).join() + '] (' + Buffer.byteLength(plan.tag) + ' bytes) passes the pre-sign check');
 let wW = run([row(me, 'pet:gearoff', nb), row(me, plan.tag, nb + 1)], nb + 1);
 ok(last(wW).kind === 'wear' && pick.every(g => wW.items[g.gid].on === tp.id), 'wear: ' + last(wW).msg);
-const worn1 = V.wornOf(w0, one)[0];
+/* a piece this wallet owns that one of its pets wears and a tag can name: a pet can wear a piece its owner no longer owns (it moved
+ * with a pet or was sold), and first-game copies (gid 'L...') have no tag code */
+const worn1 = dressed.slice(0, 1).concat(dressed.slice(2)).map(id => V.wornOf(w0, id).find(g => g.owner === me && /^g\d+$/.test(g.gid))).find(Boolean);
 ok(/already wears/.test(V.sendBlock(wW, plan, nb + 1, { me: me }) || ''), 'pre-sign: wearing the same pieces again is refused');
 const other = Object.keys(cnt).filter(a => a !== me)[0], og = other && items(w0).filter(g => g.owner === other)[0];
 if (og) ok(/do not own/.test(V.sendBlock(wT, { tag: 'pet:wear:' + tp.id + ':' + V.gidCode(og.gid), amount: 0.00000001 }, nb, { me: me }) || ''), "pre-sign: another player's piece is refused");

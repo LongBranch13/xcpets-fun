@@ -137,7 +137,7 @@ function petSig(p) {
    * must stay the same. */
   if (!p) return '';
   return [p.care | 0, p.owner || '', p.dead ? 1 : 0, p.released ? 1 : 0, p.stage | 0, p.deed || '', (z && !z.end) ? (z.fedAt | 0) : 0, p.feral ? 1 : 0,
-    p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || ''].join(':');
+    p.hd || '', p.hdH ? p.hdH.length : 0, p.lastFed | 0, p.deathBlock | 0, p.name || '', p.tier | 0, p.wins | 0, p.losses | 0, p.breeds | 0, p.quest ? 1 : 0, p.usedUp || '', p.bg || ''].join(':'); /* bg: EVENT BACKDROPS (pet:bg) */
 }
 function syncMine(m) {
   var sigs = m.sigs || {}, only = !!m.onlyChanged, mine = self._mine || [], owned = self._owned || {}, out = [], i, p, s, id, newArt = 0, ART_CAP = 3000;

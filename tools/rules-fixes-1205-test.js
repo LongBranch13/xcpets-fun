@@ -21,8 +21,11 @@ ok(V.AMBUSH_1_IN === 69, 'Ambush odds stay 1 in 69 (2 in 69 on a FUNTRUMP quest)
 /* real chain (read-only checks on one replay of api/boot.json): sacrifice order and the unleash hold */
 const fs = require('fs'), path = require('path'), boot = JSON.parse(fs.readFileSync(path.join(L.ROOT, 'api', 'boot.json'), 'utf8'));
 const rows = boot.rows.slice().sort((x, y) => x.block_index - y.block_index || x.tx_index - y.tx_index), tip = boot.tip || rows[rows.length - 1].block_index, nb = tip + 1;
+/* Dec 29 2026: the rules file's own gate for this replay (the run's shared checkpoint); the checks below set the gate around their planner calls.
+ * Off for the replay, the chain's history from 979,185 became this file's own and it replayed thousands of blocks alone. */
+V._setOddRulesActivation(g0);
+const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex, _forkSave: true });
 V._setOddRulesActivation(null);
-const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex });
 const ripeBy = {}; w.pets.forEach((p) => { if (p.neglected && !p.dead && !p.released && p.hd === p.owner) ripeBy[p.owner] = (ripeBy[p.owner] || 0) + 1; });
 const mixed = (by) => by.findIndex((L2) => L2.some((p) => p.neglected) && L2.some((p) => !p.neglected));
 let src = null, off, on, meal, i = -1;
@@ -31,9 +34,11 @@ for (const s2 of Object.keys(ripeBy).sort((x, y) => ripeBy[y] - ripeBy[x]).slice
 if (src) { { ok(!!on[i][0].neglected && on[i][0].id === meal[i][0].id, 'gate on: rr takes ripe first, same first pet as a meal (#' + on[i][0].id + ')');
     ok(!off[i][0].neglected, 'gate off: rr still takes ripe last (#' + off[i][0].id + ')'); } }
 else console.log('skip order check: no wallet has a tier with ripe and fresh pets');
-const my = w.pets.find((p) => p.stage === 5 && !p.dead && !p.community && !p.zombie && !p.released && !p.mgDead && !p.resurrected && !p.cold && !p.deed && !V.isOneOfOne(p) && nb - (p.lastGot != null ? p.lastGot : p.hatchBlock) < V.MG.HOLD); // fixture-ok: read-only, any Mythic held under 30 days at the tip
-if (my) { V._setOddRulesActivation(null); const w0 = V.mgEdibleWhy(w, my, my.owner, nb); V._setOddRulesActivation(nb); const w1 = V.mgEdibleWhy(w, my, my.owner, nb);
-  ok(/held/.test(w0 || '') && !/held/.test(w1 || ''), 'NO UNLEASH HOLD: #' + my.id + ' gate off "' + w0 + '", gate on "' + (w1 || 'edible') + '"'); }
+const young = w.pets.filter((p) => p.stage === 5 && !p.dead && !p.community && !p.zombie && !p.released && !p.mgDead && !p.resurrected && !p.cold && !p.deed && !V.isOneOfOne(p) && nb - (p.lastGot != null ? p.lastGot : p.hatchBlock) < V.MG.HOLD); // fixture-ok: read-only, Mythics held under 30 days at the tip
+/* The hold must be what stops the pet: owners also mark Mythics safe, list them or send them on quests, and those reasons come first (#210435 was marked safe, Dec 25 2026). */
+V._setOddRulesActivation(null); const my = young.find((p) => /held/.test(V.mgEdibleWhy(w, p, p.owner, nb) || ''));
+if (young.length) { const w0 = my && V.mgEdibleWhy(w, my, my.owner, nb); V._setOddRulesActivation(nb); const w1 = my && V.mgEdibleWhy(w, my, my.owner, nb);
+  ok(!!my && !/held/.test(w1 || ''), 'NO UNLEASH HOLD: ' + (my ? '#' + my.id + ' gate off "' + w0 + '", gate on "' + (w1 || 'edible') + '"' : 'gate off, the hold stops none of ' + young.length + ' young Mythics')); }
 else console.log('skip hold check: no Mythic held under 30 days');
 V._setOddRulesActivation(g0);
 console.log(fail ? fail + ' FAILED' : 'ALL PASS'); process.exit(fail ? 1 : 0);

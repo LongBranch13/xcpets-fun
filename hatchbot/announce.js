@@ -365,16 +365,18 @@ function drawPics(w, ctx, tip, dir) {
  * switch. Root fix (kindCap): no kind of post, big or small, posts alone more than kind_day times a day unless it is history (QUIET_NEVER):
  * a moment that turns routine because someone farms it can never flood the chat again. */
 const QUIET = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'auto-config.json'), 'utf8')).announcer || {}; } catch (e) { return {}; } })();
-const MOTEL_BLOCKS = 36, CAP_DAY = QUIET.cap_day != null ? +QUIET.cap_day : 4, CAP_HOUR = QUIET.cap_hour != null ? +QUIET.cap_hour : 2, BIG = 4, TOP = 6;
+const MOTEL_BLOCKS = QUIET.motel_blocks != null ? +QUIET.motel_blocks : 36, CAP_DAY = QUIET.cap_day != null ? +QUIET.cap_day : 4, CAP_HOUR = QUIET.cap_hour != null ? +QUIET.cap_hour : 2, BIG = 4, TOP = 6;
 const GRAVE_BLOCKS = QUIET.grave_blocks != null ? +QUIET.grave_blocks : 36, KIND_DAY = QUIET.kind_day != null ? +QUIET.kind_day : 3; /* TOP: history moments (Pantheon) always get their own post, never the roundup */
 const isHybrid = p => !!p && /^hyb/.test(String(p.species || ''));
-function motelRoundup(ev, S, w, V, tip, seen) {
+function motelRoundup(ev, S, w, V, tip, seen, every) {
+  const MB = every != null ? every : MOTEL_BLOCKS;
   const mo = ev.filter(e => e.motel), rest = ev.filter(e => !e.motel);
   S.motel = S.motel || [];
   mo.forEach(e => { seen.add(e.key); if (!S.motel.some(x => x.key === e.key)) S.motel.push(e.motel.ask ? { key: e.key, at: e.at, ids: e.motel.ids, ask: 1 } : { key: e.key, at: e.at, ids: e.motel.ids, egg: e.motel.egg }); });
   if (S.motel.length > 400) S.motel = S.motel.slice(-400);
+  if (MB <= 0) { S.motel = []; return rest; } /* 0 = breeding rides only in the Swamp Report (Dec 29 2026) */
   if (S.motelAt == null) S.motelAt = tip;
-  if (!S.motel.length || tip - S.motelAt < MOTEL_BLOCKS) return rest;
+  if (!S.motel.length || tip - S.motelAt < MB) return rest;
   const all = S.motel; S.motel = []; S.motelAt = tip;
   /* breed asks still waiting (no egg yet, not answered, both pets still around): the 💌 line. An answered ask shows up as its breed instead. */
   const open = (a) => { const A = w.byId[a.ids[0]], B = w.byId[a.ids[1]]; if (!A || !B || A.dead || B.dead || A.released || B.released) return false;
@@ -402,13 +404,15 @@ const GRAVE_RANK = { devour: 6, miracle: 5, rise: 4, rage: 3, dust: 2, banner: 1
 function graveKind(e) { const k = String(e.key).split('-')[0], a = e.art || {};
   if (k === 'resurrect') return a.kind === 'miracle' ? 'miracle' : 'dust';
   return k === 'mgmeal' ? 'devour' : k === 'raise' || k === 'lazarus' ? 'rise' : k; }
-function graveRoundup(ev, S, w, V, tip, seen) {
+function graveRoundup(ev, S, w, V, tip, seen, every) {
+  const GB = every != null ? every : GRAVE_BLOCKS;
   const gr = ev.filter(e => GRAVE_KEY.test(e.key)), rest = ev.filter(e => !GRAVE_KEY.test(e.key));
   S.grave = S.grave || [];
   gr.forEach(e => { seen.add(e.key); (e.keys || []).forEach(k => seen.add(k)); if (!S.grave.some(x => x.key === e.key)) S.grave.push({ key: e.key, at: e.at, g: graveKind(e), art: e.art || null, text: String(e.text || '') }); });
   if (S.grave.length > 400) S.grave = S.grave.slice(-400);
+  if (GB <= 0) { S.grave = []; return rest; } /* 0 = the Swamp Report's graveyard line is the only graveyard news (Dec 29 2026) */
   if (S.graveAt == null) S.graveAt = tip;
-  if (!S.grave.length || tip - S.graveAt < GRAVE_BLOCKS) return rest;
+  if (!S.grave.length || tip - S.graveAt < GB) return rest;
   const all = S.grave, lo = S.graveAt; S.grave = []; S.graveAt = tip;
   const c = {}; all.forEach(x => { c[x.g] = (c[x.g] || 0) + 1; });
   const pl = (k, one, many) => n(k) + ' ' + (k === 1 ? one : many);
@@ -615,4 +619,4 @@ const RETRY_TRIES = 3;
 const LATE_BLOCKS = 3;
 function lateLine(at, tip) { const b = tip - (+at || tip); return b >= LATE_BLOCKS ? '\n⏱️ Went down at block ' + n(at) + ', ' + n(b) + ' blocks ago.' : ''; }
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
-else module.exports = { foldSeries, mergeMoments, seriesOf, dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, graveRoundup, GRAVE_BLOCKS, KIND_DAY, CAP_DAY, CAP_HOUR, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */
+else module.exports = { foldSeries, mergeMoments, seriesOf, dueUpdates, UPDATE_LATE, lostBurns, lostText, FAST_KEY, claimFast, lateLine, RETRY_TRIES, sendQueue, collect, newMythics, pickPosts, unplanned, TOP, MAX_POSTS, replay, motelRoundup, graveRoundup, GRAVE_BLOCKS, MOTEL_BLOCKS, KIND_DAY, CAP_DAY, CAP_HOUR, capSmall, formBody, emo, tg, tgFile, unsure: () => UNSURE }; /* for tools/hatchbot-quiet-test.js, hatchbot-caption-test.js, hatchbot-send-retry-test.js */

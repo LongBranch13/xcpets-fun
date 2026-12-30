@@ -51,8 +51,10 @@ let tx = rows[rows.length - 1].tx_index + 1;
 const row = (src, tag, b) => ({ tx_index: tx++, tx_hash: ('e' + tx).padStart(64, '0'), block_index: b, source: src, asset: 'XCPETS', quantity: 1, tag: hex(tag), status: 'valid' });
 const H = t => { const h = Object.assign({}, hashes); for (let b = tip; b <= t; b++) if (!h[b]) h[b] = '0'.repeat(56) + b.toString(16).padStart(8, '0'); return h; };
 const run = (extra, t) => V.replay(rows.concat(extra), H(t), [], Object.assign(opts(t), { _forkUse: tip }));
-V._setHdTierRunsActivation(null);
+/* the shared checkpoint first (the rule has been live since 978,412, so switching it off for the past gave this test its own replay of every block since,
+ * 600 s on a slow CI machine Dec 28 2026), then the rule goes off for the test's own blocks */
 let w0 = V.replay(rows, hashes, [], Object.assign(opts(tip), { _forkSave: true }));
+V._setHdTierRunsActivation(null);
 if (!V.hdOn(nb)) { console.log('skip real chain: on-chain discard is not open at ' + nb); process.exit(fails ? 1 : 0); }
 const ARVIK = '15dx2KbwKxppVjJYvXrK6pCwnQeqat71ZA';
 const place = o => V.hdPlaceList(w0, o, tip, nb);
@@ -123,7 +125,9 @@ ok(want(dB) === want(left), 'add back: after both burns exactly the picked Commo
 
 /* 4. cemetery runs name discarded pets: before the gate no offering of discarded pets can be named by runs (the list form, 3-4 pets a burn);
  *    from the gate a big offering is a few run burns, passes the pre-sign check and is used up exactly as picked when replayed. */
-const hdN = {}; w0.pets.forEach(p => { if (p.hd && p.hd === p.owner && !p.dead && !p.released && !V.isZ(p)) hdN[p.owner] = (hdN[p.owner] || 0) + 1; });
+/* Dec 29 2026 (CI red at 982,205: 'the 0 pets'): count only the discards a meal can really use (they last until it lands and the altar takes them), the same filter
+ * the offering below uses. The biggest discard pile can be all starving. */
+const hdN = {}; w0.pets.forEach(p => { if (p.hd && p.hd === p.owner && !p.dead && !p.released && !V.isZ(p) && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !V.cemOfferWhy(w0, p, p.owner, nb)) hdN[p.owner] = (hdN[p.owner] || 0) + 1; });
 const zAll = o => w0.pets.filter(p => p.owner === o && V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !(p.zombie && p.zombie.end) && !p.zombie.mfed && !(V.isMythicZ && V.isMythicZ(p)));
 /* Dec 5 2026: a zombie whose halo bar is full and who sits at its power ceiling refuses every meal ('would add nothing'), and the first
  * living zombie of the wallet had reached that, so two checks went red with no code change. Take the first zombie a small meal of the
@@ -136,8 +140,8 @@ const zOf = o => { const L = zAll(o); if (L.length < 2) return L[0]; V._setHdTie
 const cured = w0.pets.find(p => V.isZ(p) && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && p.zombie && !p.zombie.end && p.zombie.mfed && p.owner);
 if (cured) { const food = w0.pets.find(p => p.owner === cured.owner && p.hd === cured.owner && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && !V.cemOfferWhy(w0, p, cured.owner, nb));
   if (food) { const q = V.cemPlan(w0, 'zfeed', cured.id, [food.id], nb); ok(/cured forever/.test(V.sendBlock(w0, q, tip, { me: cured.owner }) || ''), 'a meal for Mythic-fed zombie #' + cured.id + ' is refused before signing'); } }
-const cw = Object.keys(hdN).filter(o => hdN[o] >= 600 && zOf(o)).sort((x, y) => hdN[y] - hdN[x])[0];
-if (!cw) console.log('skip cemetery: no wallet with 600+ discarded pets and a living zombie');
+const cw = Object.keys(hdN).filter(o => hdN[o] >= 30 && zOf(o)).sort((x, y) => hdN[y] - hdN[x])[0];
+if (!cw) console.log('skip cemetery: no wallet with 30+ usable discarded pets and a living zombie');
 else { const z = zOf(cw), tier = p => p.tier | 0;
   const offer = w0.pets.filter(p => p.owner === cw && p.hd === cw && !p.dead && LP.lasts(V, p, LP.until(nb, V.FEED_LAND_BLOCKS)) && !p.released && !V.isZ(p) && p.id !== z.id && !V.cemOfferWhy(w0, p, cw, nb))
     .sort((x, y) => tier(x) - tier(y) || (x.stage | 0) - (y.stage | 0) || x.id - y.id); /* the sacrifice sheet's order (js/v2-cem-sacrifice.js) */
@@ -146,7 +150,7 @@ else { const z = zOf(cw), tier = p => p.tier | 0;
   const fits = ids => { V._setHdTierRunsActivation(nb); const q = V.cemRunsPlan(w0, 'zfeed', z.id, ids, cw, nb), pend = [];
     const okAll = !!(q && q.length) && q.every(b => { const y = V.sendBlock(w0, b, tip, { me: cw, pending: pend.slice() }); pend.push(b.tag); return !y; }); V._setHdTierRunsActivation(null); return okAll; };
   let pick = []; for (const n of [500, 250, 120, 60, 30]) { pick = offer.slice(0, n).map(p => p.id).sort((x, y) => x - y); if (fits(pick)) break; }
-  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' discarded, zombie #' + z.id + ', meal of ' + pick.length + ' (the ' + pick.length + ' lowest-rarity discards)');
+  console.log('cemetery: wallet ' + cw.slice(0, 10) + '... ' + hdN[cw] + ' usable discards, zombie #' + z.id + ', meal of ' + pick.length + ' (the ' + pick.length + ' lowest-rarity discards)');
   V._setHdTierRunsActivation(null); const before = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);
   ok(before === null, 'gate off: no run burn can name discarded pets (the list form is used)');
   V._setHdTierRunsActivation(nb); const cp = V.cemRunsPlan(w0, 'zfeed', z.id, pick, cw, nb);

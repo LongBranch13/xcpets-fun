@@ -411,6 +411,18 @@ FLOWS.feed = async (H, T, ctx) => {
   }
 };
 
+/* Places -> The Kekafab opens the Kekafab (Dec 26 2026: the link opened nothing for six days, its
+ * script had fallen out of the page and no check pressed it) */
+FLOWS.kekafab = async (H) => {
+  if (!(await H.open('play.html'))) return; await H.settled();
+  await H.pg.evaluate(() => { const a = document.querySelector('header a.np-fab'); if (a) a.click(); });
+  const st = () => H.pg.evaluate(() => { const b = document.querySelector('.fab-bg .fab'), g = b && b.querySelector('.fab-go'); return b && b.offsetHeight ? { off: g.disabled, groups: b.querySelectorAll('[data-gk]').length, top: Math.round(b.getBoundingClientRect().top) } : null; });
+  let on = null; for (let i = 0; i < 60 && !(on = await st()); i++) await H.pg.waitForTimeout(1000);
+  if (!on) return problem('no-sheet', 'Places -> The Kekafab opened nothing');
+  if (on.top > 900 || on.top < -50) problem('off-screen', 'the Kekafab opened ' + on.top + ' px down the page'); else ok('Kekafab open from the Places menu, ' + on.groups + ' groups' + (on.off ? ', FUSE is off for this wallet' : ''));
+  await H.layout('Kekafab'); await H.shot('kekafab');
+};
+
 /* the Grinder opens on screen, its filter works, GRIND reaches the sheet */
 FLOWS.grinder = async (H, T, ctx) => {
   /* Nov 28 2026: a real GRIND needs pets discarded ON CHAIN, and the test wallets have none at the fixture. On the first screen size the

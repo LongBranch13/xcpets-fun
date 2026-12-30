@@ -15,7 +15,7 @@
 'use strict';
 const LP = require('./lib/live-pick'); /* pets that hold for the whole test, not just the tip (Dec 3 2026) */
 const fs = require('fs'), path = require('path');
-const { load, ROOT } = require('./lib/load-rules');
+const { ROOT } = require('./lib/load-rules'), { load } = require('./lib/fork-replay'); /* the run's shared replay checkpoints (Dec 20 2026: its own replay took 400+ s on CI) */
 const ARGV = process.argv.slice(2), opt = k => { const i = ARGV.indexOf(k); return i >= 0 ? ARGV[i + 1] : null; };
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const boot = JSON.parse(fs.readFileSync(path.resolve(opt('--boot') || path.join(ROOT, 'api', 'boot.json')), 'utf8'));
@@ -24,7 +24,7 @@ const TIP = rows[rows.length - 1].block_index, NB = TIP + 1;
 const c = load(), V = c.V2Rules;
 const eats = (p, o) => (V.ownEats ? V.ownEats(p, o, NB) : V.frEats(p, NB)); /* Dec 1 2026: a pet discarded on chain eats nothing (main went red when Jake's 4,556 discarded hungry pets made his wallet the pick) */
 if (!V.burnMeal || !V._setFeedLandBlocks) { ok(false, 'V2Rules exports burnMeal and _setFeedLandBlocks'); process.exit(1); }
-const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: TIP, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex });
+const w = V.replay(rows, Object.assign({}, c.XCPETS_BLOCK_HASHES || {}, boot.hashes || {}), [], { tip: TIP, live: c.LiveEngine && c.LiveEngine.RealCore, dex: boot.dex, _forkSave: true });
 if (!V.feedRunsOn(NB) || !V.choresOn(NB)) { console.log('skip: feed runs / daily chores not open at block ' + NB); process.exit(0); }
 const M = V.FEED_LAND_BLOCKS;
 ok(M >= 2, 'a feed burn gets at least 2 blocks to confirm (FEED_LAND_BLOCKS = ' + M + ')');
