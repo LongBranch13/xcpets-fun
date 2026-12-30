@@ -39,10 +39,14 @@ const who = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || (a < b ? -1 : 1))
 const mine = V2Own(w0, who).filter(feedable).sort((a, b) => a.id - b.id);
 function V2Own(w, a) { return (ctx.V2Own && ctx.V2Own.ownerPets) ? ctx.V2Own.ownerPets(w, a) : w.pets.filter(p => p.owner === a); }
 console.log('tip ' + tip + ', wallet ' + who.slice(0, 10) + '... with ' + mine.length + ' hungry pets');
-const p1 = mine[0], meal1 = p1.nextMeal, hatch = V.costAt(w0, 69, nb);
+/* Dec 30 2026 (red on main at 982,313): nextMeal is the price at tip + 1, and the tip sat in a Fire Sale, while the burns land at nb,
+ * after the sale and its grace (LP.calm). Price every meal at nb, the block the burn lands in. */
+const careOf = p => p.nextCare !== undefined ? p.nextCare : p.nextMeal, mealAt = p => V.mealCost(w0, p, careOf(p), nb);
+const p1 = mine[0], meal1 = mealAt(p1), hatch = V.costAt(w0, 69, nb);
 
 /* runs feed for two other pets (pet:fr); its plan pays exactly their meals */
 const fr = V.feedRunsPlan(w0, who, mine.slice(1, 3), nb), frp = fr && fr[0];
+if (frp) frp.amount = Math.round(frp.petIds.reduce((t, id) => t + mealAt(w0.byId[id]), 0) * 1e8) / 1e8; /* the plan prices at tip + 1 (see meal1) */
 /* a runs tag planned 1,000 blocks ago (its anchor wraps onto a block 24 blocks later) and one 900 blocks old */
 const oldTag = t => t.replace(/^(pet:fr:)[0-9A-V]{2}/, '$1' + code(nb + 1 - 1000)), okTag = t => t.replace(/^(pet:fr:)[0-9A-V]{2}/, '$1' + code(nb + 1 - 900));
 

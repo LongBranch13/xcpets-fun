@@ -18,6 +18,7 @@ const CLOCK = [
   { wf: 'sitetour.yml', every: 6 * 60, why: 'every page and button as 7 kinds of player' },
   { wf: 'fastcheck.yml', every: 6 * 60, why: 'fast pages vs a full replay for real wallets' },
   { wf: 'tests.yml', every: 24 * 60, why: 'main\'s tests against the live chain (main-red issue)' },
+  { wf: 'pr-watch.yml', every: 6 * 60, why: 'open PRs sitting unmerged 2+ days (stale-prs issue, tools/pr-watch.js)' },
 ];
 const SLACK = 0.25; /* a run counts as on time up to 25% past its period, so a timer that does fire is not doubled */
 /** due(runs, period minutes, now): runs = [{ created_at, status }] newest first, on main. { start, why } */

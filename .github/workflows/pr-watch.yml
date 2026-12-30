@@ -1,0 +1,29 @@
+# PR watch (Dec 30 2026). Finished PRs kept sitting unmerged for days after their thread went quiet (711, 639, 641, 516, 714).
+# Every 6 hours (started by tools/watch-clock.js from the api-feed loop, since GitHub's cron barely fires here) this lists open PRs with
+# nothing new for 2+ days that tools/fixtures/pr-hold.json doesn't hold, keeps one issue labelled stale-prs, and sends one phone alert
+# per PR when it first goes stale. Reads PRs; writes only that issue. Light: one machine, a minute, never takes a CI lane.
+name: pr-watch
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch: {}
+permissions: { contents: read, issues: write, pull-requests: read, checks: read }
+concurrency: { group: pr-watch, cancel-in-progress: false }
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: List sitting PRs, keep the stale-prs issue, alert new ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          # the /alerts list lives in HatchBot's Cloudflare storage (tools/lib/alert-send.js); read only
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node tools/pr-watch.js
