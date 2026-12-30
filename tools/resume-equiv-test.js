@@ -159,13 +159,13 @@ const resumeAt = cp => ({ w: typeof cp.w === 'function' ? cp.w() : cp.w, seen: A
  * one (top-level tables, then the first pet fields), so the next red run names its cause. */
 function firstDiffs(a, b) { try {
   const ks = Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).filter(k => typeof a[k] !== 'function' && typeof b[k] !== 'function');
-  const bad = ks.filter(k => stateHash({ v: a[k] }) !== stateHash({ v: b[k] })); console.log('  DIFF tables: ' + (bad.join(', ') || 'none'));
+  const bad = ks.filter(k => stateHash({ v: a[k] }) !== stateHash({ v: b[k] })); console.log('FAIL DIFF tables: ' + (bad.join(', ') || 'none'));
   let n = 0; const A = a.byId || {}, B = b.byId || {};
-  for (const id of Object.keys(Object.assign({}, A, B))) { if (n >= 12) break; const x = A[id], y = B[id]; if (!x || !y) { console.log('  DIFF pet ' + id + ' only in the ' + (x ? 'resumed' : 'plain') + ' world'); n++; continue; }
+  for (const id of Object.keys(Object.assign({}, A, B))) { if (n >= 12) break; const x = A[id], y = B[id]; if (!x || !y) { console.log('FAIL DIFF pet ' + id + ' only in the ' + (x ? 'resumed' : 'plain') + ' world'); n++; continue; }
     for (const f of Object.keys(Object.assign({}, x, y))) { if (f === 'children' || f === 'parents' || n >= 12) continue; const u = JSON.stringify(x[f]), v = JSON.stringify(y[f]);
-      if (u !== v) { console.log('  DIFF pet ' + id + '.' + f + ': resumed ' + String(u).slice(0, 160) + ' | plain ' + String(v).slice(0, 160)); n++; } } }
-  ['log', 'pantryLog'].forEach(k => { const x = a[k] || [], y = b[k] || []; for (let i = 0; i < Math.max(x.length, y.length); i++) if (JSON.stringify(x[i]) !== JSON.stringify(y[i])) { console.log('  DIFF ' + k + '[' + i + '] of ' + x.length + '/' + y.length + ': resumed ' + String(JSON.stringify(x[i])).slice(0, 200) + ' | plain ' + String(JSON.stringify(y[i])).slice(0, 200)); break; } });
-} catch (e) { console.log('  DIFF (could not compare: ' + e.message + ')'); } }
+      if (u !== v) { console.log('FAIL DIFF pet ' + id + '.' + f + ': resumed ' + String(u).slice(0, 160) + ' | plain ' + String(v).slice(0, 160)); n++; } } }
+  ['log', 'pantryLog'].forEach(k => { const x = a[k] || [], y = b[k] || []; for (let i = 0; i < Math.max(x.length, y.length); i++) if (JSON.stringify(x[i]) !== JSON.stringify(y[i])) { console.log('FAIL DIFF ' + k + '[' + i + '] of ' + x.length + '/' + y.length + ': resumed ' + String(JSON.stringify(x[i])).slice(0, 200) + ' | plain ' + String(JSON.stringify(y[i])).slice(0, 200)); break; } });
+} catch (e) { console.log('FAIL DIFF (could not compare: ' + e.message + ')'); } }
 async function shortCase(kind, label, rows, hashes, finalTip, dex, baseRows, baseTip, baseDex) {
   const patched = boot(true), home = kind === 'tip' ? baseTip : finalTip, h0 = Object.assign({}, hashes); if (kind === 'tip') delete h0[finalTip];
   hashes = mergeHashes(patched, hashes);
