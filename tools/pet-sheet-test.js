@@ -28,7 +28,7 @@ ok(/Neglected/.test(P.need) && /feed it first/.test(P.tiles), 'neglected: says s
 P = S.plan(W, pet({ stage: 5, mythicCare: true }));
 ok(/MYTHIC/.test(P.need) && !P.main.feed && /SEND ON A QUEST/.test(P.main.label) && /#pcQuests/.test(P.main.href), 'Mythic: never Feed, quest button');
 P = S.plan(W, pet({ stage: 3, zombie: { start: 1 } }));
-ok(/ZOMBIE/.test(P.need) && /FEED IT PETS/.test(P.main.label) && /#pcZombie/.test(P.main.href) && /zombies never breed/.test(P.tiles), 'zombie: Feed it pets, no breeding');
+ok(/ZOMBIE/.test(P.need) && /FEED IT PETS/.test(P.main.label) && /#pcZombie/.test(P.main.href) && /zombies never breed/.test(P.tiles), 'zombie: Feed it pets, no breeding before the special crosses (with them: tools/zombie-dates-test.js)');
 P = S.plan(W, pet({ dead: true }));
 ok(/R\.I\.P/.test(P.need) && /^cemetery-lean\.html#g=7$/.test(P.main.href), 'dead: grave link');
 P = S.plan(W, pet({ stage: 5, mythicCare: true, away: true }));

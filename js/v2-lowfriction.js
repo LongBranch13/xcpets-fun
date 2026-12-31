@@ -69,9 +69,9 @@
     var Vr = V(), km = k.split('|').slice(2).join('|'); WC = { k: k, m: {}, pa: null, a: a, b: b }; if (!Vr || !Vr.breedPicker) return WC;
     /* tap-robot-1204: the wallet's own answers never depend on the picked parents (the picker is asked with none), so they are kept per
      * state without them; picking Parent 1 only asks about partners (the 100,000-pet wallet paid ~0.3 s at 4x CPU for this on every pick) */
-    if (WM.k === km && WM.m) WC.m = WM.m; else { try { Vr.breedPicker(mineOnly(w, U().ME), U().ME, tip(w), '', pend()).mine.forEach(function (x) { WC.m[x.p.id] = x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only'); }); WM = { k: km, m: WC.m }; } catch (e) { } }
+    if (WM.k === km && WM.m) WC.m = WM.m; else { try { Vr.breedPicker(mineOnly(w, U().ME), U().ME, tip(w), '', pend()).mine.forEach(function (x) { WC.m[x.p.id] = x.why || null; }); WM = { k: km, m: WC.m }; } catch (e) { } }
     if (a && !b) { WC.pa = {}; WC.pl = []; var A = w.byId && w.byId[a], T = tip(w) + 1, rx = function (p) { return !!(A && Vr.resPairWhy && Vr.resPairWhy(A, p, T)); };
-      try { Vr.breedPicker(w, U().ME, tip(w), a, pend()).partners.forEach(function (x) { WC.pa[x.p.id] = x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only');
+      try { Vr.breedPicker(w, U().ME, tip(w), a, pend()).partners.forEach(function (x) { WC.pa[x.p.id] = x.why || null;
         if (String(x.p.id) !== a && !x.p.dead && !x.p.released && !rx(x.p)) WC.pl.push(x.p); /* motel-partner-1103: the date pool (yours + other players'), never a mixed God / non-God pair */ }); } catch (e) { } }
     return WC; }
   function whyNest(w, p) { var Vr = V(); if (!Vr || !Vr.breedPicker) return 'Breeding is not loaded yet'; if (vo()) return 'View only: connect the wallet to breed'; var c = whys(w);

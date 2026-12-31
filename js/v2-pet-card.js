@@ -29,12 +29,14 @@
       var gr = ''; try { if (window.V2MgRoad && p.mgDead) gr = V2MgRoad.html(window.V2Mock.world(), p, me()); } catch (e) { gr = ''; }
       return '<p class="small muted pc-none">' + gone + '</p>' + gr; }
     var own = mine && !viewOnly(), passRr = !known || !!mine; /* rare room keeps the id when this pet is yours, or the wallet is not known yet */
-    if (isZ(p)) { /* zombies: no breeding, quests, raids or XCPETS meals (engine rejects them); they eat pets and hunt.
+    if (isZ(p)) { /* zombies: breed only with a God (special crosses), no quests, raids or XCPETS meals (engine rejects them); they eat pets and hunt.
        * pet-page-zombies (Nov 23 2026): feeding, halo points, Resurrect and Hunt all happen on this page now (🧟 Zombie care, below the card) */
       var cured = !!(p.zombie && p.zombie.mfed); /* a Mythic-fed zombie never eats again */
+      var RZ = window.V2Rules, zBr = !!(RZ && RZ.crossesOn && RZ.crossesOn(tip() + 1));
       return '<div class="pc-actrow"><a class="pc-act pc-zb" href="#pcZombie" data-pcz="' + (own && !cured ? 'zfeed' : '') + '"><span class="pc-ico" aria-hidden="true">🧟</span><b>' + (own && !cured ? 'Feed it pets' : 'Zombie care') + '</b><small>' + (own ? (cured ? 'Cured: never hungry' : 'From your Discard pile') : mine ? 'Connect the owner wallet' : 'Hunger, halo, hunting') + '</small></a>' +
+        (zBr ? '<a class="pc-act pc-br" href="breed.html#' + (own ? 'breed-' + p.id : 'gooby-inn') + '"><span class="pc-ico" aria-hidden="true">🏨</span><b>Breed</b><small>Only with a God</small></a>' : '') +
         '<a class="pc-act pc-bt" href="fight.html#' + (own ? 'battle-' + p.id : 'kekimus') + '"><span class="pc-ico" aria-hidden="true">⚔️</span><b>Battle</b><small>The arena</small></a></div>' +
-        '<p class="small muted pc-note">🧟 Risen zombie: no breeding, quests or XCPETS meals. It eats pets from your Discard pile, wins hunts, and can be resurrected.' + (own ? '' : mine ? ' View only: connect the owner wallet to act.' : '') + '</p>'; }
+        '<p class="small muted pc-note">🧟 Risen zombie: ' + (zBr ? 'breeds only with a God, no' : 'no breeding,') + ' quests or XCPETS meals. It eats pets from your Discard pile, wins hunts, and can be resurrected.' + (own ? '' : mine ? ' View only: connect the owner wallet to act.' : '') + '</p>'; }
     var PAGE = function (h) { return /^(battle|kekimus)/.test(h) ? 'fight.html' : /^(breed|gooby|no-tail)/.test(h) ? 'breed.html' : /^rare-room/.test(h) ? 'rare-room.html' : 'play.html'; }; /* species-ranks-split: straight to the place's own page */
     var b = function (href, ico, label, sub, cls) { return '<a class="pc-act ' + cls + '" href="' + PAGE(href) + '#' + href + '"><span class="pc-ico" aria-hidden="true">' + ico + '</span><b>' + label + '</b><small>' + sub + '</small></a>'; };
     /* card-acts-why (Dec 3 2026, pet card audit): Breed and Battle opened the place with an Egg, a neglected pet or a pet away questing picked,

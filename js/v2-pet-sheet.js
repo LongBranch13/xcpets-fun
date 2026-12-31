@@ -82,13 +82,13 @@
     if (!own && !p.dead && mine && viewOnly()) P.need += ' <span style="color:#a9c2ad">View only: connect the owner wallet to act.</span>';
     else if (!own && !p.dead && !mine) P.need += ' <span style="color:#a9c2ad">Not your pet.</span>';
     /* tiles: greyed with the rules' own reason, links where they can go (same tests as the pet card, js/v2-pet-card.js) */
-    var bWhy = own ? why(function () { return (Vr.questBusyWhy && Vr.questBusyWhy(p, nb)) || (zb ? 'zombies never breed' : p.community ? 'community pets never breed' : p.stage < 3 ? 'from Adult (stage 3)' : p.neglected ? 'feed it first' : null); }) : 'owner only';
+    var bWhy = own ? why(function () { return (Vr.questBusyWhy && Vr.questBusyWhy(p, nb)) || (p.community ? 'community pets never breed' : zb ? (Vr.crossesOn && Vr.crossesOn(nb) ? null : 'zombies never breed') : p.stage < 3 ? 'from Adult (stage 3)' : p.neglected ? 'feed it first' : null); }) : 'owner only';
     var fWhy = own ? why(function () { return (Vr.fightable ? Vr.fightable(p, nb) : null) || (p.community ? 'community pets never fight' : null); }) : 'owner only';
     var qWhy = own ? (zb ? 'not for zombies' : !myth ? 'Mythic only' : null) : 'owner only';
     var gWhy = own ? (zb ? 'not for zombies' : null) : 'owner only';
     var t = function (href, label, sub, off) { return off ? '<span class="ps-off" aria-disabled="true" title="' + esc(off) + '">' + label + '<small>' + esc(off) + '</small></span>' : '<a href="' + href + '">' + label + '<small>' + esc(sub) + '</small></a>'; };
     var gear = root.V2Render && V2Render.worn ? V2Render.worn(w, p.id).length : null;
-    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', coolWhy(p, nb) || "Gooby's", bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy) + tokTile(w, p, own, mine, nb, page, t, why);
+    P.tiles = t('rare-room.html#rare-room-' + p.id, 'Gear', gear != null ? gear + '/' + (p.capacity || 0) + ' worn' : 'Dress · spin', gWhy) + t('breed.html#breed-' + p.id, 'Breed', coolWhy(p, nb) || (zb ? 'with a God' : "Gooby's"), bWhy) + t('fight.html#battle-' + p.id, 'Battle', 'The arena', fWhy) + t(page + '#pcQuests', 'Quest', 'Loot runs', qWhy) + tokTile(w, p, own, mine, nb, page, t, why);
     P.own = own; P.mine = mine; return P; }
   /* breed cooldown in plain words on the Breed tile (Evan, Dec 4 2026): the tile stays a link (the Motel's Pool Dip can shorten a cooldown),
    * its small line says 'ready in about 3 hours' instead of "Gooby's" */
