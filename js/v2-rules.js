@@ -2173,12 +2173,12 @@
    * the Grinder's Aspie never came through rareApply. From ACTIVATE_WEIRD_SPECIAL_BLOCK every special hatched from an egg rolls its own weird look, 1 in
    * WEIRD_SPECIAL_ODDS, on its own stream (rareTicket 'special-weird'), so its species, tier, stats and name never change. LOOKS ONLY: art.rareHatch =
    * { version 1, kind (one of the 7), block, origin 'special'[, legend: 'wizard' | 'kek' | 'djpepe' | 'god'] }; findPowerBand reads the species first, so
-   * power stays in the special's own band. A Wrong egg wears an ordinary shell and still hatches the special. Granted 1 of 1s (no egg roll) and bred
-   * babies (inheritWeird / breedMutant) are not touched. null = off. */
+   * power stays in the special's own band. A Wrong egg wears an ordinary shell and still hatches the special. 1 of 1s never roll (Jake Dec 31 2026: "1 of ones
+   * dont need it"): granted ones have no egg roll, and Santa Claus, the one 1 of 1 found in an egg, is left out. Bred babies (inheritWeird / breedMutant) are not touched. null = off. */
   var ACTIVATE_WEIRD_SPECIAL_BLOCK = 982506, WEIRD_SPECIAL_ODDS = 776; /* Jake Dec 31 2026: "1 in 776, same as regular" */
   function weirdSpecialOn(b) { return ACTIVATE_WEIRD_SPECIAL_BLOCK != null && b != null && b >= ACTIVATE_WEIRD_SPECIAL_BLOCK && rareEggsOn(b); }
   function specialWeird(art, bh, id, b) {
-    if (!weirdSpecialOn(b)) return art; var was = art.rareHatch; if (was && WEIRD_KINDS.indexOf(was.kind) >= 0) return art;
+    if (!weirdSpecialOn(b)) return art; var X = KX_PETS[art.species]; if (X && X.n === 1 && !X.first) return art; /* 1 of 1s stay themselves (first: Grey Pepe and Starman, which the Ark hatches again) */ var was = art.rareHatch; if (was && WEIRD_KINDS.indexOf(was.kind) >= 0) return art;
     var seed = rareSeed(bh, id); if (rareTicket(seed, 'special-weird', WEIRD_SPECIAL_ODDS) !== 0) return art;
     var rec = { version: 1, kind: WEIRD_KINDS[rareTicket(seed, 'special-weird-kind', WEIRD_KINDS.length)], block: b, origin: 'special' }; if (was) rec.legend = was.kind;
     art.rareHatch = rec; weirdEggCue(art, art.species, b, seed); return art; }
