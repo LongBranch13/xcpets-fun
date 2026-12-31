@@ -25,7 +25,7 @@ ok(/function loadOwner\(/.test(look) && /view\/own\//.test(look) && /PAGE_CAP/.t
 ok(/Loading…/.test(look) && /No living pets published/.test(look) && /Could not load that/.test(look), 'loading, empty and error text');
 ok(/look: sd === 'B' \? 'breed'/.test(easy) && /look: side === 'B' \? 'fight'/.test(easy) && /V2Lookup\.warm/.test(easy) && /function autoLook\(/.test(rd('js/v2-pick.js')) && !/pkLookAt|pkFLookAt/.test(easy), 'Gooby dates and fight opponents: one search box that also looks up a pet number or wallet');
 ok(/V2Lookup\.mount\(\$\('battlePanel'\)/.test(ui) && /fighters\(w, ME, true\)/.test(ui), 'battle select still uses fighters and can look a wallet up');
-ok(/V2Lookup\.mount\(\$\('battlePanel'\) \|\| box/.test(arena) && /U\.fighters\(w, ME, true\)/.test(arena), 'arena opponent list can look a wallet up');
+ok(/V2Lookup\.mount\(\$\('battlePanel'\) \|\| box/.test(arena) && /UI\.fighters\(w, ME, true\)/.test(easy), 'arena opponent list (the pet picker) can look a wallet up');
 ok(/function finds\(w\)/.test(hall) && /placeLook\(/.test(hall) && /does not load the whole world/.test(hall) && !/loadBoard/.test(hall), 'rare hall keeps finds() and adds a lookup');
 ok(/id: 'dockLook'/.test(dock) && /No other wallet is loaded yet/.test(dock), 'motel dock Other players uses the same lookup');
 ok(/js\/v2-lookup\.js/.test(rd('breed.html')) && /js\/v2-lookup\.js/.test(rd('fight.html')) && /id="rareHall"/.test(rd('rare-room.html')) && /js\/v2-rare-hall\.js/.test(rd('rare-room.html')), 'breed, fight and rare room load the lookup');

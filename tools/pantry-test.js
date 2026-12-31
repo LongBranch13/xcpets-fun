@@ -51,7 +51,7 @@ const eats = (a, p) => LP.lasts(V, p, fb0) && p.stage >= 1 && p.stage < 5 && !p.
  * one with an empty list and the smallest balance, and count every balance from what it held (bal0). */
 const PB = a => (w0.pantry && w0.pantry[a]) || null;
 const o = Object.keys(owners).filter(a => !(PB(a) && (PB(a).ids || []).length) && V.refList(w0, a, tip, nb).filter(p => eats(a, p)).length >= 8).sort((a, b) => ((PB(a) || {}).bal || 0) - ((PB(b) || {}).bal || 0) || owners[a].length - owners[b].length)[0];
-const bal0 = (PB(o) || {}).bal || 0;
+const bal0 = (PB(o) || {}).bal || 0, in0 = LP.pantryIn(PB(o));
 const ref = V.refList(w0, o, tip, nb), pick = ref.filter(p => eats(o, p)).filter((_, i) => i % 3 !== 1).slice(0, 12).map(p => p.id);
 const plan = V.pantryPlan(w0, o, { amount: 1000, add: pick }); console.log('wallet ' + String(o).slice(0, 10) + '... (' + (owners[o] || []).length + ' pets), ' + pick.length + ' picked');
 ok(plan && plan.plans.length >= 1 && plan.plans.every(q => Buffer.byteLength(q.tag) <= 34), 'plan: ' + (plan && plan.plans.length) + ' burn(s), every tag fits 34 bytes');
@@ -78,7 +78,7 @@ const fedIds = w2.pets.filter(p => p.lastFed === fb && p.owner === o).map(p => p
 ok(fedIds.length > 0 && fedIds.every(id => pick.includes(id)), 'day start ' + fb + ': fed ' + fedIds.length + ' pets, all from the list');
 ok(w2.pets.filter(p => p.owner === o && p.lastFed === fb && !pick.includes(p.id)).length === 0, 'no pet of the wallet outside the list ate from the pantry'); /* other wallets' Pantries feed their own lists at the same day start */
 const logged = (w2.pantryLog || []).filter(x => x.owner === o && x.block === fb)[0];
-const credit2 = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb && e.block <= fb).reduce((t, e) => t + (e.refund || 0) + (e.rejectBack || 0) + (e.mythicCredit || 0), 0); /* Pantry credits to the wallet (one-time refund, refused burn, first-Mythic credit / payback at 978,740) */
+const credit2 = LP.pantryIn(P2) - in0 - paid; /* anything else that reached this Pantry by then */
 if (credit2) console.log('  pantry credits to the wallet: ' + credit2);
 ok(logged && Math.abs(P2.bal - (bal0 + paid + credit2 - logged.cost)) < 1e-6 && P2.spent > 0, 'balance went down by exactly the meal cost (' + (logged && logged.cost) + ')');
 const notFedYet = w2.pets.filter(p => pick.includes(p.id) && p.lastFed !== fb);

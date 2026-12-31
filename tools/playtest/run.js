@@ -431,7 +431,7 @@ FLOWS.grinder = async (H, T, ctx) => {
     if (!(await H.open('play.html'))) return; await H.settled();
     const hd = await H.pg.evaluate((me) => { try { const V = window.V2Rules, w = V2Mock.world(), nb = (w.tip || 0) + 1, star = new Set(((window.V2UI && V2UI.starIds && V2UI.starIds()) || []).map(Number));
       if (!V.grindOn || !V.grindOn(nb) || !V.hdPlan) return { why: 'the Grinder or on-chain discards are not open at block ' + nb };
-      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id)).map(p => p.id).sort((a, b) => a - b).slice(0, 30);
+      const ids = w.pets.filter(p => p.owner === me && !p.dead && !p.released && !p.hd && (p.tier | 0) === 0 && p.stage < 5 && !p.mythicGod && !p.ascended && !(p.zombie && !p.zombie.end) && !p.token && !star.has(p.id) && !(V.starvesBy && V.starvesBy(p, nb + 10)) /* Dec 31 2026: 24 of the 30 picks starved at the day line one block before the burn, so the robot waited for discards that could never land */).map(p => p.id).sort((a, b) => a - b).slice(0, 30);
       if (!ids.length) return { why: 'no plain Common to discard' };
       const pl = V.hdPlan(w, me, ids, nb); if (!pl || !pl.ok) return { why: (pl && pl.why) || 'no exact pet:hd burn' };
       /* Dec 9 2026 (nightly keen + evan: 'the page never caught up'): the plan may leave pets out (pl.left, e.g. ones the rules count

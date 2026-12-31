@@ -10,7 +10,7 @@
  * together reached 519 s of the 600 s limit on CI (Nov 29 2026). Each world is ~570 MB at 215k pets: dropped once its checks are done.
  *   node tools/pantry-interactions-test.js [--full] */
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm');
+const fs = require('fs'), path = require('path'), LP = require('./lib/live-pick'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), FULL = process.argv.includes('--full');
 /* the shared loader (Dec 26 2026): its own copy used a private checkpoint key, so it replayed the whole chain alone (~270 s of its ~290 s)
  * while the other tests shared one, and it hit the 600 s limit on CI. The rules never read LiveEngine.Chain / CFG, so the key can be shared. */
@@ -71,7 +71,7 @@ ok(dDone, 'pet #' + dId + ' is discarded on chain after it went on the list');
 /* the next serving */
 const fb = V.dayStart((wMid.pantryDay != null ? wMid.pantryDay : 0) + 1);
 const zBefore = {}; zAll.forEach(id => { const z = wMid.byId[id]; zBefore[id] = JSON.stringify([z.zombie && z.zombie.fedAt, z.zombie && z.zombie.meals, z.care]); }); /* not feral: that flag flips with the clock (fedAt + 432 game blocks), meal or no meal */
-const Pb = wMid.pantry[o].bal; wMid = null;
+const Pb = wMid.pantry[o].bal, inB = LP.pantryIn(wMid.pantry[o]); wMid = null;
 let w2 = V.replay(rows.concat(fill, later), H(fb), [], fopts(fb));
 if (FULL) {
   /* the shortcut must not change the answer: the serving at fb, forked vs a full replay */
@@ -88,9 +88,8 @@ ok(zAll.every(id => !fed.has(id)), 'no zombie ate from the pantry');
   ok(!moved.length, 'zombie clocks and care are untouched by the serving'); }
 ok(!fed.has(dId), 'the discarded pet did not eat');
 const Pa = w2.pantry[o].bal;
-/* credits that land between the two reads count too: the one-time refund at the safety-net gate (978,570), a refused burn's amount (rejectBack), a first-Mythic credit / payback (mythicCredit, from 978,740),
- * or a breed ask nobody answered in 1,008 blocks, paid back to the Pantry (breedAskBack; #360071's 8.4375 XCPETS came back in the serving's own block 982,205, Dec 28 2026) */
-const credit = (w2.log || []).filter(e => e.src === o && e.kind === 'pantry' && e.block > nb + 1 && e.block <= fb).reduce((s, e) => s + (e.refund || 0) + (e.rejectBack || 0) + (e.mythicCredit || 0) + (e.breedAskBack || 0), 0);
+/* credits that land between the two reads count too: refunds, refused burns, prizes, unanswered breed asks (LP.pantryIn has them all) */
+const credit = LP.pantryIn(w2.pantry[o]) - inB;
 if (credit) console.log('  pantry credits to the wallet between the reads: ' + credit);
 ok(lg && Math.abs((Pb + credit - Pa) - lg.cost) < 1e-6, 'balance dropped by exactly the logged cost (' + (lg && lg.cost) + ')');
 /* the picker's answer = the rules' answer, at the serving block */

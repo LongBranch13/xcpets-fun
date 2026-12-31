@@ -25,6 +25,8 @@
  *                                 Pantry keep after the burn's own line. Throws when no calm stretch is found within `max` blocks.
  *   LP.pairOk(V, w, a, c, b)      two pets the game lets breed at block b (not listed in the shop, no kin, no God / God-born bar).
  *
+ *   LP.pantryIn(P)                every XCPETS that went into Pantry P so far (compare two worlds' values for the credits between them).
+ *
  * tools/live-fixture-guard-test.js fails when a live-chain test picks a living pet or a grave without one of these (or another
  * horizon check: starvesBy, retireDeadDue, deathBlock). A line that really means "alive now" (a count, a display, a check of what
  * the rule wrote) carries `fixture-ok: <reason>`. */
@@ -34,6 +36,8 @@ function until(nb, n) { return (+nb || 0) + (n == null ? MARGIN : +n); }
 function lasts(V, p, at) {
   if (!p || p.dead || p.released || p.community) return false;
   if (V && typeof V.starvesBy === 'function' && V.starvesBy(p, at)) return false;
+  /* a zombie never starves, it crumbles to dust (Dec 31 2026: hd-tier-runs and cem-count picked #331294 at 982,491, gone at 982,492) */
+  if (p.zombie && !p.zombie.end && p.zombie.crumbleAt != null && p.zombie.crumbleAt <= +at) return false;
   return true;
 }
 function graveLasts(V, w, p, at) {
@@ -61,4 +65,8 @@ function pairOk(V, w, a, c, b) {
   if (V.breedV2On(b) && V.kinWhy(a, c)) return false;
   return !(V.resPairWhy && V.resPairWhy(a, c, b));
 }
-module.exports = { pairOk, lasts, graveLasts, until, dayTip, calm, MARGIN };
+/* every XCPETS that ever went INTO a Pantry, from its own counters (fills, prizes, refused / called-off burns, refunds, unanswered breed asks,
+ * change and grace keeps). A test that checks a balance takes pantryIn after - before instead of listing log fields: each new kind of credit
+ * used to turn the Pantry tests red (breed asks paid back at a day line, Dec 28 + 31 2026). */
+function pantryIn(P) { return P ? ['paid', 'won', 'back', 'refund', 'mythicBack', 'askBack', 'halv', 'rest', 'grace'].reduce((t, k) => t + (+P[k] || 0), 0) : 0; }
+module.exports = { pantryIn, pairOk, lasts, graveLasts, until, dayTip, calm, MARGIN };

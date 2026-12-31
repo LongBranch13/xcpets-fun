@@ -2134,7 +2134,7 @@
     return rareHatchFrames(fr,{id:0,art:art,species:art.species,stage:stage||0},{items:{}},{rareKey:function(bg,naked){return framesWith(Object.assign({},art,{background:'solid',bgColor:bg,pattern:'none'}),stage,naked?[]:ids,naked?[]:ov,cap,naked?{}:go);}});
   }
   function rareEggFrames(fr, art, ids, ov, cap, go) {
-    var kind=art.rareHatch.kind;if(['god','djpepe','wizard','kek'].indexOf(kind)<0)return fr;
+    var kind=art.rareHatch.kind==='wrong-egg'?'wrong-egg':art.rareHatch.legend||art.rareHatch.kind; /* WEIRD SPECIALS: a weird Legend keeps its Legend egg; a Wrong egg stays an ordinary shell */ if(['god','djpepe','wizard','kek'].indexOf(kind)<0)return fr;
     var key=function(bg){return framesWithB(Object.assign({},art,{background:'solid',bgColor:bg,pattern:'none'}),0,ids,ov,cap,go);},a=key('#ff00fe'),b=key('#00ff01');
     return fr.map(function(f,fi){var d=new Uint8ClampedArray(f.data),A=a[fi%a.length].data,B=b[fi%b.length].data;
       for(var i=0;i<4096;i+=4){if(A[i]!==B[i]||A[i+1]!==B[i+1]||A[i+2]!==B[i+2])continue;var v=Math.round((d[i]+d[i+1]+d[i+2])/3);if(v<45)continue;
@@ -2147,7 +2147,7 @@
    * Consumers supporting expanded scenes should read rareScene; the legacy
    * 32px thumbnail is bounded, with no spill over card controls. */
   function rareHatchFrames(fr, p, w, extra) {
-    var r = p.art.rareHatch, kind = r.kind;
+    var r = p.art.rareHatch, kind = r.kind, noBadge = r.origin === 'special'; /* WEIRD SPECIALS: never a hybrid, so the corner is the pet itself (antlers, a saucer), not the badge */
     if (!r || r.version !== 1) return fr;
     var key = function (bg, naked) { if (extra && extra.rareKey) return extra.rareKey(bg,naked); return petFrames0(Object.assign({}, p, { art: Object.assign({}, p.art, { background: 'solid', bgColor: bg, pattern: 'none' }) }), naked ? { items: [], byId: {} } : w, extra); };
     var a = key('#ff00fe'), b = key('#00ff01'), nakedA = key('#ff00fe', true), nakedB = key('#00ff01', true), nakedReal = kind === 'two-headed' ? key(p.art.bgColor || '#14101e',true) : null;
@@ -2159,10 +2159,10 @@
         // A dual background key distinguishes body pixels from background effects.
         var solid = Math.abs(maskA[i]-maskB[i]) + Math.abs(maskA[i+1]-maskB[i+1]) + Math.abs(maskA[i+2]-maskB[i+2]) < 700;
         // Never transform the hybrid/semantic corner badge.
-        if (solid && !(q % 32 >= 27 && Math.floor(q / 32) < 5)) mask.push(q);
+        if (solid && (noBadge || !(q % 32 >= 27 && Math.floor(q / 32) < 5))) mask.push(q);
         var noGear = na[i] === nb[i] && na[i+1] === nb[i+1] && na[i+2] === nb[i+2] && maskA[i] === na[i] && maskA[i+1] === na[i+1] && maskA[i+2] === na[i+2];
         if (noGear && solid) body.push(q);
-        if(Math.abs(na[i]-nb[i])+Math.abs(na[i+1]-nb[i+1])+Math.abs(na[i+2]-nb[i+2])<700 && !(q%32>=27&&Math.floor(q/32)<5))nakedBody.push(q);
+        if(Math.abs(na[i]-nb[i])+Math.abs(na[i+1]-nb[i+1])+Math.abs(na[i+2]-nb[i+2])<700 && (noBadge || !(q%32>=27&&Math.floor(q/32)<5)))nakedBody.push(q);
       }
       if (!p.stage || ['god','djpepe','wizard','kek','wrong-egg'].indexOf(kind)>=0) return f;
       if (kind==='inverted') { body.forEach(function(q){var i=q*4;data[i]=255-data[i];data[i+1]=255-data[i+1];data[i+2]=255-data[i+2];});return {width:32,height:32,data:data}; }
@@ -2728,13 +2728,16 @@
   var RARE_LEG = { djpepe: 'DJ Pepe', wizard: 'Wizard', kek: 'Lord Kek', god: 'Starlord Kek' }, RARE_ODDS = { djpepe: 3888, wizard: 7777, kek: 7777, god: 77777 };
   var RARE_WEIRD = { tiny: 'Tiny', giant: 'Giant', 'two-headed': 'Two-headed', inverted: 'Inverted', ghost: 'Ghost', backwards: 'Backwards', 'wrong-egg': 'Wrong egg' };
   function rareInfo(p) { var r = p && ((p.art && p.art.rareHatch) || p.rareHatch); if ((!r || r.version !== 1) && p && p.art && p.art.shiny) return SHINY_INFO; if (!r || r.version !== 1) return null; /* SHINY (Dec 3 2026): a Shiny Legendary with no weird look counts as a special find */ var V2 = window.V2Rules, sl = function (s) { return V2 && V2.speciesLabel ? V2.speciesLabel(s) : s; };
+    if (r.legend && RARE_LEG[r.legend] && RARE_WEIRD[r.kind]) { /* WEIRD SPECIALS (Dec 31 2026): a Legend egg that also hatched weird is both */
+      var L = rareInfo({ rareHatch: { version: 1, kind: r.legend, block: r.block } }), wk = RARE_WEIRD[r.kind];
+      return Object.assign(L, { kind: r.kind, weird: true, special: true, name: L.name, label: L.label + ' · ' + wk + (r.kind === 'wrong-egg' && r.expected ? ' (' + sl(r.expected) + ' egg)' : ''), sub: (wk + ' ' + L.name).toUpperCase() }); }
     if (RARE_LEG[r.kind]) { var god = r.kind === 'god'; return { kind: r.kind, legend: true, god: god, name: RARE_LEG[r.kind], label: (god ? 'God' : 'Legend') + ' · ' + RARE_LEG[r.kind], banner: god ? 'GOD PET!' : 'LEGEND!', sub: RARE_LEG[r.kind].toUpperCase(), odds: RARE_ODDS[r.kind], block: r.block, icon: god ? '🌌' : r.kind === 'djpepe' ? '🎧' : r.kind === 'wizard' ? '🧙' : '🐸' }; }
-    if (RARE_WEIRD[r.kind]) { var wn = RARE_WEIRD[r.kind]; return { kind: r.kind, legend: false, weird: true, name: wn, label: 'Weird · ' + wn + (r.kind === 'wrong-egg' && r.expected ? ' (' + sl(r.expected) + ' egg)' : ''), banner: wn.toUpperCase() + '!', sub: r.kind === 'wrong-egg' && r.expected ? 'FROM A ' + String(sl(r.expected)).toUpperCase() + ' EGG' : 'WEIRD HATCH', odds: 5400, block: r.block, icon: '🌀', inherited: !!r.inherited, mutation: r.origin === 'mutation' }; }
+    if (RARE_WEIRD[r.kind]) { var wn = RARE_WEIRD[r.kind]; return { kind: r.kind, legend: false, weird: true, name: wn, label: 'Weird · ' + wn + (r.kind === 'wrong-egg' && r.expected ? ' (' + sl(r.expected) + ' egg)' : ''), banner: wn.toUpperCase() + '!', sub: r.kind === 'wrong-egg' && r.expected ? 'FROM A ' + String(sl(r.expected)).toUpperCase() + ' EGG' : 'WEIRD HATCH', odds: 5400, block: r.block, icon: '🌀', inherited: !!r.inherited, mutation: r.origin === 'mutation', special: r.origin === 'special' }; }
     return null; }
   var SHINY_INFO = { kind: 'shiny', legend: false, weird: false, shiny: true, name: 'Shiny', label: 'Shiny Legendary', banner: 'SHINY!', sub: 'SHINY LEGENDARY', odds: 200, icon: '✨' };
   function rareChip(w, p) { var i = rareInfo(p); if (!i) return '';
     if (i.shiny) return '<span class="rare-badge rare-shiny" data-rare="shiny" title="Shiny Legendary: about 1 in 200 Legendaries hatch Shiny. Looks only."><span aria-hidden="true">✨</span><span>Shiny</span></span>';
-    var tip = i.legend ? i.name + ' Legend egg, about 1 in ' + i.odds.toLocaleString('en-US') + ' hatches' : (i.mutation ? 'Breed mutation (' + i.name.toLowerCase() + '), about 1 in 25 breeds. Looks only' : 'Weird hatch (' + i.name.toLowerCase() + '), about 1 in 5,400 hatches') + '. A weird parent passes it to a baby 1 in 77 times';
+    var tip = i.legend ? i.name + ' Legend egg, about 1 in ' + i.odds.toLocaleString('en-US') + ' hatches' : (i.mutation ? 'Breed mutation (' + i.name.toLowerCase() + '), about 1 in 25 breeds. Looks only' : i.special ? 'Weird special hatch (' + i.name.toLowerCase() + '), about 1 in ' + ((window.V2Rules && V2Rules.WEIRD_SPECIAL_ODDS) || 776) + ' special pets. Looks only' : 'Weird hatch (' + i.name.toLowerCase() + '), about 1 in 5,400 hatches') + '. A weird parent passes it to a baby 1 in 77 times';
     return '<span class="rare-badge rare-' + (i.legend ? (i.god ? 'god' : 'legend') : 'weird') + '" data-rare="' + esc(i.kind) + '" title="' + esc(tip + (i.block ? '. Hatched at block ' + Number(i.block).toLocaleString('en-US') : '')) + '"><span aria-hidden="true">' + i.icon + '</span><span>' + esc(i.label) + '</span></span>'; }
   /* SEASON BADGE (Dec 7 2026, Jake discarded his Frozen Egg pets: "i didnt know they were made of ice"). Display only. A pet with a season trait
    * (p.season: hatched from a season egg, or bred from a season parent 1 time in 7) was drawn in ice but said so nowhere, so it looked like
