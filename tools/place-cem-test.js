@@ -13,6 +13,7 @@
  *   9. the Road to Mythic God: the zombie / grave screens carry the old page's own road panel, and an unleash plan is the rules' mgPlan */
 'use strict';
 const WC = require('./lib/work-clock'); /* time caps grow with this machine's load (tools/time-cap-guard-test.js) */
+const LP = require('./lib/live-pick');
 const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 const ctx = require('./lib/fork-replay').load(), V = ctx.V2Rules, E = ctx.LiveEngine;
@@ -69,7 +70,8 @@ else console.log('skip Mythic grave: none raisable at ' + tip);
 /* Dec 7 2026: a zombie whose halo bar is full and that sits at its power ceiling is rightly offered no pledge (ONE SACRIFICE: the planner
  * never offers a burn that adds nothing). Evan's #12404 got there at 979,208 and the halo plan failed; pick a zombie the rules would
  * really plan a small pledge for (the same picks the server takes: rarest first, up to 3). */
-const zPlan = (a, p) => { const pk = V.cemCountPick(w, a, p.id, nb, 'rpl'), ids = [].concat(pk[0], pk[1], pk[2], pk[3]).slice(0, 3).map(x => x.id); return ids.length > 0 && !!V.cemCountPlan(w, 'rpl', p.id, ids, a, nb); };
+/* Dec 31 2026: and one that is still there when the pledge lands (#331294 was picked at 982,491 and crumbled at 982,492) */
+const zPlan = (a, p) => { if (!LP.lasts(V, p, LP.until(nb))) return false; const pk = V.cemCountPick(w, a, p.id, nb, 'rpl'), ids = [].concat(pk[0], pk[1], pk[2], pk[3]).slice(0, 3).map(x => x.id); return ids.length > 0 && !!V.cemCountPlan(w, 'rpl', p.id, ids, a, nb); };
 const zw = WAL.map(x => x[1]).concat(Object.keys(offer)).find(a => (V.ownerPets ? [] : w.pets).some(p => p && p.owner === a && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(a, p)) && offer[a]);
 if (zw) {
   const zid = w.pets.find(p => p && p.owner === zw && V.isZ(p) && !(p.zombie && p.zombie.mfed) && !V.mgPending(w, p.id) /* an unleashed zombie takes no meals or pledges until its Mythic meal (Dec 6 2026: #210442) */ && zPlan(zw, p)).id, z = ask(zw, { view: 'zombie', id: String(zid) });

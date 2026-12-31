@@ -84,7 +84,7 @@ if (plan) { const r = mk(me, plan.tag, plan.amount), w1 = V.replay(rows.concat([
   const r4 = mk(me, 'pet:px:R3', 1e-8, k0), w4 = V.replay(rows.concat([r1, r4]), H2, [], fopts(k0)), P4 = w4.pantry && w4.pantry[me];
   ok(P4 && P4.ids.every(id => w4.byId[id].tier !== 3), 'pet:px:R3 takes every Legendary off the list again'); w2.pets = null; w4.pets = null;
   /* pantryPlan picks the kind tag when the adds are exactly a kind */
-  const pp = V.pantryPlan(w, me, { add });
-  ok(!add.length || (pp && pp.plans.length === 1 && pp.plans[0].tag === 'pet:pp:R3') || (pp && pp.plans.length === 1), 'pantryPlan: putting every Legendary on the list is one burn (' + (pp && pp.plans.map(q => q.tag).join(' ')) + ')'); }
+  const addNow = V.kindListIds(w, me, k3, nb, false), pp = V.pantryPlan(w, me, { add: addNow }); /* the plan is for the next block; k0 can be past a day line where some of them starve (982,491, Dec 31 2026) */
+  ok(!addNow.length || (pp && pp.plans.length === 1 && pp.plans[0].tag === 'pet:pp:R3') || (pp && pp.plans.length === 1), 'pantryPlan: putting every Legendary on the list is one burn (' + (pp && pp.plans.map(q => q.tag).join(' ')) + ')'); }
 V._setFeedKindActivation(G0);
 console.log(fails ? '\n' + fails + ' FAILED' : '\nall passed'); process.exit(fails ? 1 : 0);
