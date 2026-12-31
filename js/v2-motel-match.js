@@ -1,5 +1,5 @@
 /* GENE POOL MATCHMAKER (places round two, Nov 23 2026; DISPLAY ONLY, no burns, no rule changes).
- * Tap Gooby's pool with no pair picked: Gooby looks through MY pets that can breed right now (V2Rules.breedPicker, stage 3+, the same list as
+ * Tap Gooby's pool with no pair picked: Gooby looks through MY pets that can breed right now (V2Rules.breedPicker, the same list as
  * the desk) and suggests up to three pairs, each with the same odds the desk card shows (V2Motel.odds):
  *   RAREST EGG      the pair with the best expected egg tier (tier up chance counts most)
  *   NEW HYBRID      two different pure species whose hybrid I don't own yet (hybrid chance = HYBRID_RATE)
@@ -13,17 +13,20 @@
   var TL = ['Common', 'Uncommon', 'Rare', 'Legendary', 'Mythic'];
   function name(p) { return '#' + p.id + (p.name ? ' ' + p.name : ''); }
   function roots(V, s) { return V.isHybrid(s) ? s.replace(/^hyb3?:/, '').split(':').sort().join(':') : s; }
+  /* one kind = species + tier + who it may date: a zombie, a God and a God-born pet have their own partners in the rules, so one of them must never
+   * stand in for the plain pets of its species and tier (zombie-dates, Dec 31 2026) */
+  function kindOf(V, p) { return p.species + '|' + p.tier + (V.isZ && V.isZ(p) ? '|z' : V.isRes && V.isRes(p) ? (p.mythicGod ? '|m' : '|g') : V.godSealed && V.godSealed(p) ? '|s' : ''); }
   /* the pets I could check in right now, one per (species, tier), best tier first */
   function ready(w, V, ME, tip) { var L = V.breedPicker(w, ME, tip, null, window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null), seen = {}, out = [];
     var eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; /* Dec 10 2026: Gooby never suggests a pet the player discarded (any kind: V2Own.discarded) */
-    L.mine.forEach(function (x) { var p = x.p; if (x.why || p.stage < 3 || (eo && V2Own.discarded(p, ME, eo))) return; var k = p.species + '|' + p.tier; if (seen[k]) { seen[k].n++; return; } seen[k] = { p: p, n: 1 }; out.push(seen[k]); });
+    L.mine.forEach(function (x) { var p = x.p; if (x.why || (eo && V2Own.discarded(p, ME, eo))) return; var k = kindOf(V, p); if (seen[k]) { seen[k].n++; return; } seen[k] = { p: p, n: 1 }; out.push(seen[k]); });
     out.sort(function (a, b) { return (b.p.tier - a.p.tier) || (a.p.id - b.p.id); }); return out.slice(0, 80); }
   function okPair(V, A, B, b) { if (A.id === B.id) return false; try { if (V.breedV2On && V.breedV2On(b) && V.kinWhy && V.kinWhy(A, B)) return false; if (V.resPairWhy && V.resPairWhy(A, B, b)) return false; } catch (e) { return false; } return true; }
   /* another ready pet of the same species and tier (the list keeps one per kind) */
   /* giant wallets (Dec 3 2026, tap robot: every Breed repaint walked the wallet once per suggested kind, 2 s at phone speed on 100,000 pets):
    * twins come from one index per suggest (species|tier -> ready pets), and suggest is kept while the world, tip, wallet and pile are the same */
-  function twins(w, ME, b) { var V = window.V2Rules, P = V2Own.ownerPets(w, ME), T = {}, i, q, k, eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; for (i = 0; i < P.length; i++) { q = P[i]; if (q.owner !== ME || q.stage < 3 || V.breedable(q, b) || (eo && V2Own.discarded(q, ME, eo))) continue; k = q.species + '|' + q.tier; (T[k] || (T[k] = [])).push(q); } return T; }
-  function twin(T, A) { var L = T[A.species + '|' + A.tier] || []; for (var i = 0; i < L.length; i++) if (L[i].id !== A.id) return L[i]; return null; }
+  function twins(w, ME, b) { var V = window.V2Rules, P = V2Own.ownerPets(w, ME), T = {}, i, q, k, eo = window.V2Own && V2Own.eatOpts ? V2Own.eatOpts(ME) : null; for (i = 0; i < P.length; i++) { q = P[i]; if (q.owner !== ME || V.breedable(q, b) || (eo && V2Own.discarded(q, ME, eo))) continue; k = kindOf(V, q); (T[k] || (T[k] = [])).push(q); } return T; }
+  function twin(T, A) { var L = T[kindOf(window.V2Rules, A)] || []; for (var i = 0; i < L.length; i++) if (L[i].id !== A.id) return L[i]; return null; }
   var SUG = null;
   function suggest(w, ME, tip) { var key = null; try { var pb = window.V2UI && V2UI.pendingBreedIds ? V2UI.pendingBreedIds() : null; key = (V2Own.stamp ? V2Own.stamp(w, ME) : '') + '|' + tip + '|' + (pb ? Object.keys(pb).join(',') : ''); } catch (e) { key = null; } if (key && SUG && SUG.w === w && SUG.k === key) return SUG.out;
     var out = suggest0(w, ME, tip); if (key) SUG = { w: w, k: key, out: out }; return out; }

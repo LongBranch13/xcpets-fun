@@ -271,7 +271,9 @@
     var dual = !!(window.matchMedia && matchMedia('(min-width: 900px)').matches);
     if (!s.opened) { s.opened = true; if (reqs.length && !A && !s.req && !s.side) { s.side = 'B'; s.shB = 'asks'; } }
     var side = s.side || (A || s.req ? 'B' : 'A'); if (!A && !s.req && !(side === 'B' && reqs.length && s.shB === 'asks')) side = 'A'; s.side = side;
-    var notReady = function (x) { return x.why || (x.p.stage >= 3 ? null : 'Too young: Adult+ only'); };
+    /* zombie-dates (Dec 31 2026, G Money's Puzerooboo): the rules' own answer (x.why, V2Rules.breedable) is the only age check. This page also asked for
+     * Adult itself, so a risen zombie (Juvenile for good, but the rules let it breed with a God) read 'Too young' and never showed. */
+    var notReady = function (x) { return x.why || null; }, isZ = function (p) { return !!(p && Vr.isZ && Vr.isZ(p)); };
     var pw = function (p) { return pow(p); };
     var gen = function (p) { var R2 = window.V2Render; try { return R2 && R2.genOf ? R2.genOf(w, p) : Vr.genOf ? Vr.genOf(w, p) : 0; } catch (e) { return 0; } }; /* glitch-display-1102: a quest jackpot egg is one generation after its one parent */
     var badges = function (p) { var R2 = window.V2Render, x = []; try { x = R2 && R2.badgesOf ? R2.badgesOf(w, p) : Vr.breederBadges ? Vr.breederBadges(w, p) : []; } catch (e) { x = []; } return x.length ? x.map(function (q) { return '<span title="' + esc(q.name + ': ' + q.tip) + '">' + q.icon + '</span>'; }).join('') : ''; };
@@ -283,7 +285,7 @@
     /* stat-sort-search: the value the list is sorted by (📊 Grit 30, 🌱 Adult, 🏆 12 wins...) leads the card's line in every view. It used to sit
      * in the Detailed lines only, so in Simple view a Grit sort showed nothing but ⚡ total numbers and looked like a Power sort. */
     var sline = function (p, k) { var PS = window.PetSort, sl = null; if (k && !NOLINE[String(k).replace(/-$/, '')] && PS && PS.line) try { sl = PS.line(w, p, k, T + 1); } catch (e) { sl = null; } return sl ? '<b class="pk2-sv">' + esc(sl) + '</b> · ' : ''; };
-    var tierL = function (p) { return p.resurrected ? 'God' : TL[p.tier] || ''; };
+    var tierL = function (p) { return p.resurrected ? 'God' : (isZ(p) ? '🧟 Zombie · ' : '') + (TL[p.tier] || ''); };
     /* stat-sort-search (Nov 24 2026, Evan: "Grit high to low sorts by total first"): the search results, 📋 All my pets and the Favorites / Recent
      * picks are built from allA / allB. Those were always in Power order, so typing in the search box (or opening All) dropped the sort the player
      * picked and showed the pets by total stats. They now follow the chosen sort too (ready pets first, then the rest, each in sort order). */
@@ -291,14 +293,14 @@
     var bySort = function (list, k) { if (k == null || k === 'pow') return list.sort(function (x, y) { return (!!x.why - !!y.why) || y.k - x.k || x.p.id - y.p.id; }); /* Power: the old cheap order (no Pet Score on every pet) */
       var o = psort(w, list, k, cpx, T + 1); return o.filter(function (x) { return !x.why; }).concat(o.filter(function (x) { return x.why; })); };
     var allA = memo(w, ['pkA', ME, T, L.mine.length, s.sa].join('|'), function () { return bySort(L.mine.filter(function (x) { return x.p.stage >= 1 && !x.p.dead; }).map(function (x) { return { p: x.p, why: notReady(x), k: pw(x.p) }; }), s.sa); }); /* power worked out once per pet (big wallets) */
-    var bestA = memo(w, ['pkAb', s.sa, s.fsp, s.fst, s.frar, s.fslot ? 1 : 0, T, ME].join('|'), function () { return psort(w, L.mine.filter(function (x) { return !x.why && x.p.stage >= 3 && fok(s, x.p); }), s.sa, px, T + 1).map(function (x) { return { p: x.p }; }); });
-    var statA = function (c) { c.stat = '<span' + ptA(c.p) + '>⚡ ' + pw(c.p) + '</span>'; c.line = sline(c.p, s.sa) + esc(spL(c.p.species)) + ' · ' + esc(tierL(c.p)); c.lines = info(c.p); return c; };
+    var bestA = memo(w, ['pkAb', s.sa, s.fsp, s.fst, s.frar, s.fslot ? 1 : 0, T, ME].join('|'), function () { return psort(w, L.mine.filter(function (x) { return !x.why && fok(s, x.p); }), s.sa, px, T + 1).map(function (x) { return { p: x.p }; }); });
+    var statA = function (c) { c.stat = '<span' + ptA(c.p) + '>⚡ ' + pw(c.p) + '</span>'; if (isZ(c.p) && !c.tag) c.tag = '🧟 dates Gods only'; c.line = sline(c.p, s.sa) + esc(spL(c.p.species)) + ' · ' + esc(tierL(c.p)); c.lines = info(c.p); return c; };
     var egK = EGGK.some(function (e) { return e[0] === s.sb; });
     var allB = memo(w, ['pkB', A ? A.id : 0, T, lookRev(), ME, egK ? '~egg' : s.sb].join('|'), function () {
       var raw = L.partners.filter(function (x) { return x.p.stage >= 1 && !x.p.dead && !resX(x.p) && (!A || x.p.id !== A.id); });
       return bySort(raw.map(function (x) { var k = kin(x.p); return { p: x.p, why: k ? k + ' (no inbreeding)' : notReady(x), k: pw(x.p) }; }), egK ? null : s.sb); }); /* egg sorts: Power order here (the egg math runs on the ready dates only) */
     var bestB = memo(w, ['pkBb', A ? A.id : 0, s.sb, s.fsp, s.fst, s.frar, s.fslot ? 1 : 0, T, lookRev(), ME].join('|'), function () {
-      var raw = L.partners.filter(function (x) { return !x.why && x.p.stage >= 3 && !resX(x.p) && !kin(x.p) && (!A || x.p.id !== A.id) && fok(s, x.p); });
+      var raw = L.partners.filter(function (x) { return !x.why && !resX(x.p) && !kin(x.p) && (!A || x.p.id !== A.id) && fok(s, x.p); });
       raw = A && window.EggPower && (!s.sb || egK) ? eggSort(raw, egK ? s.sb : 'mate', A, px, T + 1) : psort(w, raw, egK ? '' : s.sb, px, T + 1);
       return raw.map(function (x) { return { p: x.p }; }); });
     var statB = function (c) { var e = A && c.p.id !== A.id ? eggOf(A, c.p, T + 1) : null; c.stat = e ? '🥚 ⚡' + Math.round(e.exp) : '<span' + ptA(c.p) + '>⚡ ' + pw(c.p) + '</span>';
@@ -306,7 +308,7 @@
       c.lines = (e ? [eggLine(e), eggTags(e), 'its own ⚡ ' + pw(c.p)] : []).filter(Boolean).concat(info(c.p)); return c; };
     var per = PK.perOf ? PK.perOf(PK.viewMode()) : 24;
     /* one-search: why a pet typed by number is not on the date side (it still shows on top, greyed) */
-    var missB = function (p) { if (p.dead || p.released) return 'Not a living pet'; if (A && p.id === A.id) return 'That’s your pet 1. Pick a different date'; var rw = A && Vr.resPairWhy ? Vr.resPairWhy(A, p, T + 1) : null; if (rw) return rw; if (!(p.stage >= 1)) return 'Still an egg'; if (p.stage < 3) return 'Too young: Adult+ only'; return 'Can’t breed with ' + (A ? (A.name || '#' + A.id) : 'your pet') + ' right now'; };
+    var missB = function (p) { if (p.dead || p.released) return 'Not a living pet'; if (A && p.id === A.id) return 'That’s your pet 1. Pick a different date'; var rw = A && Vr.resPairWhy ? Vr.resPairWhy(A, p, T + 1) : null; if (rw) return rw; if (!(p.stage >= 1)) return 'Still an egg'; var bw = Vr.breedable ? Vr.breedable(p, T + 1) : null; if (bw) return bw === 'needs Adult+' ? 'Too young: Adult+ only' : bw; return 'Can’t breed with ' + (A ? (A.name || '#' + A.id) : 'your pet') + ' right now'; };
     var dec = function (list, f, n) { return list.slice(0, n).map(function (c) { return f(Object.assign({}, c)); }).concat(list.slice(n)); };
     var SORT_A = [['pow', '⚡ Power'], ['sc', '⭐ Score'], ['rar', '💎 Rarity'], ['bl', '💞 Breeds left'], ['gen', '🌳 Gen'], ['', '🐣 Oldest']];
     var SORT_B = (A && window.EggPower ? [['mate', '🥚 Best egg'], ['egg', '🥚 Egg power'], ['pass', '🧬 Traits']] : []).concat([['pow', '⚡ Power'], ['sc', '⭐ Score'], ['rar', '💎 Rarity']]);
@@ -315,7 +317,7 @@
         line: esc(spL(Y)) + ' · ' + esc(tierL(Y)) + ' · 👤 ' + esc(short(Y.owner)), lines: ['⏳ until block ' + fmt(r.block + (Vr.reqWin ? Vr.reqWin(r) : 144)) + (T ? ' (~' + Math.max(1, Math.round(Math.max(0, r.block + (Vr.reqWin ? Vr.reqWin(r) : 144) - T) / 6)) + ' h left)' : '')].concat(e ? [eggLine(e)] : []).concat(info(Y)), noStar: false }; });
     var sideCfg = function (sd) { var st = sd === 'A' ? (s.pa = s.pa || {}) : (s.pb = s.pb || {}), nShow = Math.max(st.n || 0, per), shelves, shelf, cfgList;
       if (sd === 'A') { /* empty-why: only when no pet of yours can breed at all (a filter that hides the ready ones keeps the old line) */
-        var noneA = !bestA.length && !L.mine.some(function (x) { return !x.why && x.p.stage >= 3; }) ? noneWhy(L.mine, 'breed', 3) : null;
+        var noneA = !bestA.length && !L.mine.some(function (x) { return !x.why; }) ? noneWhy(L.mine, 'breed', 3) : null;
         shelves = [{ id: 'best', label: '⭐ Best', list: bestA, why: 'Your pets that can breed right now.', empty: L.mine.length ? (noneA || {}).t || 'None of your pets can breed right now (Adult+, fed, off cooldown). Try 📋 All my pets to see why.' : 'No living pets at this address.', go: L.mine.length ? (noneA || {}).go || null : NOPETS_GO },
           { id: 'fav', label: '★ Favorites', list: PK.favOf(allA), sort: false, why: 'Your ★ favorites (star a pet in My Pets).', empty: 'No favorites yet. Star a pet in My Pets.' },
           { id: 'recent', label: '🕘 Recent', list: PK.recentOf(allA), sort: false, why: 'Pets you picked lately, here and in other places.', empty: 'Nothing picked yet.' },
@@ -324,7 +326,7 @@
       else {
         var mineB = bestB.filter(function (c) { return c.p.owner === ME; }), otherB = bestB.filter(function (c) { return c.p.owner !== ME; });
         shelves = (asks.length ? [{ id: 'asks', label: '💌 Asking you (' + asks.length + ')', hot: true, sort: false, list: asks, why: 'Other players asked one of your pets out. Pick one, then accept: the egg goes to them, your pet gets the stat carry.' }] : [])
-          .concat([{ id: 'best', label: '⭐ Best match', list: bestB, why: A ? 'Dates with the strongest eggs for ' + esc(A.name) + ' (🥚 ⚡ = egg power, about).' : 'Pick your pet first for egg power.', empty: 'No date can breed right now. Try 🌍 Other players.' },
+          .concat([{ id: 'best', label: '⭐ Best match', list: bestB, why: A ? 'Dates with the strongest eggs for ' + esc(A.name) + ' (🥚 ⚡ = egg power, about).' : 'Pick your pet first for egg power.', empty: isZ(A) ? 'A zombie breeds only with a God, and no God you own can breed right now. Another player’s God works too: type its number in the search box.' : 'No date can breed right now. Try 🌍 Other players.' },
             { id: 'mine', label: '🏠 My pets', list: mineB, scope: function (p) { return p.owner === ME; }, why: 'Both pets yours: one burn, the egg is yours.', empty: 'No other pet of yours can breed right now.' },
             { id: 'other', label: '🌍 Other players', list: otherB, scope: function (p) { return p.owner !== ME; }, why: 'Their owner gets ' + (Vr.breedWinAt ? Vr.breedWinAt((T || 0) + 1) : 144) + ' blocks to accept.', empty: 'No other player’s pet is loaded yet. Type a pet number or a wallet address in the search box.' },
             { id: 'fav', label: '★ Favorites', list: PK.favOf(allB), sort: false, why: 'Pets you starred.', empty: 'No starred dates yet.' },
