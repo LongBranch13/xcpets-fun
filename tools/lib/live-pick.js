@@ -34,6 +34,8 @@ function until(nb, n) { return (+nb || 0) + (n == null ? MARGIN : +n); }
 function lasts(V, p, at) {
   if (!p || p.dead || p.released || p.community) return false;
   if (V && typeof V.starvesBy === 'function' && V.starvesBy(p, at)) return false;
+  /* a zombie never starves, it crumbles to dust (Dec 31 2026: hd-tier-runs and cem-count picked #331294 at 982,491, gone at 982,492) */
+  if (p.zombie && !p.zombie.end && p.zombie.crumbleAt != null && p.zombie.crumbleAt <= +at) return false;
   return true;
 }
 function graveLasts(V, w, p, at) {

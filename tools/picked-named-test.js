@@ -47,7 +47,11 @@ const me = ME[0];
 console.log('wallet ' + me.slice(0, 10) + '... at block ' + TIP + ': ' + ME[1] + ' pets in its feed list, ' + eat[me] + ' hungry');
 /* Dec 11 2026: the first live zombie became Evan's Mythic zombie #12404, so pick a plain zombie that lasts past the burn and
  * still has room on its halo bar for 3 picks (a full bar refuses more pets as waste). */
-const zombie = w.pets.find(p => p.zombie && !p.zombie.end && !p.zombie.mfed && !V.isMythicZ(p) && !p.dead && p.zombie.crumbleAt > NB + 6 && (p.zombie.halo || 0) + 3 * 33 < V.oneSacFull(p, NB)), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
+const plainZ = w.pets.filter(p => p.zombie && !p.zombie.end && !V.isMythicZ(p) && !p.dead && p.zombie.crumbleAt > NB + 6), roomy = p => !p.zombie.mfed && (p.zombie.halo || 0) + 3 * 33 < V.oneSacFull(p, NB); /* fixture-ok: crumbleAt past the burn */
+/* Dec 31 2026: at 982,491 every plain zombie had eaten its Mythic (mfed), so no zombie burn was planned and check A failed. Then the first one is
+ * made hungry again in this test's own world: the test is about which pets a burn names, not about which zombies are full today. */
+if (plainZ.length && !plainZ.some(roomy)) { delete plainZ[0].zombie.mfed; plainZ[0].zombie.halo = 0; }
+const zombie = plainZ.find(roomy), grave = w.pets.find(p => p.dead && !p.zombie && LP.graveLasts(V, w, p, LP.until(NB)));
 
 const same = (a, b) => V.pickWant(a) === V.pickWant(b);
 const live = x => V.refList(x, me, x.tip, NB);
