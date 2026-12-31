@@ -48,7 +48,7 @@
        * (Fight always greyed) and Breed scrolled to a hidden panel. Where the panel is not on this page, Fight and Breed open the place's own page
        * with this pet picked (fight.html#battle-ID, breed.html#breed-ID, as the pet page does), greyed with the rules' own reason. */
       var here = function (id) { var el = $(id); return !!(el && !el.hidden); }, tipB = (w.tip || u.S().tip || 0) + 1, fw = null;
-      if (here('arenaPanel')) fw = $('fMine') && [].some.call($('fMine').options, function (o) { return o.value === String(p.id); }) ? null : 'Not eligible to fight right now';
+      if (here('arenaPanel')) fw = window.V2UI && V2UI.canFight(p.id) ? null : 'Not eligible to fight right now';
       else { try { fw = (V.fightable ? V.fightable(p, tipB) : null) || (p.community ? 'community pets cannot fight' : null) || (p.fightDays && V.day && p.fightDays[V.day(tipB)] ? 'already fought this game day' : null); } catch (e) { fw = null; } }
       h += here('arenaPanel') || fw ? '<button type="button" class="btn ghost" data-m="fight"' + (fw ? ' disabled title="' + esc(fw) + '"' : '') + '>⚔️ Fight</button>' : '<a class="btn ghost" data-m="go" href="fight.html#battle-' + p.id + '">⚔️ Fight</a>';
       var bw = null; try { var L = V.breedPicker({ pets: [p], byId: {} }, me, w.tip || u.S().tip, '', u.pendingBreedIds ? u.pendingBreedIds() : []); /* Dec 1 2026 (instant load): only this pet's row is read, and breedPicker builds each 'mine' row from that pet alone, so a one-pet list gives the same answer without scanning all 40,000 pets per redraw */ var m = L.mine.filter(function (x) { return x.p.id === p.id; })[0]; bw = m ? m.why || null : 'Not eligible to breed'; } catch (e) { bw = null; }
@@ -65,7 +65,7 @@
     ex.addEventListener('click', function (e) { e.stopPropagation(); var b = e.target.closest('[data-m]'); if (!b || b.disabled) return; var m = b.getAttribute('data-m');
       if (m === 'page' || m === 'go') return; e.preventDefault();
       if (m === 'feed') return u.feed(p.id); if (m === 'detail') return u.detail(p.id);
-      if (m === 'fight') { $('fMine').value = String(p.id); $('fMine').dispatchEvent(new Event('change', { bubbles: true })); return $('arenaPanel').scrollIntoView({ behavior: 'smooth' }); }
+      if (m === 'fight') { V2UI.fightPick(p.id); $('fMine').dispatchEvent(new Event('change', { bubbles: true })); return $('arenaPanel').scrollIntoView({ behavior: 'smooth' }); }
       if (m === 'breed') { $('bA').value = String(p.id); u.render(); return $('breedPanel').scrollIntoView({ behavior: 'smooth' }); } });
     $('mpsPrev').onclick = function () { go(-1); }; $('mpsNext').onclick = function () { go(1); };
     if (dir) { c.style.transition = 'none'; c.style.transform = 'translateX(' + (dir * 100) + '%)'; c.offsetWidth; c.style.transition = 'transform .25s ease-out'; c.style.transform = ''; }
