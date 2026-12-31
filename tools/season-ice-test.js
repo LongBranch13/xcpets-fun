@@ -46,4 +46,25 @@ ok(b.length === 4 && b.every(f => f.width === 32 && f.data.length === 4096), 'an
 ok(b[0].data[600 * 4] !== 200 && [200, 236].indexOf(b[0].data[100 * 4]) >= 0, 'only the pet half (same on both backdrops) is recoloured');
 R.petFramesRaw = () => { throw new Error('boom'); }; const c = R.petFrames({ id: 3, season: 1, art: {} });
 ok(c.length === 4 && c[0].data[0] === 200, 'a render error gives the plain frames back');
+/* SEASONS 2-4 looks (Dec 6 2026): Rugged, Laser Eyes, Canned */
+ok(I.lookOf({ season: 2 }) === 2 && I.lookOf({ season: 3 }) === 3 && I.lookOf({ season: 4 }) === 4 && I.lookOf({ season: 1 }) === 1 && !I.lookOf({ season: 5 }) && !I.lookOf({ season: 2, dead: true }) && !I.lookOf({ season: 3, seasonFind: 'x' }), 'lookOf: seasons 1-4, never the dead or a season find');
+for (const [name, fn] of [['rug', (o, m, st) => I.rug(o, m, 1, st === 0)], ['laser', (o, m, st) => I.laser(o, m, 2, st === 0, null)], ['spam', (o, m, st) => I.spam(o, m, 1, st === 0)]]) {
+  let changed = 0, px = 0, far = 0;
+  for (let i = 0; i < 6; i++) { const art = PC.generate({ blockHash: hash('s' + name + i), petId: 'q' + i, blockHeight: 979100 });
+    for (const st of [0, 3]) { const plain = PC.render(art, { stage: st, frame: 0 }), A = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }), { stage: st, frame: 0 }),
+        B = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#00ff01', pattern: 'none' }), { stage: st, frame: 0 }), m = I.mask(A.data, B.data), o = new Uint8ClampedArray(plain.data);
+      let threw = false; try { fn(o, m, st); } catch (e) { threw = true; } ok(!threw, name + ' never throws');
+      for (let p = 0; p < 1024; p++) { const d = o[p * 4] !== plain.data[p * 4] || o[p * 4 + 1] !== plain.data[p * 4 + 1] || o[p * 4 + 2] !== plain.data[p * 4 + 2]; if (m[p]) { px++; if (d) changed++; } else if (d && (p & 31) >= 26 && (p >> 5) < 5) far++; } } }
+  ok(changed > px * (name === 'laser' ? 0.02 : 0.4), name + ' look changes the pet (' + changed + ' of ' + px + ')');
+  ok(far === 0, name + ' never paints the badge corner');
+}
+/* RUG PULL (Jake Dec 25 2026): 16 frames, the rug is yanked, the pet flips and lands on its back, then gets back up */
+{ const art = PC.generate({ blockHash: hash('rugpull'), petId: 'r1', blockHeight: 979100 }), base = [], masks = [];
+  for (let f = 0; f < 4; f++) { const pl = PC.render(art, { stage: 3, frame: f }), A = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#ff00fe', pattern: 'none' }), { stage: 3, frame: f }),
+      B = PC.render(Object.assign({}, art, { background: 'solid', bgColor: '#00ff01', pattern: 'none' }), { stage: 3, frame: f }); base.push(new Uint8ClampedArray(pl.data)); masks.push(I.mask(A.data, B.data)); }
+  const seq = I.rugSeq(base, masks), same = (a, b) => a.every((v, i) => v === b[i]);
+  ok(seq.length === 16 && seq.length === I.RUG_SEQ.length, 'rug pull: 16 frames (' + seq.length + ')');
+  const on = I.RUG_SEQ.map(s => s[1]); ok(on.indexOf(180) > 0 && on.lastIndexOf(180) > on.indexOf(180) + 3 && on[on.length - 1] === 0 && on[0] === 0, 'the pet flips upside down, lies on its back a while, and ends standing');
+  ok(!same(seq[9], seq[0]) && !same(seq[7], seq[0]), 'the flip and the landing are drawn (frames differ from standing)');
+  let rugOff = 0; for (let x = 0; x < 32; x++) { const j = (30 * 32 + x) * 4; if (seq[10][j] === 0xb3 && seq[10][j + 1] === 0x20) rugOff++; } ok(rugOff === 0, 'the rug is gone while the pet lies on its back'); }
 console.log('season-ice: ' + pass + ' passed, ' + fail + ' failed'); if (fail) process.exit(1);
