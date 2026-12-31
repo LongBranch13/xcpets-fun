@@ -5698,11 +5698,11 @@
   function cemDue(start, n, b) { return zombieClockOn(b) ? spanAt(start, n) : (start | 0) + (n | 0); }
   /* ZOMBIES GROW UP (Jake Dec 31 2026: "Baby zombies should grow"). A zombie eats pets, not feed burns, so its care never moves and a pet that died as
    * an Egg, Hatchling or Juvenile stayed a Juvenile zombie for good (at 982,507: 83 of 89 zombies, 80 of them cured by a Mythic meal, which never eat
-   * again). From ACTIVATE_ZOMBIE_GROW_BLOCK (null = off, replay SAME) a zombie grows with time since it rose: one stage every ZOMBIE_GROW_BLOCKS
+   * again). From ACTIVATE_ZOMBIE_GROW_BLOCK (Jake picked "Every 2 days, up to Elder"; null = off) a zombie grows with time since it rose: one stage every ZOMBIE_GROW_BLOCKS
    * (2 game days, the 2 daily meals a living Juvenile or Adult needs), Juvenile -> Adult -> Elder. Never Mythic: only feeding a living pet makes a
    * Mythic. A pure function of the block and raisedAt (span: the downtime pause does not count), so nothing new is stored, a capture keeps its age and a
    * zombie risen before the gate has its full age at the gate. Care is untouched: a Resurrection still brings the pet back at the stage its care says. */
-  var ACTIVATE_ZOMBIE_GROW_BLOCK = null, ZOMBIE_GROW_BLOCKS = 2 * BLOCKS_PER_DAY, ZOMBIE_GROW_TOP = 4;
+  var ACTIVATE_ZOMBIE_GROW_BLOCK = 982526, ZOMBIE_GROW_BLOCKS = 2 * BLOCKS_PER_DAY, ZOMBIE_GROW_TOP = 4;
   function zombieGrowOn(b) { return ACTIVATE_ZOMBIE_GROW_BLOCK != null && b != null && Number(b) >= ACTIVATE_ZOMBIE_GROW_BLOCK; }
   /** zGrowStage(z, b): the lowest stage a risen zombie has at block b (2 before the gate: a risen zombie fights at least as a stage-2 pet). */
   function zGrowStage(z, b) { return zombieGrowOn(b) && z && z.raisedAt != null ? Math.min(ZOMBIE_GROW_TOP, 2 + Math.floor(Math.max(0, span(b, z.raisedAt)) / ZOMBIE_GROW_BLOCKS)) : 2; }
