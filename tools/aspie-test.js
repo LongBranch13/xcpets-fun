@@ -29,10 +29,10 @@ ok(!!g0 && g0.species !== 'aspie' && w0.pets.every(p => p.species !== 'aspie'), 
 let w1 = goldRun(true), g1 = w1 && mine(w1).filter(p => p.golden)[0];
 ok(!!g1 && g1.species === 'aspie' && g1.tier === 3, 'gate on: the Golden Sausage is a Legendary Aspie (' + (g1 && g1.species + ' tier ' + g1.tier) + ')');
 ok(!!g1 && g1.art && g1.art.defaultName === 'Aspie', 'she is born named Aspie');
-let sp = 0, tiers = {}; for (let i = 0; i < 4000; i++) { const a = V._grinderSpecialArt(fakeHash(i), 'z' + i, K); if (a.species === 'aspie') sp++; tiers[a.tierIndex] = (tiers[a.tierIndex] || 0) + 1; }
+let sp = 0, tiers = {}; for (let i = 0; i < 4000; i++) { const a = V._grinderSpecialArt(fakeHash(i), fakeHash(i) + ':88001', K); if (a.species === 'aspie') sp++; tiers[a.tierIndex] = (tiers[a.tierIndex] || 0) + 1; }
 ok(sp === 4000 && !tiers[0] && !tiers[1], 'from the gate the Grinder prize is always Aspie, Rare or Legendary (' + JSON.stringify(tiers) + ')');
 V._setAspieActivation(null);
-ok(V._grinderSpecialArt(fakeHash(1), 'z1', K).species !== 'aspie', 'gate off: the Grinder prize is the slot pet');
+ok(V._grinderSpecialArt(fakeHash(1), fakeHash(1) + ':88001', K).species !== 'aspie', 'gate off: the Grinder prize is the slot pet');
 
 /* breeding: never a second pure Aspie */
 const mk = (species) => ({ species });
