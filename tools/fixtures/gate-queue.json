@@ -9,11 +9,5 @@
     "status": "held",
     "since": "2026-12-01",
     "why": "old Kek card rule left switched off on purpose; no plan to turn it on"
-  },
-  "ACTIVATE_WEIRD_SPECIAL_BLOCK": {
-    "status": "waiting",
-    "since": "2026-12-31",
-    "until": "2027-01-07",
-    "on": "Jake asked for it Dec 31 2026; his pick of the odds (card in the thread \"Let special pets hatch weird too\")"
   }
 }

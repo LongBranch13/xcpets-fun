@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Special pets can hatch weird (Jake Dec 31 2026): ACTIVATE_WEIRD_SPECIAL_BLOCK in js/v2-rules.js.
- *  1. Every road a special takes out of an egg (1-in-777 slot, Legend egg, Season find, Ark alien, Grinder's Aspie) rolls it, at WEIRD_SPECIAL_ODDS.
+ *  1. Every road a special takes out of an egg (1-in-777 slot, Legend egg, Season find, Ark alien, Grinder's Aspie) rolls it, at the odds set.
  *  2. Looks only: with the look taken off, the art is the one the same egg gave before the gate. Regular eggs and everything below the gate: identical.
  *  3. Every special species draws every weird look at every stage, really changed; a Wrong egg shows an ordinary shell. Labels name both.
  *  WEIRD_SPECIAL_OUT=file.json writes the frames for a picture. node tools/weird-special-test.js */
@@ -10,8 +10,12 @@ const { load } = require('./lib/load-rules'), SPR = ['wizard', 'kek', 'djpepe', 
 const c = load(SPR), V = c.V2Rules, H = s => crypto.createHash('sha256').update(String(s)).digest('hex'); c.PetCore.sha256Hex = H;
 c.document.readyState = 'loading'; c.document.head = { appendChild() {} }; c.setInterval = () => 0; c.clearInterval = () => {};
 for (const f of ['js/species-registry.js', 'js/v2-render.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), c);
-const R = c.V2Render, G = 1000000, bh = 'a'.repeat(64), J = x => JSON.stringify(x), ODDS = V.WEIRD_SPECIAL_ODDS, LEG = ['wizard', 'kek', 'djpepe', 'god'];
+const R = c.V2Render, G = 1000000, bh = 'a'.repeat(64), J = x => JSON.stringify(x), ODDS = 77, LEG = ['wizard', 'kek', 'djpepe', 'god'];
 let n = 0; const ok = (v, m) => { assert(v, m); n++; };
+/* the live odds: 1 in 776, as often as a regular egg (Jake Dec 31 2026). Then 1 in 77 for the rest, so every road gets enough hits to look at */
+ok(V.WEIRD_SPECIAL_ODDS === 776, 'live odds 1 in 776'); V._setWeirdSpecialActivation(G);
+{ let hit = 0, of = 100000; for (let i = 0; i < of; i++) if (V._specialWeird({ species: 'rabbit', tierIndex: 3 }, bh, H('live' + i), G).rareHatch) hit++; const m = of / 776; ok(Math.abs(hit - m) <= 5 * Math.sqrt(m), 'live rate: ' + hit + ' of ' + of + ', expected ' + m.toFixed(1)); console.log('  live odds: ' + hit + ' weird of ' + of); }
+V._setWeirdSpecialActivation(null, ODDS);
 const at = (g, f) => { V._setWeirdSpecialActivation(g); return f(); }, weird = a => !!(a.rareHatch && V.WEIRD_KINDS.includes(a.rareHatch.kind)), special = a => weird(a) && a.rareHatch.origin === 'special';
 const near = (hit, of, label) => { const m = of / ODDS; ok(Math.abs(hit - m) <= 5 * Math.sqrt(m) + 1, label + ': ' + hit + ' of ' + of + ', expected ' + m.toFixed(1)); console.log('  ' + label + ': ' + hit + ' weird of ' + of); };
 function looksOnly(on, off, id) { ok(!weird(off), 'never both before the gate ' + id); const a = Object.assign({}, on), b = Object.assign({}, off); delete a.rareHatch; delete b.rareHatch; ok(J(a) === J(b), 'only the look differs ' + id);
@@ -41,7 +45,7 @@ for (const sp of SPS) { const L = { wizard: 'wizard', kek: 'kek', djpepe: 'djpep
       if (kind === 'wrong-egg' && !st) ok(J(Array.from(a[0].data)) === J(Array.from(R.framesWith(Object.assign({}, art0, { species: 'doge' }), 0, [], [], 0)[0].data)), sp + ' wrong egg = a plain Doge egg');
       if (st === (kind === 'wrong-egg' ? 0 : 4)) { const d = R.nativeFrame(a[0]); row.frames.push({ w: d.width || 32, h: d.height || 32, d: Array.from(d.data) }); if (!row.frames[0]) { const e = R.nativeFrame(R.framesWith(plainArt, 4, [], [], 0)[0]); row.frames[0] = { w: 32, h: 32, d: Array.from(e.data) }; } } }
     if (kind === 'tiny') { const d = R.framesWith(art, 4, [], [], 0)[0].data; ok([27, 28, 29, 30, 31].every(x => [0, 1, 2, 3, 4].every(y => d[(y * 32 + x) * 4] === d[0])), sp + ' tiny leaves nothing behind in the corner'); }
-    const i = R.rareInfo({ art }); ok(i && i.weird && i.special && !!i.legend === !!L, sp + ' ' + kind + ' label'); if (L) ok(i.label.startsWith((L === 'god' ? 'God' : 'Legend') + ' · '), 'Legend label'); ok(/1 in 77\b|Legend egg/.test(R.rareChip({}, { art })), sp + ' chip'); }
+    const i = R.rareInfo({ art }); ok(i && i.weird && i.special && !!i.legend === !!L, sp + ' ' + kind + ' label'); if (L) ok(i.label.startsWith((L === 'god' ? 'God' : 'Legend') + ' · '), 'Legend label'); ok(/1 in 776\b|Legend egg/.test(R.rareChip({}, { art })), sp + ' chip'); }
   out.push(row); }
 if (process.env.WEIRD_SPECIAL_OUT) fs.writeFileSync(process.env.WEIRD_SPECIAL_OUT, J({ kinds: ['normal'].concat(V.WEIRD_KINDS), rows: out }));
 console.log('PASS ' + n + ' checks');
