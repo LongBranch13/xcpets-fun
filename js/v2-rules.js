@@ -5702,7 +5702,7 @@
    * (2 game days, the 2 daily meals a living Juvenile or Adult needs), Juvenile -> Adult -> Elder. Never Mythic: only feeding a living pet makes a
    * Mythic. A pure function of the block and raisedAt (span: the downtime pause does not count), so nothing new is stored, a capture keeps its age and a
    * zombie risen before the gate has its full age at the gate. Care is untouched: a Resurrection still brings the pet back at the stage its care says. */
-  var ACTIVATE_ZOMBIE_GROW_BLOCK = 982526, ZOMBIE_GROW_BLOCKS = 2 * BLOCKS_PER_DAY, ZOMBIE_GROW_TOP = 4;
+  var ACTIVATE_ZOMBIE_GROW_BLOCK = 982540, ZOMBIE_GROW_BLOCKS = 2 * BLOCKS_PER_DAY, ZOMBIE_GROW_TOP = 4;
   function zombieGrowOn(b) { return ACTIVATE_ZOMBIE_GROW_BLOCK != null && b != null && Number(b) >= ACTIVATE_ZOMBIE_GROW_BLOCK; }
   /** zGrowStage(z, b): the lowest stage a risen zombie has at block b (2 before the gate: a risen zombie fights at least as a stage-2 pet). */
   function zGrowStage(z, b) { return zombieGrowOn(b) && z && z.raisedAt != null ? Math.min(ZOMBIE_GROW_TOP, 2 + Math.floor(Math.max(0, span(b, z.raisedAt)) / ZOMBIE_GROW_BLOCKS)) : 2; }
